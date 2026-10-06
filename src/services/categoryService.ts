@@ -170,6 +170,9 @@ export const categoryService = {
   saveCategories(categories: CategoryItem[]): void {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(categories));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('armarket_categories_updated', { detail: categories }));
+      }
     } catch (e) {
       console.error('Error saving categories to localStorage:', e);
     }

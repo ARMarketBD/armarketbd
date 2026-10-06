@@ -21,6 +21,7 @@ import { SellerRegisterPage } from './pages/SellerRegisterPage';
 import { SpecialOfferPage } from './pages/SpecialOfferPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { AddProductPage } from './pages/AddProductPage';
+import { ProductDetailsPage } from './pages/ProductDetailsPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 // Drawers & Modals
@@ -43,6 +44,9 @@ export default function App() {
   // Routing Helper to parse initial path
   const getPageFromPath = (path: string): string => {
     const clean = path.toLowerCase().replace(/^\//, '');
+    if (clean.startsWith('product/') || clean.startsWith('products/')) {
+      return 'product-detail';
+    }
     if (clean.startsWith('special-offers') || clean.startsWith('campaign')) {
       return 'special-offer-detail';
     }
@@ -75,6 +79,14 @@ export default function App() {
   const [activePage, setActivePage] = useState<string>(() =>
     getPageFromPath(window.location.pathname)
   );
+
+  const [selectedProductId, setSelectedProductId] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const match = window.location.pathname.match(/\/(product|products)\/(.+)/);
+      if (match) return match[2];
+    }
+    return '';
+  });
 
   const [selectedOfferId, setSelectedOfferId] = useState<string>(() => {
     if (typeof window !== 'undefined') {
@@ -233,6 +245,10 @@ export default function App() {
       if (match) {
         setSelectedOfferId(match[2]);
       }
+      const prodMatch = urlPath.match(/\/(product|products)\/(.+)/);
+      if (prodMatch) {
+        setSelectedProductId(prodMatch[2]);
+      }
     }
     const targetUrl =
       urlPath ||
@@ -246,6 +262,8 @@ export default function App() {
         ? '/wholesale'
         : pageId === 'import'
         ? '/import'
+        : pageId === 'product-detail'
+        ? `/product/${selectedProductId || 'p-1'}`
         : `/${pageId}`);
 
     try {
@@ -264,6 +282,10 @@ export default function App() {
       const match = path.match(/\/(special-offers|campaign)\/(.+)/);
       if (match) {
         setSelectedOfferId(match[2]);
+      }
+      const prodMatch = path.match(/\/(product|products)\/(.+)/);
+      if (prodMatch) {
+        setSelectedProductId(prodMatch[2]);
       }
       setActivePage(page);
     };
@@ -289,7 +311,18 @@ export default function App() {
 
   const handleBuyNow = (product: Product, quantity = 1) => {
     handleAddToCart(product, quantity);
-    setIsCartOpen(true);
+    const isWholesaleOrImport =
+      product.segment === 'wholesale' ||
+      product.segment === 'import' ||
+      String((product as any).vendor_type || '').toLowerCase().includes('wholesal') ||
+      String((product as any).vendor_type || '').toLowerCase().includes('import');
+
+    if (isWholesaleOrImport) {
+      showToast(`Wholesale/Import Order: Proceeding to Escrow Advance Payment`);
+      setIsCheckoutOpen(true);
+    } else {
+      setIsCartOpen(true);
+    }
   };
 
   const handleUpdateCartQuantity = (productId: string, quantity: number) => {
@@ -373,7 +406,7 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen bg-[#F8FAFA] flex flex-col font-sans text-slate-800 antialiased selection:bg-[#008080] selection:text-white max-w-[100vw] overflow-x-hidden ${
+    <div className={`min-h-screen bg-[#F8FAFA] flex flex-col font-sans text-slate-800 antialiased selection:bg-[#008080] selection:text-white max-w-[100vw] overflow-x-clip ${
       activePage !== 'customer-dashboard' && !activePage.includes('seller-') && activePage !== 'seller-dashboard'
         ? 'pb-16 md:pb-0'
         : ''
@@ -425,6 +458,19 @@ export default function App() {
 
       {/* Main Page Rendering Based on Active Route */}
       <main className="flex-1">
+        {activePage === 'product-detail' && (
+          <ProductDetailsPage
+            productId={selectedProductId}
+            allProducts={productsList}
+            onAddToCart={handleAddToCart}
+            onBuyNow={handleBuyNow}
+            onToggleWishlist={handleToggleWishlist}
+            wishlistIds={wishlistIds}
+            onNavigatePage={handleNavigatePage}
+            onShowToast={showToast}
+          />
+        )}
+
         {activePage === 'home' && (
           <HomePage
             products={productsList}
@@ -432,7 +478,10 @@ export default function App() {
             onBuyNow={handleBuyNow}
             onToggleWishlist={handleToggleWishlist}
             wishlistIds={wishlistIds}
-            onQuickView={(prod) => setQuickViewProduct(prod)}
+            onQuickView={(prod) => {
+              setSelectedProductId(prod.id);
+              handleNavigatePage('product-detail', `/product/${prod.id}`);
+            }}
             onNavigatePage={handleNavigatePage}
             onSelectCategory={(catName) => {
               setSelectedFilterCategory(catName);
@@ -468,7 +517,10 @@ export default function App() {
             onBuyNow={handleBuyNow}
             onToggleWishlist={handleToggleWishlist}
             wishlistIds={wishlistIds}
-            onQuickView={(prod) => setQuickViewProduct(prod)}
+            onQuickView={(prod) => {
+              setSelectedProductId(prod.id);
+              handleNavigatePage('product-detail', `/product/${prod.id}`);
+            }}
             onNavigatePage={handleNavigatePage}
           />
         )}
@@ -490,7 +542,10 @@ export default function App() {
             onBuyNow={handleBuyNow}
             onToggleWishlist={handleToggleWishlist}
             wishlistIds={wishlistIds}
-            onQuickView={(prod) => setQuickViewProduct(prod)}
+            onQuickView={(prod) => {
+              setSelectedProductId(prod.id);
+              handleNavigatePage('product-detail', `/product/${prod.id}`);
+            }}
             searchQuery={searchQuery}
             selectedCategory={selectedFilterCategory}
             onSelectCategory={setSelectedFilterCategory}
@@ -505,7 +560,10 @@ export default function App() {
             onBuyNow={handleBuyNow}
             onToggleWishlist={handleToggleWishlist}
             wishlistIds={wishlistIds}
-            onQuickView={(prod) => setQuickViewProduct(prod)}
+            onQuickView={(prod) => {
+              setSelectedProductId(prod.id);
+              handleNavigatePage('product-detail', `/product/${prod.id}`);
+            }}
             searchQuery={searchQuery}
           />
         )}
@@ -517,7 +575,10 @@ export default function App() {
             onBuyNow={handleBuyNow}
             onToggleWishlist={handleToggleWishlist}
             wishlistIds={wishlistIds}
-            onQuickView={(prod) => setQuickViewProduct(prod)}
+            onQuickView={(prod) => {
+              setSelectedProductId(prod.id);
+              handleNavigatePage('product-detail', `/product/${prod.id}`);
+            }}
             searchQuery={searchQuery}
           />
         )}
@@ -529,7 +590,10 @@ export default function App() {
             onBuyNow={handleBuyNow}
             onToggleWishlist={handleToggleWishlist}
             wishlistIds={wishlistIds}
-            onQuickView={(prod) => setQuickViewProduct(prod)}
+            onQuickView={(prod) => {
+              setSelectedProductId(prod.id);
+              handleNavigatePage('product-detail', `/product/${prod.id}`);
+            }}
             searchQuery={searchQuery}
           />
         )}

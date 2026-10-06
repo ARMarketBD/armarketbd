@@ -295,6 +295,7 @@ export const brandService = {
     if (typeof window === 'undefined') return;
     try {
       localStorage.setItem(BRANDS_STORAGE_KEY, JSON.stringify(brands));
+      window.dispatchEvent(new CustomEvent('armarket_brands_updated', { detail: brands }));
     } catch {
       // ignore
     }

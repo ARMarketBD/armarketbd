@@ -127,6 +127,143 @@ async function startServer() {
     }
   });
 
+  // Public endpoint for categories sync (Real-time category filter sync)
+  app.get('/api/categories', (_req, res) => {
+    try {
+      const products = db.getAllProducts();
+      const dbCategories = Array.from(new Set(products.map((p) => p.category))).filter(Boolean);
+      res.json({ success: true, categories: dbCategories });
+    } catch (err) {
+      res.status(500).json({ error: 'Failed to retrieve categories' });
+    }
+  });
+
+  // Public endpoint for brands sync (Real-time brand filter sync)
+  app.get('/api/brands', (_req, res) => {
+    try {
+      const products = db.getAllProducts();
+      const dbBrands = Array.from(new Set(products.map((p) => p.brand))).filter(Boolean);
+      res.json({ success: true, brands: dbBrands });
+    } catch (err) {
+      res.status(500).json({ error: 'Failed to retrieve brands' });
+    }
+  });
+
+  // Strict Mixed Cart & Advance Payment Checkout Endpoint
+  app.post('/api/checkout', (req, res) => {
+    try {
+      const {
+        cart = [],
+        items = [],
+        selectedDistrict = 'Dhaka',
+        deliveryAddress = '',
+        paymentMethod = 'Cash on Delivery (COD)',
+        isAdvancePaid = false,
+        grandTotal = 0,
+        subtotal = 0,
+      } = req.body;
+
+      const orderItems = cart.length > 0 ? cart : items;
+      if (!Array.isArray(orderItems) || orderItems.length === 0) {
+        return res.status(400).json({ success: false, error: 'Cart is empty.' });
+      }
+
+      // 1. Strict Backend Scan: Check all cart items for Wholesale or Import segments
+      let hasWholesaleOrImport = false;
+      let wholesaleCount = 0;
+      let importCount = 0;
+      let retailCount = 0;
+
+      const dbProducts = db.getAllProducts();
+
+      for (const rawItem of orderItems) {
+        const prod = rawItem.product || rawItem;
+        const prodId = prod.id || rawItem.product_id;
+        const dbProd = dbProducts.find((p) => p.id === prodId);
+
+        const segment = String(dbProd?.vendor_type || prod.segment || '').toLowerCase();
+        const vType = String(dbProd?.vendor_type || (prod as any).vendor_type || '').toLowerCase();
+
+        if (
+          segment === 'wholesale' ||
+          segment === 'import' ||
+          vType === 'wholesaler' ||
+          vType === 'importer' ||
+          vType === 'wholesale' ||
+          vType === 'import'
+        ) {
+          hasWholesaleOrImport = true;
+          if (segment.includes('wholesale') || vType.includes('wholesal')) {
+            wholesaleCount++;
+          } else {
+            importCount++;
+          }
+        } else {
+          retailCount++;
+        }
+      }
+
+      const isMixedCart = retailCount > 0 && hasWholesaleOrImport;
+
+      // 2. Strict Rule Enforcement: If cart has wholesale/import, pure zero-advance COD is rejected
+      const isPureCod =
+        paymentMethod === 'Cash on Delivery (COD)' &&
+        !isAdvancePaid &&
+        !String(paymentMethod).toLowerCase().includes('advance') &&
+        !String(paymentMethod).toLowerCase().includes('bkash') &&
+        !String(paymentMethod).toLowerCase().includes('nagad');
+
+      if (hasWholesaleOrImport && isPureCod) {
+        return res.status(400).json({
+          success: false,
+          error:
+            'আপনার কার্টে হোলসেল/ইমপোর্ট প্রোডাক্ট রয়েছে, তাই অর্ডারটি নিশ্চিত করতে অ্যাডভান্স পেমেন্ট সম্পন্ন করুন।',
+          requires_advance: true,
+          advance_percent: 20,
+          is_mixed_cart: isMixedCart,
+        });
+      }
+
+      // 3. Calculate Escrow Advance Amount (20% for wholesale/import)
+      const calculatedTotal = Number(grandTotal) || Number(subtotal) || 1000;
+      const advancePercent = hasWholesaleOrImport ? 20 : 0;
+      const advanceAmount = hasWholesaleOrImport ? Math.round((calculatedTotal * advancePercent) / 100) : 0;
+      const dueAmount = calculatedTotal - advanceAmount;
+
+      const orderId = `ORD-2026-${Math.floor(10000 + Math.random() * 90000)}`;
+      const createdOrder = {
+        id: orderId,
+        created_at: new Date().toISOString(),
+        district: selectedDistrict,
+        delivery_address: deliveryAddress || `${selectedDistrict}, Bangladesh`,
+        payment_method: paymentMethod,
+        is_advance_paid: hasWholesaleOrImport ? true : Boolean(isAdvancePaid),
+        requires_advance: hasWholesaleOrImport,
+        advance_percent: advancePercent,
+        advance_amount: advanceAmount,
+        due_amount: dueAmount,
+        total_amount: calculatedTotal,
+        items_count: orderItems.length,
+        is_mixed_cart: isMixedCart,
+        wholesale_items_count: wholesaleCount,
+        import_items_count: importCount,
+        retail_items_count: retailCount,
+        status: hasWholesaleOrImport ? 'processing' : 'pending',
+      };
+
+      res.status(200).json({
+        success: true,
+        order: createdOrder,
+        message: hasWholesaleOrImport
+          ? 'অ্যাডভান্স পেমেন্ট সফলভাবে সম্পন্ন হয়েছে এবং অর্ডারটি কনফার্ম করা হয়েছে।'
+          : 'অর্ডারটি সফলভাবে কনফার্ম করা হয়েছে।',
+      });
+    } catch (err: any) {
+      console.error('Checkout processing error:', err);
+      res.status(500).json({ success: false, error: 'Internal server error during checkout processing.' });
+    }
+  });
+
   // Health check endpoint
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', service: 'AR Market BD Auth API', timestamp: new Date().toISOString() });

@@ -1,6 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { ProductCard } from '../components/ProductCard';
 import { Product, ProductSegment } from '../types/marketplace';
+import { ShopSidebarFilter } from '../components/ShopSidebarFilter';
+import { ProductToolbarControls } from '../components/ProductToolbarControls';
+import { LoadMorePagination } from '../components/LoadMorePagination';
 import {
   SlidersHorizontal,
   ChevronDown,
@@ -9,7 +12,9 @@ import {
   Globe,
   Grid,
   Sparkles,
-  RotateCcw
+  RotateCcw,
+  X,
+  Filter
 } from 'lucide-react';
 
 interface ShopPageProps {
@@ -41,24 +46,103 @@ export const ShopPage: React.FC<ShopPageProps> = ({
   const [sortBy, setSortBy] = useState<'featured' | 'price-low' | 'price-high' | 'rating'>('featured');
   const [inStockOnly, setInStockOnly] = useState(false);
 
+  // New Sidebar Filter States matching screenshot
+  const [priceMin, setPriceMin] = useState<number>(0);
+  const [priceMax, setPriceMax] = useState<number>(10000);
+  const [selectedBrand, setSelectedBrand] = useState<string>('');
+  const [selectedCountry, setSelectedCountry] = useState<string>('');
+  const [selectedCity, setSelectedCity] = useState<string>('');
+  const [minRating, setMinRating] = useState<number | null>(null);
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
+
+  // View Mode & Pagination States (Show: X limit selector and Load More)
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [pageSize, setPageSize] = useState<number>(16);
+  const [visibleCount, setVisibleCount] = useState<number>(16);
+
   // Extract unique categories for filter
   const categories = useMemo(() => {
     return Array.from(new Set(products.map((p) => p.category)));
   }, [products]);
 
-  // Filter products
+  // Compute dynamic category counts matching both exact and shorthand names
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    products.forEach((p) => {
+      counts[p.category] = (counts[p.category] || 0) + 1;
+      if (p.category.includes('Fashion')) counts['Fashion'] = (counts['Fashion'] || 0) + 1;
+      if (p.category.includes('Electronics')) counts['Electronics'] = (counts['Electronics'] || 0) + 1;
+      if (p.category.includes('Home')) counts['Home & Living'] = (counts['Home & Living'] || 0) + 1;
+      if (p.category.includes('Beauty')) counts['Beauty & Health'] = (counts['Beauty & Health'] || 0) + 1;
+    });
+    return counts;
+  }, [products]);
+
+  // Comprehensive multi-criteria filtering
   const filteredProducts = useMemo(() => {
     let result = products.filter((p) => {
+      // 1. Vendor type / segment
       const matchSegment = activeSegment === 'all' || p.segment === activeSegment;
-      const matchCategory = !selectedCategory || p.category === selectedCategory;
+
+      // 2. Category match (exact or screenshot shorthand)
+      const matchCategory =
+        !selectedCategory ||
+        p.category === selectedCategory ||
+        (selectedCategory === 'Fashion' && p.category.includes('Fashion')) ||
+        (selectedCategory === 'Electronics' && p.category.includes('Electronics')) ||
+        (selectedCategory === 'Home & Living' && (p.category.includes('Home') || p.category.includes('Living'))) ||
+        (selectedCategory === 'Beauty & Health' && (p.category.includes('Beauty') || p.category.includes('Health')));
+
+      // 3. Price range filter
+      const matchPrice = p.price >= priceMin && p.price <= priceMax;
+
+      // 4. Brand filter
+      const matchBrand =
+        !selectedBrand ||
+        (p.seller?.name && p.seller.name.toLowerCase().includes(selectedBrand.toLowerCase())) ||
+        p.title.toLowerCase().includes(selectedBrand.toLowerCase()) ||
+        (p.description && p.description.toLowerCase().includes(selectedBrand.toLowerCase()));
+
+      // 5. Supplier location / Country filter
+      const matchCountry =
+        !selectedCountry ||
+        (p.originCountry && p.originCountry.toLowerCase().includes(selectedCountry.toLowerCase())) ||
+        (p.supplierCountry && p.supplierCountry.toLowerCase() === selectedCountry.toLowerCase()) ||
+        (selectedCountry === 'China' && p.segment === 'import') ||
+        (selectedCountry === 'Bangladesh' && p.segment !== 'import') ||
+        (p.description && p.description.toLowerCase().includes(selectedCountry.toLowerCase()));
+
+      // 6. Supplier location / City cascading filter
+      const matchCity =
+        !selectedCity ||
+        (p.seller?.location && p.seller.location.toLowerCase().includes(selectedCity.toLowerCase())) ||
+        (p.supplierCity && p.supplierCity.toLowerCase() === selectedCity.toLowerCase()) ||
+        (p.description && p.description.toLowerCase().includes(selectedCity.toLowerCase()));
+
+      // 7. Rating filter
+      const matchRating = minRating === null || (p.rating || 0) >= minRating;
+
+      // 8. Search keyword
       const matchSearch =
         !searchQuery ||
         p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         p.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
         p.seller.name.toLowerCase().includes(searchQuery.toLowerCase());
+
+      // 9. Stock availability
       const matchStock = !inStockOnly || p.inStock;
 
-      return matchSegment && matchCategory && matchSearch && matchStock;
+      return (
+        matchSegment &&
+        matchCategory &&
+        matchPrice &&
+        matchBrand &&
+        matchCountry &&
+        matchCity &&
+        matchRating &&
+        matchSearch &&
+        matchStock
+      );
     });
 
     // Sorting
@@ -71,7 +155,43 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     }
 
     return result;
-  }, [products, activeSegment, selectedCategory, searchQuery, inStockOnly, sortBy]);
+  }, [
+    products,
+    activeSegment,
+    selectedCategory,
+    priceMin,
+    priceMax,
+    selectedBrand,
+    selectedCountry,
+    selectedCity,
+    minRating,
+    searchQuery,
+    inStockOnly,
+    sortBy,
+  ]);
+
+  // Automatically reset visibleCount back to pageSize when any filter, search, or pageSize changes
+  useEffect(() => {
+    setVisibleCount(pageSize);
+  }, [
+    activeSegment,
+    selectedCategory,
+    priceMin,
+    priceMax,
+    selectedBrand,
+    selectedCountry,
+    selectedCity,
+    minRating,
+    searchQuery,
+    inStockOnly,
+    sortBy,
+    pageSize,
+  ]);
+
+  // Paginated products based on visible count
+  const displayedProducts = useMemo(() => {
+    return filteredProducts.slice(0, visibleCount);
+  }, [filteredProducts, visibleCount]);
 
   const segmentCounts = useMemo(() => {
     return {
@@ -82,8 +202,44 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     };
   }, [products]);
 
+  // Clear all filters handler
+  const handleClearAllFilters = () => {
+    onSelectCategory(null);
+    setPriceMin(0);
+    setPriceMax(10000);
+    setSelectedBrand('');
+    setSelectedCountry('');
+    setSelectedCity('');
+    setMinRating(null);
+    setActiveSegment('all');
+    setInStockOnly(false);
+  };
+
+  const activeFiltersCount = useMemo(() => {
+    let count = 0;
+    if (selectedCategory) count++;
+    if (priceMin > 0 || priceMax < 10000) count++;
+    if (selectedBrand) count++;
+    if (selectedCountry) count++;
+    if (selectedCity) count++;
+    if (minRating !== null) count++;
+    if (activeSegment !== 'all') count++;
+    if (inStockOnly) count++;
+    return count;
+  }, [
+    selectedCategory,
+    priceMin,
+    priceMax,
+    selectedBrand,
+    selectedCountry,
+    selectedCity,
+    minRating,
+    activeSegment,
+    inStockOnly,
+  ]);
+
   return (
-    <div className="py-8 bg-[#F8FAFA] min-h-[calc(100vh-200px)]">
+    <div className="py-6 sm:py-8 bg-[#F8FAFA] min-h-[calc(100vh-200px)]">
       <div className="max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-4">
         {/* Breadcrumb & Header Banner */}
         <div className="mb-6">
@@ -93,7 +249,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({
             <span className="text-[#008080] font-semibold">Shop Catalog</span>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-xs">
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 shadow-xs">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#008080] bg-teal-50 px-2.5 py-1 rounded-md mb-2">
@@ -116,8 +272,8 @@ export const ShopPage: React.FC<ShopPageProps> = ({
               </div>
             </div>
 
-            {/* Segment Filter (CRUCIAL Requirement) */}
-            <div className="mt-6 pt-6 border-t border-slate-100">
+            {/* Segment Quick Filter Pills */}
+            <div className="mt-5 pt-5 border-t border-slate-100">
               <div className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-[#008080]" />
                 <span>Filter by Product Segment</span>
@@ -128,14 +284,14 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveSegment('all')}
-                  className={`flex items-center justify-between px-4 py-3 rounded-xl border font-semibold text-xs transition-all cursor-pointer ${
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border font-semibold text-xs transition-all cursor-pointer ${
                     activeSegment === 'all'
                       ? 'bg-[#008080] text-white border-[#008080] shadow-sm'
                       : 'bg-slate-50 hover:bg-teal-50/50 text-slate-700 border-slate-200/80'
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <Grid className="w-4 h-4" />
+                    <Grid className="w-3.5 h-3.5" />
                     <span>All Products</span>
                   </div>
                   <span
@@ -153,14 +309,14 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveSegment('retail')}
-                  className={`flex items-center justify-between px-4 py-3 rounded-xl border font-semibold text-xs transition-all cursor-pointer ${
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border font-semibold text-xs transition-all cursor-pointer ${
                     activeSegment === 'retail'
                       ? 'bg-[#008080] text-white border-[#008080] shadow-sm'
                       : 'bg-slate-50 hover:bg-emerald-50/50 text-slate-700 border-slate-200/80'
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <ShoppingBag className="w-4 h-4 text-emerald-500" />
+                    <ShoppingBag className="w-3.5 h-3.5 text-emerald-500" />
                     <span>Retail Only</span>
                   </div>
                   <span
@@ -178,14 +334,14 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveSegment('wholesale')}
-                  className={`flex items-center justify-between px-4 py-3 rounded-xl border font-semibold text-xs transition-all cursor-pointer ${
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border font-semibold text-xs transition-all cursor-pointer ${
                     activeSegment === 'wholesale'
                       ? 'bg-[#008080] text-white border-[#008080] shadow-sm'
                       : 'bg-slate-50 hover:bg-amber-50/50 text-slate-700 border-slate-200/80'
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <Package className="w-4 h-4 text-amber-500" />
+                    <Package className="w-3.5 h-3.5 text-amber-500" />
                     <span>Wholesale Only</span>
                   </div>
                   <span
@@ -203,14 +359,14 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveSegment('import')}
-                  className={`flex items-center justify-between px-4 py-3 rounded-xl border font-semibold text-xs transition-all cursor-pointer ${
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border font-semibold text-xs transition-all cursor-pointer ${
                     activeSegment === 'import'
                       ? 'bg-[#008080] text-white border-[#008080] shadow-sm'
                       : 'bg-slate-50 hover:bg-teal-50/50 text-slate-700 border-slate-200/80'
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <Globe className="w-4 h-4 text-[#008080]" />
+                    <Globe className="w-3.5 h-3.5 text-[#008080]" />
                     <span>Import Only</span>
                   </div>
                   <span
@@ -228,109 +384,356 @@ export const ShopPage: React.FC<ShopPageProps> = ({
           </div>
         </div>
 
-        {/* Filters Toolbar: Category, Sort, Stock */}
-        <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 mb-6 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Category dropdown */}
-            <div className="relative">
-              <select
-                value={selectedCategory || ''}
-                onChange={(e) => onSelectCategory(e.target.value || null)}
-                className="appearance-none pl-3 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 focus:outline-none focus:border-[#008080] cursor-pointer"
-              >
-                <option value="">All Categories</option>
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        {/* ========================================================================= */}
+        {/* TWO-COLUMN LAYOUT: SIDEBAR ON LEFT (3 Cols) + PRODUCT CATALOG ON RIGHT (9 Cols) */}
+        {/* ========================================================================= */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* DESKTOP SIDEBAR FILTER (Sticky with Independent Scrolling) */}
+          <aside
+            className="hidden lg:block lg:col-span-3 sticky top-[144px] max-h-[calc(100vh-160px)] overflow-y-auto overscroll-contain pr-1.5 custom-scrollbar shrink-0 select-none"
+            style={{
+              position: 'sticky',
+              top: '144px',
+              maxHeight: 'calc(100vh - 160px)',
+            }}
+          >
+            <ShopSidebarFilter
+              selectedCategory={selectedCategory}
+              onSelectCategory={onSelectCategory}
+              priceMin={priceMin}
+              priceMax={priceMax}
+              onApplyPriceFilter={(min, max) => {
+                setPriceMin(min);
+                setPriceMax(max);
+              }}
+              selectedBrand={selectedBrand}
+              onSelectBrand={setSelectedBrand}
+              selectedCountry={selectedCountry}
+              onSelectCountry={setSelectedCountry}
+              selectedCity={selectedCity}
+              onSelectCity={setSelectedCity}
+              minRating={minRating}
+              onSelectRating={setMinRating}
+              selectedVendorType={activeSegment}
+              onSelectVendorType={setActiveSegment}
+              onClearAllFilters={handleClearAllFilters}
+              categoryCounts={categoryCounts}
+              totalProductsCount={filteredProducts.length}
+            />
+          </aside>
+
+          {/* MAIN CATALOG CONTENT AREA */}
+          <div className="lg:col-span-9 space-y-5">
+            {/* Top Toolbar: Mobile Filter Trigger, In-stock toggle, and Sort selector */}
+            <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Mobile Filter Button (visible only on small/medium screens) */}
+                <button
+                  type="button"
+                  onClick={() => setIsMobileDrawerOpen(true)}
+                  className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 text-[#008080] font-bold cursor-pointer hover:bg-teal-100 transition-colors"
+                >
+                  <Filter className="w-3.5 h-3.5" />
+                  <span>Filters</span>
+                  {activeFiltersCount > 0 && (
+                    <span className="w-4.5 h-4.5 rounded-full bg-[#008080] text-white text-[10px] flex items-center justify-center font-bold">
+                      {activeFiltersCount}
+                    </span>
+                  )}
+                </button>
+
+                {/* In stock toggle */}
+                <label className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-100 text-slate-700 select-none">
+                  <input
+                    type="checkbox"
+                    checked={inStockOnly}
+                    onChange={(e) => setInStockOnly(e.target.checked)}
+                    className="rounded text-[#008080] focus:ring-[#008080] h-3.5 w-3.5"
+                  />
+                  <span>In Stock Only</span>
+                </label>
+
+                {/* Reset button if active filters exist */}
+                {activeFiltersCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearAllFilters}
+                    className="flex items-center gap-1 px-3 py-2 text-[#008080] hover:text-[#006666] font-semibold hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset All ({activeFiltersCount})</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Right Controls: Sort By + Show Limit + Grid/List View Toggle */}
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 ml-auto">
+                {/* Sort By Dropdown */}
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <span className="text-slate-400 font-medium hidden sm:inline">Sort by:</span>
+                  <div className="relative">
+                    <select
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as any)}
+                      className="appearance-none pl-3 pr-8 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-none focus:border-[#008080] cursor-pointer text-xs"
+                    >
+                      <option value="featured">Featured Picks</option>
+                      <option value="price-low">Price: Low to High</option>
+                      <option value="price-high">Price: High to Low</option>
+                      <option value="rating">Highest Rated</option>
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+
+                {/* Show Limit Selector & Grid/List View Toggle */}
+                <ProductToolbarControls
+                  viewMode={viewMode}
+                  onViewModeChange={setViewMode}
+                  pageSize={pageSize}
+                  onPageSizeChange={(newSize) => {
+                    setPageSize(newSize);
+                    setVisibleCount(newSize);
+                  }}
+                />
+              </div>
             </div>
 
-            {/* In stock toggle */}
-            <label className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-100 text-slate-700 select-none">
-              <input
-                type="checkbox"
-                checked={inStockOnly}
-                onChange={(e) => setInStockOnly(e.target.checked)}
-                className="rounded text-[#008080] focus:ring-[#008080] h-3.5 w-3.5"
-              />
-              <span>In Stock Only</span>
-            </label>
+            {/* Active Filter Chips */}
+            {activeFiltersCount > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                  Active Filters:
+                </span>
+                {selectedCategory && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <span>Category: {selectedCategory}</span>
+                    <button
+                      type="button"
+                      onClick={() => onSelectCategory(null)}
+                      className="hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+                {(priceMin > 0 || priceMax < 10000) && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <span>Price: ৳{priceMin} - ৳{priceMax}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPriceMin(0);
+                        setPriceMax(10000);
+                      }}
+                      className="hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+                {selectedBrand && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <span>Brand: {selectedBrand}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBrand('')}
+                      className="hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+                {selectedCountry && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <span>Country: {selectedCountry}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCountry('');
+                        setSelectedCity('');
+                      }}
+                      className="hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+                {selectedCity && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <span>City: {selectedCity}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCity('')}
+                      className="hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+                {minRating !== null && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <span>Rating: {minRating}★ & Up</span>
+                    <button
+                      type="button"
+                      onClick={() => setMinRating(null)}
+                      className="hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+                {activeSegment !== 'all' && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <span className="capitalize">Type: {activeSegment}</span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveSegment('all')}
+                      className="hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+              </div>
+            )}
 
-            {/* Reset button if active filters */}
-            {(activeSegment !== 'all' || selectedCategory || inStockOnly || searchQuery) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveSegment('all');
-                  onSelectCategory(null);
-                  setInStockOnly(false);
-                }}
-                className="flex items-center gap-1 px-3 py-2 text-[#008080] hover:text-[#006666] font-semibold hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Filters</span>
-              </button>
+            {/* Product Grid */}
+            {filteredProducts.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center">
+                <ShoppingBag className="w-12 h-12 text-slate-300 mb-3" />
+                <h3 className="text-base font-bold text-slate-800">
+                  No products match your filters
+                </h3>
+                <p className="text-xs text-slate-400 mt-1 max-w-sm">
+                  Try clearing some filter criteria or adjusting your price range to see available products.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleClearAllFilters}
+                  className="mt-4 px-5 py-2.5 text-xs font-extrabold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-colors cursor-pointer"
+                >
+                  Clear All Filters
+                </button>
+              </div>
+            ) : (
+              <>
+                {viewMode === 'grid' ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
+                    {displayedProducts.map((product) => (
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        onAddToCart={onAddToCart}
+                        onBuyNow={onBuyNow}
+                        onToggleWishlist={onToggleWishlist}
+                        isWishlisted={wishlistIds.includes(product.id)}
+                        onQuickView={onQuickView}
+                        layout="grid"
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-4">
+                    {displayedProducts.map((product) => (
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        onAddToCart={onAddToCart}
+                        onBuyNow={onBuyNow}
+                        onToggleWishlist={onToggleWishlist}
+                        isWishlisted={wishlistIds.includes(product.id)}
+                        onQuickView={onQuickView}
+                        layout="list"
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {/* Load More Pagination */}
+                <LoadMorePagination
+                  visibleCount={visibleCount}
+                  totalCount={filteredProducts.length}
+                  pageSize={pageSize}
+                  onLoadMore={() => setVisibleCount((prev) => prev + pageSize)}
+                />
+              </>
             )}
           </div>
+        </div>
+      </div>
 
-          {/* Sort By Dropdown */}
-          <div className="flex items-center gap-2 ml-auto">
-            <span className="text-slate-400 font-medium">Sort by:</span>
-            <div className="relative">
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
-                className="appearance-none pl-3 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 focus:outline-none focus:border-[#008080] cursor-pointer"
+      {/* ========================================================================= */}
+      {/* MOBILE RESPONSIVE FILTER DRAWER (SLIDE-OVER)                              */}
+      {/* ========================================================================= */}
+      {isMobileDrawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          {/* Backdrop */}
+          <div
+            onClick={() => setIsMobileDrawerOpen(false)}
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+          />
+
+          {/* Drawer Content */}
+          <div className="relative w-[85vw] max-w-xs h-full bg-[#F8FAFA] shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200">
+            {/* Drawer Header */}
+            <div className="p-4 bg-white border-b border-slate-200/90 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Filter className="w-4 h-4 text-[#008080]" />
+                <h2 className="font-extrabold text-sm text-slate-900 font-display">
+                  Filter Products
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileDrawerOpen(false)}
+                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
               >
-                <option value="featured">Featured Picks</option>
-                <option value="price-low">Price: Low to High</option>
-                <option value="price-high">Price: High to Low</option>
-                <option value="rating">Highest Rated</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Filter Cards */}
+            <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3.5 custom-scrollbar">
+              <ShopSidebarFilter
+                selectedCategory={selectedCategory}
+                onSelectCategory={onSelectCategory}
+                priceMin={priceMin}
+                priceMax={priceMax}
+                onApplyPriceFilter={(min, max) => {
+                  setPriceMin(min);
+                  setPriceMax(max);
+                }}
+                selectedBrand={selectedBrand}
+                onSelectBrand={setSelectedBrand}
+                selectedCountry={selectedCountry}
+                onSelectCountry={setSelectedCountry}
+                selectedCity={selectedCity}
+                onSelectCity={setSelectedCity}
+                minRating={minRating}
+                onSelectRating={setMinRating}
+                selectedVendorType={activeSegment}
+                onSelectVendorType={setActiveSegment}
+                onClearAllFilters={handleClearAllFilters}
+                categoryCounts={categoryCounts}
+                totalProductsCount={filteredProducts.length}
+              />
+            </div>
+
+            {/* Drawer Footer */}
+            <div className="p-3.5 bg-white border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setIsMobileDrawerOpen(false)}
+                className="w-full py-2.5 px-4 bg-[#008080] hover:bg-[#006666] text-white text-xs font-extrabold rounded-xl shadow-sm text-center cursor-pointer"
+              >
+                Show {filteredProducts.length} Results
+              </button>
             </div>
           </div>
         </div>
-
-        {/* Product Grid */}
-        {filteredProducts.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center">
-            <ShoppingBag className="w-12 h-12 text-slate-300 mb-3" />
-            <h3 className="text-base font-bold text-slate-800">No products match your filters</h3>
-            <p className="text-xs text-slate-400 mt-1 max-w-sm">
-              Try switching your segment tab or clearing your category / search terms to view available items.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveSegment('all');
-                onSelectCategory(null);
-                setInStockOnly(false);
-              }}
-              className="mt-4 px-4 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-colors cursor-pointer"
-            >
-              Clear All Filters
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {filteredProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                onAddToCart={onAddToCart}
-                onBuyNow={onBuyNow}
-                onToggleWishlist={onToggleWishlist}
-                isWishlisted={wishlistIds.includes(product.id)}
-                onQuickView={onQuickView}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 };
+

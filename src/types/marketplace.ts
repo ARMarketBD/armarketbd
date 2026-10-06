@@ -15,9 +15,12 @@ export interface Product {
     name: string;
     badge: string;
     verified: boolean;
+    location?: string;
   };
   moq?: number; // Minimum Order Quantity for wholesale
   originCountry?: string; // For import items
+  supplierCity?: string; // For location cascading filters
+  supplierCountry?: string; // For supplier location filters
   shippingTime?: string;
   inStock: boolean;
   isTrending?: boolean;

@@ -254,7 +254,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
           {/* LEFT: Main Hero Slider (9 Cols on Desktop, Slim Aspect 1200:320) */}
           <div
             onClick={() => handleCtaClick(slide.ctaLink)}
-            className="lg:col-span-9 rounded-2xl relative overflow-hidden shadow-xs border border-slate-200/90 hover:border-teal-400/80 transition-all flex flex-col justify-between aspect-[1200/320] min-h-[220px] max-h-[250px] cursor-pointer group bg-slate-900"
+            className="lg:col-span-9 w-full h-[235px] lg:h-[245px] min-h-[220px] max-h-[250px] rounded-2xl relative overflow-hidden shadow-xs border border-slate-200/90 hover:border-teal-400/80 transition-all flex flex-col justify-between cursor-pointer group bg-slate-900"
           >
             {/* Full Banner Image (Full Frame - Clean Aspect Display) */}
             <img
@@ -354,7 +354,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
           {/* RIGHT: Side Banner Card (3 Cols on Desktop, Equal Height Stretched) */}
           <div
             onClick={() => handleCtaClick(activeSideCard?.ctaLink || 'chat-ai')}
-            className="lg:col-span-3 rounded-2xl text-white relative overflow-hidden shadow-xs border border-slate-200/90 hover:border-teal-400/80 transition-all flex flex-col justify-between aspect-[400/320] min-h-[220px] max-h-[250px] group cursor-pointer bg-slate-900"
+            className="lg:col-span-3 w-full h-[235px] lg:h-[245px] min-h-[220px] max-h-[250px] rounded-2xl text-white relative overflow-hidden shadow-xs border border-slate-200/90 hover:border-teal-400/80 transition-all flex flex-col justify-between group cursor-pointer bg-slate-900"
           >
             {/* Dynamic Background Carousel Images (Auto-play Carousel behind static overlay) */}
             {sideBanners.length > 0 ? (

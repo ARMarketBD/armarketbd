@@ -172,29 +172,64 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onAddToCart(product, quantity);
-                    onClose();
-                  }}
-                  className="flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080] hover:text-white rounded-xl border border-[#008080]/20 transition-colors"
-                >
-                  <ShoppingBag className="w-4 h-4" />
-                  <span>Add to Cart</span>
-                </button>
+                {product.segment === 'wholesale' ||
+                product.segment === 'import' ||
+                (product as any).vendor_type?.toLowerCase() === 'wholesaler' ||
+                (product as any).vendor_type?.toLowerCase() === 'importer' ||
+                (product as any).vendor_type?.toLowerCase() === 'wholesale' ||
+                (product as any).vendor_type?.toLowerCase() === 'import' ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onAddToCart(product, quantity);
+                        onClose();
+                      }}
+                      className="flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080] hover:text-white rounded-xl border border-[#008080]/20 transition-colors cursor-pointer"
+                    >
+                      <ShoppingBag className="w-4 h-4" />
+                      <span>Add to Cart</span>
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    onBuyNow(product, quantity);
-                    onClose();
-                  }}
-                  className="flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md transition-colors"
-                >
-                  <span>Buy Now</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onBuyNow(product, quantity);
+                        onClose();
+                      }}
+                      className="flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-white bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 rounded-xl shadow-md transition-colors cursor-pointer"
+                    >
+                      <span>Pay Advance</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onBuyNow(product, quantity);
+                        onClose();
+                      }}
+                      className="flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md transition-colors cursor-pointer"
+                    >
+                      <span>Buy Now</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onAddToCart(product, quantity);
+                        onClose();
+                      }}
+                      className="flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080] hover:text-white rounded-xl border border-[#008080]/20 transition-colors cursor-pointer"
+                    >
+                      <ShoppingBag className="w-4 h-4" />
+                      <span>Add to Cart</span>
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>
