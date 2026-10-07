@@ -1,7 +1,22 @@
 import { Router, Request, Response } from 'express';
+import fs from 'fs';
+import path from 'path';
 import { GoogleGenAI } from '@google/genai';
 import { db } from '../db';
 import { authMiddleware, requireRole } from '../middleware/security';
+import {
+  getIvrSettings,
+  saveIvrSettings,
+  triggerTestCall,
+  dispatchOutboundIvrCall,
+  enqueueOrderForIvr,
+  handleIvrCallback,
+  getLiveCallMonitor,
+  manualConfirmOrder,
+  manualCancelOrder,
+  manualRetryCall,
+  simulateBulkOrders,
+} from '../services/ivrService';
 
 export const adminRouter = Router();
 
@@ -351,6 +366,8 @@ adminRouter.patch('/orders/:id/status', (req: Request, res: Response): void => {
   }
 });
 
+const SETTINGS_FILE = path.join(process.cwd(), 'data', 'platform_settings.json');
+
 // Platform Settings In-Memory Store
 let platformSettings: Record<string, any> = {
   generalIdentity: {
@@ -391,7 +408,65 @@ let platformSettings: Record<string, any> = {
     maintenanceMessage: 'System is undergoing scheduled security upgrades. Please check back shortly.',
     aiModerationSensitivity: 'High (Strict Filter)',
   },
+  advancePayment: {
+    minAdvancePercent: 20,
+    allowFullPayment: true,
+    accountsInfo: {
+      bkashNumber: '01711-234567',
+      bkashAccountType: 'Merchant',
+      nagadNumber: '01811-987654',
+      nagadAccountType: 'Personal',
+      rocketNumber: '01911-554433-8',
+      rocketAccountType: 'Personal',
+      bankName: 'City Bank PLC',
+      bankAccountName: 'AR MARKET BD LTD',
+      bankAccountNumber: '1102983746001',
+      bankBranch: 'Gulshan Branch, Dhaka',
+      bankRoutingNumber: '225271890',
+      instructionsBn: 'Complete payment to the designated account number above and provide your sender phone number and TrxID.',
+      instructionsEn: 'Complete payment to the designated account number above and provide your sender phone number and TrxID.',
+    },
+  },
+  ipNumberApi: {
+    gatewayUrl: 'https://api.your-pbx-provider.com/v1',
+    apiAuthKey: 'pbx_live_key_9938a8e104fbd73a8829',
+    autoRetryPolicy: true,
+    maxRetries: 3,
+    retryInterval: 30,
+    supportTransferExt: '101',
+    autoDistribution: true,
+  },
 };
+
+// Initialize platform settings from disk if available
+try {
+  if (fs.existsSync(SETTINGS_FILE)) {
+    const raw = fs.readFileSync(SETTINGS_FILE, 'utf-8');
+    const parsed = JSON.parse(raw);
+    platformSettings = {
+      ...platformSettings,
+      ...parsed,
+      ipNumberApi: {
+        ...platformSettings.ipNumberApi,
+        ...(parsed.ipNumberApi || {}),
+      },
+    };
+  }
+} catch (err) {
+  console.error('Error loading platform settings from disk:', err);
+}
+
+function saveSettingsToDisk() {
+  try {
+    const dir = path.dirname(SETTINGS_FILE);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(platformSettings, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Error saving platform settings to disk:', err);
+  }
+}
 
 /**
  * GET /api/admin/platform-settings
@@ -409,14 +484,25 @@ adminRouter.get('/platform-settings', (_req: Request, res: Response): void => {
 adminRouter.post('/platform-settings', (req: Request, res: Response): void => {
   try {
     const { section, data } = req.body;
-    if (section && data) {
+    if (section === 'ipNumberApi' && data) {
+      const saved = saveIvrSettings(data);
+      platformSettings.ipNumberApi = {
+        ...data,
+        apiAuthKey: saved.apiAuthKey,
+        encryptedAuthKey: saved.encryptedAuthKey,
+      };
+    } else if (section && data) {
       platformSettings[section] = {
         ...platformSettings[section],
         ...data,
       };
     } else if (data) {
+      if (data.ipNumberApi) {
+        saveIvrSettings(data.ipNumberApi);
+      }
       platformSettings = { ...platformSettings, ...data };
     }
+    saveSettingsToDisk();
     res.json({
       success: true,
       message: 'Platform settings saved successfully.',
@@ -424,6 +510,190 @@ adminRouter.post('/platform-settings', (req: Request, res: Response): void => {
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to save settings.' });
+  }
+});
+
+/**
+ * GET /api/admin/ivr/settings
+ * Retrieves active IVR configuration
+ */
+adminRouter.get('/ivr/settings', (_req: Request, res: Response): void => {
+  try {
+    const config = getIvrSettings();
+    res.json({
+      success: true,
+      settings: config,
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch IVR settings' });
+  }
+});
+
+/**
+ * POST /api/admin/ivr/test-call
+ * Triggers outbound test IVR call and returns real HTTP status feedback
+ */
+adminRouter.post('/ivr/test-call', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { phone, test_order_id } = req.body;
+    const testPhone = phone || '+880 1711-000000';
+    const result = await triggerTestCall(testPhone, test_order_id);
+    res.json(result);
+  } catch (error: any) {
+    console.error('Error during test call dispatch:', error);
+    res.status(500).json({
+      success: false,
+      httpStatus: 500,
+      error: error.message || 'Internal error dispatching test call',
+    });
+  }
+});
+
+/**
+ * POST /api/admin/ivr/dispatch-call
+ * Triggers an immediate outbound IVR confirmation call for an existing order
+ */
+adminRouter.post('/ivr/dispatch-call', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { order_id, phone } = req.body;
+    if (!order_id) {
+      res.status(400).json({ success: false, error: 'Order ID is required' });
+      return;
+    }
+    const result = await dispatchOutboundIvrCall(order_id, phone);
+    res.json(result);
+  } catch (error: any) {
+    console.error('Error dispatching IVR call:', error);
+    res.status(500).json({ success: false, error: error.message || 'Failed to dispatch IVR call' });
+  }
+});
+
+/**
+ * POST /api/admin/ivr/simulate-keypress
+ * Simulates a DTMF Keypress (1: Confirm, 2: Cancel, 9: Agent, or unanswered/busy)
+ */
+adminRouter.post('/ivr/simulate-keypress', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { order_id, keypress } = req.body;
+    if (!order_id || !keypress) {
+      res.status(400).json({ success: false, error: 'order_id and keypress are required' });
+      return;
+    }
+
+    const payload: any = {
+      order_id,
+      call_id: `sim_${Date.now()}`,
+      duration_seconds: 15,
+    };
+
+    if (keypress === '1' || keypress === '2' || keypress === '9') {
+      payload.digits = keypress;
+      payload.event = keypress === '1' ? 'confirm' : keypress === '2' ? 'cancel' : 'support_transfer';
+      payload.call_status = 'answered';
+    } else {
+      payload.call_status = keypress; // 'unanswered' | 'busy' | 'failed'
+      payload.event = keypress === 'busy' ? 'busy' : 'no_answer';
+    }
+
+    const callbackResult = await handleIvrCallback(payload);
+    const updatedOrder = db.findOrderById(order_id);
+
+    res.json({
+      ...callbackResult,
+      order: updatedOrder,
+    });
+  } catch (error: any) {
+    console.error('Error simulating IVR keypress:', error);
+    res.status(500).json({ success: false, error: error.message || 'Failed to simulate keypress' });
+  }
+});
+
+/**
+ * GET /api/admin/ivr/live-monitor
+ * Returns real-time active calls, waiting queue, failed calls, and stats
+ */
+adminRouter.get('/ivr/live-monitor', (_req: Request, res: Response): void => {
+  try {
+    const data = getLiveCallMonitor();
+    res.json(data);
+  } catch (error) {
+    console.error('Error fetching live call monitor:', error);
+    res.status(500).json({ success: false, error: 'Failed to retrieve live call monitor data' });
+  }
+});
+
+/**
+ * POST /api/admin/ivr/manual-confirm
+ * Super Admin manually confirms an order from Live Calls Panel
+ */
+adminRouter.post('/ivr/manual-confirm', (req: Request, res: Response): void => {
+  try {
+    const { order_id } = req.body;
+    if (!order_id) {
+      res.status(400).json({ success: false, error: 'Order ID is required' });
+      return;
+    }
+    const result = manualConfirmOrder(order_id);
+    res.json(result);
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message || 'Failed to confirm order' });
+  }
+});
+
+/**
+ * POST /api/admin/ivr/manual-cancel
+ * Super Admin manually cancels an order from Live Calls Panel
+ */
+adminRouter.post('/ivr/manual-cancel', (req: Request, res: Response): void => {
+  try {
+    const { order_id, reason } = req.body;
+    if (!order_id) {
+      res.status(400).json({ success: false, error: 'Order ID is required' });
+      return;
+    }
+    const result = manualCancelOrder(order_id, reason);
+    res.json(result);
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message || 'Failed to cancel order' });
+  }
+});
+
+/**
+ * POST /api/admin/ivr/manual-retry
+ * Super Admin manually retries calling an order from Live Calls Panel
+ */
+adminRouter.post('/ivr/manual-retry', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { order_id, phone } = req.body;
+    if (!order_id) {
+      res.status(400).json({ success: false, error: 'Order ID is required' });
+      return;
+    }
+    const result = await manualRetryCall(order_id, phone);
+    res.json(result);
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message || 'Failed to retry call' });
+  }
+});
+
+/**
+ * POST /api/admin/ivr/simulate-bulk
+ * Creates 3 bulk orders and enqueues them for live queue testing
+ */
+adminRouter.post('/ivr/simulate-bulk', async (req: Request, res: Response): Promise<void> => {
+  try {
+    if (process.env.NODE_ENV === 'production') {
+      res.status(403).json({
+        success: false,
+        error: 'Simulate bulk orders is restricted to local development environment.',
+      });
+      return;
+    }
+    const count = Number(req.body.count) || 3;
+    const result = await simulateBulkOrders(count);
+    res.json(result);
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message || 'Failed to simulate bulk orders' });
   }
 });
 
@@ -848,6 +1118,68 @@ adminRouter.post('/commission-settings', (req: Request, res: Response): void => 
   } catch (error) {
     console.error('Error updating commission settings:', error);
     res.status(500).json({ error: 'Failed to update commission settings.' });
+  }
+});
+
+/**
+ * POST /api/admin/orders/:id/verify-payment
+ * Verify or Reject Advance / Full Payment
+ */
+adminRouter.post('/orders/:id/verify-payment', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { action, notes } = req.body; // action: 'approve' | 'reject'
+    const order = db.findOrderById(id);
+    if (!order) {
+      res.status(404).json({ success: false, error: 'Order not found' });
+      return;
+    }
+
+    const isApprove = action === 'approve' || action === 'verify';
+    const updatedStatus = isApprove
+      ? order.status === 'pending' || order.status === 'advance_pending'
+        ? 'processing'
+        : order.status
+      : 'manual_review_needed';
+
+    const updatedPaymentStatus = isApprove
+      ? order.payment_choice === 'full'
+        ? 'full_verified'
+        : 'advance_verified'
+      : 'rejected';
+
+    const updated = db.updateOrder(id, {
+      payment_status: updatedPaymentStatus,
+      status: updatedStatus,
+      is_advance_paid: isApprove ? true : order.is_advance_paid,
+      payment_verified_at: new Date().toISOString(),
+      payment_verified_by: (req as any).user?.username || 'Super Admin',
+      ivr_notes: notes
+        ? `${order.ivr_notes || ''} [Payment Verification]: ${notes}`
+        : order.ivr_notes,
+    });
+
+    // Auto-transfer to Confirmation Calls / IVR Auto-Dialing Queue when advance payment is verified
+    let ivrDispatchResult: any = null;
+    if (isApprove) {
+      try {
+        ivrDispatchResult = await enqueueOrderForIvr(id, order.buyer_phone);
+      } catch (ivrErr) {
+        console.warn('IVR dispatch after payment verification notice:', ivrErr);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: isApprove
+        ? `Payment for Order #${id} verified! Order automatically queued for automated IVR Confirmation Call.`
+        : `Payment for Order #${id} marked as rejected / invalid.`,
+      order: updated,
+      ivr_dispatch: ivrDispatchResult,
+    });
+  } catch (error) {
+    console.error('Error verifying order payment:', error);
+    res.status(500).json({ success: false, error: 'Failed to verify payment.' });
   }
 });
 

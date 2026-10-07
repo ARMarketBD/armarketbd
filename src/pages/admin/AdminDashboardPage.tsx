@@ -19,6 +19,10 @@ import { CategoryManagementView } from '../../components/admin/views/CategoryMan
 import { BrandManagementView } from '../../components/admin/views/BrandManagementView';
 import { CommissionSettingsView } from '../../components/admin/views/CommissionSettingsView';
 import { SpecialOffersView } from '../../components/admin/views/SpecialOffersView';
+import { IpNumberApiView } from '../../components/admin/views/IpNumberApiView';
+import { ConfirmationCallsView } from '../../components/admin/views/ConfirmationCallsView';
+import { AdvancePaymentSettingsView } from '../../components/admin/views/AdvancePaymentSettingsView';
+import { AdvancePaymentOrdersView } from '../../components/admin/views/AdvancePaymentOrdersView';
 import { GeneralModuleView } from '../../components/admin/views/GeneralModuleView';
 import { useAuth } from '../../context/AuthContext';
 import { adminApi } from '../../services/adminApi';
@@ -52,6 +56,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [newSellersCount, setNewSellersCount] = useState<number>(0);
   const [newCustomersCount, setNewCustomersCount] = useState<number>(0);
   const [pendingVerificationsCount, setPendingVerificationsCount] = useState<number>(0);
+  const [liveCallsCount, setLiveCallsCount] = useState<number>(0);
+  const [pendingAdvanceCount, setPendingAdvanceCount] = useState<number>(0);
 
   const fetchLiveCounts = useCallback(async () => {
     try {
@@ -81,6 +87,22 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         setNewSellersCount(unreadSellers);
         setNewCustomersCount(unreadCustomers);
         setPendingVerificationsCount(unreadVerifications);
+      }
+
+      // Check active and queued calls for live sidebar badge
+      const monitor = await adminApi.getLiveIvrMonitor();
+      if (monitor && monitor.stats) {
+        const activeAndQueued = (monitor.stats.activeCount || 0) + (monitor.stats.queuedCount || 0);
+        setLiveCallsCount(activeAndQueued);
+      }
+
+      // Check pending advance payment orders
+      const ordersRes = await adminApi.getOrders();
+      if (ordersRes.success && ordersRes.orders) {
+        const pendingAdv = ordersRes.orders.filter(
+          (o) => o.payment_status === 'advance_pending'
+        ).length;
+        setPendingAdvanceCount(pendingAdv);
       }
     } catch {
       // Ignored in background poll
@@ -149,6 +171,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           pendingVerificationsCount={pendingVerificationsCount}
           newSellersCount={newSellersCount}
           newCustomersCount={newCustomersCount}
+          liveCallsCount={liveCallsCount}
+          pendingAdvanceCount={pendingAdvanceCount}
         />
 
         {/* Main Content Area */}
@@ -214,6 +238,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 <PaymentTaxView onShowToast={onShowToast} />
               )}
 
+              {activeView === 'ip-number-api' && (
+                <IpNumberApiView onShowToast={onShowToast} />
+              )}
+
               {activeView === 'manage-product' && (
                 <ManageProductsView onShowToast={onShowToast} />
               )}
@@ -242,6 +270,18 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 <SpecialOffersView onShowToast={onShowToast} />
               )}
 
+              {activeView === 'confirmation-calls' && (
+                <ConfirmationCallsView onShowToast={onShowToast} />
+              )}
+
+              {(activeView === 'advance-payment-settings' || activeView === 'advance-payment') && (
+                <AdvancePaymentSettingsView onShowToast={onShowToast} />
+              )}
+
+              {activeView === 'advance-payment-orders' && (
+                <AdvancePaymentOrdersView onShowToast={onShowToast} />
+              )}
+
               {/* All other modules handled smoothly with specialized controls */}
               {![
                 'overview',
@@ -254,6 +294,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 'manage-product',
                 'delivery-settings',
                 'manage-courier',
+                'confirmation-calls',
+                'advance-payment',
+                'advance-payment-settings',
+                'advance-payment-orders',
                 'category',
                 'brand',
                 'commission-settings',
@@ -263,6 +307,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 'seo-xml-sitemap',
                 'seo-robots-txt',
                 'payment-tax',
+                'ip-number-api',
               ].includes(activeView) && (
                 <GeneralModuleView
                   viewKey={activeView}

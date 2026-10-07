@@ -11,6 +11,12 @@ import { userRouter } from './server/routes/userRoutes';
 import { uploadRouter } from './server/routes/uploadRoutes';
 import { db } from './server/db';
 import { PORT } from './server/config';
+import {
+  startIvrScheduler,
+  handleIvrCallback,
+  dispatchOutboundIvrCall,
+  enqueueOrderForIvr,
+} from './server/services/ivrService';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -149,24 +155,92 @@ async function startServer() {
     }
   });
 
+  // Public endpoint for advance payment settings (For checkout dynamic calculation)
+  app.get('/api/advance-payment/settings', (_req, res) => {
+    try {
+      const settingsFile = path.join(process.cwd(), 'data', 'platform_settings.json');
+      let advSettings = {
+        minAdvancePercent: 20,
+        allowFullPayment: true,
+        accountsInfo: {
+          bkashNumber: '01711-234567',
+          bkashAccountType: 'Merchant',
+          nagadNumber: '01811-987654',
+          nagadAccountType: 'Personal',
+          rocketNumber: '01911-554433-8',
+          rocketAccountType: 'Personal',
+          bankName: 'City Bank PLC',
+          bankAccountName: 'AR MARKET BD LTD',
+          bankAccountNumber: '1102983746001',
+          bankBranch: 'Gulshan Branch, Dhaka',
+          bankRoutingNumber: '225271890',
+          instructionsBn: 'বিকাশ/নগদ/রকেটে উল্লিখিত নাম্বারে Send Money / Payment সম্পন্ন করে ট্রানজেকশন আইডি (TrxID) ও আপনার প্রেরক নাম্বার ইনপুট দিন।',
+          instructionsEn: 'Complete payment to the designated account number above and provide your sender phone number and TrxID.',
+        },
+      };
+
+      if (fs.existsSync(settingsFile)) {
+        const raw = fs.readFileSync(settingsFile, 'utf-8');
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.advancePayment) {
+          advSettings = {
+            ...advSettings,
+            ...parsed.advancePayment,
+            accountsInfo: {
+              ...advSettings.accountsInfo,
+              ...(parsed.advancePayment.accountsInfo || {}),
+            },
+          };
+        }
+      }
+      res.json({ success: true, settings: advSettings });
+    } catch (err) {
+      res.status(500).json({ error: 'Failed to retrieve advance payment settings' });
+    }
+  });
+
   // Strict Mixed Cart & Advance Payment Checkout Endpoint
-  app.post('/api/checkout', (req, res) => {
+  app.post('/api/checkout', async (req, res) => {
     try {
       const {
         cart = [],
         items = [],
         selectedDistrict = 'Dhaka',
         deliveryAddress = '',
-        paymentMethod = 'Cash on Delivery (COD)',
+        paymentMethod = 'bKash Escrow Advance',
+        paymentChoice = 'advance', // 'advance' | 'full'
+        senderNumber = '',
+        transactionId = '',
         isAdvancePaid = false,
         grandTotal = 0,
         subtotal = 0,
+        advancePercent: reqAdvancePercent,
+        advanceAmount: reqAdvanceAmount,
+        paidAmount: reqPaidAmount,
+        dueAmount: reqDueAmount,
       } = req.body;
 
       const orderItems = cart.length > 0 ? cart : items;
       if (!Array.isArray(orderItems) || orderItems.length === 0) {
         return res.status(400).json({ success: false, error: 'Cart is empty.' });
       }
+
+      // Read configured advance payment settings
+      const settingsFile = path.join(process.cwd(), 'data', 'platform_settings.json');
+      let minAdvancePercent = 20;
+      let allowFullPayment = true;
+      try {
+        if (fs.existsSync(settingsFile)) {
+          const raw = fs.readFileSync(settingsFile, 'utf-8');
+          const parsed = JSON.parse(raw);
+          if (parsed?.advancePayment?.minAdvancePercent !== undefined) {
+            minAdvancePercent = Number(parsed.advancePayment.minAdvancePercent) || 20;
+          }
+          if (parsed?.advancePayment?.allowFullPayment !== undefined) {
+            allowFullPayment = Boolean(parsed.advancePayment.allowFullPayment);
+          }
+        }
+      } catch (_) {}
 
       // 1. Strict Backend Scan: Check all cart items for Wholesale or Import segments
       let hasWholesaleOrImport = false;
@@ -205,63 +279,143 @@ async function startServer() {
 
       const isMixedCart = retailCount > 0 && hasWholesaleOrImport;
 
-      // 2. Strict Rule Enforcement: If cart has wholesale/import, pure zero-advance COD is rejected
-      const isPureCod =
-        paymentMethod === 'Cash on Delivery (COD)' &&
-        !isAdvancePaid &&
-        !String(paymentMethod).toLowerCase().includes('advance') &&
-        !String(paymentMethod).toLowerCase().includes('bkash') &&
-        !String(paymentMethod).toLowerCase().includes('nagad');
+      // 2. Strict Rule Enforcement:
+      // Retail: No Advance Required (Cash on Delivery). Immediate IVR Confirmation Call dispatched.
+      // Wholesale / Import: Mandatory Advance Payment (Pending Admin Verification before IVR call).
+      const requiresAdvance = hasWholesaleOrImport;
+      const isFullPaymentChosen = requiresAdvance && paymentChoice === 'full' && allowFullPayment;
 
-      if (hasWholesaleOrImport && isPureCod) {
-        return res.status(400).json({
-          success: false,
-          error:
-            'আপনার কার্টে হোলসেল/ইমপোর্ট প্রোডাক্ট রয়েছে, তাই অর্ডারটি নিশ্চিত করতে অ্যাডভান্স পেমেন্ট সম্পন্ন করুন।',
-          requires_advance: true,
-          advance_percent: 20,
-          is_mixed_cart: isMixedCart,
-        });
-      }
-
-      // 3. Calculate Escrow Advance Amount (20% for wholesale/import)
       const calculatedTotal = Number(grandTotal) || Number(subtotal) || 1000;
-      const advancePercent = hasWholesaleOrImport ? 20 : 0;
-      const advanceAmount = hasWholesaleOrImport ? Math.round((calculatedTotal * advancePercent) / 100) : 0;
-      const dueAmount = calculatedTotal - advanceAmount;
+      const activeAdvancePercent = requiresAdvance ? (minAdvancePercent || 20) : 0;
+      const calculatedAdvanceAmount = requiresAdvance ? Math.round((calculatedTotal * activeAdvancePercent) / 100) : 0;
 
-      const orderId = `ORD-2026-${Math.floor(10000 + Math.random() * 90000)}`;
-      const createdOrder = {
+      const finalPaidAmount = !requiresAdvance
+        ? 0
+        : isFullPaymentChosen
+        ? calculatedTotal
+        : reqPaidAmount || calculatedAdvanceAmount;
+
+      const finalDueAmount = !requiresAdvance
+        ? calculatedTotal
+        : isFullPaymentChosen
+        ? 0
+        : Math.max(0, calculatedTotal - finalPaidAmount);
+
+      const orderId = req.body.id || `ORD-2026-${Math.floor(10000 + Math.random() * 90000)}`;
+      const buyerName = req.body.buyer_name || 'Customer';
+      const buyerPhone = req.body.buyer_phone || req.body.phone || senderNumber || '+880 1711-234567';
+      const orderSegment = hasWholesaleOrImport
+        ? importCount > 0
+          ? 'import'
+          : 'wholesale'
+        : 'retail';
+
+      const formattedItems = orderItems.map((raw: any) => {
+        const prod = raw.product || raw;
+        return {
+          product_id: prod.id || raw.product_id || `prod_${Date.now()}`,
+          title: prod.title || raw.title || 'Product Item',
+          quantity: Number(raw.quantity) || 1,
+          price: Number(prod.price || raw.price) || 0,
+          seller_id: prod.seller?.id || prod.seller_id || raw.seller_id || 'usr_demo_seller',
+          shop_id: prod.shop_id || raw.shop_id,
+        };
+      });
+
+      const paymentMethodCalculated = !requiresAdvance
+        ? 'Cash on Delivery (Retail)'
+        : paymentMethod || (isFullPaymentChosen ? '100% Full Payment' : `${activeAdvancePercent}% Advance Deposit`);
+
+      const paymentStatus = !requiresAdvance
+        ? 'pending'
+        : isFullPaymentChosen
+        ? 'advance_pending'
+        : 'advance_pending';
+
+      const initialStatus = 'pending';
+
+      const initialIvrStatus = !requiresAdvance ? 'calling' : 'pending_advance_verification';
+      const initialIvrNotes = !requiresAdvance
+        ? 'Retail Cash on Delivery order placed. Automated IVR order confirmation call dispatched.'
+        : `Wholesale/Import order placed. Advance payment (৳${finalPaidAmount.toLocaleString()}) recorded with TrxID: ${transactionId || 'N/A'}. Awaiting Admin verification in Advance Payment Orders.`;
+
+      const createdOrder = db.createOrder({
         id: orderId,
-        created_at: new Date().toISOString(),
-        district: selectedDistrict,
-        delivery_address: deliveryAddress || `${selectedDistrict}, Bangladesh`,
-        payment_method: paymentMethod,
-        is_advance_paid: hasWholesaleOrImport ? true : Boolean(isAdvancePaid),
-        requires_advance: hasWholesaleOrImport,
-        advance_percent: advancePercent,
-        advance_amount: advanceAmount,
-        due_amount: dueAmount,
+        buyer_id: req.body.buyer_id || 'usr_demo_buyer',
+        buyer_name: buyerName,
+        buyer_customer_id: req.body.buyer_customer_id || 'CUST-10001',
+        buyer_phone: buyerPhone,
+        buyer_address: deliveryAddress || `${selectedDistrict}, Bangladesh`,
+        buyer_district: selectedDistrict,
+        items: formattedItems,
         total_amount: calculatedTotal,
-        items_count: orderItems.length,
-        is_mixed_cart: isMixedCart,
-        wholesale_items_count: wholesaleCount,
-        import_items_count: importCount,
-        retail_items_count: retailCount,
-        status: hasWholesaleOrImport ? 'processing' : 'pending',
-      };
+        payment_method: paymentMethodCalculated,
+        payment_choice: isFullPaymentChosen ? 'full' : requiresAdvance ? 'advance' : 'cod',
+        sender_number: senderNumber || (requiresAdvance ? buyerPhone : undefined),
+        transaction_id: transactionId || (requiresAdvance ? `TXN${Math.random().toString(36).substring(2, 9).toUpperCase()}` : undefined),
+        payment_status: paymentStatus,
+        is_advance_paid: requiresAdvance,
+        requires_advance: requiresAdvance,
+        advance_percent: activeAdvancePercent,
+        advance_amount: calculatedAdvanceAmount,
+        paid_amount: finalPaidAmount,
+        due_amount: finalDueAmount,
+        order_segment: orderSegment,
+        ivr_status: initialIvrStatus,
+        ivr_notes: initialIvrNotes,
+        status: initialStatus,
+      });
+
+      // Dispatch or Enqueue outbound IVR confirmation call immediately for Retail COD orders
+      let ivrDispatchResult: any = null;
+      if (!requiresAdvance) {
+        try {
+          ivrDispatchResult = await enqueueOrderForIvr(createdOrder.id, buyerPhone);
+        } catch (ivrErr) {
+          console.warn('Initial IVR dispatch non-blocking notice:', ivrErr);
+        }
+      }
 
       res.status(200).json({
         success: true,
-        order: createdOrder,
-        message: hasWholesaleOrImport
-          ? 'অ্যাডভান্স পেমেন্ট সফলভাবে সম্পন্ন হয়েছে এবং অর্ডারটি কনফার্ম করা হয়েছে।'
-          : 'অর্ডারটি সফলভাবে কনফার্ম করা হয়েছে।',
+        order: {
+          ...createdOrder,
+          ivr_dispatch: ivrDispatchResult,
+        },
+        message: !requiresAdvance
+          ? 'Retail order placed successfully! Automated IVR order confirmation call dispatched.'
+          : isFullPaymentChosen
+          ? '100% Full Payment order submitted. It will be sent for automated IVR call upon Admin transaction verification.'
+          : `Advance payment (৳${finalPaidAmount.toLocaleString()}) order submitted. It will be sent for automated IVR call upon Admin transaction verification.`,
       });
     } catch (err: any) {
       console.error('Checkout processing error:', err);
       res.status(500).json({ success: false, error: 'Internal server error during checkout processing.' });
     }
+  });
+
+  // Public IP PBX Webhook / Callback Endpoint for DTMF Keypress Listener & Call Results
+  app.post('/api/ivr/callback', async (req, res) => {
+    try {
+      const result = await handleIvrCallback(req.body);
+      res.json(result);
+    } catch (err: any) {
+      console.error('Error in IVR webhook callback:', err);
+      res.status(500).json({ success: false, error: 'Failed to process IVR webhook event.' });
+    }
+  });
+
+  app.get('/api/ivr/callback', (_req, res) => {
+    res.json({
+      status: 'active',
+      service: 'AR Market BD PBX Gateway Webhook Listener',
+      supported_events: ['dtmf_keypress', 'call_completed', 'no_answer', 'busy', 'failed'],
+      dtmf_actions: {
+        '1': 'Confirm Order',
+        '2': 'Cancel Order',
+        '9': 'Transfer to Support Extension',
+      },
+    });
   });
 
   // Health check endpoint
@@ -292,6 +446,8 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`[AR Market BD Server] Listening on http://0.0.0.0:${PORT}`);
+    // Start automated background scheduler for IVR call retries & cron tasks
+    startIvrScheduler();
   });
 }
 

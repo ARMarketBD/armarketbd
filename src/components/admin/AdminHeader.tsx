@@ -224,6 +224,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 
       case 'payment-tax':
         return { category: 'Platform & System Settings', page: 'Payment & Tax' };
+      case 'ip-number-api':
+        return { category: 'Platform & System Settings', page: 'IP Number API' };
       case 'email-sms':
         return { category: 'Platform & System Settings', page: 'Email & SMS' };
       case 'chat-settings':

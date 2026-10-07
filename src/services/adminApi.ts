@@ -100,6 +100,25 @@ export interface OrderRecord {
   cod_amount?: number;
   total_weight_kg?: number;
   order_segment?: 'retail' | 'wholesale' | 'import';
+  payment_choice?: 'advance' | 'full';
+  advance_percent?: number;
+  advance_amount?: number;
+  paid_amount?: number;
+  due_amount?: number;
+  payment_method?: string;
+  sender_number?: string;
+  transaction_id?: string;
+  payment_status?:
+    | 'advance_pending'
+    | 'advance_verified'
+    | 'full_verified'
+    | 'rejected'
+    | 'cod_pending'
+    | string;
+  payment_verified_at?: string;
+  payment_verified_by?: string;
+  is_advance_paid?: boolean;
+  requires_advance?: boolean;
   status:
     | 'pending'
     | 'confirmed'
@@ -112,7 +131,26 @@ export interface OrderRecord {
     | 'shipped'
     | 'delivered'
     | 'completed'
-    | 'cancelled';
+    | 'cancelled'
+    | 'manual_review_needed'
+    | string;
+  ivr_status?:
+    | 'pending'
+    | 'calling'
+    | 'confirmed'
+    | 'cancelled'
+    | 'unanswered'
+    | 'busy'
+    | 'failed'
+    | 'manual_review_needed'
+    | 'transferred_to_agent'
+    | string;
+  ivr_attempts?: number;
+  ivr_last_call?: string;
+  ivr_next_retry?: string;
+  ivr_call_id?: string;
+  ivr_notes?: string;
+  cancellation_reason?: string;
   courier_dispatch?: CourierDispatchRecord;
   created_at: string;
   updated_at: string;
@@ -126,6 +164,41 @@ export interface ActivityLog {
   timestamp: string;
   status: 'success' | 'warning' | 'pending' | 'danger';
   details: string;
+}
+
+export interface AdvancePaymentAccountsInfo {
+  bkashNumber: string;
+  bkashAccountType: 'Merchant' | 'Personal' | 'Agent' | string;
+  nagadNumber: string;
+  nagadAccountType: 'Merchant' | 'Personal' | 'Agent' | string;
+  rocketNumber: string;
+  rocketAccountType: 'Merchant' | 'Personal' | 'Agent' | string;
+  bankName: string;
+  bankAccountName: string;
+  bankAccountNumber: string;
+  bankBranch: string;
+  bankRoutingNumber: string;
+  instructionsBn: string;
+  instructionsEn: string;
+}
+
+export interface AdvancePaymentSettings {
+  minAdvancePercent: number;
+  allowFullPayment: boolean;
+  accountsInfo: AdvancePaymentAccountsInfo;
+  updatedAt?: string;
+}
+
+export interface IpNumberApiSettings {
+  gatewayUrl: string;
+  apiAuthKey: string;
+  encryptedAuthKey?: string;
+  autoRetryPolicy: boolean;
+  maxRetries: number;
+  retryInterval: number;
+  supportTransferExt: string;
+  autoDistribution: boolean;
+  lastUpdated?: string;
 }
 
 export interface PlatformSettings {
@@ -167,6 +240,8 @@ export interface PlatformSettings {
     maintenanceMessage: string;
     aiModerationSensitivity: string;
   };
+  advancePayment?: AdvancePaymentSettings;
+  ipNumberApi?: IpNumberApiSettings;
 }
 
 export const adminApi = {
@@ -625,4 +700,323 @@ export const adminApi = {
       return { success: false, error: 'Network error generating AI Meta data' };
     }
   },
+
+  /**
+   * Trigger Test IVR Call to verify PBX gateway connectivity
+   */
+  async triggerIvrTestCall(phone?: string, testOrderId?: string): Promise<{
+    success: boolean;
+    httpStatus: number;
+    latencyMs: number;
+    gatewayUrl: string;
+    status: string;
+    message: string;
+    payloadSent?: any;
+    responseBody?: any;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/ivr/test-call', {
+        method: 'POST',
+        body: JSON.stringify({ phone, test_order_id: testOrderId }),
+      });
+      const data = await res.json();
+      return data;
+    } catch (err: any) {
+      return {
+        success: false,
+        httpStatus: 500,
+        latencyMs: 0,
+        gatewayUrl: '',
+        status: 'failed',
+        message: 'Failed to communicate with IVR gateway server',
+        error: err.message,
+      };
+    }
+  },
+
+  /**
+   * Dispatch Outbound IVR Call for an existing order
+   */
+  async dispatchIvrCall(orderId: string, phone?: string): Promise<{
+    success: boolean;
+    callId?: string;
+    latencyMs?: number;
+    message?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/ivr/dispatch-call', {
+        method: 'POST',
+        body: JSON.stringify({ order_id: orderId, phone }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Network error dispatching IVR call' };
+    }
+  },
+
+  /**
+   * Simulate a DTMF keypress (1: Confirm, 2: Cancel, 9: Support, unanswered, busy)
+   */
+  async simulateIvrKeypress(
+    orderId: string,
+    keypress: '1' | '2' | '9' | 'unanswered' | 'busy'
+  ): Promise<{
+    success: boolean;
+    action?: string;
+    order?: OrderRecord;
+    message?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/ivr/simulate-keypress', {
+        method: 'POST',
+        body: JSON.stringify({ order_id: orderId, keypress }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Network error simulating keypress' };
+    }
+  },
+
+  /**
+   * Get Live Confirmation Calls & Queue Monitor Snapshot
+   */
+  async getLiveIvrMonitor(): Promise<LiveMonitorResponse> {
+    try {
+      const res = await secureFetch('/api/admin/ivr/live-monitor');
+      const data = await res.json();
+      return data;
+    } catch (err: any) {
+      return {
+        success: false,
+        stats: {
+          activeCount: 0,
+          queuedCount: 0,
+          failedCount: 0,
+          confirmedCount: 0,
+          totalChannels: 2,
+          availableChannels: 2,
+        },
+        activeCalls: [],
+        queuedCalls: [],
+        failedCalls: [],
+        confirmedCalls: [],
+        gateway: {
+          connected: false,
+          provider: 'AR Market BD IP PBX Gateway',
+          audioCodec: 'G.711u',
+          concurrentLimit: 2,
+        },
+      };
+    }
+  },
+
+  /**
+   * Manual Action Button 1: Confirmed
+   * Manually confirm an order and update its status
+   */
+  async manualConfirmIvrOrder(orderId: string): Promise<{
+    success: boolean;
+    action?: string;
+    order?: OrderRecord;
+    message?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/ivr/manual-confirm', {
+        method: 'POST',
+        body: JSON.stringify({ order_id: orderId }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to confirm order manually' };
+    }
+  },
+
+  /**
+   * Manual Action Button 2: Cancelled
+   * Manually cancel an order
+   */
+  async manualCancelIvrOrder(orderId: string, reason?: string): Promise<{
+    success: boolean;
+    action?: string;
+    order?: OrderRecord;
+    message?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/ivr/manual-cancel', {
+        method: 'POST',
+        body: JSON.stringify({ order_id: orderId, reason }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to cancel order manually' };
+    }
+  },
+
+  /**
+   * Manual Action Button 3: Retry Call
+   * Manually redial an order immediately
+   */
+  async manualRetryIvrOrder(orderId: string, phone?: string): Promise<{
+    success: boolean;
+    action?: string;
+    status?: string;
+    order?: OrderRecord;
+    message?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/ivr/manual-retry', {
+        method: 'POST',
+        body: JSON.stringify({ order_id: orderId, phone }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to retry calling order' };
+    }
+  },
+
+  /**
+   * Verify or Reject Order Advance / Full Payment
+   */
+  async verifyOrderPayment(
+    orderId: string,
+    action: 'approve' | 'reject',
+    notes?: string
+  ): Promise<{
+    success: boolean;
+    message?: string;
+    order?: OrderRecord;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch(`/api/admin/orders/${orderId}/verify-payment`, {
+        method: 'POST',
+        body: JSON.stringify({ action, notes }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to verify payment' };
+    }
+  },
+
+  /**
+   * Get Advance Payment settings (for admin or checkout)
+   */
+  async getAdvancePaymentSettings(): Promise<{
+    success: boolean;
+    settings?: AdvancePaymentSettings;
+    error?: string;
+  }> {
+    try {
+      const res = await fetch('/api/advance-payment/settings');
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to fetch advance payment settings' };
+    }
+  },
+
+  /**
+   * Save Advance Payment settings
+   */
+  async saveAdvancePaymentSettings(settings: AdvancePaymentSettings): Promise<{
+    success: boolean;
+    settings?: any;
+    error?: string;
+  }> {
+    return this.savePlatformSettings('advancePayment', settings);
+  },
+
+  /**
+   * Simulate Bulk Orders Arrival for live auto-dialer testing
+   */
+  async simulateBulkIvrOrders(count: number = 3): Promise<{
+    success: boolean;
+    count?: number;
+    orders?: any[];
+    message?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/ivr/simulate-bulk', {
+        method: 'POST',
+        body: JSON.stringify({ count }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to simulate bulk orders' };
+    }
+  },
 };
+
+export interface ActiveCallItem {
+  callId: string;
+  orderId: string;
+  phone: string;
+  customerName: string;
+  amount: number;
+  startedAt: number;
+  durationSeconds: number;
+  trunk: string;
+  attempts: number;
+}
+
+export interface QueuedCallItem {
+  orderId: string;
+  phone: string;
+  customerName: string;
+  amount: number;
+  enqueuedAt: number;
+  queuePosition: number;
+  attempts: number;
+}
+
+export interface FailedCallItem {
+  orderId: string;
+  phone: string;
+  customerName: string;
+  amount: number;
+  status: string;
+  ivr_status: string;
+  attempts: number;
+  lastCallAt?: string;
+  nextRetryAt?: string;
+  notes?: string;
+}
+
+export interface ConfirmedCallItem {
+  orderId: string;
+  phone: string;
+  customerName: string;
+  amount: number;
+  status: string;
+  ivr_status: string;
+  confirmedAt?: string;
+  notes?: string;
+}
+
+export interface LiveMonitorResponse {
+  success: boolean;
+  stats: {
+    activeCount: number;
+    queuedCount: number;
+    failedCount: number;
+    confirmedCount: number;
+    totalChannels: number;
+    availableChannels: number;
+  };
+  activeCalls: ActiveCallItem[];
+  queuedCalls: QueuedCallItem[];
+  failedCalls: FailedCallItem[];
+  confirmedCalls: ConfirmedCallItem[];
+  gateway: {
+    connected: boolean;
+    provider: string;
+    audioCodec: string;
+    concurrentLimit: number;
+  };
+}

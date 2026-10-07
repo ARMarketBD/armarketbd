@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Star, ShoppingBag, Eye, Heart, ShieldCheck, Globe, Package, Zap } from 'lucide-react';
+import { Star, ShoppingBag, Heart, ShieldCheck, Globe, Package, Zap } from 'lucide-react';
 import { Product } from '../types/marketplace';
 
 interface ProductCardProps {
@@ -48,7 +48,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   // List View Layout (Horizontal Card with full description & responsive layout)
   if (layout === 'list') {
     return (
-      <div className="group relative flex flex-col sm:flex-row bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_24px_rgba(0,128,128,0.12)] transition-all duration-300 overflow-hidden hover:-translate-y-0.5 w-full">
+      <div
+        onClick={() => onQuickView(product)}
+        className="group relative flex flex-col sm:flex-row bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_24px_rgba(0,128,128,0.14)] hover:border-teal-500/40 transition-all duration-300 overflow-hidden hover:-translate-y-0.5 w-full cursor-pointer"
+      >
         {/* Product Image Section */}
         <div className="relative w-full sm:w-60 md:w-64 lg:w-72 h-56 sm:h-auto shrink-0 bg-[#f4f7f7] overflow-hidden">
           {/* Fallback pattern */}
@@ -71,7 +74,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           )}
 
           {/* Top Badges */}
-          <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 z-10">
+          <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 z-10 pointer-events-none">
             {product.segment === 'wholesale' && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100/95 backdrop-blur-sm rounded-md shadow-xs">
                 <Package className="w-3 h-3 text-amber-700" />
@@ -107,18 +110,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           >
             <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-rose-500 text-rose-500' : ''}`} />
           </button>
-
-          {/* Quick View Overlay Button */}
-          <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-4">
-            <button
-              type="button"
-              onClick={() => onQuickView(product)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-900 bg-white/95 rounded-lg shadow-md hover:bg-[#008080] hover:text-white transition-colors cursor-pointer"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              Quick View
-            </button>
-          </div>
         </div>
 
         {/* Product Content Details */}
@@ -126,7 +117,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div>
             {/* Category & Seller info */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 mb-1.5">
-              <span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] hover:text-[#008080] transition-colors cursor-pointer">
+              <span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] group-hover:text-[#008080] transition-colors">
                 {product.category}
               </span>
               <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600">
@@ -137,8 +128,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
             {/* Title */}
             <h3
-              onClick={() => onQuickView(product)}
-              className="text-base sm:text-lg font-bold text-slate-900 hover:text-[#008080] transition-colors cursor-pointer mb-2 leading-snug line-clamp-2 font-display"
+              className="text-base sm:text-lg font-bold text-slate-900 group-hover:text-[#008080] transition-colors mb-2 leading-snug line-clamp-2 font-display"
               title={product.title}
             >
               {product.title}
@@ -205,7 +195,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 <>
                   <button
                     type="button"
-                    onClick={() => onAddToCart(product)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onAddToCart(product);
+                    }}
                     className="flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080] hover:text-white rounded-xl transition-all border border-[#008080]/20 cursor-pointer active:scale-95"
                   >
                     <ShoppingBag className="w-3.5 h-3.5" />
@@ -225,7 +218,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 <>
                   <button
                     type="button"
-                    onClick={() => onBuyNow(product)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onBuyNow(product);
+                    }}
                     className="flex items-center justify-center px-5 py-2.5 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-all shadow-xs cursor-pointer active:scale-95"
                   >
                     <span>Buy Now</span>
@@ -233,7 +229,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => onAddToCart(product)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onAddToCart(product);
+                    }}
                     className="flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080] hover:text-white rounded-xl transition-all border border-[#008080]/20 cursor-pointer active:scale-95"
                   >
                     <ShoppingBag className="w-3.5 h-3.5" />
@@ -249,7 +248,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   }
 
   return (
-    <div className="group relative flex flex-col bg-white rounded-xl border border-slate-200/80 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_24px_rgba(0,128,128,0.12)] transition-all duration-300 overflow-hidden hover:-translate-y-1">
+    <div
+      onClick={() => onQuickView(product)}
+      className="group relative flex flex-col bg-white rounded-xl border border-slate-200/80 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_24px_rgba(0,128,128,0.14)] hover:border-teal-500/40 transition-all duration-300 overflow-hidden hover:-translate-y-1 cursor-pointer"
+    >
       {/* Segment Badge & Wishlist Top Bar */}
       <div className="relative aspect-[4/3] w-full bg-[#f4f7f7] overflow-hidden">
         {/* Fallback pattern */}
@@ -272,7 +274,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         )}
 
         {/* Top Badges */}
-        <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 z-10">
+        <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 z-10 pointer-events-none">
           {product.segment === 'wholesale' && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100/95 backdrop-blur-sm rounded-md shadow-xs">
               <Package className="w-3 h-3 text-amber-700" />
@@ -299,7 +301,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             e.stopPropagation();
             onToggleWishlist(product);
           }}
-          className={`absolute top-2.5 right-2.5 z-10 w-9 h-9 rounded-full flex items-center justify-center transition-all shadow-sm ${
+          className={`absolute top-2.5 right-2.5 z-10 w-9 h-9 rounded-full flex items-center justify-center transition-all shadow-sm cursor-pointer ${
             isWishlisted
               ? 'bg-rose-50 text-rose-600 scale-105'
               : 'bg-white/90 text-slate-600 hover:text-rose-600 hover:bg-white'
@@ -308,25 +310,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         >
           <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-rose-500 text-rose-500' : ''}`} />
         </button>
-
-        {/* Quick View Overlay Button */}
-        <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-4">
-          <button
-            type="button"
-            onClick={() => onQuickView(product)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-900 bg-white/95 rounded-lg shadow-md hover:bg-[#008080] hover:text-white transition-colors"
-          >
-            <Eye className="w-3.5 h-3.5" />
-            Quick View
-          </button>
-        </div>
       </div>
 
       {/* Product Content Details */}
       <div className="flex flex-col flex-1 p-4">
         {/* Category & Seller info */}
         <div className="flex items-center justify-between gap-2 text-xs text-slate-500 mb-1.5">
-          <span className="truncate hover:text-[#008080] transition-colors cursor-pointer">
+          <span className="truncate group-hover:text-[#008080] transition-colors">
             {product.category}
           </span>
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 truncate max-w-[120px]">
@@ -337,8 +327,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         {/* Title */}
         <h3
-          onClick={() => onQuickView(product)}
-          className="text-sm font-semibold text-slate-900 line-clamp-2 hover:text-[#008080] transition-colors cursor-pointer mb-2 leading-snug min-h-[2.5rem]"
+          className="text-sm font-semibold text-slate-900 line-clamp-2 group-hover:text-[#008080] transition-colors mb-2 leading-snug min-h-[2.5rem]"
           title={product.title}
         >
           {product.title}
@@ -392,7 +381,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <>
               <button
                 type="button"
-                onClick={() => onAddToCart(product)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAddToCart(product);
+                }}
                 className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold text-[#008080] bg-[#008080]/10 hover:bg-[#008080] hover:text-white rounded-lg transition-colors border border-[#008080]/20 cursor-pointer active:scale-95"
               >
                 <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
@@ -412,7 +404,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <>
               <button
                 type="button"
-                onClick={() => onBuyNow(product)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onBuyNow(product);
+                }}
                 className="flex items-center justify-center px-2.5 sm:px-3 py-2 text-xs font-semibold text-white bg-[#008080] hover:bg-[#006666] rounded-lg transition-colors shadow-xs cursor-pointer active:scale-95"
               >
                 <span className="truncate">Buy Now</span>
@@ -420,7 +415,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
               <button
                 type="button"
-                onClick={() => onAddToCart(product)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAddToCart(product);
+                }}
                 className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold text-[#008080] bg-[#008080]/10 hover:bg-[#008080] hover:text-white rounded-lg transition-colors border border-[#008080]/20 cursor-pointer active:scale-95"
               >
                 <ShoppingBag className="w-3.5 h-3.5 shrink-0" />

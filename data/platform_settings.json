@@ -1,0 +1,70 @@
+{
+  "generalIdentity": {
+    "siteTitle": "AR Market BD - Wholesale, Retail & Import Marketplace",
+    "siteTagline": "Empowering Next-Gen E-commerce & Direct Factory Sourcing",
+    "contactEmail": "support@armarket.com",
+    "supportHotline": "+880 1711-000000",
+    "address": "Gulshan-2, Dhaka 1212, Bangladesh",
+    "copyright": "© 2026 AR Market BD. All rights reserved."
+  },
+  "seo": {
+    "metaTitle": "AR Market BD | Retail, Wholesale & Direct Imports",
+    "metaDescription": "Bangladesh premier multi-vendor marketplace connecting wholesale buyers, retail consumers, and international direct imports.",
+    "keywords": "wholesale bangladesh, import china, ecommerce bd, retail marketplace",
+    "xmlSitemapEnabled": true,
+    "lastSitemapGenerated": "2026-10-07T17:25:09.550Z",
+    "sitemapUrlsCount": 142,
+    "robotsTxt": "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: https://armarket.com/sitemap.xml"
+  },
+  "paymentTax": {
+    "currency": "BDT",
+    "currencySymbol": "৳",
+    "vatRatePercent": 7.5,
+    "advancePaymentRequired": true,
+    "advancePaymentPercent": 20,
+    "codEnabled": true,
+    "bkashEnabled": true,
+    "nagadEnabled": true,
+    "rocketEnabled": true,
+    "stripeEnabled": false,
+    "sslCommerzEnabled": true
+  },
+  "marketplace": {
+    "sellerCommissionPercent": 5,
+    "minWithdrawalAmount": 1000,
+    "autoApproveProducts": false,
+    "maintenanceMode": false,
+    "maintenanceMessage": "System is undergoing scheduled security upgrades. Please check back shortly.",
+    "aiModerationSensitivity": "High (Strict Filter)"
+  },
+  "advancePayment": {
+    "minAdvancePercent": 20,
+    "allowFullPayment": true,
+    "accountsInfo": {
+      "bkashNumber": "01711-234567",
+      "bkashAccountType": "Personal",
+      "nagadNumber": "01811-987654",
+      "nagadAccountType": "Personal",
+      "rocketNumber": "01911-554433-8",
+      "rocketAccountType": "Personal",
+      "bankName": "City Bank PLC",
+      "bankAccountName": "AR MARKET BD LTD",
+      "bankAccountNumber": "1102983746001",
+      "bankBranch": "Gulshan Branch, Dhaka",
+      "bankRoutingNumber": "225271890",
+      "instructionsBn": "Complete payment to the designated account number above and provide your sender phone number and TrxID.",
+      "instructionsEn": "Complete payment to the designated account number above and provide your sender phone number and TrxID."
+    },
+    "updatedAt": "2026-10-07T19:23:26.433Z"
+  },
+  "ipNumberApi": {
+    "gatewayUrl": "https://api.your-pbx-provider.com/v1",
+    "apiAuthKey": "pbx_live_key_9938a8e104fbd73a8829",
+    "autoRetryPolicy": true,
+    "maxRetries": 3,
+    "retryInterval": 30,
+    "supportTransferExt": "101",
+    "autoDistribution": true,
+    "encryptedAuthKey": "44f29557d19461aade927fdca1e26682:8f3e41fcfa63246bcbfea3f19d37e92ed4d9fc12b1da84c10b51dee703d7e2a43d225078745b05cc070659d92225feb4"
+  }
+}

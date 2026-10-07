@@ -1,0 +1,520 @@
+import React, { useState, useEffect } from 'react';
+import {
+  ShieldCheck,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  DollarSign,
+  Search,
+  Filter,
+  Eye,
+  XCircle,
+  RefreshCw,
+  Copy,
+  Check,
+  CreditCard,
+  Building,
+  Smartphone,
+  PhoneCall,
+} from 'lucide-react';
+import { adminApi, OrderRecord } from '../../../services/adminApi';
+
+interface AdvancePaymentOrdersViewProps {
+  onShowToast: (msg: string) => void;
+}
+
+export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> = ({
+  onShowToast,
+}) => {
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [loadingOrders, setLoadingOrders] = useState(false);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [verificationFilter, setVerificationFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
+  const [selectedOrderForAudit, setSelectedOrderForAudit] = useState<OrderRecord | null>(null);
+  const [auditNotes, setAuditNotes] = useState('');
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Load Orders from Server
+  const loadOrders = async () => {
+    try {
+      setLoadingOrders(true);
+      const res = await adminApi.getOrders();
+      if (res.success && res.orders) {
+        setOrders(res.orders);
+      }
+    } catch {
+      onShowToast('Failed to load advance payment orders');
+    } finally {
+      setLoadingOrders(false);
+    }
+  };
+
+  useEffect(() => {
+    loadOrders();
+    const interval = setInterval(loadOrders, 8000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Verify / Reject action handler
+  const handleVerifyOrderPayment = async (
+    orderId: string,
+    action: 'approve' | 'reject',
+    notes?: string
+  ) => {
+    setVerifyingId(orderId);
+    try {
+      const res = await adminApi.verifyOrderPayment(orderId, action, notes);
+      if (res.success && res.order) {
+        const updated = res.order;
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
+        if (selectedOrderForAudit && selectedOrderForAudit.id === orderId) {
+          setSelectedOrderForAudit(updated);
+        }
+        if (action === 'approve') {
+          onShowToast(`✅ Payment Verified for Order #${orderId}! Order updated to processing.`);
+        } else {
+          onShowToast(`❌ Payment marked as REJECTED/INVALID for Order #${orderId}.`);
+        }
+      } else {
+        onShowToast(res.error || 'Failed to update payment verification status');
+      }
+    } catch {
+      onShowToast('Network error verifying payment');
+    } finally {
+      setVerifyingId(null);
+      setSelectedOrderForAudit(null);
+      setAuditNotes('');
+    }
+  };
+
+  const handleCopyText = (text: string, key: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedKey(key);
+    onShowToast(`Copied ${text} to clipboard!`);
+    setTimeout(() => setCopiedKey(null), 2000);
+  };
+
+  // Filtered orders list for advance payment orders
+  const advanceOrders = orders.filter((o) => {
+    const hasAdvance =
+      o.is_advance_paid ||
+      o.requires_advance ||
+      o.payment_choice ||
+      o.transaction_id ||
+      o.advance_amount ||
+      o.paid_amount;
+    return hasAdvance;
+  });
+
+  const pendingCount = advanceOrders.filter((o) => o.payment_status === 'advance_pending').length;
+  const verifiedCount = advanceOrders.filter(
+    (o) => o.payment_status === 'advance_verified' || o.payment_status === 'full_verified'
+  ).length;
+  const totalAdvanceCollected = advanceOrders
+    .filter((o) => o.payment_status === 'advance_verified' || o.payment_status === 'full_verified')
+    .reduce((sum, o) => sum + (o.paid_amount || o.advance_amount || 0), 0);
+  const totalDuePending = advanceOrders
+    .filter((o) => o.payment_status !== 'cancelled' && o.status !== 'delivered')
+    .reduce((sum, o) => sum + (o.due_amount || 0), 0);
+
+  const filteredOrders = advanceOrders.filter((o) => {
+    // Status Filter
+    if (verificationFilter === 'pending' && o.payment_status !== 'advance_pending') return false;
+    if (
+      verificationFilter === 'verified' &&
+      o.payment_status !== 'advance_verified' &&
+      o.payment_status !== 'full_verified'
+    )
+      return false;
+    if (verificationFilter === 'rejected' && o.payment_status !== 'rejected') return false;
+
+    // Search Query
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const matchId = o.id.toLowerCase().includes(q);
+      const matchBuyer = o.buyer_name.toLowerCase().includes(q);
+      const matchPhone = (o.buyer_phone || '').toLowerCase().includes(q);
+      const matchSender = (o.sender_number || '').toLowerCase().includes(q);
+      const matchTrx = (o.transaction_id || '').toLowerCase().includes(q);
+      return matchId || matchBuyer || matchPhone || matchSender || matchTrx;
+    }
+    return true;
+  });
+
+  return (
+    <div className="space-y-6">
+      {/* 1. Header Banner */}
+      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-[10px] uppercase font-bold tracking-wider text-[#008080] bg-teal-50 px-2 py-0.5 rounded">
+              Order Fulfillment & Payment Auditing
+            </span>
+            <span className="inline-flex items-center gap-1 text-[10px] uppercase font-bold tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Live Verification Stream
+            </span>
+          </div>
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-[#008080]" />
+            Advance Payment Orders
+          </h2>
+          <p className="text-xs text-slate-500 mt-1">
+            Review customer submitted advance deposit transactions, verify Transaction IDs (TrxID), and approve orders for warehouse processing.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={loadOrders}
+            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-slate-600 ${loadingOrders ? 'animate-spin' : ''}`} />
+            <span>Sync Live</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 2. Stat Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center justify-between text-slate-500 mb-2">
+            <span className="text-xs font-bold">Total Advance Collected</span>
+            <DollarSign className="w-4 h-4 text-[#008080]" />
+          </div>
+          <div className="text-xl font-black text-slate-900 font-mono">
+            ৳{totalAdvanceCollected.toLocaleString()}
+          </div>
+          <div className="text-[11px] text-emerald-600 font-medium mt-1">
+            From {verifiedCount} verified orders
+          </div>
+        </div>
+
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center justify-between text-slate-500 mb-2">
+            <span className="text-xs font-bold">Pending Verifications</span>
+            <Clock className="w-4 h-4 text-amber-600" />
+          </div>
+          <div className="text-xl font-black text-amber-700 font-mono">{pendingCount} Orders</div>
+          <div className="text-[11px] text-amber-600 font-medium mt-1">
+            Awaiting Super Admin TrxID approval
+          </div>
+        </div>
+
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center justify-between text-slate-500 mb-2">
+            <span className="text-xs font-bold">Verified Payments</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+          </div>
+          <div className="text-xl font-black text-emerald-700 font-mono">{verifiedCount} Orders</div>
+          <div className="text-[11px] text-slate-500 font-medium mt-1">
+            Ready for packing & fulfillment
+          </div>
+        </div>
+
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center justify-between text-slate-500 mb-2">
+            <span className="text-xs font-bold">Total Due on Delivery</span>
+            <CreditCard className="w-4 h-4 text-indigo-600" />
+          </div>
+          <div className="text-xl font-black text-indigo-900 font-mono">
+            ৳{totalDuePending.toLocaleString()}
+          </div>
+          <div className="text-[11px] text-slate-500 font-medium mt-1">
+            Collect via COD courier at doorstep
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Search & Filter Bar */}
+      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search Order ID, Name, Phone, TrxID..."
+            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-[#008080]"
+          />
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto">
+          {[
+            { id: 'all', label: 'All Orders', count: advanceOrders.length },
+            { id: 'pending', label: 'Pending Verification', count: pendingCount },
+            { id: 'verified', label: 'Verified / Approved', count: verifiedCount },
+            {
+              id: 'rejected',
+              label: 'Rejected TrxID',
+              count: advanceOrders.filter((o) => o.payment_status === 'rejected').length,
+            },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setVerificationFilter(tab.id as any)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                verificationFilter === tab.id
+                  ? 'bg-[#008080] text-white shadow-2xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span className="ml-1.5 text-[10px] opacity-80 font-mono">({tab.count})</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 4. Transactions Data Table */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider">
+              <tr>
+                <th className="py-3 px-4">Order ID & Date</th>
+                <th className="py-3 px-4">Buyer Info</th>
+                <th className="py-3 px-4">Financial Breakdown</th>
+                <th className="py-3 px-4">Transaction (TrxID) & Gateway</th>
+                <th className="py-3 px-4">Payment Status</th>
+                <th className="py-3 px-4 text-right">Verification Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredOrders.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-slate-400 font-medium">
+                    <CreditCard className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                    No advance payment orders found matching criteria.
+                  </td>
+                </tr>
+              ) : (
+                filteredOrders.map((ord) => {
+                  const isPending = ord.payment_status === 'advance_pending';
+                  const isVerified =
+                    ord.payment_status === 'advance_verified' ||
+                    ord.payment_status === 'full_verified';
+                  const isRejected = ord.payment_status === 'rejected';
+
+                  return (
+                    <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="py-3 px-4">
+                        <span className="font-mono font-bold text-slate-900 block">{ord.id}</span>
+                        <span className="text-[10px] text-slate-400">
+                          {new Date(ord.created_at).toLocaleDateString('en-GB', {
+                            day: 'numeric',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </td>
+
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-800">{ord.buyer_name}</div>
+                        <div className="text-[10px] text-slate-500 flex items-center gap-1">
+                          <span>{ord.buyer_phone || ord.sender_number || 'No Phone'}</span>
+                          <span>•</span>
+                          <span>{ord.buyer_district || 'Dhaka'}</span>
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-4 font-mono">
+                        <div className="text-slate-900 font-bold">
+                          Grand Total: <strong>৳{ord.total_amount.toLocaleString()}</strong>
+                        </div>
+                        <div className="text-[11px] text-emerald-700 font-extrabold flex items-center gap-1">
+                          <span>Paid ({ord.payment_choice === 'full' ? '100%' : `${ord.advance_percent || 20}%`}):</span>
+                          <span>৳{(ord.paid_amount || ord.advance_amount || 0).toLocaleString()}</span>
+                        </div>
+                        {ord.due_amount !== undefined && ord.due_amount > 0 && (
+                          <div className="text-[10px] text-slate-500">
+                            Due on Delivery: ৳{ord.due_amount.toLocaleString()}
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-[11px]">
+                            {ord.transaction_id || 'N/A'}
+                          </span>
+                          {ord.transaction_id && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyText(ord.transaction_id!, `trx-${ord.id}`)}
+                              className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                              title="Copy TrxID"
+                            >
+                              {copiedKey === `trx-${ord.id}` ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-500 mt-0.5">
+                          Sender: <strong>{ord.sender_number || ord.buyer_phone || 'Customer Phone'}</strong> · {ord.payment_method || 'bKash'}
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-4">
+                        {isPending && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300 animate-pulse">
+                            <Clock className="w-3 h-3" />
+                            <span>Advance Pending</span>
+                          </span>
+                        )}
+                        {isVerified && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                            <span>{ord.payment_choice === 'full' ? 'Full Paid (100%)' : 'Advance Verified'}</span>
+                          </span>
+                        )}
+                        {isRejected && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-900 border border-rose-300">
+                            <XCircle className="w-3 h-3 text-rose-600" />
+                            <span>TrxID Rejected</span>
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {isPending ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleVerifyOrderPayment(ord.id, 'approve')}
+                                disabled={verifyingId === ord.id}
+                                className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shadow-2xs transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Approve</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleVerifyOrderPayment(ord.id, 'reject')}
+                                disabled={verifyingId === ord.id}
+                                className="px-2 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-lg text-[11px] font-bold transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                                <span>Reject</span>
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOrderForAudit(ord)}
+                              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1 cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>View Audit</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 5. Audit Details Modal */}
+      {selectedOrderForAudit && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#008080]" />
+                Advance Payment Audit: #{selectedOrderForAudit.id}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSelectedOrderForAudit(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="p-3 bg-slate-50 rounded-xl space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Customer:</span>
+                  <strong className="text-slate-800">{selectedOrderForAudit.buyer_name}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Sender Phone / Account:</span>
+                  <strong className="text-slate-800 font-mono">
+                    {selectedOrderForAudit.sender_number || selectedOrderForAudit.buyer_phone}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Transaction ID (TrxID):</span>
+                  <strong className="text-[#008080] font-mono">
+                    {selectedOrderForAudit.transaction_id || 'N/A'}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Payment Gateway:</span>
+                  <strong className="text-slate-800">{selectedOrderForAudit.payment_method}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Paid Amount:</span>
+                  <strong className="text-emerald-700 font-mono">
+                    ৳{(selectedOrderForAudit.paid_amount || selectedOrderForAudit.advance_amount || 0).toLocaleString()}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Remaining Due:</span>
+                  <strong className="text-slate-800 font-mono">
+                    ৳{(selectedOrderForAudit.due_amount || 0).toLocaleString()}
+                  </strong>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Add Admin Audit / Verification Note:
+                </label>
+                <textarea
+                  rows={2}
+                  value={auditNotes}
+                  onChange={(e) => setAuditNotes(e.target.value)}
+                  placeholder="e.g. Statement verified. TrxID matched with merchant portal records."
+                  className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:border-[#008080]"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setSelectedOrderForAudit(null)}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => handleVerifyOrderPayment(selectedOrderForAudit.id, 'approve', auditNotes)}
+                className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
+              >
+                Confirm Verification
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

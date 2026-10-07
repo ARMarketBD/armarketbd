@@ -33,10 +33,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Product, CartItem } from '../types/marketplace';
-import { CheckoutModal } from '../components/CheckoutModal';
 
 interface CustomerDashboardPageProps {
   onNavigateHome: () => void;
+  onNavigatePage?: (pageId: string, urlPath?: string) => void;
   onShowToast: (msg: string) => void;
   cart: CartItem[];
   onUpdateCartQuantity: (id: string, qty: number) => void;
@@ -64,6 +64,7 @@ type TabKey =
 
 export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   onNavigateHome,
+  onNavigatePage,
   onShowToast,
   cart,
   onUpdateCartQuantity,
@@ -78,8 +79,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [customerId, setCustomerId] = useState<string>(user?.customer_id || 'CUST-10001');
 
-  // Sync with auth user updates
-  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   React.useEffect(() => {
     if (user?.customer_id) {
       setCustomerId(user.customer_id);
@@ -313,7 +312,11 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       onShowToast('Your cart is empty.');
       return;
     }
-    setIsCheckoutOpen(true);
+    if (onNavigatePage) {
+      onNavigatePage('checkout', '/checkout');
+    } else {
+      onNavigateHome();
+    }
   };
 
   const handleFileMock = (type: 'profile' | 'cover') => {
@@ -1773,29 +1776,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
           </div>
         </div>
       )}
-
-      {/* Checkout Modal with District & Weight-based Delivery Calculation */}
-      <CheckoutModal
-        isOpen={isCheckoutOpen}
-        onClose={() => setIsCheckoutOpen(false)}
-        cart={cart}
-        onClearCart={() => {
-          cart.forEach((item) => onRemoveFromCart(item.product.id));
-        }}
-        onShowToast={onShowToast}
-        onOrderPlaced={(order) => {
-          const newOrd = {
-            id: order.id,
-            date: new Date().toISOString().split('T')[0],
-            total: order.grand_total,
-            status: 'pending' as const,
-            paymentMethod: order.payment_method,
-            items: order.items.map((i: any) => ({ name: i.title, qty: i.quantity, price: i.price })),
-          };
-          setOrders((prev) => [newOrd, ...prev]);
-          setOrderCount((prev) => prev + 1);
-        }}
-      />
     </div>
   );
 };

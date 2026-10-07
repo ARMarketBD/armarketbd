@@ -22,6 +22,7 @@ import { SpecialOfferPage } from './pages/SpecialOfferPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { AddProductPage } from './pages/AddProductPage';
 import { ProductDetailsPage } from './pages/ProductDetailsPage';
+import { CheckoutPage } from './pages/CheckoutPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 // Drawers & Modals
@@ -32,7 +33,6 @@ import { JoinDiscussionModal } from './components/JoinDiscussionModal';
 import { AuthModal } from './components/AuthModal';
 import { DevMailboxModal } from './components/DevMailboxModal';
 import { TaxonomyModal } from './components/TaxonomyModal';
-import { CheckoutModal } from './components/CheckoutModal';
 import { useAuth } from './context/AuthContext';
 
 // Data & Types
@@ -72,6 +72,7 @@ export default function App() {
     if (clean.includes('login')) return 'login';
     if (clean.includes('register')) return 'register';
     if (clean.includes('verify')) return 'verify';
+    if (clean.includes('checkout')) return 'checkout';
     if (clean.includes('customer-dashboard')) return 'customer-dashboard';
     return 'home';
   };
@@ -174,7 +175,6 @@ export default function App() {
 
   // Modals Visibility
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'signin' | 'register' | 'forgot' | 'reset' | 'verify'>('signin');
@@ -311,18 +311,7 @@ export default function App() {
 
   const handleBuyNow = (product: Product, quantity = 1) => {
     handleAddToCart(product, quantity);
-    const isWholesaleOrImport =
-      product.segment === 'wholesale' ||
-      product.segment === 'import' ||
-      String((product as any).vendor_type || '').toLowerCase().includes('wholesal') ||
-      String((product as any).vendor_type || '').toLowerCase().includes('import');
-
-    if (isWholesaleOrImport) {
-      showToast(`Wholesale/Import Order: Proceeding to Escrow Advance Payment`);
-      setIsCheckoutOpen(true);
-    } else {
-      setIsCartOpen(true);
-    }
+    handleNavigatePage('checkout', '/checkout');
   };
 
   const handleUpdateCartQuantity = (productId: string, quantity: number) => {
@@ -727,6 +716,7 @@ export default function App() {
           >
             <CustomerDashboardPage
               onNavigateHome={() => handleNavigatePage('home', '/')}
+              onNavigatePage={handleNavigatePage}
               onShowToast={showToast}
               cart={cart}
               onUpdateCartQuantity={handleUpdateCartQuantity}
@@ -736,6 +726,16 @@ export default function App() {
               onAddToCart={handleAddToCart}
             />
           </ProtectedRoute>
+        )}
+        {activePage === 'checkout' && (
+          <CheckoutPage
+            cart={cart}
+            onClearCart={() => setCart([])}
+            onUpdateQuantity={handleUpdateCartQuantity}
+            onRemoveItem={handleRemoveFromCart}
+            onNavigatePage={handleNavigatePage}
+            onShowToast={showToast}
+          />
         )}
       </main>
 
@@ -751,16 +751,8 @@ export default function App() {
         onRemoveItem={handleRemoveFromCart}
         onCheckout={() => {
           setIsCartOpen(false);
-          setIsCheckoutOpen(true);
+          handleNavigatePage('checkout', '/checkout');
         }}
-      />
-
-      <CheckoutModal
-        isOpen={isCheckoutOpen}
-        onClose={() => setIsCheckoutOpen(false)}
-        cart={cart}
-        onClearCart={() => setCart([])}
-        onShowToast={showToast}
       />
 
       <WishlistDrawer

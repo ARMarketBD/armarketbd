@@ -60,6 +60,8 @@ export type AdminViewKey =
   | 'activity-logs'
   // Marketplace & E-commerce
   | 'advance-payment'
+  | 'advance-payment-settings'
+  | 'advance-payment-orders'
   | 'order-management'
   | 'manage-feed-post'
   | 'manage-market-feed'
@@ -90,6 +92,7 @@ export type AdminViewKey =
   | 'seo-xml-sitemap'
   | 'seo-robots-txt'
   | 'payment-tax'
+  | 'ip-number-api'
   | 'email-sms'
   | 'chat-settings'
   | 'currency-settings'
@@ -134,6 +137,8 @@ interface AdminSidebarProps {
   pendingVerificationsCount?: number;
   newSellersCount?: number;
   newCustomersCount?: number;
+  liveCallsCount?: number;
+  pendingAdvanceCount?: number;
 }
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
@@ -145,6 +150,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   pendingVerificationsCount = 0,
   newSellersCount = 0,
   newCustomersCount = 0,
+  liveCallsCount = 0,
+  pendingAdvanceCount = 0,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [seoExpanded, setSeoExpanded] = useState(
@@ -169,7 +176,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     {
       title: 'Marketplace & E-commerce',
       items: [
-        { key: 'advance-payment', label: 'Advance Payment', icon: CreditCard },
+        { key: 'advance-payment-settings', label: 'Advance Payment Settings', icon: CreditCard },
+        {
+          key: 'advance-payment-orders',
+          label: 'Advance Payment Orders',
+          icon: ShieldCheck,
+          badge: pendingAdvanceCount > 0 ? pendingAdvanceCount : undefined,
+          badgeColor: 'bg-amber-400 text-slate-900 font-bold',
+        },
         { key: 'order-management', label: 'Order Management', icon: ShoppingBag },
         { key: 'manage-feed-post', label: 'Manage Feed Post', icon: MessageSquareShare },
         { key: 'manage-market-feed', label: 'Manage Market Feed', icon: Rss },
@@ -184,7 +198,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         { key: 'commission-settings', label: 'Commission Settings', icon: Percent },
         { key: 'delivery-settings', label: 'Delivery Settings', icon: Truck },
         { key: 'manage-courier', label: 'Manage Courier', icon: Send },
-        { key: 'confirmation-calls', label: 'Confirmation Calls', icon: PhoneCall },
+        {
+          key: 'confirmation-calls',
+          label: 'Confirmation Calls',
+          icon: PhoneCall,
+          badge: liveCallsCount > 0 ? liveCallsCount : undefined,
+          badgeColor: 'bg-blue-600 text-white font-black animate-pulse shadow-xs',
+        },
         { key: 'category', label: 'Category', icon: FolderTree },
         { key: 'brand', label: 'Brand Settings', icon: Tag },
         { key: 'coupon', label: 'Coupon', icon: TicketPercent },
@@ -232,6 +252,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           ],
         },
         { key: 'payment-tax', label: 'Payment & Tax', icon: Receipt },
+        { key: 'ip-number-api', label: 'IP Number API', icon: PhoneCall },
         { key: 'email-sms', label: 'Email & SMS', icon: Mail },
         { key: 'chat-settings', label: 'Chat Settings', icon: MessagesSquare },
         { key: 'currency-settings', label: 'Currency Settings', icon: Coins },

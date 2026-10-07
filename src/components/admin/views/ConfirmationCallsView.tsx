@@ -1,0 +1,826 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  PhoneCall,
+  PhoneOutgoing,
+  PhoneForwarded,
+  PhoneMissed,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  RotateCcw,
+  Search,
+  RefreshCw,
+  Activity,
+  Layers,
+  Radio,
+  Sliders,
+  Zap,
+  Play,
+  Square,
+  Sparkles,
+  Server,
+  User,
+  ShoppingBag,
+  Send,
+  Check,
+  X,
+  ChevronRight,
+  ShieldAlert,
+} from 'lucide-react';
+import {
+  adminApi,
+  LiveMonitorResponse,
+  ActiveCallItem,
+  QueuedCallItem,
+  FailedCallItem,
+  ConfirmedCallItem,
+} from '../../../services/adminApi';
+
+interface ConfirmationCallsViewProps {
+  onShowToast: (msg: string) => void;
+}
+
+type TabType = 'all' | 'active' | 'queue' | 'failed' | 'confirmed';
+
+export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ onShowToast }) => {
+  const [data, setData] = useState<LiveMonitorResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<TabType>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [simulatingBulk, setSimulatingBulk] = useState(false);
+
+  // Live Timer ticker for running seconds on active calls
+  const [ticker, setTicker] = useState(0);
+
+  const fetchLiveMonitor = async (isInitial = false) => {
+    if (isInitial) setLoading(true);
+    try {
+      const res = await adminApi.getLiveIvrMonitor();
+      if (res && res.stats) {
+        setData(res);
+      }
+    } catch {
+      // Ignored in background poll
+    } finally {
+      if (isInitial) setLoading(false);
+    }
+  };
+
+  // Real-time polling every 2.5 seconds + duration ticker
+  useEffect(() => {
+    fetchLiveMonitor(true);
+    const pollInterval = setInterval(() => {
+      fetchLiveMonitor(false);
+    }, 2500);
+
+    const timerInterval = setInterval(() => {
+      setTicker((prev) => prev + 1);
+    }, 1000);
+
+    return () => {
+      clearInterval(pollInterval);
+      clearInterval(timerInterval);
+    };
+  }, []);
+
+  // MANUAL ACTION 1: Confirmed
+  const handleManualConfirm = async (orderId: string) => {
+    setActionLoadingId(orderId);
+    try {
+      const res = await adminApi.manualConfirmIvrOrder(orderId);
+      if (res.success) {
+        onShowToast(`✅ Order #${orderId} Manually Confirmed! Status updated to Confirmed.`);
+        await fetchLiveMonitor(false);
+      } else {
+        onShowToast(res.error || 'Failed to confirm order');
+      }
+    } catch {
+      onShowToast('Network error confirming order');
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  // MANUAL ACTION 2: Cancelled
+  const handleManualCancel = async (orderId: string) => {
+    setActionLoadingId(orderId);
+    try {
+      const res = await adminApi.manualCancelIvrOrder(orderId, 'Manually Cancelled by Super Admin');
+      if (res.success) {
+        onShowToast(`❌ Order #${orderId} Manually Cancelled! Status updated to Cancelled.`);
+        await fetchLiveMonitor(false);
+      } else {
+        onShowToast(res.error || 'Failed to cancel order');
+      }
+    } catch {
+      onShowToast('Network error cancelling order');
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  // MANUAL ACTION 3: Retry Call
+  const handleManualRetry = async (orderId: string, phone?: string) => {
+    setActionLoadingId(orderId);
+    try {
+      const res = await adminApi.manualRetryIvrOrder(orderId, phone);
+      if (res.success) {
+        onShowToast(`⚡ Retry Call Initiated for #${orderId} to ${phone || 'customer'}!`);
+        await fetchLiveMonitor(false);
+      } else {
+        onShowToast(res.error || 'Failed to retry calling order');
+      }
+    } catch {
+      onShowToast('Network error initiating retry call');
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  // Test Feature: Simulate Bulk Orders into Queue
+  const handleSimulateBulkOrders = async () => {
+    setSimulatingBulk(true);
+    try {
+      const res = await adminApi.simulateBulkIvrOrders(3);
+      if (res.success) {
+        onShowToast(`⚡ 3 Bulk Orders placed! Active SIP channels & Call Queue are now processing.`);
+        await fetchLiveMonitor(false);
+      } else {
+        onShowToast(res.error || 'Failed to simulate bulk orders');
+      }
+    } catch {
+      onShowToast('Network error generating bulk orders');
+    } finally {
+      setSimulatingBulk(false);
+    }
+  };
+
+  // Extract items
+  const activeCalls = data?.activeCalls || [];
+  const queuedCalls = data?.queuedCalls || [];
+  const failedCalls = data?.failedCalls || [];
+  const confirmedCalls = data?.confirmedCalls || [];
+  const stats = data?.stats || {
+    activeCount: 0,
+    queuedCount: 0,
+    failedCount: 0,
+    confirmedCount: 0,
+    totalChannels: 2,
+    availableChannels: 2,
+  };
+
+  // Search filter
+  const matchesSearch = (item: { orderId: string; phone?: string; customerName?: string }) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase().trim();
+    return (
+      item.orderId.toLowerCase().includes(q) ||
+      (item.phone && item.phone.toLowerCase().includes(q)) ||
+      (item.customerName && item.customerName.toLowerCase().includes(q))
+    );
+  };
+
+  const filteredActive = activeCalls.filter(matchesSearch);
+  const filteredQueue = queuedCalls.filter(matchesSearch);
+  const filteredFailed = failedCalls.filter(matchesSearch);
+  const filteredConfirmed = confirmedCalls.filter(matchesSearch);
+
+  // Compute live duration formatted mm:ss
+  const formatDuration = (baseSeconds: number, startedAt: number) => {
+    const elapsed = Math.max(1, Math.floor((Date.now() - startedAt) / 1000));
+    const mins = Math.floor(elapsed / 60);
+    const secs = elapsed % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* 1. Top Header Banner */}
+      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-[10px] uppercase font-bold tracking-wider text-[#008080] bg-teal-50 px-2 py-0.5 rounded">
+              Marketplace & E-commerce
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[10px] uppercase font-bold tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+              Live PBX Dialing Stream
+            </span>
+          </div>
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            <Radio className="w-5 h-5 text-[#008080]" />
+            Live Confirmation Calls & Queue Monitor
+          </h2>
+          <p className="text-xs text-slate-500 mt-1">
+            Real-time automated IVR call dialer, bulk queue balancer, and instant manual override controls.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {/* Simulation button strictly restricted to local development environment (Hidden permanently on live site) */}
+          {Boolean(import.meta.env.DEV) &&
+            typeof window !== 'undefined' &&
+            (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && (
+              <button
+                type="button"
+                onClick={handleSimulateBulkOrders}
+                disabled={simulatingBulk}
+                className="px-3.5 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                title="Local Dev Only: Inject 3 bulk orders to verify sequential dialer & queue handling"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{simulatingBulk ? 'Queuing Orders...' : 'Simulate Bulk Orders (3x)'}</span>
+              </button>
+            )}
+
+          <button
+            type="button"
+            onClick={() => fetchLiveMonitor(false)}
+            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+            title="Refresh Live Call Monitor"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
+            <span>Sync Live</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 2. Top Metric Statistics Cards (5 Cards Grid) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+        {/* Card 1: Active Calls */}
+        <div className="bg-white rounded-2xl p-4 border border-blue-200/80 shadow-xs relative overflow-hidden bg-gradient-to-br from-white to-blue-50/30">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+              Active Calls
+            </span>
+            <div className="p-2 rounded-xl bg-blue-100 text-blue-600">
+              <PhoneOutgoing className="w-4 h-4 animate-bounce" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-slate-900 font-mono">
+              {stats.activeCount}
+            </span>
+            {stats.activeCount > 0 && (
+              <span className="text-[10px] font-extrabold text-blue-700 bg-blue-100 px-1.5 py-0.2 rounded-full animate-pulse">
+                Live In Call
+              </span>
+            )}
+          </div>
+          <p className="text-[10px] text-slate-400 mt-1">Dialing customer phones</p>
+        </div>
+
+        {/* Card 2: In Call Queue */}
+        <div className="bg-white rounded-2xl p-4 border border-amber-200/80 shadow-xs relative overflow-hidden bg-gradient-to-br from-white to-amber-50/30">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+              Call Queue
+            </span>
+            <div className="p-2 rounded-xl bg-amber-100 text-amber-600">
+              <Clock className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-slate-900 font-mono">
+              {stats.queuedCount}
+            </span>
+            <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.2 rounded-full">
+              In Waiting Line
+            </span>
+          </div>
+          <p className="text-[10px] text-slate-400 mt-1">Sequential auto-dial next</p>
+        </div>
+
+        {/* Card 3: Failed / Dropped */}
+        <div className="bg-white rounded-2xl p-4 border border-rose-200/80 shadow-xs relative overflow-hidden bg-gradient-to-br from-white to-rose-50/30">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
+              Failed / Busy
+            </span>
+            <div className="p-2 rounded-xl bg-rose-100 text-rose-600">
+              <PhoneMissed className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-slate-900 font-mono">
+              {stats.failedCount}
+            </span>
+            {stats.failedCount > 0 && (
+              <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded-full">
+                Attention
+              </span>
+            )}
+          </div>
+          <p className="text-[10px] text-slate-400 mt-1">Retry scheduled / review</p>
+        </div>
+
+        {/* Card 4: Confirmed Calls */}
+        <div className="bg-white rounded-2xl p-4 border border-emerald-200/80 shadow-xs relative overflow-hidden bg-gradient-to-br from-white to-emerald-50/30">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+              Confirmed
+            </span>
+            <div className="p-2 rounded-xl bg-emerald-100 text-emerald-600">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-slate-900 font-mono">
+              {stats.confirmedCount}
+            </span>
+            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.2 rounded-full">
+              100% Verified
+            </span>
+          </div>
+          <p className="text-[10px] text-slate-400 mt-1">DTMF Key 1 & Admin actions</p>
+        </div>
+
+        {/* Card 5: PBX Line Trunk Capacity */}
+        <div className="bg-white rounded-2xl p-4 border border-teal-200/80 shadow-xs relative overflow-hidden bg-gradient-to-br from-white to-teal-50/30 col-span-2 sm:col-span-1">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#008080]">
+              SIP Trunk Lines
+            </span>
+            <div className="p-2 rounded-xl bg-teal-100 text-[#008080]">
+              <Server className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-slate-900 font-mono">
+              {stats.activeCount}/{stats.totalChannels}
+            </span>
+            <span className="text-[10px] font-bold text-[#008080] bg-teal-100 px-1.5 py-0.2 rounded-full">
+              {stats.availableChannels} Free
+            </span>
+          </div>
+          <p className="text-[10px] text-slate-400 mt-1">Automatic line distribution</p>
+        </div>
+      </div>
+
+      {/* 3. Filter Navigation Tabs & Real-Time Search Bar */}
+      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+        {/* Navigation Tabs */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+          {[
+            { key: 'all', label: 'All Sessions', count: activeCalls.length + queuedCalls.length + failedCalls.length },
+            { key: 'active', label: 'Active Calls', count: activeCalls.length, color: 'text-blue-700' },
+            { key: 'queue', label: 'Call Queue', count: queuedCalls.length, color: 'text-amber-700' },
+            { key: 'failed', label: 'Failed / Dropped', count: failedCalls.length, color: 'text-rose-700' },
+            { key: 'confirmed', label: 'Confirmed', count: confirmedCalls.length, color: 'text-emerald-700' },
+          ].map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key as TabType)}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                  isActive
+                    ? 'bg-[#008080] text-white shadow-sm shadow-teal-700/20'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
+                    isActive
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-200/70 text-slate-600'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Search Input */}
+        <div className="relative w-full md:w-72">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search Order ID, Phone or Name..."
+            className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-teal-500/10 bg-slate-50/50 hover:bg-white transition-all font-medium placeholder:text-slate-400"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 4. MAIN PANELS ACCORDING TO USER REQUIREMENTS */}
+
+      {/* SECTION A: ACTIVE CALLS PANEL (Always highlighted when present) */}
+      {(activeTab === 'all' || activeTab === 'active') && (
+        <div className="bg-white rounded-2xl border border-blue-200 shadow-xs overflow-hidden">
+          <div className="p-4 bg-gradient-to-r from-blue-500/10 to-teal-500/10 border-b border-blue-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-ping"></span>
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                <PhoneCall className="w-4 h-4 text-blue-600" />
+                Active Confirmation Calls ({filteredActive.length})
+              </h3>
+            </div>
+            <span className="text-[11px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md font-mono">
+              Live PBX SIP Channels
+            </span>
+          </div>
+
+          <div className="p-4">
+            {filteredActive.length === 0 ? (
+              <div className="py-8 text-center text-slate-400">
+                <PhoneCall className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                <p className="text-xs font-semibold">No active calls in progress at this moment.</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  New orders will automatically trigger active IVR outbound calls here.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredActive.map((call) => (
+                  <div
+                    key={call.orderId}
+                    className="p-4 rounded-2xl border-2 border-blue-200 bg-blue-50/20 hover:border-blue-400 transition-all shadow-xs space-y-3"
+                  >
+                    {/* Top Row: Order ID, Trunk & Live Duration */}
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-black text-sm text-slate-900">
+                            {call.orderId}
+                          </span>
+                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 font-mono">
+                            {call.trunk}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-500 font-medium">
+                          {call.customerName}
+                        </span>
+                      </div>
+
+                      {/* Live Timer Running */}
+                      <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-600 text-white font-mono text-xs font-bold shadow-2xs">
+                        <Activity className="w-3.5 h-3.5 animate-spin" />
+                        <span>{formatDuration(call.durationSeconds, call.startedAt)}</span>
+                      </div>
+                    </div>
+
+                    {/* Middle Row: Phone & Amount */}
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-blue-100/80">
+                      <div>
+                        <span className="text-[10px] text-slate-400 block uppercase font-bold">
+                          Phone Number
+                        </span>
+                        <span className="font-mono font-bold text-slate-900">
+                          {call.phone}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[10px] text-slate-400 block uppercase font-bold">
+                          Order Amount
+                        </span>
+                        <span className="font-sans font-black text-[#008080]">
+                          ৳{call.amount.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Status note */}
+                    <div className="p-2 rounded-xl bg-white border border-blue-100 text-[11px] text-blue-900 flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 font-medium">
+                        <Radio className="w-3.5 h-3.5 text-blue-600 animate-pulse" />
+                        Dialing customer... Awaiting Key 1 (Confirm) or Key 2 (Cancel)
+                      </span>
+                      <span className="text-[10px] font-mono font-bold text-slate-400">
+                        Attempt #{call.attempts}
+                      </span>
+                    </div>
+
+                    {/* THREE REQUIRED MANUAL ACTION BUTTONS */}
+                    <div className="grid grid-cols-3 gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleManualConfirm(call.orderId)}
+                        disabled={actionLoadingId === call.orderId}
+                        className="py-2 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
+                        title="Manually Confirm this order immediately"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Confirmed</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleManualCancel(call.orderId)}
+                        disabled={actionLoadingId === call.orderId}
+                        className="py-2 px-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
+                        title="Manually Cancel this order"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Cancelled</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleManualRetry(call.orderId, call.phone)}
+                        disabled={actionLoadingId === call.orderId}
+                        className="py-2 px-2.5 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
+                        title="Redial call immediately"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Retry Call</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SECTION B: CALL QUEUE PANEL (In Queue waiting line) */}
+      {(activeTab === 'all' || activeTab === 'queue') && (
+        <div className="bg-white rounded-2xl border border-amber-200 shadow-xs overflow-hidden">
+          <div className="p-4 bg-gradient-to-r from-amber-500/10 to-orange-500/10 border-b border-amber-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-amber-600" />
+                Call Queue ({filteredQueue.length} Waiting in Line)
+              </h3>
+            </div>
+            <span className="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md font-mono">
+              FIFO Auto-Dialer Queue
+            </span>
+          </div>
+
+          <div className="p-4">
+            {filteredQueue.length === 0 ? (
+              <div className="py-8 text-center text-slate-400">
+                <Clock className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                <p className="text-xs font-semibold">Queue is currently clear.</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  When bulk orders arrive, they wait here sequentially without any dropped calls.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider">
+                    <tr>
+                      <th className="py-2.5 px-3">Queue #</th>
+                      <th className="py-2.5 px-3">Order ID & Total</th>
+                      <th className="py-2.5 px-3">Customer Phone</th>
+                      <th className="py-2.5 px-3">Enqueued At</th>
+                      <th className="py-2.5 px-3 text-right">Manual Action Controls</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredQueue.map((item) => (
+                      <tr key={item.orderId} className="hover:bg-amber-50/40 transition-colors">
+                        <td className="py-3 px-3">
+                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-amber-100 text-amber-900 font-mono font-black text-xs border border-amber-300">
+                            #{item.queuePosition}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 font-mono font-bold">
+                          <div className="text-slate-900">{item.orderId}</div>
+                          <div className="text-[#008080] font-sans font-extrabold text-[11px]">
+                            ৳{item.amount.toLocaleString()}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="font-semibold text-slate-900">{item.customerName}</div>
+                          <div className="font-mono text-slate-500 text-[11px]">{item.phone}</div>
+                        </td>
+                        <td className="py-3 px-3 text-slate-500 font-mono text-[11px]">
+                          {new Date(item.enqueuedAt).toLocaleTimeString()}
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => handleManualConfirm(item.orderId)}
+                              disabled={actionLoadingId === item.orderId}
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                              title="Confirm order immediately"
+                            >
+                              Confirmed
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleManualCancel(item.orderId)}
+                              disabled={actionLoadingId === item.orderId}
+                              className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                              title="Cancel order"
+                            >
+                              Cancelled
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleManualRetry(item.orderId, item.phone)}
+                              disabled={actionLoadingId === item.orderId}
+                              className="px-2.5 py-1 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                              title="Prioritize and dial immediately"
+                            >
+                              Retry Call
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SECTION C: FAILED / UNANSWERED / BUSY CALLS PANEL */}
+      {(activeTab === 'all' || activeTab === 'failed') && (
+        <div className="bg-white rounded-2xl border border-rose-200 shadow-xs overflow-hidden">
+          <div className="p-4 bg-gradient-to-r from-rose-500/10 to-red-500/10 border-b border-rose-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                <PhoneMissed className="w-4 h-4 text-rose-600" />
+                Failed Calls & Unanswered ({filteredFailed.length})
+              </h3>
+            </div>
+            <span className="text-[11px] font-bold text-rose-800 bg-rose-100 px-2 py-0.5 rounded-md font-mono">
+              Auto-Retry & Manual Review Needed
+            </span>
+          </div>
+
+          <div className="p-4">
+            {filteredFailed.length === 0 ? (
+              <div className="py-8 text-center text-slate-400">
+                <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-emerald-400" />
+                <p className="text-xs font-semibold text-slate-600">Zero dropped or failed calls!</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  All confirmation calls are either in progress or completed successfully.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider">
+                    <tr>
+                      <th className="py-2.5 px-3">Order ID</th>
+                      <th className="py-2.5 px-3">Customer Phone</th>
+                      <th className="py-2.5 px-3">Failure Reason / State</th>
+                      <th className="py-2.5 px-3">Attempts & Timer</th>
+                      <th className="py-2.5 px-3 text-right">Manual Action Controls</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredFailed.map((item) => (
+                      <tr key={item.orderId} className="hover:bg-rose-50/40 transition-colors">
+                        <td className="py-3 px-3 font-mono font-bold">
+                          <div className="text-slate-900">{item.orderId}</div>
+                          <div className="text-[#008080] font-sans font-extrabold text-[11px]">
+                            ৳{item.amount.toLocaleString()}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="font-semibold text-slate-900">{item.customerName}</div>
+                          <div className="font-mono text-slate-500 text-[11px]">{item.phone}</div>
+                        </td>
+                        <td className="py-3 px-3">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                              item.ivr_status === 'manual_review_needed'
+                                ? 'bg-amber-100 text-amber-900 border border-amber-300 font-black animate-pulse'
+                                : 'bg-rose-100 text-rose-800 border border-rose-200'
+                            }`}
+                          >
+                            <AlertTriangle className="w-2.5 h-2.5" />
+                            {item.ivr_status.replace(/_/g, ' ').toUpperCase()}
+                          </span>
+                          {item.notes && (
+                            <p className="text-[10px] text-slate-500 mt-0.5 max-w-xs truncate">
+                              {item.notes}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 font-mono text-[11px]">
+                          <div className="text-slate-700 font-bold">
+                            Attempt {item.attempts}/3
+                          </div>
+                          {item.nextRetryAt && (
+                            <div className="text-amber-700 text-[10px] font-bold">
+                              Next: {new Date(item.nextRetryAt).toLocaleTimeString()}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => handleManualConfirm(item.orderId)}
+                              disabled={actionLoadingId === item.orderId}
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                              title="Manually confirm order"
+                            >
+                              Confirmed
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleManualCancel(item.orderId)}
+                              disabled={actionLoadingId === item.orderId}
+                              className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                              title="Cancel order"
+                            >
+                              Cancelled
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleManualRetry(item.orderId, item.phone)}
+                              disabled={actionLoadingId === item.orderId}
+                              className="px-2.5 py-1 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50 flex items-center gap-1"
+                              title="Redial order immediately"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              <span>Retry Call</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SECTION D: RECENTLY CONFIRMED CALLS */}
+      {(activeTab === 'all' || activeTab === 'confirmed') && filteredConfirmed.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              Confirmed Orders Log ({filteredConfirmed.length})
+            </h3>
+            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md font-mono">
+              Verified by IVR or Super Admin
+            </span>
+          </div>
+
+          <div className="p-4 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider">
+                <tr>
+                  <th className="py-2 px-3">Order ID</th>
+                  <th className="py-2 px-3">Customer & Phone</th>
+                  <th className="py-2 px-3">Amount</th>
+                  <th className="py-2 px-3">Verification Details</th>
+                  <th className="py-2 px-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredConfirmed.map((item) => (
+                  <tr key={item.orderId} className="hover:bg-slate-50 transition-colors">
+                    <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
+                      {item.orderId}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="font-semibold text-slate-900">{item.customerName}</div>
+                      <div className="font-mono text-slate-400 text-[11px]">{item.phone}</div>
+                    </td>
+                    <td className="py-2.5 px-3 font-mono font-bold text-[#008080]">
+                      ৳{item.amount.toLocaleString()}
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-600 text-[11px]">
+                      {item.notes || 'Verified by automated customer confirmation.'}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <CheckCircle2 className="w-3 h-3" />
+                        CONFIRMED
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

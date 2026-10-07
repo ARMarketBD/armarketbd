@@ -105,6 +105,9 @@ export interface Order {
   buyer_id: string;
   buyer_name: string;
   buyer_customer_id?: string;
+  buyer_phone?: string;
+  buyer_address?: string;
+  buyer_district?: string;
   items: OrderItem[];
   total_amount: number;
   sale_amount?: number;
@@ -115,7 +118,58 @@ export interface Order {
   cod_commission_amount?: number;
   seller_earnings?: number;
   is_cod?: boolean;
-  status: 'pending' | 'processing' | 'completed' | 'cancelled';
+  payment_method?: string;
+  is_advance_paid?: boolean;
+  requires_advance?: boolean;
+  advance_percent?: number;
+  advance_amount?: number;
+  paid_amount?: number;
+  due_amount?: number;
+  payment_choice?: 'advance' | 'full' | string;
+  sender_number?: string;
+  transaction_id?: string;
+  payment_status?:
+    | 'advance_pending'
+    | 'advance_verified'
+    | 'full_verified'
+    | 'rejected'
+    | 'cod_pending'
+    | string;
+  payment_verified_at?: string;
+  payment_verified_by?: string;
+  order_segment?: 'retail' | 'wholesale' | 'import' | string;
+  courier_dispatch?: any;
+  ivr_status?:
+    | 'pending'
+    | 'calling'
+    | 'confirmed'
+    | 'cancelled'
+    | 'unanswered'
+    | 'busy'
+    | 'failed'
+    | 'manual_review_needed'
+    | string;
+  ivr_attempts?: number;
+  ivr_last_call?: string;
+  ivr_next_retry?: string;
+  ivr_call_id?: string;
+  ivr_notes?: string;
+  cancellation_reason?: string;
+  status:
+    | 'pending'
+    | 'confirmed'
+    | 'processing'
+    | 'packing'
+    | 'import_processing'
+    | 'awaiting_bangladesh_shipment'
+    | 'ready_for_shipment'
+    | 'ready_for_bangladesh_delivery'
+    | 'shipped'
+    | 'delivered'
+    | 'completed'
+    | 'cancelled'
+    | 'manual_review_needed'
+    | string;
   created_at: string;
   updated_at: string;
 }
@@ -985,6 +1039,56 @@ export const db = {
         buyer_customer_id: o.buyer_customer_id || buyer?.customer_id || 'CUST-10001',
       };
     });
+  },
+
+  findOrderById(orderId: string): Order | undefined {
+    return orders.find((o) => o.id === orderId);
+  },
+
+  createOrder(orderData: Partial<Order>): Order {
+    const id = orderData.id || `ORD-2026-${Math.floor(10000 + Math.random() * 90000)}`;
+    const now = new Date().toISOString();
+    const newOrder: Order = {
+      id,
+      buyer_id: orderData.buyer_id || 'usr_demo_buyer',
+      buyer_name: orderData.buyer_name || 'Customer',
+      buyer_customer_id: orderData.buyer_customer_id || 'CUST-10001',
+      buyer_phone: orderData.buyer_phone || '',
+      buyer_address: orderData.buyer_address || '',
+      buyer_district: orderData.buyer_district || 'Dhaka',
+      items: orderData.items || [],
+      total_amount: orderData.total_amount || 0,
+      payment_method: orderData.payment_method || 'Cash on Delivery (COD)',
+      is_advance_paid: orderData.is_advance_paid || false,
+      requires_advance: orderData.requires_advance || false,
+      advance_percent: orderData.advance_percent || 0,
+      advance_amount: orderData.advance_amount || 0,
+      due_amount: orderData.due_amount || 0,
+      order_segment: orderData.order_segment || 'retail',
+      courier_dispatch: orderData.courier_dispatch || undefined,
+      ivr_status: orderData.ivr_status || 'pending',
+      ivr_attempts: orderData.ivr_attempts || 0,
+      ivr_last_call: orderData.ivr_last_call || undefined,
+      ivr_next_retry: orderData.ivr_next_retry || undefined,
+      ivr_call_id: orderData.ivr_call_id || undefined,
+      ivr_notes: orderData.ivr_notes || 'Pending initial IVR call verification',
+      cancellation_reason: orderData.cancellation_reason || undefined,
+      status: orderData.status || 'pending',
+      created_at: orderData.created_at || now,
+      updated_at: now,
+    };
+    orders.unshift(newOrder);
+    saveOrdersToDisk();
+    return newOrder;
+  },
+
+  updateOrder(orderId: string, updates: Partial<Order>): Order | undefined {
+    const order = orders.find((o) => o.id === orderId);
+    if (!order) return undefined;
+    Object.assign(order, updates);
+    order.updated_at = new Date().toISOString();
+    saveOrdersToDisk();
+    return order;
   },
 
   updateOrderStatus(orderId: string, status: Order['status']): Order | undefined {
