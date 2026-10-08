@@ -155,6 +155,15 @@ export interface Order {
   ivr_call_id?: string;
   ivr_notes?: string;
   cancellation_reason?: string;
+  status_history?: {
+    ordered_at?: string;
+    confirmed_at?: string;
+    processing_at?: string;
+    shipped_at?: string;
+    delivered_at?: string;
+    cancelled_at?: string;
+    [key: string]: string | undefined;
+  };
   status:
     | 'pending'
     | 'confirmed'
@@ -1046,7 +1055,8 @@ export const db = {
   },
 
   createOrder(orderData: Partial<Order>): Order {
-    const id = orderData.id || `ORD-2026-${Math.floor(10000 + Math.random() * 90000)}`;
+    const random8 = Math.floor(10000000 + Math.random() * 90000000);
+    const id = orderData.id || `#AR${random8}`;
     const now = new Date().toISOString();
     const newOrder: Order = {
       id,
@@ -1073,6 +1083,14 @@ export const db = {
       ivr_call_id: orderData.ivr_call_id || undefined,
       ivr_notes: orderData.ivr_notes || 'Pending initial IVR call verification',
       cancellation_reason: orderData.cancellation_reason || undefined,
+      status_history: {
+        ordered_at: orderData.created_at || now,
+        confirmed_at: undefined,
+        processing_at: undefined,
+        shipped_at: undefined,
+        delivered_at: undefined,
+        ...(orderData.status_history || {}),
+      },
       status: orderData.status || 'pending',
       created_at: orderData.created_at || now,
       updated_at: now,
@@ -1095,7 +1113,23 @@ export const db = {
     const order = orders.find((o) => o.id === orderId);
     if (!order) return undefined;
     order.status = status;
-    order.updated_at = new Date().toISOString();
+    const now = new Date().toISOString();
+    order.updated_at = now;
+    if (!order.status_history) {
+      order.status_history = { ordered_at: order.created_at || now };
+    }
+    const s = String(status || '').toLowerCase();
+    if (s === 'confirmed') {
+      order.status_history.confirmed_at = now;
+    } else if (s === 'processing' || s === 'packing' || s === 'import_processing') {
+      order.status_history.processing_at = now;
+    } else if (s === 'shipped' || s === 'ready_for_shipment') {
+      order.status_history.shipped_at = now;
+    } else if (s === 'delivered' || s === 'completed') {
+      order.status_history.delivered_at = now;
+    } else if (s === 'cancelled') {
+      order.status_history.cancelled_at = now;
+    }
     saveOrdersToDisk();
     return order;
   },

@@ -10,6 +10,7 @@ import { sellerRouter } from './server/routes/sellerRoutes';
 import { userRouter } from './server/routes/userRoutes';
 import { uploadRouter } from './server/routes/uploadRoutes';
 import { db } from './server/db';
+import { tokenService } from './server/services/tokenService';
 import { PORT } from './server/config';
 import {
   startIvrScheduler,
@@ -199,9 +200,75 @@ async function startServer() {
     }
   });
 
+  // Public Real-Time Order Tracking Endpoint (Used by QR Code Scanner & Tracking Page)
+  app.get(['/api/orders/track/:orderId', '/api/orders/:orderId/track', '/api/orders/:orderId'], (req, res) => {
+    try {
+      const rawId = req.params.orderId;
+      if (!rawId) {
+        return res.status(400).json({ success: false, error: 'Order ID is required.' });
+      }
+
+      const decodedId = decodeURIComponent(rawId).trim();
+      const cleanDigits = decodedId.replace(/\D/g, '');
+      const allOrders = db.getAllOrders();
+
+      const matchedOrder = allOrders.find((o) => {
+        if (!o.id) return false;
+        const oIdClean = o.id.trim();
+        if (oIdClean.toLowerCase() === decodedId.toLowerCase()) return true;
+        if (oIdClean.replace(/^#/, '').toLowerCase() === decodedId.replace(/^#/, '').toLowerCase()) return true;
+        const oDigits = oIdClean.replace(/\D/g, '');
+        if (cleanDigits && oDigits && (oDigits === cleanDigits || oDigits.endsWith(cleanDigits) || cleanDigits.endsWith(oDigits))) return true;
+        return false;
+      });
+
+      if (!matchedOrder) {
+        return res.status(404).json({ success: false, error: 'Order not found in database.' });
+      }
+
+      // Ensure status_history is populated with default live date if missing
+      const statusHistory = matchedOrder.status_history || {
+        ordered_at: matchedOrder.created_at,
+        confirmed_at: matchedOrder.status !== 'pending' && matchedOrder.status !== 'advance_pending' ? matchedOrder.created_at : undefined,
+        processing_at: ['processing', 'packing', 'shipped', 'delivered', 'completed'].includes(matchedOrder.status) ? matchedOrder.updated_at || matchedOrder.created_at : undefined,
+        shipped_at: ['shipped', 'delivered', 'completed'].includes(matchedOrder.status) ? matchedOrder.updated_at || matchedOrder.created_at : undefined,
+        delivered_at: ['delivered', 'completed'].includes(matchedOrder.status) ? matchedOrder.updated_at || matchedOrder.created_at : undefined,
+      };
+
+      res.json({
+        success: true,
+        order: {
+          ...matchedOrder,
+          status_history: statusHistory,
+        },
+      });
+    } catch (err) {
+      console.error('Order tracking API error:', err);
+      res.status(500).json({ success: false, error: 'Failed to retrieve order tracking information.' });
+    }
+  });
+
   // Strict Mixed Cart & Advance Payment Checkout Endpoint
   app.post('/api/checkout', async (req, res) => {
     try {
+      // Strict Backend Authentication Guard for Checkout API
+      const token = req.cookies?.access_token || req.headers['authorization']?.replace('Bearer ', '');
+      let authUser = null;
+      if (token) {
+        const payload = tokenService.verifyAccessToken(token);
+        if (payload) {
+          authUser = db.findUserById(payload.userId);
+        }
+      }
+
+      if (!authUser) {
+        return res.status(401).json({
+          success: false,
+          error: 'Authentication required. Please sign in or register to place an order.',
+          code: 'AUTH_REQUIRED',
+        });
+      }
+
       const {
         cart = [],
         items = [],
@@ -219,6 +286,23 @@ async function startServer() {
         paidAmount: reqPaidAmount,
         dueAmount: reqDueAmount,
       } = req.body;
+
+      // Robust extraction of customer submitted transaction ID and sender phone (both snake_case and camelCase)
+      const resolvedTransactionId = (
+        req.body.transaction_id ||
+        req.body.transactionId ||
+        req.body.trx_id ||
+        req.body.trxId ||
+        transactionId ||
+        ''
+      ).toString().trim().toUpperCase();
+
+      const resolvedSenderNumber = (
+        req.body.sender_number ||
+        req.body.senderNumber ||
+        senderNumber ||
+        ''
+      ).toString().trim();
 
       const orderItems = cart.length > 0 ? cart : items;
       if (!Array.isArray(orderItems) || orderItems.length === 0) {
@@ -301,7 +385,15 @@ async function startServer() {
         ? 0
         : Math.max(0, calculatedTotal - finalPaidAmount);
 
-      const orderId = req.body.id || `ORD-2026-${Math.floor(10000 + Math.random() * 90000)}`;
+      const random8 = Math.floor(10000000 + Math.random() * 90000000);
+      const rawReqId = req.body.id ? String(req.body.id).trim() : '';
+      const orderId = rawReqId
+        ? rawReqId.startsWith('#AR')
+          ? rawReqId
+          : rawReqId.startsWith('AR')
+          ? `#${rawReqId}`
+          : `#AR${random8}`
+        : `#AR${random8}`;
       const buyerName = req.body.buyer_name || 'Customer';
       const buyerPhone = req.body.buyer_phone || req.body.phone || senderNumber || '+880 1711-234567';
       const orderSegment = hasWholesaleOrImport
@@ -337,13 +429,13 @@ async function startServer() {
       const initialIvrStatus = !requiresAdvance ? 'calling' : 'pending_advance_verification';
       const initialIvrNotes = !requiresAdvance
         ? 'Retail Cash on Delivery order placed. Automated IVR order confirmation call dispatched.'
-        : `Wholesale/Import order placed. Advance payment (৳${finalPaidAmount.toLocaleString()}) recorded with TrxID: ${transactionId || 'N/A'}. Awaiting Admin verification in Advance Payment Orders.`;
+        : `Wholesale/Import order placed. Advance payment (৳${finalPaidAmount.toLocaleString()}) recorded with TrxID: ${resolvedTransactionId || 'N/A'}. Awaiting Admin verification in Advance Payment Orders.`;
 
       const createdOrder = db.createOrder({
         id: orderId,
-        buyer_id: req.body.buyer_id || 'usr_demo_buyer',
-        buyer_name: buyerName,
-        buyer_customer_id: req.body.buyer_customer_id || 'CUST-10001',
+        buyer_id: authUser?.id || req.body.buyer_id || 'usr_demo_buyer',
+        buyer_name: authUser?.name || buyerName,
+        buyer_customer_id: req.body.buyer_customer_id || authUser?.customer_id || 'CUST-10001',
         buyer_phone: buyerPhone,
         buyer_address: deliveryAddress || `${selectedDistrict}, Bangladesh`,
         buyer_district: selectedDistrict,
@@ -351,8 +443,8 @@ async function startServer() {
         total_amount: calculatedTotal,
         payment_method: paymentMethodCalculated,
         payment_choice: isFullPaymentChosen ? 'full' : requiresAdvance ? 'advance' : 'cod',
-        sender_number: senderNumber || (requiresAdvance ? buyerPhone : undefined),
-        transaction_id: transactionId || (requiresAdvance ? `TXN${Math.random().toString(36).substring(2, 9).toUpperCase()}` : undefined),
+        sender_number: resolvedSenderNumber || (requiresAdvance ? buyerPhone : undefined),
+        transaction_id: resolvedTransactionId || (requiresAdvance ? `TRX${Math.floor(10000000 + Math.random() * 90000000)}` : undefined),
         payment_status: paymentStatus,
         is_advance_paid: requiresAdvance,
         requires_advance: requiresAdvance,

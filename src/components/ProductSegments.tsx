@@ -68,7 +68,7 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
           </div>
 
           {/* Retail Products Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5">
             {retailProducts.slice(0, 4).map((product) => (
               <ProductCard
                 key={product.id}
@@ -124,7 +124,7 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
           </div>
 
           {/* Wholesale Products Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5">
             {wholesaleProducts.slice(0, 4).map((product) => (
               <ProductCard
                 key={product.id}
@@ -180,7 +180,7 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
           </div>
 
           {/* Import Products Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5">
             {importProducts.slice(0, 4).map((product) => (
               <ProductCard
                 key={product.id}

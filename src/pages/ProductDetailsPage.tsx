@@ -659,18 +659,18 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 <div className="flex items-baseline justify-between gap-3">
                   <div className="flex items-baseline gap-2">
                     <span className="text-3xl sm:text-4xl font-black text-[#008080] font-display tabular-nums">
-                      ${product.price.toFixed(2)}
+                      ৳{product.price.toLocaleString()}
                     </span>
                     {product.originalPrice && product.originalPrice > product.price && (
                       <span className="text-base text-slate-400 line-through tabular-nums font-medium">
-                        ${product.originalPrice.toFixed(2)}
+                        ৳{product.originalPrice.toLocaleString()}
                       </span>
                     )}
                   </div>
 
                   {product.originalPrice && product.originalPrice > product.price && (
                     <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-rose-50 text-rose-600 border border-rose-200">
-                      Save ${(product.originalPrice - product.price).toFixed(2)}
+                      Save ৳{(product.originalPrice - product.price).toLocaleString()}
                     </span>
                   )}
                 </div>
@@ -680,15 +680,15 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-1.5 text-xs">
                     <div className="flex justify-between font-bold text-amber-950">
                       <span>Volume MOQ Tier (10–49 Units):</span>
-                      <span>${product.price.toFixed(2)} / unit</span>
+                      <span>৳{product.price.toLocaleString()} / unit</span>
                     </div>
                     <div className="flex justify-between text-[11px] text-amber-900">
                       <span>Tier 2 Bulk (50–199 Units):</span>
-                      <span className="font-bold text-emerald-700">${(product.price * 0.92).toFixed(2)} (-8%)</span>
+                      <span className="font-bold text-emerald-700">৳{Math.round(product.price * 0.92).toLocaleString()} (-8%)</span>
                     </div>
                     <div className="flex justify-between text-[11px] text-amber-900">
                       <span>Container Freight (200+ Units):</span>
-                      <span className="font-bold text-emerald-700">${(product.price * 0.85).toFixed(2)} (-15%)</span>
+                      <span className="font-bold text-emerald-700">৳{Math.round(product.price * 0.85).toLocaleString()} (-15%)</span>
                     </div>
                   </div>
                 )}
@@ -821,12 +821,12 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                       <span>Required Escrow Advance (20%):</span>
                     </span>
                     <span className="text-base text-amber-900 font-mono font-black">
-                      ${advanceAmount.toFixed(2)}
+                      ৳{advanceAmount.toLocaleString()}
                     </span>
                   </div>
                   <div className="flex justify-between text-[11px] text-amber-800">
                     <span>Remaining Due on Delivery (80%):</span>
-                    <span className="font-bold">${dueAmount.toFixed(2)}</span>
+                    <span className="font-bold">৳{dueAmount.toLocaleString()}</span>
                   </div>
                 </div>
               )}
@@ -841,7 +841,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                       className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 hover:from-amber-700 hover:to-amber-900 text-white font-extrabold text-sm shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
                     >
                       <Zap className="w-4 h-4 fill-current text-amber-200" />
-                      <span>Pay Advance (${advanceAmount.toFixed(2)}) & Confirm Order</span>
+                      <span>Pay Advance (৳{advanceAmount.toLocaleString()}) & Confirm Order</span>
                       <ArrowRight className="w-4 h-4 ml-1" />
                     </button>
 
@@ -1097,7 +1097,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5">
             {relatedProducts.map((rel) => (
               <ProductCard
                 key={rel.id}
@@ -1137,11 +1137,11 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             <div className="flex items-center gap-4">
               <div className="text-right">
                 <span className="block text-base sm:text-xl font-black text-[#008080] font-display tabular-nums">
-                  ${totalPrice.toFixed(2)}
+                  ৳{totalPrice.toLocaleString()}
                 </span>
                 {isWholesaleOrImport && (
                   <span className="text-[10px] text-amber-800 font-bold">
-                    Advance: ${advanceAmount.toFixed(2)} (20%)
+                    Advance: ৳{advanceAmount.toLocaleString()} (20%)
                   </span>
                 )}
               </div>

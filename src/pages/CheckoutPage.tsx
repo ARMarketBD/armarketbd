@@ -27,7 +27,6 @@ import {
   Printer,
   ChevronRight,
   PhoneCall,
-  PhoneOutgoing,
 } from 'lucide-react';
 import { CartItem, Product } from '../types/marketplace';
 import { deliverySettingsService, INITIAL_DISTRICTS } from '../services/deliverySettings';
@@ -38,6 +37,7 @@ import {
 } from '../services/checkoutService';
 import { adminApi, AdvancePaymentSettings } from '../services/adminApi';
 import { useAuth } from '../context/AuthContext';
+import { InvoiceView } from '../components/InvoiceView';
 
 interface CheckoutPageProps {
   cart: CartItem[];
@@ -157,6 +157,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   };
 
   const handlePlaceOrder = async () => {
+    if (!user) {
+      onShowToast('⚠️ Please sign in or register to confirm your order.');
+      localStorage.setItem('ar_return_url', '/checkout');
+      return;
+    }
+
     if (cart.length === 0) {
       onShowToast('Your cart is empty.');
       return;
@@ -192,8 +198,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       ? `DBBL Rocket (${paymentChoice === 'full' ? '100% Full' : `${activeAdvancePercent}% Advance`})`
       : `Bank Transfer (${paymentChoice === 'full' ? '100% Full' : `${activeAdvancePercent}% Advance`})`;
 
+    const random8 = Math.floor(10000000 + Math.random() * 90000000);
     const orderPayload = {
-      id: `ORD-2026-${Math.floor(10000 + Math.random() * 90000)}`,
+      id: `#AR${random8}`,
       created_at: new Date().toISOString(),
       buyer_name: customerName || 'Valued Customer',
       buyer_phone: customerPhone.trim(),
@@ -202,7 +209,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       payment_method: paymentMethodLabel,
       payment_choice: !requiresAdvance ? 'cod' : paymentChoice,
       sender_number: requiresAdvance ? senderNumber.trim() : undefined,
+      senderNumber: requiresAdvance ? senderNumber.trim() : undefined,
       transaction_id: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
+      transactionId: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
+      trx_id: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
+      trxId: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
       total_items: cart.length,
       subtotal: itemsSubtotal,
       total_weight_kg: calcResult.totalWeightKg,
@@ -264,134 +275,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   const accounts = advanceSettings.accountsInfo;
 
-  // Render Order Confirmation / Invoice screen if order placed
+  // Render 100% Exact Replica Invoice screen when order is placed
   if (placedOrder) {
-    const isRetailOrder = !placedOrder.requires_advance;
-
-    return (
-      <div className="min-h-screen bg-[#F8FAFA] py-12 px-4 sm:px-6 lg:px-8 animate-in fade-in duration-200">
-        <div className="max-w-3xl mx-auto space-y-6">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden p-8 sm:p-10 space-y-8">
-            {/* Header / Success Indicator */}
-            <div className="text-center space-y-3 pb-6 border-b border-slate-100">
-              <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto ring-8 ring-emerald-50">
-                <CheckCircle2 className="w-8 h-8" />
-              </div>
-
-              <div className="flex items-center justify-center gap-2">
-                {isRetailOrder ? (
-                  <span className="inline-block px-3 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-black rounded-full uppercase tracking-wider">
-                    Retail Cash on Delivery · Zero Advance Required
-                  </span>
-                ) : (
-                  <span className="inline-block px-3 py-1 bg-teal-50 text-[#008080] border border-teal-200 text-xs font-black rounded-full uppercase tracking-wider">
-                    Wholesale / Import Escrow Order Placed
-                  </span>
-                )}
-              </div>
-
-              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 font-display">
-                {isRetailOrder ? 'Retail Order Placed Successfully!' : 'Thank You for Your Order!'}
-              </h1>
-              <p className="text-sm text-slate-600 max-w-md mx-auto">
-                Your order <strong className="font-mono text-slate-900">#{placedOrder.id}</strong> has been registered with status <span className="font-bold text-amber-600 uppercase">PENDING</span>.
-              </p>
-            </div>
-
-            {/* Notification Banner about Confirmation Calls / IVR Flow */}
-            {isRetailOrder ? (
-              <div className="p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-xs space-y-1.5 text-emerald-950">
-                <div className="font-black flex items-center gap-2 text-sm text-emerald-900">
-                  <PhoneOutgoing className="w-4 h-4 text-emerald-700 animate-pulse" />
-                  <span>Instant Automated IVR Confirmation Call In Progress</span>
-                </div>
-                <p className="text-[12px] text-emerald-900 leading-relaxed font-medium">
-                  📞 Your Retail order has been sent directly to Super Admin's <strong>"Confirmation Calls"</strong> queue. Our automated IP PBX system is initiating a phone call to <strong>{placedOrder.buyer_phone || customerPhone}</strong>. Please answer and press <strong>1 to confirm</strong> or <strong>2 to cancel</strong>.
-                </p>
-              </div>
-            ) : (
-              <div className="p-4 rounded-2xl bg-teal-50/90 border border-teal-200 text-xs space-y-1.5 text-teal-950">
-                <div className="font-black flex items-center gap-2 text-sm text-[#008080]">
-                  <Clock className="w-4 h-4 text-[#008080]" />
-                  <span>Advance Payment Verification In Progress</span>
-                </div>
-                <p className="text-[12px] text-teal-900 leading-relaxed font-medium">
-                  💳 Your advance payment details (TrxID: <strong className="font-mono">{placedOrder.transaction_id}</strong>) have been submitted to Super Admin's <strong>"Advance Payment Orders"</strong> page with status <strong>Pending Advance</strong>. As soon as the transaction is verified by our admin, your order will automatically transfer to <strong>"Confirmation Calls"</strong> for automated IVR confirmation!
-                </p>
-              </div>
-            )}
-
-            {/* Invoice Quick Summary Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
-                <span className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">
-                  Order Information
-                </span>
-                <p className="font-bold text-slate-900">Order ID: #{placedOrder.id}</p>
-                <p className="text-slate-600">Date: {new Date(placedOrder.created_at || Date.now()).toLocaleString()}</p>
-                <p className="text-slate-600">Status: <span className="font-bold text-amber-600 uppercase">Pending</span></p>
-                <p className="text-slate-600">Payment: <span className="font-semibold text-slate-900">{placedOrder.payment_method}</span></p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-teal-50/60 border border-teal-200 space-y-1.5">
-                <span className="text-[#008080] font-bold uppercase tracking-wider text-[10px]">
-                  Payment Breakdown
-                </span>
-                <div className="flex justify-between">
-                  <span className="text-slate-600">Grand Total:</span>
-                  <strong className="font-mono text-slate-900">৳{placedOrder.grand_total?.toLocaleString()}</strong>
-                </div>
-                <div className="flex justify-between text-[#008080]">
-                  <span className="font-bold">{isRetailOrder ? 'Advance Required:' : 'Paid Advance:'}</span>
-                  <strong className="font-mono text-base">৳{(placedOrder.paid_amount || 0).toLocaleString()}</strong>
-                </div>
-                <div className="flex justify-between text-slate-700">
-                  <span>Payable on Delivery (COD):</span>
-                  <strong className="font-mono">৳{(placedOrder.due_amount || placedOrder.grand_total).toLocaleString()}</strong>
-                </div>
-                {placedOrder.transaction_id && (
-                  <p className="text-[10px] text-teal-800 pt-1 font-mono">
-                    TrxID: <strong>{placedOrder.transaction_id}</strong>
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Delivery Details */}
-            <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2 text-xs">
-              <span className="text-slate-400 font-bold uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#008080]" />
-                Delivery Address & Customer
-              </span>
-              <p className="font-bold text-slate-900">{placedOrder.buyer_name || customerName} ({placedOrder.buyer_phone || customerPhone})</p>
-              <p className="text-slate-600">{placedOrder.delivery_address || deliveryAddress || `${selectedDistrict}, Bangladesh`}</p>
-              <p className="text-[11px] text-slate-500">
-                Destination: <strong>{placedOrder.district || selectedDistrict}</strong> ({placedOrder.shipment_groups?.length || 1} Separate Shipment Group)
-              </p>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => onNavigatePage('customer-dashboard', '/customer-dashboard')}
-                className="w-full sm:w-auto px-6 py-3 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer text-center"
-              >
-                Go to Customer Dashboard
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigatePage('shop', '/shop')}
-                className="w-full sm:w-auto px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all cursor-pointer text-center"
-              >
-                Continue Shopping
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+    return <InvoiceView order={placedOrder} onNavigatePage={onNavigatePage} />;
   }
 
   // Empty Cart Screen

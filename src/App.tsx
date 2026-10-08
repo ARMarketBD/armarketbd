@@ -23,6 +23,7 @@ import { CategoriesPage } from './pages/CategoriesPage';
 import { AddProductPage } from './pages/AddProductPage';
 import { ProductDetailsPage } from './pages/ProductDetailsPage';
 import { CheckoutPage } from './pages/CheckoutPage';
+import { OrderTrackingPage } from './pages/OrderTrackingPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 // Drawers & Modals
@@ -38,7 +39,7 @@ import { useAuth } from './context/AuthContext';
 // Data & Types
 import { PRODUCTS, SELLERS } from './data/mockData';
 import { Product, CartItem, Seller, MarketFeedPost } from './types/marketplace';
-import { CheckCircle2, X, Mail, Home, ShoppingBag, Heart, ShoppingCart, User } from 'lucide-react';
+import { CheckCircle2, X, Mail, Home, ShoppingBag, Heart, ShoppingCart, User, Lock } from 'lucide-react';
 
 export default function App() {
   // Routing Helper to parse initial path
@@ -73,13 +74,30 @@ export default function App() {
     if (clean.includes('register')) return 'register';
     if (clean.includes('verify')) return 'verify';
     if (clean.includes('checkout')) return 'checkout';
+    if (clean.startsWith('track') || clean.includes('order-tracking')) {
+      return 'order-tracking';
+    }
     if (clean.includes('customer-dashboard')) return 'customer-dashboard';
+    if (clean.includes('account') || clean.includes('profile') || clean.includes('my-account')) {
+      return 'account';
+    }
     return 'home';
   };
 
   const [activePage, setActivePage] = useState<string>(() =>
     getPageFromPath(window.location.pathname)
   );
+
+  const [trackingOrderId, setTrackingOrderId] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const queryId = urlParams.get('orderId') || urlParams.get('id');
+      if (queryId) return decodeURIComponent(queryId);
+      const match = window.location.pathname.match(/\/(track|order-tracking)\/(.+)/);
+      if (match) return decodeURIComponent(match[2]);
+    }
+    return '';
+  });
 
   const [selectedProductId, setSelectedProductId] = useState<string>(() => {
     if (typeof window !== 'undefined') {
@@ -207,16 +225,24 @@ export default function App() {
   // Global Auto-Redirect upon Login / Registration success (standalone auth page inputs)
   useEffect(() => {
     if (user) {
-      if (activePage === 'login' || activePage === 'register' || activePage === 'verify') {
+      if (
+        activePage === 'login' ||
+        activePage === 'register' ||
+        activePage === 'verify' ||
+        activePage === 'account'
+      ) {
         if (user.role === 'admin') {
           handleNavigatePage('admin', '/admin');
+        } else if (user.role === 'seller') {
+          const catKey = (user.business_type || 'Retailer').toLowerCase();
+          handleNavigatePage(`seller-${catKey}-dashboard`, `/seller/${catKey}/dashboard`);
         } else {
           handleNavigatePage('customer-dashboard', '/customer-dashboard');
         }
       }
     } else {
-      if (activePage === 'customer-dashboard') {
-        handleNavigatePage('home', '/');
+      if (activePage === 'customer-dashboard' || activePage === 'account') {
+        handleNavigatePage('login', '/login');
       }
     }
   }, [user, activePage]);
@@ -249,6 +275,10 @@ export default function App() {
       if (prodMatch) {
         setSelectedProductId(prodMatch[2]);
       }
+      const trackMatch = urlPath.match(/\/(track|order-tracking)\/(.+)/);
+      if (trackMatch) {
+        setTrackingOrderId(decodeURIComponent(trackMatch[2]));
+      }
     }
     const targetUrl =
       urlPath ||
@@ -264,6 +294,8 @@ export default function App() {
         ? '/import'
         : pageId === 'product-detail'
         ? `/product/${selectedProductId || 'p-1'}`
+        : pageId === 'order-tracking'
+        ? `/track/${encodeURIComponent(trackingOrderId || '#AR10284759')}`
         : `/${pageId}`);
 
     try {
@@ -286,6 +318,10 @@ export default function App() {
       const prodMatch = path.match(/\/(product|products)\/(.+)/);
       if (prodMatch) {
         setSelectedProductId(prodMatch[2]);
+      }
+      const trackMatch = path.match(/\/(track|order-tracking)\/(.+)/);
+      if (trackMatch) {
+        setTrackingOrderId(decodeURIComponent(trackMatch[2]));
       }
       setActivePage(page);
     };
@@ -310,6 +346,13 @@ export default function App() {
   };
 
   const handleBuyNow = (product: Product, quantity = 1) => {
+    if (!user) {
+      localStorage.setItem('ar_return_url', '/checkout');
+      showToast('⚠️ Please sign in or register to complete your order.');
+      setAuthModalMode('signin');
+      setIsAuthOpen(true);
+      return;
+    }
     handleAddToCart(product, quantity);
     handleNavigatePage('checkout', '/checkout');
   };
@@ -728,11 +771,63 @@ export default function App() {
           </ProtectedRoute>
         )}
         {activePage === 'checkout' && (
-          <CheckoutPage
-            cart={cart}
-            onClearCart={() => setCart([])}
-            onUpdateQuantity={handleUpdateCartQuantity}
-            onRemoveItem={handleRemoveFromCart}
+          !user ? (
+            <div className="min-h-[70vh] flex items-center justify-center p-4">
+              <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-xl border border-slate-200 text-center space-y-4">
+                <div className="w-16 h-16 rounded-2xl bg-teal-50 border border-teal-200 text-[#008080] flex items-center justify-center mx-auto shadow-xs">
+                  <Lock className="w-8 h-8" />
+                </div>
+                <h2 className="text-xl font-bold text-slate-900">Sign In Required for Checkout</h2>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Please sign in or register an account to access secure multi-vendor checkout and complete your retail, wholesale, or import orders.
+                </p>
+                <div className="pt-2 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      localStorage.setItem('ar_return_url', '/checkout');
+                      setAuthModalMode('signin');
+                      setIsAuthOpen(true);
+                    }}
+                    className="w-full py-3 bg-[#008080] hover:bg-[#006666] text-white font-extrabold text-xs rounded-xl shadow-md transition-all cursor-pointer"
+                  >
+                    Sign In to Checkout
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      localStorage.setItem('ar_return_url', '/checkout');
+                      setAuthModalMode('register');
+                      setIsAuthOpen(true);
+                    }}
+                    className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all cursor-pointer"
+                  >
+                    Register New Account
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigatePage('shop', '/shop')}
+                    className="text-xs text-slate-500 hover:text-slate-800 font-semibold mt-2 cursor-pointer"
+                  >
+                    ← Continue Shopping
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <CheckoutPage
+              cart={cart}
+              onClearCart={() => setCart([])}
+              onUpdateQuantity={handleUpdateCartQuantity}
+              onRemoveItem={handleRemoveFromCart}
+              onNavigatePage={handleNavigatePage}
+              onShowToast={showToast}
+            />
+          )
+        )}
+        {activePage === 'order-tracking' && (
+          <OrderTrackingPage
+            orderId={trackingOrderId}
             onNavigatePage={handleNavigatePage}
             onShowToast={showToast}
           />
@@ -750,6 +845,14 @@ export default function App() {
         onUpdateQuantity={handleUpdateCartQuantity}
         onRemoveItem={handleRemoveFromCart}
         onCheckout={() => {
+          if (!user) {
+            setIsCartOpen(false);
+            localStorage.setItem('ar_return_url', '/checkout');
+            showToast('⚠️ Please sign in or register to proceed to checkout.');
+            setAuthModalMode('signin');
+            setIsAuthOpen(true);
+            return;
+          }
           setIsCartOpen(false);
           handleNavigatePage('checkout', '/checkout');
         }}
@@ -792,12 +895,20 @@ export default function App() {
           setIsAuthOpen(false);
           setAuthModalToken('');
         }}
-        onSuccess={(user) => {
-          showToast(`Welcome back, ${user.name}!`);
-          if (user.role === 'admin') {
+        onSuccess={(loggedInUser) => {
+          showToast(`Welcome back, ${loggedInUser.name}!`);
+          const returnUrl = localStorage.getItem('ar_return_url');
+          if (returnUrl) {
+            localStorage.removeItem('ar_return_url');
+            if (returnUrl.includes('checkout')) {
+              handleNavigatePage('checkout', '/checkout');
+              return;
+            }
+          }
+          if (loggedInUser.role === 'admin') {
             handleNavigatePage('admin', '/admin');
-          } else if (user.role === 'seller') {
-            const catKey = (user.business_type || 'Retailer').toLowerCase();
+          } else if (loggedInUser.role === 'seller') {
+            const catKey = (loggedInUser.business_type || 'Retailer').toLowerCase();
             handleNavigatePage(`seller-${catKey}-dashboard`, `/seller/${catKey}/dashboard`);
           } else {
             handleNavigatePage('customer-dashboard', '/customer-dashboard');

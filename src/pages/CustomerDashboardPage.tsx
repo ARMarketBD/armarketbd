@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Product, CartItem } from '../types/marketplace';
+import { InvoiceView } from '../components/InvoiceView';
 
 interface CustomerDashboardPageProps {
   onNavigateHome: () => void;
@@ -101,15 +102,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   // --- 2. Orders Management State ---
   const [orders, setOrders] = useState([
     {
-      id: 'ORD-2026-9211',
+      id: '#AR10289211',
       date: '2026-09-21',
       total: 4500,
       status: 'pending' as 'pending' | 'processing' | 'delivered' | 'cancelled',
-      paymentMethod: 'bKash',
+      paymentMethod: 'Cash on Delivery',
       items: [{ name: 'Handloom Cotton Sharee', qty: 1, price: 4500 }],
     },
     {
-      id: 'ORD-2026-8842',
+      id: '#AR10288842',
       date: '2026-09-15',
       total: 8200,
       status: 'delivered' as 'pending' | 'processing' | 'delivered' | 'cancelled',
@@ -120,7 +121,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       ],
     },
     {
-      id: 'ORD-2026-7751',
+      id: '#AR10287751',
       date: '2026-08-30',
       total: 1250,
       status: 'cancelled' as 'pending' | 'processing' | 'delivered' | 'cancelled',
@@ -359,7 +360,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   ];
 
   return (
-    <div className="h-screen overflow-hidden bg-[#F8FAFA] font-sans text-slate-800 flex flex-col">
+    <div className={`h-screen overflow-hidden bg-[#F8FAFA] font-sans text-slate-800 flex flex-col ${selectedInvoiceOrder ? 'print:hidden' : ''}`}>
       {/* ================= TOP HEADER BAR ================= */}
       <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-2 shrink-0">
         <header className="w-full bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
@@ -1714,65 +1715,43 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
         </section>
       </div>
 
-      {/* ================= INVOICE GENERATOR MODAL ================= */}
+      {/* ================= 100% EXACT REPLICA INVOICE MODAL ================= */}
       {selectedInvoiceOrder && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden p-6 text-xs space-y-4">
-            <div className="flex justify-between items-center border-b border-slate-150 pb-3">
-              <div>
-                <h3 className="text-sm font-bold text-[#008080]">AR MARKET BD INVOICE</h3>
-                <p className="text-[10px] text-slate-400">Escrow Protected Multi-Vendor Procurement</p>
-              </div>
-              <button
-                onClick={() => setSelectedInvoiceOrder(null)}
-                className="p-1 border border-slate-200 hover:bg-slate-50 rounded-lg text-slate-400 hover:text-slate-700"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="space-y-1">
-              <div><strong>Invoice Reference:</strong> <span className="font-mono text-slate-800 font-bold">{selectedInvoiceOrder.id}</span></div>
-              <div><strong>Fulfillment Date:</strong> {selectedInvoiceOrder.date}</div>
-              <div><strong>Buyer Account Name:</strong> {profileName}</div>
-              <div><strong>Default Address:</strong> {profileAddress}</div>
-              <div><strong>Payment Wallet Method:</strong> {selectedInvoiceOrder.paymentMethod}</div>
-            </div>
-
-            <div className="border-t border-b border-slate-150 py-3.5 space-y-2">
-              <div className="flex justify-between font-bold text-slate-500 mb-1">
-                <span>Item Name</span>
-                <span>Subtotal</span>
-              </div>
-              {selectedInvoiceOrder.items.map((it: any, index: number) => (
-                <div key={index} className="flex justify-between text-slate-700">
-                  <span>{it.name} (Qty: {it.qty} × ৳{it.price})</span>
-                  <span>৳{it.qty * it.price}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex justify-between items-center pt-2 text-sm">
-              <strong className="text-[#008080]">Total Amount:</strong>
-              <strong className="text-base text-[#008080] font-black">৳{selectedInvoiceOrder.total}</strong>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-4">
-              <button
-                onClick={() => {
-                  window.print();
-                }}
-                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl transition-colors cursor-pointer"
-              >
-                Print Invoice
-              </button>
-              <button
-                onClick={() => setSelectedInvoiceOrder(null)}
-                className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-600 font-bold rounded-xl transition-colors cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-50 overflow-y-auto print:static print:inset-auto print:p-0 print:m-0 print:bg-transparent print:overflow-visible print:block">
+          <div className="relative max-w-4xl w-full my-auto print:max-w-none print:w-full print:m-0 print:p-0">
+            <button
+              onClick={() => setSelectedInvoiceOrder(null)}
+              className="absolute -top-10 right-0 sm:right-2 text-white bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer print-hide z-50 flex items-center gap-1"
+            >
+              <span>✕ Close Invoice</span>
+            </button>
+            <InvoiceView
+              order={{
+                id: selectedInvoiceOrder.id,
+                created_at: selectedInvoiceOrder.date,
+                buyer_name: profileName,
+                buyer_phone: user?.phone || '01XXXXXXXXX',
+                buyer_email: profileEmail,
+                delivery_address: profileAddress,
+                district: 'Dhaka',
+                payment_method: selectedInvoiceOrder.paymentMethod,
+                grand_total: selectedInvoiceOrder.total,
+                subtotal: selectedInvoiceOrder.items?.reduce((s: number, it: any) => s + (it.qty * it.price), 0) || selectedInvoiceOrder.total,
+                items: selectedInvoiceOrder.items?.map((it: any) => ({
+                  title: it.name,
+                  quantity: it.qty,
+                  price: it.price,
+                })),
+                status: selectedInvoiceOrder.status,
+                payment_status: selectedInvoiceOrder.status === 'Processing' || selectedInvoiceOrder.status === 'Completed' ? 'paid' : 'pending',
+              }}
+              onNavigatePage={(pageId, urlPath) => {
+                setSelectedInvoiceOrder(null);
+                if (onNavigatePage) {
+                  onNavigatePage(pageId, urlPath);
+                }
+              }}
+            />
           </div>
         </div>
       )}

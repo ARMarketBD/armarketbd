@@ -91,8 +91,8 @@ export const SegmentViewModal: React.FC<SegmentViewModalProps> = ({
         </div>
 
         {/* Products Grid */}
-        <div className="flex-1 overflow-y-auto p-6 sm:p-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-6 md:p-8">
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4 md:gap-6">
             {filteredProducts.map((product) => (
               <ProductCard
                 key={product.id}

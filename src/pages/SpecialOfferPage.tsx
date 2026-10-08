@@ -324,7 +324,7 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">
             {assignedProducts.map((product) => {
               const isWishlisted = wishlistIds.includes(product.id);
               const discountPercent = product.originalPrice
@@ -334,33 +334,34 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
               return (
                 <div
                   key={product.id}
-                  className="bg-white rounded-2xl border border-slate-200 hover:border-teal-400 hover:shadow-md transition-all duration-300 p-3 sm:p-3.5 flex flex-col justify-between group relative overflow-hidden"
+                  onClick={() => onQuickView(product)}
+                  className="bg-white rounded-xl sm:rounded-2xl border border-slate-200 hover:border-teal-400 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 p-2.5 sm:p-3.5 flex flex-col justify-between group relative overflow-hidden cursor-pointer h-full select-none"
                 >
                   {/* Top Badges */}
                   <div className="flex items-center justify-between gap-1 z-10">
-                    <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#0f766e]/10 text-[#0f766e]">
+                    <span className="px-1.5 sm:px-2 py-0.5 rounded text-[8px] sm:text-[9px] font-black uppercase tracking-wider bg-[#0f766e]/10 text-[#0f766e]">
                       {product.segment}
                     </span>
 
                     <button
                       type="button"
-                      onClick={() => onToggleWishlist(product)}
-                      className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleWishlist(product);
+                      }}
+                      className={`p-1 sm:p-1.5 rounded-full transition-colors cursor-pointer ${
                         isWishlisted
                           ? 'bg-rose-50 text-rose-500'
                           : 'bg-slate-100 text-slate-400 hover:text-rose-500 hover:bg-rose-50'
                       }`}
                       title={isWishlisted ? 'Remove from Wishlist' : 'Add to Wishlist'}
                     >
-                      <Heart className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-rose-500' : ''}`} />
+                      <Heart className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${isWishlisted ? 'fill-rose-500' : ''}`} />
                     </button>
                   </div>
 
-                  {/* Product Image & Quick View trigger */}
-                  <div
-                    onClick={() => onQuickView(product)}
-                    className="relative w-full h-36 sm:h-40 my-2 flex items-center justify-center cursor-pointer overflow-hidden rounded-xl bg-slate-50 p-2"
-                  >
+                  {/* Product Image */}
+                  <div className="relative w-full h-32 sm:h-40 my-1.5 sm:my-2 flex items-center justify-center overflow-hidden rounded-lg sm:rounded-xl bg-slate-50 p-1.5 sm:p-2">
                     <img
                       src={product.image}
                       alt={product.title}
@@ -368,87 +369,60 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
                     />
 
                     {/* Discount Pill */}
-                    <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-md text-[10px] font-black bg-rose-500 text-white shadow-xs">
-                      {discountPercent}% OFF
+                    <span className="absolute bottom-1 left-1 sm:bottom-1.5 sm:left-1.5 px-1.5 sm:px-2 py-0.5 rounded sm:rounded-md text-[9px] sm:text-[10px] font-black bg-rose-500 text-white shadow-xs">
+                      -{discountPercent}% OFF
                     </span>
-
-                    {/* Quick View Hover Button */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onQuickView(product);
-                      }}
-                      className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white backdrop-blur-[1px]"
-                    >
-                      <span className="px-3 py-1.5 rounded-full bg-white text-slate-900 text-[10px] font-extrabold shadow-md flex items-center gap-1">
-                        <Eye className="w-3 h-3 text-[#0f766e]" />
-                        Quick View
-                      </span>
-                    </button>
                   </div>
 
                   {/* Product Info */}
-                  <div className="space-y-1">
-                    <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block truncate">
-                      {product.category}
-                    </span>
-
-                    <h3
-                      onClick={() => onQuickView(product)}
-                      className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-[#0f766e] transition-colors line-clamp-2 leading-snug cursor-pointer"
-                      title={product.title}
-                    >
-                      {product.title}
-                    </h3>
-
-                    {/* Rating & Review */}
-                    <div className="flex items-center gap-1 text-[11px] text-amber-500 font-bold">
-                      <Star className="w-3 h-3 fill-amber-400" />
-                      <span>{product.rating}</span>
-                      <span className="text-slate-400 font-normal">({product.reviewsCount})</span>
-                    </div>
-
-                    {/* Price Block */}
-                    <div className="flex items-baseline gap-2 pt-0.5">
-                      <span className="text-sm sm:text-base font-black text-slate-900 font-mono">
-                        ৳{Math.round(product.price * 110).toLocaleString()}
+                  <div className="space-y-1 flex-1 flex flex-col justify-between">
+                    <div>
+                      <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block truncate">
+                        {product.category}
                       </span>
-                      {product.originalPrice && (
-                        <span className="text-xs font-semibold text-slate-400 line-through font-mono">
-                          ৳{Math.round(product.originalPrice * 110).toLocaleString()}
+
+                      <h3
+                        className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-[#0f766e] transition-colors line-clamp-2 leading-snug min-h-[2.4rem] mt-0.5"
+                        title={product.title}
+                      >
+                        {product.title}
+                      </h3>
+
+                      {/* Rating & Review */}
+                      <div className="flex items-center gap-1 text-[11px] text-amber-500 font-bold mt-1">
+                        <Star className="w-3 h-3 fill-amber-400" />
+                        <span>{product.rating}</span>
+                        <span className="text-slate-400 font-normal">({product.reviewsCount})</span>
+                      </div>
+                    </div>
+
+                    {/* Price and Seller Block */}
+                    <div className="pt-2 border-t border-slate-100 mt-2">
+                      <div className="flex items-baseline justify-between gap-1">
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-sm sm:text-base font-black text-slate-900 font-mono">
+                            ৳{product.price.toLocaleString()}
+                          </span>
+                          {product.originalPrice && (
+                            <span className="text-xs font-semibold text-slate-400 line-through font-mono">
+                              ৳{product.originalPrice.toLocaleString()}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] font-black text-rose-600 bg-rose-50 border border-rose-200/80 px-1.5 py-0.5 rounded">
+                          -{discountPercent}%
                         </span>
-                      )}
-                    </div>
+                      </div>
 
-                    {/* Seller Badge */}
-                    <div className="pt-1 flex items-center gap-1 text-[10px] text-slate-500 truncate">
-                      <span>Sold by:</span>
-                      <span className="font-bold text-slate-700 truncate">{product.seller.name}</span>
-                      {product.seller.verified && (
-                        <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
-                      )}
+                      {/* Seller Badge */}
+                      <div className="pt-1.5 flex items-center gap-1 text-[10px] text-slate-500 truncate">
+                        <span>Sold by:</span>
+                        <span className="font-bold text-slate-700 truncate">{product.seller.name}</span>
+                        {product.seller.verified && (
+                          <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
+                        )}
+                      </div>
                     </div>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="pt-3 grid grid-cols-2 gap-1.5 border-t border-slate-100 mt-2">
-                    <button
-                      type="button"
-                      onClick={() => onAddToCart(product, 1)}
-                      className="w-full py-1.5 rounded-xl border border-teal-600/40 hover:border-[#0f766e] text-[#0f766e] hover:bg-teal-50 active:scale-95 text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1"
-                    >
-                      <ShoppingBag className="w-3 h-3" />
-                      <span>Add</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onBuyNow(product, 1)}
-                      className="w-full py-1.5 rounded-xl bg-[#0f766e] hover:bg-[#064e3b] text-white active:scale-95 text-[11px] font-extrabold transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1"
-                    >
-                      <span>Buy</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
                   </div>
                 </div>
               );

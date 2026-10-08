@@ -256,7 +256,7 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
 
         {/* Categories Grid */}
         {filteredCategories.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-6">
             {filteredCategories.map((catKey) => {
               const details = CATEGORY_DETAILS[catKey];
               const IconComp = details.icon;
@@ -265,34 +265,34 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
                 <div
                   key={catKey}
                   onClick={() => handleCategoryClick(details.fullName)}
-                  className="bg-white rounded-2xl border border-slate-200/90 hover:border-[#008080] shadow-sm hover:shadow-xl transition-all duration-300 p-5 sm:p-6 flex flex-col justify-between cursor-pointer group hover:-translate-y-1 relative overflow-hidden"
+                  className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/90 hover:border-[#008080] shadow-sm hover:shadow-xl transition-all duration-300 p-3 sm:p-6 flex flex-col justify-between cursor-pointer group hover:-translate-y-1 relative overflow-hidden"
                 >
                   {/* Subtle top color gradient strip */}
-                  <div className={`absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r ${details.color}`} />
+                  <div className={`absolute top-0 left-0 right-0 h-1 sm:h-1.5 bg-gradient-to-r ${details.color}`} />
 
                   <div>
                     {/* Header: Icon badge & Tag */}
-                    <div className="flex items-center justify-between gap-3 mb-4 pt-1">
-                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center bg-teal-50 text-[#008080] group-hover:bg-[#008080] group-hover:text-white transition-all duration-300 shadow-xs border border-teal-100`}>
-                        <IconComp className="w-6 h-6" />
+                    <div className="flex items-center justify-between gap-1.5 sm:gap-3 mb-2 sm:mb-4 pt-1">
+                      <div className={`w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center bg-teal-50 text-[#008080] group-hover:bg-[#008080] group-hover:text-white transition-all duration-300 shadow-xs border border-teal-100 shrink-0`}>
+                        <IconComp className="w-4 h-4 sm:w-6 sm:h-6" />
                       </div>
 
-                      <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 group-hover:bg-teal-50 group-hover:text-[#008080] group-hover:border-teal-200 transition-colors uppercase tracking-wider">
+                      <span className="text-[8px] sm:text-[10px] font-extrabold px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 group-hover:bg-teal-50 group-hover:text-[#008080] group-hover:border-teal-200 transition-colors uppercase tracking-wider truncate max-w-[80px] sm:max-w-none">
                         {details.badge}
                       </span>
                     </div>
 
                     {/* Category Title & Product Count */}
-                    <h2 className="text-base sm:text-lg font-black text-slate-900 group-hover:text-[#008080] transition-colors tracking-tight font-display mb-1.5">
+                    <h2 className="text-xs sm:text-lg font-black text-slate-900 group-hover:text-[#008080] transition-colors tracking-tight font-display mb-1 line-clamp-1 sm:line-clamp-none">
                       {details.fullName}
                     </h2>
 
-                    <p className="text-xs text-slate-500 leading-relaxed line-clamp-2 mb-4">
+                    <p className="hidden sm:block text-xs text-slate-500 leading-relaxed line-clamp-2 mb-4">
                       {details.description}
                     </p>
 
                     {/* Subcategories tags list */}
-                    <div className="space-y-1.5 mb-5">
+                    <div className="hidden sm:block space-y-1.5 mb-5">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
                         <Tag className="w-2.5 h-2.5 text-[#008080]" /> Popular Sub-Items
                       </span>
@@ -310,8 +310,8 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
                   </div>
 
                   {/* Bottom Action Footer */}
-                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-[#008080] tabular-nums">
+                  <div className="pt-2 sm:pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <span className="text-[10px] sm:text-xs font-extrabold text-[#008080] tabular-nums">
                       {details.productCount}
                     </span>
 
@@ -321,10 +321,10 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
                         e.stopPropagation();
                         handleCategoryClick(details.fullName);
                       }}
-                      className="inline-flex items-center gap-1.5 text-xs font-black text-[#008080] group-hover:text-[#006666] bg-teal-50 group-hover:bg-[#008080] group-hover:text-white px-3 py-1.5 rounded-xl transition-all shadow-2xs group-hover:shadow-md cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-black text-[#008080] group-hover:text-[#006666] bg-teal-50 group-hover:bg-[#008080] group-hover:text-white px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl transition-all shadow-2xs group-hover:shadow-md cursor-pointer"
                     >
                       <span>Explore</span>
-                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                      <ArrowRight className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 group-hover:translate-x-0.5 transition-transform" />
                     </button>
                   </div>
                 </div>

@@ -95,6 +95,16 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
+  const getOrderTrxId = (ord: any): string => {
+    return (
+      ord?.transaction_id ||
+      ord?.transactionId ||
+      ord?.trx_id ||
+      ord?.trxId ||
+      ''
+    );
+  };
+
   // Filtered orders list for advance payment orders
   const advanceOrders = orders.filter((o) => {
     const hasAdvance =
@@ -339,13 +349,13 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
 
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-[11px]">
-                            {ord.transaction_id || 'N/A'}
+                          <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-[11px] select-all">
+                            {getOrderTrxId(ord) || 'N/A'}
                           </span>
-                          {ord.transaction_id && (
+                          {getOrderTrxId(ord) && (
                             <button
                               type="button"
-                              onClick={() => handleCopyText(ord.transaction_id!, `trx-${ord.id}`)}
+                              onClick={() => handleCopyText(getOrderTrxId(ord), `trx-${ord.id}`)}
                               className="text-slate-400 hover:text-slate-700 cursor-pointer"
                               title="Copy TrxID"
                             >
@@ -389,9 +399,20 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                             <>
                               <button
                                 type="button"
+                                onClick={() => setSelectedOrderForAudit(ord)}
+                                className="px-2.5 py-1.5 bg-[#008080] hover:bg-[#006666] text-white rounded-lg text-[11px] font-bold shadow-2xs transition-colors flex items-center gap-1 cursor-pointer"
+                                title="Inspect TrxID and Audit Order"
+                              >
+                                <ShieldCheck className="w-3.5 h-3.5" />
+                                <span>Audit</span>
+                              </button>
+
+                              <button
+                                type="button"
                                 onClick={() => handleVerifyOrderPayment(ord.id, 'approve')}
                                 disabled={verifyingId === ord.id}
                                 className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shadow-2xs transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                title="Quick Confirm Verification"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 <span>Approve</span>
@@ -447,36 +468,52 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="p-3 bg-slate-50 rounded-xl space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Customer:</span>
-                  <strong className="text-slate-800">{selectedOrderForAudit.buyer_name}</strong>
+              <div className="p-3.5 bg-slate-50 rounded-xl space-y-2.5 border border-slate-200/80">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 font-medium">Customer:</span>
+                  <strong className="text-slate-800 text-xs">{selectedOrderForAudit.buyer_name}</strong>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Sender Phone / Account:</span>
-                  <strong className="text-slate-800 font-mono">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 font-medium">Sender Phone / Account:</span>
+                  <strong className="text-slate-800 font-mono text-xs">
                     {selectedOrderForAudit.sender_number || selectedOrderForAudit.buyer_phone}
                   </strong>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Transaction ID (TrxID):</span>
-                  <strong className="text-[#008080] font-mono">
-                    {selectedOrderForAudit.transaction_id || 'N/A'}
-                  </strong>
+                <div className="flex justify-between items-center py-0.5">
+                  <span className="text-slate-500 font-medium">Transaction ID (TrxID):</span>
+                  <div className="flex items-center gap-1.5">
+                    <strong className="text-[#008080] font-mono text-sm font-black bg-teal-50 px-2.5 py-0.5 rounded border border-teal-200 select-all">
+                      {getOrderTrxId(selectedOrderForAudit) || 'N/A'}
+                    </strong>
+                    {getOrderTrxId(selectedOrderForAudit) && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText(getOrderTrxId(selectedOrderForAudit), `modal-trx-${selectedOrderForAudit.id}`)}
+                        className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors cursor-pointer"
+                        title="Copy Transaction ID"
+                      >
+                        {copiedKey === `modal-trx-${selectedOrderForAudit.id}` ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Payment Gateway:</span>
-                  <strong className="text-slate-800">{selectedOrderForAudit.payment_method}</strong>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 font-medium">Payment Gateway:</span>
+                  <strong className="text-slate-800 text-xs">{selectedOrderForAudit.payment_method}</strong>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Paid Amount:</span>
-                  <strong className="text-emerald-700 font-mono">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 font-medium">Paid Amount:</span>
+                  <strong className="text-emerald-700 font-mono text-xs font-black">
                     ৳{(selectedOrderForAudit.paid_amount || selectedOrderForAudit.advance_amount || 0).toLocaleString()}
                   </strong>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Remaining Due:</span>
-                  <strong className="text-slate-800 font-mono">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 font-medium">Remaining Due:</span>
+                  <strong className="text-slate-800 font-mono text-xs">
                     ৳{(selectedOrderForAudit.due_amount || 0).toLocaleString()}
                   </strong>
                 </div>
@@ -507,9 +544,10 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
               <button
                 type="button"
                 onClick={() => handleVerifyOrderPayment(selectedOrderForAudit.id, 'approve', auditNotes)}
-                className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5"
               >
-                Confirm Verification
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Confirm Verification</span>
               </button>
             </div>
           </div>

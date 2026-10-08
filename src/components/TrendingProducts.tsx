@@ -74,12 +74,12 @@ export const TrendingProducts: React.FC<TrendingProductsProps> = ({
         {/* Horizontal Scroll Track */}
         <div
           ref={scrollContainerRef}
-          className="flex gap-6 overflow-x-auto pb-4 pt-1 no-scrollbar scroll-smooth snap-x snap-mandatory"
+          className="flex gap-2.5 sm:gap-6 overflow-x-auto pb-4 pt-1 no-scrollbar scroll-smooth snap-x snap-mandatory"
         >
           {trendingItems.map((product) => (
             <div
               key={product.id}
-              className="w-[280px] sm:w-[320px] shrink-0 snap-start"
+              className="w-[160px] min-[390px]:w-[180px] sm:w-[300px] md:w-[320px] shrink-0 snap-start"
             >
               <ProductCard
                 product={product}

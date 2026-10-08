@@ -1148,11 +1148,23 @@ adminRouter.post('/orders/:id/verify-payment', async (req: Request, res: Respons
         : 'advance_verified'
       : 'rejected';
 
+    const nowStr = new Date().toISOString();
+    const updatedHistory = {
+      ...(order.status_history || { ordered_at: order.created_at }),
+      ...(isApprove
+        ? {
+            confirmed_at: (order.status_history && order.status_history.confirmed_at) || nowStr,
+            processing_at: nowStr,
+          }
+        : {}),
+    };
+
     const updated = db.updateOrder(id, {
       payment_status: updatedPaymentStatus,
       status: updatedStatus,
+      status_history: updatedHistory,
       is_advance_paid: isApprove ? true : order.is_advance_paid,
-      payment_verified_at: new Date().toISOString(),
+      payment_verified_at: nowStr,
       payment_verified_by: (req as any).user?.username || 'Super Admin',
       ivr_notes: notes
         ? `${order.ivr_notes || ''} [Payment Verification]: ${notes}`

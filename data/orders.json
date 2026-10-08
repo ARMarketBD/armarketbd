@@ -1,0 +1,173 @@
+[
+  {
+    "id": "#AR91503124",
+    "buyer_id": "usr_demo_buyer",
+    "buyer_name": "mehdi",
+    "buyer_customer_id": "CUST-10001",
+    "buyer_phone": "018258287255",
+    "buyer_address": "Dhaka, Bangladesh",
+    "buyer_district": "Dhaka",
+    "items": [
+      {
+        "product_id": "prod-1",
+        "title": "AeroPulse Stealth Active Run Sneaker",
+        "quantity": 1,
+        "price": 129.99,
+        "seller_id": "seller-1"
+      },
+      {
+        "product_id": "prod-2",
+        "title": "AuraSound Noise Cancelling Studio Pro",
+        "quantity": 1,
+        "price": 249.5,
+        "seller_id": "seller-2"
+      },
+      {
+        "product_id": "prod-3",
+        "title": "TitanEdge S4 Sapphire Chrono Smartwatch",
+        "quantity": 1,
+        "price": 389,
+        "seller_id": "seller-4"
+      }
+    ],
+    "total_amount": 768.49,
+    "payment_method": "bKash Escrow Advance",
+    "sender_number": "018258287255",
+    "transaction_id": "BKASH98A17X4",
+    "is_advance_paid": true,
+    "requires_advance": true,
+    "advance_percent": 20,
+    "advance_amount": 154,
+    "paid_amount": 154,
+    "due_amount": 614.49,
+    "payment_status": "advance_pending",
+    "order_segment": "import",
+    "ivr_status": "pending_advance_verification",
+    "ivr_attempts": 0,
+    "ivr_notes": "Wholesale/Import order placed. Advance payment (৳154) recorded with TrxID: BKASH98A17X4. Awaiting Admin verification in Advance Payment Orders.",
+    "status_history": {
+      "ordered_at": "2026-10-08T18:44:19.905Z"
+    },
+    "status": "pending",
+    "created_at": "2026-10-08T18:44:19.905Z",
+    "updated_at": "2026-10-08T18:44:19.905Z"
+  },
+  {
+    "id": "#AR10094231",
+    "buyer_id": "usr_demo_buyer",
+    "buyer_name": "Md Hemel Rana",
+    "buyer_customer_id": "CUST-10001",
+    "buyer_phone": "014145555228",
+    "buyer_address": "Dhaka, Bangladesh",
+    "buyer_district": "Dhaka",
+    "items": [
+      {
+        "product_id": "prod-1",
+        "title": "AeroPulse Stealth Active Run Sneaker",
+        "quantity": 2,
+        "price": 129.99,
+        "seller_id": "seller-1",
+        "seller_name": "Apex Footwear Official"
+      },
+      {
+        "product_id": "prod-2",
+        "title": "AuraSound Noise Cancelling Studio Pro",
+        "quantity": 1,
+        "price": 249.5,
+        "seller_id": "seller-2",
+        "seller_name": "SoundWave BD"
+      }
+    ],
+    "total_amount": 509.48,
+    "payment_method": "Cash on Delivery",
+    "is_advance_paid": false,
+    "requires_advance": false,
+    "advance_percent": 0,
+    "advance_amount": 0,
+    "due_amount": 509.48,
+    "order_segment": "retail",
+    "ivr_status": "calling",
+    "ivr_attempts": 1,
+    "ivr_last_call": "2026-10-08T15:15:23.046Z",
+    "ivr_next_retry": "2026-10-08T15:45:23.046Z",
+    "ivr_call_id": "call_1791472522984_yb0f9i",
+    "ivr_notes": "Outbound IVR call dispatched (attempt 1/3) to 014145555228. Awaiting customer DTMF response.",
+    "status": "pending",
+    "status_history": {
+      "ordered_at": "2026-10-08T15:15:22.983Z",
+      "confirmed_at": "2026-10-08T17:53:26.414Z"
+    },
+    "created_at": "2026-10-08T15:15:22.983Z",
+    "updated_at": "2026-10-08T17:53:33.986Z"
+  },
+  {
+    "id": "#AR88190101",
+    "buyer_id": "usr_demo_buyer",
+    "buyer_name": "Alex Merchant",
+    "buyer_customer_id": "CUST-10002",
+    "buyer_phone": "01711223344",
+    "buyer_address": "House 45, Road 11, Banani, Dhaka",
+    "buyer_district": "Dhaka",
+    "items": [
+      {
+        "product_id": "prod_101",
+        "title": "Handcrafted Ceramic Teapot Set",
+        "quantity": 1,
+        "price": 89.99,
+        "seller_id": "usr_demo_seller",
+        "seller_name": "Aarong Artisan Crafts"
+      }
+    ],
+    "total_amount": 89.99,
+    "payment_method": "Cash on Delivery",
+    "status": "delivered",
+    "status_history": {
+      "ordered_at": "2026-10-06T14:33:48.383Z",
+      "confirmed_at": "2026-10-06T15:10:00.000Z",
+      "processing_at": "2026-10-06T18:20:00.000Z",
+      "shipped_at": "2026-10-07T09:30:00.000Z",
+      "delivered_at": "2026-10-08T11:45:00.000Z"
+    },
+    "created_at": "2026-10-06T14:33:48.383Z",
+    "updated_at": "2026-10-08T11:45:00.000Z"
+  },
+  {
+    "id": "#AR88190102",
+    "buyer_id": "usr_demo_buyer",
+    "buyer_name": "Tanvir Ahmed",
+    "buyer_customer_id": "CUST-10003",
+    "buyer_phone": "01819876543",
+    "buyer_address": "GEC Circle, Nasirabad, Chittagong",
+    "buyer_district": "Chittagong",
+    "items": [
+      {
+        "product_id": "prod_102",
+        "title": "Handmade Stoneware Pour-Over Dripper (Wholesale Lot)",
+        "quantity": 2,
+        "price": 1250,
+        "seller_id": "usr_demo_seller",
+        "seller_name": "ClayCraft Wholesale BD"
+      }
+    ],
+    "total_amount": 2500,
+    "payment_method": "bKash Escrow Advance",
+    "transaction_id": "TRX9K28M4P",
+    "is_advance_paid": true,
+    "requires_advance": true,
+    "advance_percent": 20,
+    "advance_amount": 500,
+    "paid_amount": 500,
+    "due_amount": 2000,
+    "order_segment": "wholesale",
+    "payment_status": "advance_verified",
+    "payment_verified_at": "2026-10-07T16:00:00.000Z",
+    "status": "processing",
+    "status_history": {
+      "ordered_at": "2026-10-07T14:33:48.383Z",
+      "confirmed_at": "2026-10-07T16:00:00.000Z",
+      "processing_at": "2026-10-08T09:15:00.000Z"
+    },
+    "created_at": "2026-10-07T14:33:48.383Z",
+    "updated_at": "2026-10-08T09:15:00.000Z"
+  }
+]
