@@ -39,6 +39,16 @@ import { useAuth } from './context/AuthContext';
 // Data & Types
 import { PRODUCTS, SELLERS } from './data/mockData';
 import { Product, CartItem, Seller, MarketFeedPost } from './types/marketplace';
+import {
+  loadLocalCart,
+  saveLocalCart,
+  loadLocalWishlist,
+  saveLocalWishlist,
+  fetchServerCart,
+  syncServerCart,
+  fetchServerWishlist,
+  syncServerWishlist,
+} from './services/cartWishlistService';
 import { CheckCircle2, X, Mail, Home, ShoppingBag, Heart, ShoppingCart, User, Lock } from 'lucide-react';
 
 export default function App() {

@@ -1,4 +1,5 @@
 import { CartItem, Product } from '../types/marketplace';
+import { secureFetch } from './authApi';
 
 export interface CartComposition {
   retailItems: CartItem[];
@@ -132,19 +133,16 @@ export async function submitCheckoutOrder(orderPayload: any): Promise<{
   requires_advance?: boolean;
 }> {
   try {
-    const res = await fetch('/api/checkout', {
+    const res = await secureFetch('/api/checkout', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
       body: JSON.stringify(orderPayload),
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.success) {
       return {
         success: false,
-        error: data.error || 'Failed to complete checkout.',
+        error: data.error || (res.status === 401 ? 'অর্ডার করতে আপনার অ্যাকাউন্টে লগইন করা আবশ্যক।' : 'Failed to complete checkout.'),
         requires_advance: data.requires_advance,
       };
     }
@@ -154,11 +152,10 @@ export async function submitCheckoutOrder(orderPayload: any): Promise<{
       order: data.order,
     };
   } catch (err: any) {
-    console.warn('Backend API offline or unreachable, using local fallback:', err);
-    // If backend endpoint is unavailable, provide reliable local success for development preview
+    console.error('Checkout API error:', err);
     return {
-      success: true,
-      order: orderPayload,
+      success: false,
+      error: err.message || 'নেটওয়ার্ক ত্রুটি! অনুগ্রহ করে পুনরায় চেষ্টা করুন।',
     };
   }
 }

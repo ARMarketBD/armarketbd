@@ -1,5 +1,104 @@
 [
   {
+    "id": "#AR55255574",
+    "buyer_id": "usr_demo_buyer",
+    "buyer_name": "hasan",
+    "buyer_customer_id": "CUST-10001",
+    "buyer_phone": "01824725252",
+    "buyer_address": "djhd jdndjdm",
+    "buyer_district": "Dhaka",
+    "items": [
+      {
+        "product_id": "prod-11",
+        "title": "Bavarian Precision Router Table Component Set",
+        "quantity": 1,
+        "price": 490,
+        "seller_id": "seller-4"
+      }
+    ],
+    "total_amount": 490,
+    "payment_method": "bKash Direct",
+    "payment_gateway": "bKash Direct",
+    "sender_number": "01824725252",
+    "transaction_id": "MEHDI",
+    "is_advance_paid": true,
+    "requires_advance": true,
+    "advance_percent": 20,
+    "advance_amount": 98,
+    "paid_amount": 98,
+    "due_amount": 392,
+    "order_segment": "import",
+    "ivr_status": "pending_advance_verification",
+    "ivr_attempts": 0,
+    "ivr_notes": "Wholesale/Import order placed. Advance payment (৳98) recorded with TrxID: MEHDI. Awaiting Admin verification.",
+    "status_history": {
+      "ordered_at": "2026-10-09T09:56:56.727Z"
+    },
+    "status": "pending_for_advance",
+    "created_at": "2026-10-09T09:56:56.727Z",
+    "updated_at": "2026-10-09T09:56:56.727Z"
+  },
+  {
+    "id": "#AR74953533",
+    "buyer_id": "usr_demo_buyer",
+    "buyer_name": "Mehedi",
+    "buyer_customer_id": "CUST-10001",
+    "buyer_phone": "01822824221",
+    "buyer_address": "pabna",
+    "buyer_district": "Dhaka",
+    "items": [
+      {
+        "product_id": "prod-1",
+        "title": "AeroPulse Stealth Active Run Sneaker",
+        "quantity": 1,
+        "price": 129.99,
+        "seller_id": "seller-1"
+      },
+      {
+        "product_id": "prod-2",
+        "title": "AuraSound Noise Cancelling Studio Pro",
+        "quantity": 1,
+        "price": 249.5,
+        "seller_id": "seller-2"
+      },
+      {
+        "product_id": "prod-4",
+        "title": "Organic Cotton Commercial Textile Bolts",
+        "quantity": 50,
+        "price": 18.5,
+        "seller_id": "seller-3"
+      },
+      {
+        "product_id": "prod-3",
+        "title": "TitanEdge S4 Sapphire Chrono Smartwatch",
+        "quantity": 1,
+        "price": 389,
+        "seller_id": "seller-4"
+      }
+    ],
+    "total_amount": 1693.49,
+    "payment_method": "bKash Direct",
+    "payment_gateway": "bKash Direct",
+    "sender_number": "01822824221",
+    "transaction_id": "FHF58585258528",
+    "is_advance_paid": true,
+    "requires_advance": true,
+    "advance_percent": 20,
+    "advance_amount": 339,
+    "paid_amount": 339,
+    "due_amount": 1354.49,
+    "order_segment": "import",
+    "ivr_status": "pending_advance_verification",
+    "ivr_attempts": 0,
+    "ivr_notes": "Wholesale/Import order placed. Advance payment (৳339) recorded with TrxID: FHF58585258528. Awaiting Admin verification.",
+    "status_history": {
+      "ordered_at": "2026-10-09T09:32:10.109Z"
+    },
+    "status": "pending_for_advance",
+    "created_at": "2026-10-09T09:32:10.109Z",
+    "updated_at": "2026-10-09T09:32:10.109Z"
+  },
+  {
     "id": "#AR91503124",
     "buyer_id": "usr_demo_buyer",
     "buyer_name": "mehdi",
@@ -31,7 +130,8 @@
       }
     ],
     "total_amount": 768.49,
-    "payment_method": "bKash Escrow Advance",
+    "payment_method": "bKash Direct",
+    "payment_gateway": "bKash Direct",
     "sender_number": "018258287255",
     "transaction_id": "BKASH98A17X4",
     "is_advance_paid": true,
@@ -150,7 +250,9 @@
       }
     ],
     "total_amount": 2500,
-    "payment_method": "bKash Escrow Advance",
+    "payment_method": "bKash Direct",
+    "payment_gateway": "bKash Direct",
+    "sender_number": "01819876543",
     "transaction_id": "TRX9K28M4P",
     "is_advance_paid": true,
     "requires_advance": true,

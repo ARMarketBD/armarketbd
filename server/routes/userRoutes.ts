@@ -200,3 +200,110 @@ userRouter.put('/security', async (req: Request, res: Response): Promise<void> =
     res.status(500).json({ error: 'Failed to update security credentials.' });
   }
 });
+
+// GET /api/user/orders - Returns logged-in user's orders with real-time status
+userRouter.get('/orders', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = req.user;
+    if (!user) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+
+    const allOrders = db.getAllOrders();
+
+    // Match orders by buyer_id, or buyer phone/customer_id
+    const userOrders = allOrders.filter(
+      (o) =>
+        o.buyer_id === user.id ||
+        (user.customer_id && o.buyer_customer_id === user.customer_id) ||
+        (user.phone && (o.buyer_phone === user.phone || o.sender_number === user.phone))
+    );
+
+    res.json({
+      success: true,
+      orders: userOrders,
+    });
+  } catch (error) {
+    console.error('Error fetching user orders:', error);
+    res.status(500).json({ error: 'Failed to fetch user orders.' });
+  }
+});
+
+// GET /api/user/cart - Returns logged-in user's saved cart items
+userRouter.get('/cart', (req: Request, res: Response): void => {
+  try {
+    const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+    res.json({
+      success: true,
+      cart: Array.isArray(user.cart) ? user.cart : [],
+    });
+  } catch (error) {
+    console.error('Error fetching user cart:', error);
+    res.status(500).json({ error: 'Failed to fetch cart.' });
+  }
+});
+
+// PUT /api/user/cart - Saves logged-in user's cart items in database
+userRouter.put('/cart', (req: Request, res: Response): void => {
+  try {
+    const userId = req.user!.id;
+    const { cart } = req.body;
+    if (!Array.isArray(cart)) {
+      res.status(400).json({ error: 'Cart must be an array of items.' });
+      return;
+    }
+    const updatedUser = db.updateUser(userId, { cart });
+    res.json({
+      success: true,
+      cart: updatedUser?.cart || [],
+    });
+  } catch (error) {
+    console.error('Error saving user cart:', error);
+    res.status(500).json({ error: 'Failed to save cart.' });
+  }
+});
+
+// GET /api/user/wishlist - Returns logged-in user's saved wishlist product IDs
+userRouter.get('/wishlist', (req: Request, res: Response): void => {
+  try {
+    const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+    res.json({
+      success: true,
+      wishlist: Array.isArray(user.wishlist) ? user.wishlist : [],
+    });
+  } catch (error) {
+    console.error('Error fetching user wishlist:', error);
+    res.status(500).json({ error: 'Failed to fetch wishlist.' });
+  }
+});
+
+// PUT /api/user/wishlist - Saves logged-in user's wishlist in database
+userRouter.put('/wishlist', (req: Request, res: Response): void => {
+  try {
+    const userId = req.user!.id;
+    const { wishlist } = req.body;
+    if (!Array.isArray(wishlist)) {
+      res.status(400).json({ error: 'Wishlist must be an array of product IDs.' });
+      return;
+    }
+    const updatedUser = db.updateUser(userId, { wishlist });
+    res.json({
+      success: true,
+      wishlist: updatedUser?.wishlist || [],
+    });
+  } catch (error) {
+    console.error('Error saving user wishlist:', error);
+    res.status(500).json({ error: 'Failed to save wishlist.' });
+  }
+});
+
+

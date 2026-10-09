@@ -106,8 +106,18 @@ export interface OrderRecord {
   paid_amount?: number;
   due_amount?: number;
   payment_method?: string;
+  payment_gateway?: string;
+  paymentGateway?: string;
   sender_number?: string;
+  senderNumber?: string;
+  payment_sender_account?: string;
+  paymentSenderAccount?: string;
+  sender_phone?: string;
+  senderPhone?: string;
   transaction_id?: string;
+  transactionId?: string;
+  trx_id?: string;
+  trxId?: string;
   payment_status?:
     | 'advance_pending'
     | 'advance_verified'
@@ -885,7 +895,7 @@ export const adminApi = {
    */
   async verifyOrderPayment(
     orderId: string,
-    action: 'approve' | 'reject',
+    action: 'approve' | 'reject' = 'approve',
     notes?: string
   ): Promise<{
     success: boolean;
@@ -894,11 +904,37 @@ export const adminApi = {
     error?: string;
   }> {
     try {
-      const res = await secureFetch(`/api/admin/orders/${orderId}/verify-payment`, {
+      const cleanId = String(orderId || '').trim();
+      const res = await secureFetch('/api/admin/verify-payment', {
         method: 'POST',
-        body: JSON.stringify({ action, notes }),
+        body: JSON.stringify({
+          order_id: cleanId,
+          orderId: cleanId,
+          id: cleanId,
+          action,
+          notes,
+        }),
       });
-      return await res.json();
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        // Fallback to path-based endpoint with properly encoded ID
+        const fallbackRes = await secureFetch(
+          `/api/admin/orders/${encodeURIComponent(cleanId)}/verify-payment`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              order_id: cleanId,
+              orderId: cleanId,
+              action,
+              notes,
+            }),
+          }
+        );
+        const fallbackData = await fallbackRes.json().catch(() => ({}));
+        return fallbackData;
+      }
+      return data;
     } catch (err: any) {
       return { success: false, error: err.message || 'Failed to verify payment' };
     }
@@ -932,24 +968,19 @@ export const adminApi = {
   },
 
   /**
-   * Simulate Bulk Orders Arrival for live auto-dialer testing
+   * Permanently disabled: Mock order simulation
    */
-  async simulateBulkIvrOrders(count: number = 3): Promise<{
+  async simulateBulkIvrOrders(_count: number = 3): Promise<{
     success: boolean;
     count?: number;
     orders?: any[];
     message?: string;
     error?: string;
   }> {
-    try {
-      const res = await secureFetch('/api/admin/ivr/simulate-bulk', {
-        method: 'POST',
-        body: JSON.stringify({ count }),
-      });
-      return await res.json();
-    } catch (err: any) {
-      return { success: false, error: err.message || 'Failed to simulate bulk orders' };
-    }
+    return {
+      success: false,
+      error: 'ফেক বা ডামি অর্ডার তৈরি স্থায়ীভাবে বন্ধ রাখা হয়েছে।',
+    };
   },
 };
 

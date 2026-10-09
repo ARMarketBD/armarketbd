@@ -43,21 +43,40 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
   const [activeIvrOrder, setActiveIvrOrder] = useState<OrderRecord | null>(null);
   const [ivrActionLoading, setIvrActionLoading] = useState(false);
 
-  const loadOrders = async () => {
+  const loadOrders = async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
     try {
       const res = await adminApi.getOrders();
       if (res.success && res.orders) {
         setOrders(res.orders);
       }
     } catch {
-      onShowToast('Failed to load orders');
+      if (showSpinner) onShowToast('Failed to load orders');
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadOrders();
+    loadOrders(true);
+
+    // Real-time synchronization: poll every 3 seconds for instant seller & courier updates
+    const pollInterval = setInterval(() => {
+      loadOrders(false);
+    }, 3000);
+
+    const handleSync = () => {
+      loadOrders(false);
+    };
+
+    window.addEventListener('order-status-updated', handleSync);
+    window.addEventListener('storage', handleSync);
+
+    return () => {
+      clearInterval(pollInterval);
+      window.removeEventListener('order-status-updated', handleSync);
+      window.removeEventListener('storage', handleSync);
+    };
   }, []);
 
   const handleUpdateStatus = async (orderId: string, nextStatus: OrderRecord['status']) => {
@@ -111,6 +130,20 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
             : o
         )
       );
+
+      // Real-time broadcast for seller and customer live sync
+      window.dispatchEvent(
+        new CustomEvent('order-status-updated', {
+          detail: { orderId, nextStatus, timestamp: Date.now() },
+        })
+      );
+      try {
+        localStorage.setItem(
+          'ar_last_order_sync',
+          JSON.stringify({ orderId, nextStatus, timestamp: Date.now() })
+        );
+      } catch {}
+
       if (!courierTrigger.shouldTrigger) {
         onShowToast(`Order ${orderId} marked as ${nextStatus.replace(/_/g, ' ').toUpperCase()}`);
       }
@@ -149,6 +182,18 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
               : o
           )
         );
+
+        window.dispatchEvent(
+          new CustomEvent('order-status-updated', {
+            detail: { orderId: order.id, nextStatus: 'shipped', timestamp: Date.now() },
+          })
+        );
+        try {
+          localStorage.setItem(
+            'ar_last_order_sync',
+            JSON.stringify({ orderId: order.id, nextStatus: 'shipped', timestamp: Date.now() })
+          );
+        } catch {}
 
         onShowToast(
           `Manual Push: Dispatched to ${dispatchRes.provider.toUpperCase()}! Tracking ID: ${dispatchRes.tracking_id}`
@@ -256,17 +301,26 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
     return Boolean(ord.items?.some((i: any) => i.segment === 'import' || i.originCountry));
   };
 
-  // Counts for tabs
-  const tabCounts = {
-    all: orders.length,
-    retail: orders.filter(isOrderRetail).length,
-    wholesale: orders.filter(isOrderWholesale).length,
-    import: orders.filter(isOrderImport).length,
-    delivered: orders.filter((o) => o.status === 'delivered').length,
-    cancelled: orders.filter((o) => o.status === 'cancelled').length,
+  const isOrderActionableInManagement = (ord: OrderRecord) => {
+    // Orders in pending, pending_for_advance, advance_pending, or paid_advance
+    // are handled in Advance Payment Orders & Confirmation Calls until Confirmed
+    const unconfirmedStatuses = ['pending', 'pending_for_advance', 'advance_pending', 'paid_advance'];
+    return !unconfirmedStatuses.includes(ord.status);
   };
 
-  const filtered = orders.filter((o) => {
+  const actionableOrders = orders.filter(isOrderActionableInManagement);
+
+  // Counts for tabs
+  const tabCounts = {
+    all: actionableOrders.length,
+    retail: actionableOrders.filter(isOrderRetail).length,
+    wholesale: actionableOrders.filter(isOrderWholesale).length,
+    import: actionableOrders.filter(isOrderImport).length,
+    delivered: actionableOrders.filter((o) => o.status === 'delivered').length,
+    cancelled: actionableOrders.filter((o) => o.status === 'cancelled').length,
+  };
+
+  const filtered = actionableOrders.filter((o) => {
     // Tab Filter
     if (activeTab === 'retail' && !isOrderRetail(o)) return false;
     if (activeTab === 'wholesale' && !isOrderWholesale(o)) return false;
@@ -337,7 +391,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
 
           <button
             type="button"
-            onClick={loadOrders}
+            onClick={() => loadOrders(true)}
             className="px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
             title="Refresh Order List"
           >
@@ -582,7 +636,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                                 <option value="completed">Completed</option>
                                 <option value="cancelled">Cancelled</option>
                               </>
-                            ) : (
+                            ) : isWholesale ? (
                               <>
                                 <option value="pending">Pending</option>
                                 <option value="confirmed">Confirmed</option>
@@ -593,6 +647,17 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                                 <option value="shipped">Shipped</option>
                                 <option value="delivered">Delivered</option>
                                 <option value="completed">Completed</option>
+                                <option value="cancelled">Cancelled</option>
+                              </>
+                            ) : (
+                              /* Retail Order Action Dropdown: Strictly relevant statuses only */
+                              <>
+                                {ord.status === 'pending' && <option value="pending">Pending</option>}
+                                <option value="confirmed">Confirmed</option>
+                                <option value="packing">Packing</option>
+                                <option value="ready_for_shipment">Ready For Shipment</option>
+                                <option value="shipped">Shipped</option>
+                                <option value="delivered">Delivered</option>
                                 <option value="cancelled">Cancelled</option>
                               </>
                             )}

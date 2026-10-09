@@ -49,7 +49,6 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
   const [activeTab, setActiveTab] = useState<TabType>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
-  const [simulatingBulk, setSimulatingBulk] = useState(false);
 
   // Live Timer ticker for running seconds on active calls
   const [ticker, setTicker] = useState(0);
@@ -139,24 +138,6 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
     }
   };
 
-  // Test Feature: Simulate Bulk Orders into Queue
-  const handleSimulateBulkOrders = async () => {
-    setSimulatingBulk(true);
-    try {
-      const res = await adminApi.simulateBulkIvrOrders(3);
-      if (res.success) {
-        onShowToast(`⚡ 3 Bulk Orders placed! Active SIP channels & Call Queue are now processing.`);
-        await fetchLiveMonitor(false);
-      } else {
-        onShowToast(res.error || 'Failed to simulate bulk orders');
-      }
-    } catch {
-      onShowToast('Network error generating bulk orders');
-    } finally {
-      setSimulatingBulk(false);
-    }
-  };
-
   // Extract items
   const activeCalls = data?.activeCalls || [];
   const queuedCalls = data?.queuedCalls || [];
@@ -219,22 +200,6 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Simulation button strictly restricted to local development environment (Hidden permanently on live site) */}
-          {Boolean(import.meta.env.DEV) &&
-            typeof window !== 'undefined' &&
-            (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && (
-              <button
-                type="button"
-                onClick={handleSimulateBulkOrders}
-                disabled={simulatingBulk}
-                className="px-3.5 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                title="Local Dev Only: Inject 3 bulk orders to verify sequential dialer & queue handling"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{simulatingBulk ? 'Queuing Orders...' : 'Simulate Bulk Orders (3x)'}</span>
-              </button>
-            )}
-
           <button
             type="button"
             onClick={() => fetchLiveMonitor(false)}

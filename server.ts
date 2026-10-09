@@ -12,6 +12,7 @@ import { uploadRouter } from './server/routes/uploadRoutes';
 import { db } from './server/db';
 import { tokenService } from './server/services/tokenService';
 import { PORT } from './server/config';
+import { checkoutRateLimiter } from './server/middleware/security';
 import {
   startIvrScheduler,
   handleIvrCallback,
@@ -248,11 +249,11 @@ async function startServer() {
     }
   });
 
-  // Strict Mixed Cart & Advance Payment Checkout Endpoint
-  app.post('/api/checkout', async (req, res) => {
+  // Strict Mixed Cart & Advance Payment Checkout Endpoint with Rate Limiting & Strict Validation
+  app.post('/api/checkout', checkoutRateLimiter, async (req, res) => {
     try {
-      // Strict Backend Authentication Guard for Checkout API
-      const token = req.cookies?.access_token || req.headers['authorization']?.replace('Bearer ', '');
+      // 1. Strict Backend Authentication Guard for Checkout API
+      const token = req.cookies?.access_token || (req.headers['authorization']?.startsWith('Bearer ') ? req.headers['authorization'].substring(7) : undefined);
       let authUser = null;
       if (token) {
         const payload = tokenService.verifyAccessToken(token);
@@ -264,7 +265,7 @@ async function startServer() {
       if (!authUser) {
         return res.status(401).json({
           success: false,
-          error: 'Authentication required. Please sign in or register to place an order.',
+          error: 'অর্ডার করতে আপনার অ্যাকাউন্টে লগইন করা আবশ্যক (Authentication required. Please sign in or register to place an order).',
           code: 'AUTH_REQUIRED',
         });
       }
@@ -273,41 +274,96 @@ async function startServer() {
         cart = [],
         items = [],
         selectedDistrict = 'Dhaka',
-        deliveryAddress = '',
-        paymentMethod = 'bKash Escrow Advance',
+        paymentMethod,
+        payment_method,
+        paymentGateway,
+        payment_gateway,
         paymentChoice = 'advance', // 'advance' | 'full'
         senderNumber = '',
+        sender_number,
+        paymentSenderAccount,
+        payment_sender_account,
+        senderPhone,
+        sender_phone,
         transactionId = '',
-        isAdvancePaid = false,
+        transaction_id,
+        trxId,
+        trx_id,
         grandTotal = 0,
         subtotal = 0,
-        advancePercent: reqAdvancePercent,
-        advanceAmount: reqAdvanceAmount,
         paidAmount: reqPaidAmount,
-        dueAmount: reqDueAmount,
       } = req.body;
 
-      // Robust extraction of customer submitted transaction ID and sender phone (both snake_case and camelCase)
+      // 2. Strict Real Customer Input Validation
+      // Full Name Validation
+      const buyerName = (req.body.buyer_name || req.body.customerName || authUser.name || '').toString().trim();
+      if (!buyerName || buyerName.length < 2) {
+        return res.status(400).json({
+          success: false,
+          error: 'অনুগ্রহ করে আপনার সঠিক ও পূর্ণ নাম প্রদান করুন (Full customer name is required).',
+        });
+      }
+
+      // Delivery Address Validation
+      const deliveryAddress = (req.body.delivery_address || req.body.deliveryAddress || '').toString().trim();
+      if (!deliveryAddress || deliveryAddress.length < 5) {
+        return res.status(400).json({
+          success: false,
+          error: 'সঠিক ও বিস্তারিত ডেলিভারি ঠিকানা প্রদান করা বাধ্যতামূলক (Full delivery address is required).',
+        });
+      }
+
+      // Active Bangladesh Phone Number Validation
+      const rawPhone = (req.body.buyer_phone || req.body.phone || req.body.customerPhone || authUser.phone || '').toString().trim();
+      const cleanPhone = rawPhone.replace(/[\s-]/g, '');
+      if (!cleanPhone || !/^(?:\+?8801|01)[3-9]\d{8}$/.test(cleanPhone)) {
+        return res.status(400).json({
+          success: false,
+          error: 'সচল ও সঠিক বাংলাদেশি মোবাইল নম্বর প্রদান করা আবশ্যক (Valid Bangladeshi mobile phone number is required).',
+        });
+      }
+      const buyerPhone = cleanPhone;
+
+      // Cart Item Validation
+      const orderItems = cart.length > 0 ? cart : items;
+      if (!Array.isArray(orderItems) || orderItems.length === 0) {
+        return res.status(400).json({ success: false, error: 'কার্ট খালি, কোনো পণ্য নির্বাচন করা হয়নি।' });
+      }
+
+      // Robust extraction of customer submitted transaction ID and sender phone
       const resolvedTransactionId = (
         req.body.transaction_id ||
         req.body.transactionId ||
         req.body.trx_id ||
         req.body.trxId ||
         transactionId ||
+        transaction_id ||
         ''
       ).toString().trim().toUpperCase();
 
       const resolvedSenderNumber = (
         req.body.sender_number ||
         req.body.senderNumber ||
+        req.body.payment_sender_account ||
+        req.body.paymentSenderAccount ||
+        req.body.sender_phone ||
+        req.body.senderPhone ||
         senderNumber ||
+        sender_number ||
         ''
       ).toString().trim();
 
-      const orderItems = cart.length > 0 ? cart : items;
-      if (!Array.isArray(orderItems) || orderItems.length === 0) {
-        return res.status(400).json({ success: false, error: 'Cart is empty.' });
-      }
+      const rawGateway = (
+        req.body.payment_gateway ||
+        req.body.paymentGateway ||
+        req.body.payment_method ||
+        req.body.paymentMethod ||
+        payment_gateway ||
+        paymentGateway ||
+        payment_method ||
+        paymentMethod ||
+        ''
+      ).toString().trim();
 
       // Read configured advance payment settings
       const settingsFile = path.join(process.cwd(), 'data', 'platform_settings.json');
@@ -326,7 +382,7 @@ async function startServer() {
         }
       } catch (_) {}
 
-      // 1. Strict Backend Scan: Check all cart items for Wholesale or Import segments
+      // 3. Strict Backend Scan: Check all cart items for Wholesale or Import segments
       let hasWholesaleOrImport = false;
       let wholesaleCount = 0;
       let importCount = 0;
@@ -361,13 +417,38 @@ async function startServer() {
         }
       }
 
-      const isMixedCart = retailCount > 0 && hasWholesaleOrImport;
-
-      // 2. Strict Rule Enforcement:
-      // Retail: No Advance Required (Cash on Delivery). Immediate IVR Confirmation Call dispatched.
-      // Wholesale / Import: Mandatory Advance Payment (Pending Admin Verification before IVR call).
+      // Strict Rule Enforcement:
+      // Wholesale / Import: Mandatory Advance Payment with genuine TrxID and Sender Number
       const requiresAdvance = hasWholesaleOrImport;
       const isFullPaymentChosen = requiresAdvance && paymentChoice === 'full' && allowFullPayment;
+
+      const resolvedGatewayName = !requiresAdvance
+        ? 'Cash on Delivery'
+        : rawGateway.toLowerCase().includes('nagad')
+        ? 'Nagad Gateway'
+        : rawGateway.toLowerCase().includes('rocket')
+        ? 'DBBL Rocket'
+        : rawGateway.toLowerCase().includes('bank')
+        ? 'Bank Transfer'
+        : rawGateway.toLowerCase().includes('bkash') || rawGateway === 'bKash Escrow Advance' || rawGateway === 'bKash Escrow' || !rawGateway
+        ? 'bKash Direct'
+        : rawGateway;
+
+      if (requiresAdvance) {
+        if (!resolvedTransactionId || resolvedTransactionId.length < 4) {
+          return res.status(400).json({
+            success: false,
+            error: 'হোলসেল ও ইমপোর্ট অর্ডারের ক্ষেত্রে পেমেন্ট সম্পন্ন করে সঠিক TrxID (Transaction ID) প্রদান করা বাধ্যতামূলক।',
+          });
+        }
+        const cleanSender = resolvedSenderNumber.replace(/[\s-]/g, '');
+        if (!cleanSender || cleanSender.length < 10) {
+          return res.status(400).json({
+            success: false,
+            error: 'পেমেন্ট প্রেরক নম্বর (Sender Phone / Account Number) প্রদান করা বাধ্যতামূলক।',
+          });
+        }
+      }
 
       const calculatedTotal = Number(grandTotal) || Number(subtotal) || 1000;
       const activeAdvancePercent = requiresAdvance ? (minAdvancePercent || 20) : 0;
@@ -394,8 +475,7 @@ async function startServer() {
           ? `#${rawReqId}`
           : `#AR${random8}`
         : `#AR${random8}`;
-      const buyerName = req.body.buyer_name || 'Customer';
-      const buyerPhone = req.body.buyer_phone || req.body.phone || senderNumber || '+880 1711-234567';
+
       const orderSegment = hasWholesaleOrImport
         ? importCount > 0
           ? 'import'
@@ -414,37 +494,47 @@ async function startServer() {
         };
       });
 
-      const paymentMethodCalculated = !requiresAdvance
-        ? 'Cash on Delivery (Retail)'
-        : paymentMethod || (isFullPaymentChosen ? '100% Full Payment' : `${activeAdvancePercent}% Advance Deposit`);
+      const paymentMethodCalculated = resolvedGatewayName;
 
       const paymentStatus = !requiresAdvance
         ? 'pending'
-        : isFullPaymentChosen
-        ? 'advance_pending'
         : 'advance_pending';
 
-      const initialStatus = 'pending';
+      const initialStatus = requiresAdvance || orderSegment === 'wholesale'
+        ? 'pending_for_advance'
+        : 'pending';
 
-      const initialIvrStatus = !requiresAdvance ? 'calling' : 'pending_advance_verification';
-      const initialIvrNotes = !requiresAdvance
-        ? 'Retail Cash on Delivery order placed. Automated IVR order confirmation call dispatched.'
-        : `Wholesale/Import order placed. Advance payment (৳${finalPaidAmount.toLocaleString()}) recorded with TrxID: ${resolvedTransactionId || 'N/A'}. Awaiting Admin verification in Advance Payment Orders.`;
+      // Zero Automated Fake Calling: Orders are queued for authorized manual review
+      const initialIvrStatus = requiresAdvance ? 'pending_advance_verification' : 'pending_call';
+      const initialIvrNotes = requiresAdvance
+        ? `Wholesale/Import order placed (${resolvedGatewayName}). Advance payment (৳${finalPaidAmount.toLocaleString()}) recorded with TrxID: ${resolvedTransactionId}. Sender: ${resolvedSenderNumber}. Awaiting Admin verification.`
+        : 'Retail Cash on Delivery order placed by verified customer. Ready for manual confirmation.';
 
       const createdOrder = db.createOrder({
         id: orderId,
-        buyer_id: authUser?.id || req.body.buyer_id || 'usr_demo_buyer',
-        buyer_name: authUser?.name || buyerName,
-        buyer_customer_id: req.body.buyer_customer_id || authUser?.customer_id || 'CUST-10001',
+        buyer_id: authUser.id,
+        buyer_name: buyerName,
+        buyer_customer_id: authUser.customer_id || req.body.buyer_customer_id || 'CUST-10001',
         buyer_phone: buyerPhone,
-        buyer_address: deliveryAddress || `${selectedDistrict}, Bangladesh`,
+        buyer_address: deliveryAddress,
         buyer_district: selectedDistrict,
         items: formattedItems,
         total_amount: calculatedTotal,
         payment_method: paymentMethodCalculated,
+        paymentMethod: paymentMethodCalculated,
+        payment_gateway: paymentMethodCalculated,
+        paymentGateway: paymentMethodCalculated,
         payment_choice: isFullPaymentChosen ? 'full' : requiresAdvance ? 'advance' : 'cod',
-        sender_number: resolvedSenderNumber || (requiresAdvance ? buyerPhone : undefined),
-        transaction_id: resolvedTransactionId || (requiresAdvance ? `TRX${Math.floor(10000000 + Math.random() * 90000000)}` : undefined),
+        sender_number: requiresAdvance ? resolvedSenderNumber : undefined,
+        senderNumber: requiresAdvance ? resolvedSenderNumber : undefined,
+        payment_sender_account: requiresAdvance ? resolvedSenderNumber : undefined,
+        paymentSenderAccount: requiresAdvance ? resolvedSenderNumber : undefined,
+        sender_phone: requiresAdvance ? resolvedSenderNumber : undefined,
+        senderPhone: requiresAdvance ? resolvedSenderNumber : undefined,
+        transaction_id: requiresAdvance ? resolvedTransactionId : undefined,
+        transactionId: requiresAdvance ? resolvedTransactionId : undefined,
+        trx_id: requiresAdvance ? resolvedTransactionId : undefined,
+        trxId: requiresAdvance ? resolvedTransactionId : undefined,
         payment_status: paymentStatus,
         is_advance_paid: requiresAdvance,
         requires_advance: requiresAdvance,
@@ -458,27 +548,14 @@ async function startServer() {
         status: initialStatus,
       });
 
-      // Dispatch or Enqueue outbound IVR confirmation call immediately for Retail COD orders
-      let ivrDispatchResult: any = null;
-      if (!requiresAdvance) {
-        try {
-          ivrDispatchResult = await enqueueOrderForIvr(createdOrder.id, buyerPhone);
-        } catch (ivrErr) {
-          console.warn('Initial IVR dispatch non-blocking notice:', ivrErr);
-        }
-      }
-
       res.status(200).json({
         success: true,
-        order: {
-          ...createdOrder,
-          ivr_dispatch: ivrDispatchResult,
-        },
+        order: createdOrder,
         message: !requiresAdvance
-          ? 'Retail order placed successfully! Automated IVR order confirmation call dispatched.'
+          ? 'অর্ডারটি সফলভাবে সম্পন্ন হয়েছে! আমাদের টিম আপনার সাথে দ্রুত যোগাযোগ করবে।'
           : isFullPaymentChosen
-          ? '100% Full Payment order submitted. It will be sent for automated IVR call upon Admin transaction verification.'
-          : `Advance payment (৳${finalPaidAmount.toLocaleString()}) order submitted. It will be sent for automated IVR call upon Admin transaction verification.`,
+          ? '১০০% ফুল পেমেন্ট অর্ডার সফলভাবে সাবমিট হয়েছে। অ্যাডমিন ভেরিফিকেশনের পর প্রসেস করা হবে।'
+          : `অ্যাডভান্স পেমেন্ট (৳${finalPaidAmount.toLocaleString()}) সহ অর্ডার সাবমিট হয়েছে (TrxID: ${resolvedTransactionId})। অ্যাডমিন ভেরিফিকেশনের পর দ্রুত ডেলিভারি প্রক্রিয়া শুরু হবে।`,
       });
     } catch (err: any) {
       console.error('Checkout processing error:', err);

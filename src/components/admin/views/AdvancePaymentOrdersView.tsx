@@ -67,12 +67,30 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
       const res = await adminApi.verifyOrderPayment(orderId, action, notes);
       if (res.success && res.order) {
         const updated = res.order;
-        setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
-        if (selectedOrderForAudit && selectedOrderForAudit.id === orderId) {
+        setOrders((prev) =>
+          prev.map((o) =>
+            o.id === orderId ||
+            o.id === updated.id ||
+            o.id.replace(/^#/, '') === orderId.replace(/^#/, '')
+              ? updated
+              : o
+          )
+        );
+        if (
+          selectedOrderForAudit &&
+          (selectedOrderForAudit.id === orderId ||
+            selectedOrderForAudit.id === updated.id ||
+            selectedOrderForAudit.id.replace(/^#/, '') === orderId.replace(/^#/, ''))
+        ) {
           setSelectedOrderForAudit(updated);
         }
         if (action === 'approve') {
-          onShowToast(`✅ Payment Verified for Order #${orderId}! Order updated to processing.`);
+          onShowToast('Payment Verified Successfully!');
+          window.dispatchEvent(
+            new CustomEvent('order-status-updated', {
+              detail: { orderId: updated.id, nextStatus: 'paid_advance', paymentStatus: 'advance_verified' },
+            })
+          );
         } else {
           onShowToast(`❌ Payment marked as REJECTED/INVALID for Order #${orderId}.`);
         }
@@ -96,13 +114,54 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
   };
 
   const getOrderTrxId = (ord: any): string => {
-    return (
+    const direct = (
       ord?.transaction_id ||
       ord?.transactionId ||
       ord?.trx_id ||
       ord?.trxId ||
+      ord?.transactionCode ||
       ''
-    );
+    ).toString().trim();
+    if (direct) return direct.toUpperCase();
+    if (ord?.ivr_notes) {
+      const match = ord.ivr_notes.match(/TrxID:\s*([A-Za-z0-9_-]+)/i);
+      if (match && match[1]) return match[1].trim().toUpperCase();
+    }
+    return '';
+  };
+
+  const getOrderSenderPhone = (ord: any): string => {
+    const sender = (
+      ord?.sender_number ||
+      ord?.senderNumber ||
+      ord?.payment_sender_account ||
+      ord?.paymentSenderAccount ||
+      ord?.sender_phone ||
+      ord?.senderPhone ||
+      ord?.buyer_phone ||
+      ord?.phone ||
+      ''
+    ).toString().trim();
+    return sender;
+  };
+
+  const getOrderGatewayName = (ord: any): string => {
+    const raw = (
+      ord?.payment_gateway ||
+      ord?.paymentGateway ||
+      ord?.payment_method ||
+      ord?.paymentMethod ||
+      ''
+    ).toString().trim();
+
+    if (!raw) return 'bKash Direct';
+    if (raw.toLowerCase().includes('nagad')) return 'Nagad Gateway';
+    if (raw.toLowerCase().includes('rocket')) return 'DBBL Rocket';
+    if (raw.toLowerCase().includes('bank')) return 'Bank Transfer';
+    if (raw.toLowerCase().includes('bkash') || raw === 'bKash Escrow Advance' || raw === 'bKash Escrow') {
+      return 'bKash Direct';
+    }
+    return raw;
   };
 
   // Filtered orders list for advance payment orders
@@ -110,19 +169,34 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
     const hasAdvance =
       o.is_advance_paid ||
       o.requires_advance ||
+      o.order_segment === 'wholesale' ||
+      o.status === 'pending_for_advance' ||
+      o.status === 'paid_advance' ||
       o.payment_choice ||
       o.transaction_id ||
+      (o as any).transactionId ||
+      (o as any).trx_id ||
       o.advance_amount ||
       o.paid_amount;
     return hasAdvance;
   });
 
-  const pendingCount = advanceOrders.filter((o) => o.payment_status === 'advance_pending').length;
+  const pendingCount = advanceOrders.filter(
+    (o) => o.payment_status === 'advance_pending' || o.status === 'pending_for_advance'
+  ).length;
   const verifiedCount = advanceOrders.filter(
-    (o) => o.payment_status === 'advance_verified' || o.payment_status === 'full_verified'
+    (o) =>
+      o.payment_status === 'advance_verified' ||
+      o.payment_status === 'full_verified' ||
+      o.status === 'paid_advance'
   ).length;
   const totalAdvanceCollected = advanceOrders
-    .filter((o) => o.payment_status === 'advance_verified' || o.payment_status === 'full_verified')
+    .filter(
+      (o) =>
+        o.payment_status === 'advance_verified' ||
+        o.payment_status === 'full_verified' ||
+        o.status === 'paid_advance'
+    )
     .reduce((sum, o) => sum + (o.paid_amount || o.advance_amount || 0), 0);
   const totalDuePending = advanceOrders
     .filter((o) => o.payment_status !== 'cancelled' && o.status !== 'delivered')
@@ -130,11 +204,17 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
 
   const filteredOrders = advanceOrders.filter((o) => {
     // Status Filter
-    if (verificationFilter === 'pending' && o.payment_status !== 'advance_pending') return false;
+    if (
+      verificationFilter === 'pending' &&
+      o.payment_status !== 'advance_pending' &&
+      o.status !== 'pending_for_advance'
+    )
+      return false;
     if (
       verificationFilter === 'verified' &&
       o.payment_status !== 'advance_verified' &&
-      o.payment_status !== 'full_verified'
+      o.payment_status !== 'full_verified' &&
+      o.status !== 'paid_advance'
     )
       return false;
     if (verificationFilter === 'rejected' && o.payment_status !== 'rejected') return false;
@@ -145,9 +225,10 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
       const matchId = o.id.toLowerCase().includes(q);
       const matchBuyer = o.buyer_name.toLowerCase().includes(q);
       const matchPhone = (o.buyer_phone || '').toLowerCase().includes(q);
-      const matchSender = (o.sender_number || '').toLowerCase().includes(q);
-      const matchTrx = (o.transaction_id || '').toLowerCase().includes(q);
-      return matchId || matchBuyer || matchPhone || matchSender || matchTrx;
+      const matchSender = getOrderSenderPhone(o).toLowerCase().includes(q);
+      const matchTrx = getOrderTrxId(o).toLowerCase().includes(q);
+      const matchGateway = getOrderGatewayName(o).toLowerCase().includes(q);
+      return matchId || matchBuyer || matchPhone || matchSender || matchTrx || matchGateway;
     }
     return true;
   });
@@ -303,11 +384,17 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                 </tr>
               ) : (
                 filteredOrders.map((ord) => {
-                  const isPending = ord.payment_status === 'advance_pending';
                   const isVerified =
                     ord.payment_status === 'advance_verified' ||
-                    ord.payment_status === 'full_verified';
+                    ord.payment_status === 'full_verified' ||
+                    ord.status === 'paid_advance';
                   const isRejected = ord.payment_status === 'rejected';
+                  const isPending =
+                    !isVerified &&
+                    !isRejected &&
+                    (ord.payment_status === 'advance_pending' ||
+                      ord.status === 'pending_for_advance' ||
+                      ord.payment_status === 'pending');
 
                   return (
                     <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
@@ -368,7 +455,7 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                           )}
                         </div>
                         <div className="text-[10px] text-slate-500 mt-0.5">
-                          Sender: <strong>{ord.sender_number || ord.buyer_phone || 'Customer Phone'}</strong> · {ord.payment_method || 'bKash'}
+                          Sender: <strong>{getOrderSenderPhone(ord) || 'N/A'}</strong> · {getOrderGatewayName(ord)}
                         </div>
                       </td>
 
@@ -376,13 +463,13 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                         {isPending && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300 animate-pulse">
                             <Clock className="w-3 h-3" />
-                            <span>Advance Pending</span>
+                            <span>Pending for Advance</span>
                           </span>
                         )}
                         {isVerified && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-300">
                             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            <span>{ord.payment_choice === 'full' ? 'Full Paid (100%)' : 'Advance Verified'}</span>
+                            <span>Paid Advance</span>
                           </span>
                         )}
                         {isRejected && (
@@ -411,11 +498,20 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                                 type="button"
                                 onClick={() => handleVerifyOrderPayment(ord.id, 'approve')}
                                 disabled={verifyingId === ord.id}
-                                className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shadow-2xs transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                                title="Quick Confirm Verification"
+                                className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-[11px] font-bold shadow-2xs transition-colors flex items-center gap-1 cursor-pointer"
+                                title="Confirm Verification"
                               >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                <span>Approve</span>
+                                {verifyingId === ord.id ? (
+                                  <>
+                                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                    <span>Verifying...</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>Confirm Verification</span>
+                                  </>
+                                )}
                               </button>
 
                               <button
@@ -429,14 +525,21 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                               </button>
                             </>
                           ) : (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedOrderForAudit(ord)}
-                              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1 cursor-pointer"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>View Audit</span>
-                            </button>
+                            <div className="flex items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                <span>Paid Advance</span>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedOrderForAudit(ord)}
+                                className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1 cursor-pointer"
+                                title="View Audit Details"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>View</span>
+                              </button>
+                            </div>
                           )}
                         </div>
                       </td>
@@ -476,14 +579,14 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 font-medium">Sender Phone / Account:</span>
                   <strong className="text-slate-800 font-mono text-xs">
-                    {selectedOrderForAudit.sender_number || selectedOrderForAudit.buyer_phone}
+                    {getOrderSenderPhone(selectedOrderForAudit) || 'Not Provided'}
                   </strong>
                 </div>
                 <div className="flex justify-between items-center py-0.5">
                   <span className="text-slate-500 font-medium">Transaction ID (TrxID):</span>
                   <div className="flex items-center gap-1.5">
                     <strong className="text-[#008080] font-mono text-sm font-black bg-teal-50 px-2.5 py-0.5 rounded border border-teal-200 select-all">
-                      {getOrderTrxId(selectedOrderForAudit) || 'N/A'}
+                      {getOrderTrxId(selectedOrderForAudit) || 'No TrxID Provided'}
                     </strong>
                     {getOrderTrxId(selectedOrderForAudit) && (
                       <button
@@ -503,7 +606,7 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 font-medium">Payment Gateway:</span>
-                  <strong className="text-slate-800 text-xs">{selectedOrderForAudit.payment_method}</strong>
+                  <strong className="text-slate-800 text-xs font-bold">{getOrderGatewayName(selectedOrderForAudit)}</strong>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 font-medium">Paid Amount:</span>
@@ -541,14 +644,31 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
               >
                 Close
               </button>
-              <button
-                type="button"
-                onClick={() => handleVerifyOrderPayment(selectedOrderForAudit.id, 'approve', auditNotes)}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Confirm Verification</span>
-              </button>
+              {selectedOrderForAudit.status === 'pending_for_advance' || selectedOrderForAudit.payment_status === 'advance_pending' ? (
+                <button
+                  type="button"
+                  onClick={() => handleVerifyOrderPayment(selectedOrderForAudit.id, 'approve', auditNotes)}
+                  disabled={verifyingId === selectedOrderForAudit.id}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5"
+                >
+                  {verifyingId === selectedOrderForAudit.id ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      <span>Verifying...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Confirm Verification</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>Payment Verified</span>
+                </span>
+              )}
             </div>
           </div>
         </div>

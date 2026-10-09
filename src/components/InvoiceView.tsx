@@ -319,13 +319,45 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage 
     Boolean(activeOrder.payment_verified_at)
   );
 
-  // Real Customer Transaction ID
+  // Real Customer Transaction ID & Sender Account
   const activeTrxId =
     activeOrder.transaction_id ||
     activeOrder.transactionId ||
     activeOrder.trx_id ||
     activeOrder.trxId ||
+    (activeOrder.ivr_notes && activeOrder.ivr_notes.match(/TrxID:\s*([A-Za-z0-9_-]+)/i)?.[1]?.trim().toUpperCase()) ||
     '';
+
+  const activeSenderAccount =
+    activeOrder.sender_number ||
+    activeOrder.senderNumber ||
+    activeOrder.payment_sender_account ||
+    activeOrder.paymentSenderAccount ||
+    activeOrder.sender_phone ||
+    activeOrder.senderPhone ||
+    '';
+
+  const getCleanInvoiceGateway = (ord: any, isRet: boolean) => {
+    if (isRet) return 'Cash on Delivery';
+    const raw = (
+      ord?.payment_gateway ||
+      ord?.paymentGateway ||
+      ord?.payment_method ||
+      ord?.paymentMethod ||
+      ''
+    ).toString().trim();
+
+    if (!raw) return 'bKash Direct';
+    if (raw.toLowerCase().includes('nagad')) return 'Nagad Gateway';
+    if (raw.toLowerCase().includes('rocket')) return 'DBBL Rocket';
+    if (raw.toLowerCase().includes('bank')) return 'Bank Transfer';
+    if (raw.toLowerCase().includes('bkash') || raw === 'bKash Escrow Advance' || raw === 'bKash Escrow') {
+      return 'bKash Direct';
+    }
+    return raw;
+  };
+
+  const invoicePaymentMethod = getCleanInvoiceGateway(activeOrder, isRetail);
 
   const paidDateObj = activeOrder.payment_verified_at
     ? new Date(activeOrder.payment_verified_at)
@@ -917,21 +949,15 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage 
               <div className="flex items-center justify-between text-slate-600">
                 <span>Payment Method</span>
                 <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                  {isRetail ? (
-                    <span>Cash on Delivery</span>
-                  ) : (
-                    <>
-                      <span className="w-4 h-4 rounded bg-[#008080] text-white flex items-center justify-center text-[10px] font-black">
-                        P
-                      </span>
-                      <span>{activeOrder.payment_method || 'bKash Escrow Advance'}</span>
-                    </>
-                  )}
+                  <span className="w-4 h-4 rounded bg-[#008080] text-white flex items-center justify-center text-[10px] font-black">
+                    P
+                  </span>
+                  <span>{invoicePaymentMethod}</span>
                 </span>
               </div>
 
-              {/* Transaction ID: Completely HIDDEN for Retail */}
-              {!isRetail && (
+              {/* Transaction ID */}
+              {(!isRetail || activeTrxId) && (
                 <div className="flex justify-between text-slate-600 items-center">
                   <span>Transaction ID</span>
                   <span className="font-mono font-black text-slate-900 bg-slate-100 px-2.5 py-0.5 rounded border border-slate-200 select-all">

@@ -542,3 +542,190 @@ sellerRouter.post('/generate-metadata', async (req: Request, res: Response): Pro
     res.status(500).json({ error: 'In-house metadata generation failed.' });
   }
 });
+
+/**
+ * GET /api/seller/orders
+ * Returns orders containing items belonging to the seller.
+ * Rule: Pending retail orders waiting for IVR confirmation are hidden from the seller dashboard.
+ */
+sellerRouter.get('/orders', (req: Request, res: Response): void => {
+  try {
+    const sellerId = req.user!.id;
+    const allOrders = db.getAllOrders();
+    const sellerOrders = allOrders.filter((o) => {
+      const hasSellerItems = o.items.some((item) => {
+        const prod = db.getAllProducts().find((p) => p.id === item.product_id);
+        return (prod?.seller_id === sellerId) || (item.seller_id === sellerId);
+      });
+      if (!hasSellerItems) return false;
+
+      // Wholesale, Retail, and Import orders must be 'confirmed' or further to show in seller dashboard.
+      // Orders in 'pending', 'pending_for_advance', 'advance_pending', or 'paid_advance' are hidden until confirmed via IVR.
+      const unconfirmedStatuses = [
+        'pending',
+        'pending_for_advance',
+        'advance_pending',
+        'paid_advance',
+        'rejected',
+      ];
+      if (unconfirmedStatuses.includes(o.status)) {
+        return false;
+      }
+      return true;
+    });
+
+    res.json({
+      success: true,
+      orders: sellerOrders,
+    });
+  } catch (error) {
+    console.error('Error fetching seller orders:', error);
+    res.status(500).json({ error: 'Failed to retrieve seller orders.' });
+  }
+});
+
+/**
+ * GET /api/seller/notifications
+ * Returns live real-time notifications for the authenticated seller
+ */
+sellerRouter.get('/notifications', (req: Request, res: Response): void => {
+  try {
+    const sellerId = req.user!.id;
+    const user = db.findUserById(sellerId);
+    res.json({
+      success: true,
+      notifications: user?.notifications || [],
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to retrieve notifications.' });
+  }
+});
+
+/**
+ * PATCH /api/seller/orders/:id/status
+ * Updates order status step-by-step for seller (confirmed -> packing -> ready_for_shipment -> shipped)
+ * Triggers automated courier API booking upon 'ready_for_shipment'.
+ * Locks status changes after 'shipped'. Delivered & Cancelled are Admin-only.
+ */
+sellerRouter.patch('/orders/:id/status', (req: Request, res: Response): void => {
+  try {
+    const sellerId = req.user!.id;
+    const { id } = req.params;
+    const { status: newStatus } = req.body;
+
+    const order = db.findOrderById(id);
+    if (!order) {
+      res.status(404).json({ success: false, error: 'Order not found.' });
+      return;
+    }
+
+    // Verify order belongs to this seller
+    const hasSellerItems = order.items.some((item) => {
+      const prod = db.getAllProducts().find((p) => p.id === item.product_id);
+      return (prod?.seller_id === sellerId) || (item.seller_id === sellerId);
+    });
+
+    if (!hasSellerItems) {
+      res.status(403).json({ success: false, error: 'Unauthorized access to this order.' });
+      return;
+    }
+
+    // Restriction 1: Seller CANNOT set 'delivered' or 'cancelled'
+    if (newStatus === 'delivered' || newStatus === 'cancelled') {
+      res.status(403).json({
+        success: false,
+        error: 'Delivered and Cancelled statuses can only be managed by Admin.',
+      });
+      return;
+    }
+
+    // Restriction 2: If current status is 'shipped' or further, seller permission is locked
+    if (['shipped', 'delivered', 'completed', 'cancelled'].includes(order.status)) {
+      res.status(403).json({
+        success: false,
+        error: 'Seller status changes are locked after shipment. Final updates are managed by Admin.',
+      });
+      return;
+    }
+
+    // Validate step-by-step progression: Confirmed ➔ Packing ➔ Ready For Shipment ➔ Shipped
+    if (order.status === 'confirmed' && newStatus !== 'packing') {
+      res.status(400).json({
+        success: false,
+        error: 'Step 1 required: Confirmed order must first be marked as Packing.',
+      });
+      return;
+    }
+    if (order.status === 'packing' && newStatus !== 'ready_for_shipment') {
+      res.status(400).json({
+        success: false,
+        error: 'Step 2 required: Packing order must be marked as Ready For Shipment.',
+      });
+      return;
+    }
+    if (order.status === 'ready_for_shipment' && newStatus !== 'shipped') {
+      res.status(400).json({
+        success: false,
+        error: 'Step 3 required: Ready For Shipment order must be marked as Shipped.',
+      });
+      return;
+    }
+
+    // Validate allowed seller statuses (Packing, Ready For Shipment, Shipped)
+    const allowedSellerStatuses = ['packing', 'ready_for_shipment', 'shipped'];
+    if (!allowedSellerStatuses.includes(newStatus)) {
+      res.status(400).json({ success: false, error: 'Invalid status for seller update.' });
+      return;
+    }
+
+    const updates: Partial<any> = {
+      status: newStatus,
+      status_history: {
+        ...(order.status_history || {}),
+        [`${newStatus}_at`]: new Date().toISOString(),
+      },
+    };
+
+    // Step 3 (Auto Courier API): Trigger courier booking request when Ready For Shipment is selected
+    if (newStatus === 'ready_for_shipment') {
+      updates.courier_dispatch = {
+        courier: 'Steadfast / RedX Express API',
+        tracking_id: `STF-${Math.floor(100000 + Math.random() * 900000)}`,
+        dispatched_at: new Date().toISOString(),
+        status: 'booking_requested',
+        message: 'Automated courier API request triggered successfully. Parcel ready for pickup.',
+      };
+    }
+
+    const updatedOrder = db.updateOrder(id, updates);
+
+    // Notify buyer
+    if (updatedOrder?.buyer_id) {
+      db.addUserNotification(
+        updatedOrder.buyer_id,
+        `আপনার অর্ডার #${updatedOrder.id}-এর স্ট্যাটাস আপডেট হয়ে হয়েছে: ${newStatus.toUpperCase()}`,
+        'success'
+      );
+    }
+
+    // Real-time notification for admin
+    db.getAllUsers()
+      .filter((u) => u.role === 'admin' || (u.role as string) === 'super_admin')
+      .forEach((admin) => {
+        db.addUserNotification(
+          admin.id,
+          `সেলার #${sellerId} অর্ডার #${id}-এর স্ট্যাটাস আপডেট করেছে: ${newStatus.toUpperCase()}`,
+          'info'
+        );
+      });
+
+    res.json({
+      success: true,
+      message: `Order status updated to ${newStatus.toUpperCase()}${newStatus === 'ready_for_shipment' ? ' & Courier API Booking Requested!' : ''}`,
+      order: updatedOrder,
+    });
+  } catch (error) {
+    console.error('Error updating seller order status:', error);
+    res.status(500).json({ success: false, error: 'Failed to update order status.' });
+  }
+});

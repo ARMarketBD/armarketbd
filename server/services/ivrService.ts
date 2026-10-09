@@ -375,7 +375,7 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
 
   // 1. Customer Pressed 1: CONFIRM ORDER
   if (key === '1' || event === 'confirm') {
-    const nextStatus = order.requires_advance ? 'processing' : 'confirmed';
+    const nextStatus = 'confirmed';
     db.updateOrder(order_id, {
       status: nextStatus,
       ivr_status: 'confirmed',
@@ -399,6 +399,27 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
         'success'
       );
     }
+
+    // Notify respective sellers that a new confirmed order has arrived
+    const dbProducts = db.getAllProducts();
+    const sellerIds = new Set<string>();
+    for (const item of order.items || []) {
+      const prod = dbProducts.find((p) => p.id === item.product_id);
+      const sId = prod?.seller_id || item.seller_id;
+      if (sId) {
+        sellerIds.add(sId);
+      }
+    }
+    const isWholesale = order.order_segment === 'wholesale' || order.items?.some((i: any) => i.segment === 'wholesale');
+    sellerIds.forEach((sId) => {
+      db.addUserNotification(
+        sId,
+        isWholesale
+          ? `New Wholesale Order Received: Order #${order.id} confirmed! Buyer: ${order.buyer_name}. Please prepare for packing.`
+          : `New Order Received: Order #${order.id} confirmed! Buyer: ${order.buyer_name}. Please prepare for packing.`,
+        'success'
+      );
+    });
 
     finishActiveCall(order_id);
 
@@ -599,14 +620,14 @@ export async function runIvrRetryCron() {
   }
 }
 
-// Start recurring background timer every 25 seconds for reliable scheduling
+// Background auto-calling scheduler disabled to prevent fake/automated calls & spam notifications.
+// Outbound IVR calls are only executed when manually initiated by an authorized administrator.
 let retryIntervalTimer: NodeJS.Timeout | null = null;
 export function startIvrScheduler() {
-  if (retryIntervalTimer) clearInterval(retryIntervalTimer);
-  retryIntervalTimer = setInterval(() => {
-    runIvrRetryCron();
-    processNextQueueItem();
-  }, 10000); // 10s check for fast responsiveness
+  if (retryIntervalTimer) {
+    clearInterval(retryIntervalTimer);
+    retryIntervalTimer = null;
+  }
 }
 
 // ==========================================
@@ -915,7 +936,7 @@ export function manualConfirmOrder(orderId: string) {
   const order = db.findOrderById(orderId);
   if (!order) return { success: false, error: 'Order not found' };
 
-  const nextStatus = order.requires_advance ? 'processing' : 'confirmed';
+  const nextStatus = 'confirmed';
   const updated = db.updateOrder(orderId, {
     status: nextStatus,
     ivr_status: 'confirmed',
@@ -928,6 +949,25 @@ export function manualConfirmOrder(orderId: string) {
     'order',
     'confirmation-calls'
   );
+
+  // Notify item sellers
+  const dbProducts = db.getAllProducts();
+  const sellerIds = new Set<string>();
+  for (const item of order.items || []) {
+    const prod = dbProducts.find((p) => p.id === item.product_id);
+    const sId = prod?.seller_id || item.seller_id;
+    if (sId) sellerIds.add(sId);
+  }
+  const isWholesale = order.order_segment === 'wholesale' || order.items?.some((i: any) => i.segment === 'wholesale');
+  sellerIds.forEach((sId) => {
+    db.addUserNotification(
+      sId,
+      isWholesale
+        ? `New Wholesale Order Received: Order #${orderId} confirmed! Buyer: ${order.buyer_name}. Please prepare for packing.`
+        : `New Order Received: Order #${orderId} confirmed! Buyer: ${order.buyer_name}. Please prepare for packing.`,
+      'success'
+    );
+  });
 
   finishActiveCall(orderId);
 
@@ -996,47 +1036,14 @@ export async function manualRetryCall(orderId: string, overridePhone?: string) {
 }
 
 /**
- * Demo Simulation: Create Bulk Orders to test live auto-dialing & queue processing
+ * PERMANENTLY DISABLED: Mock & dummy order generation
+ * Guarantees zero automated or simulated orders in the database.
  */
-export async function simulateBulkOrders(count: number = 3) {
-  const generatedOrders = [];
-  const demoPhones = ['+880 1711-987654', '+880 1819-456789', '+880 1912-334455', '+880 1623-889900'];
-  const demoNames = ['Tanvir Ahmed', 'Farhana Yasmin', 'Sabbir Hossain', 'Nusrat Jahan'];
-
-  for (let i = 0; i < count; i++) {
-    const id = `ORD-BULK-${Math.floor(1000 + Math.random() * 9000)}`;
-    const phone = demoPhones[i % demoPhones.length];
-    const name = demoNames[i % demoNames.length];
-    const amount = 1450 + i * 850;
-
-    const ord = db.createOrder({
-      id,
-      buyer_name: name,
-      buyer_phone: phone,
-      total_amount: amount,
-      status: 'pending',
-      ivr_status: 'queued',
-      ivr_notes: 'Bulk order placed. Waiting in auto-dial queue.',
-      items: [
-        {
-          product_id: `prod_${i}`,
-          title: `Bulk Demo Package Item #${i + 1}`,
-          quantity: 1,
-          price: amount,
-          seller_id: 'usr_demo_seller',
-        },
-      ],
-    });
-
-    // Enqueue
-    await enqueueOrderForIvr(ord.id, phone);
-    generatedOrders.push(ord);
-  }
-
+export async function simulateBulkOrders(_count: number = 3) {
   return {
-    success: true,
-    count: generatedOrders.length,
-    orders: generatedOrders,
-    message: `${count} Bulk Orders placed & enqueued into IVR Auto-Dialer! Active channels are processing sequentially.`,
+    success: false,
+    count: 0,
+    orders: [],
+    message: 'ফেক বা ডামি অর্ডার তৈরি সম্পূর্ণ নিষিদ্ধ। শুধুমাত্র আসল কাস্টমারের ম্যানুয়াল অর্ডার গ্রহণ করা হয়।',
   };
 }

@@ -55,6 +55,8 @@ export interface User {
   permissions?: string[];
   seller_commission_percent?: number;
   seller_commission_active?: boolean;
+  cart?: any[];
+  wishlist?: string[];
   created_at: string;
   updated_at: string;
 }
@@ -119,15 +121,30 @@ export interface Order {
   seller_earnings?: number;
   is_cod?: boolean;
   payment_method?: string;
+  paymentMethod?: string;
+  payment_gateway?: string;
+  paymentGateway?: string;
   is_advance_paid?: boolean;
   requires_advance?: boolean;
   advance_percent?: number;
   advance_amount?: number;
+  advanceAmount?: number;
   paid_amount?: number;
+  paidAmount?: number;
   due_amount?: number;
+  dueAmount?: number;
   payment_choice?: 'advance' | 'full' | string;
+  paymentChoice?: 'advance' | 'full' | string;
   sender_number?: string;
+  senderNumber?: string;
+  payment_sender_account?: string;
+  paymentSenderAccount?: string;
+  sender_phone?: string;
+  senderPhone?: string;
   transaction_id?: string;
+  transactionId?: string;
+  trx_id?: string;
+  trxId?: string;
   payment_status?:
     | 'advance_pending'
     | 'advance_verified'
@@ -551,6 +568,39 @@ function ensureStorage() {
     if (fs.existsSync(ORDERS_FILE)) {
       const data = fs.readFileSync(ORDERS_FILE, 'utf-8');
       orders = JSON.parse(data);
+      let ordersDirty = false;
+      orders.forEach((o) => {
+        // Normalize any hardcoded 'bKash Escrow Advance'
+        if (o.payment_method === 'bKash Escrow Advance' || o.payment_method === 'bKash Escrow') {
+          o.payment_method = 'bKash Direct';
+          ordersDirty = true;
+        }
+        if (!o.payment_gateway) {
+          o.payment_gateway = o.payment_method || (o.requires_advance ? 'bKash Direct' : 'Cash on Delivery');
+          ordersDirty = true;
+        }
+        // Recover TrxID from ivr_notes if missing
+        if (!o.transaction_id && o.ivr_notes) {
+          const match = o.ivr_notes.match(/TrxID:\s*([A-Za-z0-9_-]+)/i);
+          if (match && match[1]) {
+            o.transaction_id = match[1].trim().toUpperCase();
+            ordersDirty = true;
+          }
+        }
+        // Recover sender_number if missing
+        if (!o.sender_number && o.requires_advance && (o as any).buyer_phone) {
+          o.sender_number = (o as any).buyer_phone;
+          ordersDirty = true;
+        }
+        // Ensure paid_amount is set
+        if (o.paid_amount === undefined && o.advance_amount !== undefined) {
+          o.paid_amount = o.advance_amount;
+          ordersDirty = true;
+        }
+      });
+      if (ordersDirty) {
+        saveOrdersToDisk();
+      }
     } else {
       orders = [
         {
@@ -1051,14 +1101,56 @@ export const db = {
   },
 
   findOrderById(orderId: string): Order | undefined {
-    return orders.find((o) => o.id === orderId);
+    if (!orderId) return undefined;
+    const cleanId = String(orderId).trim();
+    const withHash = cleanId.startsWith('#') ? cleanId : `#${cleanId}`;
+    const withoutHash = cleanId.replace(/^#/, '');
+    const decodedId = decodeURIComponent(cleanId);
+    return orders.find(
+      (o) =>
+        o.id === cleanId ||
+        o.id === withHash ||
+        o.id === withoutHash ||
+        o.id === decodedId ||
+        o.id === `#${decodedId.replace(/^#/, '')}`
+    );
   },
 
   createOrder(orderData: Partial<Order>): Order {
     const random8 = Math.floor(10000000 + Math.random() * 90000000);
     const id = orderData.id || `#AR${random8}`;
     const now = new Date().toISOString();
+
+    const resolvedTrxId =
+      orderData.transaction_id ||
+      (orderData as any).transactionId ||
+      (orderData as any).trx_id ||
+      (orderData as any).trxId ||
+      (orderData.ivr_notes ? orderData.ivr_notes.match(/TrxID:\s*([A-Za-z0-9_-]+)/i)?.[1]?.trim().toUpperCase() : undefined);
+
+    const resolvedSender =
+      orderData.sender_number ||
+      (orderData as any).senderNumber ||
+      (orderData as any).payment_sender_account ||
+      (orderData as any).paymentSenderAccount ||
+      (orderData as any).sender_phone ||
+      (orderData as any).senderPhone ||
+      (orderData.requires_advance ? orderData.buyer_phone : undefined);
+
+    const rawMethod =
+      orderData.payment_method ||
+      (orderData as any).paymentMethod ||
+      orderData.payment_gateway ||
+      (orderData as any).paymentGateway ||
+      (orderData.requires_advance ? 'bKash Direct' : 'Cash on Delivery');
+
+    const cleanMethod =
+      rawMethod === 'bKash Escrow Advance' || rawMethod === 'bKash Escrow'
+        ? 'bKash Direct'
+        : rawMethod;
+
     const newOrder: Order = {
+      ...orderData,
       id,
       buyer_id: orderData.buyer_id || 'usr_demo_buyer',
       buyer_name: orderData.buyer_name || 'Customer',
@@ -1068,12 +1160,32 @@ export const db = {
       buyer_district: orderData.buyer_district || 'Dhaka',
       items: orderData.items || [],
       total_amount: orderData.total_amount || 0,
-      payment_method: orderData.payment_method || 'Cash on Delivery (COD)',
+      payment_method: cleanMethod,
+      paymentMethod: cleanMethod,
+      payment_gateway: cleanMethod,
+      paymentGateway: cleanMethod,
       is_advance_paid: orderData.is_advance_paid || false,
       requires_advance: orderData.requires_advance || false,
       advance_percent: orderData.advance_percent || 0,
       advance_amount: orderData.advance_amount || 0,
-      due_amount: orderData.due_amount || 0,
+      advanceAmount: orderData.advance_amount || 0,
+      paid_amount: orderData.paid_amount ?? (orderData as any).paidAmount ?? orderData.advance_amount ?? 0,
+      paidAmount: orderData.paid_amount ?? (orderData as any).paidAmount ?? orderData.advance_amount ?? 0,
+      due_amount: orderData.due_amount ?? (orderData as any).dueAmount ?? 0,
+      dueAmount: orderData.due_amount ?? (orderData as any).dueAmount ?? 0,
+      payment_choice: orderData.payment_choice || (orderData.requires_advance ? 'advance' : 'cod'),
+      paymentChoice: orderData.payment_choice || (orderData.requires_advance ? 'advance' : 'cod'),
+      sender_number: resolvedSender,
+      senderNumber: resolvedSender,
+      payment_sender_account: resolvedSender,
+      paymentSenderAccount: resolvedSender,
+      sender_phone: resolvedSender,
+      senderPhone: resolvedSender,
+      transaction_id: resolvedTrxId,
+      transactionId: resolvedTrxId,
+      trx_id: resolvedTrxId,
+      trxId: resolvedTrxId,
+      payment_status: orderData.payment_status || (orderData.requires_advance ? 'advance_pending' : 'pending'),
       order_segment: orderData.order_segment || 'retail',
       courier_dispatch: orderData.courier_dispatch || undefined,
       ivr_status: orderData.ivr_status || 'pending',
@@ -1101,7 +1213,19 @@ export const db = {
   },
 
   updateOrder(orderId: string, updates: Partial<Order>): Order | undefined {
-    const order = orders.find((o) => o.id === orderId);
+    if (!orderId) return undefined;
+    const cleanId = String(orderId).trim();
+    const withHash = cleanId.startsWith('#') ? cleanId : `#${cleanId}`;
+    const withoutHash = cleanId.replace(/^#/, '');
+    const decodedId = decodeURIComponent(cleanId);
+    const order = orders.find(
+      (o) =>
+        o.id === cleanId ||
+        o.id === withHash ||
+        o.id === withoutHash ||
+        o.id === decodedId ||
+        o.id === `#${decodedId.replace(/^#/, '')}`
+    );
     if (!order) return undefined;
     Object.assign(order, updates);
     order.updated_at = new Date().toISOString();

@@ -168,48 +168,72 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       return;
     }
 
-    if (!customerPhone.trim()) {
-      onShowToast('⚠️ Please enter your Contact Phone Number for order verification.');
+    // Strict Real Customer Input Validations
+    if (!customerName.trim() || customerName.trim().length < 2) {
+      onShowToast('⚠️ অনুগ্রহ করে আপনার পূর্ণ নাম প্রদান করুন (Full customer name is required).');
+      return;
+    }
+
+    if (!deliveryAddress.trim() || deliveryAddress.trim().length < 5) {
+      onShowToast('⚠️ অনুগ্রহ করে আপনার বিস্তারিত ডেলিভারি ঠিকানা প্রদান করুন (Detailed delivery address is required).');
+      return;
+    }
+
+    const cleanPhone = customerPhone.replace(/[\s-]/g, '');
+    if (!cleanPhone || !/^(?:\+?8801|01)[3-9]\d{8}$/.test(cleanPhone)) {
+      onShowToast('⚠️ অনুগ্রহ করে সচল ও সঠিক বাংলাদেশি মোবাইল নম্বর দিন (Valid active mobile phone number is required).');
       return;
     }
 
     // Strict validation for Wholesale/Import orders
     if (requiresAdvance) {
-      if (!senderNumber.trim()) {
-        onShowToast('⚠️ Please enter your Payment Sender Phone / Account Number.');
+      const cleanSender = senderNumber.replace(/[\s-]/g, '');
+      if (!cleanSender || cleanSender.length < 10) {
+        onShowToast('⚠️ অনুগ্রহ করে আপনার পেমেন্ট প্রেরক নম্বর (Sender Phone Number) প্রদান করুন।');
         return;
       }
 
-      if (!transactionId.trim()) {
-        onShowToast('⚠️ Please complete payment and enter your Transaction ID (TrxID).');
+      if (!transactionId.trim() || transactionId.trim().length < 4) {
+        onShowToast('⚠️ অনুগ্রহ করে পেমেন্ট সম্পন্ন করে সঠিক Transaction ID (TrxID) প্রদান করুন।');
         return;
       }
     }
 
     setIsSubmitting(true);
 
+    const selectedGatewayCleanName =
+      selectedGateway === 'bkash'
+        ? 'bKash Direct'
+        : selectedGateway === 'nagad'
+        ? 'Nagad Gateway'
+        : selectedGateway === 'rocket'
+        ? 'DBBL Rocket'
+        : 'Bank Transfer';
+
     const paymentMethodLabel = !requiresAdvance
-      ? 'Cash on Delivery (Retail)'
-      : selectedGateway === 'bkash'
-      ? `bKash Escrow (${paymentChoice === 'full' ? '100% Full' : `${activeAdvancePercent}% Advance`})`
-      : selectedGateway === 'nagad'
-      ? `Nagad Gateway (${paymentChoice === 'full' ? '100% Full' : `${activeAdvancePercent}% Advance`})`
-      : selectedGateway === 'rocket'
-      ? `DBBL Rocket (${paymentChoice === 'full' ? '100% Full' : `${activeAdvancePercent}% Advance`})`
-      : `Bank Transfer (${paymentChoice === 'full' ? '100% Full' : `${activeAdvancePercent}% Advance`})`;
+      ? 'Cash on Delivery'
+      : selectedGatewayCleanName;
 
     const random8 = Math.floor(10000000 + Math.random() * 90000000);
     const orderPayload = {
       id: `#AR${random8}`,
       created_at: new Date().toISOString(),
-      buyer_name: customerName || 'Valued Customer',
-      buyer_phone: customerPhone.trim(),
+      buyer_name: customerName.trim(),
+      buyer_phone: cleanPhone,
       district: selectedDistrict,
-      delivery_address: deliveryAddress || `${selectedDistrict}, Bangladesh`,
+      delivery_address: deliveryAddress.trim(),
       payment_method: paymentMethodLabel,
+      paymentMethod: paymentMethodLabel,
+      payment_gateway: paymentMethodLabel,
+      paymentGateway: paymentMethodLabel,
       payment_choice: !requiresAdvance ? 'cod' : paymentChoice,
+      paymentChoice: !requiresAdvance ? 'cod' : paymentChoice,
       sender_number: requiresAdvance ? senderNumber.trim() : undefined,
       senderNumber: requiresAdvance ? senderNumber.trim() : undefined,
+      payment_sender_account: requiresAdvance ? senderNumber.trim() : undefined,
+      paymentSenderAccount: requiresAdvance ? senderNumber.trim() : undefined,
+      sender_phone: requiresAdvance ? senderNumber.trim() : undefined,
+      senderPhone: requiresAdvance ? senderNumber.trim() : undefined,
       transaction_id: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
       transactionId: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
       trx_id: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
@@ -260,7 +284,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
     const confirmedOrder = response.order || orderPayload;
 
     if (!requiresAdvance) {
-      onShowToast(`✅ Retail Order #${confirmedOrder.id} placed! Automated IVR Confirmation Call dispatched to ${customerPhone.trim()}.`);
+      onShowToast(`✅ রিটেইল অর্ডার #${confirmedOrder.id} সফলভাবে সম্পন্ন হয়েছে! আমাদের টিম দ্রুত আপনার সাথে যোগাযোগ করবে।`);
     } else {
       onShowToast(
         paymentChoice === 'full'

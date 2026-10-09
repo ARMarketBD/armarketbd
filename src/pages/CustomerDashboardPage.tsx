@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   User,
   Lock,
@@ -100,36 +100,55 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const { level, progress, remaining, nextLevel } = getLevelInfo();
 
   // --- 2. Orders Management State ---
-  const [orders, setOrders] = useState([
-    {
-      id: '#AR10289211',
-      date: '2026-09-21',
-      total: 4500,
-      status: 'pending' as 'pending' | 'processing' | 'delivered' | 'cancelled',
-      paymentMethod: 'Cash on Delivery',
-      items: [{ name: 'Handloom Cotton Sharee', qty: 1, price: 4500 }],
-    },
-    {
-      id: '#AR10288842',
-      date: '2026-09-15',
-      total: 8200,
-      status: 'delivered' as 'pending' | 'processing' | 'delivered' | 'cancelled',
-      paymentMethod: 'Credit Card',
-      items: [
-        { name: 'Organic Jute Tote Bag', qty: 2, price: 1100 },
-        { name: 'Hand-woven Bamboo Lamp', qty: 2, price: 3000 },
-      ],
-    },
-    {
-      id: '#AR10287751',
-      date: '2026-08-30',
-      total: 1250,
-      status: 'cancelled' as 'pending' | 'processing' | 'delivered' | 'cancelled',
-      paymentMethod: 'Nagad',
-      items: [{ name: 'Handmade Clay Pottery Pot', qty: 1, price: 1250 }],
-    },
-  ]);
+  const [orders, setOrders] = useState<any[]>([]);
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<any | null>(null);
+  const [isLoadingOrders, setIsLoadingOrders] = useState(true);
+
+  // Fetch real-time orders for the logged-in customer
+  const fetchCustomerOrders = async () => {
+    try {
+      const res = await fetch('/api/user/orders', {
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.orders)) {
+        const mapped = data.orders.map((o: any) => ({
+          ...o,
+          id: o.id?.startsWith('#') ? o.id : `#${o.id || 'N/A'}`,
+          date: o.created_at ? new Date(o.created_at).toISOString().split('T')[0] : 'N/A',
+          total: o.total_amount || 0,
+          status: o.status || 'pending',
+          paymentMethod: o.payment_method || o.payment_gateway || 'Cash on Delivery',
+          items: (o.items || []).map((item: any) => ({
+            ...item,
+            name: item.title || item.product_name || 'Retail Item',
+            qty: item.quantity || 1,
+            price: item.unit_price || item.price || 0,
+          })),
+        }));
+        setOrders(mapped);
+        setOrderCount(mapped.length);
+      }
+    } catch (error) {
+      console.error('Failed to fetch orders:', error);
+    } finally {
+      setIsLoadingOrders(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCustomerOrders();
+    const interval = setInterval(fetchCustomerOrders, 5000); // Poll every 5s
+
+    const handleSync = () => { fetchCustomerOrders(); };
+    window.addEventListener('order-status-updated', handleSync);
+    
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('order-status-updated', handleSync);
+    };
+  }, []);
 
   // --- 6. Group Activity State ---
   const [joinedGroups, setJoinedGroups] = useState([
@@ -308,7 +327,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     onShowToast('Support ticket dispatched to system administrator.');
   };
 
-  const handleCheckoutSimulate = () => {
+  const handleProceedToCheckout = () => {
     if (cart.length === 0) {
       onShowToast('Your cart is empty.');
       return;
@@ -854,56 +873,74 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <span>My Orders Management</span>
               </h2>
 
-              <div className="space-y-4">
-                {orders.map((ord) => (
-                  <div key={ord.id} className="border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/50">
-                    <div className="bg-slate-100/80 px-4 py-3 border-b border-slate-200 flex flex-col sm:flex-row justify-between gap-2 text-xs">
-                      <div className="flex flex-wrap gap-x-4">
-                        <div><strong className="text-slate-700">ORDER ID:</strong> <span className="font-mono text-[#008080] font-bold">{ord.id}</span></div>
-                        <div><strong className="text-slate-700">DATE:</strong> {ord.date}</div>
-                        <div><strong className="text-slate-700">PAYMENT:</strong> {ord.paymentMethod}</div>
+              {isLoadingOrders ? (
+                <div className="flex justify-center items-center py-12">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#008080]"></div>
+                </div>
+              ) : orders.length > 0 ? (
+                <div className="space-y-4">
+                  {orders.map((ord, index) => (
+                    <div key={index} className="border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/50">
+                      <div className="bg-slate-100/80 px-4 py-3 border-b border-slate-200 flex flex-col sm:flex-row justify-between gap-2 text-xs">
+                        <div className="flex flex-wrap gap-x-4">
+                          <div><strong className="text-slate-700">ORDER ID:</strong> <span className="font-mono text-[#008080] font-bold">{ord.id}</span></div>
+                          <div><strong className="text-slate-700">DATE:</strong> {ord.date}</div>
+                          <div><strong className="text-slate-700">PAYMENT:</strong> {ord.paymentMethod}</div>
+                        </div>
+                        <div>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            ord.status === 'delivered' ? 'bg-emerald-50 text-emerald-700' :
+                            ord.status === 'cancelled' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-700'
+                          }`}>
+                            {ord.status?.toUpperCase() || 'PENDING'}
+                          </span>
+                        </div>
                       </div>
-                      <div>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          ord.status === 'delivered' ? 'bg-emerald-50 text-emerald-700' :
-                          ord.status === 'cancelled' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-700'
-                        }`}>
-                          {ord.status}
-                        </span>
-                      </div>
-                    </div>
 
-                    <div className="p-4 space-y-3.5">
-                      {ord.items.map((item, idx) => (
-                        <div key={idx} className="flex justify-between text-xs">
-                          <div>
-                            <p className="font-semibold text-slate-800">{item.name}</p>
-                            <p className="text-[10px] text-slate-500">Qty: {item.qty} × ৳{item.price}</p>
+                      <div className="p-4 space-y-3.5">
+                        {ord.items.map((item: any, idx: number) => (
+                          <div key={idx} className="flex justify-between text-xs">
+                            <div>
+                              <p className="font-semibold text-slate-800">{item.name}</p>
+                              <p className="text-[10px] text-slate-500">Qty: {item.qty} × ৳{item.price}</p>
+                            </div>
+                            <span className="font-bold text-slate-800">৳{(item.qty * item.price).toLocaleString()}</span>
                           </div>
-                          <span className="font-bold text-slate-800">৳{item.qty * item.price}</span>
-                        </div>
-                      ))}
+                        ))}
 
-                      <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                        <div className="text-xs">
-                          <span className="text-slate-500">Escrow Total:</span>{' '}
-                          <strong className="text-sm font-black text-[#008080]">৳{ord.total}</strong>
-                        </div>
+                        <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                          <div className="text-xs">
+                            <span className="text-slate-500">Total:</span>{' '}
+                            <strong className="text-sm font-black text-[#008080]">৳{ord.total?.toLocaleString()}</strong>
+                          </div>
 
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => setSelectedInvoiceOrder(ord)}
-                            className="px-3.5 py-1.5 border border-[#008080]/30 hover:border-[#008080] text-[#008080] rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 bg-white"
-                          >
-                            <FileText className="w-3.5 h-3.5" />
-                            <span>View Invoice</span>
-                          </button>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => setSelectedInvoiceOrder(ord)}
+                              className="px-3.5 py-1.5 border border-[#008080]/30 hover:border-[#008080] text-[#008080] rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 bg-white"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>View Invoice</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12 border border-dashed border-slate-300 rounded-2xl bg-white">
+                  <ShoppingBag className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                  <h3 className="text-sm font-bold text-slate-700">No orders placed yet.</h3>
+                  <p className="text-xs text-slate-500 mt-1 mb-4">Start shopping to see your orders here!</p>
+                  <button
+                    onClick={() => { onNavigateHome(); setActiveTab('dashboard'); }}
+                    className="px-4 py-2 bg-[#008080] text-white text-xs font-bold rounded-xl cursor-pointer"
+                  >
+                    Start Shopping
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -1046,10 +1083,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     </div>
 
                     <button
-                      onClick={handleCheckoutSimulate}
+                      onClick={handleProceedToCheckout}
                       className="w-full mt-3 py-3 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer text-center block"
                     >
-                      Simulate Escrow Checkout
+                      Proceed to Secure Escrow Checkout
                     </button>
                   </div>
                 </div>
@@ -1727,23 +1764,31 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
             </button>
             <InvoiceView
               order={{
+                ...selectedInvoiceOrder,
                 id: selectedInvoiceOrder.id,
-                created_at: selectedInvoiceOrder.date,
-                buyer_name: profileName,
-                buyer_phone: user?.phone || '01XXXXXXXXX',
-                buyer_email: profileEmail,
-                delivery_address: profileAddress,
-                district: 'Dhaka',
-                payment_method: selectedInvoiceOrder.paymentMethod,
-                grand_total: selectedInvoiceOrder.total,
-                subtotal: selectedInvoiceOrder.items?.reduce((s: number, it: any) => s + (it.qty * it.price), 0) || selectedInvoiceOrder.total,
+                created_at: selectedInvoiceOrder.created_at || selectedInvoiceOrder.date,
+                buyer_name: selectedInvoiceOrder.buyer_name || profileName,
+                buyer_phone: selectedInvoiceOrder.buyer_phone || user?.phone || '01XXXXXXXXX',
+                buyer_email: selectedInvoiceOrder.buyer_email || profileEmail,
+                delivery_address: selectedInvoiceOrder.delivery_address || profileAddress,
+                district: selectedInvoiceOrder.district || selectedInvoiceOrder.buyer_district || 'Dhaka',
+                payment_method: selectedInvoiceOrder.payment_method || selectedInvoiceOrder.paymentMethod || selectedInvoiceOrder.payment_gateway || 'Cash on Delivery',
+                payment_gateway: selectedInvoiceOrder.payment_gateway || selectedInvoiceOrder.paymentGateway || selectedInvoiceOrder.payment_method || selectedInvoiceOrder.paymentMethod,
+                transaction_id: selectedInvoiceOrder.transaction_id || selectedInvoiceOrder.transactionId || selectedInvoiceOrder.trx_id || selectedInvoiceOrder.trxId,
+                sender_number: selectedInvoiceOrder.sender_number || selectedInvoiceOrder.senderNumber || selectedInvoiceOrder.payment_sender_account || selectedInvoiceOrder.paymentSenderAccount,
+                grand_total: selectedInvoiceOrder.grand_total || selectedInvoiceOrder.total_amount || selectedInvoiceOrder.total,
+                subtotal: selectedInvoiceOrder.subtotal || selectedInvoiceOrder.items?.reduce((s: number, it: any) => s + ((it.qty || it.quantity || 1) * (it.price || 0)), 0) || selectedInvoiceOrder.total,
+                paid_amount: selectedInvoiceOrder.paid_amount || selectedInvoiceOrder.advance_amount,
+                due_amount: selectedInvoiceOrder.due_amount,
                 items: selectedInvoiceOrder.items?.map((it: any) => ({
-                  title: it.name,
-                  quantity: it.qty,
-                  price: it.price,
+                  ...it,
+                  title: it.title || it.name,
+                  quantity: it.quantity || it.qty || 1,
+                  price: it.price || 0,
+                  product_id: it.product_id || it.id,
                 })),
                 status: selectedInvoiceOrder.status,
-                payment_status: selectedInvoiceOrder.status === 'Processing' || selectedInvoiceOrder.status === 'Completed' ? 'paid' : 'pending',
+                payment_status: selectedInvoiceOrder.payment_status || (selectedInvoiceOrder.status === 'Processing' || selectedInvoiceOrder.status === 'Completed' || selectedInvoiceOrder.status === 'paid_advance' ? 'paid' : 'pending'),
               }}
               onNavigatePage={(pageId, urlPath) => {
                 setSelectedInvoiceOrder(null);

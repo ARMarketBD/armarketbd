@@ -38,6 +38,22 @@ export const passwordResetRateLimiter = rateLimit({
 });
 
 /**
+ * Checkout & Order Placement Rate Limiter
+ * Restricts rapid automated bot/script order attempts to protect against spam orders
+ */
+export const checkoutRateLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute window
+  max: 10, // max 10 order placement requests per minute per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: 'অতিরিক্ত অর্ডার রিকোয়েস্ট সনাক্ত হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন (Too many order requests. Please wait a minute before trying again).',
+    code: 'RATE_LIMIT_EXCEEDED',
+  },
+});
+
+/**
  * Validation rules using express-validator
  */
 export const validateRegistration = [

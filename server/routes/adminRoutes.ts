@@ -349,7 +349,7 @@ adminRouter.get('/orders', (_req: Request, res: Response): void => {
 
 /**
  * PATCH /api/admin/orders/:id/status
- * Updates status of any order (completed, pending, processing, cancelled)
+ * Updates status of any order (completed, pending, processing, cancelled, delivered, etc.)
  */
 adminRouter.patch('/orders/:id/status', (req: Request, res: Response): void => {
   try {
@@ -360,6 +360,31 @@ adminRouter.patch('/orders/:id/status', (req: Request, res: Response): void => {
       res.status(404).json({ error: 'Order not found.' });
       return;
     }
+
+    // Real-time notification for buyer
+    if (updated.buyer_id) {
+      db.addUserNotification(
+        updated.buyer_id,
+        `আপনার অর্ডার #${updated.id}-এর স্ট্যাটাস পরিবর্তন হয়েছে: ${status.replace(/_/g, ' ').toUpperCase()}`,
+        status === 'cancelled' ? 'warning' : 'success'
+      );
+    }
+
+    // Real-time notification for item sellers
+    const sellerIds = new Set<string>();
+    updated.items?.forEach((item) => {
+      const prod = db.getAllProducts().find((p) => p.id === item.product_id);
+      const sId = prod?.seller_id || item.seller_id;
+      if (sId) sellerIds.add(sId);
+    });
+    sellerIds.forEach((sId) => {
+      db.addUserNotification(
+        sId,
+        `অ্যাডমিন অর্ডার #${updated.id}-এর ফাইনাল স্ট্যাটাস আপডেট করেছেন: ${status.replace(/_/g, ' ').toUpperCase()}`,
+        status === 'cancelled' ? 'warning' : 'info'
+      );
+    });
+
     res.json({ success: true, order: updated });
   } catch (error) {
     res.status(500).json({ error: 'Failed to update order status.' });
@@ -678,23 +703,13 @@ adminRouter.post('/ivr/manual-retry', async (req: Request, res: Response): Promi
 
 /**
  * POST /api/admin/ivr/simulate-bulk
- * Creates 3 bulk orders and enqueues them for live queue testing
+ * PERMANENTLY DISABLED: Prevent fake/mock bulk order generation
  */
-adminRouter.post('/ivr/simulate-bulk', async (req: Request, res: Response): Promise<void> => {
-  try {
-    if (process.env.NODE_ENV === 'production') {
-      res.status(403).json({
-        success: false,
-        error: 'Simulate bulk orders is restricted to local development environment.',
-      });
-      return;
-    }
-    const count = Number(req.body.count) || 3;
-    const result = await simulateBulkOrders(count);
-    res.json(result);
-  } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message || 'Failed to simulate bulk orders' });
-  }
+adminRouter.post('/ivr/simulate-bulk', async (_req: Request, res: Response): Promise<void> => {
+  res.status(403).json({
+    success: false,
+    error: 'ফেক বা ডামি অর্ডার তৈরি স্থায়ীভাবে বন্ধ রাখা হয়েছে (Simulated bulk order creation is permanently disabled).',
+  });
 });
 
 /**
@@ -1122,26 +1137,32 @@ adminRouter.post('/commission-settings', (req: Request, res: Response): void => 
 });
 
 /**
+ * POST /api/admin/verify-payment
  * POST /api/admin/orders/:id/verify-payment
  * Verify or Reject Advance / Full Payment
  */
-adminRouter.post('/orders/:id/verify-payment', async (req: Request, res: Response): Promise<void> => {
+const handleVerifyPaymentRequest = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
-    const { action, notes } = req.body; // action: 'approve' | 'reject'
-    const order = db.findOrderById(id);
+    const rawId = req.params?.id || req.body?.order_id || req.body?.orderId || req.body?.id;
+    if (!rawId) {
+      res.status(400).json({ success: false, error: 'Order ID is required' });
+      return;
+    }
+    const cleanId = decodeURIComponent(String(rawId)).trim();
+    const { action = 'approve', notes } = req.body || {};
+
+    const order =
+      db.findOrderById(cleanId) ||
+      db.findOrderById(cleanId.startsWith('#') ? cleanId : `#${cleanId}`) ||
+      db.findOrderById(cleanId.replace(/^#/, ''));
+
     if (!order) {
-      res.status(404).json({ success: false, error: 'Order not found' });
+      res.status(404).json({ success: false, error: `Order ${cleanId} not found` });
       return;
     }
 
     const isApprove = action === 'approve' || action === 'verify';
-    const updatedStatus = isApprove
-      ? order.status === 'pending' || order.status === 'advance_pending'
-        ? 'processing'
-        : order.status
-      : 'manual_review_needed';
-
+    const updatedStatus = isApprove ? 'paid_advance' : 'rejected';
     const updatedPaymentStatus = isApprove
       ? order.payment_choice === 'full'
         ? 'full_verified'
@@ -1153,13 +1174,15 @@ adminRouter.post('/orders/:id/verify-payment', async (req: Request, res: Respons
       ...(order.status_history || { ordered_at: order.created_at }),
       ...(isApprove
         ? {
-            confirmed_at: (order.status_history && order.status_history.confirmed_at) || nowStr,
-            processing_at: nowStr,
+            advance_verified_at: nowStr,
+            paid_advance_at: nowStr,
           }
-        : {}),
+        : {
+            rejected_at: nowStr,
+          }),
     };
 
-    const updated = db.updateOrder(id, {
+    const updated = db.updateOrder(order.id, {
       payment_status: updatedPaymentStatus,
       status: updatedStatus,
       status_history: updatedHistory,
@@ -1175,7 +1198,7 @@ adminRouter.post('/orders/:id/verify-payment', async (req: Request, res: Respons
     let ivrDispatchResult: any = null;
     if (isApprove) {
       try {
-        ivrDispatchResult = await enqueueOrderForIvr(id, order.buyer_phone);
+        ivrDispatchResult = await enqueueOrderForIvr(order.id, order.buyer_phone);
       } catch (ivrErr) {
         console.warn('IVR dispatch after payment verification notice:', ivrErr);
       }
@@ -1184,8 +1207,8 @@ adminRouter.post('/orders/:id/verify-payment', async (req: Request, res: Respons
     res.json({
       success: true,
       message: isApprove
-        ? `Payment for Order #${id} verified! Order automatically queued for automated IVR Confirmation Call.`
-        : `Payment for Order #${id} marked as rejected / invalid.`,
+        ? 'Payment Verified Successfully!'
+        : `Payment for Order #${order.id} marked as rejected / invalid.`,
       order: updated,
       ivr_dispatch: ivrDispatchResult,
     });
@@ -1193,5 +1216,8 @@ adminRouter.post('/orders/:id/verify-payment', async (req: Request, res: Respons
     console.error('Error verifying order payment:', error);
     res.status(500).json({ success: false, error: 'Failed to verify payment.' });
   }
-});
+};
+
+adminRouter.post('/verify-payment', handleVerifyPaymentRequest);
+adminRouter.post('/orders/:id/verify-payment', handleVerifyPaymentRequest);
 
