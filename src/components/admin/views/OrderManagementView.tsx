@@ -117,7 +117,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
       onShowToast(`Order ${orderId} delivered! Auto-mapped to completed status.`);
     }
 
-    const res = await adminApi.updateOrderStatus(orderId, nextStatus);
+    const res = await adminApi.updateOrderStatus(orderId, nextStatus, courierDispatchData);
     if (res.success) {
       setOrders((prev) =>
         prev.map((o) =>
@@ -443,7 +443,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                 <th className="py-3 px-4">Buyer & Destination</th>
                 <th className="py-3 px-4">Purchased Items</th>
                 <th className="py-3 px-4">Type & Status</th>
-                <th className="py-3 px-4">Courier & IVR</th>
+                <th className="py-3 px-4">Courier Status</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
@@ -458,7 +458,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
               ) : (
                 filtered.map((ord) => {
                   const isImport = isOrderImport(ord);
-                  const isWholesale = isOrderWholesale(ord);
+                  const isWholesale = isOrderWholesale(ord) || activeTab === 'wholesale';
                   const isRetail = !isImport && !isWholesale;
                   const isDispatched = Boolean(ord.courier_dispatch?.tracking_id);
 
@@ -518,6 +518,8 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                 : ord.status === 'shipped' || ord.status === 'processing'
                                 ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                : ord.status === 'packing'
+                                ? 'bg-amber-100 text-amber-800 border border-amber-300 font-bold'
                                 : ord.status === 'cancelled'
                                 ? 'bg-rose-50 text-rose-700 border border-rose-200'
                                 : 'bg-amber-50 text-amber-700 border border-amber-200'
@@ -566,51 +568,6 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                               Courier: Not Dispatched
                             </span>
                           )}
-
-                          {/* IVR Verification Status Badge */}
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {ord.ivr_status === 'manual_review_needed' ? (
-                              <span className="inline-flex items-center gap-1 text-[9px] font-black text-amber-900 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded animate-pulse">
-                                <AlertTriangle className="w-2.5 h-2.5 text-amber-700" />
-                                <span>IVR: Manual Review</span>
-                              </span>
-                            ) : ord.ivr_status === 'confirmed' ? (
-                              <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
-                                <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />
-                                <span>IVR: Confirmed (1)</span>
-                              </span>
-                            ) : ord.ivr_status === 'cancelled' ? (
-                              <span className="inline-flex items-center gap-1 text-[9px] font-bold text-rose-800 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded">
-                                <XCircle className="w-2.5 h-2.5 text-rose-600" />
-                                <span>IVR: Cancelled (2)</span>
-                              </span>
-                            ) : ord.ivr_status === 'calling' ? (
-                              <span className="inline-flex items-center gap-1 text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded animate-pulse">
-                                <PhoneCall className="w-2.5 h-2.5" />
-                                <span>IVR: Calling...</span>
-                              </span>
-                            ) : ord.ivr_status === 'unanswered' || ord.ivr_status === 'busy' ? (
-                              <span className="inline-flex items-center gap-1 text-[9px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
-                                <Clock className="w-2.5 h-2.5" />
-                                <span>Retry {ord.ivr_attempts || 1}/3</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-[9px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
-                                <PhoneCall className="w-2.5 h-2.5 text-[#008080]" />
-                                <span>IVR: Ready</span>
-                              </span>
-                            )}
-
-                            {/* Manage IVR Action Link */}
-                            <button
-                              type="button"
-                              onClick={() => setActiveIvrOrder(ord)}
-                              className="text-[10px] text-[#008080] hover:text-[#006666] font-bold hover:underline cursor-pointer ml-1"
-                              title="Inspect and control IVR calls"
-                            >
-                              Manage IVR
-                            </button>
-                          </div>
                         </div>
                       </td>
 
@@ -637,16 +594,13 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                                 <option value="cancelled">Cancelled</option>
                               </>
                             ) : isWholesale ? (
+                              /* Wholesaler Order Action Dropdown: Strictly relevant wholesale sequence */
                               <>
-                                <option value="pending">Pending</option>
                                 <option value="confirmed">Confirmed</option>
-                                <option value="manual_review_needed">⚠️ Manual Review Needed</option>
-                                <option value="processing">Processing</option>
                                 <option value="packing">Packing</option>
-                                <option value="ready_for_shipment">⚡ Ready For Shipment</option>
+                                <option value="ready_for_shipment">Ready For Shipment</option>
                                 <option value="shipped">Shipped</option>
                                 <option value="delivered">Delivered</option>
-                                <option value="completed">Completed</option>
                                 <option value="cancelled">Cancelled</option>
                               </>
                             ) : (

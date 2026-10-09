@@ -2305,12 +2305,22 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                               </button>
                             )}
 
-                            {isShippedOrBeyond && (
+                            {status === 'delivered' || status === 'completed' ? (
+                              <span className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-xs rounded-xl flex items-center gap-1.5">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                <span>Delivered: Order fulfilled & closed</span>
+                              </span>
+                            ) : status === 'cancelled' ? (
+                              <span className="px-3 py-1.5 bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-xs rounded-xl flex items-center gap-1.5">
+                                <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                                <span>Cancelled: Order voided</span>
+                              </span>
+                            ) : isShippedOrBeyond ? (
                               <span className="px-3 py-1.5 bg-slate-100 text-slate-600 font-semibold text-xs rounded-xl flex items-center gap-1.5">
                                 <Lock className="w-3.5 h-3.5 text-slate-500" />
                                 <span>Locked: Managed by Admin after shipment</span>
                               </span>
-                            )}
+                            ) : null}
                           </div>
                         </div>
                       </div>

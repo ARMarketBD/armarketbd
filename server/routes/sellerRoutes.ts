@@ -553,11 +553,12 @@ sellerRouter.get('/orders', (req: Request, res: Response): void => {
     const sellerId = req.user!.id;
     const allOrders = db.getAllOrders();
     const sellerOrders = allOrders.filter((o) => {
+      const isDirectSeller = (o as any).seller_id === sellerId;
       const hasSellerItems = o.items.some((item) => {
         const prod = db.getAllProducts().find((p) => p.id === item.product_id);
         return (prod?.seller_id === sellerId) || (item.seller_id === sellerId);
       });
-      if (!hasSellerItems) return false;
+      if (!isDirectSeller && !hasSellerItems) return false;
 
       // Wholesale, Retail, and Import orders must be 'confirmed' or further to show in seller dashboard.
       // Orders in 'pending', 'pending_for_advance', 'advance_pending', or 'paid_advance' are hidden until confirmed via IVR.
@@ -620,12 +621,13 @@ sellerRouter.patch('/orders/:id/status', (req: Request, res: Response): void => 
     }
 
     // Verify order belongs to this seller
+    const isDirectSeller = (order as any).seller_id === sellerId;
     const hasSellerItems = order.items.some((item) => {
       const prod = db.getAllProducts().find((p) => p.id === item.product_id);
       return (prod?.seller_id === sellerId) || (item.seller_id === sellerId);
     });
 
-    if (!hasSellerItems) {
+    if (!isDirectSeller && !hasSellerItems) {
       res.status(403).json({ success: false, error: 'Unauthorized access to this order.' });
       return;
     }

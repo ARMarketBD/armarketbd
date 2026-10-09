@@ -430,12 +430,13 @@ export const adminApi = {
    */
   async updateOrderStatus(
     orderId: string,
-    status: OrderRecord['status']
+    status: OrderRecord['status'],
+    courier_dispatch?: any
   ): Promise<{ success: boolean; order?: OrderRecord; error?: string }> {
     try {
       const res = await secureFetch(`/api/admin/orders/${orderId}/status`, {
         method: 'PATCH',
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, courier_dispatch }),
       });
       const json = await res.json();
       if (!res.ok) {

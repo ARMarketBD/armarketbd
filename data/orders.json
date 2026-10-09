@@ -198,7 +198,9 @@
       "confirmed_at": "2026-10-08T17:53:26.414Z"
     },
     "created_at": "2026-10-08T15:15:22.983Z",
-    "updated_at": "2026-10-08T17:53:33.986Z"
+    "updated_at": "2026-10-08T17:53:33.986Z",
+    "payment_gateway": "Cash on Delivery",
+    "paid_amount": 0
   },
   {
     "id": "#AR88190101",
@@ -229,7 +231,8 @@
       "delivered_at": "2026-10-08T11:45:00.000Z"
     },
     "created_at": "2026-10-06T14:33:48.383Z",
-    "updated_at": "2026-10-08T11:45:00.000Z"
+    "updated_at": "2026-10-08T11:45:00.000Z",
+    "payment_gateway": "Cash on Delivery"
   },
   {
     "id": "#AR88190102",
@@ -263,11 +266,10 @@
     "order_segment": "wholesale",
     "payment_status": "advance_verified",
     "payment_verified_at": "2026-10-07T16:00:00.000Z",
-    "status": "processing",
+    "status": "confirmed",
     "status_history": {
       "ordered_at": "2026-10-07T14:33:48.383Z",
-      "confirmed_at": "2026-10-07T16:00:00.000Z",
-      "processing_at": "2026-10-08T09:15:00.000Z"
+      "confirmed_at": "2026-10-07T16:00:00.000Z"
     },
     "created_at": "2026-10-07T14:33:48.383Z",
     "updated_at": "2026-10-08T09:15:00.000Z"

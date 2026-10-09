@@ -597,6 +597,13 @@ function ensureStorage() {
           o.paid_amount = o.advance_amount;
           ordersDirty = true;
         }
+        // Normalize wholesale orders with legacy status
+        if (o.order_segment === 'wholesale' && (o.status === 'processing' || o.status === 'pending')) {
+          o.status = 'confirmed';
+          if (!o.status_history) o.status_history = {};
+          if (!o.status_history.confirmed_at) o.status_history.confirmed_at = new Date().toISOString();
+          ordersDirty = true;
+        }
       });
       if (ordersDirty) {
         saveOrdersToDisk();
@@ -1234,7 +1241,7 @@ export const db = {
   },
 
   updateOrderStatus(orderId: string, status: Order['status']): Order | undefined {
-    const order = orders.find((o) => o.id === orderId);
+    const order = this.findOrderById(orderId);
     if (!order) return undefined;
     order.status = status;
     const now = new Date().toISOString();
@@ -1243,12 +1250,15 @@ export const db = {
       order.status_history = { ordered_at: order.created_at || now };
     }
     const s = String(status || '').toLowerCase();
+    order.status_history[`${s}_at`] = now;
     if (s === 'confirmed') {
       order.status_history.confirmed_at = now;
     } else if (s === 'processing' || s === 'packing' || s === 'import_processing') {
       order.status_history.processing_at = now;
+      if (s === 'packing') order.status_history.packing_at = now;
     } else if (s === 'shipped' || s === 'ready_for_shipment') {
       order.status_history.shipped_at = now;
+      if (s === 'ready_for_shipment') order.status_history.ready_for_shipment_at = now;
     } else if (s === 'delivered' || s === 'completed') {
       order.status_history.delivered_at = now;
     } else if (s === 'cancelled') {

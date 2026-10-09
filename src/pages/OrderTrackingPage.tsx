@@ -74,11 +74,23 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
 
   useEffect(() => {
     fetchLiveOrder();
-    // Poll every 5 seconds for live status updates from Super Admin
+    // Poll every 3 seconds for live status updates from Super Admin & Seller
     const interval = setInterval(() => {
       fetchLiveOrder();
-    }, 5000);
-    return () => clearInterval(interval);
+    }, 3000);
+
+    const handleSync = () => {
+      fetchLiveOrder();
+    };
+
+    window.addEventListener('order-status-updated', handleSync);
+    window.addEventListener('storage', handleSync);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('order-status-updated', handleSync);
+      window.removeEventListener('storage', handleSync);
+    };
   }, [displayOrderId]);
 
   const handleCopyId = () => {

@@ -354,11 +354,14 @@ adminRouter.get('/orders', (_req: Request, res: Response): void => {
 adminRouter.patch('/orders/:id/status', (req: Request, res: Response): void => {
   try {
     const { id } = req.params;
-    const { status } = req.body;
-    const updated = db.updateOrderStatus(id, status);
+    const { status, courier_dispatch } = req.body;
+    let updated = db.updateOrderStatus(id, status);
     if (!updated) {
       res.status(404).json({ error: 'Order not found.' });
       return;
+    }
+    if (courier_dispatch) {
+      updated = db.updateOrder(id, { courier_dispatch }) || updated;
     }
 
     // Real-time notification for buyer
