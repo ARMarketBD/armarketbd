@@ -375,6 +375,9 @@ adminRouter.patch('/orders/:id/status', (req: Request, res: Response): void => {
 
     // Real-time notification for item sellers
     const sellerIds = new Set<string>();
+    if ((updated as any).seller_id) {
+      sellerIds.add((updated as any).seller_id);
+    }
     updated.items?.forEach((item) => {
       const prod = db.getAllProducts().find((p) => p.id === item.product_id);
       const sId = prod?.seller_id || item.seller_id;

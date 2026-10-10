@@ -500,7 +500,7 @@ async function startServer() {
         ? 'pending'
         : 'advance_pending';
 
-      const initialStatus = requiresAdvance || orderSegment === 'wholesale'
+      const initialStatus = requiresAdvance || orderSegment === 'wholesale' || orderSegment === 'import'
         ? 'pending_for_advance'
         : 'pending';
 

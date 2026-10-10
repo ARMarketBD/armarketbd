@@ -2206,10 +2206,25 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 <div className="space-y-4">
                   {sellerOrders.map((order) => {
                     const status = order.status;
+                    const isImportOrder =
+                      order.order_segment === 'import' ||
+                      order.items?.some((i: any) => i.segment === 'import' || i.originCountry || i.import_cost);
+                    const isWholesaleOrder =
+                      !isImportOrder &&
+                      (order.order_segment === 'wholesale' || order.items?.some((i: any) => i.segment === 'wholesale'));
                     const isShippedOrBeyond = ['shipped', 'delivered', 'completed', 'cancelled'].includes(status);
-                    const isConfirmed = status === 'confirmed';
-                    const isPacking = status === 'packing';
-                    const isReady = status === 'ready_for_shipment';
+
+                    // Import step flags
+                    const isImportConfirmed = isImportOrder && status === 'confirmed';
+                    const isImportProcessing = isImportOrder && status === 'import_processing';
+                    const isImportPacking = isImportOrder && status === 'packing';
+                    const isImportAwaitingShipment = isImportOrder && status === 'awaiting_bangladesh_shipment';
+                    const isImportReadyDelivery = isImportOrder && status === 'ready_for_bangladesh_delivery';
+
+                    // Retail / Wholesale step flags
+                    const isConfirmed = !isImportOrder && status === 'confirmed';
+                    const isPacking = !isImportOrder && status === 'packing';
+                    const isReady = !isImportOrder && status === 'ready_for_shipment';
 
                     return (
                       <div key={order.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
@@ -2218,6 +2233,18 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             <span className="font-mono font-bold text-sm text-[#008080] bg-[#008080]/10 px-2.5 py-1 rounded-lg">
                               {order.id}
                             </span>
+                            {isImportOrder && (
+                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-1">
+                                <Globe className="w-3 h-3" />
+                                <span>Import Order</span>
+                              </span>
+                            )}
+                            {isWholesaleOrder && (
+                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1">
+                                <Store className="w-3 h-3" />
+                                <span>Wholesale Order</span>
+                              </span>
+                            )}
                             <span className="text-xs text-slate-500 flex items-center gap-1">
                               <Clock className="w-3.5 h-3.5" />
                               {new Date(order.created_at).toLocaleString()}
@@ -2226,8 +2253,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           <div>
                             <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${
                               status === 'confirmed' ? 'bg-blue-100 text-blue-700' :
+                              status === 'import_processing' ? 'bg-sky-100 text-sky-800 border border-sky-300' :
                               status === 'packing' ? 'bg-amber-100 text-amber-800' :
-                              status === 'ready_for_shipment' ? 'bg-indigo-100 text-indigo-700' :
+                              status === 'awaiting_bangladesh_shipment' ? 'bg-indigo-100 text-indigo-700' :
+                              status === 'ready_for_bangladesh_delivery' || status === 'ready_for_shipment' ? 'bg-teal-100 text-[#008080] border border-teal-300 font-black animate-pulse' :
                               status === 'shipped' ? 'bg-purple-100 text-purple-700' :
                               status === 'delivered' || status === 'completed' ? 'bg-emerald-100 text-emerald-700' :
                               'bg-rose-100 text-rose-700'
@@ -2259,7 +2288,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                 <p className="text-slate-500 text-[10px]">Status: {order.courier_dispatch.status}</p>
                               </div>
                             ) : (
-                              <p className="text-slate-400 italic">Courier booking pending Ready For Shipment step.</p>
+                              <p className="text-slate-400 italic">
+                                {isImportOrder
+                                  ? 'Courier booking pending Ready For BD Delivery step.'
+                                  : 'Courier booking pending Ready For Shipment step.'}
+                              </p>
                             )}
                           </div>
                         </div>
@@ -2268,10 +2301,71 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         <div className="pt-3 border-t border-slate-100 flex items-center justify-between flex-wrap gap-3">
                           <div className="text-xs text-slate-500 flex items-center gap-1.5">
                             <ShieldCheck className="w-4 h-4 text-[#008080]" />
-                            <span>Step Flow: Confirmed ➔ Packing ➔ Ready For Shipment (Courier API) ➔ Shipped</span>
+                            <span>
+                              {isImportOrder
+                                ? 'Import Flow: Confirmed ➔ Import Processing ➔ Packing ➔ Awaiting BD Shipment ➔ Ready For BD Delivery (Courier API) ➔ Shipped'
+                                : 'Step Flow: Confirmed ➔ Packing ➔ Ready For Shipment (Courier API) ➔ Shipped'}
+                            </span>
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {/* IMPORT ORDERS STEP-BY-STEP PROGRESSION */}
+                            {isImportConfirmed && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateOrderStatus(order.id, 'import_processing')}
+                                className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                              >
+                                <Globe className="w-3.5 h-3.5" />
+                                <span>1. Start Import Processing</span>
+                              </button>
+                            )}
+
+                            {isImportProcessing && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateOrderStatus(order.id, 'packing')}
+                                className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                              >
+                                <Package className="w-3.5 h-3.5" />
+                                <span>2. Mark as Packing</span>
+                              </button>
+                            )}
+
+                            {isImportPacking && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateOrderStatus(order.id, 'awaiting_bangladesh_shipment')}
+                                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                              >
+                                <Truck className="w-3.5 h-3.5" />
+                                <span>3. Awaiting Bangladesh Shipment</span>
+                              </button>
+                            )}
+
+                            {isImportAwaitingShipment && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateOrderStatus(order.id, 'ready_for_bangladesh_delivery')}
+                                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                              >
+                                <Truck className="w-3.5 h-3.5" />
+                                <span>4. Ready for BD Delivery (Trigger Courier API)</span>
+                              </button>
+                            )}
+
+                            {isImportReadyDelivery && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateOrderStatus(order.id, 'shipped')}
+                                className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>5. Mark as Shipped</span>
+                              </button>
+                            )}
+
+                            {/* RETAIL & WHOLESALE STEP-BY-STEP PROGRESSION */}
                             {isConfirmed && (
                               <button
                                 type="button"
@@ -2305,6 +2399,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                               </button>
                             )}
 
+                            {/* FINAL STATUSES & SELLER PERMISSION LOCK */}
                             {status === 'delivered' || status === 'completed' ? (
                               <span className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-xs rounded-xl flex items-center gap-1.5">
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />

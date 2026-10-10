@@ -1256,9 +1256,12 @@ export const db = {
     } else if (s === 'processing' || s === 'packing' || s === 'import_processing') {
       order.status_history.processing_at = now;
       if (s === 'packing') order.status_history.packing_at = now;
-    } else if (s === 'shipped' || s === 'ready_for_shipment') {
+      if (s === 'import_processing') order.status_history.import_processing_at = now;
+    } else if (s === 'shipped' || s === 'ready_for_shipment' || s === 'ready_for_bangladesh_delivery' || s === 'awaiting_bangladesh_shipment') {
       order.status_history.shipped_at = now;
       if (s === 'ready_for_shipment') order.status_history.ready_for_shipment_at = now;
+      if (s === 'ready_for_bangladesh_delivery') order.status_history.ready_for_bangladesh_delivery_at = now;
+      if (s === 'awaiting_bangladesh_shipment') order.status_history.awaiting_bangladesh_shipment_at = now;
     } else if (s === 'delivered' || s === 'completed') {
       order.status_history.delivered_at = now;
     } else if (s === 'cancelled') {

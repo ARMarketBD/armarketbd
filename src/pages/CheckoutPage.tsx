@@ -268,7 +268,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         weight_kg: i.product.weight_kg || (i.product.segment === 'import' ? 1.5 : 0.5),
         import_cost: i.product.segment === 'import' ? i.product.bd_import_cost || 250 : 0,
       })),
-      status: 'pending',
+      order_segment: composition.hasImport ? 'import' : composition.hasWholesale ? 'wholesale' : 'retail',
+      status: (requiresAdvance || composition.hasImport) ? 'pending_for_advance' : 'pending',
     };
 
     // Submit to backend checkout API with strict server validation

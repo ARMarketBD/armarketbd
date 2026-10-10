@@ -650,34 +650,90 @@ sellerRouter.patch('/orders/:id/status', (req: Request, res: Response): void => 
       return;
     }
 
-    // Validate step-by-step progression: Confirmed ➔ Packing ➔ Ready For Shipment ➔ Shipped
-    if (order.status === 'confirmed' && newStatus !== 'packing') {
-      res.status(400).json({
-        success: false,
-        error: 'Step 1 required: Confirmed order must first be marked as Packing.',
-      });
-      return;
-    }
-    if (order.status === 'packing' && newStatus !== 'ready_for_shipment') {
-      res.status(400).json({
-        success: false,
-        error: 'Step 2 required: Packing order must be marked as Ready For Shipment.',
-      });
-      return;
-    }
-    if (order.status === 'ready_for_shipment' && newStatus !== 'shipped') {
-      res.status(400).json({
-        success: false,
-        error: 'Step 3 required: Ready For Shipment order must be marked as Shipped.',
-      });
-      return;
-    }
+    const isImport =
+      order.order_segment === 'import' ||
+      order.items?.some((i: any) => i.segment === 'import' || i.originCountry || i.import_cost);
 
-    // Validate allowed seller statuses (Packing, Ready For Shipment, Shipped)
-    const allowedSellerStatuses = ['packing', 'ready_for_shipment', 'shipped'];
-    if (!allowedSellerStatuses.includes(newStatus)) {
-      res.status(400).json({ success: false, error: 'Invalid status for seller update.' });
-      return;
+    if (isImport) {
+      // Validate step-by-step progression for Import:
+      // Confirmed ➔ Import Processing ➔ Packing ➔ Awaiting Bangladesh Shipment ➔ Ready for Bangladesh Delivery ➔ Shipped
+      if (order.status === 'confirmed' && newStatus !== 'import_processing') {
+        res.status(400).json({
+          success: false,
+          error: 'Step 1 required for Import: Confirmed order must first be marked as Import Processing.',
+        });
+        return;
+      }
+      if (order.status === 'import_processing' && newStatus !== 'packing') {
+        res.status(400).json({
+          success: false,
+          error: 'Step 2 required for Import: Import Processing order must be marked as Packing.',
+        });
+        return;
+      }
+      if (order.status === 'packing' && newStatus !== 'awaiting_bangladesh_shipment') {
+        res.status(400).json({
+          success: false,
+          error: 'Step 3 required for Import: Packing order must be marked as Awaiting Bangladesh Shipment.',
+        });
+        return;
+      }
+      if (order.status === 'awaiting_bangladesh_shipment' && newStatus !== 'ready_for_bangladesh_delivery') {
+        res.status(400).json({
+          success: false,
+          error: 'Step 4 required for Import: Awaiting Bangladesh Shipment order must be marked as Ready for Bangladesh Delivery.',
+        });
+        return;
+      }
+      if (order.status === 'ready_for_bangladesh_delivery' && newStatus !== 'shipped') {
+        res.status(400).json({
+          success: false,
+          error: 'Step 5 required for Import: Ready for Bangladesh Delivery order must be marked as Shipped.',
+        });
+        return;
+      }
+
+      const allowedImportStatuses = [
+        'import_processing',
+        'packing',
+        'awaiting_bangladesh_shipment',
+        'ready_for_bangladesh_delivery',
+        'shipped',
+      ];
+      if (!allowedImportStatuses.includes(newStatus)) {
+        res.status(400).json({ success: false, error: 'Invalid status for import seller update.' });
+        return;
+      }
+    } else {
+      // Validate step-by-step progression for Retail & Wholesale:
+      // Confirmed ➔ Packing ➔ Ready For Shipment ➔ Shipped
+      if (order.status === 'confirmed' && newStatus !== 'packing') {
+        res.status(400).json({
+          success: false,
+          error: 'Step 1 required: Confirmed order must first be marked as Packing.',
+        });
+        return;
+      }
+      if (order.status === 'packing' && newStatus !== 'ready_for_shipment') {
+        res.status(400).json({
+          success: false,
+          error: 'Step 2 required: Packing order must be marked as Ready For Shipment.',
+        });
+        return;
+      }
+      if (order.status === 'ready_for_shipment' && newStatus !== 'shipped') {
+        res.status(400).json({
+          success: false,
+          error: 'Step 3 required: Ready For Shipment order must be marked as Shipped.',
+        });
+        return;
+      }
+
+      const allowedSellerStatuses = ['packing', 'ready_for_shipment', 'shipped'];
+      if (!allowedSellerStatuses.includes(newStatus)) {
+        res.status(400).json({ success: false, error: 'Invalid status for seller update.' });
+        return;
+      }
     }
 
     const updates: Partial<any> = {
@@ -688,14 +744,18 @@ sellerRouter.patch('/orders/:id/status', (req: Request, res: Response): void => 
       },
     };
 
-    // Step 3 (Auto Courier API): Trigger courier booking request when Ready For Shipment is selected
-    if (newStatus === 'ready_for_shipment') {
+    // Auto Courier API trigger:
+    // Retail/Wholesale: triggers on 'ready_for_shipment'
+    // Import: triggers on 'ready_for_bangladesh_delivery'
+    if (newStatus === 'ready_for_shipment' || newStatus === 'ready_for_bangladesh_delivery') {
       updates.courier_dispatch = {
         courier: 'Steadfast / RedX Express API',
         tracking_id: `STF-${Math.floor(100000 + Math.random() * 900000)}`,
         dispatched_at: new Date().toISOString(),
         status: 'booking_requested',
-        message: 'Automated courier API request triggered successfully. Parcel ready for pickup.',
+        message: isImport
+          ? 'Automated courier API request triggered successfully. Parcel ready for pickup in Bangladesh warehouse.'
+          : 'Automated courier API request triggered successfully. Parcel ready for pickup.',
       };
     }
 
@@ -723,7 +783,11 @@ sellerRouter.patch('/orders/:id/status', (req: Request, res: Response): void => 
 
     res.json({
       success: true,
-      message: `Order status updated to ${newStatus.toUpperCase()}${newStatus === 'ready_for_shipment' ? ' & Courier API Booking Requested!' : ''}`,
+      message: `Order status updated to ${newStatus.toUpperCase()}${
+        newStatus === 'ready_for_shipment' || newStatus === 'ready_for_bangladesh_delivery'
+          ? ' & Courier API Booking Requested!'
+          : ''
+      }`,
       order: updatedOrder,
     });
   } catch (error) {

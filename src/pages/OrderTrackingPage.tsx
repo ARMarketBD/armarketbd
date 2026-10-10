@@ -109,8 +109,10 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
       case 'processing':
       case 'packing':
       case 'import_processing':
+      case 'awaiting_bangladesh_shipment':
         return 2;
       case 'ready_for_shipment':
+      case 'ready_for_bangladesh_delivery':
       case 'shipped':
         return 3;
       case 'delivered':

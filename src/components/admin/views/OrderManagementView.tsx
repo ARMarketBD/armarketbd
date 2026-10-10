@@ -457,8 +457,8 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                 </tr>
               ) : (
                 filtered.map((ord) => {
-                  const isImport = isOrderImport(ord);
-                  const isWholesale = isOrderWholesale(ord) || activeTab === 'wholesale';
+                  const isImport = isOrderImport(ord) || activeTab === 'import';
+                  const isWholesale = !isImport && (isOrderWholesale(ord) || activeTab === 'wholesale');
                   const isRetail = !isImport && !isWholesale;
                   const isDispatched = Boolean(ord.courier_dispatch?.tracking_id);
 
@@ -516,13 +516,19 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                                 ? 'bg-teal-100 text-[#008080] border border-teal-300 font-black animate-pulse'
                                 : ord.status === 'completed' || ord.status === 'delivered'
                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : ord.status === 'shipped' || ord.status === 'processing'
-                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                : ord.status === 'shipped'
+                                ? 'bg-purple-100 text-purple-700 border border-purple-200'
+                                : ord.status === 'awaiting_bangladesh_shipment'
+                                ? 'bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold'
+                                : ord.status === 'import_processing'
+                                ? 'bg-sky-100 text-sky-800 border border-sky-300 font-bold'
+                                : ord.status === 'confirmed'
+                                ? 'bg-blue-100 text-blue-700 border border-blue-200 font-bold'
                                 : ord.status === 'packing'
                                 ? 'bg-amber-100 text-amber-800 border border-amber-300 font-bold'
                                 : ord.status === 'cancelled'
                                 ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : 'bg-slate-100 text-slate-700 border border-slate-200'
                             }`}
                           >
                             {ord.status.replace(/_/g, ' ').toUpperCase()}
@@ -581,16 +587,13 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                           >
                             {isImport ? (
                               <>
-                                <option value="pending">Pending</option>
                                 <option value="confirmed">Confirmed</option>
-                                <option value="manual_review_needed">⚠️ Manual Review Needed</option>
                                 <option value="import_processing">Import Processing</option>
-                                <option value="awaiting_bangladesh_shipment">Awaiting BD Shipment</option>
                                 <option value="packing">Packing</option>
-                                <option value="ready_for_bangladesh_delivery">⚡ Ready For BD Delivery</option>
+                                <option value="awaiting_bangladesh_shipment">Awaiting Bangladesh Shipment</option>
+                                <option value="ready_for_bangladesh_delivery">Ready for Bangladesh Delivery</option>
                                 <option value="shipped">Shipped</option>
                                 <option value="delivered">Delivered</option>
-                                <option value="completed">Completed</option>
                                 <option value="cancelled">Cancelled</option>
                               </>
                             ) : isWholesale ? (

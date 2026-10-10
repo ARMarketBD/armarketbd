@@ -192,12 +192,9 @@ export default function App() {
     fetchDynamicProducts();
   }, [activePage]);
 
-  // Cart & Wishlist State
-  const [cart, setCart] = useState<CartItem[]>([
-    { product: PRODUCTS[0], quantity: 1 },
-    { product: PRODUCTS[1], quantity: 1 },
-  ]);
-  const [wishlistIds, setWishlistIds] = useState<string[]>([PRODUCTS[2].id]);
+  // Cart & Wishlist State (Clean empty default state, loaded strictly from local storage)
+  const [cart, setCart] = useState<CartItem[]>(() => loadLocalCart());
+  const [wishlistIds, setWishlistIds] = useState<string[]>(() => loadLocalWishlist());
 
   const { user, isMailboxOpen, setIsMailboxOpen, devEmails } = useAuth();
 
@@ -396,6 +393,61 @@ export default function App() {
   const wishlistProducts = useMemo(() => {
     return productsList.filter((p) => wishlistIds.includes(p.id));
   }, [wishlistIds, productsList]);
+
+  // Sync Cart to LocalStorage and Backend (for authenticated user)
+  useEffect(() => {
+    saveLocalCart(cart);
+    if (user) {
+      syncServerCart(cart);
+    }
+  }, [cart, user]);
+
+  // Sync Wishlist to LocalStorage and Backend (for authenticated user)
+  useEffect(() => {
+    saveLocalWishlist(wishlistIds);
+    if (user) {
+      syncServerWishlist(wishlistIds);
+    }
+  }, [wishlistIds, user]);
+
+  // Hydrate cart and wishlist from server if user logs in
+  useEffect(() => {
+    if (!user) return;
+    let isCancelled = false;
+    async function hydrateUserCartWishlist() {
+      try {
+        const [serverCart, serverWishlist] = await Promise.all([
+          fetchServerCart(),
+          fetchServerWishlist(),
+        ]);
+        if (isCancelled) return;
+        if (serverCart && serverCart.length > 0) {
+          setCart((current) => {
+            if (current.length === 0) {
+              saveLocalCart(serverCart);
+              return serverCart;
+            }
+            return current;
+          });
+        }
+        if (serverWishlist && serverWishlist.length > 0) {
+          setWishlistIds((current) => {
+            if (current.length === 0) {
+              saveLocalWishlist(serverWishlist);
+              return serverWishlist;
+            }
+            return current;
+          });
+        }
+      } catch (err) {
+        console.warn('Error hydrating user cart/wishlist:', err);
+      }
+    }
+    hydrateUserCartWishlist();
+    return () => {
+      isCancelled = true;
+    };
+  }, [user?.id]);
 
   // If active page is Admin Dashboard, render the dedicated Super Admin Portal layout
   if (activePage === 'admin') {

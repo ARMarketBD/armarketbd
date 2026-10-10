@@ -34,6 +34,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { Product, CartItem } from '../types/marketplace';
 import { InvoiceView } from '../components/InvoiceView';
+import { PRODUCTS } from '../data/mockData';
 
 interface CustomerDashboardPageProps {
   onNavigateHome: () => void;
@@ -99,10 +100,122 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   };
   const { level, progress, remaining, nextLevel } = getLevelInfo();
 
-  // --- 2. Orders Management State ---
+  // --- 2. Orders Management State & Filter ---
   const [orders, setOrders] = useState<any[]>([]);
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<any | null>(null);
   const [isLoadingOrders, setIsLoadingOrders] = useState(true);
+
+  // Category classification helpers for order badges
+  const isOrderWholesale = (ord: any) => {
+    if (ord.order_segment === 'wholesale' || ord.category === 'wholesale' || ord.type === 'wholesale') return true;
+    return Boolean(
+      ord.items?.some(
+        (i: any) =>
+          i.segment === 'wholesale' ||
+          i.order_segment === 'wholesale' ||
+          i.isWholesale ||
+          (i.name || i.title || '').toLowerCase().includes('wholesale')
+      )
+    );
+  };
+
+  const isOrderImport = (ord: any) => {
+    if (ord.order_segment === 'import' || ord.category === 'import' || ord.type === 'import' || ord.requires_advance || (ord.advance_amount && ord.advance_amount > 0)) return true;
+    return Boolean(
+      ord.items?.some(
+        (i: any) =>
+          i.segment === 'import' ||
+          i.order_segment === 'import' ||
+          i.originCountry ||
+          i.isImport ||
+          (i.name || i.title || '').toLowerCase().includes('import')
+      )
+    );
+  };
+
+  const isOrderRetail = (ord: any) => {
+    if (ord.order_segment === 'retail') return true;
+    return !isOrderWholesale(ord) && !isOrderImport(ord);
+  };
+
+  const getOrderStatusBadge = (status: string) => {
+    const s = (status || 'pending').toLowerCase().trim();
+    if (s === 'confirmed') {
+      return {
+        label: 'CONFIRMED',
+        className: 'bg-emerald-50 text-emerald-700 border-emerald-300',
+        dotClass: 'bg-emerald-500',
+      };
+    }
+    if (s === 'pending_for_advance' || s === 'advance_pending') {
+      return {
+        label: 'PENDING FOR ADVANCE',
+        className: 'bg-amber-50 text-amber-800 border-amber-300',
+        dotClass: 'bg-amber-500 animate-pulse',
+      };
+    }
+    if (s === 'paid_advance') {
+      return {
+        label: 'PAID ADVANCE',
+        className: 'bg-cyan-50 text-cyan-800 border-cyan-300',
+        dotClass: 'bg-cyan-500',
+      };
+    }
+    if (s === 'import_processing' || s === 'processing') {
+      return {
+        label: 'IMPORT PROCESSING',
+        className: 'bg-blue-50 text-blue-800 border-blue-300',
+        dotClass: 'bg-blue-500',
+      };
+    }
+    if (s === 'packing') {
+      return {
+        label: 'PACKING',
+        className: 'bg-amber-100 text-amber-900 border-amber-400',
+        dotClass: 'bg-amber-600',
+      };
+    }
+    if (s === 'awaiting_bangladesh_shipment' || s === 'awaiting_shipment') {
+      return {
+        label: 'AWAITING BANGLADESH SHIPMENT',
+        className: 'bg-purple-50 text-purple-800 border-purple-300',
+        dotClass: 'bg-purple-500',
+      };
+    }
+    if (s === 'ready_for_bangladesh_delivery' || s === 'ready_for_shipment') {
+      return {
+        label: 'READY FOR BANGLADESH DELIVERY',
+        className: 'bg-indigo-50 text-indigo-800 border-indigo-300',
+        dotClass: 'bg-indigo-500',
+      };
+    }
+    if (s === 'shipped') {
+      return {
+        label: 'SHIPPED',
+        className: 'bg-purple-50 text-purple-800 border-purple-300',
+        dotClass: 'bg-purple-500',
+      };
+    }
+    if (s === 'delivered' || s === 'completed') {
+      return {
+        label: 'DELIVERED',
+        className: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+        dotClass: 'bg-emerald-600',
+      };
+    }
+    if (s === 'cancelled') {
+      return {
+        label: 'CANCELLED',
+        className: 'bg-rose-50 text-rose-700 border-rose-300',
+        dotClass: 'bg-rose-500',
+      };
+    }
+    return {
+      label: s.replace(/_/g, ' ').toUpperCase(),
+      className: 'bg-slate-100 text-slate-700 border-slate-300',
+      dotClass: 'bg-slate-400',
+    };
+  };
 
   // Fetch real-time orders for the logged-in customer
   const fetchCustomerOrders = async () => {
@@ -119,13 +232,30 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
           date: o.created_at ? new Date(o.created_at).toISOString().split('T')[0] : 'N/A',
           total: o.total_amount || 0,
           status: o.status || 'pending',
+          buyer_name: o.buyer_name || o.buyerName || o.customer_name || o.customerName || user?.name || 'Customer',
+          customerName: o.buyer_name || o.buyerName || o.customer_name || o.customerName || user?.name || 'Customer',
           paymentMethod: o.payment_method || o.payment_gateway || 'Cash on Delivery',
-          items: (o.items || []).map((item: any) => ({
-            ...item,
-            name: item.title || item.product_name || 'Retail Item',
-            qty: item.quantity || 1,
-            price: item.unit_price || item.price || 0,
-          })),
+          items: (o.items || []).map((item: any) => {
+            const matchedProd = PRODUCTS.find(
+              (p) =>
+                p.id === (item.product_id || item.id) ||
+                p.title?.toLowerCase() === (item.title || item.name || '').toLowerCase()
+            );
+            return {
+              ...item,
+              id: item.product_id || item.id,
+              name: item.title || item.name || item.product_name || matchedProd?.title || 'Retail Item',
+              qty: item.quantity || item.qty || 1,
+              price: item.unit_price || item.price || matchedProd?.price || 0,
+              image:
+                item.image ||
+                item.thumbnail ||
+                matchedProd?.image ||
+                'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80',
+              segment: item.segment || matchedProd?.segment || o.order_segment || 'retail',
+              seller_name: item.seller_name || matchedProd?.seller?.name || o.seller_name,
+            };
+          }),
         }));
         setOrders(mapped);
         setOrderCount(mapped.length);
@@ -870,78 +1000,233 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
           {/* 3. MY ORDERS TAB */}
           {activeTab === 'orders' && (
             <div className="space-y-6">
-              <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-                <ShoppingBag className="w-5 h-5 text-[#008080]" />
-                <span>My Orders Management</span>
-              </h2>
+              {/* Header with Single "All Orders" Tab & Total Count */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
+                <div className="flex items-center gap-2">
+                  <div className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#008080] text-white shadow-sm shadow-[#008080]/20 flex items-center gap-2">
+                    <ShoppingBag className="w-4 h-4 text-white" />
+                    <span>All Orders</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-white/20 text-white">
+                      {orders.length}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+                  <span>Total Orders:</span>
+                  <strong className="text-slate-900 font-black text-sm">{orders.length}</strong>
+                </div>
+              </div>
 
               {isLoadingOrders ? (
-                <div className="flex justify-center items-center py-12">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#008080]"></div>
+                <div className="flex justify-center items-center py-16">
+                  <div className="animate-spin rounded-full h-9 w-9 border-b-2 border-[#008080]"></div>
                 </div>
               ) : orders.length > 0 ? (
                 <div className="space-y-4">
-                  {orders.map((ord, index) => (
-                    <div key={index} className="border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/50">
-                      <div className="bg-slate-100/80 px-4 py-3 border-b border-slate-200 flex flex-col sm:flex-row justify-between gap-2 text-xs">
-                        <div className="flex flex-wrap gap-x-4">
-                          <div><strong className="text-slate-700">ORDER ID:</strong> <span className="font-mono text-[#008080] font-bold">{ord.id}</span></div>
-                          <div><strong className="text-slate-700">DATE:</strong> {ord.date}</div>
-                          <div><strong className="text-slate-700">PAYMENT:</strong> {ord.paymentMethod}</div>
-                        </div>
-                        <div>
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                            ord.status === 'delivered' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                            ord.status === 'cancelled' ? 'bg-rose-50 text-rose-600 border border-rose-200' :
-                            ord.status === 'shipped' ? 'bg-purple-50 text-purple-700 border border-purple-200' :
-                            ord.status === 'ready_for_shipment' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' :
-                            ord.status === 'packing' ? 'bg-amber-100 text-amber-800 border border-amber-300' :
-                            'bg-blue-50 text-blue-700 border border-blue-200'
-                          }`}>
-                            {ord.status?.replace(/_/g, ' ') || 'PENDING'}
-                          </span>
-                        </div>
-                      </div>
+                  {orders.map((ord, index) => {
+                    const statusBadge = getOrderStatusBadge(ord.status);
+                    const isImport = isOrderImport(ord);
+                    const isWholesale = isOrderWholesale(ord);
+                    const serialNumber = String(index + 1).padStart(2, '0');
+                    const customerName =
+                      ord.customerName ||
+                      ord.buyer_name ||
+                      ord.buyerName ||
+                      ord.customer_name ||
+                      user?.name ||
+                      'Customer';
 
-                      <div className="p-4 space-y-3.5">
-                        {ord.items.map((item: any, idx: number) => (
-                          <div key={idx} className="flex justify-between text-xs">
-                            <div>
-                              <p className="font-semibold text-slate-800">{item.name}</p>
-                              <p className="text-[10px] text-slate-500">Qty: {item.qty} × ৳{item.price}</p>
+                    return (
+                      <div
+                        key={ord.id || index}
+                        className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all duration-200"
+                      >
+                        {/* Order Card Header */}
+                        <div className="bg-slate-50/90 px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                          {/* Left: Big Serial Number Tag + Order Details */}
+                          <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
+                            {/* Big Serial Number Tag (01, 02, etc.) */}
+                            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0 shadow-2xs">
+                              <span className="text-base sm:text-lg font-black text-[#008080]">
+                                {serialNumber}
+                              </span>
                             </div>
-                            <span className="font-bold text-slate-800">৳{(item.qty * item.price).toLocaleString()}</span>
-                          </div>
-                        ))}
 
-                        <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                          <div className="text-xs">
-                            <span className="text-slate-500">Total:</span>{' '}
-                            <strong className="text-sm font-black text-[#008080]">৳{ord.total?.toLocaleString()}</strong>
+                            {/* Middle Meta Info */}
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                              <div>
+                                <span className="text-slate-400 font-semibold text-[10px] uppercase block">
+                                  ORDER ID
+                                </span>
+                                <span className="font-mono text-slate-900 font-bold text-xs sm:text-sm">
+                                  {ord.id}
+                                </span>
+                              </div>
+                              <div className="h-6 w-px bg-slate-200 hidden sm:block" />
+                              <div>
+                                <span className="text-slate-400 font-semibold text-[10px] uppercase block">
+                                  CUSTOMER NAME
+                                </span>
+                                <span className="text-slate-900 font-bold text-xs sm:text-sm flex items-center gap-1 capitalize">
+                                  <User className="w-3.5 h-3.5 text-[#008080]" />
+                                  {customerName}
+                                </span>
+                              </div>
+                              <div className="h-6 w-px bg-slate-200 hidden sm:block" />
+                              <div>
+                                <span className="text-slate-400 font-semibold text-[10px] uppercase block">
+                                  DATE
+                                </span>
+                                <span className="text-slate-700 font-medium">
+                                  {ord.date}
+                                </span>
+                              </div>
+                              <div className="h-6 w-px bg-slate-200 hidden sm:block" />
+                              <div>
+                                <span className="text-slate-400 font-semibold text-[10px] uppercase block">
+                                  PAYMENT METHOD
+                                </span>
+                                <span className="text-slate-700 font-semibold">
+                                  {ord.paymentMethod}
+                                </span>
+                              </div>
+                            </div>
                           </div>
 
-                          <div className="flex gap-2">
-                            <button
-                              onClick={() => setSelectedInvoiceOrder(ord)}
-                              className="px-3.5 py-1.5 border border-[#008080]/30 hover:border-[#008080] text-[#008080] rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 bg-white"
+                          {/* Right: Category Tag & Status Badge */}
+                          <div className="flex items-center gap-2 self-start md:self-center">
+                            {/* Category Tag */}
+                            <span
+                              className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider border ${
+                                isImport
+                                  ? 'bg-purple-50 text-purple-700 border-purple-200'
+                                  : isWholesale
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                  : 'bg-teal-50 text-[#008080] border-teal-200'
+                              }`}
                             >
-                              <FileText className="w-3.5 h-3.5" />
-                              <span>View Invoice</span>
-                            </button>
+                              {isImport ? 'Import' : isWholesale ? 'Wholesale' : 'Retail'}
+                            </span>
+
+                            {/* Specific Status Badge */}
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider border ${statusBadge.className}`}
+                            >
+                              <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dotClass}`} />
+                              <span>{statusBadge.label}</span>
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Order Card Body: Products List */}
+                        <div className="p-4 sm:p-5 space-y-3">
+                          {ord.items.map((item: any, idx: number) => {
+                            const itemPrice = Number(item.price || 0);
+                            const itemQty = Number(item.qty || 1);
+                            const itemTotal = itemPrice * itemQty;
+
+                            return (
+                              <div
+                                key={idx}
+                                className="flex items-center justify-between gap-3 sm:gap-4 p-2.5 sm:p-3 rounded-xl bg-slate-50/50 border border-slate-100 hover:border-slate-200 hover:bg-slate-50 transition-colors"
+                              >
+                                <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                                  <img
+                                    src={
+                                      item.image ||
+                                      'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
+                                    }
+                                    alt={item.name}
+                                    className="w-14 h-14 sm:w-16 sm:h-16 object-cover rounded-xl border border-slate-200 shrink-0 bg-white"
+                                    onError={(e) => {
+                                      (e.target as HTMLImageElement).src =
+                                        'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80';
+                                    }}
+                                  />
+                                  <div className="min-w-0">
+                                    <h4 className="font-bold text-slate-800 text-xs sm:text-sm line-clamp-1 hover:text-[#008080] transition-colors">
+                                      {item.name}
+                                    </h4>
+                                    <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] sm:text-xs text-slate-500 font-medium">
+                                      <span className="bg-white border border-slate-200 px-2 py-0.5 rounded-md font-semibold text-slate-700">
+                                        Qty: {itemQty}
+                                      </span>
+                                      <span>×</span>
+                                      <span className="font-semibold text-slate-700">
+                                        ৳{itemPrice.toLocaleString()}
+                                      </span>
+                                      {item.seller_name && (
+                                        <>
+                                          <span className="hidden sm:inline text-slate-300">•</span>
+                                          <span className="hidden sm:inline text-slate-400 truncate text-[11px]">
+                                            {item.seller_name}
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="text-right shrink-0">
+                                  <span className="text-[10px] text-slate-400 block font-medium">
+                                    Item Total
+                                  </span>
+                                  <span className="font-bold text-slate-900 text-xs sm:text-sm">
+                                    ৳{itemTotal.toLocaleString()}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+
+                          {/* Order Card Footer: Invoice Button & Grand Total */}
+                          <div className="pt-3.5 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                            <div className="flex flex-wrap items-baseline gap-2">
+                              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                                Total Amount:
+                              </span>
+                              <strong className="text-lg sm:text-xl font-black text-[#008080]">
+                                ৳{Number(ord.total).toLocaleString()}
+                              </strong>
+                              {Boolean(ord.is_advance_paid && ord.advance_amount > 0) && (
+                                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                                  Paid: ৳{Number(ord.advance_amount).toLocaleString()} • Due: ৳
+                                  {Number(
+                                    ord.due_amount ?? ord.total - ord.advance_amount
+                                  ).toLocaleString()}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedInvoiceOrder(ord)}
+                                className="w-full sm:w-auto px-4 py-2 border-2 border-[#008080]/30 hover:border-[#008080] hover:bg-[#008080]/5 text-[#008080] rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 bg-white shadow-2xs hover:shadow-xs"
+                              >
+                                <FileText className="w-4 h-4 text-[#008080]" />
+                                <span>View Invoice</span>
+                              </button>
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
-                <div className="text-center py-12 border border-dashed border-slate-300 rounded-2xl bg-white">
+                <div className="text-center py-14 border border-dashed border-slate-300 rounded-2xl bg-white">
                   <ShoppingBag className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                  <h3 className="text-sm font-bold text-slate-700">No orders placed yet.</h3>
+                  <h3 className="text-sm font-bold text-slate-700">No orders placed yet</h3>
                   <p className="text-xs text-slate-500 mt-1 mb-4">Start shopping to see your orders here!</p>
                   <button
-                    onClick={() => { onNavigateHome(); setActiveTab('dashboard'); }}
-                    className="px-4 py-2 bg-[#008080] text-white text-xs font-bold rounded-xl cursor-pointer"
+                    type="button"
+                    onClick={() => {
+                      onNavigateHome();
+                      setActiveTab('dashboard');
+                    }}
+                    className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl cursor-pointer transition-colors shadow-2xs"
                   >
                     Start Shopping
                   </button>

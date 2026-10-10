@@ -170,6 +170,7 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
       o.is_advance_paid ||
       o.requires_advance ||
       o.order_segment === 'wholesale' ||
+      o.order_segment === 'import' ||
       o.status === 'pending_for_advance' ||
       o.status === 'paid_advance' ||
       o.payment_choice ||

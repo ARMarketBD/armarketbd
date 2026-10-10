@@ -411,10 +411,14 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
       }
     }
     const isWholesale = order.order_segment === 'wholesale' || order.items?.some((i: any) => i.segment === 'wholesale');
+    const isImport = order.order_segment === 'import' || order.items?.some((i: any) => i.segment === 'import' || i.originCountry || (i as any).import_cost);
+    if ((order as any).seller_id) sellerIds.add((order as any).seller_id);
     sellerIds.forEach((sId) => {
       db.addUserNotification(
         sId,
-        isWholesale
+        isImport
+          ? `New Import Order Received: Order #${order.id} confirmed! Buyer: ${order.buyer_name}. Please proceed with Import Processing.`
+          : isWholesale
           ? `New Wholesale Order Received: Order #${order.id} confirmed! Buyer: ${order.buyer_name}. Please prepare for packing.`
           : `New Order Received: Order #${order.id} confirmed! Buyer: ${order.buyer_name}. Please prepare for packing.`,
         'success'
@@ -853,15 +857,20 @@ export function getLiveCallMonitor() {
     });
   });
 
-  // Also check database orders with ivr_status === 'queued'
+  // Also check database orders with ivr_status === 'queued' or status === 'paid_advance' (awaiting IVR confirmation)
   for (const o of allOrders) {
-    if (o.ivr_status === 'queued' && !queuedCalls.some((q) => q.orderId === o.id)) {
+    const isPendingIvr =
+      (o.ivr_status === 'queued' || o.ivr_status === 'calling' || (o.status === 'paid_advance' && o.ivr_status !== 'confirmed')) &&
+      !activeCallsMap.has(o.id) &&
+      !queuedCalls.some((q) => q.orderId === o.id);
+
+    if (isPendingIvr) {
       queuedCalls.push({
         orderId: o.id,
         phone: o.buyer_phone || '+880 1711-000000',
         customerName: o.buyer_name,
         amount: o.total_amount,
-        enqueuedAt: new Date(o.created_at).getTime(),
+        enqueuedAt: o.updated_at ? new Date(o.updated_at).getTime() : new Date(o.created_at).getTime(),
         queuePosition: queuedCalls.length + 1,
         attempts: o.ivr_attempts || 0,
       });
@@ -959,10 +968,14 @@ export function manualConfirmOrder(orderId: string) {
     if (sId) sellerIds.add(sId);
   }
   const isWholesale = order.order_segment === 'wholesale' || order.items?.some((i: any) => i.segment === 'wholesale');
+  const isImport = order.order_segment === 'import' || order.items?.some((i: any) => i.segment === 'import' || i.originCountry || (i as any).import_cost);
+  if ((order as any).seller_id) sellerIds.add((order as any).seller_id);
   sellerIds.forEach((sId) => {
     db.addUserNotification(
       sId,
-      isWholesale
+      isImport
+        ? `New Import Order Received: Order #${orderId} confirmed! Buyer: ${order.buyer_name}. Please proceed with Import Processing.`
+        : isWholesale
         ? `New Wholesale Order Received: Order #${orderId} confirmed! Buyer: ${order.buyer_name}. Please prepare for packing.`
         : `New Order Received: Order #${orderId} confirmed! Buyer: ${order.buyer_name}. Please prepare for packing.`,
       'success'
