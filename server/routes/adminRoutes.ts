@@ -121,28 +121,34 @@ adminRouter.patch('/sellers/:id/status', (req: Request, res: Response): void => 
     const updatedSeller = db.updateSellerStatus(id, status);
 
     // Send notification according to status update rule
+    let notifTitle = 'KYC Update';
     let notifMsg = '';
     let notifType: 'success' | 'warning' | 'error' | 'info' = 'info';
 
     if (status === 'approved') {
+      notifTitle = 'KYC Approved';
       notifMsg = 'Congratulations! Your KYC has been verified successfully. Your seller account is now approved and ready to use.';
       notifType = 'success';
     } else if (status === 'need_docs') {
+      notifTitle = 'KYC Documents Required';
       notifMsg = 'Additional documents are required to complete your KYC verification. Please upload the requested documents from your seller dashboard.';
       notifType = 'warning';
     } else if (status === 'rejected') {
+      notifTitle = 'KYC Rejected';
       notifMsg = 'Your KYC verification could not be approved. Please review your documents, make the necessary corrections, and submit your KYC again.';
       notifType = 'error';
     } else if (status === 'suspended') {
+      notifTitle = 'Account Suspended';
       notifMsg = 'Your seller account has been suspended by the AR Market BD authority due to a policy or verification issue. Please contact support.';
       notifType = 'error';
     } else if (status === 'pending') {
+      notifTitle = 'KYC Under Review';
       notifMsg = 'Your seller account suspension has been lifted. Your account status is now set to Pending Verification.';
       notifType = 'info';
     }
 
     if (notifMsg) {
-      db.addUserNotification(id, notifMsg, notifType);
+      db.addUserNotification(id, notifMsg, notifType, notifTitle);
     }
 
     res.json({
@@ -778,15 +784,90 @@ adminRouter.get('/activity-logs', (_req: Request, res: Response): void => {
 
 /**
  * GET /api/admin/notifications
- * Returns live admin notifications list
+ * Returns live admin notifications list (Strict Real-Time Status Updates Only, 100% English)
  */
 adminRouter.get('/notifications', (req: Request, res: Response): void => {
   try {
     const adminUser = db.findUserById(req.user!.id);
-    const notifications = adminUser?.notifications || [];
+    const rawNotifications = adminUser?.notifications || [];
+
+    const sanitizeNotification = (n: any) => {
+      const desc = n.description || n.message || '';
+      const title = n.title || '';
+
+      // Check for legacy Bangla order status update
+      const banglaMatch = desc.match(/সেলার\s*#?([^\s]+)\s*অর্ডার\s*#?([^\s\-]+)(?:-এর|\s+).*:\s*([A-Za-z0-9_]+)/i);
+      if (banglaMatch) {
+        const sellerId = banglaMatch[1];
+        const orderId = banglaMatch[2].startsWith('#') ? banglaMatch[2] : `#${banglaMatch[2]}`;
+        const status = banglaMatch[3].toUpperCase();
+        return {
+          id: n.id,
+          title: `Order Status: ${status}`,
+          description: `Seller ${sellerId} updated order ${orderId} status to: ${status}`,
+          message: `Seller ${sellerId} updated order ${orderId} status to: ${status}`,
+          category: 'order',
+          targetView: 'orders',
+          unread: n.unread !== undefined ? n.unread : !n.read,
+          read: n.read !== undefined ? n.read : !n.unread,
+          time: n.time || 'Just now',
+          created_at: n.created_at || new Date().toISOString(),
+        };
+      }
+
+      // Check for English order status update pattern: "Seller [seller_id] updated order #[order_id] status to: [STATUS]"
+      const englishMatch = desc.match(/Seller\s+([^\s]+)\s+updated order\s+(#[^\s]+|[^\s]+)\s+status to:\s*([A-Za-z0-9_]+)/i);
+      if (englishMatch) {
+        const sellerId = englishMatch[1];
+        const orderId = englishMatch[2].startsWith('#') ? englishMatch[2] : `#${englishMatch[2]}`;
+        const status = englishMatch[3].toUpperCase();
+        return {
+          id: n.id,
+          title: `Order Status: ${status}`,
+          description: `Seller ${sellerId} updated order ${orderId} status to: ${status}`,
+          message: `Seller ${sellerId} updated order ${orderId} status to: ${status}`,
+          category: 'order',
+          targetView: 'orders',
+          unread: n.unread !== undefined ? n.unread : !n.read,
+          read: n.read !== undefined ? n.read : !n.unread,
+          time: n.time || 'Just now',
+          created_at: n.created_at || new Date().toISOString(),
+        };
+      }
+
+      // If already a valid order category notification indicating a status update
+      if (n.category === 'order' && (title.toLowerCase().includes('status') || desc.toLowerCase().includes('status'))) {
+        return {
+          ...n,
+          title: n.title || 'Order Status Updated',
+          description: desc,
+          message: desc,
+          category: 'order',
+          targetView: 'orders',
+          unread: n.unread !== undefined ? n.unread : !n.read,
+          read: n.read !== undefined ? n.read : !n.unread,
+          time: n.time || 'Just now',
+          created_at: n.created_at || new Date().toISOString(),
+        };
+      }
+
+      // Purge all other fake, dummy, or non-status notifications
+      return null;
+    };
+
+    const sanitizedNotifications = rawNotifications
+      .map(sanitizeNotification)
+      .filter((n): n is NonNullable<typeof n> => n !== null);
+
+    // Persist cleaned list if fake or unformatted notifications were purged
+    if (adminUser && rawNotifications.length !== sanitizedNotifications.length) {
+      adminUser.notifications = sanitizedNotifications;
+      db.updateUser(adminUser.id, { notifications: sanitizedNotifications });
+    }
+
     res.json({
       success: true,
-      notifications,
+      notifications: sanitizedNotifications,
     });
   } catch (error) {
     console.error('Error fetching admin notifications:', error);
@@ -810,7 +891,14 @@ adminRouter.patch('/notifications/mark-read', (req: Request, res: Response): voi
         );
       } else if (targetView) {
         adminUser.notifications = notifs.map((n: any) =>
-          n.targetView === targetView ? { ...n, unread: false, read: true } : n
+          n.targetView === targetView ||
+          ((targetView === 'order-management' || targetView === 'orders') &&
+            (n.category === 'order' || n.targetView === 'order-management' || n.targetView === 'orders')) ||
+          (targetView === 'seller-verification' && (n.category === 'verification' || n.targetView === 'seller-verification')) ||
+          (targetView === 'advance-payment-orders' && (n.category === 'payment' || n.targetView === 'advance-payment-orders')) ||
+          (targetView === 'confirmation-calls' && (n.category === 'alert' || n.targetView === 'confirmation-calls'))
+            ? { ...n, unread: false, read: true }
+            : n
         );
       } else {
         adminUser.notifications = notifs.map((n: any) => ({

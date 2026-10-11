@@ -28,54 +28,6 @@ interface AdminNotificationItem {
   targetView?: AdminViewKey;
 }
 
-const initialNotifications: AdminNotificationItem[] = [
-  {
-    id: '1',
-    title: 'New Merchant KYC Submitted',
-    description: 'Rahman Trading submitted trade license & NID documents for approval.',
-    time: '5m ago',
-    unread: true,
-    category: 'verification',
-    targetView: 'seller-verification',
-  },
-  {
-    id: '2',
-    title: 'Wholesale Order #ORD-9842',
-    description: 'Advance payment of ৳ 25,000 received in Escrow for bulk electronics.',
-    time: '18m ago',
-    unread: true,
-    category: 'order',
-    targetView: 'order-management',
-  },
-  {
-    id: '3',
-    title: 'Low Stock Alert (14 Items)',
-    description: 'Wholesale & retail products have dropped below safety thresholds (< 5 units).',
-    time: '1h ago',
-    unread: true,
-    category: 'alert',
-    targetView: 'manage-product',
-  },
-  {
-    id: '4',
-    title: 'Escrow Advance Cleared',
-    description: 'Customer advance deposit confirmed for Order #ORD-9830 dispatch.',
-    time: '2h ago',
-    unread: true,
-    category: 'payment',
-    targetView: 'advance-payment',
-  },
-  {
-    id: '5',
-    title: 'System Security Backup',
-    description: 'Automated PostgreSQL database snapshot & access audit completed.',
-    time: '5h ago',
-    unread: false,
-    category: 'alert',
-    targetView: 'activity-logs',
-  },
-];
-
 interface AdminHeaderProps {
   activeView: AdminViewKey;
   onOpenMobileSidebar: () => void;
@@ -97,31 +49,48 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   const { user } = useAuth();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
-  const [notifications, setNotifications] = useState<AdminNotificationItem[]>(initialNotifications);
+  // Pure Real-Time live notifications (Zero mock/fake data)
+  const [notifications, setNotifications] = useState<AdminNotificationItem[]>([]);
 
   const loadLiveNotifications = async () => {
     try {
       const res = await adminApi.getNotifications();
       if (res.success && res.notifications) {
-        const formatted: AdminNotificationItem[] = res.notifications.map((n: any) => ({
-          id: n.id,
-          title: n.title || 'New Notification',
-          description: n.description || n.message || '',
-          time: n.created_at ? new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now',
-          unread: n.unread !== undefined ? n.unread : !n.read,
-          category: n.category || 'verification',
-          targetView: n.targetView || 'seller-verification',
-        }));
+        const formatted: AdminNotificationItem[] = res.notifications.map((n: any) => {
+          let title = n.title;
+          let description = n.description || n.message || '';
 
-        setNotifications((prev) => {
-          const combined = [...formatted];
-          for (const item of prev) {
-            if (!combined.some((c) => c.id === item.id)) {
-              combined.push(item);
-            }
+          // Normalize any remaining legacy Bangla text to standard English:
+          // Format: "Seller [seller_id] updated order #[order_id] status to: [STATUS]"
+          const banglaMatch = description.match(
+            /সেলার\s*#?([^\s]+)\s*অর্ডার\s*#?([^\s\-]+)(?:-এর|\s+).*:\s*([A-Za-z0-9_]+)/i
+          );
+          if (banglaMatch) {
+            const sellerId = banglaMatch[1];
+            const orderId = banglaMatch[2].startsWith('#') ? banglaMatch[2] : `#${banglaMatch[2]}`;
+            const status = banglaMatch[3].toUpperCase();
+            title = `Order Status: ${status}`;
+            description = `Seller ${sellerId} updated order ${orderId} status to: ${status}`;
           }
-          return combined;
+
+          if (!title) {
+            title = 'Order Status Updated';
+          }
+
+          return {
+            id: n.id,
+            title,
+            description,
+            time: n.created_at
+              ? new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              : (n.time || 'Just now'),
+            unread: n.unread !== undefined ? n.unread : !n.read,
+            category: n.category || 'order',
+            targetView: (n.targetView === 'orders' ? 'order-management' : (n.targetView || 'order-management')) as AdminViewKey,
+          };
         });
+
+        setNotifications(formatted);
       }
     } catch {
       // Fallback
@@ -130,8 +99,17 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 
   useEffect(() => {
     loadLiveNotifications();
-    const interval = setInterval(loadLiveNotifications, 4000);
-    return () => clearInterval(interval);
+    const interval = setInterval(loadLiveNotifications, 3500);
+
+    const handleSync = () => {
+      loadLiveNotifications();
+    };
+
+    window.addEventListener('admin-notifications-refresh', handleSync);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('admin-notifications-refresh', handleSync);
+    };
   }, []);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
@@ -139,6 +117,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   const handleMarkAllAsRead = async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
     await adminApi.markNotificationsRead();
+    window.dispatchEvent(new CustomEvent('admin-notifications-read-all'));
   };
 
   const handleNotificationClick = async (item: AdminNotificationItem) => {
@@ -147,6 +126,11 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
     );
     setNotificationOpen(false);
     await adminApi.markNotificationsRead(item.id);
+    window.dispatchEvent(
+      new CustomEvent('admin-notification-read-single', {
+        detail: { id: item.id, targetView: item.targetView, category: item.category },
+      })
+    );
     if (item.targetView && onNavigateView) {
       onNavigateView(item.targetView);
     } else if (onNavigateView) {

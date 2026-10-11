@@ -414,15 +414,17 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
     const isImport = order.order_segment === 'import' || order.items?.some((i: any) => i.segment === 'import' || i.originCountry || (i as any).import_cost);
     if ((order as any).seller_id) sellerIds.add((order as any).seller_id);
     sellerIds.forEach((sId) => {
-      db.addUserNotification(
-        sId,
-        isImport
-          ? `New Import Order Received: Order #${order.id} confirmed! Buyer: ${order.buyer_name}. Please proceed with Import Processing.`
-          : isWholesale
-          ? `New Wholesale Order Received: Order #${order.id} confirmed! Buyer: ${order.buyer_name}. Please prepare for packing.`
-          : `New Order Received: Order #${order.id} confirmed! Buyer: ${order.buyer_name}. Please prepare for packing.`,
-        'success'
-      );
+      const title = isImport
+        ? 'New Import Order Confirmed!'
+        : isWholesale
+        ? 'New Wholesale Order Confirmed!'
+        : 'New Retail Order Confirmed!';
+      const msg = isImport
+        ? `New Import Order Confirmed! Order #${order.id} is now active. Buyer: ${order.buyer_name}. Please proceed with Import Processing.`
+        : isWholesale
+        ? `New Wholesale Order Confirmed! Order #${order.id} is now active. Buyer: ${order.buyer_name}. Please prepare for packing.`
+        : `New Retail Order Confirmed! Order #${order.id} is now active. Buyer: ${order.buyer_name}. Please prepare for packing.`;
+      db.addUserNotification(sId, msg, 'success', title);
     });
 
     finishActiveCall(order_id);
@@ -857,10 +859,14 @@ export function getLiveCallMonitor() {
     });
   });
 
-  // Also check database orders with ivr_status === 'queued' or status === 'paid_advance' (awaiting IVR confirmation)
+  // Also check database orders with ivr_status === 'queued' or pending confirmation (awaiting IVR confirmation)
   for (const o of allOrders) {
     const isPendingIvr =
-      (o.ivr_status === 'queued' || o.ivr_status === 'calling' || (o.status === 'paid_advance' && o.ivr_status !== 'confirmed')) &&
+      (o.ivr_status === 'queued' ||
+        o.ivr_status === 'calling' ||
+        o.ivr_status === 'pending_call' ||
+        ((o.status === 'pending' || o.status === 'paid_advance') &&
+          o.ivr_status !== 'confirmed')) &&
       !activeCallsMap.has(o.id) &&
       !queuedCalls.some((q) => q.orderId === o.id);
 
@@ -971,15 +977,17 @@ export function manualConfirmOrder(orderId: string) {
   const isImport = order.order_segment === 'import' || order.items?.some((i: any) => i.segment === 'import' || i.originCountry || (i as any).import_cost);
   if ((order as any).seller_id) sellerIds.add((order as any).seller_id);
   sellerIds.forEach((sId) => {
-    db.addUserNotification(
-      sId,
-      isImport
-        ? `New Import Order Received: Order #${orderId} confirmed! Buyer: ${order.buyer_name}. Please proceed with Import Processing.`
-        : isWholesale
-        ? `New Wholesale Order Received: Order #${orderId} confirmed! Buyer: ${order.buyer_name}. Please prepare for packing.`
-        : `New Order Received: Order #${orderId} confirmed! Buyer: ${order.buyer_name}. Please prepare for packing.`,
-      'success'
-    );
+    const title = isImport
+      ? 'New Import Order Confirmed!'
+      : isWholesale
+      ? 'New Wholesale Order Confirmed!'
+      : 'New Retail Order Confirmed!';
+    const msg = isImport
+      ? `New Import Order Confirmed! Order #${orderId} is now active. Buyer: ${order.buyer_name}. Please proceed with Import Processing.`
+      : isWholesale
+      ? `New Wholesale Order Confirmed! Order #${orderId} is now active. Buyer: ${order.buyer_name}. Please prepare for packing.`
+      : `New Retail Order Confirmed! Order #${orderId} is now active. Buyer: ${order.buyer_name}. Please prepare for packing.`;
+    db.addUserNotification(sId, msg, 'success', title);
   });
 
   finishActiveCall(orderId);

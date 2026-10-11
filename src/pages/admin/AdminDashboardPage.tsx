@@ -52,67 +52,201 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isProfileSecurityOpen, setIsProfileSecurityOpen] = useState(false);
 
-  // Notification & Real-Time Badge Counts
+  // Notification & Real-Time Badge Counts (Zero Dummy Data - 100% Real Dynamic Data)
   const [newSellersCount, setNewSellersCount] = useState<number>(0);
   const [newCustomersCount, setNewCustomersCount] = useState<number>(0);
   const [pendingVerificationsCount, setPendingVerificationsCount] = useState<number>(0);
   const [liveCallsCount, setLiveCallsCount] = useState<number>(0);
   const [pendingAdvanceCount, setPendingAdvanceCount] = useState<number>(0);
 
+  // Tracking sets for seen/reviewed records in current browser session
+  const seenVerificationsRef = React.useRef<Set<string>>(new Set());
+  const seenAdvanceOrdersRef = React.useRef<Set<string>>(new Set());
+  const seenCallsRef = React.useRef<Set<string>>(new Set());
+  const isInitialLoadRef = React.useRef<boolean>(true);
+
+  // Initialize seen sets from localStorage
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem('ar_admin_seen_verifications');
+      if (v) seenVerificationsRef.current = new Set(JSON.parse(v));
+
+      const a = localStorage.getItem('ar_admin_seen_advance_orders');
+      if (a) seenAdvanceOrdersRef.current = new Set(JSON.parse(a));
+
+      const c = localStorage.getItem('ar_admin_seen_calls');
+      if (c) seenCallsRef.current = new Set(JSON.parse(c));
+    } catch {}
+  }, []);
+
+  const saveSeenState = (key: string, set: Set<string>) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(Array.from(set)));
+    } catch {}
+  };
+
   const fetchLiveCounts = useCallback(async () => {
     try {
-      const res = await adminApi.getNotifications();
-      if (res.success && res.notifications) {
-        const notifs = res.notifications;
-        const unreadSellers = notifs.filter(
-          (n: any) =>
-            (n.unread || !n.read) &&
-            (n.targetView === 'manage-sellers' ||
-              (n.title && n.title.toLowerCase().includes('seller registration')))
-        ).length;
+      // 1. Real Notifications from Server
+      const notifsRes = await adminApi.getNotifications();
+      const notifs = notifsRes.success && Array.isArray(notifsRes.notifications) ? notifsRes.notifications : [];
 
-        const unreadCustomers = notifs.filter(
-          (n: any) =>
-            (n.unread || !n.read) &&
-            (n.targetView === 'manage-customers' ||
-              (n.title && n.title.toLowerCase().includes('customer account')))
-        ).length;
+      const unreadSellers = notifs.filter(
+        (n: any) =>
+          (n.unread || !n.read) &&
+          (n.targetView === 'manage-sellers' ||
+            (n.title && n.title.toLowerCase().includes('seller registration')))
+      ).length;
 
-        const unreadVerifications = notifs.filter(
-          (n: any) =>
-            (n.unread || !n.read) &&
-            (n.targetView === 'seller-verification' || n.category === 'verification')
-        ).length;
+      const unreadCustomers = notifs.filter(
+        (n: any) =>
+          (n.unread || !n.read) &&
+          (n.targetView === 'manage-customers' ||
+            (n.title && n.title.toLowerCase().includes('customer account')))
+      ).length;
 
-        setNewSellersCount(unreadSellers);
-        setNewCustomersCount(unreadCustomers);
-        setPendingVerificationsCount(unreadVerifications);
+      setNewSellersCount(activeView === 'manage-sellers' ? 0 : unreadSellers);
+      setNewCustomersCount(activeView === 'manage-customers' ? 0 : unreadCustomers);
+
+      // 2. Real-Time Dynamic Seller Verification Badge Count
+      const sellersRes = await adminApi.getSellers();
+      if (sellersRes.success && sellersRes.sellers) {
+        const pendingSellers = sellersRes.sellers.filter(
+          (s) => s.seller_status === 'pending'
+        );
+
+        if (isInitialLoadRef.current && seenVerificationsRef.current.size === 0) {
+          // On fresh load with no history, baseline existing items so no fake count appears without new arrival
+          pendingSellers.forEach((s) => seenVerificationsRef.current.add(s.id));
+          saveSeenState('ar_admin_seen_verifications', seenVerificationsRef.current);
+        }
+
+        if (activeView === 'seller-verification') {
+          // Admin is actively viewing Seller Verification: Auto-zero and mark all current as seen
+          pendingSellers.forEach((s) => seenVerificationsRef.current.add(s.id));
+          saveSeenState('ar_admin_seen_verifications', seenVerificationsRef.current);
+          setPendingVerificationsCount(0);
+        } else {
+          // Only newly submitted pending sellers not yet reviewed by admin
+          const newPendingCount = pendingSellers.filter(
+            (s) => !seenVerificationsRef.current.has(s.id)
+          ).length;
+          setPendingVerificationsCount(newPendingCount);
+        }
       }
 
-      // Check active and queued calls for live sidebar badge
-      const monitor = await adminApi.getLiveIvrMonitor();
-      if (monitor && monitor.stats) {
-        const activeAndQueued = (monitor.stats.activeCount || 0) + (monitor.stats.queuedCount || 0);
-        setLiveCallsCount(activeAndQueued);
-      }
-
-      // Check pending advance payment orders
+      // 3. Real-Time Dynamic Advance Payment Orders Badge Count
       const ordersRes = await adminApi.getOrders();
       if (ordersRes.success && ordersRes.orders) {
-        const pendingAdv = ordersRes.orders.filter(
-          (o) => o.payment_status === 'advance_pending'
-        ).length;
-        setPendingAdvanceCount(pendingAdv);
+        // Wholesale/Import orders awaiting advance payment (Retail orders strictly bypassed)
+        const pendingAdvOrders = ordersRes.orders.filter(
+          (o) =>
+            o.payment_status === 'advance_pending' &&
+            o.order_segment !== 'retail' &&
+            o.status !== 'cancelled' &&
+            o.status !== 'rejected'
+        );
+
+        if (isInitialLoadRef.current && seenAdvanceOrdersRef.current.size === 0) {
+          pendingAdvOrders.forEach((o) => seenAdvanceOrdersRef.current.add(o.id));
+          saveSeenState('ar_admin_seen_advance_orders', seenAdvanceOrdersRef.current);
+        }
+
+        if (activeView === 'advance-payment-orders') {
+          // Admin is actively viewing Advance Payment Orders: Auto-zero and mark all current as seen
+          pendingAdvOrders.forEach((o) => seenAdvanceOrdersRef.current.add(o.id));
+          saveSeenState('ar_admin_seen_advance_orders', seenAdvanceOrdersRef.current);
+          setPendingAdvanceCount(0);
+        } else {
+          // Only newly placed advance payment orders not yet reviewed
+          const newAdvCount = pendingAdvOrders.filter(
+            (o) => !seenAdvanceOrdersRef.current.has(o.id)
+          ).length;
+          setPendingAdvanceCount(newAdvCount);
+        }
+      }
+
+      // 4. Real-Time Dynamic Confirmation Calls Badge Count
+      const monitor = await adminApi.getLiveIvrMonitor();
+      if (monitor) {
+        const activeList = monitor.activeCalls || [];
+        const queuedList = monitor.queuedCalls || [];
+        const currentCallIds = [
+          ...activeList.map((c: any) => c.orderId),
+          ...queuedList.map((c: any) => c.orderId),
+        ];
+
+        if (isInitialLoadRef.current && seenCallsRef.current.size === 0) {
+          currentCallIds.forEach((id) => seenCallsRef.current.add(id));
+          saveSeenState('ar_admin_seen_calls', seenCallsRef.current);
+        }
+
+        if (activeView === 'confirmation-calls') {
+          // Admin is actively viewing Confirmation Calls: Auto-zero and mark all current as seen
+          currentCallIds.forEach((id) => seenCallsRef.current.add(id));
+          saveSeenState('ar_admin_seen_calls', seenCallsRef.current);
+          setLiveCallsCount(0);
+        } else {
+          // Only newly queued / active IVR calls not yet reviewed
+          const newCallsCount = currentCallIds.filter(
+            (id) => !seenCallsRef.current.has(id)
+          ).length;
+          setLiveCallsCount(newCallsCount);
+        }
+      }
+
+      if (isInitialLoadRef.current) {
+        isInitialLoadRef.current = false;
       }
     } catch {
       // Ignored in background poll
     }
-  }, []);
+  }, [activeView]);
 
   useEffect(() => {
     fetchLiveCounts();
-    const interval = setInterval(fetchLiveCounts, 3500);
-    return () => clearInterval(interval);
+    const interval = setInterval(fetchLiveCounts, 3000);
+
+    // Real-Time Event Handlers: Auto-Decrement & Zero State
+    const handleReadAll = () => {
+      setPendingVerificationsCount(0);
+      setPendingAdvanceCount(0);
+      setLiveCallsCount(0);
+      setNewSellersCount(0);
+      setNewCustomersCount(0);
+    };
+
+    const handleReadSingle = (e: any) => {
+      const { targetView, category } = e.detail || {};
+      if (targetView === 'seller-verification' || category === 'verification') {
+        setPendingVerificationsCount((prev) => Math.max(0, prev - 1));
+      } else if (targetView === 'advance-payment-orders' || category === 'payment') {
+        setPendingAdvanceCount((prev) => Math.max(0, prev - 1));
+      } else if (targetView === 'confirmation-calls' || category === 'alert') {
+        setLiveCallsCount((prev) => Math.max(0, prev - 1));
+      } else if (targetView === 'manage-sellers') {
+        setNewSellersCount((prev) => Math.max(0, prev - 1));
+      } else if (targetView === 'manage-customers') {
+        setNewCustomersCount((prev) => Math.max(0, prev - 1));
+      }
+    };
+
+    const handleSyncEvent = () => {
+      fetchLiveCounts();
+    };
+
+    window.addEventListener('admin-notifications-read-all', handleReadAll);
+    window.addEventListener('admin-notification-read-single', handleReadSingle);
+    window.addEventListener('order-status-updated', handleSyncEvent);
+    window.addEventListener('admin-verification-updated', handleSyncEvent);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('admin-notifications-read-all', handleReadAll);
+      window.removeEventListener('admin-notification-read-single', handleReadSingle);
+      window.removeEventListener('order-status-updated', handleSyncEvent);
+      window.removeEventListener('admin-verification-updated', handleSyncEvent);
+    };
   }, [fetchLiveCounts]);
 
   const handleSelectView = (view: AdminViewKey) => {
@@ -131,15 +265,52 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       } catch (_) {}
     }
 
-    if (view === 'manage-sellers') {
-      adminApi.markNotificationsRead(undefined, 'manage-sellers');
-      setNewSellersCount(0);
-    } else if (view === 'manage-customers') {
-      adminApi.markNotificationsRead(undefined, 'manage-customers');
-      setNewCustomersCount(0);
-    } else if (view === 'seller-verification') {
-      adminApi.markNotificationsRead(undefined, 'seller-verification');
+    // Auto-Zero on Direct Page Visit / Click
+    if (view === 'seller-verification') {
       setPendingVerificationsCount(0);
+      adminApi.getSellers().then((res) => {
+        if (res.success && res.sellers) {
+          res.sellers.forEach((s) => seenVerificationsRef.current.add(s.id));
+          saveSeenState('ar_admin_seen_verifications', seenVerificationsRef.current);
+        }
+      });
+      adminApi.markNotificationsRead(undefined, 'seller-verification');
+      window.dispatchEvent(new CustomEvent('admin-notifications-refresh'));
+    } else if (view === 'advance-payment-orders') {
+      setPendingAdvanceCount(0);
+      adminApi.getOrders().then((res) => {
+        if (res.success && res.orders) {
+          res.orders.forEach((o) => seenAdvanceOrdersRef.current.add(o.id));
+          saveSeenState('ar_admin_seen_advance_orders', seenAdvanceOrdersRef.current);
+        }
+      });
+      adminApi.markNotificationsRead(undefined, 'advance-payment-orders');
+      window.dispatchEvent(new CustomEvent('admin-notifications-refresh'));
+    } else if (view === 'confirmation-calls') {
+      setLiveCallsCount(0);
+      adminApi.getLiveIvrMonitor().then((monitor) => {
+        if (monitor) {
+          const ids = [
+            ...(monitor.activeCalls || []).map((c: any) => c.orderId),
+            ...(monitor.queuedCalls || []).map((c: any) => c.orderId),
+          ];
+          ids.forEach((id) => seenCallsRef.current.add(id));
+          saveSeenState('ar_admin_seen_calls', seenCallsRef.current);
+        }
+      });
+      adminApi.markNotificationsRead(undefined, 'confirmation-calls');
+      window.dispatchEvent(new CustomEvent('admin-notifications-refresh'));
+    } else if (view === 'manage-sellers') {
+      setNewSellersCount(0);
+      adminApi.markNotificationsRead(undefined, 'manage-sellers');
+      window.dispatchEvent(new CustomEvent('admin-notifications-refresh'));
+    } else if (view === 'manage-customers') {
+      setNewCustomersCount(0);
+      adminApi.markNotificationsRead(undefined, 'manage-customers');
+      window.dispatchEvent(new CustomEvent('admin-notifications-refresh'));
+    } else if (view === 'order-management') {
+      adminApi.markNotificationsRead(undefined, 'order-management');
+      window.dispatchEvent(new CustomEvent('admin-notifications-refresh'));
     }
   };
 

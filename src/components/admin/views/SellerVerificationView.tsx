@@ -78,6 +78,9 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
       if (res.success) {
         onShowToast(`Seller "${sellerName}" status updated to ${newStatus.toUpperCase()}`);
         await loadSellers();
+        window.dispatchEvent(
+          new CustomEvent('admin-verification-updated', { detail: { sellerId, newStatus } })
+        );
       } else {
         onShowToast(res.error || 'Failed to update seller status');
       }

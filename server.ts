@@ -548,6 +548,26 @@ async function startServer() {
         status: initialStatus,
       });
 
+      // Automatically enqueue retail order directly into Confirmation Call (IVR Queue)
+      if (!requiresAdvance || orderSegment === 'retail') {
+        enqueueOrderForIvr(createdOrder.id, buyerPhone).catch((err) => {
+          console.error('Auto IVR enqueue error for retail order:', err);
+        });
+        db.notifyAdmins(
+          'New Order Awaiting Confirmation Call',
+          `Retail Order #${createdOrder.id} for customer ${buyerName} (${buyerPhone}) queued for IVR verification call.`,
+          'alert',
+          'confirmation-calls'
+        );
+      } else if (requiresAdvance) {
+        db.notifyAdmins(
+          'New Advance Payment Order Placed',
+          `Order #${createdOrder.id} (${resolvedGatewayName}) awaiting advance payment verification (৳${finalPaidAmount.toLocaleString()}). TrxID: ${resolvedTransactionId}`,
+          'payment',
+          'advance-payment-orders'
+        );
+      }
+
       res.status(200).json({
         success: true,
         order: createdOrder,

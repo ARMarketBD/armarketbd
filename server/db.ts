@@ -15,6 +15,7 @@ export interface KycData {
 
 export interface NotificationItem {
   id: string;
+  title?: string;
   message: string;
   type: 'info' | 'success' | 'warning' | 'error';
   read: boolean;
@@ -904,12 +905,18 @@ export const db = {
     return true;
   },
 
-  addUserNotification(userId: string, message: string, type: 'info' | 'success' | 'warning' | 'error' = 'info') {
+  addUserNotification(
+    userId: string,
+    message: string,
+    type: 'info' | 'success' | 'warning' | 'error' = 'info',
+    title?: string
+  ) {
     const user = users.find((u) => u.id === userId);
     if (!user) return;
     if (!user.notifications) user.notifications = [];
     user.notifications.unshift({
       id: `notif_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      title,
       message,
       type,
       read: false,
@@ -921,10 +928,10 @@ export const db = {
   notifyAdmins(
     title: string,
     message: string,
-    category: 'verification' | 'order' | 'alert' | 'payment' = 'verification',
-    targetView: string = 'seller-verification'
+    category: 'verification' | 'order' | 'alert' | 'payment' = 'order',
+    targetView: string = 'orders'
   ) {
-    const adminUsers = users.filter((u) => u.role === 'admin');
+    const adminUsers = users.filter((u) => u.role === 'admin' || (u.role as string) === 'super_admin');
     const now = new Date().toISOString();
     adminUsers.forEach((admin) => {
       if (!admin.notifications) admin.notifications = [];
@@ -935,6 +942,7 @@ export const db = {
         message,
         time: 'Just now',
         unread: true,
+        read: false,
         category,
         targetView,
         created_at: now,
@@ -1046,9 +1054,13 @@ export const db = {
     const activeProducts = sellerProducts.filter((p) => p.status === 'active').length;
     const totalProducts = sellerProducts.length;
 
-    let totalEarnings = 0;
+    let totalSales = 0;
+    let netRevenue = 0;
     let totalOrdersCount = 0;
+    let confirmedOrdersCount = 0;
+    let deliveredOrdersCount = 0;
     let pendingOrdersCount = 0;
+
     const recentOrders: Array<{
       orderId: string;
       date: string;
@@ -1058,42 +1070,103 @@ export const db = {
       status: string;
     }> = [];
 
-    for (const order of orders) {
-      const sellerItems = order.items.filter((item) => item.seller_id === sellerId);
-      if (sellerItems.length > 0) {
-        totalOrdersCount++;
-        const sellerOrderTotal = sellerItems.reduce((acc, it) => acc + it.price * it.quantity, 0);
+    // Exclude unconfirmed, advance-pending, and cancelled/rejected orders
+    const unconfirmedStatuses = [
+      'pending',
+      'pending_for_advance',
+      'advance_pending',
+      'paid_advance',
+      'rejected',
+      'cancelled',
+    ];
 
-        if (order.status === 'completed') {
-          totalEarnings += sellerOrderTotal;
-        } else if (order.status === 'pending' || order.status === 'processing') {
-          pendingOrdersCount++;
-        }
+    const commSettings = this.getCommissionSettings();
+    const sellerUser = users.find((u) => u.id === sellerId);
 
-        recentOrders.push({
-          orderId: order.id,
-          date: order.created_at,
-          buyerName: order.buyer_name,
-          itemsCount: sellerItems.reduce((acc, it) => acc + it.quantity, 0),
-          amount: Number(sellerOrderTotal.toFixed(2)),
-          status: order.status,
-        });
+    // Calculate commission rate for net revenue calculation
+    let commissionPercent = 0;
+    if (commSettings?.seller_commission_enabled) {
+      const customSellerComm = commSettings.seller_commissions?.find((s: any) => s.seller_id === sellerId);
+      if (customSellerComm && customSellerComm.seller_commission_active) {
+        commissionPercent = customSellerComm.seller_commission_percent || 0;
+      } else if (commSettings.platform_commission_enabled) {
+        const bType = (sellerUser?.business_type || '').toLowerCase();
+        if (bType.includes('whole')) commissionPercent = commSettings.wholesaler_commission_percent || 2.0;
+        else if (bType.includes('import')) commissionPercent = commSettings.importer_commission_percent || 1.5;
+        else commissionPercent = commSettings.retailer_commission_percent || 3.0;
       }
     }
 
-    const sellerUser = users.find((u) => u.id === sellerId);
+    for (const order of orders) {
+      // Check if order belongs to this seller
+      const isDirectSeller = (order as any).seller_id === sellerId;
+      const sellerItems = order.items.filter((item) => {
+        if (item.seller_id === sellerId) return true;
+        const prod = products.find((p) => p.id === item.product_id);
+        return prod?.seller_id === sellerId || (isDirectSeller && !item.seller_id);
+      });
+
+      if (!isDirectSeller && sellerItems.length === 0) {
+        continue;
+      }
+
+      // Check if order is confirmed/delivered
+      if (unconfirmedStatuses.includes(order.status)) {
+        pendingOrdersCount++;
+        continue;
+      }
+
+      // Count this confirmed or delivered order
+      totalOrdersCount++;
+
+      if (order.status === 'delivered' || order.status === 'completed') {
+        deliveredOrdersCount++;
+      } else {
+        confirmedOrdersCount++;
+      }
+
+      const sellerOrderTotal = sellerItems.length > 0
+        ? sellerItems.reduce((acc, it) => acc + (Number(it.price) || 0) * (Number(it.quantity) || 1), 0)
+        : (Number(order.total_amount) || 0);
+
+      totalSales += sellerOrderTotal;
+
+      // Calculate Net Revenue
+      let orderCommission = 0;
+      if (order.marketplace_commission_amount !== undefined && order.marketplace_commission_amount > 0) {
+        orderCommission = order.marketplace_commission_amount;
+      } else if (commissionPercent > 0) {
+        orderCommission = (sellerOrderTotal * commissionPercent) / 100;
+      }
+
+      const orderNet = Math.max(0, sellerOrderTotal - orderCommission);
+      netRevenue += orderNet;
+
+      recentOrders.push({
+        orderId: order.id,
+        date: order.created_at,
+        buyerName: order.buyer_name,
+        itemsCount: sellerItems.length > 0 ? sellerItems.reduce((acc, it) => acc + (it.quantity || 1), 0) : order.items.length,
+        amount: Number(sellerOrderTotal.toFixed(2)),
+        status: order.status,
+      });
+    }
 
     return {
-      totalEarnings: Number(totalEarnings.toFixed(2)),
+      totalSales: Number(totalSales.toFixed(2)),
+      totalEarnings: Number(totalSales.toFixed(2)),
+      netRevenue: Number(netRevenue.toFixed(2)),
+      totalOrders: totalOrdersCount,
+      confirmedOrdersCount,
+      deliveredOrdersCount,
       activeProducts,
       totalProducts,
-      totalOrders: totalOrdersCount,
       pendingOrders: pendingOrdersCount,
       sellerStatus: sellerUser?.seller_status || 'pending',
       storeName: sellerUser?.store_name || sellerUser?.name,
       shopId: sellerUser?.shop_id,
       businessType: sellerUser?.business_type,
-      recentOrders: recentOrders.slice(0, 5),
+      recentOrders: recentOrders.slice(0, 10),
     };
   },
 

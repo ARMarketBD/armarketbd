@@ -193,7 +193,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           label: 'Seller Verification',
           icon: BadgeCheck,
           badge: pendingVerificationsCount > 0 ? pendingVerificationsCount : undefined,
-          badgeColor: 'bg-amber-400 text-slate-900',
+          badgeColor: 'bg-amber-400 text-slate-900 font-bold',
         },
         { key: 'commission-settings', label: 'Commission Settings', icon: Percent },
         { key: 'delivery-settings', label: 'Delivery Settings', icon: Truck },
@@ -436,7 +436,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
-                          {item.badge !== undefined && (
+                          {item.badge !== undefined && Number(item.badge) > 0 && (
                             <span
                               className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${
                                 item.badgeColor || 'bg-amber-400 text-slate-900'

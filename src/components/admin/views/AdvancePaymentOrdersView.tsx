@@ -166,6 +166,13 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
 
   // Filtered orders list for advance payment orders
   const advanceOrders = orders.filter((o) => {
+    // Retail orders strictly bypass Advance Payment Orders and Import payment audit
+    const isRetail =
+      o.order_segment === 'retail' ||
+      (!o.order_segment &&
+        !o.items?.some((i: any) => i.segment === 'wholesale' || i.segment === 'import' || i.originCountry));
+    if (isRetail) return false;
+
     const hasAdvance =
       o.is_advance_paid ||
       o.requires_advance ||

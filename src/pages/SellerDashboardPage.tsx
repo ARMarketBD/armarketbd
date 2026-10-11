@@ -40,10 +40,16 @@ import {
   Mail,
   RefreshCw,
   Truck,
+  CheckSquare,
+  Square,
+  Printer,
+  Download,
+  Layers,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { KycFileUpload } from '../components/KycFileUpload';
 import { adminApi } from '../services/adminApi';
+import { InvoiceView } from '../components/InvoiceView';
 
 export interface SellerDashboardPageProps {
   onNavigateHome: () => void;
@@ -215,6 +221,9 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     },
   ]);
 
+  const seenNotificationIdsRef = React.useRef<Set<string>>(new Set());
+  const isInitialNotifLoadRef = React.useRef<boolean>(true);
+
   const fetchSellerNotifications = async () => {
     try {
       const res = await fetch('/api/seller/notifications', {
@@ -223,16 +232,63 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       });
       const data = await res.json();
       if (res.ok && data.success && Array.isArray(data.notifications)) {
-        if (data.notifications.length > 0) {
-          const formatted = data.notifications.map((n: any) => ({
+        const formatted = data.notifications.map((n: any) => {
+          const rawTitle = n.title;
+          let derivedTitle = rawTitle;
+          if (!derivedTitle) {
+            const msg = n.message || '';
+            const msgLower = msg.toLowerCase();
+            if (msg.includes('KYC') || msgLower.includes('kyc') || msgLower.includes('verification') || msgLower.includes('documents')) {
+              if (msgLower.includes('approved') || msgLower.includes('verified')) {
+                derivedTitle = 'KYC Approved';
+              } else if (msgLower.includes('rejected')) {
+                derivedTitle = 'KYC Rejected';
+              } else if (msgLower.includes('additional documents') || msgLower.includes('documents are required') || msgLower.includes('need_docs')) {
+                derivedTitle = 'KYC Documents Required';
+              } else if (msgLower.includes('suspended')) {
+                derivedTitle = 'Account Suspended';
+              } else {
+                derivedTitle = 'KYC Under Review';
+              }
+            } else if (msg.includes('Retail')) {
+              derivedTitle = 'New Retail Order Confirmed!';
+            } else if (msg.includes('Wholesale')) {
+              derivedTitle = 'New Wholesale Order Confirmed!';
+            } else if (msg.includes('Import')) {
+              derivedTitle = 'New Import Order Confirmed!';
+            } else if (msgLower.includes('order')) {
+              derivedTitle = 'Order Notification';
+            } else {
+              derivedTitle = 'Seller Notification';
+            }
+          }
+          return {
             id: n.id,
-            title: n.title || (n.message?.includes('Wholesale') ? 'New Wholesale Order Received' : 'New Order Received'),
+            title: derivedTitle,
             message: n.message,
-            time: n.created_at ? new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now',
+            time: n.created_at
+              ? new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              : 'Just now',
             read: Boolean(n.read),
-          }));
-          setNotifications(formatted);
+          };
+        });
+
+        // Trigger real-time alert and auto-sync orders if new notification arrives
+        if (!isInitialNotifLoadRef.current) {
+          formatted.forEach((notif: any) => {
+            if (!seenNotificationIdsRef.current.has(notif.id)) {
+              seenNotificationIdsRef.current.add(notif.id);
+              onShowToast(`🔔 ${notif.title}: ${notif.message}`);
+              // Real-time synchronization: refresh seller orders list immediately
+              fetchSellerOrders(false);
+            }
+          });
+        } else {
+          formatted.forEach((notif: any) => seenNotificationIdsRef.current.add(notif.id));
+          isInitialNotifLoadRef.current = false;
         }
+
+        setNotifications(formatted);
       }
     } catch {
       // Ignored
@@ -244,6 +300,55 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     const notifInterval = setInterval(fetchSellerNotifications, 3000);
     return () => clearInterval(notifInterval);
   }, []);
+
+  // Real-Time Database Sales & Revenue Overview State
+  const [overviewStats, setOverviewStats] = useState<{
+    totalSales: number;
+    totalOrders: number;
+    netRevenue: number;
+    confirmedOrdersCount: number;
+    deliveredOrdersCount: number;
+    recentOrders: any[];
+    isLoading: boolean;
+  }>({
+    totalSales: 0,
+    totalOrders: 0,
+    netRevenue: 0,
+    confirmedOrdersCount: 0,
+    deliveredOrdersCount: 0,
+    recentOrders: [],
+    isLoading: true,
+  });
+
+  const fetchOverviewStats = async (showSpinner = false) => {
+    if (showSpinner) {
+      setOverviewStats((prev) => ({ ...prev, isLoading: true }));
+    }
+    try {
+      const res = await fetch('/api/seller/overview-stats', {
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setOverviewStats({
+          totalSales: Number(data.totalSales ?? data.totalEarnings ?? 0),
+          totalOrders: Number(data.totalOrders ?? 0),
+          netRevenue: Number(data.netRevenue ?? data.totalSales ?? data.totalEarnings ?? 0),
+          confirmedOrdersCount: Number(data.confirmedOrdersCount ?? 0),
+          deliveredOrdersCount: Number(data.deliveredOrdersCount ?? 0),
+          recentOrders: Array.isArray(data.recentOrders) ? data.recentOrders : [],
+          isLoading: false,
+        });
+      }
+    } catch (err) {
+      console.error('Error fetching seller overview stats:', err);
+    } finally {
+      if (showSpinner) {
+        setOverviewStats((prev) => ({ ...prev, isLoading: false }));
+      }
+    }
+  };
 
   // Seller Orders State & Handlers
   const [sellerOrders, setSellerOrders] = useState<any[]>([]);
@@ -268,41 +373,60 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   };
 
   useEffect(() => {
-    if (activeTab === 'orders' && isApproved) {
-      fetchSellerOrders(true);
+    if (!isApproved) return;
 
-      // Real-time synchronization: Poll every 3 seconds so admin status changes (Delivered, Cancelled, etc.) reflect live
-      const pollInterval = setInterval(() => {
-        fetchSellerOrders(false);
-      }, 3000);
+    fetchOverviewStats(true);
+    fetchSellerOrders(activeTab === 'orders');
 
-      const handleSync = () => {
-        fetchSellerOrders(false);
-      };
+    // Real-time synchronization: Poll every 3 seconds so IVR order confirmations & dispatch changes reflect live
+    const pollInterval = setInterval(() => {
+      fetchOverviewStats(false);
+      fetchSellerOrders(false);
+    }, 3000);
 
-      window.addEventListener('order-status-updated', handleSync);
-      window.addEventListener('storage', handleSync);
+    const handleSync = () => {
+      fetchOverviewStats(false);
+      fetchSellerOrders(false);
+    };
 
-      return () => {
-        clearInterval(pollInterval);
-        window.removeEventListener('order-status-updated', handleSync);
-        window.removeEventListener('storage', handleSync);
-      };
-    }
-  }, [activeTab, isApproved]);
+    window.addEventListener('order-status-updated', handleSync);
+    window.addEventListener('storage', handleSync);
+
+    return () => {
+      clearInterval(pollInterval);
+      window.removeEventListener('order-status-updated', handleSync);
+      window.removeEventListener('storage', handleSync);
+    };
+  }, [isApproved, activeTab]);
+
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
 
   const handleUpdateOrderStatus = async (orderId: string, nextStatus: string) => {
+    if (updatingOrderId) return;
+    setUpdatingOrderId(orderId);
+
+    // Save previous state for rollback on error
+    const previousOrders = [...sellerOrders];
+
+    // Optimistic UI update: immediately update status so step flow transitions instantly
+    setSellerOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o))
+    );
+
     try {
-      const res = await fetch(`/api/seller/orders/${orderId}/status`, {
+      // Safely encode orderId so '#' never breaks the URL pathname
+      const encodedId = encodeURIComponent(orderId);
+      const res = await fetch(`/api/seller/orders/${encodedId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ status: nextStatus }),
+        body: JSON.stringify({ status: nextStatus, orderId }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
         onShowToast(data.message || `Order status updated to ${nextStatus.toUpperCase()}`);
         fetchSellerOrders(false);
+        fetchOverviewStats(false);
 
         // Real-time sync event: broadcast to Admin and Customer dashboards
         window.dispatchEvent(
@@ -317,11 +441,95 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           );
         } catch {}
       } else {
+        // Rollback optimistic update
+        setSellerOrders(previousOrders);
         onShowToast(data.error || 'Failed to update order status');
       }
-    } catch {
-      onShowToast('Network error updating order status');
+    } catch (err) {
+      console.error('Error updating order status:', err);
+      // Rollback optimistic update
+      setSellerOrders(previousOrders);
+      onShowToast('Network error updating order status. Please check your connection.');
+    } finally {
+      setUpdatingOrderId(null);
     }
+  };
+
+  // Multi-Select Orders & Invoice Modal States
+  const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
+  const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<any | null>(null);
+  const [isBulkUpdating, setIsBulkUpdating] = useState<boolean>(false);
+
+  const handleToggleSelectOrder = (orderId: string) => {
+    setSelectedOrderIds((prev) =>
+      prev.includes(orderId) ? prev.filter((id) => id !== orderId) : [...prev, orderId]
+    );
+  };
+
+  const handleSelectAllOrders = () => {
+    if (selectedOrderIds.length === sellerOrders.length) {
+      setSelectedOrderIds([]);
+    } else {
+      setSelectedOrderIds(sellerOrders.map((o) => o.id));
+    }
+  };
+
+  const handleBulkUpdateOrderStatus = async (nextStatus: string) => {
+    if (isBulkUpdating || selectedOrderIds.length === 0) return;
+    setIsBulkUpdating(true);
+    const targetIds = [...selectedOrderIds];
+    const previousOrders = [...sellerOrders];
+
+    // Optimistic UI update
+    setSellerOrders((prev) =>
+      prev.map((o) => (targetIds.includes(o.id) ? { ...o, status: nextStatus } : o))
+    );
+
+    try {
+      const res = await fetch('/api/seller/orders/bulk-status', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          orderIds: targetIds,
+          status: nextStatus,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        onShowToast(data.message || `Bulk updated ${targetIds.length} order(s) to ${nextStatus.toUpperCase()}!`);
+        setSelectedOrderIds([]);
+        fetchSellerOrders(false);
+        fetchOverviewStats(false);
+
+        window.dispatchEvent(
+          new CustomEvent('order-status-updated', {
+            detail: { orderIds: targetIds, nextStatus, timestamp: Date.now() },
+          })
+        );
+        try {
+          localStorage.setItem(
+            'ar_last_order_sync',
+            JSON.stringify({ orderIds: targetIds, nextStatus, timestamp: Date.now() })
+          );
+        } catch {}
+      } else {
+        setSellerOrders(previousOrders);
+        onShowToast(data.error || 'Failed to update orders in bulk');
+      }
+    } catch (err) {
+      console.error('Error during bulk status update:', err);
+      setSellerOrders(previousOrders);
+      onShowToast('Network error during bulk update. Please check your connection.');
+    } finally {
+      setIsBulkUpdating(false);
+    }
+  };
+
+  const getProductImage = (productId: string) => {
+    if (!productId) return '';
+    const prod = sellerProducts.find((p) => p.id === productId);
+    return prod?.image_url || (prod?.images && prod.images[0]) || prod?.image || '';
   };
 
   // KYC Form State
@@ -685,7 +893,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   ];
 
   return (
-    <div className="h-screen overflow-hidden bg-[#F8FAFA] font-sans text-slate-800 flex flex-col">
+    <div className={`h-screen overflow-hidden bg-[#F8FAFA] font-sans text-slate-800 flex flex-col ${selectedInvoiceOrder ? 'print:hidden' : ''}`}>
       
       {/* Suspended Account Blocking Modal */}
       {sellerStatus === 'suspended' && (
@@ -2011,21 +2219,120 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           {/* 1. Dashboard View (Unlocked) */}
           {activeTab === 'dashboard' && isApproved && (
             <div className="space-y-6">
-              <h2 className="text-xl font-bold text-slate-900 font-display">Sales & Revenue Overview</h2>
+              <div className="flex items-center justify-between flex-wrap gap-4">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900 font-display">Sales & Revenue Overview</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Live database statistics calculated exclusively from confirmed and delivered orders.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    fetchOverviewStats(true);
+                    fetchSellerOrders(false);
+                  }}
+                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${overviewStats.isLoading ? 'animate-spin' : ''}`} />
+                  <span>Refresh Stats</span>
+                </button>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-5 rounded-2xl bg-teal-50 border border-teal-100">
+                <div className="p-5 rounded-2xl bg-teal-50 border border-teal-100 transition-all">
                   <span className="text-xs text-teal-700 font-bold">Total Sales</span>
-                  <p className="text-2xl font-extrabold text-[#008080] mt-1">৳ 2,45,000</p>
+                  <p className="text-2xl font-extrabold text-[#008080] mt-1 font-mono">
+                    ৳ {overviewStats.totalSales.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-[11px] text-teal-700/80 mt-1 font-medium">
+                    {overviewStats.totalOrders > 0
+                      ? `From ${overviewStats.totalOrders} active order${overviewStats.totalOrders > 1 ? 's' : ''}`
+                      : '৳ 0 Total Sales'}
+                  </p>
                 </div>
-                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 transition-all">
                   <span className="text-xs text-slate-600 font-bold">Total Orders</span>
-                  <p className="text-2xl font-extrabold text-slate-900 mt-1">142 Orders</p>
+                  <p className="text-2xl font-extrabold text-slate-900 mt-1 font-mono">
+                    {overviewStats.totalOrders} {overviewStats.totalOrders === 1 ? 'Order' : 'Orders'}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-1 font-medium">
+                    {overviewStats.totalOrders > 0
+                      ? `${overviewStats.deliveredOrdersCount || 0} Delivered, ${overviewStats.confirmedOrdersCount || 0} In Pipeline`
+                      : '0 Orders in Database'}
+                  </p>
                 </div>
-                <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-100">
+                <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-100 transition-all">
                   <span className="text-xs text-emerald-700 font-bold">Net Revenue</span>
-                  <p className="text-2xl font-extrabold text-emerald-800 mt-1">৳ 2,18,500</p>
+                  <p className="text-2xl font-extrabold text-emerald-800 mt-1 font-mono">
+                    ৳ {overviewStats.netRevenue.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-[11px] text-emerald-700/80 mt-1 font-medium">
+                    {overviewStats.totalOrders > 0
+                      ? 'Net seller earnings after platform fee'
+                      : '৳ 0 Net Revenue'}
+                  </p>
                 </div>
               </div>
+
+              {/* Real-time Order Summary / Activity */}
+              {overviewStats.totalOrders === 0 ? (
+                <div className="bg-white p-8 rounded-2xl border border-dashed border-slate-200 text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto">
+                    <ShoppingBag className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-900">No Confirmed Orders Yet</h3>
+                  <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                    When customers place orders and confirm them via IVR call, your live sales and revenue will update here automatically.
+                  </p>
+                </div>
+              ) : (
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                      <ShoppingBag className="w-4 h-4 text-[#008080]" />
+                      <span>Recent Confirmed & Delivered Activity</span>
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('orders')}
+                      className="text-xs font-bold text-[#008080] hover:underline cursor-pointer flex items-center gap-1"
+                    >
+                      <span>Manage All Orders ({overviewStats.totalOrders})</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {(overviewStats.recentOrders.length > 0 ? overviewStats.recentOrders : sellerOrders.slice(0, 5)).map((ro: any) => (
+                      <div key={ro.orderId || ro.id} className="py-2.5 flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-3">
+                          <span className="font-mono font-bold text-[#008080] bg-[#008080]/10 px-2 py-0.5 rounded text-[11px]">
+                            {ro.orderId || ro.id}
+                          </span>
+                          <span className="font-medium text-slate-800">
+                            {ro.buyerName || ro.buyer_name || 'Customer'}
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            {ro.date || ro.created_at ? new Date(ro.date || ro.created_at).toLocaleDateString() : ''}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="font-mono font-bold text-slate-900">
+                            ৳{Number(ro.amount || ro.total_amount || 0).toLocaleString()}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                            (ro.status === 'delivered' || ro.status === 'completed')
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-blue-100 text-blue-800'
+                          }`}>
+                            {(ro.status || 'confirmed').replace(/_/g, ' ')}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -2204,6 +2511,125 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 </div>
               ) : (
                 <div className="space-y-4">
+                  {/* Bulk Action & Multi-Select Controller Bar */}
+                  {(() => {
+                    const selectedOrders = sellerOrders.filter((o) => selectedOrderIds.includes(o.id));
+                    const uniqueStatuses = Array.from(new Set(selectedOrders.map((o) => o.status)));
+                    const hasMixedStatuses = uniqueStatuses.length > 1;
+                    const commonStatus = uniqueStatuses.length === 1 ? uniqueStatuses[0] : null;
+
+                    let bulkNextStep: { status: string; label: string; colorClass: string; icon: any } | null = null;
+                    if (commonStatus && selectedOrders.length > 0) {
+                      const allImport = selectedOrders.every(
+                        (o) =>
+                          o.order_segment === 'import' ||
+                          o.items?.some((i: any) => i.segment === 'import' || i.originCountry || i.import_cost)
+                      );
+                      const anyImport = selectedOrders.some(
+                        (o) =>
+                          o.order_segment === 'import' ||
+                          o.items?.some((i: any) => i.segment === 'import' || i.originCountry || i.import_cost)
+                      );
+
+                      if (allImport) {
+                        if (commonStatus === 'confirmed' || commonStatus === 'processing') {
+                          bulkNextStep = { status: 'import_processing', label: '1. Start Import Processing', colorClass: 'bg-sky-600 hover:bg-sky-700', icon: Globe };
+                        } else if (commonStatus === 'import_processing') {
+                          bulkNextStep = { status: 'packing', label: '2. Mark as Packing', colorClass: 'bg-amber-600 hover:bg-amber-700', icon: Package };
+                        } else if (commonStatus === 'packing') {
+                          bulkNextStep = { status: 'awaiting_bangladesh_shipment', label: '3. Awaiting BD Shipment', colorClass: 'bg-indigo-600 hover:bg-indigo-700', icon: Truck };
+                        } else if (commonStatus === 'awaiting_bangladesh_shipment') {
+                          bulkNextStep = { status: 'ready_for_bangladesh_delivery', label: '4. Ready for BD Delivery (Trigger Courier API)', colorClass: 'bg-[#008080] hover:bg-[#006666]', icon: Truck };
+                        } else if (commonStatus === 'ready_for_bangladesh_delivery') {
+                          bulkNextStep = { status: 'shipped', label: '5. Mark as Shipped', colorClass: 'bg-purple-600 hover:bg-purple-700', icon: CheckCircle2 };
+                        }
+                      } else if (!anyImport) {
+                        if (commonStatus === 'confirmed' || commonStatus === 'processing') {
+                          bulkNextStep = { status: 'packing', label: 'Mark as Packing', colorClass: 'bg-amber-600 hover:bg-amber-700', icon: Package };
+                        } else if (commonStatus === 'packing') {
+                          bulkNextStep = { status: 'ready_for_shipment', label: 'Ready For Shipment (Trigger Courier API)', colorClass: 'bg-indigo-600 hover:bg-indigo-700', icon: Truck };
+                        } else if (commonStatus === 'ready_for_shipment') {
+                          bulkNextStep = { status: 'shipped', label: 'Mark as Shipped', colorClass: 'bg-[#008080] hover:bg-[#006666]', icon: CheckCircle2 };
+                        }
+                      }
+                    }
+
+                    const allSelected = selectedOrderIds.length > 0 && selectedOrderIds.length === sellerOrders.length;
+
+                    return (
+                      <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between flex-wrap gap-3">
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={handleSelectAllOrders}
+                            className="flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-[#008080] transition-colors cursor-pointer"
+                          >
+                            {allSelected ? (
+                              <CheckSquare className="w-5 h-5 text-[#008080]" />
+                            ) : (
+                              <Square className="w-5 h-5 text-slate-400" />
+                            )}
+                            <span>
+                              {selectedOrderIds.length === 0
+                                ? `Select All (${sellerOrders.length})`
+                                : allSelected
+                                ? 'Deselect All'
+                                : `Selected ${selectedOrderIds.length} of ${sellerOrders.length}`}
+                            </span>
+                          </button>
+                          {selectedOrderIds.length > 0 && (
+                            <span className="text-[11px] font-semibold bg-teal-50 text-[#008080] border border-teal-200 px-2.5 py-0.5 rounded-full">
+                              {selectedOrderIds.length} selected
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {selectedOrderIds.length > 0 && (
+                            <>
+                              {hasMixedStatuses ? (
+                                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-800 border border-amber-200 rounded-xl text-xs font-semibold">
+                                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                                  <span>
+                                    Mixed status selection ({uniqueStatuses.map((s) => s.replace(/_/g, ' ')).join(', ')}). Select identical status orders for bulk update.
+                                  </span>
+                                </div>
+                              ) : bulkNextStep ? (
+                                <button
+                                  type="button"
+                                  disabled={isBulkUpdating}
+                                  onClick={() => handleBulkUpdateOrderStatus(bulkNextStep!.status)}
+                                  className={`px-4 py-2 ${bulkNextStep.colorClass} disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5 active:scale-95`}
+                                >
+                                  {isBulkUpdating ? (
+                                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <bulkNextStep.icon className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>
+                                    {bulkNextStep.label} ({selectedOrderIds.length})
+                                  </span>
+                                </button>
+                              ) : (
+                                <div className="text-xs text-slate-500 italic bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+                                  Selected orders are at final status or cannot be updated further.
+                                </div>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => setSelectedOrderIds([])}
+                                className="px-3 py-1.5 text-xs text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl font-medium transition-colors cursor-pointer"
+                              >
+                                Clear Selection
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   {sellerOrders.map((order) => {
                     const status = order.status;
                     const isImportOrder =
@@ -2213,23 +2639,44 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       !isImportOrder &&
                       (order.order_segment === 'wholesale' || order.items?.some((i: any) => i.segment === 'wholesale'));
                     const isShippedOrBeyond = ['shipped', 'delivered', 'completed', 'cancelled'].includes(status);
+                    const isSelected = selectedOrderIds.includes(order.id);
 
                     // Import step flags
-                    const isImportConfirmed = isImportOrder && status === 'confirmed';
+                    const isImportConfirmed = isImportOrder && (status === 'confirmed' || status === 'processing');
                     const isImportProcessing = isImportOrder && status === 'import_processing';
                     const isImportPacking = isImportOrder && status === 'packing';
                     const isImportAwaitingShipment = isImportOrder && status === 'awaiting_bangladesh_shipment';
                     const isImportReadyDelivery = isImportOrder && status === 'ready_for_bangladesh_delivery';
 
                     // Retail / Wholesale step flags
-                    const isConfirmed = !isImportOrder && status === 'confirmed';
+                    const isConfirmed = !isImportOrder && (status === 'confirmed' || status === 'processing');
                     const isPacking = !isImportOrder && status === 'packing';
                     const isReady = !isImportOrder && status === 'ready_for_shipment';
+                    const isUpdatingThis = updatingOrderId === order.id;
 
                     return (
-                      <div key={order.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                      <div
+                        key={order.id}
+                        className={`bg-white p-5 rounded-2xl border transition-all shadow-xs space-y-4 ${
+                          isSelected ? 'border-[#008080] ring-2 ring-[#008080]/10 bg-teal-50/10' : 'border-slate-200'
+                        }`}
+                      >
                         <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-2.5">
+                            {/* Multi-Select Checkbox */}
+                            <button
+                              type="button"
+                              onClick={() => handleToggleSelectOrder(order.id)}
+                              className="p-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                              title={isSelected ? 'Deselect order' : 'Select order'}
+                            >
+                              {isSelected ? (
+                                <CheckSquare className="w-5 h-5 text-[#008080]" />
+                              ) : (
+                                <Square className="w-5 h-5 text-slate-400 hover:text-slate-600" />
+                              )}
+                            </button>
+
                             <span className="font-mono font-bold text-sm text-[#008080] bg-[#008080]/10 px-2.5 py-1 rounded-lg">
                               {order.id}
                             </span>
@@ -2250,23 +2697,100 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                               {new Date(order.created_at).toLocaleString()}
                             </span>
                           </div>
-                          <div>
-                            <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${
-                              status === 'confirmed' ? 'bg-blue-100 text-blue-700' :
-                              status === 'import_processing' ? 'bg-sky-100 text-sky-800 border border-sky-300' :
-                              status === 'packing' ? 'bg-amber-100 text-amber-800' :
-                              status === 'awaiting_bangladesh_shipment' ? 'bg-indigo-100 text-indigo-700' :
-                              status === 'ready_for_bangladesh_delivery' || status === 'ready_for_shipment' ? 'bg-teal-100 text-[#008080] border border-teal-300 font-black animate-pulse' :
-                              status === 'shipped' ? 'bg-purple-100 text-purple-700' :
-                              status === 'delivered' || status === 'completed' ? 'bg-emerald-100 text-emerald-700' :
-                              'bg-rose-100 text-rose-700'
-                            }`}>
+
+                          <div className="flex items-center gap-2.5">
+                            {/* View Invoice Button */}
+                            <button
+                              type="button"
+                              onClick={() => setSelectedInvoiceOrder(order)}
+                              className="px-3 py-1.5 bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center gap-1.5 border border-[#008080]/30 hover:border-[#008080]/50 active:scale-95 shadow-2xs"
+                              title="View, Print & Download Invoice"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-[#008080]" />
+                              <span>View Invoice</span>
+                            </button>
+
+                            <span
+                              className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${
+                                status === 'confirmed'
+                                  ? 'bg-blue-100 text-blue-700'
+                                  : status === 'import_processing'
+                                  ? 'bg-sky-100 text-sky-800 border border-sky-300'
+                                  : status === 'packing'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : status === 'awaiting_bangladesh_shipment'
+                                  ? 'bg-indigo-100 text-indigo-700'
+                                  : status === 'ready_for_bangladesh_delivery' || status === 'ready_for_shipment'
+                                  ? 'bg-teal-100 text-[#008080] border border-teal-300 font-black animate-pulse'
+                                  : status === 'shipped'
+                                  ? 'bg-purple-100 text-purple-700'
+                                  : status === 'delivered' || status === 'completed'
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : 'bg-rose-100 text-rose-700'
+                              }`}
+                            >
                               {status.replace(/_/g, ' ')}
                             </span>
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                        {/* Product Items Display with Product Images */}
+                        <div className="bg-slate-50/80 p-3 rounded-xl border border-slate-200/80 space-y-2">
+                          <div className="flex items-center justify-between text-xs font-semibold text-slate-700 border-b border-slate-200/60 pb-1.5">
+                            <span className="flex items-center gap-1.5">
+                              <Package className="w-3.5 h-3.5 text-[#008080]" />
+                              <span>Ordered Products ({order.items?.length || 0})</span>
+                            </span>
+                            <span className="text-slate-500 text-[11px]">
+                              Total: ৳{Number(order.total_amount).toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {(order.items || []).map((item: any, idx: number) => {
+                              const itemImg = item.image || item.image_url || getProductImage(item.product_id);
+                              return (
+                                <div
+                                  key={idx}
+                                  className="flex items-center gap-2.5 bg-white p-2.5 rounded-xl border border-slate-200/80 shadow-2xs hover:border-teal-200 transition-colors"
+                                >
+                                  <div className="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 shrink-0 overflow-hidden flex items-center justify-center">
+                                    {itemImg ? (
+                                      <img
+                                        src={itemImg}
+                                        alt={item.title || 'Product'}
+                                        className="w-full h-full object-cover"
+                                        onError={(e) => {
+                                          (e.target as HTMLElement).style.display = 'none';
+                                        }}
+                                      />
+                                    ) : (
+                                      <Package className="w-6 h-6 text-slate-400" />
+                                    )}
+                                  </div>
+                                  <div className="min-w-0 flex-1 text-xs">
+                                    <p className="font-bold text-slate-800 line-clamp-1" title={item.title}>
+                                      {item.title}
+                                    </p>
+                                    <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
+                                      <span className="font-extrabold text-slate-900">৳{Number(item.price || 0).toLocaleString()}</span>
+                                      <span>•</span>
+                                      <span className="px-1.5 py-0.2 bg-teal-50 text-[#008080] font-bold rounded">
+                                        Qty: {item.quantity || item.qty || 1}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <div className="text-right shrink-0 pr-1 text-xs">
+                                    <p className="font-extrabold text-[#008080]">
+                                      ৳{(Number(item.price || 0) * Number(item.quantity || item.qty || 1)).toLocaleString()}
+                                    </p>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                           <div>
                             <p className="text-slate-400 font-semibold mb-0.5">Customer Details</p>
                             <p className="font-bold text-slate-800 text-sm">{order.buyer_name}</p>
@@ -2278,22 +2802,6 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             <p className="font-bold text-slate-900 text-sm">৳{Number(order.total_amount).toLocaleString()}</p>
                             <p className="text-slate-500 mt-0.5">{order.payment_method}</p>
                             <p className="text-xs font-semibold text-slate-600 mt-1">Items: {order.items?.length || 0} product(s)</p>
-                          </div>
-                          <div>
-                            <p className="text-slate-400 font-semibold mb-0.5">Courier & Dispatch Info</p>
-                            {order.courier_dispatch ? (
-                              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-[11px] space-y-0.5">
-                                <p className="font-bold text-slate-800">{order.courier_dispatch.courier}</p>
-                                <p className="font-mono text-[#008080]">Tracking: {order.courier_dispatch.tracking_id}</p>
-                                <p className="text-slate-500 text-[10px]">Status: {order.courier_dispatch.status}</p>
-                              </div>
-                            ) : (
-                              <p className="text-slate-400 italic">
-                                {isImportOrder
-                                  ? 'Courier booking pending Ready For BD Delivery step.'
-                                  : 'Courier booking pending Ready For Shipment step.'}
-                              </p>
-                            )}
                           </div>
                         </div>
 
@@ -2313,10 +2821,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             {isImportConfirmed && (
                               <button
                                 type="button"
+                                disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'import_processing')}
-                                className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                                className="px-4 py-2 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                <Globe className="w-3.5 h-3.5" />
+                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Globe className="w-3.5 h-3.5" />}
                                 <span>1. Start Import Processing</span>
                               </button>
                             )}
@@ -2324,10 +2833,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             {isImportProcessing && (
                               <button
                                 type="button"
+                                disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'packing')}
-                                className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                                className="px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                <Package className="w-3.5 h-3.5" />
+                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Package className="w-3.5 h-3.5" />}
                                 <span>2. Mark as Packing</span>
                               </button>
                             )}
@@ -2335,10 +2845,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             {isImportPacking && (
                               <button
                                 type="button"
+                                disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'awaiting_bangladesh_shipment')}
-                                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                <Truck className="w-3.5 h-3.5" />
+                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Truck className="w-3.5 h-3.5" />}
                                 <span>3. Awaiting Bangladesh Shipment</span>
                               </button>
                             )}
@@ -2346,10 +2857,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             {isImportAwaitingShipment && (
                               <button
                                 type="button"
+                                disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'ready_for_bangladesh_delivery')}
-                                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                <Truck className="w-3.5 h-3.5" />
+                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Truck className="w-3.5 h-3.5" />}
                                 <span>4. Ready for BD Delivery (Trigger Courier API)</span>
                               </button>
                             )}
@@ -2357,10 +2869,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             {isImportReadyDelivery && (
                               <button
                                 type="button"
+                                disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'shipped')}
-                                className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                                className="px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                                 <span>5. Mark as Shipped</span>
                               </button>
                             )}
@@ -2369,10 +2882,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             {isConfirmed && (
                               <button
                                 type="button"
+                                disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'packing')}
-                                className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                                className="px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                <Package className="w-3.5 h-3.5" />
+                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Package className="w-3.5 h-3.5" />}
                                 <span>1. Mark as Packing</span>
                               </button>
                             )}
@@ -2380,10 +2894,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             {isPacking && (
                               <button
                                 type="button"
+                                disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'ready_for_shipment')}
-                                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                <Truck className="w-3.5 h-3.5" />
+                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Truck className="w-3.5 h-3.5" />}
                                 <span>2. Ready For Shipment (Trigger Courier API)</span>
                               </button>
                             )}
@@ -2391,10 +2906,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             {isReady && (
                               <button
                                 type="button"
+                                disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'shipped')}
-                                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                                 <span>3. Mark as Shipped</span>
                               </button>
                             )}
@@ -2426,8 +2942,151 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             </div>
           )}
 
+          {/* 4. Notifications View */}
+          {activeTab === 'notifications_tab' && isApproved && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between flex-wrap gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900 font-display flex items-center gap-2">
+                    <Bell className="w-5 h-5 text-[#008080]" />
+                    Real-time Notifications & Alerts
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Live notifications for verified retail orders, customer confirmations, and store activity.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchSellerNotifications}
+                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Refresh</span>
+                </button>
+              </div>
+
+              {notifications.length === 0 ? (
+                <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto">
+                    <Bell className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-base font-bold text-slate-900">No Notifications</h3>
+                  <p className="text-xs text-slate-500">You are all caught up with your latest store notifications.</p>
+                </div>
+              ) : (
+                <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100 shadow-xs">
+                  {notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      className="p-4 hover:bg-slate-50/80 transition-colors flex items-start justify-between gap-4"
+                    >
+                      <div className="flex items-start gap-3.5">
+                        <div className="p-2.5 rounded-xl bg-teal-50 text-[#008080] mt-0.5 shrink-0">
+                          <Bell className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h4 className="text-sm font-bold text-slate-900">{n.title}</h4>
+                            {!n.read && (
+                              <span className="text-[10px] bg-rose-100 text-rose-700 font-bold px-1.5 py-0.2 rounded-full">
+                                New
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">{n.message}</p>
+                        </div>
+                      </div>
+                      <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0">{n.time}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 5. Earnings & Withdraw View */}
+          {activeTab === 'earnings' && isApproved && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between flex-wrap gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900 font-display flex items-center gap-2">
+                    <DollarSign className="w-5 h-5 text-[#008080]" />
+                    Earnings & Payout Overview
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Real-time database financial balance based on confirmed and delivered customer orders.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    fetchOverviewStats(true);
+                  }}
+                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${overviewStats.isLoading ? 'animate-spin' : ''}`} />
+                  <span>Refresh</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="p-5 rounded-2xl bg-teal-50 border border-teal-100">
+                  <span className="text-xs text-teal-700 font-bold">Total Sales</span>
+                  <p className="text-2xl font-extrabold text-[#008080] mt-1 font-mono">
+                    ৳ {overviewStats.totalSales.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-[11px] text-teal-700/80 mt-1 font-medium">
+                    Gross order volume
+                  </p>
+                </div>
+                <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-100">
+                  <span className="text-xs text-emerald-700 font-bold">Net Revenue</span>
+                  <p className="text-2xl font-extrabold text-emerald-800 mt-1 font-mono">
+                    ৳ {overviewStats.netRevenue.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-[11px] text-emerald-700/80 mt-1 font-medium">
+                    Net seller earnings
+                  </p>
+                </div>
+                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200">
+                  <span className="text-xs text-slate-600 font-bold">Delivered Orders</span>
+                  <p className="text-2xl font-extrabold text-slate-900 mt-1 font-mono">
+                    {overviewStats.deliveredOrdersCount || 0} Delivered
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-1 font-medium">
+                    {overviewStats.confirmedOrdersCount || 0} in active transit
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <h3 className="text-sm font-bold text-slate-900">Withdrawal Request</h3>
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-teal-50 text-[#008080]">
+                    Real-time Balance: ৳ {overviewStats.netRevenue.toLocaleString()}
+                  </span>
+                </div>
+                {overviewStats.netRevenue <= 0 ? (
+                  <p className="text-xs text-slate-500 italic">
+                    No completed order balance available for withdrawal yet. Once orders are delivered to customers, your balance will unlock for payout.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-xs text-slate-600">
+                      Your store has an available net balance of <span className="font-bold text-[#008080]">৳ {overviewStats.netRevenue.toLocaleString()}</span>. Automatic bi-weekly disbursements are transferred directly to your verified bank or mobile financial services (MFS) account.
+                    </p>
+                    <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs flex items-center justify-between">
+                      <span className="text-slate-600 font-medium">Auto-Payout Status:</span>
+                      <span className="font-bold text-emerald-600">Eligible on next settlement cycle</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Fallback view for other unlocked tabs */}
-          {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && isApproved && (
+          {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && activeTab !== 'notifications_tab' && activeTab !== 'earnings' && isApproved && (
             <div className="space-y-4 py-8 text-center">
               <div className="w-12 h-12 rounded-2xl bg-[#008080]/10 text-[#008080] flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />
@@ -2444,6 +3103,97 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         </main>
 
       </div>
+
+      {/* 100% EXACT REPLICA INVOICE MODAL (PRINT & PDF DOWNLOAD) */}
+      {selectedInvoiceOrder && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-50 overflow-y-auto print:static print:inset-auto print:p-0 print:m-0 print:bg-transparent print:overflow-visible print:block">
+          <div className="relative max-w-4xl w-full my-auto print:max-w-none print:w-full print:m-0 print:p-0">
+            <button
+              onClick={() => setSelectedInvoiceOrder(null)}
+              className="absolute -top-10 right-0 sm:right-2 text-white bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer print-hide z-50 flex items-center gap-1"
+            >
+              <span>✕ Close Invoice</span>
+            </button>
+            <InvoiceView
+              order={{
+                ...selectedInvoiceOrder,
+                id: selectedInvoiceOrder.id,
+                created_at: selectedInvoiceOrder.created_at || selectedInvoiceOrder.date,
+                buyer_name: selectedInvoiceOrder.buyer_name || 'Valued Customer',
+                buyer_phone: selectedInvoiceOrder.buyer_phone || '01XXXXXXXXX',
+                buyer_email: selectedInvoiceOrder.buyer_email || '',
+                delivery_address:
+                  selectedInvoiceOrder.buyer_address ||
+                  selectedInvoiceOrder.delivery_address ||
+                  'Customer Delivery Address',
+                district:
+                  selectedInvoiceOrder.buyer_district ||
+                  selectedInvoiceOrder.district ||
+                  'Dhaka',
+                payment_method:
+                  selectedInvoiceOrder.payment_method ||
+                  selectedInvoiceOrder.paymentMethod ||
+                  selectedInvoiceOrder.payment_gateway ||
+                  'Cash on Delivery',
+                payment_gateway:
+                  selectedInvoiceOrder.payment_gateway ||
+                  selectedInvoiceOrder.paymentGateway ||
+                  selectedInvoiceOrder.payment_method ||
+                  selectedInvoiceOrder.paymentMethod,
+                transaction_id:
+                  selectedInvoiceOrder.transaction_id ||
+                  selectedInvoiceOrder.transactionId ||
+                  selectedInvoiceOrder.trx_id,
+                sender_number:
+                  selectedInvoiceOrder.sender_number ||
+                  selectedInvoiceOrder.senderNumber,
+                grand_total:
+                  selectedInvoiceOrder.total_amount ||
+                  selectedInvoiceOrder.grand_total,
+                subtotal:
+                  selectedInvoiceOrder.subtotal ||
+                  selectedInvoiceOrder.items?.reduce(
+                    (s: number, it: any) =>
+                      s + ((it.quantity || it.qty || 1) * (it.price || 0)),
+                    0
+                  ) ||
+                  selectedInvoiceOrder.total_amount,
+                paid_amount:
+                  selectedInvoiceOrder.paid_amount ||
+                  selectedInvoiceOrder.advance_amount ||
+                  0,
+                due_amount:
+                  selectedInvoiceOrder.due_amount !== undefined
+                    ? selectedInvoiceOrder.due_amount
+                    : (selectedInvoiceOrder.total_amount || 0) -
+                      (selectedInvoiceOrder.paid_amount || 0),
+                items: selectedInvoiceOrder.items?.map((it: any) => ({
+                  ...it,
+                  title: it.title || it.name,
+                  quantity: it.quantity || it.qty || 1,
+                  price: it.price || 0,
+                  product_id: it.product_id || it.id,
+                  image: it.image || it.image_url || getProductImage(it.product_id),
+                })),
+                status: selectedInvoiceOrder.status,
+                payment_status:
+                  selectedInvoiceOrder.payment_status ||
+                  (selectedInvoiceOrder.status === 'processing' ||
+                  selectedInvoiceOrder.status === 'completed' ||
+                  selectedInvoiceOrder.is_advance_paid
+                    ? 'paid'
+                    : 'pending'),
+              }}
+              onNavigatePage={(pageId, urlPath) => {
+                setSelectedInvoiceOrder(null);
+                if (onNavigatePage) {
+                  onNavigatePage(pageId, urlPath);
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

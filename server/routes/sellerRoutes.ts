@@ -112,10 +112,14 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
 
     res.json({
       success: true,
+      totalSales: stats.totalSales,
       totalEarnings: stats.totalEarnings,
+      netRevenue: stats.netRevenue,
       activeProducts: stats.activeProducts,
       totalProducts: stats.totalProducts,
       totalOrders: stats.totalOrders,
+      confirmedOrdersCount: stats.confirmedOrdersCount,
+      deliveredOrdersCount: stats.deliveredOrdersCount,
       pendingOrders: stats.pendingOrders,
       sellerStatus: stats.sellerStatus,
       storeName: stats.storeName,
@@ -575,9 +579,29 @@ sellerRouter.get('/orders', (req: Request, res: Response): void => {
       return true;
     });
 
+    const allProducts = db.getAllProducts();
+    const enrichedSellerOrders = sellerOrders.map((o) => ({
+      ...o,
+      items: (o.items || []).map((item) => {
+        const prod = allProducts.find((p) => p.id === item.product_id);
+        const img =
+          (item as any).image_url ||
+          (item as any).image ||
+          prod?.image_url ||
+          ((prod as any)?.images && (prod as any).images[0]) ||
+          (prod as any)?.image ||
+          '';
+        return {
+          ...item,
+          image: img,
+          image_url: img,
+        };
+      }),
+    }));
+
     res.json({
       success: true,
-      orders: sellerOrders,
+      orders: enrichedSellerOrders,
     });
   } catch (error) {
     console.error('Error fetching seller orders:', error);
@@ -603,183 +627,204 @@ sellerRouter.get('/notifications', (req: Request, res: Response): void => {
 });
 
 /**
- * PATCH /api/seller/orders/:id/status
- * Updates order status step-by-step for seller (confirmed -> packing -> ready_for_shipment -> shipped)
- * Triggers automated courier API booking upon 'ready_for_shipment'.
- * Locks status changes after 'shipped'. Delivered & Cancelled are Admin-only.
+ * Helper to execute order status transition for seller
  */
-sellerRouter.patch('/orders/:id/status', (req: Request, res: Response): void => {
-  try {
-    const sellerId = req.user!.id;
-    const { id } = req.params;
-    const { status: newStatus } = req.body;
+function executeOrderStatusTransition(
+  orderId: string,
+  newStatus: string,
+  sellerId: string
+): { success: boolean; order?: any; error?: string; status?: number } {
+  const rawId = orderId;
+  const id = decodeURIComponent(String(rawId).trim());
 
-    const order = db.findOrderById(id);
-    if (!order) {
-      res.status(404).json({ success: false, error: 'Order not found.' });
-      return;
-    }
+  if (!id) {
+    return { success: false, error: 'Order ID is required.', status: 400 };
+  }
+  if (!newStatus) {
+    return { success: false, error: 'Target status is required.', status: 400 };
+  }
 
-    // Verify order belongs to this seller
-    const isDirectSeller = (order as any).seller_id === sellerId;
-    const hasSellerItems = order.items.some((item) => {
-      const prod = db.getAllProducts().find((p) => p.id === item.product_id);
-      return (prod?.seller_id === sellerId) || (item.seller_id === sellerId);
-    });
+  const order = db.findOrderById(id);
+  if (!order) {
+    return { success: false, error: `Order '${id}' not found.`, status: 404 };
+  }
 
-    if (!isDirectSeller && !hasSellerItems) {
-      res.status(403).json({ success: false, error: 'Unauthorized access to this order.' });
-      return;
-    }
+  // Verify order belongs to this seller
+  const isDirectSeller = (order as any).seller_id === sellerId;
+  const hasSellerItems = order.items.some((item) => {
+    const prod = db.getAllProducts().find((p) => p.id === item.product_id);
+    return prod?.seller_id === sellerId || item.seller_id === sellerId;
+  });
 
-    // Restriction 1: Seller CANNOT set 'delivered' or 'cancelled'
-    if (newStatus === 'delivered' || newStatus === 'cancelled') {
-      res.status(403).json({
-        success: false,
-        error: 'Delivered and Cancelled statuses can only be managed by Admin.',
-      });
-      return;
-    }
+  if (!isDirectSeller && !hasSellerItems) {
+    return { success: false, error: 'Unauthorized access to this order.', status: 403 };
+  }
 
-    // Restriction 2: If current status is 'shipped' or further, seller permission is locked
-    if (['shipped', 'delivered', 'completed', 'cancelled'].includes(order.status)) {
-      res.status(403).json({
-        success: false,
-        error: 'Seller status changes are locked after shipment. Final updates are managed by Admin.',
-      });
-      return;
-    }
+  // If order is already at new status
+  if (order.status === newStatus) {
+    return { success: true, order };
+  }
 
-    const isImport =
-      order.order_segment === 'import' ||
-      order.items?.some((i: any) => i.segment === 'import' || i.originCountry || i.import_cost);
-
-    if (isImport) {
-      // Validate step-by-step progression for Import:
-      // Confirmed ➔ Import Processing ➔ Packing ➔ Awaiting Bangladesh Shipment ➔ Ready for Bangladesh Delivery ➔ Shipped
-      if (order.status === 'confirmed' && newStatus !== 'import_processing') {
-        res.status(400).json({
-          success: false,
-          error: 'Step 1 required for Import: Confirmed order must first be marked as Import Processing.',
-        });
-        return;
-      }
-      if (order.status === 'import_processing' && newStatus !== 'packing') {
-        res.status(400).json({
-          success: false,
-          error: 'Step 2 required for Import: Import Processing order must be marked as Packing.',
-        });
-        return;
-      }
-      if (order.status === 'packing' && newStatus !== 'awaiting_bangladesh_shipment') {
-        res.status(400).json({
-          success: false,
-          error: 'Step 3 required for Import: Packing order must be marked as Awaiting Bangladesh Shipment.',
-        });
-        return;
-      }
-      if (order.status === 'awaiting_bangladesh_shipment' && newStatus !== 'ready_for_bangladesh_delivery') {
-        res.status(400).json({
-          success: false,
-          error: 'Step 4 required for Import: Awaiting Bangladesh Shipment order must be marked as Ready for Bangladesh Delivery.',
-        });
-        return;
-      }
-      if (order.status === 'ready_for_bangladesh_delivery' && newStatus !== 'shipped') {
-        res.status(400).json({
-          success: false,
-          error: 'Step 5 required for Import: Ready for Bangladesh Delivery order must be marked as Shipped.',
-        });
-        return;
-      }
-
-      const allowedImportStatuses = [
-        'import_processing',
-        'packing',
-        'awaiting_bangladesh_shipment',
-        'ready_for_bangladesh_delivery',
-        'shipped',
-      ];
-      if (!allowedImportStatuses.includes(newStatus)) {
-        res.status(400).json({ success: false, error: 'Invalid status for import seller update.' });
-        return;
-      }
-    } else {
-      // Validate step-by-step progression for Retail & Wholesale:
-      // Confirmed ➔ Packing ➔ Ready For Shipment ➔ Shipped
-      if (order.status === 'confirmed' && newStatus !== 'packing') {
-        res.status(400).json({
-          success: false,
-          error: 'Step 1 required: Confirmed order must first be marked as Packing.',
-        });
-        return;
-      }
-      if (order.status === 'packing' && newStatus !== 'ready_for_shipment') {
-        res.status(400).json({
-          success: false,
-          error: 'Step 2 required: Packing order must be marked as Ready For Shipment.',
-        });
-        return;
-      }
-      if (order.status === 'ready_for_shipment' && newStatus !== 'shipped') {
-        res.status(400).json({
-          success: false,
-          error: 'Step 3 required: Ready For Shipment order must be marked as Shipped.',
-        });
-        return;
-      }
-
-      const allowedSellerStatuses = ['packing', 'ready_for_shipment', 'shipped'];
-      if (!allowedSellerStatuses.includes(newStatus)) {
-        res.status(400).json({ success: false, error: 'Invalid status for seller update.' });
-        return;
-      }
-    }
-
-    const updates: Partial<any> = {
-      status: newStatus,
-      status_history: {
-        ...(order.status_history || {}),
-        [`${newStatus}_at`]: new Date().toISOString(),
-      },
+  // Restriction 1: Seller CANNOT set 'delivered' or 'cancelled'
+  if (newStatus === 'delivered' || newStatus === 'cancelled') {
+    return {
+      success: false,
+      error: 'Delivered and Cancelled statuses can only be managed by Admin.',
+      status: 403,
     };
+  }
 
-    // Auto Courier API trigger:
-    // Retail/Wholesale: triggers on 'ready_for_shipment'
-    // Import: triggers on 'ready_for_bangladesh_delivery'
-    if (newStatus === 'ready_for_shipment' || newStatus === 'ready_for_bangladesh_delivery') {
-      updates.courier_dispatch = {
-        courier: 'Steadfast / RedX Express API',
-        tracking_id: `STF-${Math.floor(100000 + Math.random() * 900000)}`,
-        dispatched_at: new Date().toISOString(),
-        status: 'booking_requested',
-        message: isImport
-          ? 'Automated courier API request triggered successfully. Parcel ready for pickup in Bangladesh warehouse.'
-          : 'Automated courier API request triggered successfully. Parcel ready for pickup.',
+  // Restriction 2: If current status is 'shipped' or further, seller permission is locked
+  if (['shipped', 'delivered', 'completed', 'cancelled'].includes(order.status)) {
+    return {
+      success: false,
+      error: 'Seller status changes are locked after shipment. Final updates are managed by Admin.',
+      status: 403,
+    };
+  }
+
+  const isImport =
+    order.order_segment === 'import' ||
+    order.items?.some((i: any) => i.segment === 'import' || i.originCountry || i.import_cost);
+
+  if (isImport) {
+    if (['confirmed', 'processing'].includes(order.status) && newStatus !== 'import_processing') {
+      return {
+        success: false,
+        error: 'Step 1 required for Import: Confirmed order must first be marked as Import Processing.',
+        status: 400,
+      };
+    }
+    if (order.status === 'import_processing' && newStatus !== 'packing') {
+      return {
+        success: false,
+        error: 'Step 2 required for Import: Import Processing order must be marked as Packing.',
+        status: 400,
+      };
+    }
+    if (order.status === 'packing' && newStatus !== 'awaiting_bangladesh_shipment') {
+      return {
+        success: false,
+        error: 'Step 3 required for Import: Packing order must be marked as Awaiting Bangladesh Shipment.',
+        status: 400,
+      };
+    }
+    if (order.status === 'awaiting_bangladesh_shipment' && newStatus !== 'ready_for_bangladesh_delivery') {
+      return {
+        success: false,
+        error: 'Step 4 required for Import: Awaiting Bangladesh Shipment order must be marked as Ready for Bangladesh Delivery.',
+        status: 400,
+      };
+    }
+    if (order.status === 'ready_for_bangladesh_delivery' && newStatus !== 'shipped') {
+      return {
+        success: false,
+        error: 'Step 5 required for Import: Ready for Bangladesh Delivery order must be marked as Shipped.',
+        status: 400,
       };
     }
 
-    const updatedOrder = db.updateOrder(id, updates);
-
-    // Notify buyer
-    if (updatedOrder?.buyer_id) {
-      db.addUserNotification(
-        updatedOrder.buyer_id,
-        `আপনার অর্ডার #${updatedOrder.id}-এর স্ট্যাটাস আপডেট হয়ে হয়েছে: ${newStatus.toUpperCase()}`,
-        'success'
-      );
+    const allowedImportStatuses = [
+      'import_processing',
+      'packing',
+      'awaiting_bangladesh_shipment',
+      'ready_for_bangladesh_delivery',
+      'shipped',
+    ];
+    if (!allowedImportStatuses.includes(newStatus)) {
+      return { success: false, error: 'Invalid status for import seller update.', status: 400 };
+    }
+  } else {
+    if (['confirmed', 'processing'].includes(order.status) && newStatus !== 'packing') {
+      return {
+        success: false,
+        error: 'Step 1 required: Confirmed order must first be marked as Packing.',
+        status: 400,
+      };
+    }
+    if (order.status === 'packing' && newStatus !== 'ready_for_shipment') {
+      return {
+        success: false,
+        error: 'Step 2 required: Packing order must be marked as Ready For Shipment.',
+        status: 400,
+      };
+    }
+    if (order.status === 'ready_for_shipment' && newStatus !== 'shipped') {
+      return {
+        success: false,
+        error: 'Step 3 required: Ready For Shipment order must be marked as Shipped.',
+        status: 400,
+      };
     }
 
-    // Real-time notification for admin
-    db.getAllUsers()
-      .filter((u) => u.role === 'admin' || (u.role as string) === 'super_admin')
-      .forEach((admin) => {
-        db.addUserNotification(
-          admin.id,
-          `সেলার #${sellerId} অর্ডার #${id}-এর স্ট্যাটাস আপডেট করেছে: ${newStatus.toUpperCase()}`,
-          'info'
-        );
-      });
+    const allowedSellerStatuses = ['packing', 'ready_for_shipment', 'shipped'];
+    if (!allowedSellerStatuses.includes(newStatus)) {
+      return { success: false, error: 'Invalid status for seller update.', status: 400 };
+    }
+  }
+
+  const updates: Partial<any> = {
+    status: newStatus,
+    status_history: {
+      ...(order.status_history || {}),
+      [`${newStatus}_at`]: new Date().toISOString(),
+    },
+  };
+
+  if (newStatus === 'ready_for_shipment' || newStatus === 'ready_for_bangladesh_delivery') {
+    updates.courier_dispatch = {
+      courier: 'Steadfast / RedX Express API',
+      tracking_id: `STF-${Math.floor(100000 + Math.random() * 900000)}`,
+      dispatched_at: new Date().toISOString(),
+      status: 'booking_requested',
+      message: isImport
+        ? 'Automated courier API request triggered successfully. Parcel ready for pickup in Bangladesh warehouse.'
+        : 'Automated courier API request triggered successfully. Parcel ready for pickup.',
+    };
+  }
+
+  const updatedOrder = db.updateOrder(order.id, updates);
+
+  // Notify buyer (English)
+  if (updatedOrder?.buyer_id) {
+    const cleanBuyerOrderId = updatedOrder.id.startsWith('#') ? updatedOrder.id : `#${updatedOrder.id}`;
+    db.addUserNotification(
+      updatedOrder.buyer_id,
+      `Your order ${cleanBuyerOrderId} status has been updated to: ${newStatus.toUpperCase()}`,
+      'success',
+      `Order Status: ${newStatus.toUpperCase()}`
+    );
+  }
+
+  // Real-time notification for admin in 100% English
+  const cleanSellerId = sellerId || (order as any).seller_id || 'Seller';
+  const cleanAdminOrderId = order.id.startsWith('#') ? order.id : `#${order.id}`;
+  const statusUpper = newStatus.toUpperCase();
+
+  db.notifyAdmins(
+    `Order Status: ${statusUpper}`,
+    `Seller ${cleanSellerId} updated order ${cleanAdminOrderId} status to: ${statusUpper}`,
+    'order',
+    'orders'
+  );
+
+  return { success: true, order: updatedOrder };
+}
+
+/**
+ * Single order status update by seller
+ */
+const handleSellerOrderStatusUpdate = (req: Request, res: Response): void => {
+  try {
+    const sellerId = req.user!.id;
+    const rawId = req.params.id || req.body.orderId || req.body.id || (req.query.orderId as string) || '';
+    const { status: newStatus } = req.body;
+
+    const result = executeOrderStatusTransition(rawId, newStatus, sellerId);
+    if (!result.success) {
+      res.status(result.status || 400).json({ success: false, error: result.error });
+      return;
+    }
 
     res.json({
       success: true,
@@ -788,10 +833,64 @@ sellerRouter.patch('/orders/:id/status', (req: Request, res: Response): void => 
           ? ' & Courier API Booking Requested!'
           : ''
       }`,
-      order: updatedOrder,
+      order: result.order,
     });
   } catch (error) {
     console.error('Error updating seller order status:', error);
     res.status(500).json({ success: false, error: 'Failed to update order status.' });
   }
-});
+};
+
+/**
+ * Bulk order status update by seller
+ */
+const handleSellerBulkOrderStatusUpdate = (req: Request, res: Response): void => {
+  try {
+    const sellerId = req.user!.id;
+    const { orderIds, status: newStatus } = req.body;
+
+    if (!Array.isArray(orderIds) || orderIds.length === 0) {
+      res.status(400).json({ success: false, error: 'Please select at least one order.' });
+      return;
+    }
+    if (!newStatus) {
+      res.status(400).json({ success: false, error: 'Target status is required.' });
+      return;
+    }
+
+    const updatedOrders: any[] = [];
+    const errors: string[] = [];
+
+    for (const rawId of orderIds) {
+      const result = executeOrderStatusTransition(rawId, newStatus, sellerId);
+      if (result.success) {
+        updatedOrders.push(result.order);
+      } else {
+        errors.push(`${rawId}: ${result.error}`);
+      }
+    }
+
+    if (updatedOrders.length === 0 && errors.length > 0) {
+      res.status(400).json({ success: false, error: errors.join('; ') });
+      return;
+    }
+
+    res.json({
+      success: true,
+      message: `Successfully updated ${updatedOrders.length} order(s) to ${newStatus.toUpperCase()}`,
+      updatedCount: updatedOrders.length,
+      orders: updatedOrders,
+      errors: errors.length > 0 ? errors : undefined,
+    });
+  } catch (error) {
+    console.error('Error in bulk order status update:', error);
+    res.status(500).json({ success: false, error: 'Failed to update bulk order status.' });
+  }
+};
+
+sellerRouter.patch('/orders/bulk-status', handleSellerBulkOrderStatusUpdate);
+sellerRouter.post('/orders/bulk-status', handleSellerBulkOrderStatusUpdate);
+sellerRouter.patch('/orders/:id/status', handleSellerOrderStatusUpdate);
+sellerRouter.patch('/orders/status', handleSellerOrderStatusUpdate);
+sellerRouter.patch('/orders/update-status', handleSellerOrderStatusUpdate);
+sellerRouter.patch('/order-status', handleSellerOrderStatusUpdate);
