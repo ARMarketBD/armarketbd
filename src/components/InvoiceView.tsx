@@ -570,7 +570,7 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage 
             ) : (
               <Download className="w-4 h-4 text-teal-400" />
             )}
-            <span>{isDownloadingPdf ? 'Generating PDF...' : 'Download PDF'}</span>
+            <span>{isDownloadingPdf ? 'Generating PDF...' : 'PDF Download'}</span>
           </button>
         </div>
       </div>

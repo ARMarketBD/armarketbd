@@ -23,6 +23,7 @@ import { IpNumberApiView } from '../../components/admin/views/IpNumberApiView';
 import { ConfirmationCallsView } from '../../components/admin/views/ConfirmationCallsView';
 import { AdvancePaymentSettingsView } from '../../components/admin/views/AdvancePaymentSettingsView';
 import { AdvancePaymentOrdersView } from '../../components/admin/views/AdvancePaymentOrdersView';
+import { CouponManagementView } from '../../components/admin/views/CouponManagementView';
 import { GeneralModuleView } from '../../components/admin/views/GeneralModuleView';
 import { useAuth } from '../../context/AuthContext';
 import { adminApi } from '../../services/adminApi';
@@ -453,6 +454,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 <AdvancePaymentOrdersView onShowToast={onShowToast} />
               )}
 
+              {activeView === 'coupon' && (
+                <CouponManagementView onShowToast={onShowToast} />
+              )}
+
               {/* All other modules handled smoothly with specialized controls */}
               {![
                 'overview',
@@ -479,6 +484,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 'seo-robots-txt',
                 'payment-tax',
                 'ip-number-api',
+                'coupon',
               ].includes(activeView) && (
                 <GeneralModuleView
                   viewKey={activeView}

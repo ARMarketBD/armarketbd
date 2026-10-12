@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Lock,
   Unlock,
@@ -353,6 +353,35 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   // Seller Orders State & Handlers
   const [sellerOrders, setSellerOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState<boolean>(false);
+  const [orderFilterTab, setOrderFilterTab] = useState<'all' | 'processing' | 'delivered' | 'cancel'>('all');
+
+  const totalOrdersCount = sellerOrders.length;
+  const deliveredOrdersCount = sellerOrders.filter(
+    (o) => o.status === 'delivered' || o.status === 'completed'
+  ).length;
+  const cancelledOrdersCount = sellerOrders.filter(
+    (o) => o.status === 'cancelled' || o.status === 'canceled' || o.ivr_status === 'cancelled'
+  ).length;
+  const processingOrdersCount = sellerOrders.filter(
+    (o) => !['delivered', 'completed', 'cancelled', 'canceled'].includes(o.status)
+  ).length;
+
+  const displayedOrders = useMemo(() => {
+    if (orderFilterTab === 'delivered') {
+      return sellerOrders.filter((o) => o.status === 'delivered' || o.status === 'completed');
+    }
+    if (orderFilterTab === 'cancel') {
+      return sellerOrders.filter(
+        (o) => o.status === 'cancelled' || o.status === 'canceled' || o.ivr_status === 'cancelled'
+      );
+    }
+    if (orderFilterTab === 'processing') {
+      return sellerOrders.filter(
+        (o) => !['delivered', 'completed', 'cancelled', 'canceled'].includes(o.status)
+      );
+    }
+    return sellerOrders;
+  }, [sellerOrders, orderFilterTab]);
 
   const fetchSellerOrders = async (showSpinner = false) => {
     if (showSpinner) setLoadingOrders(true);
@@ -467,10 +496,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   };
 
   const handleSelectAllOrders = () => {
-    if (selectedOrderIds.length === sellerOrders.length) {
+    const isAllCurrentlySelected =
+      displayedOrders.length > 0 && displayedOrders.every((o) => selectedOrderIds.includes(o.id));
+    if (isAllCurrentlySelected) {
       setSelectedOrderIds([]);
     } else {
-      setSelectedOrderIds(sellerOrders.map((o) => o.id));
+      setSelectedOrderIds(displayedOrders.map((o) => o.id));
     }
   };
 
@@ -2494,6 +2525,108 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 </button>
               </div>
 
+              {/* 1. Stat Cards: Total Orders, Delivered, Cancel */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {/* a) Total Orders Card */}
+                <div
+                  onClick={() => setOrderFilterTab('all')}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer shadow-xs hover:shadow-sm ${
+                    orderFilterTab === 'all'
+                      ? 'bg-teal-50/50 border-[#008080] ring-2 ring-[#008080]/15'
+                      : 'bg-white border-slate-200 hover:border-teal-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-semibold text-slate-500">Total Orders</p>
+                      <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display mt-1">
+                        {totalOrdersCount}
+                      </p>
+                    </div>
+                    <div className="w-12 h-12 rounded-2xl bg-[#008080]/10 text-[#008080] flex items-center justify-center shadow-2xs">
+                      <ShoppingBag className="w-6 h-6" />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between mt-3 text-[11px] font-medium text-slate-500">
+                    <span>All shop customer orders</span>
+                    {orderFilterTab === 'all' && (
+                      <span className="text-[#008080] font-bold">Active filter</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* b) Delivered Card */}
+                <div
+                  onClick={() => setOrderFilterTab(orderFilterTab === 'delivered' ? 'all' : 'delivered')}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer shadow-xs hover:shadow-sm ${
+                    orderFilterTab === 'delivered'
+                      ? 'bg-emerald-50/50 border-emerald-500 ring-2 ring-emerald-500/15'
+                      : 'bg-white border-slate-200 hover:border-emerald-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-semibold text-slate-500">Delivered</p>
+                      <p className="text-2xl sm:text-3xl font-extrabold text-emerald-700 font-display mt-1">
+                        {deliveredOrdersCount}
+                      </p>
+                    </div>
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shadow-2xs border border-emerald-100">
+                      <CheckCircle2 className="w-6 h-6" />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between mt-3 text-[11px] font-medium text-emerald-700/80">
+                    <span>Successfully fulfilled</span>
+                    {orderFilterTab === 'delivered' && (
+                      <span className="font-bold">Active filter (click to reset)</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* c) Cancel Card */}
+                <div
+                  onClick={() => setOrderFilterTab(orderFilterTab === 'cancel' ? 'all' : 'cancel')}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer shadow-xs hover:shadow-sm ${
+                    orderFilterTab === 'cancel'
+                      ? 'bg-rose-50/50 border-rose-500 ring-2 ring-rose-500/15'
+                      : 'bg-white border-slate-200 hover:border-rose-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-semibold text-slate-500">Cancel</p>
+                      <p className="text-2xl sm:text-3xl font-extrabold text-rose-600 font-display mt-1">
+                        {cancelledOrdersCount}
+                      </p>
+                    </div>
+                    <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shadow-2xs border border-rose-100">
+                      <XCircle className="w-6 h-6" />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between mt-3 text-[11px] font-medium text-rose-600/80">
+                    <span>Cancelled customer orders</span>
+                    {orderFilterTab === 'cancel' && (
+                      <span className="font-bold">Active filter (click to reset)</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {orderFilterTab !== 'all' && (
+                <div className="flex items-center justify-between bg-teal-50/60 border border-teal-200/80 px-4 py-2.5 rounded-xl text-xs">
+                  <span className="text-slate-700 font-medium">
+                    Filtered by: <span className="font-extrabold text-[#008080] uppercase">{orderFilterTab}</span> ({displayedOrders.length} orders)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOrderFilterTab('all')}
+                    className="text-[#008080] font-bold hover:underline cursor-pointer"
+                  >
+                    Clear Filter
+                  </button>
+                </div>
+              )}
+
               {loadingOrders ? (
                 <div className="py-16 text-center">
                   <div className="w-8 h-8 border-3 border-[#008080] border-t-transparent rounded-full animate-spin mx-auto"></div>
@@ -2509,11 +2642,45 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     Pending retail orders are held in the IVR Confirmation queue. Once customers confirm via phone call, they will appear here instantly.
                   </p>
                 </div>
+              ) : displayedOrders.length === 0 ? (
+                <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center space-y-3">
+                  <div
+                    className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto ${
+                      orderFilterTab === 'cancel'
+                        ? 'bg-rose-50 text-rose-600'
+                        : orderFilterTab === 'delivered'
+                        ? 'bg-emerald-50 text-emerald-600'
+                        : 'bg-slate-50 text-slate-500'
+                    }`}
+                  >
+                    {orderFilterTab === 'cancel' ? (
+                      <XCircle className="w-6 h-6" />
+                    ) : orderFilterTab === 'delivered' ? (
+                      <CheckCircle2 className="w-6 h-6" />
+                    ) : (
+                      <Clock className="w-6 h-6" />
+                    )}
+                  </div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    {orderFilterTab === 'cancel'
+                      ? 'No Cancelled Orders'
+                      : orderFilterTab === 'delivered'
+                      ? 'No Delivered Orders'
+                      : 'No Orders Found'}
+                  </h3>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    {orderFilterTab === 'cancel'
+                      ? 'There are currently no cancelled orders for your seller account. All orders are active or fulfilled.'
+                      : orderFilterTab === 'delivered'
+                      ? 'Fulfilled customer orders will appear here once marked as delivered.'
+                      : 'No orders match the selected filter.'}
+                  </p>
+                </div>
               ) : (
                 <div className="space-y-4">
                   {/* Bulk Action & Multi-Select Controller Bar */}
                   {(() => {
-                    const selectedOrders = sellerOrders.filter((o) => selectedOrderIds.includes(o.id));
+                    const selectedOrders = displayedOrders.filter((o) => selectedOrderIds.includes(o.id));
                     const uniqueStatuses = Array.from(new Set(selectedOrders.map((o) => o.status)));
                     const hasMixedStatuses = uniqueStatuses.length > 1;
                     const commonStatus = uniqueStatuses.length === 1 ? uniqueStatuses[0] : null;
@@ -2539,7 +2706,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         } else if (commonStatus === 'packing') {
                           bulkNextStep = { status: 'awaiting_bangladesh_shipment', label: '3. Awaiting BD Shipment', colorClass: 'bg-indigo-600 hover:bg-indigo-700', icon: Truck };
                         } else if (commonStatus === 'awaiting_bangladesh_shipment') {
-                          bulkNextStep = { status: 'ready_for_bangladesh_delivery', label: '4. Ready for BD Delivery (Trigger Courier API)', colorClass: 'bg-[#008080] hover:bg-[#006666]', icon: Truck };
+                          bulkNextStep = { status: 'ready_for_bangladesh_delivery', label: '4. Ready for BD Delivery', colorClass: 'bg-[#008080] hover:bg-[#006666]', icon: Truck };
                         } else if (commonStatus === 'ready_for_bangladesh_delivery') {
                           bulkNextStep = { status: 'shipped', label: '5. Mark as Shipped', colorClass: 'bg-purple-600 hover:bg-purple-700', icon: CheckCircle2 };
                         }
@@ -2547,14 +2714,14 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         if (commonStatus === 'confirmed' || commonStatus === 'processing') {
                           bulkNextStep = { status: 'packing', label: 'Mark as Packing', colorClass: 'bg-amber-600 hover:bg-amber-700', icon: Package };
                         } else if (commonStatus === 'packing') {
-                          bulkNextStep = { status: 'ready_for_shipment', label: 'Ready For Shipment (Trigger Courier API)', colorClass: 'bg-indigo-600 hover:bg-indigo-700', icon: Truck };
+                          bulkNextStep = { status: 'ready_for_shipment', label: 'Ready For Shipment', colorClass: 'bg-indigo-600 hover:bg-indigo-700', icon: Truck };
                         } else if (commonStatus === 'ready_for_shipment') {
                           bulkNextStep = { status: 'shipped', label: 'Mark as Shipped', colorClass: 'bg-[#008080] hover:bg-[#006666]', icon: CheckCircle2 };
                         }
                       }
                     }
 
-                    const allSelected = selectedOrderIds.length > 0 && selectedOrderIds.length === sellerOrders.length;
+                    const allSelected = displayedOrders.length > 0 && displayedOrders.every((o) => selectedOrderIds.includes(o.id));
 
                     return (
                       <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between flex-wrap gap-3">
@@ -2571,10 +2738,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             )}
                             <span>
                               {selectedOrderIds.length === 0
-                                ? `Select All (${sellerOrders.length})`
+                                ? `Select All (${displayedOrders.length})`
                                 : allSelected
                                 ? 'Deselect All'
-                                : `Selected ${selectedOrderIds.length} of ${sellerOrders.length}`}
+                                : `Selected ${selectedOrderIds.length} of ${displayedOrders.length}`}
                             </span>
                           </button>
                           {selectedOrderIds.length > 0 && (
@@ -2630,7 +2797,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     );
                   })()}
 
-                  {sellerOrders.map((order) => {
+                  {displayedOrders.map((order) => {
                     const status = order.status;
                     const isImportOrder =
                       order.order_segment === 'import' ||
@@ -2734,62 +2901,6 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           </div>
                         </div>
 
-                        {/* Product Items Display with Product Images */}
-                        <div className="bg-slate-50/80 p-3 rounded-xl border border-slate-200/80 space-y-2">
-                          <div className="flex items-center justify-between text-xs font-semibold text-slate-700 border-b border-slate-200/60 pb-1.5">
-                            <span className="flex items-center gap-1.5">
-                              <Package className="w-3.5 h-3.5 text-[#008080]" />
-                              <span>Ordered Products ({order.items?.length || 0})</span>
-                            </span>
-                            <span className="text-slate-500 text-[11px]">
-                              Total: ৳{Number(order.total_amount).toLocaleString()}
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            {(order.items || []).map((item: any, idx: number) => {
-                              const itemImg = item.image || item.image_url || getProductImage(item.product_id);
-                              return (
-                                <div
-                                  key={idx}
-                                  className="flex items-center gap-2.5 bg-white p-2.5 rounded-xl border border-slate-200/80 shadow-2xs hover:border-teal-200 transition-colors"
-                                >
-                                  <div className="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 shrink-0 overflow-hidden flex items-center justify-center">
-                                    {itemImg ? (
-                                      <img
-                                        src={itemImg}
-                                        alt={item.title || 'Product'}
-                                        className="w-full h-full object-cover"
-                                        onError={(e) => {
-                                          (e.target as HTMLElement).style.display = 'none';
-                                        }}
-                                      />
-                                    ) : (
-                                      <Package className="w-6 h-6 text-slate-400" />
-                                    )}
-                                  </div>
-                                  <div className="min-w-0 flex-1 text-xs">
-                                    <p className="font-bold text-slate-800 line-clamp-1" title={item.title}>
-                                      {item.title}
-                                    </p>
-                                    <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
-                                      <span className="font-extrabold text-slate-900">৳{Number(item.price || 0).toLocaleString()}</span>
-                                      <span>•</span>
-                                      <span className="px-1.5 py-0.2 bg-teal-50 text-[#008080] font-bold rounded">
-                                        Qty: {item.quantity || item.qty || 1}
-                                      </span>
-                                    </div>
-                                  </div>
-                                  <div className="text-right shrink-0 pr-1 text-xs">
-                                    <p className="font-extrabold text-[#008080]">
-                                      ৳{(Number(item.price || 0) * Number(item.quantity || item.qty || 1)).toLocaleString()}
-                                    </p>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                           <div>
                             <p className="text-slate-400 font-semibold mb-0.5">Customer Details</p>
@@ -2799,23 +2910,57 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           </div>
                           <div>
                             <p className="text-slate-400 font-semibold mb-0.5">Order Items & Total</p>
-                            <p className="font-bold text-slate-900 text-sm">৳{Number(order.total_amount).toLocaleString()}</p>
-                            <p className="text-slate-500 mt-0.5">{order.payment_method}</p>
-                            <p className="text-xs font-semibold text-slate-600 mt-1">Items: {order.items?.length || 0} product(s)</p>
+                            <div className="flex items-start gap-3 mt-1">
+                              {/* Product Image(s) side-by-side with Order Items & Total */}
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {(order.items || []).slice(0, 3).map((item: any, idx: number) => {
+                                  const itemImg = item.image || item.image_url || getProductImage(item.product_id);
+                                  return (
+                                    <div
+                                      key={idx}
+                                      className="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 shrink-0 overflow-hidden flex items-center justify-center relative shadow-2xs group"
+                                      title={`${item.title || 'Product'} (Qty: ${item.quantity || item.qty || 1})`}
+                                    >
+                                      <Package className="w-5 h-5 text-slate-300 absolute inset-auto" />
+                                      {itemImg ? (
+                                        <img
+                                          src={itemImg}
+                                          alt={item.title || 'Product'}
+                                          className="w-full h-full object-cover relative z-1"
+                                          onError={(e) => {
+                                            (e.target as HTMLElement).style.display = 'none';
+                                          }}
+                                        />
+                                      ) : null}
+                                      {(item.quantity > 1 || item.qty > 1) && (
+                                        <span className="absolute bottom-0 right-0 bg-[#008080] text-white text-[9px] font-extrabold px-1 rounded-tl z-2 leading-none py-0.5">
+                                          x{item.quantity || item.qty}
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                                {(order.items?.length || 0) > 3 && (
+                                  <div className="w-12 h-12 rounded-lg bg-teal-50 border border-teal-200 shrink-0 flex items-center justify-center text-[11px] font-bold text-[#008080]">
+                                    +{(order.items?.length || 0) - 3}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="min-w-0 flex-1">
+                                <p className="font-bold text-slate-900 text-sm">৳{Number(order.total_amount).toLocaleString()}</p>
+                                <p className="text-slate-500 mt-0.5">{order.payment_method}</p>
+                                <p className="text-xs font-semibold text-slate-600 mt-1 line-clamp-1" title={(order.items || []).map((i: any) => i.title).filter(Boolean).join(', ')}>
+                                  Items: {order.items?.length || 0} product(s)
+                                  {(order.items || []).length > 0 && ` (${(order.items || []).map((i: any) => i.title).filter(Boolean).join(', ')})`}
+                                </p>
+                              </div>
+                            </div>
                           </div>
                         </div>
 
-                        {/* Step-by-Step Status Flow & Permission Lock */}
-                        <div className="pt-3 border-t border-slate-100 flex items-center justify-between flex-wrap gap-3">
-                          <div className="text-xs text-slate-500 flex items-center gap-1.5">
-                            <ShieldCheck className="w-4 h-4 text-[#008080]" />
-                            <span>
-                              {isImportOrder
-                                ? 'Import Flow: Confirmed ➔ Import Processing ➔ Packing ➔ Awaiting BD Shipment ➔ Ready For BD Delivery (Courier API) ➔ Shipped'
-                                : 'Step Flow: Confirmed ➔ Packing ➔ Ready For Shipment (Courier API) ➔ Shipped'}
-                            </span>
-                          </div>
-
+                        {/* Order Action Buttons */}
+                        <div className="pt-3 border-t border-slate-100 flex items-center justify-end flex-wrap gap-2">
                           <div className="flex items-center gap-2 flex-wrap">
                             {/* IMPORT ORDERS STEP-BY-STEP PROGRESSION */}
                             {isImportConfirmed && (
@@ -2862,7 +3007,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                 className="px-4 py-2 bg-[#008080] hover:bg-[#006666] disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
                                 {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Truck className="w-3.5 h-3.5" />}
-                                <span>4. Ready for BD Delivery (Trigger Courier API)</span>
+                                <span>4. Ready for BD Delivery</span>
                               </button>
                             )}
 
@@ -2899,7 +3044,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                 className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
                                 {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Truck className="w-3.5 h-3.5" />}
-                                <span>2. Ready For Shipment (Trigger Courier API)</span>
+                                <span>2. Ready For Shipment</span>
                               </button>
                             )}
 
@@ -2922,10 +3067,17 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                 <span>Delivered: Order fulfilled & closed</span>
                               </span>
                             ) : status === 'cancelled' ? (
-                              <span className="px-3 py-1.5 bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-xs rounded-xl flex items-center gap-1.5">
-                                <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-                                <span>Cancelled: Order voided</span>
-                              </span>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="px-3 py-1.5 bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-xs rounded-xl flex items-center gap-1.5">
+                                  <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                                  <span>Cancelled: Order voided</span>
+                                </span>
+                                {order.cancellation_reason && (
+                                  <span className="text-[11px] text-rose-600 bg-rose-50/50 px-2.5 py-1 rounded-lg border border-rose-100 font-medium">
+                                    Reason: {order.cancellation_reason}
+                                  </span>
+                                )}
+                              </div>
                             ) : isShippedOrBeyond ? (
                               <span className="px-3 py-1.5 bg-slate-100 text-slate-600 font-semibold text-xs rounded-xl flex items-center gap-1.5">
                                 <Lock className="w-3.5 h-3.5 text-slate-500" />

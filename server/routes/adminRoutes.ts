@@ -14,6 +14,7 @@ import {
   getLiveCallMonitor,
   manualConfirmOrder,
   manualCancelOrder,
+  manualMarkUnanswered,
   manualRetryCall,
   simulateBulkOrders,
 } from '../services/ivrService';
@@ -696,6 +697,24 @@ adminRouter.post('/ivr/manual-cancel', (req: Request, res: Response): void => {
 });
 
 /**
+ * POST /api/admin/ivr/manual-unanswered
+ * Super Admin manually marks an order unanswered from Live Calls Panel
+ */
+adminRouter.post('/ivr/manual-unanswered', (req: Request, res: Response): void => {
+  try {
+    const { order_id, reason } = req.body;
+    if (!order_id) {
+      res.status(400).json({ success: false, error: 'Order ID is required' });
+      return;
+    }
+    const result = manualMarkUnanswered(order_id, reason);
+    res.json(result);
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message || 'Failed to mark order unanswered' });
+  }
+});
+
+/**
  * POST /api/admin/ivr/manual-retry
  * Super Admin manually retries calling an order from Live Calls Panel
  */
@@ -1314,4 +1333,201 @@ const handleVerifyPaymentRequest = async (req: Request, res: Response): Promise<
 
 adminRouter.post('/verify-payment', handleVerifyPaymentRequest);
 adminRouter.post('/orders/:id/verify-payment', handleVerifyPaymentRequest);
+
+// ==========================================
+// COUPONS & VOUCHER ECOSYSTEM ENDPOINTS
+// ==========================================
+
+const COUPONS_FILE = path.join(process.cwd(), 'data', 'coupons.json');
+
+function getStoredCoupons(): any[] {
+  try {
+    if (fs.existsSync(COUPONS_FILE)) {
+      return JSON.parse(fs.readFileSync(COUPONS_FILE, 'utf-8'));
+    }
+  } catch (err) {
+    console.error('Error reading coupons:', err);
+  }
+  return [];
+}
+
+function saveStoredCoupons(coupons: any[]): void {
+  try {
+    const dir = path.dirname(COUPONS_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(COUPONS_FILE, JSON.stringify(coupons, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Error saving coupons:', err);
+  }
+}
+
+/**
+ * GET /api/admin/coupons
+ */
+adminRouter.get('/coupons', (_req: Request, res: Response): void => {
+  try {
+    const coupons = getStoredCoupons();
+    res.json({ success: true, coupons });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to fetch coupons' });
+  }
+});
+
+/**
+ * POST /api/admin/coupons
+ */
+adminRouter.post('/coupons', (req: Request, res: Response): void => {
+  try {
+    const {
+      code,
+      discountType,
+      value,
+      firstOrderOnly,
+      giftableSystem,
+      intentionStrategy,
+      fundedBy,
+      sellerType,
+      categoryRestriction,
+      minPurchase,
+      maxDiscount,
+      totalUsageLimit,
+      perUserLimit,
+      startDate,
+      expiryDate,
+      popupDeadlineHours,
+      promoteBannerPopup,
+    } = req.body;
+
+    if (!code || !code.trim()) {
+      res.status(400).json({ success: false, error: 'Coupon code is required.' });
+      return;
+    }
+
+    const cleanCode = code.trim().toUpperCase();
+    const coupons = getStoredCoupons();
+
+    // Check duplicate
+    if (coupons.some((c: any) => c.code.toUpperCase() === cleanCode)) {
+      res.status(400).json({ success: false, error: `Coupon code "${cleanCode}" already exists.` });
+      return;
+    }
+
+    const newCoupon = {
+      id: `cpn_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      code: cleanCode,
+      discountType: discountType || 'percentage',
+      value: Number(value) || 0,
+      firstOrderOnly: Boolean(firstOrderOnly),
+      giftableSystem: Boolean(giftableSystem),
+      intentionStrategy: intentionStrategy || 'Manual Usage',
+      fundedBy: fundedBy || 'Admin (Platform)',
+      sellerType: sellerType || 'All Merchants',
+      categoryRestriction: categoryRestriction || 'All Categories',
+      minPurchase: Number(minPurchase) || 0,
+      maxDiscount: maxDiscount ? Number(maxDiscount) : undefined,
+      totalUsageLimit: Number(totalUsageLimit) || 100,
+      perUserLimit: Number(perUserLimit) || 1,
+      startDate: startDate || new Date().toISOString().split('T')[0],
+      expiryDate: expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
+      popupDeadlineHours: popupDeadlineHours !== undefined ? Number(popupDeadlineHours) : 24,
+      promoteBannerPopup: Boolean(promoteBannerPopup),
+      status: 'active',
+      timesUsed: 0,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    coupons.unshift(newCoupon);
+    saveStoredCoupons(coupons);
+
+    res.json({
+      success: true,
+      message: `Coupon "${cleanCode}" launched into ecosystem successfully!`,
+      coupon: newCoupon,
+    });
+  } catch (error) {
+    console.error('Error creating coupon:', error);
+    res.status(500).json({ success: false, error: 'Failed to create coupon' });
+  }
+});
+
+/**
+ * PUT /api/admin/coupons/:id
+ */
+adminRouter.put('/coupons/:id', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    const coupons = getStoredCoupons();
+    const idx = coupons.findIndex((c: any) => c.id === id);
+    if (idx === -1) {
+      res.status(404).json({ success: false, error: 'Coupon not found.' });
+      return;
+    }
+
+    const existing = coupons[idx];
+    const updated = {
+      ...existing,
+      ...req.body,
+      code: req.body.code ? req.body.code.trim().toUpperCase() : existing.code,
+      updated_at: new Date().toISOString(),
+    };
+
+    coupons[idx] = updated;
+    saveStoredCoupons(coupons);
+
+    res.json({ success: true, message: 'Coupon updated successfully.', coupon: updated });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to update coupon' });
+  }
+});
+
+/**
+ * PATCH /api/admin/coupons/:id/toggle
+ */
+adminRouter.patch('/coupons/:id/toggle', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    const coupons = getStoredCoupons();
+    const coupon = coupons.find((c: any) => c.id === id);
+    if (!coupon) {
+      res.status(404).json({ success: false, error: 'Coupon not found.' });
+      return;
+    }
+
+    coupon.status = coupon.status === 'active' ? 'inactive' : 'active';
+    coupon.updated_at = new Date().toISOString();
+    saveStoredCoupons(coupons);
+
+    res.json({
+      success: true,
+      message: `Coupon status changed to ${coupon.status.toUpperCase()}.`,
+      coupon,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to toggle coupon status' });
+  }
+});
+
+/**
+ * DELETE /api/admin/coupons/:id
+ */
+adminRouter.delete('/coupons/:id', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    let coupons = getStoredCoupons();
+    const existing = coupons.find((c: any) => c.id === id);
+    if (!existing) {
+      res.status(404).json({ success: false, error: 'Coupon not found.' });
+      return;
+    }
+
+    coupons = coupons.filter((c: any) => c.id !== id);
+    saveStoredCoupons(coupons);
+
+    res.json({ success: true, message: `Coupon "${existing.code}" deleted successfully.` });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to delete coupon' });
+  }
+});
+
 

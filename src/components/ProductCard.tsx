@@ -22,7 +22,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   compact = false,
   layout = 'grid',
 }) => {
-  const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
 
   const discountPercent =
@@ -46,42 +45,38 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         className="group relative flex flex-col sm:flex-row bg-white rounded-xl sm:rounded-2xl border border-slate-200/90 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_14px_28px_rgba(0,128,128,0.12)] hover:border-[#008080]/50 transition-all duration-300 overflow-hidden hover:-translate-y-0.5 w-full cursor-pointer select-none"
       >
         {/* Product Image Section */}
-        <div className="relative w-full sm:w-60 md:w-64 lg:w-72 h-44 sm:h-auto shrink-0 bg-[#f8fafc] overflow-hidden">
-          {/* Fallback pattern */}
-          <div className="absolute inset-0 bg-gradient-to-br from-slate-100 to-teal-50/40 flex items-center justify-center">
-            <Package className="w-8 h-8 sm:w-10 sm:h-10 text-teal-800/20" />
-          </div>
-
-          {/* Product image */}
-          {!imageError && (
+        <div className="relative w-full sm:w-60 md:w-64 lg:w-72 h-44 sm:h-auto shrink-0 bg-white overflow-hidden">
+          {/* Fallback only on image error */}
+          {imageError ? (
+            <div className="absolute inset-0 bg-slate-100 flex items-center justify-center">
+              <Package className="w-8 h-8 sm:w-10 sm:h-10 text-slate-400" />
+            </div>
+          ) : (
             <img
               src={product.image}
               alt={product.title}
               referrerPolicy="no-referrer"
-              onLoad={() => setImageLoaded(true)}
               onError={() => setImageError(true)}
-              className={`w-full h-full object-cover object-center transition-all duration-500 group-hover:scale-105 ${
-                imageLoaded ? 'opacity-100' : 'opacity-0'
-              }`}
+              className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
             />
           )}
 
           {/* Top Badges */}
           <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 flex flex-col gap-1 z-10 pointer-events-none">
             {product.segment === 'wholesale' && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100/95 backdrop-blur-sm rounded sm:rounded-md shadow-xs">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100 rounded sm:rounded-md shadow-xs">
                 <Package className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-700" />
                 Wholesale · MOQ {product.moq || 50}
               </span>
             )}
             {product.segment === 'import' && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-teal-900 bg-teal-100/95 backdrop-blur-sm rounded sm:rounded-md shadow-xs">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-teal-900 bg-teal-100 rounded sm:rounded-md shadow-xs">
                 <Globe className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#008080]" />
                 Import · {product.originCountry || 'Global'}
               </span>
             )}
             {product.segment === 'retail' && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-900 bg-emerald-100/95 backdrop-blur-sm rounded sm:rounded-md shadow-xs">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-900 bg-emerald-100 rounded sm:rounded-md shadow-xs">
                 Retail · In Stock
               </span>
             )}
@@ -104,7 +99,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             className={`absolute top-2 right-2 sm:top-2.5 sm:right-2.5 z-10 w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all shadow-sm cursor-pointer ${
               isWishlisted
                 ? 'bg-rose-50 text-rose-600 scale-105'
-                : 'bg-white/90 text-slate-600 hover:text-rose-600 hover:bg-white'
+                : 'bg-white text-slate-600 hover:text-rose-600'
             }`}
             title={isWishlisted ? 'Remove from Wishlist' : 'Add to Wishlist'}
           >
@@ -216,42 +211,38 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       className="group relative flex flex-col h-full bg-white rounded-xl sm:rounded-2xl border border-slate-200/90 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_14px_28px_rgba(0,128,128,0.12)] hover:border-[#008080]/50 transition-all duration-300 overflow-hidden hover:-translate-y-1 cursor-pointer select-none"
     >
       {/* Product Image Section */}
-      <div className="relative aspect-[4/3] w-full bg-[#f8fafc] overflow-hidden">
-        {/* Fallback pattern */}
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-100 to-teal-50/40 flex items-center justify-center">
-          <Package className="w-7 h-7 sm:w-10 sm:h-10 text-teal-800/20" />
-        </div>
-
-        {/* Product image */}
-        {!imageError && (
+      <div className="relative aspect-[4/3] w-full bg-white overflow-hidden">
+        {/* Fallback only on image error */}
+        {imageError ? (
+          <div className="absolute inset-0 bg-slate-100 flex items-center justify-center">
+            <Package className="w-7 h-7 sm:w-10 sm:h-10 text-slate-400" />
+          </div>
+        ) : (
           <img
             src={product.image}
             alt={product.title}
             referrerPolicy="no-referrer"
-            onLoad={() => setImageLoaded(true)}
             onError={() => setImageError(true)}
-            className={`w-full h-full object-cover object-center transition-all duration-500 group-hover:scale-105 ${
-              imageLoaded ? 'opacity-100' : 'opacity-0'
-            }`}
+            className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
           />
         )}
 
         {/* Top Badges (Segment) */}
         <div className="absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 flex flex-col gap-1 z-10 pointer-events-none max-w-[70%]">
           {product.segment === 'wholesale' && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100/95 backdrop-blur-sm rounded sm:rounded-md shadow-xs truncate">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100 rounded sm:rounded-md shadow-xs truncate">
               <Package className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-700 shrink-0" />
               <span className="truncate">MOQ {product.moq || 50}</span>
             </span>
           )}
           {product.segment === 'import' && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-teal-900 bg-teal-100/95 backdrop-blur-sm rounded sm:rounded-md shadow-xs truncate">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-teal-900 bg-teal-100 rounded sm:rounded-md shadow-xs truncate">
               <Globe className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#008080] shrink-0" />
               <span className="truncate">{product.originCountry || 'Import'}</span>
             </span>
           )}
           {product.segment === 'retail' && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-900 bg-emerald-100/95 backdrop-blur-sm rounded sm:rounded-md shadow-xs truncate">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-900 bg-emerald-100 rounded sm:rounded-md shadow-xs truncate">
               Retail
             </span>
           )}
@@ -276,7 +267,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           className={`absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 z-10 w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all shadow-sm cursor-pointer ${
             isWishlisted
               ? 'bg-rose-50 text-rose-600 scale-105'
-              : 'bg-white/90 text-slate-600 hover:text-rose-600 hover:bg-white'
+              : 'bg-white text-slate-600 hover:text-rose-600'
           }`}
           title={isWishlisted ? 'Remove from Wishlist' : 'Add to Wishlist'}
         >

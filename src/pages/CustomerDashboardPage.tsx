@@ -35,6 +35,7 @@ import { useAuth } from '../context/AuthContext';
 import { Product, CartItem } from '../types/marketplace';
 import { InvoiceView } from '../components/InvoiceView';
 import { PRODUCTS } from '../data/mockData';
+import { couponService, COUPONS_UPDATED_EVENT } from '../services/couponService';
 
 interface CustomerDashboardPageProps {
   onNavigateHome: () => void;
@@ -313,12 +314,58 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const [newReviewComment, setNewReviewComment] = useState('');
 
   // --- 9. Coupons State ---
-  const [coupons] = useState([
+  const [coupons, setCoupons] = useState<any[]>([
+    { code: 'NEXUS50', discount: '50% OFF', desc: 'First Order Exclusive Coupon', validUntil: '2026-11-30' },
     { code: 'ARTEAL20', discount: '20% OFF', desc: 'Teal autumn premium markdown coupon', validUntil: '2026-10-31' },
-    { code: 'WELCOMEBETA', discount: '10% OFF', desc: 'Welcome bonus code for verified testers', validUntil: '2026-12-31' },
+    { code: 'WELCOME2026', discount: '10% OFF', desc: 'Welcome bonus code for verified testers', validUntil: '2026-12-31' },
   ]);
   const [couponCodeInput, setCouponCodeInput] = useState('');
   const [appliedDiscount, setAppliedDiscount] = useState<number>(0);
+  const [appliedCouponItem, setAppliedCouponItem] = useState<any | null>(null);
+  const [discountAmount, setDiscountAmount] = useState<number>(0);
+  const [isFreeShipping, setIsFreeShipping] = useState<boolean>(false);
+  const [bannerPopupCoupon, setBannerPopupCoupon] = useState<any | null>(null);
+
+  useEffect(() => {
+    const syncCoupons = async () => {
+      try {
+        const list = await couponService.getCoupons();
+        if (list && list.length > 0) {
+          const activeList = list.filter((c) => {
+            if (c.status !== 'active') return false;
+            if (c.popupDeadlineHours) {
+              const createdTime = new Date(c.created_at || Date.now()).getTime();
+              const hoursElapsed = (Date.now() - createdTime) / (3600 * 1000);
+              if (hoursElapsed > c.popupDeadlineHours) return false;
+            }
+            return true;
+          });
+
+          const mapped = activeList.map((c) => ({
+            code: c.code,
+            discount:
+              c.discountType === 'percentage'
+                ? `${c.value}% OFF`
+                : c.discountType === 'fixed'
+                ? `৳${c.value} FLAT`
+                : 'FREE SHIPPING',
+            desc: c.firstOrderOnly
+              ? 'First Order Only · New customers'
+              : `${c.categoryRestriction || 'All Categories'} · Funded by ${c.fundedBy}`,
+            validUntil: c.expiryDate || '2026-12-31',
+            raw: c,
+          }));
+          setCoupons(mapped);
+          const pop = activeList.find((c) => c.promoteBannerPopup);
+          setBannerPopupCoupon(pop || null);
+        }
+      } catch {}
+    };
+
+    syncCoupons();
+    window.addEventListener(COUPONS_UPDATED_EVENT, syncCoupons);
+    return () => window.removeEventListener(COUPONS_UPDATED_EVENT, syncCoupons);
+  }, []);
 
   // --- 10. Following State ---
   const [followingSellers, setFollowingSellers] = useState([
@@ -374,14 +421,82 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
   const handleApplyCoupon = (e: React.FormEvent) => {
     e.preventDefault();
-    if (couponCodeInput.trim().toUpperCase() === 'ARTEAL20') {
+    const clean = couponCodeInput.trim().toUpperCase();
+    const found = coupons.find((c) => c.code.toUpperCase() === clean);
+    const subtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+
+    if (found && found.raw) {
+      const coupon = found.raw;
+
+      // 1. Category Restriction check
+      if (coupon.categoryRestriction && coupon.categoryRestriction !== 'All Categories') {
+        const matchesCategory = cart.some((item) => item.product.category?.toLowerCase() === coupon.categoryRestriction.toLowerCase());
+        if (!matchesCategory) {
+          onShowToast(`⚠️ Coupon "${coupon.code}" is restricted to category: "${coupon.categoryRestriction}".`);
+          return;
+        }
+      }
+
+      // 2. Min Purchase check
+      if (coupon.minPurchase && subtotal < coupon.minPurchase) {
+        onShowToast(`⚠️ Minimum purchase of ৳${coupon.minPurchase} required for coupon ${coupon.code}.`);
+        return;
+      }
+
+      // 3. First Order Only & Deadline check
+      if (coupon.firstOrderOnly) {
+        if (orders.length > 0) {
+          onShowToast(`⚠️ Coupon "${coupon.code}" is valid for First Order Only.`);
+          return;
+        }
+        if (coupon.popupDeadlineHours) {
+          const createdTime = new Date(coupon.created_at || Date.now()).getTime();
+          const hoursElapsed = (Date.now() - createdTime) / (3600 * 1000);
+          if (hoursElapsed > coupon.popupDeadlineHours) {
+            onShowToast(`⚠️ Coupon popup deadline (${coupon.popupDeadlineHours}h) has expired.`);
+            return;
+          }
+        }
+      }
+
+      // 4. Discount Calculation by Type
+      let calculatedDiscount = 0;
+      if (coupon.discountType === 'percentage') {
+        calculatedDiscount = (subtotal * coupon.value) / 100;
+        if (coupon.maxDiscount && calculatedDiscount > coupon.maxDiscount) {
+          calculatedDiscount = coupon.maxDiscount;
+        }
+        setDiscountAmount(calculatedDiscount);
+        setAppliedDiscount(coupon.value);
+        setIsFreeShipping(false);
+      } else if (coupon.discountType === 'fixed') {
+        calculatedDiscount = coupon.value;
+        if (calculatedDiscount > subtotal) calculatedDiscount = subtotal;
+        setDiscountAmount(calculatedDiscount);
+        setAppliedDiscount(0);
+        setIsFreeShipping(false);
+      } else if (coupon.discountType === 'free_shipping') {
+        setDiscountAmount(0);
+        setAppliedDiscount(0);
+        setIsFreeShipping(true);
+      }
+
+      setAppliedCouponItem(coupon);
+      onShowToast(`🎉 Coupon "${coupon.code}" applied successfully! (Funded by: ${coupon.fundedBy})`);
+    } else if (clean === 'ARTEAL20') {
+      const disc = (subtotal * 20) / 100;
+      setDiscountAmount(disc);
       setAppliedDiscount(20);
+      setIsFreeShipping(false);
       onShowToast('20% Autumn Discount Coupon Applied Successfully!');
-    } else if (couponCodeInput.trim().toUpperCase() === 'WELCOMEBETA') {
+    } else if (clean === 'WELCOME2026') {
+      const disc = (subtotal * 10) / 100;
+      setDiscountAmount(disc);
       setAppliedDiscount(10);
-      onShowToast('10% Welcome Beta Coupon Applied Successfully!');
+      setIsFreeShipping(false);
+      onShowToast('10% Welcome Discount Coupon Applied Successfully!');
     } else {
-      onShowToast('Invalid Voucher Code. Please check the active code!');
+      onShowToast('Invalid Voucher Code. Please check active coupons.');
     }
   };
 
@@ -1360,16 +1475,22 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       <span className="text-slate-500">Cart Subtotal:</span>
                       <span className="font-bold text-slate-800">৳{cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0)}</span>
                     </div>
-                    {appliedDiscount > 0 && (
+                    {discountAmount > 0 && (
                       <div className="flex justify-between text-emerald-600 font-semibold">
-                        <span>Applied Coupon Code Discount:</span>
-                        <span>-{appliedDiscount}%</span>
+                        <span>Discount ({appliedCouponItem?.code || 'Promo'} - {appliedCouponItem?.fundedBy || 'Admin'}):</span>
+                        <span>-৳{discountAmount.toFixed(2)}</span>
+                      </div>
+                    )}
+                    {isFreeShipping && (
+                      <div className="flex justify-between text-emerald-600 font-semibold">
+                        <span>Shipping Fee:</span>
+                        <span className="font-bold">FREE (0 ৳)</span>
                       </div>
                     )}
                     <div className="flex justify-between pt-2.5 border-t border-slate-150 text-sm">
                       <strong className="text-slate-800">Final Escrow Total:</strong>
                       <strong className="font-black text-[#008080]">
-                        ৳{cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0) * (1 - appliedDiscount / 100)}
+                        ৳{Math.max(0, cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0) - discountAmount)}
                       </strong>
                     </div>
 
@@ -2088,6 +2209,54 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 }
               }}
             />
+          </div>
+        </div>
+      )}
+
+      {/* Promotional Banner Popup Modal */}
+      {bannerPopupCoupon && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white rounded-3xl shadow-2xl border border-teal-200 w-full max-w-md overflow-hidden animate-scale-in">
+            <div className="h-1.5 bg-[#008080] w-full" />
+            <div className="p-6 text-center space-y-4">
+              <div className="w-12 h-12 bg-teal-50 rounded-2xl flex items-center justify-center mx-auto text-[#008080]">
+                <Tag className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <span className="inline-block px-3 py-1 bg-teal-50 text-[#008080] font-mono font-black text-xs rounded-full border border-teal-200">
+                  {bannerPopupCoupon.code}
+                </span>
+                <h3 className="text-lg font-black text-slate-900 mt-2">
+                  {bannerPopupCoupon.discountType === 'percentage'
+                    ? `${bannerPopupCoupon.value}% OFF Exclusive Voucher!`
+                    : bannerPopupCoupon.discountType === 'fixed'
+                    ? `৳${bannerPopupCoupon.value} Flat Discount!`
+                    : 'Free Shipping Voucher!'}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Restricted to category: <strong className="text-slate-800">{bannerPopupCoupon.categoryRestriction}</strong>. Valid for {bannerPopupCoupon.popupDeadlineHours || 24}h!
+                </p>
+              </div>
+
+              <div className="pt-3 flex gap-2">
+                <button
+                  onClick={() => {
+                    setCouponCodeInput(bannerPopupCoupon.code);
+                    setBannerPopupCoupon(null);
+                    onShowToast(`Coupon code ${bannerPopupCoupon.code} loaded to cart input!`);
+                  }}
+                  className="flex-1 py-2.5 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer"
+                >
+                  Use Code Now
+                </button>
+                <button
+                  onClick={() => setBannerPopupCoupon(null)}
+                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

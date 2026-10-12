@@ -434,7 +434,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 onMouseDown={handleMouseDownOrbit}
                 onMouseMoveCapture={handleMouseMoveOrbit}
                 onMouseUp={handleMouseUpOrbit}
-                className={`relative aspect-[4/3] sm:aspect-[16/11] bg-gradient-to-br from-[#f8fafc] via-[#f1f5f9] to-teal-50/30 flex items-center justify-center overflow-hidden select-none ${
+                className={`relative aspect-[4/3] sm:aspect-[16/11] bg-white flex items-center justify-center overflow-hidden select-none ${
                   activeViewMode === '3d-orbit'
                     ? 'cursor-grab active:cursor-grabbing'
                     : activeViewMode === 'zoom'
@@ -445,9 +445,6 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   perspective: '1200px',
                 }}
               >
-                {/* 3D Dynamic Ambient Floor Reflection Grid */}
-                <div className="absolute inset-0 opacity-15 pointer-events-none bg-[linear-gradient(to_right,#008080_1px,transparent_1px),linear-gradient(to_bottom,#008080_1px,transparent_1px)] bg-[size:32px_32px]" />
-
                 {/* Main Product Image with Tilt / Orbit Transformation */}
                 <div
                   className="relative z-10 w-[85%] h-[85%] flex items-center justify-center transition-transform duration-200 ease-out"
@@ -466,16 +463,6 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     alt={product.title}
                     className="max-w-full max-h-full object-contain filter drop-shadow-[0_20px_35px_rgba(0,128,128,0.18)] transition-all duration-300"
                   />
-
-                  {/* Specular Dynamic Shimmer Highlight moving with cursor */}
-                  {tilt.active && (
-                    <div
-                      className="absolute inset-0 pointer-events-none bg-gradient-to-tr from-transparent via-white/20 to-transparent rounded-3xl mix-blend-overlay"
-                      style={{
-                        transform: `translate(${tilt.x * 2}px, ${tilt.y * 2}px)`,
-                      }}
-                    />
-                  )}
                 </div>
 
                 {/* Zoom Magnifier Lens Window */}

@@ -361,11 +361,11 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
                   </div>
 
                   {/* Product Image */}
-                  <div className="relative w-full h-32 sm:h-40 my-1.5 sm:my-2 flex items-center justify-center overflow-hidden rounded-lg sm:rounded-xl bg-slate-50 p-1.5 sm:p-2">
+                  <div className="relative w-full h-32 sm:h-40 my-1.5 sm:my-2 flex items-center justify-center overflow-hidden rounded-lg sm:rounded-xl bg-white p-1.5 sm:p-2">
                     <img
                       src={product.image}
                       alt={product.title}
-                      className="max-h-full max-w-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300"
+                      className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
                     />
 
                     {/* Discount Pill */}

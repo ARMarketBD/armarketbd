@@ -869,6 +869,28 @@ export const adminApi = {
   },
 
   /**
+   * Manual Action Button 2b: Mark Unanswered / No Answer
+   * Moves order to Failed Calls & Unanswered and frees channel slot for next queued order
+   */
+  async manualUnansweredIvrOrder(orderId: string, reason?: string): Promise<{
+    success: boolean;
+    action?: string;
+    order?: OrderRecord;
+    message?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/ivr/manual-unanswered', {
+        method: 'POST',
+        body: JSON.stringify({ order_id: orderId, reason }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to mark order as unanswered' };
+    }
+  },
+
+  /**
    * Manual Action Button 3: Retry Call
    * Manually redial an order immediately
    */

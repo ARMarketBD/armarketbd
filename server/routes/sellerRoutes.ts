@@ -564,6 +564,11 @@ sellerRouter.get('/orders', (req: Request, res: Response): void => {
       });
       if (!isDirectSeller && !hasSellerItems) return false;
 
+      // Cancelled orders for this seller should always be accessible in the Cancel tab
+      if (o.status === 'cancelled' || (o as any).ivr_status === 'cancelled') {
+        return true;
+      }
+
       // Wholesale, Retail, and Import orders must be 'confirmed' or further to show in seller dashboard.
       // Orders in 'pending', 'pending_for_advance', 'advance_pending', or 'paid_advance' are hidden until confirmed via IVR.
       const unconfirmedStatuses = [

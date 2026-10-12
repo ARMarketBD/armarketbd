@@ -530,6 +530,8 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
         updated_at: nowIso,
       });
 
+      finishActiveCall(order_id);
+
       return {
         success: true,
         action: 'retry_scheduled',
@@ -556,6 +558,8 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
         'alert',
         'order-management'
       );
+
+      finishActiveCall(order_id);
 
       return {
         success: true,
@@ -685,70 +689,181 @@ const callQueueList: Array<{
 }> = [];
 
 /**
- * Enqueue an order for automatic IVR dialing (Queue / Bulk Orders Management)
+ * Synchronizes orders requiring IVR confirmation into a strict FIFO queue
+ * and guarantees at most MAX_CONCURRENT_CHANNELS (2) active calls.
+ * If active calls < 2, sequentially auto-dials next orders from Call Queue (FIFO).
  */
-export async function enqueueOrderForIvr(
-  orderId: string,
-  overridePhone?: string,
-  isPriority: boolean = false
-): Promise<{ status: 'calling' | 'queued'; message: string; callId?: string }> {
-  const order = db.findOrderById(orderId);
-  const phone = overridePhone || order?.buyer_phone || '+880 1711-000000';
-  const customerName = order?.buyer_name || 'Customer';
-  const amount = order?.total_amount || 0;
-  const attempts = (order?.ivr_attempts || 0) + 1;
+export function syncAndBalanceQueue(): void {
+  const allOrders = db.getAllOrders();
+  const orderMap = new Map(allOrders.map((o) => [o.id, o]));
 
-  // Remove existing entries for this order from queue
-  const existingIdx = callQueueList.findIndex((item) => item.orderId === orderId);
-  if (existingIdx !== -1) {
-    callQueueList.splice(existingIdx, 1);
+  // 1. Clean up active calls:
+  // Remove any order that has been confirmed, cancelled, delivered, or moved to failed/unanswered
+  for (const [orderId] of Array.from(activeCallsMap.entries())) {
+    const o = orderMap.get(orderId);
+    if (!o) {
+      activeCallsMap.delete(orderId);
+      continue;
+    }
+    const isResolved =
+      o.status === 'confirmed' ||
+      o.status === 'delivered' ||
+      o.status === 'completed' ||
+      o.status === 'cancelled' ||
+      o.ivr_status === 'confirmed' ||
+      o.ivr_status === 'cancelled';
+    const isFailedOrUnanswered =
+      o.ivr_status === 'unanswered' ||
+      o.ivr_status === 'busy' ||
+      o.ivr_status === 'failed' ||
+      o.ivr_status === 'manual_review_needed';
+
+    if (isResolved || isFailedOrUnanswered) {
+      activeCallsMap.delete(orderId);
+    }
   }
 
-  // Check channel availability
-  if (activeCallsMap.size < MAX_CONCURRENT_CHANNELS) {
-    // Immediate dial
-    const result = await dispatchOutboundIvrCall(orderId, phone);
-    activeCallsMap.set(orderId, {
-      callId: result.callId,
-      orderId,
+  // 2. Filter eligible orders that belong in the IVR confirmation pipeline:
+  // Must NOT be resolved (confirmed/cancelled/delivered)
+  // Must NOT be in failed/unanswered/manual_review_needed
+  // Must NOT be awaiting advance payment verification (these wait in Advance Payment Orders)
+  const eligibleOrders = allOrders.filter((o) => {
+    // Exclude resolved
+    if (
+      o.status === 'confirmed' ||
+      o.status === 'delivered' ||
+      o.status === 'completed' ||
+      o.status === 'cancelled' ||
+      o.ivr_status === 'confirmed' ||
+      o.ivr_status === 'cancelled'
+    ) {
+      return false;
+    }
+
+    // Exclude failed / unanswered / manual review (these belong in Failed Calls & Unanswered table)
+    if (
+      o.ivr_status === 'unanswered' ||
+      o.ivr_status === 'busy' ||
+      o.ivr_status === 'failed' ||
+      o.ivr_status === 'manual_review_needed'
+    ) {
+      return false;
+    }
+
+    // Exclude advance orders pending admin verification
+    if (
+      o.status === 'pending_for_advance' ||
+      o.ivr_status === 'pending_advance_verification' ||
+      (o.requires_advance && o.payment_status === 'advance_pending')
+    ) {
+      return false;
+    }
+
+    return true;
+  });
+
+  // Sort eligible orders FIFO: oldest creation/order date first
+  eligibleOrders.sort((a, b) => {
+    const timeA = new Date(a.created_at || a.updated_at || 0).getTime();
+    const timeB = new Date(b.created_at || b.updated_at || 0).getTime();
+    return timeA - timeB;
+  });
+
+  // 3. Separate into currently active vs waiting orders
+  const waitingOrders: typeof eligibleOrders = [];
+  for (const o of eligibleOrders) {
+    if (!activeCallsMap.has(o.id)) {
+      waitingOrders.push(o);
+    }
+  }
+
+  // 4. FIFO Auto-Dialer:
+  // If active calls < MAX_CONCURRENT_CHANNELS (2) and there are waiting orders,
+  // sequentially promote the next serial orders from FIFO queue into Active Confirmation Calls!
+  while (activeCallsMap.size < MAX_CONCURRENT_CHANNELS && waitingOrders.length > 0) {
+    const nextOrder = waitingOrders.shift();
+    if (!nextOrder) break;
+
+    const callId = `call_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const attempts = (nextOrder.ivr_attempts || 0) + 1;
+    const phone = nextOrder.buyer_phone || '+880 1711-000000';
+    const customerName = nextOrder.buyer_name || 'Customer';
+    const amount = nextOrder.total_amount || 0;
+
+    activeCallsMap.set(nextOrder.id, {
+      callId,
+      orderId: nextOrder.id,
       phone,
       customerName,
       amount,
       startedAt: Date.now(),
       attempts,
     });
+
+    db.updateOrder(nextOrder.id, {
+      ivr_status: 'calling',
+      ivr_call_id: callId,
+      ivr_attempts: attempts,
+      ivr_last_call: new Date().toISOString(),
+      ivr_notes: `Outbound IVR call dispatched (attempt ${attempts}/3) to ${phone}. Awaiting customer DTMF response.`,
+    });
+
+    console.log(`[IVR FIFO Auto-Dialer] Promoted Order #${nextOrder.id} to Active Call (${activeCallsMap.size}/${MAX_CONCURRENT_CHANNELS})`);
+  }
+
+  // 5. Update callQueueList strictly with remaining waiting orders
+  callQueueList.length = 0;
+  waitingOrders.forEach((o, index) => {
+    callQueueList.push({
+      orderId: o.id,
+      phone: o.buyer_phone || '+880 1711-000000',
+      customerName: o.buyer_name || 'Customer',
+      amount: o.total_amount || 0,
+      enqueuedAt: new Date(o.created_at || o.updated_at || Date.now()).getTime(),
+      attempts: o.ivr_attempts || 0,
+    });
+
+    if (o.ivr_status !== 'queued') {
+      db.updateOrder(o.id, {
+        ivr_status: 'queued',
+        ivr_notes: `Queued at position #${index + 1} in IVR Auto-Dialer FIFO Queue. Waiting for next available channel.`,
+      });
+    }
+  });
+}
+
+/**
+ * Enqueue an order for automatic IVR dialing (Queue / Bulk Orders Management)
+ */
+export async function enqueueOrderForIvr(
+  orderId: string,
+  _overridePhone?: string,
+  _isPriority: boolean = false
+): Promise<{ status: 'calling' | 'queued'; message: string; callId?: string }> {
+  const order = db.findOrderById(orderId);
+  if (order) {
+    db.updateOrder(orderId, {
+      ivr_status: 'queued',
+      ivr_notes: 'Enqueued in IVR Auto-Dialer FIFO Queue.',
+      updated_at: new Date().toISOString(),
+    });
+  }
+
+  syncAndBalanceQueue();
+
+  const isNowActive = activeCallsMap.has(orderId);
+  if (isNowActive) {
+    const session = activeCallsMap.get(orderId);
     return {
       status: 'calling',
-      callId: result.callId,
+      callId: session?.callId,
       message: `Direct Outbound Call Dispatched on SIP Trunk #${activeCallsMap.size}.`,
     };
   } else {
-    // Channel is busy with bulk orders: Push to queue
-    const queueItem = {
-      orderId,
-      phone,
-      customerName,
-      amount,
-      enqueuedAt: Date.now(),
-      attempts,
-    };
-
-    if (isPriority) {
-      callQueueList.unshift(queueItem);
-    } else {
-      callQueueList.push(queueItem);
-    }
-
-    if (order) {
-      db.updateOrder(orderId, {
-        ivr_status: 'queued',
-        ivr_notes: `Queued at position #${callQueueList.length} in IVR Auto-Dialer. Waiting for next available channel.`,
-      });
-    }
-
+    const pos = callQueueList.findIndex((item) => item.orderId === orderId) + 1;
     return {
       status: 'queued',
-      message: `All ${MAX_CONCURRENT_CHANNELS} channels active. Order placed in Call Queue at position #${callQueueList.length}.`,
+      message: `All ${MAX_CONCURRENT_CHANNELS} channels active. Order placed in Call Queue at position #${pos || callQueueList.length}.`,
     };
   }
 }
@@ -757,30 +872,7 @@ export async function enqueueOrderForIvr(
  * Process next queued item if trunk channels are available
  */
 export async function processNextQueueItem() {
-  if (activeCallsMap.size >= MAX_CONCURRENT_CHANNELS) return;
-  if (callQueueList.length === 0) return;
-
-  const nextItem = callQueueList.shift();
-  if (!nextItem) return;
-
-  const order = db.findOrderById(nextItem.orderId);
-  if (!order || order.status === 'cancelled' || order.status === 'confirmed') {
-    // Skip already resolved orders
-    processNextQueueItem();
-    return;
-  }
-
-  console.log(`[IVR Queue] Dequeuing Order #${nextItem.orderId} for immediate dial`);
-  const result = await dispatchOutboundIvrCall(nextItem.orderId, nextItem.phone);
-  activeCallsMap.set(nextItem.orderId, {
-    callId: result.callId,
-    orderId: nextItem.orderId,
-    phone: nextItem.phone,
-    customerName: nextItem.customerName,
-    amount: nextItem.amount,
-    startedAt: Date.now(),
-    attempts: nextItem.attempts,
-  });
+  syncAndBalanceQueue();
 }
 
 /**
@@ -788,27 +880,28 @@ export async function processNextQueueItem() {
  */
 export function finishActiveCall(orderId: string) {
   activeCallsMap.delete(orderId);
-  // Remove from queue if present
   const qIdx = callQueueList.findIndex((item) => item.orderId === orderId);
   if (qIdx !== -1) {
     callQueueList.splice(qIdx, 1);
   }
-  // Immediately process next order in queue
-  setTimeout(() => {
-    processNextQueueItem();
-  }, 800);
+  // Immediately promote next order in FIFO queue into live call!
+  syncAndBalanceQueue();
 }
 
 /**
  * Get comprehensive real-time live call monitoring snapshot
  */
 export function getLiveCallMonitor() {
+  // Ensure real-time queue synchronization and auto-dialer promotions are up-to-date
+  syncAndBalanceQueue();
+
   const allOrders = db.getAllOrders();
   const now = Date.now();
 
-  // Active Calls
+  // Active Calls: strictly from activeCallsMap (maximum 2)
   const activeCalls: ActiveCallSession[] = [];
-  activeCallsMap.forEach((session, orderId) => {
+  let trunkIndex = 1;
+  activeCallsMap.forEach((session) => {
     const elapsedSec = Math.max(1, Math.floor((now - session.startedAt) / 1000));
     activeCalls.push({
       callId: session.callId,
@@ -818,72 +911,24 @@ export function getLiveCallMonitor() {
       amount: session.amount,
       startedAt: session.startedAt,
       durationSeconds: elapsedSec,
-      trunk: `Trunk-BD-SIP-${(activeCalls.length % MAX_CONCURRENT_CHANNELS) + 1}`,
+      trunk: `Trunk-BD-SIP-${trunkIndex}`,
       attempts: session.attempts,
     });
+    trunkIndex++;
   });
 
-  // Also include any order marked calling in DB that might have been initialized recently
-  for (const o of allOrders) {
-    if (o.ivr_status === 'calling' && !activeCallsMap.has(o.id)) {
-      const started = o.ivr_last_call ? new Date(o.ivr_last_call).getTime() : now;
-      const elapsed = Math.max(1, Math.floor((now - started) / 1000));
-      // Auto-expire calls after 120s if no webhook arrived
-      if (elapsed < 120) {
-        activeCalls.push({
-          callId: o.ivr_call_id || `call_${o.id}`,
-          orderId: o.id,
-          phone: o.buyer_phone || '+880 1711-000000',
-          customerName: o.buyer_name,
-          amount: o.total_amount,
-          startedAt: started,
-          durationSeconds: elapsed,
-          trunk: `Trunk-BD-SIP-1`,
-          attempts: o.ivr_attempts || 1,
-        });
-      }
-    }
-  }
+  // Queued Calls: strictly from callQueueList (FIFO waiting line)
+  const queuedCalls: QueuedCallItem[] = callQueueList.map((item, index) => ({
+    orderId: item.orderId,
+    phone: item.phone,
+    customerName: item.customerName,
+    amount: item.amount,
+    enqueuedAt: item.enqueuedAt,
+    queuePosition: index + 1,
+    attempts: item.attempts,
+  }));
 
-  // Queued Calls
-  const queuedCalls: QueuedCallItem[] = [];
-  callQueueList.forEach((item, index) => {
-    queuedCalls.push({
-      orderId: item.orderId,
-      phone: item.phone,
-      customerName: item.customerName,
-      amount: item.amount,
-      enqueuedAt: item.enqueuedAt,
-      queuePosition: index + 1,
-      attempts: item.attempts,
-    });
-  });
-
-  // Also check database orders with ivr_status === 'queued' or pending confirmation (awaiting IVR confirmation)
-  for (const o of allOrders) {
-    const isPendingIvr =
-      (o.ivr_status === 'queued' ||
-        o.ivr_status === 'calling' ||
-        o.ivr_status === 'pending_call' ||
-        ((o.status === 'pending' || o.status === 'paid_advance') &&
-          o.ivr_status !== 'confirmed')) &&
-      !activeCallsMap.has(o.id) &&
-      !queuedCalls.some((q) => q.orderId === o.id);
-
-    if (isPendingIvr) {
-      queuedCalls.push({
-        orderId: o.id,
-        phone: o.buyer_phone || '+880 1711-000000',
-        customerName: o.buyer_name,
-        amount: o.total_amount,
-        enqueuedAt: o.updated_at ? new Date(o.updated_at).getTime() : new Date(o.created_at).getTime(),
-        queuePosition: queuedCalls.length + 1,
-        attempts: o.ivr_attempts || 0,
-      });
-    }
-  }
-
-  // Failed / Unanswered Calls
+  // Failed / Unanswered / Busy Calls: strictly those in failed / unanswered / manual review status
   const failedCalls = allOrders
     .filter(
       (o) =>
@@ -905,7 +950,7 @@ export function getLiveCallMonitor() {
       notes: o.ivr_notes,
     }));
 
-  // Confirmed Calls via IVR
+  // Confirmed Calls via IVR or Super Admin
   const confirmedCalls = allOrders
     .filter((o) => o.ivr_status === 'confirmed' || o.status === 'confirmed')
     .slice(0, 15)
@@ -956,6 +1001,7 @@ export function manualConfirmOrder(orderId: string) {
     status: nextStatus,
     ivr_status: 'confirmed',
     ivr_notes: '✅ Manually Confirmed by Super Admin in Live Confirmation Calls Monitor.',
+    updated_at: new Date().toISOString(),
   });
 
   db.notifyAdmins(
@@ -990,6 +1036,7 @@ export function manualConfirmOrder(orderId: string) {
     db.addUserNotification(sId, msg, 'success', title);
   });
 
+  // Finish active call session and immediately promote next FIFO order from queue
   finishActiveCall(orderId);
 
   return {
@@ -1014,6 +1061,7 @@ export function manualCancelOrder(orderId: string, reason?: string) {
     ivr_status: 'cancelled',
     cancellation_reason: cancelReason,
     ivr_notes: `❌ ${cancelReason}`,
+    updated_at: new Date().toISOString(),
   });
 
   db.notifyAdmins(
@@ -1023,6 +1071,7 @@ export function manualCancelOrder(orderId: string, reason?: string) {
     'confirmation-calls'
   );
 
+  // Finish active call session and immediately promote next FIFO order from queue
   finishActiveCall(orderId);
 
   return {
@@ -1034,24 +1083,66 @@ export function manualCancelOrder(orderId: string, reason?: string) {
 }
 
 /**
- * Manual Admin Control 3: Retry Call
- * Manually triggers an immediate dial for an order
+ * Manual Admin Control 3: Mark Unanswered / Busy / Failed
+ * Moves order to Failed Calls & Unanswered and promotes next order in queue
  */
-export async function manualRetryCall(orderId: string, overridePhone?: string) {
+export function manualMarkUnanswered(orderId: string, reason?: string) {
   const order = db.findOrderById(orderId);
   if (!order) return { success: false, error: 'Order not found' };
 
-  // Remove from failed or active state
+  const settings = getIvrSettings();
+  const currentAttempts = order.ivr_attempts || 1;
+  const nextRetryDate = new Date(Date.now() + settings.retryInterval * 60 * 1000).toISOString();
+  const note = reason || 'Customer did not answer call. Moved to Failed & Unanswered.';
+
+  const updated = db.updateOrder(orderId, {
+    ivr_status: 'unanswered',
+    ivr_next_retry: nextRetryDate,
+    ivr_notes: `⚠️ ${note} (Attempt ${currentAttempts}/${settings.maxRetries}).`,
+    updated_at: new Date().toISOString(),
+  });
+
+  // Finish active call session and immediately promote next FIFO order from queue
+  finishActiveCall(orderId);
+
+  return {
+    success: true,
+    action: 'unanswered',
+    order: updated,
+    message: `Order #${orderId} moved to Failed Calls & Unanswered.`,
+  };
+}
+
+/**
+ * Manual Admin Control 4: Retry Call
+ * Manually triggers a retry for an order (either dials immediately if channel available, or enqueues)
+ */
+export async function manualRetryCall(orderId: string, _overridePhone?: string) {
+  const order = db.findOrderById(orderId);
+  if (!order) return { success: false, error: 'Order not found' };
+
+  // Remove from active calls if present
   activeCallsMap.delete(orderId);
 
-  // Enqueue with priority
-  const result = await enqueueOrderForIvr(orderId, overridePhone, true);
+  // Reset ivr_status to queued in DB
+  db.updateOrder(orderId, {
+    ivr_status: 'queued',
+    ivr_notes: 'Manual Retry initiated by Super Admin. Placed in Call Queue.',
+    updated_at: new Date().toISOString(),
+  });
+
+  // Re-sync and balance queue
+  syncAndBalanceQueue();
+
+  const isNowActive = activeCallsMap.has(orderId);
 
   return {
     success: true,
     action: 'retry_initiated',
-    status: result.status,
-    message: result.message,
+    status: isNowActive ? 'calling' : 'queued',
+    message: isNowActive
+      ? `Slot available! Order #${orderId} is now dialing live on SIP Trunk.`
+      : `All channels busy. Order #${orderId} placed in Call Queue for next available slot.`,
     order: db.findOrderById(orderId),
   };
 }

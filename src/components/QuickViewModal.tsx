@@ -43,7 +43,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2">
           {/* Image Column */}
-          <div className="relative bg-slate-100 aspect-square md:aspect-auto">
+          <div className="relative bg-white aspect-square md:aspect-auto">
             <img
               src={product.image}
               alt={product.title}
@@ -51,11 +51,11 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
             />
             {/* Top Badges */}
             <div className="absolute top-4 left-4 flex flex-col gap-1.5">
-              <span className="px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#008080] bg-white/90 backdrop-blur-sm rounded-md shadow-xs">
+              <span className="px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#008080] bg-white rounded-md shadow-xs">
                 {product.segment.toUpperCase()}
               </span>
               {product.originCountry && (
-                <span className="px-3 py-1 text-xs font-bold text-slate-800 bg-white/90 backdrop-blur-sm rounded-md shadow-xs">
+                <span className="px-3 py-1 text-xs font-bold text-slate-800 bg-white rounded-md shadow-xs">
                   {product.originCountry}
                 </span>
               )}
