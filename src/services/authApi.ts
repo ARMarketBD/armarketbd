@@ -35,6 +35,7 @@ export interface AuthUser {
   is_locked?: boolean;
   lock_reason?: string;
   created_at: string;
+  order_count?: number;
 }
 
 export interface DevEmail {

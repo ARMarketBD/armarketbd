@@ -276,7 +276,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
     // 3. Offer Validity Window (Hours) Check
     if (matchedCoupon.popupDeadlineHours) {
-      const effectiveUserKey = user?.id || user?.customer_id || 'customer_guest';
+      const effectiveUserKey = user?.email || user?.id || user?.customer_id || 'customer_guest';
       const userWindowKey = `armarket_coupon_window_${effectiveUserKey}_${matchedCoupon.code.trim().toUpperCase()}`;
       let userStartTime = 0;
       try {
@@ -296,7 +296,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       const hoursElapsed = (Date.now() - userStartTime) / (3600 * 1000);
       if (hoursElapsed > matchedCoupon.popupDeadlineHours) {
         setIsValidatingCoupon(false);
-        setCouponError(`⚠️ Coupon expired or invalid for this category. Offer deadline (${matchedCoupon.popupDeadlineHours} Hours) has ended.`);
+        setCouponError(`⚠️ কুপনের নির্ধারিত সময়সীমা (${matchedCoupon.popupDeadlineHours} ঘণ্টা) শেষ হয়ে গেছে। কোনো ডিসকাউন্ট প্রযোজ্য নয়।`);
         return;
       }
     }
@@ -331,6 +331,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
     // 7. Strict New Customer Validation (First Order Only)
     if (matchedCoupon.firstOrderOnly) {
+      if (user?.order_count && user.order_count > 0) {
+        setIsValidatingCoupon(false);
+        setCouponError(`⚠️ কুপন "${matchedCoupon.code}" শুধুমাত্র নতুন কাস্টমারদের প্রথম অর্ডারে প্রযোজ্য (Valid for First Order Only).`);
+        return;
+      }
       try {
         const userOrdersRes = await fetch('/api/user/orders', {
           headers: { 'Content-Type': 'application/json' },
@@ -340,7 +345,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           const data = await userOrdersRes.json();
           if (data && Array.isArray(data.orders) && data.orders.length > 0) {
             setIsValidatingCoupon(false);
-            setCouponError(`⚠️ Coupon "${matchedCoupon.code}" is strictly valid for new customers (First Order Only). Prior customers cannot use this coupon.`);
+            setCouponError(`⚠️ কুপন "${matchedCoupon.code}" শুধুমাত্র নতুন কাস্টমারদের প্রথম অর্ডারে প্রযোজ্য (Valid for First Order Only).`);
             return;
           }
         }

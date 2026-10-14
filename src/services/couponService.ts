@@ -160,6 +160,10 @@ class CouponService {
     return INITIAL_COUPONS;
   }
 
+  getCachedCoupons(): CouponItem[] {
+    return this.getLocalCache();
+  }
+
   private setLocalCache(coupons: CouponItem[]): void {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(coupons));

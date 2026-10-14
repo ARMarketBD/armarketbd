@@ -317,20 +317,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const [newReviewRating, setNewReviewRating] = useState(5);
   const [newReviewComment, setNewReviewComment] = useState('');
 
-  // --- 9. Coupons State ---
-  const [coupons, setCoupons] = useState<any[]>([]);
-  const [couponCodeInput, setCouponCodeInput] = useState('');
-  const [appliedDiscount, setAppliedDiscount] = useState<number>(0);
-  const [appliedCouponItem, setAppliedCouponItem] = useState<any | null>(null);
-  const [discountAmount, setDiscountAmount] = useState<number>(0);
-  const [isFreeShipping, setIsFreeShipping] = useState<boolean>(false);
-  const [bannerPopupCoupon, setBannerPopupCoupon] = useState<any | null>(null);
-  const [copiedCouponCode, setCopiedCouponCode] = useState<string | null>(null);
-
   // Helper to retrieve user-specific dismissed popup keys from localStorage
   const getDismissedBannerPopups = (): Record<string, boolean> => {
     try {
-      const effectiveUserKey = user?.id || user?.customer_id || customerId || 'guest';
+      const effectiveUserKey = user?.email || user?.id || user?.customer_id || customerId || 'guest';
       const storageKey = `armarket_dismissed_coupon_popups_${effectiveUserKey}`;
       const stored = localStorage.getItem(storageKey);
       return stored ? JSON.parse(stored) : {};
@@ -339,11 +329,150 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     }
   };
 
+  // Synchronous coupon processor: enables instant ("zero-delay") banner popup trigger on initial render
+  const processCoupons = (allCoupons: any[]) => {
+    const isReturningCustomer = orders.length > 0 || Boolean(user?.order_count && user.order_count > 0);
+    const effectiveUserKey = user?.email || user?.id || user?.customer_id || customerId || 'guest';
+
+    const customerActiveList = (Array.isArray(allCoupons) ? allCoupons : []).filter((c) => {
+      // Status must strictly be active in coupon table
+      if (c.status !== 'active') return false;
+
+      // Strict New Customer Validation (First Order Only):
+      // Returning customers who already placed an order CANNOT see or use First Order Only coupons!
+      if (c.firstOrderOnly && isReturningCustomer) {
+        return false;
+      }
+
+      // Offer Validity Window (Hours) Check:
+      // For new customer / welcome coupons, validity window begins when the customer's account is created or first unlocked
+      if (c.popupDeadlineHours) {
+        const userWindowKey = `armarket_coupon_window_${effectiveUserKey}_${c.code.trim().toUpperCase()}`;
+        let userStartTime = 0;
+        try {
+          const saved = localStorage.getItem(userWindowKey);
+          if (saved) {
+            userStartTime = parseInt(saved, 10);
+          } else {
+            userStartTime = user?.created_at ? new Date(user.created_at).getTime() : Date.now();
+            localStorage.setItem(userWindowKey, userStartTime.toString());
+          }
+        } catch {
+          userStartTime = user?.created_at ? new Date(user.created_at).getTime() : Date.now();
+        }
+
+        const hoursElapsed = (Date.now() - userStartTime) / (3600 * 1000);
+        if (hoursElapsed > c.popupDeadlineHours) {
+          return false; // User's personal validity window has expired -> auto vanishes!
+        }
+      }
+
+      // Global Campaign Expiry Date Check
+      if (c.expiryDate) {
+        const expiryTime = new Date(`${c.expiryDate}T23:59:59`).getTime();
+        if (!isNaN(expiryTime) && Date.now() > expiryTime) {
+          return false; // Global campaign expired
+        }
+      }
+
+      return true;
+    });
+
+    const mapped = customerActiveList.map((c) => {
+      let remainingHoursText: string | null = null;
+      if (c.popupDeadlineHours) {
+        const userWindowKey = `armarket_coupon_window_${effectiveUserKey}_${c.code.trim().toUpperCase()}`;
+        let userStartTime = 0;
+        try {
+          const saved = localStorage.getItem(userWindowKey);
+          if (saved) {
+            userStartTime = parseInt(saved, 10);
+          } else {
+            userStartTime = user?.created_at ? new Date(user.created_at).getTime() : Date.now();
+          }
+        } catch {
+          userStartTime = user?.created_at ? new Date(user.created_at).getTime() : Date.now();
+        }
+
+        const hoursElapsed = (Date.now() - userStartTime) / (3600 * 1000);
+        const remaining = Math.max(0, c.popupDeadlineHours - hoursElapsed);
+        if (remaining >= 1) {
+          remainingHoursText = `${Math.floor(remaining)} Hours remaining`;
+        } else {
+          remainingHoursText = `${Math.max(1, Math.floor(remaining * 60))} Minutes remaining`;
+        }
+      }
+
+      return {
+        code: c.code,
+        discount:
+          c.discountType === 'percentage'
+            ? `${c.value}% OFF`
+            : c.discountType === 'fixed'
+            ? `৳${c.value} FLAT`
+            : 'FREE SHIPPING (0 ৳)',
+        desc: c.firstOrderOnly
+          ? '✨ First Order Only · New Customer Exclusive'
+          : `${c.categoryRestriction || 'All Categories'} · Funded by ${c.fundedBy}`,
+        validUntil: c.expiryDate || '2026-12-31',
+        popupDeadlineHours: c.popupDeadlineHours,
+        remainingHoursText,
+        firstOrderOnly: Boolean(c.firstOrderOnly),
+        bannerImage: c.bannerImage,
+        categoryRestriction: c.categoryRestriction,
+        minPurchase: c.minPurchase,
+        discountType: c.discountType,
+        value: c.value,
+        raw: c,
+      };
+    });
+
+    const dismissedMap = getDismissedBannerPopups();
+    const pop = customerActiveList.find((c) => {
+      // Auto-triggers for any First Order Only coupon or banner-promoted coupon
+      if (!c.firstOrderOnly && !c.promoteBannerPopup) return false;
+      if (c.status !== 'active') return false;
+      // Strict New Customer Validation for popup:
+      if (c.firstOrderOnly && isReturningCustomer) return false;
+      // One-Time Dismissal: if dismissed before via Close/X button, never show again!
+      if (dismissedMap[c.code.trim().toUpperCase()]) return false;
+      if (c.id && dismissedMap[c.id.trim().toUpperCase()]) return false;
+      return true;
+    });
+
+    return { mapped, popup: pop || null };
+  };
+
+  // --- 9. Coupons State with Instant Cache-First Initialization ---
+  const [coupons, setCoupons] = useState<any[]>(() => {
+    try {
+      const cached = couponService.getCachedCoupons();
+      return processCoupons(cached).mapped;
+    } catch {
+      return [];
+    }
+  });
+  const [couponCodeInput, setCouponCodeInput] = useState('');
+  const [appliedDiscount, setAppliedDiscount] = useState<number>(0);
+  const [appliedCouponItem, setAppliedCouponItem] = useState<any | null>(null);
+  const [discountAmount, setDiscountAmount] = useState<number>(0);
+  const [isFreeShipping, setIsFreeShipping] = useState<boolean>(false);
+  const [bannerPopupCoupon, setBannerPopupCoupon] = useState<any | null>(() => {
+    try {
+      const cached = couponService.getCachedCoupons();
+      return processCoupons(cached).popup;
+    } catch {
+      return null;
+    }
+  });
+  const [copiedCouponCode, setCopiedCouponCode] = useState<string | null>(null);
+
   // One-Time Dashboard Popup Close Action:
   // Saves dismissal to localStorage so it will NEVER pop up repeatedly on this customer's dashboard
+  // As long as the customer has not clicked "Close", it will persist and display each time dashboard opens
   const handleDismissBannerPopup = (couponCode: string) => {
     try {
-      const effectiveUserKey = user?.id || user?.customer_id || customerId || 'guest';
+      const effectiveUserKey = user?.email || user?.id || user?.customer_id || customerId || 'guest';
       const storageKey = `armarket_dismissed_coupon_popups_${effectiveUserKey}`;
       const current = getDismissedBannerPopups();
       current[couponCode.trim().toUpperCase()] = true;
@@ -358,131 +487,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     const syncCoupons = async () => {
       try {
         const list = await couponService.getCoupons();
-        const allCoupons = Array.isArray(list) ? list : [];
-        // Strict New Customer Check:
-        // A customer is an existing/returning customer if they have already placed 1 or more orders
-        const isReturningCustomer = orders.length > 0;
-        const effectiveUserKey = user?.id || user?.customer_id || customerId || 'guest';
-
-        // 1. Filter active coupons for this specific customer
-        const customerActiveList = allCoupons.filter((c) => {
-          // Status must strictly be active in coupon table
-          if (c.status !== 'active') return false;
-
-          // Strict New Customer Validation (First Order Only):
-          // Returning customers who already placed an order CANNOT see or use First Order Only coupons!
-          if (c.firstOrderOnly && isReturningCustomer) {
-            return false;
-          }
-
-          // Offer Validity Window (Hours) Check:
-          // For new customer / welcome coupons, validity window begins when the customer's account is created or first unlocked
-          if (c.popupDeadlineHours) {
-            const userWindowKey = `armarket_coupon_window_${effectiveUserKey}_${c.code.trim().toUpperCase()}`;
-            let userStartTime = 0;
-            try {
-              const saved = localStorage.getItem(userWindowKey);
-              if (saved) {
-                userStartTime = parseInt(saved, 10);
-              } else {
-                userStartTime = user?.created_at ? new Date(user.created_at).getTime() : Date.now();
-                localStorage.setItem(userWindowKey, userStartTime.toString());
-              }
-            } catch {
-              userStartTime = user?.created_at ? new Date(user.created_at).getTime() : Date.now();
-            }
-
-            const hoursElapsed = (Date.now() - userStartTime) / (3600 * 1000);
-            if (hoursElapsed > c.popupDeadlineHours) {
-              return false; // User's personal validity window has expired
-            }
-          }
-
-          // Global Campaign Expiry Date Check
-          if (c.expiryDate) {
-            const expiryTime = new Date(`${c.expiryDate}T23:59:59`).getTime();
-            if (!isNaN(expiryTime) && Date.now() > expiryTime) {
-              return false; // Global campaign expired
-            }
-          }
-
-          return true;
-        });
-
-        // 2. Map for "Coupons & Rewards Portal":
-        // Preserved until its specific validity window or expiry deadline ends
-        const mapped = customerActiveList.map((c) => {
-          let remainingHoursText: string | null = null;
-          if (c.popupDeadlineHours) {
-            const userWindowKey = `armarket_coupon_window_${effectiveUserKey}_${c.code.trim().toUpperCase()}`;
-            let userStartTime = 0;
-            try {
-              const saved = localStorage.getItem(userWindowKey);
-              if (saved) {
-                userStartTime = parseInt(saved, 10);
-              } else {
-                userStartTime = user?.created_at ? new Date(user.created_at).getTime() : Date.now();
-              }
-            } catch {
-              userStartTime = user?.created_at ? new Date(user.created_at).getTime() : Date.now();
-            }
-
-            const hoursElapsed = (Date.now() - userStartTime) / (3600 * 1000);
-            const remaining = Math.max(0, c.popupDeadlineHours - hoursElapsed);
-            if (remaining >= 1) {
-              remainingHoursText = `${Math.floor(remaining)} Hours remaining`;
-            } else {
-              remainingHoursText = `${Math.max(1, Math.floor(remaining * 60))} Minutes remaining`;
-            }
-          }
-
-          return {
-            code: c.code,
-            discount:
-              c.discountType === 'percentage'
-                ? `${c.value}% OFF`
-                : c.discountType === 'fixed'
-                ? `৳${c.value} FLAT`
-                : 'FREE SHIPPING (0 ৳)',
-            desc: c.firstOrderOnly
-              ? '✨ First Order Only · New Customer Exclusive'
-              : `${c.categoryRestriction || 'All Categories'} · Funded by ${c.fundedBy}`,
-            validUntil: c.expiryDate || '2026-12-31',
-            popupDeadlineHours: c.popupDeadlineHours,
-            remainingHoursText,
-            firstOrderOnly: Boolean(c.firstOrderOnly),
-            bannerImage: c.bannerImage,
-            categoryRestriction: c.categoryRestriction,
-            minPurchase: c.minPurchase,
-            discountType: c.discountType,
-            value: c.value,
-            raw: c,
-          };
-        });
+        const { mapped, popup } = processCoupons(list);
         setCoupons(mapped);
-
-        // 3. One-Time Dashboard Banner Popup Auto-Trigger:
-        // Automatically triggers immediately for new customer if active First Order Only / Welcome coupon exists
-        // Never repeatedly triggers if previously closed by this customer
-        const dismissedMap = getDismissedBannerPopups();
-        const pop = customerActiveList.find((c) => {
-          if (!c.promoteBannerPopup) return false;
-          if (c.status !== 'active') return false;
-          // Strict New Customer Validation for popup:
-          if (c.firstOrderOnly && isReturningCustomer) return false;
-          // One-Time Dismissal: if dismissed before, never show again!
-          if (dismissedMap[c.code.trim().toUpperCase()]) return false;
-          if (c.id && dismissedMap[c.id.trim().toUpperCase()]) return false;
-          return true;
-        });
-
-        setBannerPopupCoupon(pop || null);
+        setBannerPopupCoupon(popup);
       } catch {
         // Fallback
       }
     };
 
-    // Immediately trigger on mount so welcome popup displays without delay ("sate sate")
+    // Immediately trigger on mount so welcome popup and portal stay fully synced
     syncCoupons();
 
     const intervalId = setInterval(() => {
@@ -498,7 +511,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       window.removeEventListener(COUPONS_UPDATED_EVENT, handleCouponsUpdated);
       clearInterval(intervalId);
     };
-  }, [orders.length, user?.id, user?.created_at, customerId]);
+  }, [orders.length, user?.id, user?.email, user?.order_count, user?.created_at, customerId]);
 
   // --- 10. Following State ---
   const [followingSellers, setFollowingSellers] = useState([
@@ -576,18 +589,35 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
         return;
       }
 
-      // 3. First Order Only check
-      if (coupon.firstOrderOnly && orders.length > 0) {
-        onShowToast(`⚠️ Coupon "${coupon.code}" is valid for First Order Only.`);
+      // 3. First Order Only check: returning customers strictly blocked
+      const isPriorCustomer = orders.length > 0 || Boolean(user?.order_count && user.order_count > 0);
+      if (coupon.firstOrderOnly && isPriorCustomer) {
+        onShowToast(`⚠️ কুপন "${coupon.code}" শুধুমাত্র নতুন কাস্টমারদের প্রথম অর্ডারে প্রযোজ্য (Valid for First Order Only).`);
         return;
       }
 
       // 4. Offer Validity Window (Hours) check
       if (coupon.popupDeadlineHours) {
-        const createdTime = new Date(coupon.created_at || Date.now()).getTime();
-        const hoursElapsed = (Date.now() - createdTime) / (3600 * 1000);
+        const effectiveUserKey = user?.email || user?.id || user?.customer_id || customerId || 'guest';
+        const userWindowKey = `armarket_coupon_window_${effectiveUserKey}_${coupon.code.trim().toUpperCase()}`;
+        let userStartTime = 0;
+        try {
+          const saved = localStorage.getItem(userWindowKey);
+          if (saved) {
+            userStartTime = parseInt(saved, 10);
+          } else if (user?.created_at) {
+            userStartTime = new Date(user.created_at).getTime();
+          }
+        } catch {
+          // Fallback
+        }
+        if (!userStartTime) {
+          userStartTime = new Date(coupon.created_at || Date.now()).getTime();
+        }
+
+        const hoursElapsed = (Date.now() - userStartTime) / (3600 * 1000);
         if (hoursElapsed > coupon.popupDeadlineHours) {
-          onShowToast(`⚠️ Offer Validity Window (${coupon.popupDeadlineHours} Hours) has expired for coupon "${coupon.code}". Discount is no longer available.`);
+          onShowToast(`⚠️ কুপন "${coupon.code}" এর নির্ধারিত সময়সীমা (${coupon.popupDeadlineHours} ঘণ্টা) শেষ হয়ে গেছে। আর কোনো ডিসকাউন্ট প্রযোজ্য নয়।`);
           return;
         }
       }

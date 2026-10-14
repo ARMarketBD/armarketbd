@@ -1431,9 +1431,9 @@ adminRouter.post('/coupons', (req: Request, res: Response): void => {
       startDate: startDate || new Date().toISOString().split('T')[0],
       expiryDate: expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
       popupDeadlineHours: popupDeadlineHours !== undefined ? Number(popupDeadlineHours) : 24,
-      promoteBannerPopup: Boolean(promoteBannerPopup),
+      promoteBannerPopup: Boolean(firstOrderOnly) ? true : Boolean(promoteBannerPopup),
       bannerImage: bannerImage || '',
-      status: 'active',
+      status: req.body.status || 'active',
       timesUsed: 0,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -1471,6 +1471,7 @@ adminRouter.put('/coupons/:id', (req: Request, res: Response): void => {
       ...existing,
       ...req.body,
       code: req.body.code ? req.body.code.trim().toUpperCase() : existing.code,
+      promoteBannerPopup: req.body.firstOrderOnly ? true : (req.body.promoteBannerPopup !== undefined ? Boolean(req.body.promoteBannerPopup) : existing.promoteBannerPopup),
       updated_at: new Date().toISOString(),
     };
 

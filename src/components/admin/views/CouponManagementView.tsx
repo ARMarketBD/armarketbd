@@ -199,7 +199,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
       startDate: formStartDate,
       expiryDate: formExpiryDate,
       popupDeadlineHours: parseInt(formPopupDeadlineHours, 10) || 24,
-      promoteBannerPopup: formPromoteBannerPopup,
+      promoteBannerPopup: formFirstOrderOnly ? true : formPromoteBannerPopup,
       bannerImage: formBannerImage,
       status: formStatus,
     };
@@ -794,15 +794,34 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     {/* First Order Only Switch */}
                     <div className="bg-white/90 p-3 rounded-xl border border-emerald-200/70 flex items-center justify-between shadow-2xs">
                       <div>
-                        <div className="text-xs font-bold text-slate-800">First Order Only</div>
-                        <div className="text-[10px] text-slate-400 font-medium">New customers only</div>
+                        <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                          <span>First Order Only</span>
+                          {formFirstOrderOnly && (
+                            <span className="text-[9px] font-black uppercase text-[#008080] bg-teal-50 px-1.5 py-0.5 rounded-full border border-teal-200">
+                              New Customer Popup
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-500 font-medium">
+                          Auto-triggers banner popup when new customer creates account
+                        </div>
                       </div>
                       <button
                         type="button"
-                        onClick={() => setFormFirstOrderOnly(!formFirstOrderOnly)}
+                        onClick={() => {
+                          const nextVal = !formFirstOrderOnly;
+                          setFormFirstOrderOnly(nextVal);
+                          if (nextVal) {
+                            setFormPromoteBannerPopup(true);
+                            if (!formPopupDeadlineHours || formPopupDeadlineHours === '0') {
+                              setFormPopupDeadlineHours('24');
+                            }
+                          }
+                        }}
                         className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                           formFirstOrderOnly ? 'bg-[#008080]' : 'bg-slate-300'
                         }`}
+                        title="Auto-trigger welcome banner popup on customer dashboard for new accounts"
                       >
                         <span
                           className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${

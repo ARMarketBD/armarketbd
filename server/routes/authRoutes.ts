@@ -22,6 +22,19 @@ export const authRouter = Router();
 
 // Helper to sanitize user object for client consumption (never return hashes or secrets)
 function sanitizeUser(user: User) {
+  let orderCount = 0;
+  try {
+    const userOrders = db.getAllOrders().filter(
+      (o: any) =>
+        o.buyer_id === user.id ||
+        (user.customer_id && o.buyer_customer_id === user.customer_id) ||
+        (user.phone && o.buyer_phone === user.phone)
+    );
+    orderCount = userOrders.length;
+  } catch {
+    orderCount = 0;
+  }
+
   return {
     id: user.id,
     name: user.name,
@@ -40,6 +53,7 @@ function sanitizeUser(user: User) {
     address: user.address || '',
     bio: user.bio || '',
     created_at: user.created_at,
+    order_count: orderCount,
   };
 }
 
