@@ -27,6 +27,10 @@ import {
   Printer,
   ChevronRight,
   PhoneCall,
+  Tag,
+  X,
+  Percent,
+  Sparkles,
 } from 'lucide-react';
 import { CartItem, Product } from '../types/marketplace';
 import { deliverySettingsService, INITIAL_DISTRICTS } from '../services/deliverySettings';
@@ -38,6 +42,7 @@ import {
 import { adminApi, AdvancePaymentSettings } from '../services/adminApi';
 import { useAuth } from '../context/AuthContext';
 import { InvoiceView } from '../components/InvoiceView';
+import { CouponItem, couponService, COUPONS_UPDATED_EVENT } from '../services/couponService';
 
 interface CheckoutPageProps {
   cart: CartItem[];
@@ -98,7 +103,17 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const [transactionId, setTransactionId] = useState<string>('');
   const [copiedAccount, setCopiedAccount] = useState<string | null>(null);
 
-  // Fetch real-time settings from server
+  // Coupon State & Real-Time Validation
+  const [couponCodeInput, setCouponCodeInput] = useState<string>('');
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponItem | null>(null);
+  const [discountAmount, setDiscountAmount] = useState<number>(0);
+  const [isFreeShipping, setIsFreeShipping] = useState<boolean>(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponSuccessMsg, setCouponSuccessMsg] = useState<string | null>(null);
+  const [availableCoupons, setAvailableCoupons] = useState<CouponItem[]>([]);
+  const [isValidatingCoupon, setIsValidatingCoupon] = useState<boolean>(false);
+
+  // Fetch real-time settings and coupons from server
   useEffect(() => {
     const fetchSettings = async () => {
       try {
@@ -111,7 +126,42 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       }
     };
     fetchSettings();
-  }, []);
+
+    const fetchCoupons = async () => {
+      try {
+        const list = await couponService.getCoupons();
+        if (list && Array.isArray(list)) {
+          setAvailableCoupons(list);
+        }
+      } catch {
+        // Fallback
+      }
+    };
+    fetchCoupons();
+
+    const handleCouponsUpdated = (e: any) => {
+      const list = e.detail?.coupons;
+      if (Array.isArray(list)) {
+        setAvailableCoupons(list);
+        setAppliedCoupon((prev) => {
+          if (!prev) return null;
+          const stillActive = list.find(
+            (c: any) => c.code && c.code.toUpperCase() === prev.code.toUpperCase() && c.status === 'active'
+          );
+          if (!stillActive) {
+            setIsFreeShipping(false);
+            setDiscountAmount(0);
+            setCouponError('⚠️ The applied coupon is no longer active or was removed.');
+            onShowToast('⚠️ The applied coupon was deactivated or deleted.');
+            return null;
+          }
+          return prev;
+        });
+      }
+    };
+    window.addEventListener(COUPONS_UPDATED_EVENT, handleCouponsUpdated);
+    return () => window.removeEventListener(COUPONS_UPDATED_EVENT, handleCouponsUpdated);
+  }, [onShowToast]);
 
   // Update customer info if user logs in
   useEffect(() => {
@@ -129,13 +179,234 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const calcResult = deliverySettingsService.calculateCheckoutDelivery(cart, selectedDistrict);
   const itemsSubtotal = cart.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
 
+  // Re-validate applied coupon dynamically if cart items change
+  useEffect(() => {
+    if (appliedCoupon) {
+      const currentSubtotal = cart.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
+      if (appliedCoupon.minPurchase && currentSubtotal < appliedCoupon.minPurchase) {
+        setAppliedCoupon(null);
+        setDiscountAmount(0);
+        setIsFreeShipping(false);
+        setCouponError(`⚠️ Minimum purchase of ৳${appliedCoupon.minPurchase.toLocaleString()} required for coupon "${appliedCoupon.code}". Coupon removed.`);
+        return;
+      }
+      if (appliedCoupon.categoryRestriction && appliedCoupon.categoryRestriction !== 'All Categories') {
+        const matchesCategory = cart.some((item) => {
+          const cat = (item.product.category || (item.product as any).category_name || '').toLowerCase();
+          return cat === appliedCoupon.categoryRestriction.toLowerCase();
+        });
+        if (!matchesCategory) {
+          setAppliedCoupon(null);
+          setDiscountAmount(0);
+          setIsFreeShipping(false);
+          setCouponError(`⚠️ Coupon expired or invalid for this category.`);
+          return;
+        }
+      }
+      if (appliedCoupon.discountType === 'percentage') {
+        let disc = Math.round((currentSubtotal * appliedCoupon.value) / 100);
+        if (appliedCoupon.maxDiscount && disc > appliedCoupon.maxDiscount) {
+          disc = appliedCoupon.maxDiscount;
+        }
+        setDiscountAmount(disc);
+      } else if (appliedCoupon.discountType === 'fixed') {
+        setDiscountAmount(Math.min(currentSubtotal, appliedCoupon.value));
+      }
+    }
+  }, [cart, appliedCoupon]);
+
+  // Real-Time Coupon Validation & Application Handler
+  const handleApplyCoupon = async (overrideCode?: string) => {
+    const rawInput = (overrideCode !== undefined ? overrideCode : couponCodeInput).trim().toUpperCase();
+    setCouponError(null);
+    setCouponSuccessMsg(null);
+
+    if (!rawInput) {
+      setCouponError('অনুগ্রহ করে একটি কুপন কোড লিখুন (Please enter coupon code).');
+      return;
+    }
+
+    setIsValidatingCoupon(true);
+
+    let couponsList = availableCoupons;
+    try {
+      const refreshed = await couponService.getCoupons();
+      if (refreshed && Array.isArray(refreshed)) {
+        couponsList = refreshed;
+        setAvailableCoupons(refreshed);
+      }
+    } catch {
+      // Use cached list
+    }
+
+    const matchedCoupon = couponsList.find((c) => c.code.trim().toUpperCase() === rawInput);
+
+    if (!matchedCoupon) {
+      setIsValidatingCoupon(false);
+      setAppliedCoupon(null);
+      setIsFreeShipping(false);
+      setDiscountAmount(0);
+      setCouponError(`⚠️ Coupon expired, deleted or invalid for this category`);
+      return;
+    }
+
+    // 1. Inactive Status Check: Inactive coupons cannot be used anywhere on the platform
+    if (matchedCoupon.status !== 'active') {
+      setIsValidatingCoupon(false);
+      setAppliedCoupon(null);
+      setIsFreeShipping(false);
+      setDiscountAmount(0);
+      setCouponError(`⚠️ কুপনটি বর্তমানে নিষ্ক্রিয় (Coupon is currently Inactive). কোনো ডিসকাউন্ট বা ফ্রি শিপিং প্রযোজ্য নয়।`);
+      return;
+    }
+
+    // 2. Date Expiry Check
+    const todayStr = new Date().toISOString().split('T')[0];
+    if (matchedCoupon.expiryDate && todayStr > matchedCoupon.expiryDate) {
+      setIsValidatingCoupon(false);
+      setCouponError(`⚠️ Coupon expired or invalid for this category`);
+      return;
+    }
+
+    if (matchedCoupon.startDate && todayStr < matchedCoupon.startDate) {
+      setIsValidatingCoupon(false);
+      setCouponError(`⚠️ Coupon "${matchedCoupon.code}" is not active yet (Starts on ${matchedCoupon.startDate}).`);
+      return;
+    }
+
+    // 3. Offer Validity Window (Hours) Check
+    if (matchedCoupon.popupDeadlineHours) {
+      const effectiveUserKey = user?.id || user?.customer_id || 'customer_guest';
+      const userWindowKey = `armarket_coupon_window_${effectiveUserKey}_${matchedCoupon.code.trim().toUpperCase()}`;
+      let userStartTime = 0;
+      try {
+        const saved = localStorage.getItem(userWindowKey);
+        if (saved) {
+          userStartTime = parseInt(saved, 10);
+        } else if (user?.created_at) {
+          userStartTime = new Date(user.created_at).getTime();
+        }
+      } catch {
+        // Fallback
+      }
+      if (!userStartTime) {
+        userStartTime = new Date(matchedCoupon.created_at || Date.now()).getTime();
+      }
+
+      const hoursElapsed = (Date.now() - userStartTime) / (3600 * 1000);
+      if (hoursElapsed > matchedCoupon.popupDeadlineHours) {
+        setIsValidatingCoupon(false);
+        setCouponError(`⚠️ Coupon expired or invalid for this category. Offer deadline (${matchedCoupon.popupDeadlineHours} Hours) has ended.`);
+        return;
+      }
+    }
+
+    // 4. Usage Limit Check
+    if (matchedCoupon.totalUsageLimit && matchedCoupon.timesUsed >= matchedCoupon.totalUsageLimit) {
+      setIsValidatingCoupon(false);
+      setCouponError(`⚠️ Coupon "${matchedCoupon.code}" usage limit (${matchedCoupon.totalUsageLimit}) has been reached.`);
+      return;
+    }
+
+    // 5. Category Restriction Check
+    if (matchedCoupon.categoryRestriction && matchedCoupon.categoryRestriction !== 'All Categories') {
+      const matchesCategory = cart.some((item) => {
+        const cat = (item.product.category || (item.product as any).category_name || '').toLowerCase();
+        return cat === matchedCoupon.categoryRestriction.toLowerCase();
+      });
+
+      if (!matchesCategory) {
+        setIsValidatingCoupon(false);
+        setCouponError(`⚠️ Coupon expired or invalid for this category`);
+        return;
+      }
+    }
+
+    // 6. Minimum Purchase Check
+    if (matchedCoupon.minPurchase && itemsSubtotal < matchedCoupon.minPurchase) {
+      setIsValidatingCoupon(false);
+      setCouponError(`⚠️ Minimum order of ৳${matchedCoupon.minPurchase.toLocaleString()} required for coupon "${matchedCoupon.code}". Current subtotal: ৳${itemsSubtotal.toLocaleString()}`);
+      return;
+    }
+
+    // 7. Strict New Customer Validation (First Order Only)
+    if (matchedCoupon.firstOrderOnly) {
+      try {
+        const userOrdersRes = await fetch('/api/user/orders', {
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+        });
+        if (userOrdersRes.ok) {
+          const data = await userOrdersRes.json();
+          if (data && Array.isArray(data.orders) && data.orders.length > 0) {
+            setIsValidatingCoupon(false);
+            setCouponError(`⚠️ Coupon "${matchedCoupon.code}" is strictly valid for new customers (First Order Only). Prior customers cannot use this coupon.`);
+            return;
+          }
+        }
+      } catch {
+        // Proceed if offline
+      }
+    }
+
+    // 8. Valid Coupon Application & Calculations
+    setAppliedCoupon(matchedCoupon);
+    setIsValidatingCoupon(false);
+
+    if (matchedCoupon.discountType === 'free_shipping') {
+      setIsFreeShipping(true);
+      setDiscountAmount(0);
+      const msg = `🎉 "Free Shipping" coupon "${matchedCoupon.code}" applied! Delivery charge is now 0 ৳ (Free).`;
+      setCouponSuccessMsg(msg);
+      onShowToast(msg);
+      return;
+    }
+
+    if (matchedCoupon.discountType === 'percentage') {
+      let disc = Math.round((itemsSubtotal * matchedCoupon.value) / 100);
+      if (matchedCoupon.maxDiscount && disc > matchedCoupon.maxDiscount) {
+        disc = matchedCoupon.maxDiscount;
+      }
+      setDiscountAmount(disc);
+      setIsFreeShipping(false);
+      const msg = `🎉 Coupon "${matchedCoupon.code}" applied! Saved ৳${disc.toLocaleString()} (${matchedCoupon.value}% discount).`;
+      setCouponSuccessMsg(msg);
+      onShowToast(msg);
+      return;
+    }
+
+    if (matchedCoupon.discountType === 'fixed') {
+      const disc = Math.min(itemsSubtotal, matchedCoupon.value);
+      setDiscountAmount(disc);
+      setIsFreeShipping(false);
+      const msg = `🎉 Fixed discount coupon "${matchedCoupon.code}" applied! Saved ৳${disc.toLocaleString()}.`;
+      setCouponSuccessMsg(msg);
+      onShowToast(msg);
+      return;
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setDiscountAmount(0);
+    setIsFreeShipping(false);
+    setCouponError(null);
+    setCouponSuccessMsg(null);
+    setCouponCodeInput('');
+    onShowToast('Coupon removed.');
+  };
+
+  // Delivery charge calculation: 0 ৳ if Free Shipping coupon is applied!
+  const actualShippingCharge = isFreeShipping
+    ? 0
+    : calcResult.totalBaseCharge + calcResult.totalWeightCharge;
+
   // Grand Total Amount Calculation Logic:
-  // Products Subtotal + Total District Base Shipping + Total Cumulative Extra Weight Charge + Total Import Cost (Only if Import Product, Wholesale is 0)
-  const grandTotal =
-    itemsSubtotal +
-    calcResult.totalBaseCharge +
-    calcResult.totalWeightCharge +
-    calcResult.totalImportCost;
+  // Products Subtotal - Discount Amount + Actual Shipping Charge + Total Import Cost
+  const grandTotal = Math.max(
+    0,
+    itemsSubtotal - discountAmount + actualShippingCharge + calcResult.totalImportCost
+  );
 
   // Dynamic Advance Calculation (Only applied if Wholesale / Import / Mixed Cart)
   const activeAdvancePercent = requiresAdvance ? (advanceSettings.minAdvancePercent || 20) : 0;
@@ -241,11 +512,20 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       total_items: cart.length,
       subtotal: itemsSubtotal,
       total_weight_kg: calcResult.totalWeightKg,
-      base_charge: calcResult.totalBaseCharge,
-      weight_charge: calcResult.totalWeightCharge,
+      base_charge: isFreeShipping ? 0 : calcResult.totalBaseCharge,
+      weight_charge: isFreeShipping ? 0 : calcResult.totalWeightCharge,
       import_cost: calcResult.totalImportCost,
-      final_delivery_charge: calcResult.finalTotalDeliveryCharge,
+      final_delivery_charge: actualShippingCharge,
       grand_total: grandTotal,
+      grandTotal: grandTotal,
+      applied_discount: discountAmount,
+      coupon_discount: discountAmount,
+      couponDiscount: discountAmount,
+      coupon_code: appliedCoupon ? appliedCoupon.code : undefined,
+      couponCode: appliedCoupon ? appliedCoupon.code : undefined,
+      is_free_shipping: isFreeShipping,
+      isFreeShipping: isFreeShipping,
+      coupon_funded_by: appliedCoupon ? appliedCoupon.fundedBy : undefined,
       is_advance_paid: requiresAdvance,
       requires_advance: requiresAdvance,
       advance_percent: activeAdvancePercent,
@@ -280,6 +560,16 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
     if (!response.success) {
       onShowToast(response.error || 'Failed to place order. Please try again.');
       return;
+    }
+
+    if (appliedCoupon) {
+      try {
+        couponService.updateCoupon(appliedCoupon.id, {
+          timesUsed: (appliedCoupon.timesUsed || 0) + 1,
+        });
+      } catch (err) {
+        console.error('Failed to update coupon usage:', err);
+      }
     }
 
     const confirmedOrder = response.order || orderPayload;
@@ -947,22 +1237,182 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 ))}
               </div>
 
+              {/* Coupon Code Section */}
+              <div className="pt-3 pb-3 border-t border-slate-100 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5 text-[#008080]" />
+                    <span>Enter Coupon Code</span>
+                  </label>
+                  {appliedCoupon && (
+                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                      Applied
+                    </span>
+                  )}
+                </div>
+
+                {!appliedCoupon ? (
+                  <div className="space-y-2">
+                    <div className="flex items-stretch gap-2">
+                      <div className="relative flex-1">
+                        <input
+                          type="text"
+                          value={couponCodeInput}
+                          onChange={(e) => {
+                            setCouponCodeInput(e.target.value.toUpperCase());
+                            if (couponError) setCouponError(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleApplyCoupon();
+                            }
+                          }}
+                          placeholder="Enter Coupon Code (e.g. ARTEAL20)"
+                          className="w-full px-3.5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-slate-50 border border-slate-300 rounded-xl text-slate-900 placeholder:normal-case placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] transition-all"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyCoupon()}
+                        disabled={isValidatingCoupon || !couponCodeInput.trim()}
+                        className="px-4 py-2.5 bg-[#008080] hover:bg-[#006666] active:bg-[#005555] text-white text-xs font-black rounded-xl shadow-xs hover:shadow transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5 shrink-0"
+                      >
+                        {isValidatingCoupon ? (
+                          <span className="animate-spin text-sm">⏳</span>
+                        ) : (
+                          <span>Apply</span>
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Instant Error Banner if rule violated or expired */}
+                    {couponError && (
+                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-bold flex items-start gap-1.5 animate-in fade-in duration-200">
+                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                        <span className="flex-1">{couponError}</span>
+                      </div>
+                    )}
+
+                    {/* Quick Available Deals chips */}
+                    {availableCoupons.filter((c) => c.status === 'active').length > 0 && (
+                      <div className="pt-0.5">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1">
+                          <Sparkles className="w-2.5 h-2.5 text-[#008080]" />
+                          <span>Available Coupons:</span>
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {availableCoupons
+                            .filter((c) => c.status === 'active')
+                            .slice(0, 4)
+                            .map((c) => (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={() => {
+                                  setCouponCodeInput(c.code);
+                                  handleApplyCoupon(c.code);
+                                }}
+                                className="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-[#008080] text-[10px] font-mono font-bold flex items-center gap-1 transition-colors cursor-pointer group"
+                                title={`${c.discountType === 'free_shipping' ? 'Free Shipping (0 ৳)' : c.discountType === 'percentage' ? `${c.value}% Off` : `৳${c.value} Off`} • ${c.categoryRestriction}`}
+                              >
+                                <Tag className="w-2.5 h-2.5 text-[#008080]" />
+                                <span>{c.code}</span>
+                                <span className="text-[9px] text-teal-700 font-sans font-normal opacity-90">
+                                  ({c.discountType === 'free_shipping' ? 'Free 0৳' : c.discountType === 'percentage' ? `${c.value}%` : `৳${c.value}`})
+                                </span>
+                              </button>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  /* Applied Coupon Card */
+                  <div className="p-3 bg-gradient-to-r from-teal-50 via-emerald-50 to-teal-50 border-2 border-[#008080]/30 rounded-2xl space-y-2 animate-in fade-in duration-200">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="p-1.5 bg-[#008080] text-white rounded-lg">
+                          <Tag className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-mono font-black text-slate-900 tracking-wider">
+                              {appliedCoupon.code}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-emerald-200 text-emerald-900">
+                              {isFreeShipping ? 'FREE SHIPPING (0 ৳)' : appliedCoupon.discountType === 'percentage' ? `${appliedCoupon.value}% OFF` : `৳${appliedCoupon.value} OFF`}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-slate-500 font-medium">
+                            {appliedCoupon.categoryRestriction !== 'All Categories'
+                              ? `Category: ${appliedCoupon.categoryRestriction}`
+                              : 'Valid across all categories'}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveCoupon}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                        title="Remove coupon"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1 border-t border-teal-200/60 text-xs">
+                      <span className="text-slate-600 font-bold">Coupon Benefit:</span>
+                      <span className="font-mono font-black text-emerald-700">
+                        {isFreeShipping
+                          ? 'Free Shipping (0 ৳)'
+                          : `-৳${discountAmount.toLocaleString()}`}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Cost Calculations */}
-              <div className="space-y-2 text-xs pt-3 border-t border-slate-100">
+              <div className="space-y-2 text-xs pt-1 border-t border-slate-100">
                 <div className="flex justify-between text-slate-600">
                   <span>Products Subtotal</span>
                   <span className="font-bold text-slate-900">৳{itemsSubtotal.toLocaleString()}</span>
                 </div>
 
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-700 bg-emerald-50/70 px-2 py-1.5 rounded-xl border border-emerald-200">
+                    <span className="font-bold flex items-center gap-1.5">
+                      <Tag className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Coupon Discount ({appliedCoupon?.code})</span>
+                    </span>
+                    <span className="font-mono font-black text-emerald-700">-৳{discountAmount.toLocaleString()}</span>
+                  </div>
+                )}
+
                 <div className="flex justify-between text-slate-600">
                   <span>District Base Shipping ({selectedDistrict})</span>
-                  <span className="font-bold text-slate-900">৳{calcResult.totalBaseCharge.toLocaleString()}</span>
+                  {isFreeShipping ? (
+                    <div className="flex items-center gap-1.5">
+                      <span className="line-through text-slate-400 font-mono">৳{calcResult.totalBaseCharge.toLocaleString()}</span>
+                      <span className="font-mono font-black text-emerald-700">0 ৳ (Free Shipping)</span>
+                    </div>
+                  ) : (
+                    <span className="font-bold text-slate-900">৳{calcResult.totalBaseCharge.toLocaleString()}</span>
+                  )}
                 </div>
 
                 {calcResult.totalWeightCharge > 0 && (
                   <div className="flex justify-between text-slate-600">
                     <span>Cumulative Extra Weight Charge</span>
-                    <span className="font-bold text-slate-900">৳{calcResult.totalWeightCharge.toLocaleString()}</span>
+                    {isFreeShipping ? (
+                      <div className="flex items-center gap-1.5">
+                        <span className="line-through text-slate-400 font-mono">৳{calcResult.totalWeightCharge.toLocaleString()}</span>
+                        <span className="font-mono font-black text-emerald-700">0 ৳ (Free)</span>
+                      </div>
+                    ) : (
+                      <span className="font-bold text-slate-900">৳{calcResult.totalWeightCharge.toLocaleString()}</span>
+                    )}
                   </div>
                 )}
 
@@ -976,9 +1426,16 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 {/* Grand Total */}
                 <div className="flex justify-between text-base font-black text-slate-900 pt-3 border-t border-slate-200">
                   <span>Grand Total</span>
-                  <span className="text-xl text-[#008080] font-mono">
-                    ৳{grandTotal.toLocaleString()}
-                  </span>
+                  <div className="text-right">
+                    <span className="text-xl text-[#008080] font-mono">
+                      ৳{grandTotal.toLocaleString()}
+                    </span>
+                    {(discountAmount > 0 || isFreeShipping) && (
+                      <p className="text-[10px] text-emerald-700 font-black">
+                        Saved ৳{(discountAmount + (isFreeShipping ? (calcResult.totalBaseCharge + calcResult.totalWeightCharge) : 0)).toLocaleString()} with coupon
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 {/* Advance Deposit & Due Breakdown Box */}

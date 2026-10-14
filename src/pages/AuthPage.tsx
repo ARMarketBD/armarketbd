@@ -209,6 +209,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         onShowToast('Account registered and logged in successfully!');
         if (res.user.role === 'admin' && onNavigateAdmin) {
           onNavigateAdmin();
+        } else if (onNavigatePage) {
+          onNavigatePage('customer-dashboard', '/customer-dashboard');
         } else {
           onNavigateHome();
         }

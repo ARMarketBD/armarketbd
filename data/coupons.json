@@ -1,5 +1,29 @@
 [
   {
+    "id": "cpn_freeship",
+    "code": "FREESHIP",
+    "discountType": "free_shipping",
+    "value": 0,
+    "firstOrderOnly": false,
+    "giftableSystem": true,
+    "intentionStrategy": "Manual Usage",
+    "fundedBy": "Admin (Platform)",
+    "sellerType": "All Merchants",
+    "categoryRestriction": "All Categories",
+    "minPurchase": 0,
+    "maxDiscount": 0,
+    "totalUsageLimit": 1000,
+    "perUserLimit": 5,
+    "startDate": "2026-10-01",
+    "expiryDate": "2026-12-31",
+    "popupDeadlineHours": 72,
+    "promoteBannerPopup": true,
+    "status": "active",
+    "timesUsed": 12,
+    "created_at": "2026-10-13T12:00:00Z",
+    "updated_at": "2026-10-13T12:00:00Z"
+  },
+  {
     "id": "cpn_nexus50",
     "code": "NEXUS50",
     "discountType": "percentage",
@@ -16,11 +40,12 @@
     "perUserLimit": 1,
     "startDate": "2026-10-01",
     "expiryDate": "2026-11-30",
+    "popupDeadlineHours": 48,
     "promoteBannerPopup": true,
     "status": "active",
     "timesUsed": 18,
-    "created_at": "2026-10-01T10:00:00Z",
-    "updated_at": "2026-10-12T12:00:00Z"
+    "created_at": "2026-10-13T12:00:00Z",
+    "updated_at": "2026-10-13T12:00:00Z"
   },
   {
     "id": "cpn_arteal20",
@@ -39,6 +64,7 @@
     "perUserLimit": 2,
     "startDate": "2026-10-05",
     "expiryDate": "2026-10-31",
+    "popupDeadlineHours": 24,
     "promoteBannerPopup": false,
     "status": "active",
     "timesUsed": 64,
@@ -62,11 +88,12 @@
     "perUserLimit": 1,
     "startDate": "2026-09-15",
     "expiryDate": "2026-12-31",
+    "popupDeadlineHours": 48,
     "promoteBannerPopup": true,
     "status": "active",
     "timesUsed": 142,
-    "created_at": "2026-09-15T08:00:00Z",
-    "updated_at": "2026-10-10T14:00:00Z"
+    "created_at": "2026-10-13T10:00:00Z",
+    "updated_at": "2026-10-13T10:00:00Z"
   },
   {
     "id": "cpn_eidmega",
@@ -85,6 +112,7 @@
     "perUserLimit": 1,
     "startDate": "2026-10-01",
     "expiryDate": "2026-10-25",
+    "popupDeadlineHours": 24,
     "promoteBannerPopup": false,
     "status": "active",
     "timesUsed": 39,

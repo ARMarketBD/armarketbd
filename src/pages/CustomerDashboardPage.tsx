@@ -30,6 +30,10 @@ import {
   ArrowLeft,
   Menu,
   X,
+  Copy,
+  Check,
+  Clock,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Product, CartItem } from '../types/marketplace';
@@ -80,13 +84,13 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
-  const [customerId, setCustomerId] = useState<string>(user?.customer_id || 'CUST-10001');
+  const [customerId, setCustomerId] = useState<string>(user?.customer_id || user?.id || 'CUST-10001');
 
   React.useEffect(() => {
-    if (user?.customer_id) {
-      setCustomerId(user.customer_id);
+    if (user?.customer_id || user?.id) {
+      setCustomerId(user.customer_id || user.id);
     }
-  }, [user?.customer_id]);
+  }, [user?.customer_id, user?.id]);
 
   // --- 1. Customer Level Progress State ---
   const [orderCount, setOrderCount] = useState(3);
@@ -314,58 +318,187 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const [newReviewComment, setNewReviewComment] = useState('');
 
   // --- 9. Coupons State ---
-  const [coupons, setCoupons] = useState<any[]>([
-    { code: 'NEXUS50', discount: '50% OFF', desc: 'First Order Exclusive Coupon', validUntil: '2026-11-30' },
-    { code: 'ARTEAL20', discount: '20% OFF', desc: 'Teal autumn premium markdown coupon', validUntil: '2026-10-31' },
-    { code: 'WELCOME2026', discount: '10% OFF', desc: 'Welcome bonus code for verified testers', validUntil: '2026-12-31' },
-  ]);
+  const [coupons, setCoupons] = useState<any[]>([]);
   const [couponCodeInput, setCouponCodeInput] = useState('');
   const [appliedDiscount, setAppliedDiscount] = useState<number>(0);
   const [appliedCouponItem, setAppliedCouponItem] = useState<any | null>(null);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
   const [isFreeShipping, setIsFreeShipping] = useState<boolean>(false);
   const [bannerPopupCoupon, setBannerPopupCoupon] = useState<any | null>(null);
+  const [copiedCouponCode, setCopiedCouponCode] = useState<string | null>(null);
+
+  // Helper to retrieve user-specific dismissed popup keys from localStorage
+  const getDismissedBannerPopups = (): Record<string, boolean> => {
+    try {
+      const effectiveUserKey = user?.id || user?.customer_id || customerId || 'guest';
+      const storageKey = `armarket_dismissed_coupon_popups_${effectiveUserKey}`;
+      const stored = localStorage.getItem(storageKey);
+      return stored ? JSON.parse(stored) : {};
+    } catch {
+      return {};
+    }
+  };
+
+  // One-Time Dashboard Popup Close Action:
+  // Saves dismissal to localStorage so it will NEVER pop up repeatedly on this customer's dashboard
+  const handleDismissBannerPopup = (couponCode: string) => {
+    try {
+      const effectiveUserKey = user?.id || user?.customer_id || customerId || 'guest';
+      const storageKey = `armarket_dismissed_coupon_popups_${effectiveUserKey}`;
+      const current = getDismissedBannerPopups();
+      current[couponCode.trim().toUpperCase()] = true;
+      localStorage.setItem(storageKey, JSON.stringify(current));
+    } catch {
+      // Ignore storage errors
+    }
+    setBannerPopupCoupon(null);
+  };
 
   useEffect(() => {
     const syncCoupons = async () => {
       try {
         const list = await couponService.getCoupons();
-        if (list && list.length > 0) {
-          const activeList = list.filter((c) => {
-            if (c.status !== 'active') return false;
-            if (c.popupDeadlineHours) {
-              const createdTime = new Date(c.created_at || Date.now()).getTime();
-              const hoursElapsed = (Date.now() - createdTime) / (3600 * 1000);
-              if (hoursElapsed > c.popupDeadlineHours) return false;
-            }
-            return true;
-          });
+        const allCoupons = Array.isArray(list) ? list : [];
+        // Strict New Customer Check:
+        // A customer is an existing/returning customer if they have already placed 1 or more orders
+        const isReturningCustomer = orders.length > 0;
+        const effectiveUserKey = user?.id || user?.customer_id || customerId || 'guest';
 
-          const mapped = activeList.map((c) => ({
+        // 1. Filter active coupons for this specific customer
+        const customerActiveList = allCoupons.filter((c) => {
+          // Status must strictly be active in coupon table
+          if (c.status !== 'active') return false;
+
+          // Strict New Customer Validation (First Order Only):
+          // Returning customers who already placed an order CANNOT see or use First Order Only coupons!
+          if (c.firstOrderOnly && isReturningCustomer) {
+            return false;
+          }
+
+          // Offer Validity Window (Hours) Check:
+          // For new customer / welcome coupons, validity window begins when the customer's account is created or first unlocked
+          if (c.popupDeadlineHours) {
+            const userWindowKey = `armarket_coupon_window_${effectiveUserKey}_${c.code.trim().toUpperCase()}`;
+            let userStartTime = 0;
+            try {
+              const saved = localStorage.getItem(userWindowKey);
+              if (saved) {
+                userStartTime = parseInt(saved, 10);
+              } else {
+                userStartTime = user?.created_at ? new Date(user.created_at).getTime() : Date.now();
+                localStorage.setItem(userWindowKey, userStartTime.toString());
+              }
+            } catch {
+              userStartTime = user?.created_at ? new Date(user.created_at).getTime() : Date.now();
+            }
+
+            const hoursElapsed = (Date.now() - userStartTime) / (3600 * 1000);
+            if (hoursElapsed > c.popupDeadlineHours) {
+              return false; // User's personal validity window has expired
+            }
+          }
+
+          // Global Campaign Expiry Date Check
+          if (c.expiryDate) {
+            const expiryTime = new Date(`${c.expiryDate}T23:59:59`).getTime();
+            if (!isNaN(expiryTime) && Date.now() > expiryTime) {
+              return false; // Global campaign expired
+            }
+          }
+
+          return true;
+        });
+
+        // 2. Map for "Coupons & Rewards Portal":
+        // Preserved until its specific validity window or expiry deadline ends
+        const mapped = customerActiveList.map((c) => {
+          let remainingHoursText: string | null = null;
+          if (c.popupDeadlineHours) {
+            const userWindowKey = `armarket_coupon_window_${effectiveUserKey}_${c.code.trim().toUpperCase()}`;
+            let userStartTime = 0;
+            try {
+              const saved = localStorage.getItem(userWindowKey);
+              if (saved) {
+                userStartTime = parseInt(saved, 10);
+              } else {
+                userStartTime = user?.created_at ? new Date(user.created_at).getTime() : Date.now();
+              }
+            } catch {
+              userStartTime = user?.created_at ? new Date(user.created_at).getTime() : Date.now();
+            }
+
+            const hoursElapsed = (Date.now() - userStartTime) / (3600 * 1000);
+            const remaining = Math.max(0, c.popupDeadlineHours - hoursElapsed);
+            if (remaining >= 1) {
+              remainingHoursText = `${Math.floor(remaining)} Hours remaining`;
+            } else {
+              remainingHoursText = `${Math.max(1, Math.floor(remaining * 60))} Minutes remaining`;
+            }
+          }
+
+          return {
             code: c.code,
             discount:
               c.discountType === 'percentage'
                 ? `${c.value}% OFF`
                 : c.discountType === 'fixed'
                 ? `৳${c.value} FLAT`
-                : 'FREE SHIPPING',
+                : 'FREE SHIPPING (0 ৳)',
             desc: c.firstOrderOnly
-              ? 'First Order Only · New customers'
+              ? '✨ First Order Only · New Customer Exclusive'
               : `${c.categoryRestriction || 'All Categories'} · Funded by ${c.fundedBy}`,
             validUntil: c.expiryDate || '2026-12-31',
+            popupDeadlineHours: c.popupDeadlineHours,
+            remainingHoursText,
+            firstOrderOnly: Boolean(c.firstOrderOnly),
+            bannerImage: c.bannerImage,
+            categoryRestriction: c.categoryRestriction,
+            minPurchase: c.minPurchase,
+            discountType: c.discountType,
+            value: c.value,
             raw: c,
-          }));
-          setCoupons(mapped);
-          const pop = activeList.find((c) => c.promoteBannerPopup);
-          setBannerPopupCoupon(pop || null);
-        }
-      } catch {}
+          };
+        });
+        setCoupons(mapped);
+
+        // 3. One-Time Dashboard Banner Popup Auto-Trigger:
+        // Automatically triggers immediately for new customer if active First Order Only / Welcome coupon exists
+        // Never repeatedly triggers if previously closed by this customer
+        const dismissedMap = getDismissedBannerPopups();
+        const pop = customerActiveList.find((c) => {
+          if (!c.promoteBannerPopup) return false;
+          if (c.status !== 'active') return false;
+          // Strict New Customer Validation for popup:
+          if (c.firstOrderOnly && isReturningCustomer) return false;
+          // One-Time Dismissal: if dismissed before, never show again!
+          if (dismissedMap[c.code.trim().toUpperCase()]) return false;
+          if (c.id && dismissedMap[c.id.trim().toUpperCase()]) return false;
+          return true;
+        });
+
+        setBannerPopupCoupon(pop || null);
+      } catch {
+        // Fallback
+      }
     };
 
+    // Immediately trigger on mount so welcome popup displays without delay ("sate sate")
     syncCoupons();
-    window.addEventListener(COUPONS_UPDATED_EVENT, syncCoupons);
-    return () => window.removeEventListener(COUPONS_UPDATED_EVENT, syncCoupons);
-  }, []);
+
+    const intervalId = setInterval(() => {
+      syncCoupons();
+    }, 5000);
+
+    const handleCouponsUpdated = () => {
+      syncCoupons();
+    };
+
+    window.addEventListener(COUPONS_UPDATED_EVENT, handleCouponsUpdated);
+    return () => {
+      window.removeEventListener(COUPONS_UPDATED_EVENT, handleCouponsUpdated);
+      clearInterval(intervalId);
+    };
+  }, [orders.length, user?.id, user?.created_at, customerId]);
 
   // --- 10. Following State ---
   const [followingSellers, setFollowingSellers] = useState([
@@ -443,19 +576,19 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
         return;
       }
 
-      // 3. First Order Only & Deadline check
-      if (coupon.firstOrderOnly) {
-        if (orders.length > 0) {
-          onShowToast(`⚠️ Coupon "${coupon.code}" is valid for First Order Only.`);
+      // 3. First Order Only check
+      if (coupon.firstOrderOnly && orders.length > 0) {
+        onShowToast(`⚠️ Coupon "${coupon.code}" is valid for First Order Only.`);
+        return;
+      }
+
+      // 4. Offer Validity Window (Hours) check
+      if (coupon.popupDeadlineHours) {
+        const createdTime = new Date(coupon.created_at || Date.now()).getTime();
+        const hoursElapsed = (Date.now() - createdTime) / (3600 * 1000);
+        if (hoursElapsed > coupon.popupDeadlineHours) {
+          onShowToast(`⚠️ Offer Validity Window (${coupon.popupDeadlineHours} Hours) has expired for coupon "${coupon.code}". Discount is no longer available.`);
           return;
-        }
-        if (coupon.popupDeadlineHours) {
-          const createdTime = new Date(coupon.created_at || Date.now()).getTime();
-          const hoursElapsed = (Date.now() - createdTime) / (3600 * 1000);
-          if (hoursElapsed > coupon.popupDeadlineHours) {
-            onShowToast(`⚠️ Coupon popup deadline (${coupon.popupDeadlineHours}h) has expired.`);
-            return;
-          }
         }
       }
 
@@ -483,20 +616,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
       setAppliedCouponItem(coupon);
       onShowToast(`🎉 Coupon "${coupon.code}" applied successfully! (Funded by: ${coupon.fundedBy})`);
-    } else if (clean === 'ARTEAL20') {
-      const disc = (subtotal * 20) / 100;
-      setDiscountAmount(disc);
-      setAppliedDiscount(20);
-      setIsFreeShipping(false);
-      onShowToast('20% Autumn Discount Coupon Applied Successfully!');
-    } else if (clean === 'WELCOME2026') {
-      const disc = (subtotal * 10) / 100;
-      setDiscountAmount(disc);
-      setAppliedDiscount(10);
-      setIsFreeShipping(false);
-      onShowToast('10% Welcome Discount Coupon Applied Successfully!');
     } else {
-      onShowToast('Invalid Voucher Code. Please check active coupons.');
+      onShowToast('⚠️ কুপনটি নিষ্ক্রিয়, বাতিল বা সঠিক নয় (Coupon is inactive, deleted or invalid).');
     }
   };
 
@@ -1736,23 +1857,104 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 </div>
               </div>
 
-              {/* List of Available Coupons */}
+              {/* List of Available Coupons in Customer Portal */}
               <div className="space-y-3.5">
-                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Available Promotional Coupons</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {coupons.map((c) => (
-                    <div key={c.code} className="p-4 border-2 border-dashed border-[#008080]/30 rounded-2xl bg-teal-50/20 flex justify-between items-center text-xs">
-                      <div>
-                        <span className="px-2 py-0.5 bg-[#008080] text-white rounded-lg text-[10px] font-black">{c.code}</span>
-                        <h4 className="font-bold text-slate-800 mt-2">{c.discount}</h4>
-                        <p className="text-[10px] text-slate-500">{c.desc}</p>
-                      </div>
-                      <div className="text-right text-[10px] text-slate-400 shrink-0">
-                        Expires:<br />{c.validUntil}
-                      </div>
-                    </div>
-                  ))}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    Available Promotional Coupons ({coupons.length})
+                  </h3>
+                  <div className="text-[11px] text-teal-700 bg-teal-50 px-3 py-1 rounded-full border border-teal-200/60 font-medium flex items-center gap-1.5 self-start sm:self-auto">
+                    <Clock className="w-3.5 h-3.5 text-[#008080]" />
+                    <span>Coupons remain safely stored here until their offer validity window expires</span>
+                  </div>
                 </div>
+
+                {coupons.length === 0 ? (
+                  <div className="p-8 border-2 border-dashed border-slate-200 rounded-3xl text-center bg-slate-50/50 space-y-2">
+                    <Tag className="w-8 h-8 text-slate-300 mx-auto" />
+                    <p className="text-xs font-bold text-slate-600">No active promotional vouchers currently available</p>
+                    <p className="text-[11px] text-slate-400">
+                      Promotional vouchers will appear here once new campaigns or welcome rewards are launched.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {coupons.map((c) => (
+                      <div
+                        key={c.code}
+                        className="p-4 border-2 border-dashed border-[#008080]/35 hover:border-[#008080]/60 rounded-2xl bg-gradient-to-br from-teal-50/30 to-white flex flex-col justify-between text-xs space-y-3 transition-all shadow-xs"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-1.5">
+                              <span className="px-2.5 py-1 bg-[#008080] text-white rounded-lg text-xs font-mono font-black tracking-wider shadow-2xs">
+                                {c.code}
+                              </span>
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard?.writeText?.(c.code);
+                                  setCopiedCouponCode(c.code);
+                                  onShowToast(`Coupon code "${c.code}" copied to clipboard!`);
+                                  setTimeout(() => setCopiedCouponCode(null), 2500);
+                                }}
+                                className="p-1 text-slate-400 hover:text-[#008080] rounded hover:bg-teal-50 transition-colors cursor-pointer"
+                                title="Copy code"
+                              >
+                                {copiedCouponCode === c.code ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            </div>
+                            <span className="px-2 py-0.5 rounded-full bg-teal-100/80 text-[#008080] font-black text-[11px]">
+                              {c.discount}
+                            </span>
+                          </div>
+
+                          {/* First Order Only Badge */}
+                          {c.firstOrderOnly && (
+                            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/80 text-[10px] font-bold">
+                              <Sparkles className="w-3 h-3 text-emerald-600" />
+                              <span>First Order Only (New Customer Exclusive)</span>
+                            </div>
+                          )}
+
+                          {/* Offer Validity Window (Hours) Countdown */}
+                          {c.remainingHoursText && (
+                            <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-bold">
+                              <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+                              <span>⏱️ Offer Window: {c.remainingHoursText}</span>
+                            </div>
+                          )}
+
+                          <p className="text-[11px] text-slate-600 leading-relaxed">{c.desc}</p>
+                          {c.categoryRestriction && c.categoryRestriction !== 'All Categories' && (
+                            <div className="text-[10px] text-slate-500">
+                              Category: <strong className="text-slate-700">{c.categoryRestriction}</strong>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[10px]">
+                          <span className="text-slate-400">
+                            Valid Until: <strong className="text-slate-600">{c.validUntil}</strong>
+                          </span>
+                          <button
+                            onClick={() => {
+                              setCouponCodeInput(c.code);
+                              navigator.clipboard?.writeText?.(c.code);
+                              onShowToast(`Coupon "${c.code}" loaded into coupon input!`);
+                            }}
+                            className="px-3 py-1 bg-[#008080] hover:bg-[#006666] text-white rounded-lg font-bold text-[11px] transition-colors cursor-pointer"
+                          >
+                            Apply Code
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -2213,19 +2415,51 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
         </div>
       )}
 
-      {/* Promotional Banner Popup Modal */}
+      {/* Promotional Banner Popup Modal (One-time display, dismissable via X or Close) */}
       {bannerPopupCoupon && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white rounded-3xl shadow-2xl border border-teal-200 w-full max-w-md overflow-hidden animate-scale-in">
+          <div className="bg-white rounded-3xl shadow-2xl border border-teal-200 w-full max-w-md overflow-hidden animate-scale-in relative">
             <div className="h-1.5 bg-[#008080] w-full" />
-            <div className="p-6 text-center space-y-4">
-              <div className="w-12 h-12 bg-teal-50 rounded-2xl flex items-center justify-center mx-auto text-[#008080]">
-                <Tag className="w-6 h-6" />
+
+            {/* Top-Right "X" Close Button */}
+            <button
+              onClick={() => handleDismissBannerPopup(bannerPopupCoupon.code)}
+              className="absolute top-3 right-3 z-20 p-1.5 rounded-full bg-slate-900/40 hover:bg-slate-900/70 text-white backdrop-blur-xs transition-colors cursor-pointer"
+              title="Close Popup (One-time dismiss)"
+              aria-label="Close coupon banner"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            {bannerPopupCoupon.bannerImage && (
+              <div className="w-full h-44 overflow-hidden border-b border-teal-100 bg-slate-900/5 relative">
+                <img
+                  src={bannerPopupCoupon.bannerImage}
+                  alt={bannerPopupCoupon.code}
+                  className="w-full h-full object-cover"
+                />
               </div>
-              <div className="space-y-1">
-                <span className="inline-block px-3 py-1 bg-teal-50 text-[#008080] font-mono font-black text-xs rounded-full border border-teal-200">
-                  {bannerPopupCoupon.code}
-                </span>
+            )}
+            <div className="p-6 text-center space-y-4">
+              {!bannerPopupCoupon.bannerImage && (
+                <div className="w-12 h-12 bg-teal-50 rounded-2xl flex items-center justify-center mx-auto text-[#008080]">
+                  <Tag className="w-6 h-6" />
+                </div>
+              )}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-center gap-2 flex-wrap">
+                  <span className="inline-block px-3 py-1 bg-teal-50 text-[#008080] font-mono font-black text-xs rounded-full border border-teal-200 shadow-2xs">
+                    {bannerPopupCoupon.code}
+                  </span>
+                  {bannerPopupCoupon.firstOrderOnly && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
+                      ✨ First Order Exclusive
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                    <span>⏱️ Validity Window: {bannerPopupCoupon.popupDeadlineHours || 24} Hours</span>
+                  </span>
+                </div>
                 <h3 className="text-lg font-black text-slate-900 mt-2">
                   {bannerPopupCoupon.discountType === 'percentage'
                     ? `${bannerPopupCoupon.value}% OFF Exclusive Voucher!`
@@ -2234,23 +2468,29 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     : 'Free Shipping Voucher!'}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Restricted to category: <strong className="text-slate-800">{bannerPopupCoupon.categoryRestriction}</strong>. Valid for {bannerPopupCoupon.popupDeadlineHours || 24}h!
+                  Restricted to category: <strong className="text-slate-800">{bannerPopupCoupon.categoryRestriction}</strong>.
                 </p>
+                <div className="text-[11px] text-teal-800 bg-teal-50/70 border border-teal-200/60 rounded-xl p-2.5 font-medium text-left space-y-1">
+                  <div>⏳ This promotional banner and discount will auto-vanish after the {bannerPopupCoupon.popupDeadlineHours || 24}-Hour offer window expires.</div>
+                  <div className="text-[10px] text-teal-600 font-normal">💡 If closed, this popup will not appear again on your dashboard, but this offer is safely preserved in your <strong>Coupons & Rewards Portal</strong> until the deadline ends.</div>
+                </div>
               </div>
 
               <div className="pt-3 flex gap-2">
                 <button
                   onClick={() => {
+                    handleDismissBannerPopup(bannerPopupCoupon.code);
                     setCouponCodeInput(bannerPopupCoupon.code);
-                    setBannerPopupCoupon(null);
-                    onShowToast(`Coupon code ${bannerPopupCoupon.code} loaded to cart input!`);
+                    navigator.clipboard?.writeText?.(bannerPopupCoupon.code);
+                    onShowToast(`Coupon code ${bannerPopupCoupon.code} copied and loaded!`);
                   }}
-                  className="flex-1 py-2.5 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer"
+                  className="flex-1 py-2.5 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  Use Code Now
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Use Code Now</span>
                 </button>
                 <button
-                  onClick={() => setBannerPopupCoupon(null)}
+                  onClick={() => handleDismissBannerPopup(bannerPopupCoupon.code)}
                   className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all cursor-pointer"
                 >
                   Close

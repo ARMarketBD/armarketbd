@@ -25,6 +25,8 @@ import {
   Eye,
   Radio,
   Layers,
+  Upload,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { CouponItem, couponService, COUPONS_UPDATED_EVENT } from '../../../services/couponService';
 import { categoryService, CategoryItem } from '../../../services/categoryService';
@@ -70,8 +72,14 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
   const [formExpiryDate, setFormExpiryDate] = useState('');
   const [formPopupDeadlineHours, setFormPopupDeadlineHours] = useState('24');
 
-  // Promote via Banner Popup
+  // Promote via Banner Popup & Banner Image
   const [formPromoteBannerPopup, setFormPromoteBannerPopup] = useState(false);
+  const [formBannerImage, setFormBannerImage] = useState<string>('');
+  const [formStatus, setFormStatus] = useState<'active' | 'inactive'>('active');
+
+  // Permanent Delete Modal State
+  const [deletingCoupon, setDeletingCoupon] = useState<CouponItem | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Load Data
   const loadCoupons = async () => {
@@ -127,6 +135,8 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
     setFormExpiryDate(expiryStr);
     setFormPopupDeadlineHours('24');
     setFormPromoteBannerPopup(false);
+    setFormBannerImage('');
+    setFormStatus('active');
 
     setIsModalOpen(true);
   };
@@ -151,6 +161,8 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
     setFormExpiryDate(coupon.expiryDate || '');
     setFormPopupDeadlineHours(coupon.popupDeadlineHours?.toString() || '24');
     setFormPromoteBannerPopup(coupon.promoteBannerPopup || false);
+    setFormBannerImage(coupon.bannerImage || '');
+    setFormStatus(coupon.status === 'inactive' ? 'inactive' : 'active');
 
     setIsModalOpen(true);
   };
@@ -163,8 +175,8 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
       return;
     }
 
-    const parsedVal = parseFloat(formValue);
-    if (isNaN(parsedVal) || parsedVal < 0) {
+    const parsedVal = formDiscountType === 'free_shipping' ? 0 : parseFloat(formValue);
+    if (formDiscountType !== 'free_shipping' && (isNaN(parsedVal) || parsedVal < 0)) {
       onShowToast('⚠️ Please specify a valid discount value.');
       return;
     }
@@ -188,6 +200,8 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
       expiryDate: formExpiryDate,
       popupDeadlineHours: parseInt(formPopupDeadlineHours, 10) || 24,
       promoteBannerPopup: formPromoteBannerPopup,
+      bannerImage: formBannerImage,
+      status: formStatus,
     };
 
     try {
@@ -217,32 +231,48 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
     }
   };
 
-  // Toggle Active
+  // Toggle Active / Inactive Status
   const handleToggleStatus = async (coupon: CouponItem) => {
     try {
       const res = await couponService.toggleCouponStatus(coupon.id);
       if (res.success) {
-        onShowToast(`Coupon ${coupon.code} is now ${res.coupon?.status === 'active' ? 'Active' : 'Inactive'}.`);
+        const isNowActive = res.coupon?.status === 'active';
+        if (isNowActive) {
+          onShowToast(`✅ Coupon "${coupon.code}" is now Active (Live across platform, dashboards, and checkout).`);
+        } else {
+          onShowToast(`⚠️ Coupon "${coupon.code}" is now Inactive (Removed from live dashboards, portal, and checkout).`);
+        }
         await loadCoupons();
+      } else {
+        onShowToast(res.error || 'Failed to update coupon status');
       }
     } catch {
       onShowToast('Failed to update coupon status');
     }
   };
 
-  // Delete Coupon
-  const handleDeleteCoupon = async (coupon: CouponItem) => {
-    if (!window.confirm(`Are you sure you want to permanently delete coupon "${coupon.code}"?`)) {
-      return;
-    }
+  // Delete Coupon (Trigger permanent delete modal)
+  const handleDeleteCoupon = (coupon: CouponItem) => {
+    setDeletingCoupon(coupon);
+  };
+
+  // Confirm Permanent Deletion
+  const handleConfirmDelete = async () => {
+    if (!deletingCoupon) return;
+    setIsDeleting(true);
     try {
-      const res = await couponService.deleteCoupon(coupon.id);
+      const res = await couponService.deleteCoupon(deletingCoupon.id);
       if (res.success) {
-        onShowToast(`Coupon "${coupon.code}" deleted.`);
+        onShowToast(`🗑️ Coupon "${deletingCoupon.code}" permanently deleted from ecosystem.`);
+        setDeletingCoupon(null);
         await loadCoupons();
+      } else {
+        onShowToast(res.error || 'Failed to delete coupon');
       }
     } catch {
       onShowToast('Failed to delete coupon');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -568,15 +598,29 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     <td className="py-3.5 px-3 font-mono text-[11px] text-slate-600">
                       <div>Start: {coupon.startDate || 'Immediate'}</div>
                       <div className="text-slate-900 font-bold">Exp: {coupon.expiryDate}</div>
+                      {coupon.popupDeadlineHours && (
+                        <div className="text-[10px] text-teal-800 font-sans font-semibold">
+                          Window: {coupon.popupDeadlineHours}h
+                        </div>
+                      )}
                     </td>
 
                     {/* Banner Popup */}
                     <td className="py-3.5 px-3 text-center">
-                      {coupon.promoteBannerPopup ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-[#008080] border border-teal-200">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#008080] animate-ping" />
-                          Popup Live
+                      {coupon.status !== 'active' ? (
+                        <span className="inline-flex items-center text-[10px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
+                          Inactive
                         </span>
+                      ) : coupon.promoteBannerPopup ? (
+                        <div>
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-[#008080] border border-teal-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#008080] animate-ping" />
+                            Popup Live
+                          </span>
+                          <div className="text-[10px] font-mono text-teal-800 font-bold mt-0.5">
+                            {coupon.popupDeadlineHours || 24}h Window
+                          </div>
+                        </div>
                       ) : (
                         <span className="text-[10px] text-slate-400">Disabled</span>
                       )}
@@ -587,13 +631,22 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                       <button
                         type="button"
                         onClick={() => handleToggleStatus(coupon)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer transition-colors ${
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold cursor-pointer transition-all shadow-2xs ${
                           coupon.status === 'active'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                            : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100 hover:border-emerald-400'
+                            : 'bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200'
                         }`}
-                        title="Click to toggle status"
+                        title={
+                          coupon.status === 'active'
+                            ? 'Status: Active. Click to deactivate (vanishes from platform & discounts disabled)'
+                            : 'Status: Inactive. Click to activate (live across platform)'
+                        }
                       >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            coupon.status === 'active' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                          }`}
+                        />
                         {coupon.status === 'active' ? 'Active' : 'Inactive'}
                       </button>
                     </td>
@@ -613,7 +666,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                           type="button"
                           onClick={() => handleDeleteCoupon(coupon)}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                          title="Delete coupon"
+                          title="Permanently delete coupon"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -655,7 +708,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
 
               <form onSubmit={handleSubmitForm} className="space-y-5">
                 {/* 1. TOP ROW: COUPON CODE, DISCOUNT TYPE, VALUE */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className={`grid grid-cols-1 ${formDiscountType === 'free_shipping' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3.5`}>
                   {/* COUPON CODE */}
                   <div>
                     <label className="block text-[11px] font-black uppercase tracking-wider text-teal-800 mb-1.5">
@@ -679,7 +732,13 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     <div className="relative">
                       <select
                         value={formDiscountType}
-                        onChange={(e) => setFormDiscountType(e.target.value as any)}
+                        onChange={(e) => {
+                          const val = e.target.value as any;
+                          setFormDiscountType(val);
+                          if (val === 'free_shipping') {
+                            setFormValue('0.00');
+                          }
+                        }}
                         className="w-full px-3.5 py-2.5 text-xs font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-teal-500/10 bg-white text-slate-800 appearance-none shadow-2xs pr-8 cursor-pointer"
                       >
                         <option value="percentage">Percentage (%)</option>
@@ -694,23 +753,35 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     </div>
                   </div>
 
-                  {/* VALUE */}
-                  <div>
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-teal-800 mb-1.5">
-                      VALUE
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={formValue}
-                      onChange={(e) => setFormValue(e.target.value)}
-                      placeholder="0.00"
-                      required
-                      className="w-full px-3.5 py-2.5 text-xs font-mono font-bold rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-teal-500/10 bg-white placeholder:text-slate-300 text-slate-900 shadow-2xs"
-                    />
-                  </div>
+                  {/* VALUE (Automatically hidden when Free Shipping is selected) */}
+                  {formDiscountType !== 'free_shipping' && (
+                    <div className="animate-fade-in">
+                      <label className="block text-[11px] font-black uppercase tracking-wider text-teal-800 mb-1.5">
+                        VALUE
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={formValue}
+                        onChange={(e) => setFormValue(e.target.value)}
+                        placeholder="0.00"
+                        required
+                        className="w-full px-3.5 py-2.5 text-xs font-mono font-bold rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-teal-500/10 bg-white placeholder:text-slate-300 text-slate-900 shadow-2xs"
+                      />
+                    </div>
+                  )}
                 </div>
+
+                {/* Free Shipping Notice Banner */}
+                {formDiscountType === 'free_shipping' && (
+                  <div className="p-3 bg-teal-50/70 border border-teal-200/80 rounded-xl text-xs text-teal-800 flex items-center gap-2 animate-fade-in">
+                    <CheckCircle2 className="w-4 h-4 text-[#008080] shrink-0" />
+                    <span>
+                      <strong>Free Shipping Mode:</strong> VALUE input field is automatically hidden. Applying this coupon makes the customer&apos;s shipping charge completely <strong>Free (0 ৳)</strong>.
+                    </span>
+                  </div>
+                )}
 
                 {/* 2. CARD: RETENTION TRIGGERS (Green/Mint border rounded box matching screenshot) */}
                 <div className="rounded-2xl border border-emerald-300/80 bg-emerald-50/20 p-4 space-y-3">
@@ -941,8 +1012,8 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                       </div>
                     </div>
 
-                    {/* 3 Dates/Deadline Row */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+                    {/* 2 Dates Row: Start Date, Expiry Date */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
                       <div>
                         <label className="block text-[10px] font-bold text-slate-700 mb-1">
                           Start Date
@@ -972,51 +1043,206 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                           />
                         </div>
                       </div>
+                    </div>
+                  </div>
+                </div>
 
-                      <div>
-                        <label className="block text-[10px] font-bold text-teal-800 mb-1" title="Offer validity window / popup duration in hours">
-                          Offer Validity Window (Hours)
-                        </label>
-                        <div className="relative">
-                          <input
-                            type="number"
-                            min="1"
-                            value={formPopupDeadlineHours}
-                            onChange={(e) => setFormPopupDeadlineHours(e.target.value)}
-                            placeholder="24"
-                            required
-                            className="w-full px-3 py-2 text-xs font-mono font-bold rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900"
-                          />
+                {/* 4. DASHED BOX: PROMOTE VIA BANNER POPUP, IMAGE UPLOAD & OFFER VALIDITY WINDOW */}
+                <div className={`rounded-2xl border-2 border-dashed p-4.5 transition-all ${
+                  formPromoteBannerPopup ? 'border-[#008080] bg-teal-50/40 shadow-xs' : 'border-slate-300 bg-slate-50/50'
+                }`}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
+                        <span>Promote via Banner Popup</span>
+                        {formPromoteBannerPopup && (
+                          <span className="text-[10px] font-extrabold text-[#008080] bg-white px-2 py-0.5 rounded-full border border-teal-200 shadow-2xs">
+                            Active
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                        Trigger an interactive promotional banner popup on customer dashboard for Welcome/First-Order or Giftable system coupons
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setFormPromoteBannerPopup(!formPromoteBannerPopup)}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                        formPromoteBannerPopup ? 'bg-[#008080]' : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          formPromoteBannerPopup ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {/* DIRECT BANNER IMAGE UPLOAD OPTION (Visible when Toggle is ON) */}
+                  {formPromoteBannerPopup && (
+                    <div className="mt-3.5 pt-3 border-t border-teal-200/80 animate-fade-in space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <label className="block text-[11px] font-black uppercase tracking-wider text-teal-900">
+                            Banner Popup Image Upload
+                          </label>
+                          <p className="text-[10px] text-slate-500">
+                            Upload a promotional image (PNG, JPG, WebP) to show directly inside the customer dashboard popup
+                          </p>
                         </div>
+                        {formBannerImage && (
+                          <button
+                            type="button"
+                            onClick={() => setFormBannerImage('')}
+                            className="text-[10px] font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg border border-rose-200 transition-colors cursor-pointer"
+                          >
+                            Remove Image
+                          </button>
+                        )}
+                      </div>
+
+                      {/* File Selector & Live Preview */}
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                        <div className="sm:col-span-8">
+                          <label className="flex flex-col items-center justify-center border-2 border-dashed border-teal-300 hover:border-[#008080] bg-white hover:bg-teal-50/50 rounded-xl p-3 cursor-pointer transition-all group">
+                            <Upload className="w-5 h-5 text-[#008080] group-hover:scale-110 transition-transform mb-1" />
+                            <span className="text-xs font-bold text-slate-700 group-hover:text-[#008080]">
+                              {formBannerImage ? 'Change / Upload New Image' : 'Click to Upload Banner Image'}
+                            </span>
+                            <span className="text-[10px] text-slate-400 mt-0.5">
+                              PNG, JPG, WebP (Max 5MB)
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  const reader = new FileReader();
+                                  reader.onloadend = () => {
+                                    if (typeof reader.result === 'string') {
+                                      setFormBannerImage(reader.result);
+                                      onShowToast('🎉 Banner image selected successfully!');
+                                    }
+                                  };
+                                  reader.readAsDataURL(file);
+                                }
+                              }}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+
+                        {/* Preview Box */}
+                        <div className="sm:col-span-4 flex justify-center">
+                          {formBannerImage ? (
+                            <div className="relative group w-full h-24 rounded-xl overflow-hidden border border-teal-300 shadow-xs">
+                              <img
+                                src={formBannerImage}
+                                alt="Banner Preview"
+                                className="w-full h-full object-cover"
+                              />
+                              <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                <span className="text-[10px] font-bold text-white bg-black/60 px-2 py-0.5 rounded">
+                                  Preview Active
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="w-full h-24 rounded-xl border border-dashed border-slate-300 bg-white/70 flex flex-col items-center justify-center text-slate-400 text-center p-2">
+                              <ImageIcon className="w-6 h-6 mb-1 text-slate-300" />
+                              <span className="text-[10px]">No image selected</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Prominent Offer Validity Window (Hours) with Quick Select (24h, 48h, 72h) */}
+                  <div className="mt-3.5 pt-3 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <label className="block text-[11px] font-black uppercase tracking-wider text-teal-900">
+                        Offer Validity Window (Hours)
+                      </label>
+                      <p className="text-[10px] text-slate-500 mt-0.5 max-w-sm">
+                        Set popup deadline (e.g. 24 Hours or 48 Hours). Once expired, the banner auto-vanishes from dashboard and the discount is void.
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-1">
+                        {['24', '48', '72'].map((hrs) => (
+                          <button
+                            key={hrs}
+                            type="button"
+                            onClick={() => setFormPopupDeadlineHours(hrs)}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                              formPopupDeadlineHours === hrs
+                                ? 'bg-[#008080] text-white border-[#008080] shadow-xs'
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-teal-400'
+                            }`}
+                          >
+                            {hrs}h
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          min="1"
+                          value={formPopupDeadlineHours}
+                          onChange={(e) => setFormPopupDeadlineHours(e.target.value)}
+                          placeholder="24"
+                          required
+                          className="w-16 px-2.5 py-1 text-xs font-mono font-bold text-center rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900 shadow-2xs"
+                        />
+                        <span className="text-[11px] font-bold text-slate-600">Hours</span>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* 4. DASHED BOX: PROMOTE VIA BANNER POPUP (Matching Screenshot) */}
-                <div className="rounded-2xl border-2 border-dashed border-slate-300 p-4 bg-slate-50/50 flex items-center justify-between">
+                {/* Campaign Status (Active / Inactive) */}
+                <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-xs font-bold text-slate-900">
-                      Promote via Banner Popup
-                    </div>
-                    <div className="text-[11px] text-slate-400 font-medium">
-                      Trigger a visual modal for all live users on dashboard
-                    </div>
+                    <label className="block text-[11px] font-bold text-slate-800">
+                      Campaign Status
+                    </label>
+                    <p className="text-[10px] text-slate-500">
+                      Active coupons are live across platform. Inactive coupons are removed from customer dashboards and discounts are disabled.
+                    </p>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setFormPromoteBannerPopup(!formPromoteBannerPopup)}
-                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                      formPromoteBannerPopup ? 'bg-[#008080]' : 'bg-slate-300'
-                    }`}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                        formPromoteBannerPopup ? 'translate-x-4' : 'translate-x-0'
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setFormStatus('active')}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                        formStatus === 'active'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-300 shadow-2xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
-                    />
-                  </button>
+                    >
+                      <span className={`w-2 h-2 rounded-full ${formStatus === 'active' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`} />
+                      Active
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormStatus('inactive')}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                        formStatus === 'inactive'
+                          ? 'bg-slate-100 text-slate-700 border-slate-300 shadow-2xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className={`w-2 h-2 rounded-full ${formStatus === 'inactive' ? 'bg-slate-500' : 'bg-slate-300'}`} />
+                      Inactive
+                    </button>
+                  </div>
                 </div>
 
                 {/* 5. FOOTER BUTTONS: CANCEL & LAUNCH ECOSYSTEM (Matching Screenshot) */}
@@ -1044,6 +1270,83 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. PERMANENT DELETE CONFIRMATION MODAL (Req 2) */}
+      {deletingCoupon && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden animate-scale-in">
+            <div className="h-1.5 bg-rose-600 w-full" />
+            <div className="p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center text-rose-600 shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Permanently Delete Coupon?
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    This action is permanent and completely irreversible.
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 mb-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-slate-500 font-medium">Coupon Code:</span>
+                  <span className="font-mono font-bold text-sm text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">
+                    {deletingCoupon.code}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-slate-500 font-medium">Value / Benefit:</span>
+                  <span className="font-bold text-xs text-[#008080]">
+                    {deletingCoupon.discountType === 'percentage'
+                      ? `${deletingCoupon.value}% OFF`
+                      : deletingCoupon.discountType === 'fixed'
+                      ? `৳${deletingCoupon.value} FLAT`
+                      : 'FREE SHIPPING'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-slate-500 font-medium">Ecosystem Usage:</span>
+                  <span className="text-xs text-slate-700 font-mono font-semibold">
+                    {deletingCoupon.timesUsed || 0} / {deletingCoupon.totalUsageLimit || 100} used
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-600 mb-6 leading-relaxed">
+                Deleting this coupon will permanently remove it from the system. It will immediately vanish from the admin dashboard and customer rewards portals, and no customer will be able to apply this coupon or receive discounts at checkout.
+              </p>
+
+              <div className="flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => setDeletingCoupon(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={handleConfirmDelete}
+                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-98"
+                >
+                  {isDeleting ? (
+                    <RotateCcw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isDeleting ? 'Deleting...' : 'Delete Coupon'}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

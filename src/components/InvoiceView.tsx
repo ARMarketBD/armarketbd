@@ -1011,14 +1011,16 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage 
                 <span className="font-mono font-bold text-slate-900">৳{subtotal.toLocaleString()}</span>
               </div>
               {discountAmount > 0 && (
-                <div className="flex justify-between text-slate-600">
-                  <span>Discount</span>
-                  <span className="font-mono font-bold text-slate-900">- ৳{discountAmount}</span>
+                <div className="flex justify-between text-emerald-700 bg-emerald-50/60 px-2 py-0.5 rounded">
+                  <span>Discount {activeOrder.coupon_code || activeOrder.couponCode ? `(${activeOrder.coupon_code || activeOrder.couponCode})` : ''}</span>
+                  <span className="font-mono font-bold text-emerald-700">- ৳{discountAmount.toLocaleString()}</span>
                 </div>
               )}
               <div className="flex justify-between text-slate-600">
                 <span>Delivery</span>
-                <span className="font-mono font-bold text-slate-900">৳{totalDelivery}</span>
+                <span className="font-mono font-bold text-slate-900">
+                  {activeOrder.is_free_shipping || activeOrder.isFreeShipping || totalDelivery === 0 ? '0 ৳ (Free Shipping)' : `৳${totalDelivery}`}
+                </span>
               </div>
               <div className="border-t border-slate-100 pt-2.5 mt-2 flex justify-between items-baseline">
                 <span className="text-sm font-black text-slate-900">Grand Total</span>

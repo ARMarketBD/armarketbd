@@ -292,6 +292,14 @@ async function startServer() {
         grandTotal = 0,
         subtotal = 0,
         paidAmount: reqPaidAmount,
+        coupon_code,
+        couponCode,
+        coupon_discount,
+        couponDiscount,
+        is_free_shipping,
+        isFreeShipping,
+        coupon_funded_by,
+        couponFundedBy,
       } = req.body;
 
       // 2. Strict Real Customer Input Validation
@@ -328,6 +336,81 @@ async function startServer() {
       const orderItems = cart.length > 0 ? cart : items;
       if (!Array.isArray(orderItems) || orderItems.length === 0) {
         return res.status(400).json({ success: false, error: 'কার্ট খালি, কোনো পণ্য নির্বাচন করা হয়নি।' });
+      }
+
+      // Strict Coupon Validation on Server (First Order Only & Validity Window)
+      const appliedCouponCode = (coupon_code || couponCode || req.body.coupon_code || req.body.couponCode || '').toString().trim().toUpperCase();
+      if (appliedCouponCode) {
+        try {
+          const couponsPath = path.join(process.cwd(), 'data', 'coupons.json');
+          if (fs.existsSync(couponsPath)) {
+            const rawCoupons = JSON.parse(fs.readFileSync(couponsPath, 'utf-8'));
+            const couponObj = Array.isArray(rawCoupons) ? rawCoupons.find((c: any) => c.code && c.code.toUpperCase() === appliedCouponCode) : null;
+            if (!couponObj) {
+              return res.status(400).json({
+                success: false,
+                error: `কুপন "${appliedCouponCode}" সঠিক নয় বা ডিলিট করা হয়েছে (Coupon does not exist or has been deleted).`,
+              });
+            }
+
+            // Inactive Status Check: Inactive coupons cannot be used anywhere on the platform
+            if (couponObj.status !== 'active') {
+              return res.status(400).json({
+                success: false,
+                error: `কুপন "${appliedCouponCode}" বর্তমানে নিষ্ক্রিয় (Inactive). এই কুপন ব্যবহার করে কোনো ডিসকাউন্ট বা ফ্রি শিপিং পাওয়া যাবে না।`,
+              });
+            }
+
+            // Date Expiry Check
+            const todayDateStr = new Date().toISOString().split('T')[0];
+            if (couponObj.expiryDate && todayDateStr > couponObj.expiryDate) {
+              return res.status(400).json({
+                success: false,
+                error: `কুপন "${appliedCouponCode}" এর মেয়াদ উত্তীর্ণ হয়ে গেছে (Coupon has expired).`,
+              });
+            }
+
+            // 1. Offer Validity Window (Hours) Check
+            if (couponObj.popupDeadlineHours) {
+              const userJoinTime = authUser.created_at ? new Date(authUser.created_at).getTime() : 0;
+              const couponCreatedTime = new Date(couponObj.created_at || Date.now()).getTime();
+              // For firstOrderOnly / welcome coupons, validity window is measured from customer account creation
+              const baseTime = couponObj.firstOrderOnly && userJoinTime ? userJoinTime : couponCreatedTime;
+              const hoursElapsed = (Date.now() - baseTime) / (3600 * 1000);
+              if (hoursElapsed > couponObj.popupDeadlineHours) {
+                return res.status(400).json({
+                  success: false,
+                  error: `কুপন "${appliedCouponCode}" এর ভ্যালিডিটি উইন্ডো (${couponObj.popupDeadlineHours} Hours) শেষ হয়ে গেছে। (Offer validity window has expired).`,
+                });
+              }
+            }
+
+            // 2. Strict New Customer Validation (First Order Only)
+            if (couponObj.firstOrderOnly) {
+              const allOrders = db.getAllOrders();
+              const hasExistingOrder = allOrders.some(
+                (o: any) =>
+                  o.buyer_id === authUser.id ||
+                  (authUser.customer_id && o.buyer_customer_id === authUser.customer_id) ||
+                  o.buyer_phone === buyerPhone ||
+                  o.sender_number === buyerPhone
+              );
+              if (hasExistingOrder) {
+                return res.status(400).json({
+                  success: false,
+                  error: `কুপন "${appliedCouponCode}" শুধুমাত্র প্রথম অর্ডারের (New Customer) জন্য প্রযোজ্য। পূর্ববর্তী অর্ডারের হিস্টোরি থাকায় এই কুপনটি প্রযোজ্য নয়।`,
+                });
+              }
+            }
+          } else {
+            return res.status(400).json({
+              success: false,
+              error: `কুপন "${appliedCouponCode}" খুঁজে পাওয়া যায়নি।`,
+            });
+          }
+        } catch (couponErr) {
+          console.error('Server-side coupon validation error:', couponErr);
+        }
       }
 
       // Robust extraction of customer submitted transaction ID and sender phone
@@ -543,10 +626,43 @@ async function startServer() {
         paid_amount: finalPaidAmount,
         due_amount: finalDueAmount,
         order_segment: orderSegment,
+        coupon_code: (coupon_code || couponCode || req.body.coupon_code || req.body.couponCode || '').toString().trim() || undefined,
+        couponCode: (coupon_code || couponCode || req.body.coupon_code || req.body.couponCode || '').toString().trim() || undefined,
+        coupon_discount: Number(coupon_discount || couponDiscount || req.body.coupon_discount || req.body.couponDiscount || 0),
+        applied_discount: Number(coupon_discount || couponDiscount || req.body.applied_discount || 0),
+        is_free_shipping: Boolean(is_free_shipping || isFreeShipping || req.body.is_free_shipping),
+        coupon_funded_by: (coupon_funded_by || couponFundedBy || req.body.coupon_funded_by || '').toString().trim() || undefined,
         ivr_status: initialIvrStatus,
         ivr_notes: initialIvrNotes,
         status: initialStatus,
       });
+
+      // Increment coupon usage counter if coupon code was applied
+      const finalAppliedCode = (coupon_code || couponCode || req.body.coupon_code || req.body.couponCode || '').toString().trim().toUpperCase();
+      if (finalAppliedCode) {
+        try {
+          const couponsPath = path.join(process.cwd(), 'data', 'coupons.json');
+          if (fs.existsSync(couponsPath)) {
+            const rawCoupons = JSON.parse(fs.readFileSync(couponsPath, 'utf-8'));
+            if (Array.isArray(rawCoupons)) {
+              let updated = false;
+              for (const c of rawCoupons) {
+                if (c.code && c.code.toUpperCase() === finalAppliedCode) {
+                  c.timesUsed = (c.timesUsed || 0) + 1;
+                  c.updated_at = new Date().toISOString();
+                  updated = true;
+                  break;
+                }
+              }
+              if (updated) {
+                fs.writeFileSync(couponsPath, JSON.stringify(rawCoupons, null, 2), 'utf-8');
+              }
+            }
+          }
+        } catch (cErr) {
+          console.error('Error recording coupon usage count on server:', cErr);
+        }
+      }
 
       // Automatically enqueue retail order directly into Confirmation Call (IVR Queue)
       if (!requiresAdvance || orderSegment === 'retail') {

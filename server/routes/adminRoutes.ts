@@ -1396,6 +1396,7 @@ adminRouter.post('/coupons', (req: Request, res: Response): void => {
       expiryDate,
       popupDeadlineHours,
       promoteBannerPopup,
+      bannerImage,
     } = req.body;
 
     if (!code || !code.trim()) {
@@ -1431,6 +1432,7 @@ adminRouter.post('/coupons', (req: Request, res: Response): void => {
       expiryDate: expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
       popupDeadlineHours: popupDeadlineHours !== undefined ? Number(popupDeadlineHours) : 24,
       promoteBannerPopup: Boolean(promoteBannerPopup),
+      bannerImage: bannerImage || '',
       status: 'active',
       timesUsed: 0,
       created_at: new Date().toISOString(),

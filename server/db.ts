@@ -156,6 +156,14 @@ export interface Order {
   payment_verified_at?: string;
   payment_verified_by?: string;
   order_segment?: 'retail' | 'wholesale' | 'import' | string;
+  coupon_code?: string;
+  couponCode?: string;
+  coupon_discount?: number;
+  couponDiscount?: number;
+  applied_discount?: number;
+  is_free_shipping?: boolean;
+  isFreeShipping?: boolean;
+  coupon_funded_by?: string;
   courier_dispatch?: any;
   ivr_status?:
     | 'pending'

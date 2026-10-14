@@ -17,6 +17,7 @@ export interface CouponItem {
   expiryDate: string;
   popupDeadlineHours?: number;
   promoteBannerPopup: boolean;
+  bannerImage?: string;
   status: 'active' | 'inactive' | 'expired';
   timesUsed: number;
   created_at: string;
@@ -27,6 +28,30 @@ const STORAGE_KEY = 'armarket_coupons_cache_v1';
 export const COUPONS_UPDATED_EVENT = 'armarket_coupons_updated';
 
 export const INITIAL_COUPONS: CouponItem[] = [
+  {
+    id: 'cpn_freeship',
+    code: 'FREESHIP',
+    discountType: 'free_shipping',
+    value: 0,
+    firstOrderOnly: false,
+    giftableSystem: true,
+    intentionStrategy: 'Manual Usage',
+    fundedBy: 'Admin (Platform)',
+    sellerType: 'All Merchants',
+    categoryRestriction: 'All Categories',
+    minPurchase: 0,
+    maxDiscount: 0,
+    totalUsageLimit: 1000,
+    perUserLimit: 5,
+    startDate: '2026-10-01',
+    expiryDate: '2026-12-31',
+    popupDeadlineHours: 72,
+    promoteBannerPopup: true,
+    status: 'active',
+    timesUsed: 12,
+    created_at: '2026-10-13T12:00:00Z',
+    updated_at: '2026-10-13T12:00:00Z',
+  },
   {
     id: 'cpn_nexus50',
     code: 'NEXUS50',
@@ -44,11 +69,12 @@ export const INITIAL_COUPONS: CouponItem[] = [
     perUserLimit: 1,
     startDate: '2026-10-01',
     expiryDate: '2026-11-30',
+    popupDeadlineHours: 48,
     promoteBannerPopup: true,
     status: 'active',
     timesUsed: 18,
-    created_at: '2026-10-01T10:00:00Z',
-    updated_at: '2026-10-12T12:00:00Z',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
   },
   {
     id: 'cpn_arteal20',
@@ -205,6 +231,7 @@ class CouponService {
         expiryDate: couponData.expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
         popupDeadlineHours: couponData.popupDeadlineHours !== undefined ? Number(couponData.popupDeadlineHours) : 24,
         promoteBannerPopup: Boolean(couponData.promoteBannerPopup),
+        bannerImage: couponData.bannerImage || '',
         status: 'active',
         timesUsed: 0,
         created_at: new Date().toISOString(),
