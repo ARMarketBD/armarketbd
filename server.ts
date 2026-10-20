@@ -100,6 +100,24 @@ async function startServer() {
   app.use('/api/user', userRouter);
   app.use('/api/upload', uploadRouter);
 
+  // Public endpoint for active coupons (for real-time dashboard & checkout sync)
+  app.get('/api/coupons', (_req, res) => {
+    try {
+      const couponsPath = path.join(process.cwd(), 'data', 'coupons.json');
+      if (fs.existsSync(couponsPath)) {
+        const raw = JSON.parse(fs.readFileSync(couponsPath, 'utf-8'));
+        const dummyCodes = new Set(['FREESHIP', 'NEXUS50', 'ARTEAL20', 'WELCOME2026', 'EIDMEGA']);
+        const real = Array.isArray(raw)
+          ? raw.filter((c: any) => c && c.code && !dummyCodes.has(c.code.trim().toUpperCase()))
+          : [];
+        return res.json({ success: true, coupons: real });
+      }
+      return res.json({ success: true, coupons: [] });
+    } catch {
+      return res.json({ success: true, coupons: [] });
+    }
+  });
+
   // Public endpoint for market feed seller statuses (For real-time auto-hide/restore of posts)
   app.get('/api/market-feed/sellers-status', (_req, res) => {
     try {

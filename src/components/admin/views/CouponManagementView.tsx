@@ -82,33 +82,37 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
   const [isDeleting, setIsDeleting] = useState(false);
 
   // Load Data
-  const loadCoupons = async () => {
-    setLoading(true);
+  const loadCoupons = async (showLoading = false) => {
+    if (showLoading) setLoading(true);
     try {
       const list = await couponService.getCoupons();
       setCoupons(list);
     } catch {
       // Ignored
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadCoupons();
+    loadCoupons(true);
     try {
       setCategories(categoryService.getCategories());
     } catch {
       // Ignored
     }
 
-    const handleUpdate = () => {
-      loadCoupons();
+    const handleUpdate = (e: any) => {
+      if (e?.detail?.coupons && Array.isArray(e.detail.coupons)) {
+        setCoupons(e.detail.coupons);
+      } else {
+        loadCoupons(false);
+      }
     };
 
-    window.addEventListener(COUPONS_UPDATED_EVENT, handleUpdate);
+    window.addEventListener(COUPONS_UPDATED_EVENT, handleUpdate as EventListener);
     return () => {
-      window.removeEventListener(COUPONS_UPDATED_EVENT, handleUpdate);
+      window.removeEventListener(COUPONS_UPDATED_EVENT, handleUpdate as EventListener);
     };
   }, []);
 
@@ -208,18 +212,27 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
       if (editingCoupon) {
         const res = await couponService.updateCoupon(editingCoupon.id, payload);
         if (res.success) {
+          if (res.coupon) {
+            const updatedCoupon = res.coupon;
+            setCoupons((prev) => prev.map((c) => (c.id === editingCoupon.id ? updatedCoupon : c)));
+          }
           onShowToast(`🎉 Coupon "${payload.code}" updated successfully!`);
           setIsModalOpen(false);
-          await loadCoupons();
+          await loadCoupons(false);
         } else {
           onShowToast(res.error || 'Failed to update coupon');
         }
       } else {
         const res = await couponService.createCoupon(payload);
         if (res.success) {
+          if (res.coupon) {
+            const newCoupon = res.coupon;
+            // Real-time instant update: Table and Counters update with 0ms delay without page refresh
+            setCoupons((prev) => [newCoupon, ...prev.filter((c) => c.id !== newCoupon.id && c.code !== newCoupon.code)]);
+          }
           onShowToast(res.message || `🚀 Coupon "${payload.code}" launched to ecosystem successfully!`);
           setIsModalOpen(false);
-          await loadCoupons();
+          await loadCoupons(false);
         } else {
           onShowToast(res.error || 'Failed to launch coupon');
         }
@@ -236,13 +249,17 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
     try {
       const res = await couponService.toggleCouponStatus(coupon.id);
       if (res.success) {
+        if (res.coupon) {
+          const toggledCoupon = res.coupon;
+          setCoupons((prev) => prev.map((c) => (c.id === coupon.id ? toggledCoupon : c)));
+        }
         const isNowActive = res.coupon?.status === 'active';
         if (isNowActive) {
           onShowToast(`✅ Coupon "${coupon.code}" is now Active (Live across platform, dashboards, and checkout).`);
         } else {
           onShowToast(`⚠️ Coupon "${coupon.code}" is now Inactive (Removed from live dashboards, portal, and checkout).`);
         }
-        await loadCoupons();
+        await loadCoupons(false);
       } else {
         onShowToast(res.error || 'Failed to update coupon status');
       }
@@ -263,9 +280,10 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
     try {
       const res = await couponService.deleteCoupon(deletingCoupon.id);
       if (res.success) {
+        setCoupons((prev) => prev.filter((c) => c.id !== deletingCoupon.id));
         onShowToast(`🗑️ Coupon "${deletingCoupon.code}" permanently deleted from ecosystem.`);
         setDeletingCoupon(null);
-        await loadCoupons();
+        await loadCoupons(false);
       } else {
         onShowToast(res.error || 'Failed to delete coupon');
       }
@@ -718,7 +736,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                       type="text"
                       value={formCode}
                       onChange={(e) => setFormCode(e.target.value.toUpperCase())}
-                      placeholder="E.G.  NEXUS50"
+                      placeholder="E.G.  SAVE20"
                       required
                       className="w-full px-3.5 py-2.5 text-xs font-mono font-bold uppercase rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-teal-500/10 bg-white placeholder:text-slate-300 text-slate-900 shadow-2xs"
                     />

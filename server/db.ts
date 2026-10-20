@@ -58,6 +58,13 @@ export interface User {
   seller_commission_active?: boolean;
   cart?: any[];
   wishlist?: string[];
+  addresses?: any[];
+  payment_methods?: any[];
+  tickets?: any[];
+  following_sellers?: any[];
+  reviews?: any[];
+  joined_groups?: any[];
+  posts?: any[];
   created_at: string;
   updated_at: string;
 }

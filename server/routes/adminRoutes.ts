@@ -1339,11 +1339,22 @@ adminRouter.post('/orders/:id/verify-payment', handleVerifyPaymentRequest);
 // ==========================================
 
 const COUPONS_FILE = path.join(process.cwd(), 'data', 'coupons.json');
+const DUMMY_COUPON_CODES = new Set(['FREESHIP', 'NEXUS50', 'ARTEAL20', 'WELCOME2026', 'EIDMEGA']);
 
 function getStoredCoupons(): any[] {
   try {
     if (fs.existsSync(COUPONS_FILE)) {
-      return JSON.parse(fs.readFileSync(COUPONS_FILE, 'utf-8'));
+      const raw = JSON.parse(fs.readFileSync(COUPONS_FILE, 'utf-8'));
+      if (Array.isArray(raw)) {
+        // Permanently filter out any fake/dummy coupons
+        const realCoupons = raw.filter(
+          (c: any) => c && c.code && !DUMMY_COUPON_CODES.has(c.code.trim().toUpperCase())
+        );
+        if (realCoupons.length !== raw.length) {
+          saveStoredCoupons(realCoupons);
+        }
+        return realCoupons;
+      }
     }
   } catch (err) {
     console.error('Error reading coupons:', err);

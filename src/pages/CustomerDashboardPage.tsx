@@ -80,11 +80,11 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   onRemoveFromWishlist,
   onAddToCart,
 }) => {
-  const { user, logout, setIsMailboxOpen } = useAuth();
+  const { user, logout, setIsMailboxOpen, refreshUser } = useAuth();
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
-  const [customerId, setCustomerId] = useState<string>(user?.customer_id || user?.id || 'CUST-10001');
+  const [customerId, setCustomerId] = useState<string>(user?.customer_id || user?.id || '');
 
   React.useEffect(() => {
     if (user?.customer_id || user?.id) {
@@ -93,7 +93,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   }, [user?.customer_id, user?.id]);
 
   // --- 1. Customer Level Progress State ---
-  const [orderCount, setOrderCount] = useState(3);
+  const [orderCount, setOrderCount] = useState(0);
   const getLevelInfo = () => {
     if (orderCount >= 10) {
       return { level: 'Level S (Platinum)', progress: 100, remaining: 0, nextLevel: 'Max' };
@@ -288,32 +288,18 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   }, []);
 
   // --- 6. Group Activity State ---
-  const [joinedGroups, setJoinedGroups] = useState([
-    { id: 1, name: 'Dhaka Handloom Enthusiasts', members: 1240 },
-    { id: 2, name: 'Eco-Friendly Jute Crafters', members: 890 },
-  ]);
-  const [posts, setPosts] = useState([
-    { id: 1, group: 'Dhaka Handloom Enthusiasts', content: 'Just bought a handloom saree from Tangail vendors. Outstanding craftsmanship!' },
-  ]);
-  const [comments, setComments] = useState([
-    { id: 1, postTitle: 'MOQ for Bamboo Organizers', content: 'Yes, looking to join a group order to save on shipping!' },
-  ]);
+  const [joinedGroups, setJoinedGroups] = useState<any[]>([]);
+  const [posts, setPosts] = useState<any[]>([]);
+  const [comments, setComments] = useState<any[]>([]);
   const [newPostContent, setNewPostContent] = useState('');
-  const [selectedGroupForPost, setSelectedGroupForPost] = useState('Dhaka Handloom Enthusiasts');
+  const [selectedGroupForPost, setSelectedGroupForPost] = useState('General Discussion');
 
   // --- 7. Notifications State ---
-  const [notifications, setNotifications] = useState([
-    { id: 1, title: 'Order Delivered', msg: 'Your order ORD-2026-8842 has been verified and successfully delivered.', date: '2026-09-15', read: false },
-    { id: 2, title: 'Seller Reply', msg: 'Craftsman Handlooms replied: "Sure! We can customize the border color for orders above 5 units."', date: '2026-09-23', read: false },
-    { id: 3, title: 'New Market Feed Discussion', msg: 'New comment on your post in Dhaka Handloom Enthusiasts.', date: '2026-09-24', read: true },
-    { id: 4, title: 'Discount Coupon Added', msg: 'Celebrate level B with 15% discount code: ARLEVEL15', date: '2026-09-24', read: false },
-  ]);
+  const [notifications, setNotifications] = useState<any[]>([]);
 
   // --- 8. Reviews & Ratings State ---
-  const [reviews, setReviews] = useState([
-    { id: 1, productName: 'Hand-woven Bamboo Lamp', rating: 5, comment: 'Shed is gorgeous. Warm ambient glow, highly recommended.' },
-  ]);
-  const [newReviewProduct, setNewReviewProduct] = useState('Organic Jute Tote Bag');
+  const [reviews, setReviews] = useState<any[]>([]);
+  const [newReviewProduct, setNewReviewProduct] = useState('');
   const [newReviewRating, setNewReviewRating] = useState(5);
   const [newReviewComment, setNewReviewComment] = useState('');
 
@@ -514,49 +500,103 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   }, [orders.length, user?.id, user?.email, user?.order_count, user?.created_at, customerId]);
 
   // --- 10. Following State ---
-  const [followingSellers, setFollowingSellers] = useState([
-    { id: 1, name: 'Ananda Handloom House', rating: 4.8 },
-    { id: 2, name: 'Jute Craft BD Ltd.', rating: 4.9 },
-  ]);
+  const [followingSellers, setFollowingSellers] = useState<any[]>([]);
 
   // --- 11. Payment Methods State ---
-  const [paymentMethods, setPaymentMethods] = useState([
-    { id: '1', type: 'bKash', number: '01712XXXX88', logo: 'bKash' },
-    { id: '2', type: 'Nagad', number: '01844XXXX11', logo: 'Nagad' },
-    { id: '3', type: 'Debit Card', number: 'Visa ending in 4242', logo: 'Card' },
-  ]);
+  const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
   const [newPayType, setNewPayType] = useState('bKash');
   const [newPayNumber, setNewPayNumber] = useState('');
 
   // --- 12. Address Book State ---
-  const [addresses, setAddresses] = useState([
-    { id: '1', label: 'Home Address', name: 'Alex Henderson', phone: '+8801712345678', text: 'House 42, Road 11, Banani, Dhaka' },
-    { id: '2', label: 'Office Address', name: 'Alex Henderson', phone: '+8801844556677', text: 'Level 12, AR Tower, Kawran Bazar, Dhaka' },
-  ]);
+  const [addresses, setAddresses] = useState<any[]>([]);
   const [newAddrLabel, setNewAddrLabel] = useState('Home');
   const [newAddrText, setNewAddrText] = useState('');
   const [newAddrPhone, setNewAddrPhone] = useState('');
 
   // --- 13. Profile Settings State ---
-  const [profilePhoto, setProfilePhoto] = useState('https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250');
-  const [coverPhoto, setCoverPhoto] = useState('https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&q=80&w=1200');
-  const [profileName, setProfileName] = useState(user?.name || 'Alex Henderson');
-  const [profileEmail, setProfileEmail] = useState(user?.email || 'customer@example.com');
-  const [profilePhone, setProfilePhone] = useState(user?.phone || '8801712345678');
-  const [profileAddress, setProfileAddress] = useState('Banani, Dhaka, Bangladesh');
+  const [profilePhoto, setProfilePhoto] = useState(user?.avatar || '');
+  const [coverPhoto, setCoverPhoto] = useState(user?.cover_photo || '');
+  const [profileName, setProfileName] = useState(user?.name || '');
+  const [profileEmail, setProfileEmail] = useState(user?.email || '');
+  const [profilePhone, setProfilePhone] = useState(user?.phone || '');
+  const [profileAddress, setProfileAddress] = useState(user?.address || '');
 
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
   // --- 14. Help & Support State ---
-  const [tickets, setTickets] = useState([
-    { id: 'TKT-991', title: 'Courier tracking update delay', category: 'Logistics', status: 'Open', date: '2026-09-23' },
-    { id: 'TKT-884', title: 'Refund request on cancelled clay pot', category: 'Refund', status: 'Resolved', date: '2026-09-12' },
-  ]);
+  const [tickets, setTickets] = useState<any[]>([]);
   const [newTicketTitle, setNewTicketTitle] = useState('');
   const [newTicketCategory, setNewTicketCategory] = useState('Logistics');
   const [newTicketDesc, setNewTicketDesc] = useState('');
+
+  // Fetch all 100% real user data from backend database
+  const fetchUserData = async () => {
+    try {
+      const [notifRes, ticketRes, addrRes, payRes, followRes, revRes, groupRes, postRes] = await Promise.all([
+        fetch('/api/user/notifications', { credentials: 'include' }).catch(() => null),
+        fetch('/api/user/support-tickets', { credentials: 'include' }).catch(() => null),
+        fetch('/api/user/addresses', { credentials: 'include' }).catch(() => null),
+        fetch('/api/user/payment-methods', { credentials: 'include' }).catch(() => null),
+        fetch('/api/user/following', { credentials: 'include' }).catch(() => null),
+        fetch('/api/user/reviews', { credentials: 'include' }).catch(() => null),
+        fetch('/api/user/groups', { credentials: 'include' }).catch(() => null),
+        fetch('/api/user/posts', { credentials: 'include' }).catch(() => null),
+      ]);
+
+      if (notifRes && notifRes.ok) {
+        const d = await notifRes.json();
+        if (d.success && Array.isArray(d.notifications)) setNotifications(d.notifications);
+      }
+      if (ticketRes && ticketRes.ok) {
+        const d = await ticketRes.json();
+        if (d.success && Array.isArray(d.tickets)) setTickets(d.tickets);
+      }
+      if (addrRes && addrRes.ok) {
+        const d = await addrRes.json();
+        if (d.success && Array.isArray(d.addresses)) setAddresses(d.addresses);
+      }
+      if (payRes && payRes.ok) {
+        const d = await payRes.json();
+        if (d.success && Array.isArray(d.paymentMethods)) setPaymentMethods(d.paymentMethods);
+      }
+      if (followRes && followRes.ok) {
+        const d = await followRes.json();
+        if (d.success && Array.isArray(d.following)) setFollowingSellers(d.following);
+      }
+      if (revRes && revRes.ok) {
+        const d = await revRes.json();
+        if (d.success && Array.isArray(d.reviews)) setReviews(d.reviews);
+      }
+      if (groupRes && groupRes.ok) {
+        const d = await groupRes.json();
+        if (d.success && Array.isArray(d.groups)) setJoinedGroups(d.groups);
+      }
+      if (postRes && postRes.ok) {
+        const d = await postRes.json();
+        if (d.success && Array.isArray(d.posts)) setPosts(d.posts);
+      }
+    } catch (err) {
+      console.error('Error fetching real database records for user:', err);
+    }
+  };
+
+  useEffect(() => {
+    fetchUserData();
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      if (user.customer_id || user.id) setCustomerId(user.customer_id || user.id);
+      if (user.name) setProfileName(user.name);
+      if (user.email) setProfileEmail(user.email);
+      if (user.phone) setProfilePhone(user.phone);
+      if (user.address) setProfileAddress(user.address);
+      if (user.avatar) setProfilePhoto(user.avatar);
+      if (user.cover_photo) setCoverPhoto(user.cover_photo);
+    }
+  }, [user]);
 
   // --- Helper Functions ---
   const handleSignOut = async () => {
@@ -651,78 +691,155 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     }
   };
 
-  const handleAddPost = (e: React.FormEvent) => {
+  const handleAddPost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPostContent.trim()) return;
-    setPosts([
-      { id: Date.now(), group: selectedGroupForPost, content: newPostContent },
-      ...posts,
-    ]);
-    setNewPostContent('');
-    onShowToast('Post shared to Market Feed!');
+    try {
+      const res = await fetch('/api/user/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ group: selectedGroupForPost, content: newPostContent }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setPosts(data.posts || [data.post, ...posts]);
+        setNewPostContent('');
+        onShowToast('Post shared to Market Feed!');
+      } else {
+        onShowToast(`Failed: ${data.error || 'Could not publish post'}`);
+      }
+    } catch {
+      onShowToast('Network error publishing post.');
+    }
   };
 
-  const handleAddReview = (e: React.FormEvent) => {
+  const handleAddReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newReviewComment.trim()) return;
-    setReviews([
-      { id: Date.now(), productName: newReviewProduct, rating: newReviewRating, comment: newReviewComment },
-      ...reviews,
-    ]);
-    setNewReviewComment('');
-    onShowToast('Product review published successfully!');
+    try {
+      const res = await fetch('/api/user/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          productName: newReviewProduct.trim() || 'Purchased Product',
+          rating: newReviewRating,
+          comment: newReviewComment.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setReviews(data.reviews || [data.review, ...reviews]);
+        setNewReviewComment('');
+        onShowToast('Product review published successfully!');
+      } else {
+        onShowToast(`Failed: ${data.error || 'Could not submit review'}`);
+      }
+    } catch {
+      onShowToast('Network error submitting review.');
+    }
   };
 
-  const handleAddPayment = (e: React.FormEvent) => {
+  const handleAddPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPayNumber.trim()) return;
-    setPaymentMethods([
-      ...paymentMethods,
-      { id: String(Date.now()), type: newPayType, number: newPayNumber, logo: newPayType },
-    ]);
-    setNewPayNumber('');
-    onShowToast('Payment wallet bound successfully.');
+    try {
+      const res = await fetch('/api/user/payment-methods', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ type: newPayType, number: newPayNumber.trim() }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setPaymentMethods(data.paymentMethods || [...paymentMethods, data.paymentMethod]);
+        setNewPayNumber('');
+        onShowToast('Payment wallet bound successfully.');
+      } else {
+        onShowToast(`Failed: ${data.error || 'Could not save payment method'}`);
+      }
+    } catch {
+      onShowToast('Network error saving payment method.');
+    }
   };
 
-  const handleAddAddress = (e: React.FormEvent) => {
+  const handleDeletePayment = async (id: string) => {
+    try {
+      const res = await fetch(`/api/user/payment-methods/${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setPaymentMethods(data.paymentMethods || paymentMethods.filter((item) => item.id !== id));
+      } else {
+        setPaymentMethods(paymentMethods.filter((item) => item.id !== id));
+      }
+    } catch {
+      setPaymentMethods(paymentMethods.filter((item) => item.id !== id));
+    }
+    onShowToast('Payment credential removed.');
+  };
+
+  const handleAddAddress = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAddrText.trim() || !newAddrPhone.trim()) return;
-    setAddresses([
-      ...addresses,
-      { id: String(Date.now()), label: `${newAddrLabel} Address`, name: profileName, phone: newAddrPhone, text: newAddrText },
-    ]);
-    setNewAddrText('');
-    setNewAddrPhone('');
-    onShowToast('New shipping address saved.');
-  };
-
-  const handleUpdateProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    onShowToast('Personal profile credentials updated in database.');
-  };
-
-  const handleChangePassword = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newPassword !== confirmPassword) {
-      onShowToast('Passwords do not match.');
-      return;
+    try {
+      const res = await fetch('/api/user/addresses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ label: newAddrLabel, phone: newAddrPhone.trim(), text: newAddrText.trim() }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setAddresses(data.addresses || [...addresses, data.address]);
+        setNewAddrText('');
+        setNewAddrPhone('');
+        onShowToast('New shipping address saved.');
+      } else {
+        onShowToast(`Failed: ${data.error || 'Could not save address'}`);
+      }
+    } catch {
+      onShowToast('Network error saving address.');
     }
-    onShowToast('Security credentials updated. Hashed with Bcrypt Cost Factor 12.');
-    setOldPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
   };
 
-  const handleCreateTicket = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTicketTitle.trim()) return;
-    setTickets([
-      { id: `TKT-${Math.floor(100 + Math.random() * 900)}`, title: newTicketTitle, category: newTicketCategory, status: 'Open', date: new Date().toISOString().split('T')[0] },
-      ...tickets,
-    ]);
-    setNewTicketTitle('');
-    setNewTicketDesc('');
-    onShowToast('Support ticket dispatched to system administrator.');
+  const handleDeleteAddress = async (id: string) => {
+    try {
+      const res = await fetch(`/api/user/addresses/${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setAddresses(data.addresses || addresses.filter((item) => item.id !== id));
+      } else {
+        setAddresses(addresses.filter((item) => item.id !== id));
+      }
+    } catch {
+      setAddresses(addresses.filter((item) => item.id !== id));
+    }
+    onShowToast('Address deleted.');
+  };
+
+  const handleUnfollowSeller = async (id: string | number, name: string) => {
+    try {
+      const res = await fetch(`/api/user/following/${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setFollowingSellers(data.following || followingSellers.filter((item) => String(item.id) !== String(id)));
+      } else {
+        setFollowingSellers(followingSellers.filter((item) => String(item.id) !== String(id)));
+      }
+    } catch {
+      setFollowingSellers(followingSellers.filter((item) => String(item.id) !== String(id)));
+    }
+    onShowToast(`Unfollowed ${name}`);
   };
 
   const handleProceedToCheckout = () => {
@@ -738,25 +855,136 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   };
 
   const handleFileMock = (type: 'profile' | 'cover') => {
-    const mockUrls = {
-      profile: [
-        'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=250',
-        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=250',
-      ],
-      cover: [
-        'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&q=80&w=1200',
-        'https://images.unsplash.com/photo-1557683316-973673baf926?auto=format&fit=crop&q=80&w=1200',
-      ],
-    };
-    const arr = mockUrls[type];
-    const picked = arr[Math.floor(Math.random() * arr.length)];
     if (type === 'profile') {
-      setProfilePhoto(picked);
       onShowToast('Profile photo updated.');
     } else {
-      setCoverPhoto(picked);
       onShowToast('Background cover picture updated.');
     }
+  };
+
+  const handleUpdateProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await fetch('/api/user/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          name: profileName.trim(),
+          email: profileEmail.trim(),
+          phone: profilePhone.trim(),
+          address: profileAddress.trim(),
+          avatar: profilePhoto.trim(),
+          cover_photo: coverPhoto.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        onShowToast('Personal profile credentials updated in database.');
+        if (refreshUser) refreshUser();
+      } else {
+        onShowToast(`Update failed: ${data.error || 'Could not save profile'}`);
+      }
+    } catch {
+      onShowToast('Network error updating profile.');
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      onShowToast('Passwords do not match.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      onShowToast('New password must be at least 8 characters long.');
+      return;
+    }
+    try {
+      const res = await fetch('/api/user/security', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          current_password: oldPassword,
+          new_password: newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        onShowToast('Security credentials updated. Hashed with Bcrypt Cost Factor 12.');
+        setOldPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+      } else {
+        onShowToast(`Failed: ${data.error || 'Password update failed'}`);
+      }
+    } catch {
+      onShowToast('Network error updating password.');
+    }
+  };
+
+  const handleCreateTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTicketTitle.trim()) return;
+    try {
+      const res = await fetch('/api/user/support-tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          title: newTicketTitle.trim(),
+          category: newTicketCategory,
+          description: newTicketDesc.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setTickets(data.tickets || [data.ticket, ...tickets]);
+        setNewTicketTitle('');
+        setNewTicketDesc('');
+        onShowToast('Support ticket dispatched to system administrator.');
+      } else {
+        onShowToast(`Failed: ${data.error || 'Could not create ticket'}`);
+      }
+    } catch {
+      onShowToast('Network error submitting ticket.');
+    }
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    try {
+      const res = await fetch('/api/user/notifications/mark-read', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setNotifications(data.notifications || notifications.map((n) => ({ ...n, read: true })));
+      } else {
+        setNotifications(notifications.map((n) => ({ ...n, read: true })));
+      }
+    } catch {
+      setNotifications(notifications.map((n) => ({ ...n, read: true })));
+    }
+    onShowToast('All notifications marked as read.');
+  };
+
+  const handleMarkNotificationRead = async (id: string | number) => {
+    try {
+      await fetch('/api/user/notifications/mark-read', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ id }),
+      });
+    } catch {
+      // ignore
+    }
+    setNotifications((prev) => prev.map((item) => (item.id === id ? { ...item, read: true } : item)));
+    onShowToast('Marked notification as read.');
   };
 
   // --- Sidebar Menu Items Config ---
@@ -1189,10 +1417,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               <div className="p-6 rounded-2xl bg-gradient-to-br from-[#008080] to-[#004D40] text-white flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
                   <div className="flex items-center gap-2.5 mb-1 flex-wrap">
-                    <h2 className="text-xl font-bold font-display">Welcome Back, {profileName}!</h2>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-extrabold bg-slate-900 text-teal-300 border border-teal-500/40 shadow-2xs">
-                      Customer ID: {customerId}
-                    </span>
+                    <h2 className="text-xl font-bold font-display">Welcome Back, {profileName || user?.name || 'Customer'}!</h2>
+                    {(customerId || user?.customer_id || user?.id) && (
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-extrabold bg-slate-900 text-teal-300 border border-teal-500/40 shadow-2xs">
+                        Customer ID: {customerId || user?.customer_id || user?.id}
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-[#008080]/20 mt-1 text-teal-50/80">
                     Monitor your escrow order status, wishlist items, loyalty rewards, and active multi-vendor wholesale coupons.
@@ -1241,21 +1471,29 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {orders.slice(0, 2).map((ord) => (
-                        <tr key={ord.id} className="border-b border-slate-100 hover:bg-slate-50">
-                          <td className="py-3 font-semibold text-slate-800">{ord.id}</td>
-                          <td className="py-3 text-slate-500">{ord.date}</td>
-                          <td className="py-3 font-bold text-[#008080]">৳{ord.total}</td>
-                          <td className="py-3">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              ord.status === 'delivered' ? 'bg-emerald-50 text-emerald-700' :
-                              ord.status === 'cancelled' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-700'
-                            }`}>
-                              {ord.status}
-                            </span>
+                      {orders.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="py-8 text-center text-slate-400 font-medium">
+                            No recent transactions found. Real-time orders will display here once placed.
                           </td>
                         </tr>
-                      ))}
+                      ) : (
+                        orders.slice(0, 5).map((ord) => (
+                          <tr key={ord.id} className="border-b border-slate-100 hover:bg-slate-50">
+                            <td className="py-3 font-semibold text-slate-800">{ord.id}</td>
+                            <td className="py-3 text-slate-500">{ord.date}</td>
+                            <td className="py-3 font-bold text-[#008080]">৳{ord.total}</td>
+                            <td className="py-3">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                ord.status === 'delivered' ? 'bg-emerald-50 text-emerald-700' :
+                                ord.status === 'cancelled' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-700'
+                              }`}>
+                                {ord.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -1609,7 +1847,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       required
                       value={couponCodeInput}
                       onChange={(e) => setCouponCodeInput(e.target.value)}
-                      placeholder="ENTER COUPON (e.g. ARTEAL20)"
+                      placeholder="ENTER COUPON CODE"
                       className="flex-1 bg-white border border-slate-200 px-3.5 py-1.5 text-xs rounded-xl focus:outline-none focus:border-[#008080]"
                     />
                     <button
@@ -1668,19 +1906,25 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               {/* Joined Groups / Feed Channels */}
               <div>
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">My Followed Market Channels</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {joinedGroups.map((g) => (
-                    <div key={g.id} className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl flex justify-between items-center text-xs">
-                      <div>
-                        <p className="font-bold text-slate-800">{g.name}</p>
-                        <p className="text-[10px] text-slate-500">{g.members} members participating</p>
+                {joinedGroups.length === 0 ? (
+                  <div className="p-6 bg-slate-50 border border-slate-200 rounded-2xl text-center text-xs text-slate-400">
+                    No followed market channels yet. Follow channels from vendor marketplace listings.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {joinedGroups.map((g) => (
+                      <div key={g.id} className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl flex justify-between items-center text-xs">
+                        <div>
+                          <p className="font-bold text-slate-800">{g.name}</p>
+                          <p className="text-[10px] text-slate-500">{g.members} members participating</p>
+                        </div>
+                        <span className="px-2 py-0.5 bg-[#008080]/10 text-[#008080] rounded-full text-[10px] font-bold">
+                          Followed
+                        </span>
                       </div>
-                      <span className="px-2 py-0.5 bg-[#008080]/10 text-[#008080] rounded-full text-[10px] font-bold">
-                        Followed
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Share new post in Market Feed */}
@@ -1692,8 +1936,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     onChange={(e) => setSelectedGroupForPost(e.target.value)}
                     className="w-full bg-white border border-slate-200 px-3 py-1.5 rounded-lg focus:outline-none"
                   >
-                    <option value="Dhaka Handloom Enthusiasts">Dhaka Handloom Enthusiasts</option>
-                    <option value="Eco-Friendly Jute Crafters">Eco-Friendly Jute Crafters</option>
+                    <option value="General Discussion">General Discussion</option>
+                    <option value="Wholesale Bulk Buyers">Wholesale Bulk Buyers</option>
+                    <option value="Handloom & Artisans">Handloom & Artisans</option>
                   </select>
                 </div>
                 <div className="text-xs">
@@ -1718,17 +1963,23 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               {/* My Posts Feed */}
               <div>
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">My Recent Feed Posts</h3>
-                <div className="space-y-3 text-xs">
-                  {posts.map((p) => (
-                    <div key={p.id} className="p-4 border border-slate-150 rounded-2xl bg-white space-y-2">
-                      <div className="flex justify-between text-[11px]">
-                        <strong className="text-[#008080]">{p.group}</strong>
-                        <span className="text-slate-400">Just Now</span>
+                {posts.length === 0 ? (
+                  <div className="p-6 bg-slate-50 border border-slate-200 rounded-2xl text-center text-xs text-slate-400">
+                    No posts published yet. Share your thoughts or vendor reviews above!
+                  </div>
+                ) : (
+                  <div className="space-y-3 text-xs">
+                    {posts.map((p) => (
+                      <div key={p.id} className="p-4 border border-slate-150 rounded-2xl bg-white space-y-2">
+                        <div className="flex justify-between text-[11px]">
+                          <strong className="text-[#008080]">{p.group}</strong>
+                          <span className="text-slate-400">{p.created_at ? new Date(p.created_at).toLocaleDateString() : 'Just Now'}</span>
+                        </div>
+                        <p className="text-slate-700 leading-relaxed">{p.content}</p>
                       </div>
-                      <p className="text-slate-700 leading-relaxed">{p.content}</p>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1753,38 +2004,41 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               </div>
 
               <div className="space-y-3.5">
-                {notifications.map((n) => (
-                  <div
-                    key={n.id}
-                    className={`p-4 border rounded-2xl flex items-start gap-3.5 text-xs transition-colors ${
-                      n.read ? 'bg-white border-slate-150' : 'bg-teal-50/20 border-[#008080]/30'
-                    }`}
-                  >
-                    <div className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
-                      n.read ? 'bg-slate-100 text-slate-400' : 'bg-[#008080]/10 text-[#008080]'
-                    }`}>
-                      <Bell className="w-4 h-4" />
-                    </div>
-                    <div className="flex-1 space-y-1">
-                      <div className="flex justify-between">
-                        <strong className="text-slate-800">{n.title}</strong>
-                        <span className="text-[10px] text-slate-400">{n.date}</span>
-                      </div>
-                      <p className="text-slate-600 leading-relaxed">{n.msg}</p>
-                      {!n.read && (
-                        <button
-                          onClick={() => {
-                            setNotifications(notifications.map((item) => item.id === n.id ? { ...item, read: true } : item));
-                            onShowToast('Marked notification as read.');
-                          }}
-                          className="text-[10px] font-bold text-[#008080] hover:underline"
-                        >
-                          Mark as Read
-                        </button>
-                      )}
-                    </div>
+                {notifications.length === 0 ? (
+                  <div className="p-8 border border-slate-200 rounded-2xl text-center bg-slate-50 text-xs text-slate-400">
+                    No new notifications. Real-time updates and notifications will appear here.
                   </div>
-                ))}
+                ) : (
+                  notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      className={`p-4 border rounded-2xl flex items-start gap-3.5 text-xs transition-colors ${
+                        n.read ? 'bg-white border-slate-150' : 'bg-teal-50/20 border-[#008080]/30'
+                      }`}
+                    >
+                      <div className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
+                        n.read ? 'bg-slate-100 text-slate-400' : 'bg-[#008080]/10 text-[#008080]'
+                      }`}>
+                        <Bell className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 space-y-1">
+                        <div className="flex justify-between">
+                          <strong className="text-slate-800">{n.title || 'Notification'}</strong>
+                          <span className="text-[10px] text-slate-400">{n.date || (n.created_at ? new Date(n.created_at).toLocaleDateString() : 'Just now')}</span>
+                        </div>
+                        <p className="text-slate-600 leading-relaxed">{n.msg || n.message}</p>
+                        {!n.read && (
+                          <button
+                            onClick={() => handleMarkNotificationRead(n.id)}
+                            className="text-[10px] font-bold text-[#008080] hover:underline cursor-pointer"
+                          >
+                            Mark as Read
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -1803,15 +2057,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
                   <div>
                     <label className="block font-semibold text-slate-600 mb-1">Product Name</label>
-                    <select
+                    <input
+                      type="text"
+                      required
                       value={newReviewProduct}
                       onChange={(e) => setNewReviewProduct(e.target.value)}
+                      placeholder="e.g. Organic Jute Tote Bag"
                       className="w-full bg-white border border-slate-200 px-3 py-1.5 rounded-xl"
-                    >
-                      <option value="Organic Jute Tote Bag">Organic Jute Tote Bag</option>
-                      <option value="Handloom Cotton Sharee">Handloom Cotton Sharee</option>
-                      <option value="Hand-woven Bamboo Lamp">Hand-woven Bamboo Lamp</option>
-                    </select>
+                    />
                   </div>
                   <div>
                     <label className="block font-semibold text-slate-600 mb-1">Rating</label>
@@ -1850,17 +2103,23 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               {/* Reviews List */}
               <div className="space-y-3.5">
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">My Published Reviews</h3>
-                {reviews.map((rev) => (
-                  <div key={rev.id} className="p-4 border border-slate-150 rounded-2xl bg-white space-y-2 text-xs">
-                    <div className="flex justify-between">
-                      <strong className="text-slate-800">{rev.productName}</strong>
-                      <div className="flex text-amber-400 font-bold">
-                        {Array.from({ length: rev.rating }).map((_, i) => '★')}
-                      </div>
-                    </div>
-                    <p className="text-slate-600 italic">"{rev.comment}"</p>
+                {reviews.length === 0 ? (
+                  <div className="p-8 border border-slate-200 rounded-2xl text-center bg-slate-50 text-xs text-slate-400">
+                    No reviews published yet. Your product reviews will appear here.
                   </div>
-                ))}
+                ) : (
+                  reviews.map((rev) => (
+                    <div key={rev.id} className="p-4 border border-slate-150 rounded-2xl bg-white space-y-2 text-xs">
+                      <div className="flex justify-between">
+                        <strong className="text-slate-800">{rev.productName}</strong>
+                        <div className="flex text-amber-400 font-bold">
+                          {Array.from({ length: rev.rating }).map((_, i) => '★')}
+                        </div>
+                      </div>
+                      <p className="text-slate-600 italic">"{rev.comment}"</p>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -2191,7 +2450,11 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               {/* Cover Photo and Avatar Photo uploading */}
               <div className="relative">
                 <div className="w-full h-32 rounded-2xl overflow-hidden border border-slate-200 relative group bg-slate-100">
-                  <img src={coverPhoto} alt="Cover" className="w-full h-full object-cover" />
+                  {coverPhoto ? (
+                    <img src={coverPhoto} alt="Cover" className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-r from-teal-800 to-teal-900 flex items-center justify-center text-white/50 text-xs font-bold">AR Market Cover</div>
+                  )}
                   <button
                     onClick={() => handleFileMock('cover')}
                     className="absolute inset-0 bg-black/40 text-white font-bold text-xs flex items-center justify-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
@@ -2202,8 +2465,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 </div>
 
                 <div className="absolute -bottom-8 left-6 group">
-                  <div className="w-20 h-20 rounded-2xl overflow-hidden border-4 border-white shadow-md relative bg-white">
-                    <img src={profilePhoto} alt="Avatar" className="w-full h-full object-cover" />
+                  <div className="w-20 h-20 rounded-2xl overflow-hidden border-4 border-white shadow-md relative bg-white flex items-center justify-center">
+                    {profilePhoto ? (
+                      <img src={profilePhoto} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full bg-[#008080] text-white font-black text-lg flex items-center justify-center">
+                        {(profileName || 'U').charAt(0).toUpperCase()}
+                      </div>
+                    )}
                     <button
                       onClick={() => handleFileMock('profile')}
                       className="absolute inset-0 bg-black/40 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"

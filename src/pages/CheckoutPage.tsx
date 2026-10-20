@@ -1273,7 +1273,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                               handleApplyCoupon();
                             }
                           }}
-                          placeholder="Enter Coupon Code (e.g. ARTEAL20)"
+                          placeholder="Enter Coupon Code"
                           className="w-full px-3.5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-slate-50 border border-slate-300 rounded-xl text-slate-900 placeholder:normal-case placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] transition-all"
                         />
                       </div>

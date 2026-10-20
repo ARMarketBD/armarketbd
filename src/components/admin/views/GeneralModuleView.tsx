@@ -124,7 +124,7 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
       title: 'Discount Coupons & Vouchers',
       category: 'Marketplace & E-commerce',
       description: 'Create promotional voucher codes, percentage discounts, maximum rebate limits, and usage limits per buyer account.',
-      defaultField: 'Active Promo: WELCOME2026 (10% off first order)',
+      defaultField: 'Promo Vouchers & Custom Discounts',
       icon: Tag,
     },
     advertisement: {
