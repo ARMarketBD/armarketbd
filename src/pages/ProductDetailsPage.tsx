@@ -1109,7 +1109,10 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
           <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <img
-                src={product.image}
+                src={
+                  product.image ||
+                  'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
+                }
                 alt={product.title}
                 className="w-12 h-12 rounded-xl object-contain bg-slate-100 border border-slate-200 shrink-0"
               />

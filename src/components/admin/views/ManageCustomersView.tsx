@@ -125,7 +125,7 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden border border-teal-100">
-                        {cust.avatar ? (
+                        {cust.avatar && cust.avatar.trim() ? (
                           <img src={cust.avatar} alt="" className="w-full h-full object-cover" />
                         ) : (
                           cust.name.charAt(0)

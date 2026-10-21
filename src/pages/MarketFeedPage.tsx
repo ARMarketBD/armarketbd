@@ -898,7 +898,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     <div className="p-4 sm:p-5 pb-3 flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3 min-w-0">
                         <img
-                          src={post.author.avatar}
+                          src={
+                            post.author.avatar ||
+                            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&h=200&q=80'
+                          }
                           alt={post.author.name}
                           className="w-11 h-11 rounded-full object-cover border border-slate-100 shrink-0"
                         />
@@ -1169,7 +1172,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                             {commentsList.map((comm) => (
                               <div key={comm.id} className="flex items-start gap-2.5">
                                 <img
-                                  src={comm.author.avatar}
+                                  src={
+                                    comm.author.avatar ||
+                                    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&h=200&q=80'
+                                  }
                                   alt={comm.author.name}
                                   className="w-7 h-7 rounded-full object-cover border border-slate-200 shrink-0 mt-0.5"
                                 />

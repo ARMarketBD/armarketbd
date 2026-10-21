@@ -45,7 +45,10 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
           {/* Image Column */}
           <div className="relative bg-white aspect-square md:aspect-auto">
             <img
-              src={product.image}
+              src={
+                product.image ||
+                'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
+              }
               alt={product.title}
               className="w-full h-full object-cover"
             />

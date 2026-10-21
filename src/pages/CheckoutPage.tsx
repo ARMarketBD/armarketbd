@@ -1225,7 +1225,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 {cart.map((item) => (
                   <div key={item.product.id} className="pt-2 first:pt-0 flex items-center gap-3">
                     <img
-                      src={item.product.image}
+                      src={
+                        item.product.image ||
+                        'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
+                      }
                       alt={item.product.title}
                       className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
                     />

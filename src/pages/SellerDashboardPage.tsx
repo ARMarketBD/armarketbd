@@ -1130,7 +1130,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 className="flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border border-slate-200 hover:border-[#008080]/40 bg-slate-50 hover:bg-slate-100 transition-all cursor-pointer"
               >
                 <div className="w-8 h-8 rounded-lg bg-[#008080]/10 flex items-center justify-center text-[#008080] font-extrabold text-xs overflow-hidden shrink-0 shadow-2xs">
-                  {user?.avatar ? (
+                  {user?.avatar && user.avatar.trim() ? (
                     <img
                       src={user.avatar}
                       alt={user.store_name || user.name}
@@ -1160,7 +1160,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
                     <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-[#008080]/10 flex items-center justify-center text-[#008080] font-extrabold text-sm overflow-hidden shrink-0 border border-slate-100 shadow-2xs">
-                        {user?.avatar ? (
+                        {user?.avatar && user.avatar.trim() ? (
                           <img
                             src={user.avatar}
                             alt={user.store_name || user.name}
@@ -1790,7 +1790,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-2xs">
                 {/* 1. Cover Photo Banner */}
                 <div className="h-44 sm:h-56 w-full bg-linear-to-r from-[#008080] via-teal-700 to-slate-900 relative overflow-hidden">
-                  {user?.cover_photo ? (
+                  {user?.cover_photo && user.cover_photo.trim() ? (
                     <img
                       src={user.cover_photo}
                       alt="Shop Cover Banner"
@@ -1819,7 +1819,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     {/* 2. Shop/Seller Profile Picture */}
                     <div className="relative shrink-0">
                       <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-3xl border-4 border-white bg-slate-100 shadow-xl overflow-hidden flex items-center justify-center text-[#008080] font-black text-3xl">
-                        {user?.avatar ? (
+                        {user?.avatar && user.avatar.trim() ? (
                           <img
                             src={user.avatar}
                             alt={user.store_name || user.name}
@@ -1963,7 +1963,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                       {/* Logo Preview */}
                       <div className="w-20 h-20 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs relative group">
-                        {shopLogo ? (
+                        {shopLogo && shopLogo.trim() ? (
                           <img
                             src={shopLogo}
                             alt="Shop Logo"
@@ -2016,7 +2016,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     <div className="space-y-3">
                       {/* Banner Preview */}
                       <div className="w-full h-32 sm:h-40 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden shadow-2xs relative group">
-                        {shopCover ? (
+                        {shopCover && shopCover.trim() ? (
                           <img
                             src={shopCover}
                             alt="Shop Cover Banner"

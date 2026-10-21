@@ -38,7 +38,6 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { Product, CartItem } from '../types/marketplace';
 import { InvoiceView } from '../components/InvoiceView';
-import { PRODUCTS } from '../data/mockData';
 import { couponService, COUPONS_UPDATED_EVENT } from '../services/couponService';
 
 interface CustomerDashboardPageProps {
@@ -240,27 +239,20 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
           buyer_name: o.buyer_name || o.buyerName || o.customer_name || o.customerName || user?.name || 'Customer',
           customerName: o.buyer_name || o.buyerName || o.customer_name || o.customerName || user?.name || 'Customer',
           paymentMethod: o.payment_method || o.payment_gateway || 'Cash on Delivery',
-          items: (o.items || []).map((item: any) => {
-            const matchedProd = PRODUCTS.find(
-              (p) =>
-                p.id === (item.product_id || item.id) ||
-                p.title?.toLowerCase() === (item.title || item.name || '').toLowerCase()
-            );
-            return {
-              ...item,
-              id: item.product_id || item.id,
-              name: item.title || item.name || item.product_name || matchedProd?.title || 'Retail Item',
-              qty: item.quantity || item.qty || 1,
-              price: item.unit_price || item.price || matchedProd?.price || 0,
-              image:
-                item.image ||
-                item.thumbnail ||
-                matchedProd?.image ||
-                'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80',
-              segment: item.segment || matchedProd?.segment || o.order_segment || 'retail',
-              seller_name: item.seller_name || matchedProd?.seller?.name || o.seller_name,
-            };
-          }),
+          items: (o.items || []).map((item: any) => ({
+            ...item,
+            id: item.product_id || item.id,
+            name: item.title || item.name || item.product_name || 'Marketplace Item',
+            qty: item.quantity || item.qty || 1,
+            price: item.unit_price || item.price || 0,
+            image:
+              item.image ||
+              item.thumbnail ||
+              item.image_url ||
+              'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80',
+            segment: item.segment || o.order_segment || 'retail',
+            seller_name: item.seller_name || o.seller_name || 'Verified Vendor',
+          })),
         }));
         setOrders(mapped);
         setOrderCount(mapped.length);
@@ -1055,11 +1047,19 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               onClick={() => setIsProfileDropdownOpen((prev) => !prev)}
               className="flex items-center gap-2.5 p-1.5 pr-3 rounded-xl border border-slate-200 hover:border-[#008080]/40 bg-slate-50/50 hover:bg-slate-100/80 transition-all cursor-pointer"
             >
-              <img
-                src={profilePhoto}
-                alt={profileName}
-                className="w-8 h-8 rounded-lg object-cover ring-2 ring-[#008080]/20"
-              />
+              <div className="w-8 h-8 rounded-lg overflow-hidden ring-2 ring-[#008080]/20 flex items-center justify-center shrink-0 bg-teal-50">
+                {profilePhoto && profilePhoto.trim() ? (
+                  <img
+                    src={profilePhoto}
+                    alt={profileName || 'Customer'}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-[#008080] text-white font-bold text-xs flex items-center justify-center">
+                    {(profileName || user?.name || 'C').charAt(0).toUpperCase()}
+                  </div>
+                )}
+              </div>
               <div className="text-left hidden sm:block">
                 <div className="flex items-center gap-1.5">
                   <p className="text-xs font-bold text-slate-800 leading-tight">{profileName}</p>
@@ -1755,7 +1755,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {wishlistProducts.map((prod) => (
                     <div key={prod.id} className="p-4 border border-slate-200 rounded-2xl bg-white flex gap-3.5">
-                      <img src={prod.image} alt={prod.title} className="w-16 h-16 object-cover rounded-xl border border-slate-100 shrink-0" />
+                      <img
+                        src={
+                          prod.image ||
+                          'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
+                        }
+                        alt={prod.title}
+                        className="w-16 h-16 object-cover rounded-xl border border-slate-100 shrink-0"
+                      />
                       <div className="flex-1 flex flex-col justify-between">
                         <div>
                           <h4 className="text-xs font-bold text-slate-800 line-clamp-1">{prod.title}</h4>
@@ -1805,7 +1812,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     {cart.map((item) => (
                       <div key={item.product.id} className="py-3.5 flex justify-between items-center gap-4">
                         <div className="flex gap-3">
-                          <img src={item.product.image} alt={item.product.title} className="w-12 h-12 object-cover rounded-xl shrink-0" />
+                          <img
+                            src={
+                              item.product.image ||
+                              'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
+                            }
+                            alt={item.product.title}
+                            className="w-12 h-12 object-cover rounded-xl shrink-0"
+                          />
                           <div>
                             <h4 className="text-xs font-bold text-slate-800 line-clamp-1">{item.product.title}</h4>
                             <p className="text-[10px] text-slate-400">৳{item.product.price} each</p>
@@ -2136,12 +2150,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="p-5 bg-teal-50 border border-teal-200 rounded-2xl text-center">
                   <div className="text-[#008080] text-xs font-bold uppercase tracking-wider mb-1">Total Cashback Balance</div>
-                  <div className="text-3xl font-black text-[#008080]">৳450</div>
+                  <div className="text-3xl font-black text-[#008080]">৳{user?.cashback_balance ?? 0}</div>
                   <div className="text-[10px] text-slate-400 mt-1">Directly applicable on next checkout</div>
                 </div>
                 <div className="p-5 bg-amber-50/50 border border-amber-200 rounded-2xl text-center">
                   <div className="text-amber-800 text-xs font-bold uppercase tracking-wider mb-1">My Loyalty Reward Points</div>
-                  <div className="text-3xl font-black text-amber-700">1,250 PTS</div>
+                  <div className="text-3xl font-black text-amber-700">{user?.reward_points ?? (orders.length * 50)} PTS</div>
                   <div className="text-[10px] text-slate-400 mt-1">Convertable to free shipping vouchers</div>
                 </div>
               </div>
@@ -2269,10 +2283,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           <p className="text-[10px] text-amber-500 font-bold mt-0.5">★ {s.rating} Merchant Rating</p>
                         </div>
                         <button
-                          onClick={() => {
-                            setFollowingSellers(followingSellers.filter((item) => item.id !== s.id));
-                            onShowToast(`Unfollowed ${s.name}`);
-                          }}
+                          onClick={() => handleUnfollowSeller(s.id, s.name)}
                           className="px-3 py-1 border border-slate-200 hover:border-slate-300 text-slate-600 hover:text-slate-800 rounded-lg font-semibold"
                         >
                           Unfollow
@@ -2331,28 +2342,31 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
               {/* Saved list */}
               <div className="space-y-3">
-                {paymentMethods.map((pm) => (
-                  <div key={pm.id} className="p-4 border border-slate-150 rounded-2xl bg-white flex justify-between items-center text-xs">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#008080]/10 text-[#008080] font-black flex items-center justify-center tracking-tight text-[10px]">
-                        {pm.type.substring(0, 5)}
-                      </div>
-                      <div>
-                        <strong className="text-slate-800">{pm.type} Account</strong>
-                        <p className="text-[10px] text-slate-400 mt-0.5">{pm.number}</p>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => {
-                        setPaymentMethods(paymentMethods.filter((item) => item.id !== pm.id));
-                        onShowToast('Payment credential removed.');
-                      }}
-                      className="p-1.5 border border-rose-100 hover:border-rose-300 text-rose-500 rounded-lg hover:bg-rose-50 cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                {paymentMethods.length === 0 ? (
+                  <div className="p-8 border border-slate-200 rounded-2xl text-center bg-slate-50 text-xs text-slate-400">
+                    No payment methods saved yet. Bind your bKash, Nagad or card above for rapid checkout.
                   </div>
-                ))}
+                ) : (
+                  paymentMethods.map((pm) => (
+                    <div key={pm.id} className="p-4 border border-slate-150 rounded-2xl bg-white flex justify-between items-center text-xs">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-[#008080]/10 text-[#008080] font-black flex items-center justify-center tracking-tight text-[10px]">
+                          {pm.type.substring(0, 5)}
+                        </div>
+                        <div>
+                          <strong className="text-slate-800">{pm.type} Account</strong>
+                          <p className="text-[10px] text-slate-400 mt-0.5">{pm.number}</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => handleDeletePayment(pm.id)}
+                        className="p-1.5 border border-rose-100 hover:border-rose-300 text-rose-500 rounded-lg hover:bg-rose-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -2414,27 +2428,30 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
               {/* Addresses Book List */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {addresses.map((addr) => (
-                  <div key={addr.id} className="p-4 border border-slate-150 rounded-2xl bg-white space-y-2 text-xs relative">
-                    <div className="flex justify-between items-center">
-                      <span className="px-2 py-0.5 bg-[#008080]/15 text-[#008080] rounded-full text-[10px] font-bold">
-                        {addr.label}
-                      </span>
-                      <button
-                        onClick={() => {
-                          setAddresses(addresses.filter((item) => item.id !== addr.id));
-                          onShowToast('Address deleted.');
-                        }}
-                        className="text-rose-500 hover:text-rose-700 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <p className="font-bold text-slate-800">{addr.name}</p>
-                    <p className="text-slate-500 font-mono">{addr.phone}</p>
-                    <p className="text-slate-600 leading-relaxed text-[11px]">{addr.text}</p>
+                {addresses.length === 0 ? (
+                  <div className="col-span-full p-8 border border-slate-200 rounded-2xl text-center bg-slate-50 text-xs text-slate-400">
+                    No delivery addresses saved yet. Add your shipping address above to enable 1-click checkout.
                   </div>
-                ))}
+                ) : (
+                  addresses.map((addr) => (
+                    <div key={addr.id} className="p-4 border border-slate-150 rounded-2xl bg-white space-y-2 text-xs relative">
+                      <div className="flex justify-between items-center">
+                        <span className="px-2 py-0.5 bg-[#008080]/15 text-[#008080] rounded-full text-[10px] font-bold">
+                          {addr.label}
+                        </span>
+                        <button
+                          onClick={() => handleDeleteAddress(addr.id)}
+                          className="text-rose-500 hover:text-rose-700 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <p className="font-bold text-slate-800">{addr.name}</p>
+                      <p className="text-slate-500 font-mono">{addr.phone}</p>
+                      <p className="text-slate-600 leading-relaxed text-[11px]">{addr.text}</p>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -2450,7 +2467,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               {/* Cover Photo and Avatar Photo uploading */}
               <div className="relative">
                 <div className="w-full h-32 rounded-2xl overflow-hidden border border-slate-200 relative group bg-slate-100">
-                  {coverPhoto ? (
+                  {coverPhoto && coverPhoto.trim() ? (
                     <img src={coverPhoto} alt="Cover" className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full bg-gradient-to-r from-teal-800 to-teal-900 flex items-center justify-center text-white/50 text-xs font-bold">AR Market Cover</div>
@@ -2466,7 +2483,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                 <div className="absolute -bottom-8 left-6 group">
                   <div className="w-20 h-20 rounded-2xl overflow-hidden border-4 border-white shadow-md relative bg-white flex items-center justify-center">
-                    {profilePhoto ? (
+                    {profilePhoto && profilePhoto.trim() ? (
                       <img src={profilePhoto} alt="Avatar" className="w-full h-full object-cover" />
                     ) : (
                       <div className="w-full h-full bg-[#008080] text-white font-black text-lg flex items-center justify-center">
@@ -2640,25 +2657,31 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               {/* Past Tickets List */}
               <div className="space-y-3.5">
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">My Support Tickets</h3>
-                {tickets.map((t) => (
-                  <div key={t.id} className="p-4 border border-slate-150 rounded-2xl bg-white flex justify-between items-center text-xs">
-                    <div>
-                      <strong className="text-slate-800 font-bold">{t.title}</strong>
-                      <div className="flex gap-2 text-[10px] text-slate-400 mt-1">
-                        <span>ID: {t.id}</span>
-                        <span>•</span>
-                        <span>Cat: {t.category}</span>
-                        <span>•</span>
-                        <span>Date: {t.date}</span>
-                      </div>
-                    </div>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                      t.status === 'Resolved' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
-                    }`}>
-                      {t.status}
-                    </span>
+                {tickets.length === 0 ? (
+                  <div className="p-8 border border-slate-200 rounded-2xl text-center bg-slate-50 text-xs text-slate-400">
+                    No support tickets found. If you have an inquiry or escrow dispute, file a ticket above.
                   </div>
-                ))}
+                ) : (
+                  tickets.map((t) => (
+                    <div key={t.id} className="p-4 border border-slate-150 rounded-2xl bg-white flex justify-between items-center text-xs">
+                      <div>
+                        <strong className="text-slate-800 font-bold">{t.title}</strong>
+                        <div className="flex gap-2 text-[10px] text-slate-400 mt-1">
+                          <span>ID: {t.id}</span>
+                          <span>•</span>
+                          <span>Cat: {t.category}</span>
+                          <span>•</span>
+                          <span>Date: {t.date}</span>
+                        </div>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        t.status === 'Resolved' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                      }`}>
+                        {t.status}
+                      </span>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -2730,7 +2753,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               <X className="w-4 h-4" />
             </button>
 
-            {bannerPopupCoupon.bannerImage && (
+            {bannerPopupCoupon.bannerImage && bannerPopupCoupon.bannerImage.trim() ? (
               <div className="w-full h-44 overflow-hidden border-b border-teal-100 bg-slate-900/5 relative">
                 <img
                   src={bannerPopupCoupon.bannerImage}
@@ -2738,9 +2761,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   className="w-full h-full object-cover"
                 />
               </div>
-            )}
+            ) : null}
             <div className="p-6 text-center space-y-4">
-              {!bannerPopupCoupon.bannerImage && (
+              {(!bannerPopupCoupon.bannerImage || !bannerPopupCoupon.bannerImage.trim()) && (
                 <div className="w-12 h-12 bg-teal-50 rounded-2xl flex items-center justify-center mx-auto text-[#008080]">
                   <Tag className="w-6 h-6" />
                 </div>

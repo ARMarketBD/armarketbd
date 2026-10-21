@@ -36,6 +36,8 @@ export interface AuthUser {
   lock_reason?: string;
   created_at: string;
   order_count?: number;
+  cashback_balance?: number;
+  reward_points?: number;
 }
 
 export interface DevEmail {

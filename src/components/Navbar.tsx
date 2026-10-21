@@ -235,7 +235,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 title={`${user.name} (${user.role === 'buyer' ? user.customer_id || 'Customer' : user.role === 'seller' ? user.shop_id || 'Seller' : 'Super Admin'}) - View Dashboard`}
               >
                 <div className="w-7 h-7 rounded-full bg-[#008080]/10 text-[#008080] flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-slate-200">
-                  {user.avatar ? (
+                  {user.avatar && user.avatar.trim() ? (
                     <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
                   ) : (
                     user.name.charAt(0).toUpperCase()

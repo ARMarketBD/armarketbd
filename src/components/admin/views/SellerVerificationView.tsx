@@ -337,7 +337,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                   {/* Merchant Details */}
                   <div className="flex items-start gap-3.5">
                     <div className="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200 shadow-xs">
-                      {seller.avatar ? (
+                      {seller.avatar && seller.avatar.trim() ? (
                         <img src={seller.avatar} alt={seller.name} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center font-bold text-sm text-[#008080] bg-teal-50">

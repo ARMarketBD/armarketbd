@@ -138,7 +138,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   {/* Thumbnail */}
                   <div className="w-16 h-16 rounded-lg bg-slate-200 overflow-hidden shrink-0 border border-slate-200">
                     <img
-                      src={item.product.image}
+                      src={
+                        item.product.image ||
+                        'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
+                      }
                       alt={item.product.title}
                       className="w-full h-full object-cover"
                     />

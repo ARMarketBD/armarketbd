@@ -65,6 +65,8 @@ export interface User {
   reviews?: any[];
   joined_groups?: any[];
   posts?: any[];
+  cashback_balance?: number;
+  reward_points?: number;
   created_at: string;
   updated_at: string;
 }

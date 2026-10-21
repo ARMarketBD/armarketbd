@@ -27,6 +27,8 @@ function sanitizeUserProfile(user: User) {
     cover_photo: user.cover_photo || '',
     address: user.address || '',
     bio: user.bio || '',
+    cashback_balance: user.cashback_balance ?? 0,
+    reward_points: user.reward_points ?? 0,
     created_at: user.created_at,
     updated_at: user.updated_at,
   };

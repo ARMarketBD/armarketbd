@@ -611,7 +611,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden border border-teal-100 shadow-2xs">
-                            {seller.avatar ? (
+                            {seller.avatar && seller.avatar.trim() ? (
                               <img src={seller.avatar} alt="" className="w-full h-full object-cover" />
                             ) : (
                               seller.name.charAt(0)

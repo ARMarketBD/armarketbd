@@ -47,13 +47,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {/* Product Image Section */}
         <div className="relative w-full sm:w-60 md:w-64 lg:w-72 h-44 sm:h-auto shrink-0 bg-white overflow-hidden">
           {/* Fallback only on image error */}
-          {imageError ? (
+          {imageError || !product.image ? (
             <div className="absolute inset-0 bg-slate-100 flex items-center justify-center">
               <Package className="w-8 h-8 sm:w-10 sm:h-10 text-slate-400" />
             </div>
           ) : (
             <img
-              src={product.image}
+              src={
+                product.image ||
+                'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
+              }
               alt={product.title}
               referrerPolicy="no-referrer"
               onError={() => setImageError(true)}
@@ -213,13 +216,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       {/* Product Image Section */}
       <div className="relative aspect-[4/3] w-full bg-white overflow-hidden">
         {/* Fallback only on image error */}
-        {imageError ? (
+        {imageError || !product.image ? (
           <div className="absolute inset-0 bg-slate-100 flex items-center justify-center">
             <Package className="w-7 h-7 sm:w-10 sm:h-10 text-slate-400" />
           </div>
         ) : (
           <img
-            src={product.image}
+            src={
+              product.image ||
+              'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
+            }
             alt={product.title}
             referrerPolicy="no-referrer"
             onError={() => setImageError(true)}
