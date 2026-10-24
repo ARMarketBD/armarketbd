@@ -33,7 +33,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { CartItem, Product } from '../types/marketplace';
-import { deliverySettingsService, INITIAL_DISTRICTS } from '../services/deliverySettings';
+import { deliverySettingsService, INITIAL_DISTRICTS, getThanasForDistrict } from '../services/deliverySettings';
 import {
   analyzeCartComposition,
   calculateAdvanceBreakdown,
@@ -43,6 +43,7 @@ import { adminApi, AdvancePaymentSettings } from '../services/adminApi';
 import { useAuth } from '../context/AuthContext';
 import { InvoiceView } from '../components/InvoiceView';
 import { CouponItem, couponService, COUPONS_UPDATED_EVENT } from '../services/couponService';
+import { secureFetch } from '../services/authApi';
 
 interface CheckoutPageProps {
   cart: CartItem[];
@@ -65,10 +66,71 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   // Delivery & Customer state
   const [selectedDistrict, setSelectedDistrict] = useState<string>('Dhaka');
+  const [selectedThana, setSelectedThana] = useState<string>('');
   const [deliveryAddress, setDeliveryAddress] = useState<string>('');
   const [customerName, setCustomerName] = useState<string>(user?.name || '');
   const [customerPhone, setCustomerPhone] = useState<string>(user?.phone || '');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  // Saved Address Book Integration
+  const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string>('manual');
+
+  // Fetch user saved addresses from backend database
+  useEffect(() => {
+    const fetchAddresses = async () => {
+      if (!user) return;
+      try {
+        const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (user.id) authHeaders['x-user-id'] = user.id;
+
+        const res = await secureFetch('/api/user/addresses', {
+          headers: authHeaders,
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && Array.isArray(data.addresses) && data.addresses.length > 0) {
+            setSavedAddresses(data.addresses);
+            // Default select the first saved address
+            const primary = data.addresses[0];
+            setSelectedAddressId(primary.id);
+            if (primary.name) setCustomerName(primary.name);
+            if (primary.phone) setCustomerPhone(primary.phone);
+            if (primary.district) setSelectedDistrict(primary.district);
+            if (primary.thana) setSelectedThana(primary.thana);
+            if (primary.text || primary.street_address) setDeliveryAddress(primary.text || primary.street_address);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch user saved addresses:', err);
+      }
+    };
+    fetchAddresses();
+  }, [user]);
+
+  const handleSelectSavedAddress = (addr: any) => {
+    if (!addr) {
+      setSelectedAddressId('manual');
+      return;
+    }
+    setSelectedAddressId(addr.id);
+    if (addr.name) setCustomerName(addr.name);
+    if (addr.phone) setCustomerPhone(addr.phone);
+    if (addr.district) setSelectedDistrict(addr.district);
+    if (addr.thana) setSelectedThana(addr.thana);
+    if (addr.text || addr.street_address) setDeliveryAddress(addr.text || addr.street_address);
+    onShowToast(`📍 Applied saved address: ${addr.label || 'Saved Address'}`);
+  };
+
+  // Automatically update selectedThana when selectedDistrict changes (auto-selecting first thana)
+  useEffect(() => {
+    const thanas = getThanasForDistrict(selectedDistrict);
+    if (thanas && thanas.length > 0) {
+      setSelectedThana((prev) => (thanas.includes(prev) ? prev : thanas[0]));
+    } else {
+      setSelectedThana('');
+    }
+  }, [selectedDistrict]);
 
   // Placed Order state for receipt / confirmation view
   const [placedOrder, setPlacedOrder] = useState<any | null>(null);
@@ -444,20 +506,30 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       return;
     }
 
-    // Strict Real Customer Input Validations
+    // Strict Real Customer Input Validations (All Mandatory Shipping Address Fields)
     if (!customerName.trim() || customerName.trim().length < 2) {
       onShowToast('⚠️ অনুগ্রহ করে আপনার পূর্ণ নাম প্রদান করুন (Full customer name is required).');
-      return;
-    }
-
-    if (!deliveryAddress.trim() || deliveryAddress.trim().length < 5) {
-      onShowToast('⚠️ অনুগ্রহ করে আপনার বিস্তারিত ডেলিভারি ঠিকানা প্রদান করুন (Detailed delivery address is required).');
       return;
     }
 
     const cleanPhone = customerPhone.replace(/[\s-]/g, '');
     if (!cleanPhone || !/^(?:\+?8801|01)[3-9]\d{8}$/.test(cleanPhone)) {
       onShowToast('⚠️ অনুগ্রহ করে সচল ও সঠিক বাংলাদেশি মোবাইল নম্বর দিন (Valid active mobile phone number is required).');
+      return;
+    }
+
+    if (!selectedDistrict || !selectedDistrict.trim()) {
+      onShowToast('⚠️ অনুগ্রহ করে ডেলিভারি জেলা/জিলা নির্বাচন করুন (Please select a delivery district).');
+      return;
+    }
+
+    if (!selectedThana || !selectedThana.trim()) {
+      onShowToast('⚠️ অনুগ্রহ করে ডেলিভারি থানা/উপজেলা নির্বাচন করুন (Please select a thana/upazila).');
+      return;
+    }
+
+    if (!deliveryAddress.trim() || deliveryAddress.trim().length < 5) {
+      onShowToast('⚠️ অনুগ্রহ করে আপনার বিস্তারিত ডেলিভারি ঠিকানা প্রদান করুন (Detailed street/house address is required).');
       return;
     }
 
@@ -491,13 +563,19 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       : selectedGatewayCleanName;
 
     const random8 = Math.floor(10000000 + Math.random() * 90000000);
+    const formattedShippingAddress = `${deliveryAddress.trim()}, ${selectedThana}, ${selectedDistrict}`;
+
     const orderPayload = {
       id: `#AR${random8}`,
       created_at: new Date().toISOString(),
       buyer_name: customerName.trim(),
       buyer_phone: cleanPhone,
       district: selectedDistrict,
-      delivery_address: deliveryAddress.trim(),
+      buyer_district: selectedDistrict,
+      buyer_thana: selectedThana,
+      buyer_address: deliveryAddress.trim(),
+      delivery_address: formattedShippingAddress,
+      shipping_address: formattedShippingAddress,
       payment_method: paymentMethodLabel,
       paymentMethod: paymentMethodLabel,
       payment_gateway: paymentMethodLabel,
@@ -744,6 +822,73 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 <span>1. Contact & Destination District (64 Districts)</span>
               </div>
 
+              {/* 1-Click Saved Address Selector */}
+              {savedAddresses.length > 0 && (
+                <div className="p-4 bg-teal-50/40 border border-teal-200/80 rounded-2xl space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-black text-[#008080] uppercase tracking-wider flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5" />
+                      <span>Select Saved Delivery Address (1-Click Selection)</span>
+                    </label>
+                    <span className="text-[10px] font-bold text-teal-800 bg-teal-100/90 px-2 py-0.5 rounded-full border border-teal-200">
+                      {savedAddresses.length} Address{savedAddresses.length === 1 ? '' : 'es'} Saved
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {savedAddresses.map((addr) => {
+                      const isSelected = selectedAddressId === addr.id;
+                      return (
+                        <button
+                          key={addr.id}
+                          type="button"
+                          onClick={() => handleSelectSavedAddress(addr)}
+                          className={`p-3 rounded-xl border text-left transition-all cursor-pointer relative ${
+                            isSelected
+                              ? 'border-[#008080] bg-white ring-2 ring-[#008080]/30 shadow-2xs'
+                              : 'bg-white/80 border-slate-200 hover:border-teal-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="font-black text-xs text-slate-900">{addr.label || 'Saved Address'}</span>
+                            {isSelected && (
+                              <span className="text-[10px] font-black px-1.5 py-0.2 rounded bg-teal-100 text-[#008080]">
+                                ✓ Selected
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] font-extrabold text-slate-800 truncate">{addr.name}</p>
+                          <p className="text-[10px] text-slate-500 font-mono">{addr.phone}</p>
+                          <p className="text-[10px] text-slate-600 line-clamp-1 mt-1 font-medium">
+                            {addr.district && `${addr.district}, `}{addr.thana && `${addr.thana}, `}{addr.text || addr.street_address}
+                          </p>
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedAddressId('manual');
+                        onShowToast('Switched to custom shipping address entry.');
+                      }}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-center ${
+                        selectedAddressId === 'manual'
+                          ? 'border-[#008080] bg-white ring-2 ring-[#008080]/30 shadow-2xs'
+                          : 'bg-white/80 border-dashed border-slate-300 hover:border-teal-300'
+                      }`}
+                    >
+                      <span className="font-black text-xs text-[#008080] flex items-center gap-1">
+                        + Enter Custom / New Address
+                      </span>
+                      <span className="text-[10px] text-slate-500 font-medium mt-0.5">
+                        Type a custom recipient or new address below
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
@@ -773,7 +918,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Delivery District (64 Districts) <span className="text-rose-500">*</span>
+                    Delivery District / Zila (64 Districts) <span className="text-rose-500">*</span>
                   </label>
                   <select
                     value={selectedDistrict}
@@ -790,13 +935,30 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Street / House / Area Address Detail
+                    Thana / Upazila <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={selectedThana}
+                    onChange={(e) => setSelectedThana(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-teal-300 font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#008080]/20 text-xs cursor-pointer"
+                  >
+                    {getThanasForDistrict(selectedDistrict).map((thanaName) => (
+                      <option key={thanaName} value={thanaName}>
+                        {thanaName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Street / House / Area Address Detail <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={deliveryAddress}
                     onChange={(e) => setDeliveryAddress(e.target.value)}
-                    placeholder="e.g. House 12, Road 4, Sector 7, Uttara"
+                    placeholder="e.g. House 12, Road 4, Sector 7, Area / Street Details"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
                   />
                 </div>

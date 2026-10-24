@@ -51,6 +51,7 @@ import {
   FileCode,
   Compass,
   Sliders,
+  Ticket,
 } from 'lucide-react';
 
 export type AdminViewKey =
@@ -108,6 +109,7 @@ export type AdminViewKey =
   | 'push-notifications'
   | 'review-rating'
   | 'spam-protection'
+  | 'support-tickets'
   | 'contact-support';
 
 interface SidebarMenuItem {
@@ -274,6 +276,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         { key: 'push-notifications', label: 'Push Notification Settings', icon: BellRing },
         { key: 'review-rating', label: 'Review & Rating Settings', icon: Star },
         { key: 'spam-protection', label: 'Spam Protection & Auto Ban', icon: Ban },
+        { key: 'support-tickets', label: 'Support Ticket', icon: Ticket },
         { key: 'contact-support', label: 'Contact & Support', icon: HelpCircle },
       ],
     },

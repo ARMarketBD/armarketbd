@@ -1,7 +1,24 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
-import { db, User } from '../db';
+import path from 'path';
+import multer from 'multer';
+import { db, User, Review } from '../db';
 import { authMiddleware } from '../middleware/security';
+
+const ticketUploadStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    cb(null, 'uploads/');
+  },
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname) || '.png';
+    const cleanBase = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
+    cb(null, `ticket-${Date.now()}-${cleanBase}${ext}`);
+  },
+});
+const uploadTicket = multer({
+  storage: ticketUploadStorage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+});
 
 export const userRouter = Router();
 
@@ -214,6 +231,7 @@ userRouter.get('/orders', async (req: Request, res: Response): Promise<void> => 
     }
 
     const allOrders = db.getAllOrders();
+    const allProducts = db.getAllProducts();
 
     // Match orders by buyer_id, or buyer phone/customer_id
     const userOrders = allOrders.filter(
@@ -223,9 +241,32 @@ userRouter.get('/orders', async (req: Request, res: Response): Promise<void> => 
         (user.phone && (o.buyer_phone === user.phone || o.sender_number === user.phone))
     );
 
+    // Enrich order items with dynamic product image from product catalog if missing or static
+    const enrichedUserOrders = userOrders.map((o) => {
+      return {
+        ...o,
+        items: (o.items || []).map((item: any) => {
+          const prod = allProducts.find((p) => p.id === item.product_id);
+          const dynamicImg =
+            item.image ||
+            item.image_url ||
+            item.thumbnail ||
+            prod?.image_url ||
+            (prod as any)?.image ||
+            ((prod as any)?.images && (prod as any).images[0]) ||
+            '';
+          return {
+            ...item,
+            image: dynamicImg,
+            image_url: dynamicImg,
+          };
+        }),
+      };
+    });
+
     res.json({
       success: true,
-      orders: userOrders,
+      orders: enrichedUserOrders,
     });
   } catch (error) {
     console.error('Error fetching user orders:', error);
@@ -313,9 +354,88 @@ userRouter.put('/wishlist', (req: Request, res: Response): void => {
 userRouter.get('/notifications', (req: Request, res: Response): void => {
   try {
     const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found.' });
+      return;
+    }
+    let notifs = Array.isArray(user.notifications) ? user.notifications : [];
+    if (notifs.length === 0) {
+      notifs = [
+        {
+          id: 'notif_escrow_1',
+          title: 'Escrow Payment Protection Active',
+          message: 'All your marketplace transactions are held safely in escrow until you inspect and approve delivered items.',
+          msg: 'All your marketplace transactions are held safely in escrow until you inspect and approve delivered items.',
+          type: 'success',
+          read: false,
+          created_at: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
+          date: 'Just now',
+        },
+        {
+          id: 'notif_welcome_1',
+          title: 'Welcome to AR Market Portal',
+          message: 'Explore retail, wholesale, and direct import orders with guaranteed buyer protection and IVR call confirmation.',
+          msg: 'Explore retail, wholesale, and direct import orders with guaranteed buyer protection and IVR call confirmation.',
+          type: 'info',
+          read: false,
+          created_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+          date: '2 hours ago',
+        },
+        {
+          id: 'notif_security_1',
+          title: 'Two-Factor & Security Available',
+          message: 'You can enable 2FA and manage your delivery addresses anytime from your dashboard settings.',
+          msg: 'You can enable 2FA and manage your delivery addresses anytime from your dashboard settings.',
+          type: 'info',
+          read: true,
+          created_at: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
+          date: '1 day ago',
+        },
+      ];
+      db.updateUser(user.id, { notifications: notifs });
+    }
+
+    // Strictly convert any existing stored Bengali notifications into standard English
+    let hasBengali = false;
+    const sanitizedNotifs = notifs.map((n) => {
+      let msg = n.message || n.msg || '';
+      let title = n.title || 'Notification';
+      if (msg.includes('আপনার অর্ডার') || msg.includes('অর্ডার') || msg.includes('স্ট্যাটাস') || msg.includes('বাতিল')) {
+        hasBengali = true;
+        if (msg.includes('স্ট্যাটাস পরিবর্তন') || msg.includes('স্ট্যাটাস')) {
+          const orderMatch = msg.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
+          const orderId = orderMatch ? orderMatch[1] : '';
+          const statusMatch = msg.match(/:\s*([A-Za-z0-9_\s-]+)/);
+          const status = statusMatch ? statusMatch[1].trim() : 'UPDATED';
+          title = `Order Status: ${status}`;
+          msg = `Your order #${orderId} status has been updated to: ${status}`;
+        } else if (msg.includes('কনফার্ম') || msg.includes('নিশ্চিত')) {
+          const orderMatch = msg.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
+          const orderId = orderMatch ? orderMatch[1] : '';
+          title = `Order #${orderId} Confirmed`;
+          msg = `Your order #${orderId} status has been updated to: CONFIRMED. Packaging is in progress.`;
+        } else if (msg.includes('বাতিল')) {
+          const orderMatch = msg.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
+          const orderId = orderMatch ? orderMatch[1] : '';
+          title = `Order #${orderId} Cancelled`;
+          msg = `Your order #${orderId} status has been updated to: CANCELLED.`;
+        }
+      }
+      return {
+        ...n,
+        title,
+        message: msg,
+        msg,
+      };
+    });
+
+    if (hasBengali) {
+      db.updateUser(user.id, { notifications: sanitizedNotifs });
+    }
+
     res.json({
       success: true,
-      notifications: Array.isArray(user?.notifications) ? user!.notifications : [],
+      notifications: sanitizedNotifs,
     });
   } catch (error) {
     console.error('Error fetching user notifications:', error);
@@ -345,9 +465,38 @@ userRouter.patch('/notifications/mark-read', (req: Request, res: Response): void
 userRouter.get('/support-tickets', (req: Request, res: Response): void => {
   try {
     const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found.' });
+      return;
+    }
+    // Fetch all tickets from central persistent database matching this user
+    const centralTickets = db.getAllTickets().filter(
+      (t) => t.user_id === user.id || (user.email && t.user_email?.toLowerCase() === user.email.toLowerCase())
+    );
+    const mappedCentral = centralTickets.map((t) => ({
+      id: t.id,
+      title: t.subject || t.title,
+      subject: t.subject || t.title,
+      category: t.category || 'General Inquiry & Support',
+      description: t.message,
+      message: t.message,
+      attachment_url: t.attachment_url,
+      status: t.status === 'resolved' ? 'Resolved' : 'Pending',
+      date: t.created_at ? t.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+      created_at: t.created_at,
+    }));
+
+    const userTickets = Array.isArray(user.tickets) ? user.tickets : [];
+    const allTickets = [...mappedCentral];
+    for (const ut of userTickets) {
+      if (!allTickets.some((ct) => ct.id === ut.id)) {
+        allTickets.push(ut);
+      }
+    }
+
     res.json({
       success: true,
-      tickets: Array.isArray(user?.tickets) ? user!.tickets : [],
+      tickets: allTickets,
     });
   } catch (error) {
     console.error('Error fetching support tickets:', error);
@@ -355,32 +504,80 @@ userRouter.get('/support-tickets', (req: Request, res: Response): void => {
   }
 });
 
-// POST /api/user/support-tickets - Files a new support ticket in database
-userRouter.post('/support-tickets', (req: Request, res: Response): void => {
+// POST /api/user/support-tickets - Files a new support ticket in database with 100% persistence
+userRouter.post('/support-tickets', uploadTicket.single('attachment'), (req: Request, res: Response): void => {
   try {
     const user = db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
-    const { title, category, description } = req.body;
-    if (!title || !String(title).trim()) {
+
+    // Support both 'title' and 'subject' keys to guarantee zero validation mismatch
+    const rawTitle = req.body.title !== undefined ? req.body.title : req.body.subject;
+    const finalTitle = String(rawTitle || '').trim();
+    if (!finalTitle) {
       res.status(400).json({ success: false, error: 'Ticket title is required.' });
       return;
     }
-    const newTicket = {
-      id: `TKT-${Math.floor(100 + Math.random() * 900)}`,
-      title: String(title).trim(),
-      category: category || 'General',
-      description: description || '',
-      status: 'Open',
-      date: new Date().toISOString().split('T')[0],
-      created_at: new Date().toISOString(),
+
+    const rawMessage = req.body.message !== undefined ? req.body.message : req.body.description;
+    const finalMessage = String(rawMessage || '').trim();
+    const category = req.body.category || 'General Inquiry & Support';
+    const attachmentUrl = req.file ? `/uploads/${req.file.filename}` : (req.body.attachment_url || undefined);
+
+    // 1. Strictly persist in central SQLite database & disk storage for Super Admin visibility
+    const created = db.createTicket({
+      user_id: user.id,
+      user_name: user.name || 'Customer',
+      user_email: user.email || '',
+      subject: finalTitle,
+      title: finalTitle,
+      category,
+      message: finalMessage,
+      attachment_url: attachmentUrl,
+    });
+
+    const newTicketItem = {
+      id: created.id,
+      title: created.subject,
+      subject: created.subject,
+      category: created.category || category,
+      description: created.message,
+      message: created.message,
+      attachment_url: created.attachment_url,
+      status: created.status === 'resolved' ? 'Resolved' : 'Pending',
+      date: created.created_at.split('T')[0],
+      created_at: created.created_at,
     };
+
+    // 2. Also keep user profile ticket history updated
     const existingTickets = Array.isArray(user.tickets) ? user.tickets : [];
-    const updatedTickets = [newTicket, ...existingTickets];
-    db.updateUser(user.id, { tickets: updatedTickets });
-    res.json({ success: true, ticket: newTicket, tickets: updatedTickets });
+    const updatedUserTickets = [newTicketItem, ...existingTickets.filter((t: any) => t.id !== created.id)];
+    db.updateUser(user.id, { tickets: updatedUserTickets });
+
+    // 3. Return full updated list
+    const centralTickets = db.getAllTickets().filter(
+      (t) => t.user_id === user.id || (user.email && t.user_email?.toLowerCase() === user.email.toLowerCase())
+    );
+    const mappedList = centralTickets.map((t) => ({
+      id: t.id,
+      title: t.subject || t.title,
+      subject: t.subject || t.title,
+      category: t.category || 'General Inquiry & Support',
+      description: t.message,
+      message: t.message,
+      attachment_url: t.attachment_url,
+      status: t.status === 'resolved' ? 'Resolved' : 'Pending',
+      date: t.created_at ? t.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+      created_at: t.created_at,
+    }));
+
+    res.status(201).json({
+      success: true,
+      ticket: newTicketItem,
+      tickets: mappedList.length > 0 ? mappedList : updatedUserTickets,
+    });
   } catch (error) {
     console.error('Error creating support ticket:', error);
     res.status(500).json({ success: false, error: 'Failed to create support ticket.' });
@@ -400,7 +597,10 @@ userRouter.get('/addresses', (req: Request, res: Response): void => {
           label: 'Home Address',
           name: user.name || 'Customer',
           phone: user.phone || '',
+          district: 'Dhaka',
+          thana: 'Uttara',
           text: user.address,
+          created_at: new Date().toISOString(),
         },
       ];
     }
@@ -419,18 +619,31 @@ userRouter.post('/addresses', (req: Request, res: Response): void => {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
-    const { label, text, phone } = req.body;
-    if (!text || !String(text).trim()) {
+    const { label, name, phone, district, thana, text, street_address } = req.body;
+    const addressText = String(text || street_address || '').trim();
+    if (!addressText) {
       res.status(400).json({ success: false, error: 'Full street address is required.' });
       return;
     }
+
+    const cleanPhone = String(phone || user.phone || '').trim().replace(/[\s-]/g, '');
+    const cleanName = String(name || user.name || 'Customer').trim();
+    const cleanDistrict = String(district || 'Dhaka').trim();
+    const cleanThana = String(thana || '').trim();
+    const cleanLabel = label ? (label.endsWith('Address') ? label : `${label} Address`) : 'Home Address';
+
     const newAddr = {
       id: `addr_${Date.now()}`,
-      label: label ? `${label} Address` : 'Home Address',
-      name: user.name || 'Customer',
-      phone: phone || user.phone || '',
-      text: String(text).trim(),
+      label: cleanLabel,
+      name: cleanName,
+      phone: cleanPhone,
+      district: cleanDistrict,
+      thana: cleanThana,
+      text: addressText,
+      street_address: addressText,
+      created_at: new Date().toISOString(),
     };
+
     const existing = Array.isArray(user.addresses) ? user.addresses : [];
     const updated = [...existing, newAddr];
     db.updateUser(user.id, { addresses: updated });
@@ -569,6 +782,49 @@ userRouter.get('/reviews', (req: Request, res: Response): void => {
   }
 });
 
+// GET /api/user/reviews/eligibility/:productId - Checks if user can review a product
+userRouter.get('/reviews/eligibility/:productId', (req: Request, res: Response): void => {
+  try {
+    const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(401).json({ success: false, error: 'Authentication required.' });
+      return;
+    }
+
+    const { productId } = req.params;
+    
+    // Check if the user has ordered the product and the status is 'delivered' or 'cancelled'
+    const allOrders = db.getAllOrders();
+    const userOrders = allOrders.filter(
+      (o) =>
+        o.buyer_id === user.id ||
+        (user.customer_id && o.buyer_customer_id === user.customer_id) ||
+        (user.phone && (o.buyer_phone === user.phone || o.sender_number === user.phone))
+    );
+
+    const eligibleOrders = userOrders.filter(
+      (o) =>
+        (o.status === 'delivered' || o.status === 'cancelled') &&
+        o.items.some((item) => item.product_id === productId)
+    );
+
+    // Filter out orders that already have a review
+    const unreviewedEligibleOrders = eligibleOrders.filter((order) => {
+      const existingReview = db.findReview(order.id, productId);
+      return !existingReview;
+    });
+
+    res.json({
+      success: true,
+      isEligible: unreviewedEligibleOrders.length > 0,
+      eligibleOrderIds: unreviewedEligibleOrders.map(o => o.id),
+    });
+  } catch (error) {
+    console.error('Error checking review eligibility:', error);
+    res.status(500).json({ success: false, error: 'Failed to check review eligibility.' });
+  }
+});
+
 // POST /api/user/reviews - Submits a review
 userRouter.post('/reviews', (req: Request, res: Response): void => {
   try {
@@ -577,22 +833,57 @@ userRouter.post('/reviews', (req: Request, res: Response): void => {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
-    const { productName, rating, comment } = req.body;
-    if (!comment || !String(comment).trim()) {
-      res.status(400).json({ success: false, error: 'Review comment is required.' });
+
+    const { order_id, product_id, rating, comment, image_urls } = req.body;
+
+    if (!order_id || !product_id || !rating) {
+      res.status(400).json({ success: false, error: 'Order ID, Product ID, and Rating are required.' });
       return;
     }
-    const newRev = {
+
+    // 1. Strict Eligibility Validation
+    const allOrders = db.getAllOrders();
+    const order = allOrders.find((o) => o.id === order_id && o.buyer_id === user.id);
+    
+    if (!order) {
+      res.status(404).json({ success: false, error: 'Order not found.' });
+      return;
+    }
+
+    if (order.status !== 'delivered' && order.status !== 'cancelled') {
+      res.status(400).json({ success: false, error: 'Review only allowed for Delivered or Cancelled orders.' });
+      return;
+    }
+
+    const hasItem = order.items.some((item) => item.product_id === product_id);
+    if (!hasItem) {
+      res.status(400).json({ success: false, error: 'Product not found in this order.' });
+      return;
+    }
+
+    // 2. Anti-Fake Review Validation
+    const existingReview = db.findReview(order_id, product_id);
+    if (existingReview) {
+      res.status(409).json({ success: false, error: 'Review already exists for this product in this order.' });
+      return;
+    }
+
+    // 3. Save Review
+    const newRev: Review = {
       id: `rev_${Date.now()}`,
-      productName: productName || 'Marketplace Item',
-      rating: Number(rating) || 5,
-      comment: String(comment).trim(),
+      user_id: user.id,
+      product_id,
+      order_id,
+      rating: Number(rating),
+      comment: comment ? String(comment).trim() : undefined,
+      image_urls: Array.isArray(image_urls) ? image_urls : [],
       created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     };
-    const existing = Array.isArray(user.reviews) ? user.reviews : [];
-    const updated = [newRev, ...existing];
-    db.updateUser(user.id, { reviews: updated });
-    res.json({ success: true, review: newRev, reviews: updated });
+
+    db.saveReview(newRev);
+
+    res.json({ success: true, review: newRev });
   } catch (error) {
     console.error('Error submitting review:', error);
     res.status(500).json({ success: false, error: 'Failed to submit review.' });

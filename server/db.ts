@@ -1,6 +1,51 @@
 import fs from 'fs';
 import path from 'path';
 import bcrypt from 'bcryptjs';
+import { drizzleDb, sqlite, initializeDatabase, parseUserRow, parseProductRow, parseOrderRow, parseCouponRow } from './db/drizzle';
+import * as schema from './db/schema';
+
+export interface Coupon {
+  id: string;
+  code: string;
+  discount_type: 'percentage' | 'fixed' | 'free_shipping';
+  discountType?: 'percentage' | 'fixed' | 'free_shipping';
+  value: number;
+  first_order_only: boolean;
+  firstOrderOnly?: boolean;
+  giftable_system: boolean;
+  giftableSystem?: boolean;
+  intention_strategy: string;
+  intentionStrategy?: string;
+  funded_by: string;
+  fundedBy?: string;
+  seller_type?: string;
+  sellerType?: string;
+  category_restriction: string;
+  categoryRestriction?: string;
+  min_purchase: number;
+  minPurchase?: number;
+  max_discount?: number;
+  maxDiscount?: number;
+  total_usage_limit: number;
+  totalUsageLimit?: number;
+  per_user_limit: number;
+  perUserLimit?: number;
+  start_date: string;
+  startDate?: string;
+  expiry_date: string;
+  expiryDate?: string;
+  popup_deadline_hours?: number;
+  popupDeadlineHours?: number;
+  promote_banner_popup: boolean;
+  promoteBannerPopup?: boolean;
+  banner_image?: string;
+  bannerImage?: string;
+  status: 'active' | 'inactive' | 'expired';
+  times_used: number;
+  timesUsed?: number;
+  created_at: string;
+  updated_at: string;
+}
 
 export interface KycData {
   nid_front_url?: string;
@@ -17,8 +62,10 @@ export interface NotificationItem {
   id: string;
   title?: string;
   message: string;
+  msg?: string;
   type: 'info' | 'success' | 'warning' | 'error';
   read: boolean;
+  date?: string;
   created_at: string;
 }
 
@@ -173,6 +220,15 @@ export interface Order {
   is_free_shipping?: boolean;
   isFreeShipping?: boolean;
   coupon_funded_by?: string;
+  commission_rate?: number;
+  commission_amount?: number;
+  invoice_number?: string;
+  invoice_url?: string;
+  delivery_partner?: string;
+  tracking_code?: string;
+  estimated_delivery?: string;
+  shipping_cost?: number;
+  shipping_address?: string;
   courier_dispatch?: any;
   ivr_status?:
     | 'pending'
@@ -218,16 +274,50 @@ export interface Order {
   updated_at: string;
 }
 
+export interface Review {
+  id: string;
+  user_id: string;
+  product_id: string;
+  order_id: string;
+  rating: number;
+  comment?: string;
+  image_urls?: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Ticket {
+  id: string;
+  user_id: string;
+  user_name: string;
+  user_email: string;
+  subject: string;
+  title?: string;
+  category?: string;
+  message: string;
+  attachment_url?: string;
+  status: 'pending' | 'resolved';
+  created_at: string;
+  updated_at: string;
+}
+
+
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const COMMISSION_FILE = path.join(DATA_DIR, 'commission_settings.json');
+const COUPONS_FILE = path.join(DATA_DIR, 'coupons.json');
+const REVIEWS_FILE = path.join(DATA_DIR, 'reviews.json');
+const TICKETS_FILE = path.join(DATA_DIR, 'tickets.json');
 
-// In-memory caches synced to disk
+// In-memory caches synced to disk and SQLite
 let users: User[] = [];
 let products: Product[] = [];
 let orders: Order[] = [];
+let coupons: Coupon[] = [];
+let reviews: Review[] = [];
+let tickets: Ticket[] = [];
 let commissionSettings: any = null;
 
 function saveCommissionToDisk() {
@@ -236,8 +326,42 @@ function saveCommissionToDisk() {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     fs.writeFileSync(COMMISSION_FILE, JSON.stringify(commissionSettings, null, 2), 'utf-8');
+
+    if (commissionSettings) {
+      sqlite.prepare(`
+        INSERT INTO commission_settings (
+          id, platform_commission_enabled, category_commission_enabled, seller_commission_enabled,
+          retailer_commission_percent, wholesaler_commission_percent, importer_commission_percent,
+          cod_commission_percent, cod_fee, category_commissions, seller_commissions, updated_at
+        ) VALUES ('singleton', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          platform_commission_enabled = excluded.platform_commission_enabled,
+          category_commission_enabled = excluded.category_commission_enabled,
+          seller_commission_enabled = excluded.seller_commission_enabled,
+          retailer_commission_percent = excluded.retailer_commission_percent,
+          wholesaler_commission_percent = excluded.wholesaler_commission_percent,
+          importer_commission_percent = excluded.importer_commission_percent,
+          cod_commission_percent = excluded.cod_commission_percent,
+          cod_fee = excluded.cod_fee,
+          category_commissions = excluded.category_commissions,
+          seller_commissions = excluded.seller_commissions,
+          updated_at = excluded.updated_at
+      `).run(
+        commissionSettings.platform_commission_enabled ? 1 : 0,
+        commissionSettings.category_commission_enabled ? 1 : 0,
+        commissionSettings.seller_commission_enabled ? 1 : 0,
+        Number(commissionSettings.retailer_commission_percent || 3.0),
+        Number(commissionSettings.wholesaler_commission_percent || 2.0),
+        Number(commissionSettings.importer_commission_percent || 1.5),
+        Number(commissionSettings.cod_commission_percent || 2.0),
+        Number(commissionSettings.cod_fee || 0),
+        JSON.stringify(commissionSettings.category_commissions || []),
+        JSON.stringify(commissionSettings.seller_commissions || []),
+        commissionSettings.updated_at || new Date().toISOString()
+      );
+    }
   } catch (err) {
-    console.error('Error saving commission settings to disk:', err);
+    console.error('Error saving commission settings to disk & SQLite:', err);
   }
 }
 
@@ -300,8 +424,101 @@ function saveUsersToDisk() {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf-8');
+
+    const upsert = sqlite.prepare(`
+      INSERT INTO users (
+        id, name, email, password_hash, role, is_verified, verification_token, verification_token_expires,
+        reset_token_hash, reset_token_expires, refresh_token_hash, two_factor_secret, two_factor_temp_secret,
+        two_factor_enabled, seller_status, business_type, shop_id, customer_id, store_name, store_description,
+        phone, avatar, cover_photo, address, bio, is_locked, lock_reason, admin_type, permissions,
+        seller_commission_percent, seller_commission_active, kyc_data, notifications, addresses, payment_methods,
+        tickets, following_sellers, reviews, joined_groups, posts, cart, wishlist, cashback_balance, reward_points,
+        created_at, updated_at
+      ) VALUES (
+        ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?
+      )
+      ON CONFLICT(id) DO UPDATE SET
+        name = excluded.name,
+        email = excluded.email,
+        password_hash = excluded.password_hash,
+        role = excluded.role,
+        is_verified = excluded.is_verified,
+        verification_token = excluded.verification_token,
+        verification_token_expires = excluded.verification_token_expires,
+        reset_token_hash = excluded.reset_token_hash,
+        reset_token_expires = excluded.reset_token_expires,
+        refresh_token_hash = excluded.refresh_token_hash,
+        two_factor_secret = excluded.two_factor_secret,
+        two_factor_temp_secret = excluded.two_factor_temp_secret,
+        two_factor_enabled = excluded.two_factor_enabled,
+        seller_status = excluded.seller_status,
+        business_type = excluded.business_type,
+        shop_id = excluded.shop_id,
+        customer_id = excluded.customer_id,
+        store_name = excluded.store_name,
+        store_description = excluded.store_description,
+        phone = excluded.phone,
+        avatar = excluded.avatar,
+        cover_photo = excluded.cover_photo,
+        address = excluded.address,
+        bio = excluded.bio,
+        is_locked = excluded.is_locked,
+        lock_reason = excluded.lock_reason,
+        admin_type = excluded.admin_type,
+        permissions = excluded.permissions,
+        seller_commission_percent = excluded.seller_commission_percent,
+        seller_commission_active = excluded.seller_commission_active,
+        kyc_data = excluded.kyc_data,
+        notifications = excluded.notifications,
+        addresses = excluded.addresses,
+        payment_methods = excluded.payment_methods,
+        tickets = excluded.tickets,
+        following_sellers = excluded.following_sellers,
+        reviews = excluded.reviews,
+        joined_groups = excluded.joined_groups,
+        posts = excluded.posts,
+        cart = excluded.cart,
+        wishlist = excluded.wishlist,
+        cashback_balance = excluded.cashback_balance,
+        reward_points = excluded.reward_points,
+        updated_at = excluded.updated_at
+    `);
+
+    for (const u of users) {
+      upsert.run(
+        u.id, u.name, u.email.toLowerCase(), u.password_hash, u.role, u.is_verified ? 1 : 0,
+        u.verification_token || null, u.verification_token_expires || null,
+        u.reset_token_hash || null, u.reset_token_expires || null,
+        u.refresh_token_hash || null, u.two_factor_secret || null, u.two_factor_temp_secret || null,
+        u.two_factor_enabled ? 1 : 0, u.seller_status || 'unverified', u.business_type || null,
+        u.shop_id || null, u.customer_id || null, u.store_name || null, u.store_description || null,
+        u.phone || null, u.avatar || null, u.cover_photo || null, u.address || null, u.bio || null,
+        u.is_locked ? 1 : 0, u.lock_reason || null, u.admin_type || null,
+        u.permissions ? JSON.stringify(u.permissions) : null,
+        u.seller_commission_percent ?? null, u.seller_commission_active ? 1 : 0,
+        u.kyc_data ? JSON.stringify(u.kyc_data) : null,
+        u.notifications ? JSON.stringify(u.notifications) : null,
+        u.addresses ? JSON.stringify(u.addresses) : null,
+        u.payment_methods ? JSON.stringify(u.payment_methods) : null,
+        u.tickets ? JSON.stringify(u.tickets) : null,
+        u.following_sellers ? JSON.stringify(u.following_sellers) : null,
+        u.reviews ? JSON.stringify(u.reviews) : null,
+        u.joined_groups ? JSON.stringify(u.joined_groups) : null,
+        u.posts ? JSON.stringify(u.posts) : null,
+        u.cart ? JSON.stringify(u.cart) : null,
+        u.wishlist ? JSON.stringify(u.wishlist) : null,
+        Number(u.cashback_balance || 0), Number(u.reward_points || 0),
+        u.created_at || new Date().toISOString(), u.updated_at || new Date().toISOString()
+      );
+    }
   } catch (err) {
-    console.error('Error saving users to disk:', err);
+    console.error('Error saving users to disk & SQLite:', err);
   }
 }
 
@@ -311,8 +528,68 @@ function saveProductsToDisk() {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     fs.writeFileSync(PRODUCTS_FILE, JSON.stringify(products, null, 2), 'utf-8');
+
+    const upsert = sqlite.prepare(`
+      INSERT INTO products (
+        id, seller_id, seller_name, title, description, price, old_price, category,
+        stock, status, image_url, video_url, vendor_type, sku, brand, badge,
+        is_featured, special_offer_id, weight_kg, moq, country_source, import_cost_bdt,
+        supplier_location, meta_title, meta_keywords, meta_description, courier_status,
+        created_at, updated_at
+      ) VALUES (
+        ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?
+      )
+      ON CONFLICT(id) DO UPDATE SET
+        seller_id = excluded.seller_id,
+        seller_name = excluded.seller_name,
+        title = excluded.title,
+        description = excluded.description,
+        price = excluded.price,
+        old_price = excluded.old_price,
+        category = excluded.category,
+        stock = excluded.stock,
+        status = excluded.status,
+        image_url = excluded.image_url,
+        video_url = excluded.video_url,
+        vendor_type = excluded.vendor_type,
+        sku = excluded.sku,
+        brand = excluded.brand,
+        badge = excluded.badge,
+        is_featured = excluded.is_featured,
+        special_offer_id = excluded.special_offer_id,
+        weight_kg = excluded.weight_kg,
+        moq = excluded.moq,
+        country_source = excluded.country_source,
+        import_cost_bdt = excluded.import_cost_bdt,
+        supplier_location = excluded.supplier_location,
+        meta_title = excluded.meta_title,
+        meta_keywords = excluded.meta_keywords,
+        meta_description = excluded.meta_description,
+        courier_status = excluded.courier_status,
+        updated_at = excluded.updated_at
+    `);
+
+    for (const p of products) {
+      upsert.run(
+        p.id, p.seller_id, p.seller_name || null, p.title, p.description,
+        Number(p.price || 0), p.old_price ? Number(p.old_price) : null,
+        p.category || 'General', Number(p.stock || 0), p.status || 'active',
+        p.image_url || null, p.video_url || null, p.vendor_type || null,
+        p.sku || null, p.brand || null, p.badge || null,
+        p.is_featured ? 1 : 0, p.special_offer_id || null,
+        p.weight_kg ? Number(p.weight_kg) : null, p.moq ? Number(p.moq) : null,
+        p.country_source || null, p.import_cost_bdt ? Number(p.import_cost_bdt) : null,
+        p.supplier_location || null, p.meta_title || null, p.meta_keywords || null,
+        p.meta_description || null, p.courier_status || 'locked',
+        p.created_at || new Date().toISOString(), p.updated_at || new Date().toISOString()
+      );
+    }
   } catch (err) {
-    console.error('Error saving products to disk:', err);
+    console.error('Error saving products to disk & SQLite:', err);
   }
 }
 
@@ -322,8 +599,282 @@ function saveOrdersToDisk() {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     fs.writeFileSync(ORDERS_FILE, JSON.stringify(orders, null, 2), 'utf-8');
+
+    const upsert = sqlite.prepare(`
+      INSERT INTO orders (
+        id, buyer_id, buyer_name, buyer_customer_id, buyer_phone, buyer_address, buyer_district,
+        items, total_amount, sale_amount, marketplace_commission_type, marketplace_commission_percent,
+        marketplace_commission_amount, cod_fee, cod_commission_amount, seller_earnings, is_cod,
+        payment_method, payment_gateway, is_advance_paid, requires_advance, advance_percent,
+        advance_amount, paid_amount, due_amount, payment_choice, sender_number, payment_sender_account,
+        sender_phone, transaction_id, trx_id, payment_status, payment_verified_at, payment_verified_by,
+        order_segment, coupon_code, coupon_discount, applied_discount, is_free_shipping, coupon_funded_by,
+        commission_rate, commission_amount, status, status_history, invoice_number, invoice_url,
+        delivery_partner, tracking_code, estimated_delivery, shipping_cost, shipping_address,
+        created_at, updated_at
+      ) VALUES (
+        ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?
+      )
+      ON CONFLICT(id) DO UPDATE SET
+        buyer_id = excluded.buyer_id,
+        buyer_name = excluded.buyer_name,
+        buyer_customer_id = excluded.buyer_customer_id,
+        buyer_phone = excluded.buyer_phone,
+        buyer_address = excluded.buyer_address,
+        buyer_district = excluded.buyer_district,
+        items = excluded.items,
+        total_amount = excluded.total_amount,
+        sale_amount = excluded.sale_amount,
+        marketplace_commission_type = excluded.marketplace_commission_type,
+        marketplace_commission_percent = excluded.marketplace_commission_percent,
+        marketplace_commission_amount = excluded.marketplace_commission_amount,
+        cod_fee = excluded.cod_fee,
+        cod_commission_amount = excluded.cod_commission_amount,
+        seller_earnings = excluded.seller_earnings,
+        is_cod = excluded.is_cod,
+        payment_method = excluded.payment_method,
+        payment_gateway = excluded.payment_gateway,
+        is_advance_paid = excluded.is_advance_paid,
+        requires_advance = excluded.requires_advance,
+        advance_percent = excluded.advance_percent,
+        advance_amount = excluded.advance_amount,
+        paid_amount = excluded.paid_amount,
+        due_amount = excluded.due_amount,
+        payment_choice = excluded.payment_choice,
+        sender_number = excluded.sender_number,
+        payment_sender_account = excluded.payment_sender_account,
+        sender_phone = excluded.sender_phone,
+        transaction_id = excluded.transaction_id,
+        trx_id = excluded.trx_id,
+        payment_status = excluded.payment_status,
+        payment_verified_at = excluded.payment_verified_at,
+        payment_verified_by = excluded.payment_verified_by,
+        order_segment = excluded.order_segment,
+        coupon_code = excluded.coupon_code,
+        coupon_discount = excluded.coupon_discount,
+        applied_discount = excluded.applied_discount,
+        is_free_shipping = excluded.is_free_shipping,
+        coupon_funded_by = excluded.coupon_funded_by,
+        commission_rate = excluded.commission_rate,
+        commission_amount = excluded.commission_amount,
+        status = excluded.status,
+        status_history = excluded.status_history,
+        invoice_number = excluded.invoice_number,
+        invoice_url = excluded.invoice_url,
+        delivery_partner = excluded.delivery_partner,
+        tracking_code = excluded.tracking_code,
+        estimated_delivery = excluded.estimated_delivery,
+        shipping_cost = excluded.shipping_cost,
+        shipping_address = excluded.shipping_address,
+        updated_at = excluded.updated_at
+    `);
+
+    for (const o of orders) {
+      upsert.run(
+        o.id, o.buyer_id, o.buyer_name || 'Customer', o.buyer_customer_id || null,
+        o.buyer_phone || null, o.buyer_address || null, o.buyer_district || null,
+        JSON.stringify(o.items || []), Number(o.total_amount || 0),
+        o.sale_amount ? Number(o.sale_amount) : null,
+        o.marketplace_commission_type || null,
+        o.marketplace_commission_percent ? Number(o.marketplace_commission_percent) : null,
+        o.marketplace_commission_amount ? Number(o.marketplace_commission_amount) : null,
+        o.cod_fee ? Number(o.cod_fee) : null,
+        o.cod_commission_amount ? Number(o.cod_commission_amount) : null,
+        o.seller_earnings ? Number(o.seller_earnings) : null,
+        o.is_cod ? 1 : 0, o.payment_method || 'bKash Direct',
+        o.payment_gateway || 'bKash Direct', o.is_advance_paid ? 1 : 0,
+        o.requires_advance ? 1 : 0,
+        o.advance_percent ? Number(o.advance_percent) : null,
+        o.advance_amount ? Number(o.advance_amount) : null,
+        o.paid_amount ? Number(o.paid_amount) : null,
+        o.due_amount ? Number(o.due_amount) : null,
+        o.payment_choice || null, o.sender_number || null,
+        o.payment_sender_account || null, o.sender_phone || null,
+        o.transaction_id || null, o.trx_id || null,
+        o.payment_status || 'advance_pending',
+        o.payment_verified_at || null, o.payment_verified_by || null,
+        o.order_segment || null, o.coupon_code || null,
+        o.coupon_discount ? Number(o.coupon_discount) : null,
+        o.applied_discount ? Number(o.applied_discount) : null,
+        o.is_free_shipping ? 1 : 0, o.coupon_funded_by || null,
+        o.commission_rate ? Number(o.commission_rate) : null,
+        o.commission_amount ? Number(o.commission_amount) : null,
+        o.status || 'pending',
+        o.status_history ? JSON.stringify(o.status_history) : null,
+        o.invoice_number || null, o.invoice_url || null,
+        o.delivery_partner || null, o.tracking_code || null,
+        o.estimated_delivery || null,
+        o.shipping_cost ? Number(o.shipping_cost) : null,
+        o.shipping_address || null,
+        o.created_at || new Date().toISOString(), o.updated_at || new Date().toISOString()
+      );
+    }
   } catch (err) {
-    console.error('Error saving orders to disk:', err);
+    console.error('Error saving orders to disk & SQLite:', err);
+  }
+}
+
+function saveCouponsToDisk() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(COUPONS_FILE, JSON.stringify(coupons, null, 2), 'utf-8');
+
+    const upsert = sqlite.prepare(`
+      INSERT INTO coupons (
+        id, code, discount_type, value, first_order_only, giftable_system,
+        intention_strategy, funded_by, seller_type, category_restriction, min_purchase,
+        max_discount, total_usage_limit, per_user_limit, start_date, expiry_date,
+        popup_deadline_hours, promote_banner_popup, banner_image, status, times_used,
+        created_at, updated_at
+      ) VALUES (
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?
+      )
+      ON CONFLICT(id) DO UPDATE SET
+        code = excluded.code,
+        discount_type = excluded.discount_type,
+        value = excluded.value,
+        first_order_only = excluded.first_order_only,
+        giftable_system = excluded.giftable_system,
+        intention_strategy = excluded.intention_strategy,
+        funded_by = excluded.funded_by,
+        seller_type = excluded.seller_type,
+        category_restriction = excluded.category_restriction,
+        min_purchase = excluded.min_purchase,
+        max_discount = excluded.max_discount,
+        total_usage_limit = excluded.total_usage_limit,
+        per_user_limit = excluded.per_user_limit,
+        start_date = excluded.start_date,
+        expiry_date = excluded.expiry_date,
+        popup_deadline_hours = excluded.popup_deadline_hours,
+        promote_banner_popup = excluded.promote_banner_popup,
+        banner_image = excluded.banner_image,
+        status = excluded.status,
+        times_used = excluded.times_used,
+        updated_at = excluded.updated_at
+    `);
+
+    for (const c of coupons) {
+      upsert.run(
+        c.id,
+        c.code.trim().toUpperCase(),
+        c.discount_type || c.discountType || 'percentage',
+        Number(c.value || 0),
+        c.first_order_only || c.firstOrderOnly ? 1 : 0,
+        c.giftable_system || c.giftableSystem ? 1 : 0,
+        c.intention_strategy || c.intentionStrategy || 'Manual Usage',
+        c.funded_by || c.fundedBy || 'platform',
+        c.seller_type || c.sellerType || 'All Merchants',
+        c.category_restriction || c.categoryRestriction || 'All Categories',
+        Number(c.min_purchase ?? c.minPurchase ?? 0),
+        c.max_discount !== undefined && c.max_discount !== null ? Number(c.max_discount) : (c.maxDiscount !== undefined && c.maxDiscount !== null ? Number(c.maxDiscount) : null),
+        Number(c.total_usage_limit ?? c.totalUsageLimit ?? 1000),
+        Number(c.per_user_limit ?? c.perUserLimit ?? 1),
+        c.start_date || c.startDate || new Date().toISOString().split('T')[0],
+        c.expiry_date || c.expiryDate || null,
+        c.popup_deadline_hours !== undefined && c.popup_deadline_hours !== null ? Number(c.popup_deadline_hours) : (c.popupDeadlineHours !== undefined && c.popupDeadlineHours !== null ? Number(c.popupDeadlineHours) : null),
+        c.promote_banner_popup || c.promoteBannerPopup ? 1 : 0,
+        c.banner_image || c.bannerImage || null,
+        c.status || 'active',
+        Number(c.times_used ?? c.timesUsed ?? 0),
+        c.created_at || new Date().toISOString(),
+        c.updated_at || new Date().toISOString()
+      );
+    }
+  } catch (err) {
+    console.error('Error saving coupons to disk & SQLite:', err);
+  }
+}
+
+function saveReviewsToDisk() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(REVIEWS_FILE, JSON.stringify(reviews, null, 2), 'utf-8');
+
+    const upsert = sqlite.prepare(`
+      INSERT INTO reviews (
+        id, user_id, product_id, order_id, rating, comment, image_urls, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        user_id = excluded.user_id,
+        product_id = excluded.product_id,
+        order_id = excluded.order_id,
+        rating = excluded.rating,
+        comment = excluded.comment,
+        image_urls = excluded.image_urls,
+        updated_at = excluded.updated_at
+    `);
+
+    for (const r of reviews) {
+      upsert.run(
+        r.id, r.user_id, r.product_id, r.order_id, r.rating,
+        r.comment || null,
+        r.image_urls ? JSON.stringify(r.image_urls) : null,
+        r.created_at || new Date().toISOString(),
+        r.updated_at || new Date().toISOString()
+      );
+    }
+  } catch (err) {
+    console.error('Error saving reviews to disk & SQLite:', err);
+  }
+}
+
+function saveTicketsToDisk() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(TICKETS_FILE, JSON.stringify(tickets, null, 2), 'utf-8');
+
+    const upsert = sqlite.prepare(`
+      INSERT INTO tickets (
+        id, user_id, user_name, user_email, subject, category, message, attachment_url, status, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        user_id = excluded.user_id,
+        user_name = excluded.user_name,
+        user_email = excluded.user_email,
+        subject = excluded.subject,
+        category = excluded.category,
+        message = excluded.message,
+        attachment_url = excluded.attachment_url,
+        status = excluded.status,
+        updated_at = excluded.updated_at
+    `);
+
+    for (const t of tickets) {
+      upsert.run(
+        t.id,
+        t.user_id,
+        t.user_name,
+        t.user_email,
+        t.subject,
+        t.category || 'General',
+        t.message,
+        t.attachment_url || null,
+        t.status,
+        t.created_at,
+        t.updated_at
+      );
+    }
+  } catch (err) {
+    console.error('Error saving tickets to disk & SQLite:', err);
   }
 }
 
@@ -333,18 +884,34 @@ function ensureStorage() {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
 
-    // 1. Users Initialization
-    if (fs.existsSync(USERS_FILE)) {
-      const data = fs.readFileSync(USERS_FILE, 'utf-8');
-      users = JSON.parse(data);
-    } else {
-      users = [];
+    initializeDatabase();
+
+    // 1. Users Initialization (Dual-source recovery: SQLite + disk merge)
+    const dbUsers = sqlite.prepare('SELECT * FROM users').all().map(parseUserRow);
+    const userMap = new Map<string, User>();
+    for (const u of dbUsers) {
+      if (u && u.id) userMap.set(u.id, u);
     }
+    if (fs.existsSync(USERS_FILE)) {
+      try {
+        const fileUsers: User[] = JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8'));
+        if (Array.isArray(fileUsers)) {
+          for (const fu of fileUsers) {
+            if (fu && fu.id && !userMap.has(fu.id)) {
+              userMap.set(fu.id, fu);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Error reading USERS_FILE:', err);
+      }
+    }
+    users = Array.from(userMap.values());
 
     const defaultPasswordHash = bcrypt.hashSync('Password123!', 12);
     const now = new Date().toISOString();
 
-    // Ensure demo buyer exists
+    // Ensure demo buyer exists (preserving demo accounts)
     const existingDemoBuyer = users.find((u) => u.email === 'alex@armarketbd.com');
     if (!existingDemoBuyer) {
       users.push({
@@ -527,11 +1094,14 @@ function ensureStorage() {
       }
     }
 
-    // Save updated users
+    // Save updated users to both disk & SQLite
     saveUsersToDisk();
 
     // 2. Products Initialization
-    if (fs.existsSync(PRODUCTS_FILE)) {
+    const dbProducts = sqlite.prepare('SELECT * FROM products').all();
+    if (dbProducts && dbProducts.length > 0) {
+      products = dbProducts.map(parseProductRow);
+    } else if (fs.existsSync(PRODUCTS_FILE)) {
       const data = fs.readFileSync(PRODUCTS_FILE, 'utf-8');
       products = JSON.parse(data);
     } else {
@@ -582,51 +1152,122 @@ function ensureStorage() {
       saveProductsToDisk();
     }
 
-    // 3. Orders Initialization
-    if (fs.existsSync(ORDERS_FILE)) {
-      const data = fs.readFileSync(ORDERS_FILE, 'utf-8');
-      orders = JSON.parse(data);
-      let ordersDirty = false;
-      orders.forEach((o) => {
-        // Normalize any hardcoded 'bKash Escrow Advance'
-        if (o.payment_method === 'bKash Escrow Advance' || o.payment_method === 'bKash Escrow') {
-          o.payment_method = 'bKash Direct';
-          ordersDirty = true;
-        }
-        if (!o.payment_gateway) {
-          o.payment_gateway = o.payment_method || (o.requires_advance ? 'bKash Direct' : 'Cash on Delivery');
-          ordersDirty = true;
-        }
-        // Recover TrxID from ivr_notes if missing
-        if (!o.transaction_id && o.ivr_notes) {
-          const match = o.ivr_notes.match(/TrxID:\s*([A-Za-z0-9_-]+)/i);
-          if (match && match[1]) {
-            o.transaction_id = match[1].trim().toUpperCase();
-            ordersDirty = true;
+    // 4. Reviews Initialization (Dual-source recovery: SQLite + disk merge)
+    const dbReviews = sqlite.prepare('SELECT * FROM reviews').all();
+    const reviewMap = new Map<string, Review>();
+    for (const r of dbReviews) {
+      const review: Review = {
+        id: r.id as string,
+        user_id: r.user_id as string,
+        product_id: r.product_id as string,
+        order_id: r.order_id as string,
+        rating: r.rating as number,
+        comment: r.comment as string | undefined,
+        image_urls: r.image_urls ? JSON.parse(r.image_urls as string) : [],
+        created_at: r.created_at as string,
+        updated_at: r.updated_at as string,
+      };
+      reviewMap.set(review.id, review);
+    }
+    if (fs.existsSync(REVIEWS_FILE)) {
+      try {
+        const fileReviews: Review[] = JSON.parse(fs.readFileSync(REVIEWS_FILE, 'utf-8'));
+        if (Array.isArray(fileReviews)) {
+          for (const fr of fileReviews) {
+            if (fr && fr.id && !reviewMap.has(fr.id)) {
+              reviewMap.set(fr.id, fr);
+            }
           }
         }
-        // Recover sender_number if missing
-        if (!o.sender_number && o.requires_advance && (o as any).buyer_phone) {
-          o.sender_number = (o as any).buyer_phone;
-          ordersDirty = true;
-        }
-        // Ensure paid_amount is set
-        if (o.paid_amount === undefined && o.advance_amount !== undefined) {
-          o.paid_amount = o.advance_amount;
-          ordersDirty = true;
-        }
-        // Normalize wholesale orders with legacy status
-        if (o.order_segment === 'wholesale' && (o.status === 'processing' || o.status === 'pending')) {
-          o.status = 'confirmed';
-          if (!o.status_history) o.status_history = {};
-          if (!o.status_history.confirmed_at) o.status_history.confirmed_at = new Date().toISOString();
-          ordersDirty = true;
-        }
-      });
-      if (ordersDirty) {
-        saveOrdersToDisk();
+      } catch (err) {
+        console.error('Error reading REVIEWS_FILE:', err);
       }
-    } else {
+    }
+    reviews = Array.from(reviewMap.values());
+
+    // 5. Tickets Initialization
+    const dbTickets = sqlite.prepare('SELECT * FROM tickets').all();
+    const ticketMap = new Map<string, Ticket>();
+    for (const t of dbTickets) {
+      ticketMap.set(t.id as string, t as unknown as Ticket);
+    }
+    if (fs.existsSync(TICKETS_FILE)) {
+      try {
+        const fileTickets: Ticket[] = JSON.parse(fs.readFileSync(TICKETS_FILE, 'utf-8'));
+        if (Array.isArray(fileTickets)) {
+          for (const ft of fileTickets) {
+            if (ft && ft.id && !ticketMap.has(ft.id)) {
+              ticketMap.set(ft.id, ft);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Error reading TICKETS_FILE:', err);
+      }
+    }
+    tickets = Array.from(ticketMap.values());
+
+    // 3. Orders Initialization (Dual-source recovery: SQLite + disk merge)
+    const dbOrders = sqlite.prepare('SELECT * FROM orders').all().map(parseOrderRow);
+    const orderMap = new Map<string, Order>();
+    for (const o of dbOrders) {
+      if (o && o.id) orderMap.set(o.id, o);
+    }
+    if (fs.existsSync(ORDERS_FILE)) {
+      try {
+        const fileOrders: Order[] = JSON.parse(fs.readFileSync(ORDERS_FILE, 'utf-8'));
+        if (Array.isArray(fileOrders)) {
+          for (const fo of fileOrders) {
+            if (fo && fo.id && !orderMap.has(fo.id)) {
+              orderMap.set(fo.id, fo);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Error reading ORDERS_FILE:', err);
+      }
+    }
+    orders = Array.from(orderMap.values());
+
+    let ordersDirty = false;
+    orders.forEach((o) => {
+      // Normalize any hardcoded 'bKash Escrow Advance'
+      if (o.payment_method === 'bKash Escrow Advance' || o.payment_method === 'bKash Escrow') {
+        o.payment_method = 'bKash Direct';
+        ordersDirty = true;
+      }
+      if (!o.payment_gateway) {
+        o.payment_gateway = o.payment_method || (o.requires_advance ? 'bKash Direct' : 'Cash on Delivery');
+        ordersDirty = true;
+      }
+      // Recover TrxID from ivr_notes if missing
+      if (!o.transaction_id && o.ivr_notes) {
+        const match = o.ivr_notes.match(/TrxID:\s*([A-Za-z0-9_-]+)/i);
+        if (match && match[1]) {
+          o.transaction_id = match[1].trim().toUpperCase();
+          ordersDirty = true;
+        }
+      }
+      // Recover sender_number if missing
+      if (!o.sender_number && o.requires_advance && (o as any).buyer_phone) {
+        o.sender_number = (o as any).buyer_phone;
+        ordersDirty = true;
+      }
+      // Ensure paid_amount is set
+      if (o.paid_amount === undefined && o.advance_amount !== undefined) {
+        o.paid_amount = o.advance_amount;
+        ordersDirty = true;
+      }
+      // Normalize wholesale orders with legacy status
+      if (o.order_segment === 'wholesale' && (o.status === 'processing' || o.status === 'pending')) {
+        o.status = 'confirmed';
+        if (!o.status_history) o.status_history = {};
+        if (!o.status_history.confirmed_at) o.status_history.confirmed_at = new Date().toISOString();
+        ordersDirty = true;
+      }
+    });
+
+    if (orders.length === 0) {
       orders = [
         {
           id: 'ord_901',
@@ -665,6 +1306,10 @@ function ensureStorage() {
           updated_at: new Date(Date.now() - 1 * 24 * 3600 * 1000).toISOString(),
         },
       ];
+      ordersDirty = true;
+    }
+
+    if (ordersDirty) {
       saveOrdersToDisk();
     }
 
@@ -677,6 +1322,29 @@ function ensureStorage() {
         commissionSettings = null;
       }
     }
+
+    // 5. Coupons Initialization (Dual-source recovery: SQLite + disk merge)
+    const dbCoupons = sqlite.prepare('SELECT * FROM coupons').all().map(parseCouponRow);
+    const couponMap = new Map<string, Coupon>();
+    for (const c of dbCoupons) {
+      if (c && c.id) couponMap.set(c.id, c);
+    }
+    if (fs.existsSync(COUPONS_FILE)) {
+      try {
+        const fileCoupons: any[] = JSON.parse(fs.readFileSync(COUPONS_FILE, 'utf-8'));
+        if (Array.isArray(fileCoupons)) {
+          for (const fc of fileCoupons) {
+            if (fc && fc.id && !couponMap.has(fc.id)) {
+              couponMap.set(fc.id, fc);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Error reading COUPONS_FILE:', err);
+      }
+    }
+    coupons = Array.from(couponMap.values());
+    saveCouponsToDisk();
   } catch (err) {
     console.error('Error initializing data storage:', err);
   }
@@ -685,7 +1353,26 @@ function ensureStorage() {
 // Initialize on module load
 ensureStorage();
 
+export function saveReview(review: Review) {
+  reviews.push(review);
+  saveReviewsToDisk();
+}
+
+export function getAllReviews() {
+  return reviews;
+}
+
+export function findReview(orderId: string, productId: string) {
+  return reviews.find((r) => r.order_id === orderId && r.product_id === productId);
+}
+
 export const db = {
+  drizzle: drizzleDb,
+  sqlite,
+  schema,
+  saveReview,
+  getAllReviews,
+  findReview,
   // User queries
   findUserByEmail(email: string): User | undefined {
     const normalized = email.trim().toLowerCase();
@@ -918,6 +1605,11 @@ export const db = {
     const index = users.findIndex((u) => u.id === id && u.role === 'seller');
     if (index === -1) return false;
     users.splice(index, 1);
+    try {
+      sqlite.prepare('DELETE FROM users WHERE id = ?').run(id);
+    } catch (err) {
+      console.error('Error deleting user from SQLite:', err);
+    }
     saveUsersToDisk();
     return true;
   },
@@ -931,10 +1623,41 @@ export const db = {
     const user = users.find((u) => u.id === userId);
     if (!user) return;
     if (!user.notifications) user.notifications = [];
+
+    // Strictly enforce 100% standard English format for all notifications
+    let cleanMessage = message;
+    let cleanTitle = title;
+    if (cleanMessage.includes('আপনার অর্ডার') && cleanMessage.includes('স্ট্যাটাস')) {
+      const orderMatch = cleanMessage.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
+      const orderId = orderMatch ? orderMatch[1] : '';
+      const statusMatch = cleanMessage.match(/:\s*([A-Za-z0-9_\s-]+)/);
+      const status = statusMatch ? statusMatch[1].trim() : 'UPDATED';
+      cleanTitle = cleanTitle || `Order Status: ${status}`;
+      cleanMessage = `Your order #${orderId} status has been updated to: ${status}`;
+    } else if (cleanMessage.includes('আপনার অর্ডার') && (cleanMessage.includes('কনফার্ম') || cleanMessage.includes('নিশ্চিত'))) {
+      const orderMatch = cleanMessage.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
+      const orderId = orderMatch ? orderMatch[1] : '';
+      cleanTitle = cleanTitle || `Order #${orderId} Confirmed`;
+      cleanMessage = `Your order #${orderId} status has been updated to: CONFIRMED. Packaging is now in progress.`;
+    } else if (cleanMessage.includes('আপনার অনুরোধ') || (cleanMessage.includes('অর্ডার') && cleanMessage.includes('বাতিল'))) {
+      const orderMatch = cleanMessage.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
+      const orderId = orderMatch ? orderMatch[1] : '';
+      cleanTitle = cleanTitle || `Order #${orderId} Cancelled`;
+      cleanMessage = `Your order #${orderId} status has been updated to: CANCELLED.`;
+    } else if (cleanMessage.includes('অ্যাডমিন অর্ডার')) {
+      const orderMatch = cleanMessage.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
+      const orderId = orderMatch ? orderMatch[1] : '';
+      const statusMatch = cleanMessage.match(/:\s*([A-Za-z0-9_\s-]+)/);
+      const status = statusMatch ? statusMatch[1].trim() : 'UPDATED';
+      cleanTitle = cleanTitle || `Order Status: ${status}`;
+      cleanMessage = `Order #${orderId} status has been updated to: ${status}`;
+    }
+
     user.notifications.unshift({
       id: `notif_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      title,
-      message,
+      title: cleanTitle || 'Notification',
+      message: cleanMessage,
+      msg: cleanMessage,
       type,
       read: false,
       created_at: new Date().toISOString(),
@@ -1399,4 +2122,218 @@ export const db = {
     saveCommissionToDisk();
     return commissionSettings;
   },
+
+  // ==========================================
+  // COUPON & PROMOTIONAL VOUCHER MANAGEMENT
+  // ==========================================
+  getAllCoupons(): Coupon[] {
+    const todayStr = new Date().toISOString().split('T')[0];
+    return coupons.map((c) => {
+      const isExpiredByDate = Boolean(c.expiry_date && todayStr > c.expiry_date);
+      let computedStatus: 'active' | 'inactive' | 'expired' = c.status || 'active';
+      if (isExpiredByDate && computedStatus !== 'inactive') {
+        computedStatus = 'expired';
+      }
+      return {
+        ...c,
+        id: c.id,
+        code: c.code.trim().toUpperCase(),
+        discountType: c.discount_type || c.discountType || 'percentage',
+        discount_type: c.discount_type || c.discountType || 'percentage',
+        value: Number(c.value || 0),
+        firstOrderOnly: Boolean(c.first_order_only || c.firstOrderOnly),
+        first_order_only: Boolean(c.first_order_only || c.firstOrderOnly),
+        giftableSystem: Boolean(c.giftable_system || c.giftableSystem),
+        giftable_system: Boolean(c.giftable_system || c.giftableSystem),
+        intentionStrategy: c.intention_strategy || c.intentionStrategy || 'Manual Usage',
+        intention_strategy: c.intention_strategy || c.intentionStrategy || 'Manual Usage',
+        fundedBy: c.funded_by || c.fundedBy || 'Admin (Platform)',
+        funded_by: c.funded_by || c.fundedBy || 'platform',
+        sellerType: c.seller_type || c.sellerType || 'All Merchants',
+        seller_type: c.seller_type || c.sellerType || 'All Merchants',
+        categoryRestriction: c.category_restriction || c.categoryRestriction || 'All Categories',
+        category_restriction: c.category_restriction || c.categoryRestriction || 'All Categories',
+        minPurchase: Number(c.min_purchase ?? c.minPurchase ?? 0),
+        min_purchase: Number(c.min_purchase ?? c.minPurchase ?? 0),
+        maxDiscount: c.max_discount !== undefined && c.max_discount !== null ? Number(c.max_discount) : (c.maxDiscount !== undefined && c.maxDiscount !== null ? Number(c.maxDiscount) : undefined),
+        max_discount: c.max_discount !== undefined && c.max_discount !== null ? Number(c.max_discount) : (c.maxDiscount !== undefined && c.maxDiscount !== null ? Number(c.maxDiscount) : undefined),
+        totalUsageLimit: Number(c.total_usage_limit ?? c.totalUsageLimit ?? 1000),
+        total_usage_limit: Number(c.total_usage_limit ?? c.totalUsageLimit ?? 1000),
+        perUserLimit: Number(c.per_user_limit ?? c.perUserLimit ?? 1),
+        per_user_limit: Number(c.per_user_limit ?? c.perUserLimit ?? 1),
+        startDate: c.start_date || c.startDate || new Date().toISOString().split('T')[0],
+        start_date: c.start_date || c.startDate || new Date().toISOString().split('T')[0],
+        expiryDate: c.expiry_date || c.expiryDate || '',
+        expiry_date: c.expiry_date || c.expiryDate || '',
+        popupDeadlineHours: c.popup_deadline_hours !== undefined && c.popup_deadline_hours !== null ? Number(c.popup_deadline_hours) : (c.popupDeadlineHours !== undefined && c.popupDeadlineHours !== null ? Number(c.popupDeadlineHours) : 24),
+        popup_deadline_hours: c.popup_deadline_hours !== undefined && c.popup_deadline_hours !== null ? Number(c.popup_deadline_hours) : (c.popupDeadlineHours !== undefined && c.popupDeadlineHours !== null ? Number(c.popupDeadlineHours) : 24),
+        promoteBannerPopup: Boolean(c.promote_banner_popup || c.promoteBannerPopup || c.first_order_only || c.firstOrderOnly),
+        promote_banner_popup: Boolean(c.promote_banner_popup || c.promoteBannerPopup || c.first_order_only || c.firstOrderOnly),
+        bannerImage: c.banner_image || c.bannerImage || '',
+        banner_image: c.banner_image || c.bannerImage || '',
+        status: computedStatus,
+        timesUsed: Number(c.times_used ?? c.timesUsed ?? 0),
+        times_used: Number(c.times_used ?? c.timesUsed ?? 0),
+        created_at: c.created_at || new Date().toISOString(),
+        updated_at: c.updated_at || new Date().toISOString(),
+      };
+    });
+  },
+
+  findCouponById(id: string): Coupon | undefined {
+    const all = this.getAllCoupons();
+    return all.find((c) => c.id === id);
+  },
+
+  findCouponByCode(code: string): Coupon | undefined {
+    if (!code) return undefined;
+    const clean = code.trim().toUpperCase();
+    const all = this.getAllCoupons();
+    return all.find((c) => c.code.trim().toUpperCase() === clean);
+  },
+
+  createCoupon(data: Partial<Coupon>): Coupon {
+    const cleanCode = (data.code || '').trim().toUpperCase();
+    const id = data.id || `cpn_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const now = new Date().toISOString();
+    const newCoupon: Coupon = {
+      id,
+      code: cleanCode,
+      discount_type: (data.discount_type || data.discountType || 'percentage') as any,
+      discountType: (data.discount_type || data.discountType || 'percentage') as any,
+      value: Number(data.value || 0),
+      first_order_only: Boolean(data.first_order_only || data.firstOrderOnly),
+      firstOrderOnly: Boolean(data.first_order_only || data.firstOrderOnly),
+      giftable_system: Boolean(data.giftable_system || data.giftableSystem),
+      giftableSystem: Boolean(data.giftable_system || data.giftableSystem),
+      intention_strategy: data.intention_strategy || data.intentionStrategy || 'Manual Usage',
+      intentionStrategy: data.intention_strategy || data.intentionStrategy || 'Manual Usage',
+      funded_by: data.funded_by || data.fundedBy || 'platform',
+      fundedBy: data.funded_by || data.fundedBy || 'Admin (Platform)',
+      seller_type: data.seller_type || data.sellerType || 'All Merchants',
+      sellerType: data.seller_type || data.sellerType || 'All Merchants',
+      category_restriction: data.category_restriction || data.categoryRestriction || 'All Categories',
+      categoryRestriction: data.category_restriction || data.categoryRestriction || 'All Categories',
+      min_purchase: Number(data.min_purchase ?? data.minPurchase ?? 0),
+      minPurchase: Number(data.min_purchase ?? data.minPurchase ?? 0),
+      max_discount: data.max_discount !== undefined && data.max_discount !== null ? Number(data.max_discount) : (data.maxDiscount !== undefined && data.maxDiscount !== null ? Number(data.maxDiscount) : undefined),
+      maxDiscount: data.max_discount !== undefined && data.max_discount !== null ? Number(data.max_discount) : (data.maxDiscount !== undefined && data.maxDiscount !== null ? Number(data.maxDiscount) : undefined),
+      total_usage_limit: Number(data.total_usage_limit ?? data.totalUsageLimit ?? 100),
+      totalUsageLimit: Number(data.total_usage_limit ?? data.totalUsageLimit ?? 100),
+      per_user_limit: Number(data.per_user_limit ?? data.perUserLimit ?? 1),
+      perUserLimit: Number(data.per_user_limit ?? data.perUserLimit ?? 1),
+      start_date: data.start_date || data.startDate || now.split('T')[0],
+      startDate: data.start_date || data.startDate || now.split('T')[0],
+      expiry_date: data.expiry_date || data.expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
+      expiryDate: data.expiry_date || data.expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
+      popup_deadline_hours: data.popup_deadline_hours !== undefined && data.popup_deadline_hours !== null ? Number(data.popup_deadline_hours) : (data.popupDeadlineHours !== undefined && data.popupDeadlineHours !== null ? Number(data.popupDeadlineHours) : 24),
+      popupDeadlineHours: data.popup_deadline_hours !== undefined && data.popup_deadline_hours !== null ? Number(data.popup_deadline_hours) : (data.popupDeadlineHours !== undefined && data.popupDeadlineHours !== null ? Number(data.popupDeadlineHours) : 24),
+      promote_banner_popup: Boolean(data.first_order_only || data.firstOrderOnly) ? true : Boolean(data.promote_banner_popup || data.promoteBannerPopup),
+      promoteBannerPopup: Boolean(data.first_order_only || data.firstOrderOnly) ? true : Boolean(data.promote_banner_popup || data.promoteBannerPopup),
+      banner_image: data.banner_image || data.bannerImage || '',
+      bannerImage: data.banner_image || data.bannerImage || '',
+      status: (data.status as any) || 'active',
+      times_used: 0,
+      timesUsed: 0,
+      created_at: now,
+      updated_at: now,
+    };
+    coupons.unshift(newCoupon);
+    saveCouponsToDisk();
+    return newCoupon;
+  },
+
+  updateCoupon(id: string, updates: Partial<Coupon>): Coupon | undefined {
+    const idx = coupons.findIndex((c) => c.id === id);
+    if (idx === -1) return undefined;
+    const existing = coupons[idx];
+    const updated: Coupon = {
+      ...existing,
+      ...updates,
+      code: updates.code ? updates.code.trim().toUpperCase() : existing.code,
+      updated_at: new Date().toISOString(),
+    };
+    coupons[idx] = updated;
+    saveCouponsToDisk();
+    return updated;
+  },
+
+  toggleCouponStatus(id: string): Coupon | undefined {
+    const idx = coupons.findIndex((c) => c.id === id);
+    if (idx === -1) return undefined;
+    const existing = coupons[idx];
+    const newStatus = existing.status === 'active' ? 'inactive' : 'active';
+    existing.status = newStatus;
+    existing.updated_at = new Date().toISOString();
+    saveCouponsToDisk();
+    return existing;
+  },
+
+  deleteCoupon(id: string): boolean {
+    const idx = coupons.findIndex((c) => c.id === id);
+    if (idx === -1) return false;
+    coupons.splice(idx, 1);
+    try {
+      sqlite.prepare('DELETE FROM coupons WHERE id = ?').run(id);
+      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(COUPONS_FILE, JSON.stringify(coupons, null, 2), 'utf-8');
+    } catch (err) {
+      console.error('Error deleting coupon from SQLite & disk:', err);
+    }
+    return true;
+  },
+
+  recordCouponUsage(code: string): boolean {
+    const clean = code.trim().toUpperCase();
+    const c = coupons.find((cp) => cp.code.trim().toUpperCase() === clean);
+    if (c) {
+      c.times_used = (c.times_used || c.timesUsed || 0) + 1;
+      c.timesUsed = c.times_used;
+      c.updated_at = new Date().toISOString();
+      saveCouponsToDisk();
+      return true;
+    }
+    return false;
+  },
+
+  // ==========================================
+  // SUPPORT TICKET MANAGEMENT
+  // ==========================================
+  getAllTickets(): Ticket[] {
+    return tickets;
+  },
+
+  createTicket(data: Partial<Ticket>): Ticket {
+    const id = `tkt_${Date.now()}`;
+    const now = new Date().toISOString();
+    const finalSubject = (data.subject || data.title || '').trim();
+    const finalMessage = (data.message || (data as any).description || '').trim();
+    const newTicket: Ticket = {
+      id,
+      user_id: data.user_id!,
+      user_name: data.user_name!,
+      user_email: data.user_email!,
+      subject: finalSubject,
+      title: finalSubject,
+      category: data.category || 'General',
+      message: finalMessage,
+      attachment_url: data.attachment_url,
+      status: 'pending',
+      created_at: now,
+      updated_at: now,
+    };
+    tickets.unshift(newTicket);
+    saveTicketsToDisk();
+    return newTicket;
+  },
+
+  updateTicketStatus(id: string, status: 'pending' | 'resolved'): Ticket | undefined {
+    const t = tickets.find((t) => t.id === id);
+    if (!t) return undefined;
+    t.status = status;
+    t.updated_at = new Date().toISOString();
+    saveTicketsToDisk();
+    return t;
+  },
 };
+

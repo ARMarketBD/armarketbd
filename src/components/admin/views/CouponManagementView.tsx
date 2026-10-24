@@ -646,27 +646,37 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
 
                     {/* Status Toggle */}
                     <td className="py-3.5 px-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleStatus(coupon)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold cursor-pointer transition-all shadow-2xs ${
-                          coupon.status === 'active'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100 hover:border-emerald-400'
-                            : 'bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200'
-                        }`}
-                        title={
-                          coupon.status === 'active'
-                            ? 'Status: Active. Click to deactivate (vanishes from platform & discounts disabled)'
-                            : 'Status: Inactive. Click to activate (live across platform)'
-                        }
-                      >
+                      {coupon.status === 'expired' ? (
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            coupon.status === 'active' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-300 shadow-2xs"
+                          title="Status: Expired (Offer deadline passed, blocked at checkout)"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                          Expired
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleStatus(coupon)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold cursor-pointer transition-all shadow-2xs ${
+                            coupon.status === 'active'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100 hover:border-emerald-400'
+                              : 'bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200'
                           }`}
-                        />
-                        {coupon.status === 'active' ? 'Active' : 'Inactive'}
-                      </button>
+                          title={
+                            coupon.status === 'active'
+                              ? 'Status: Active. Click to deactivate (vanishes from platform & discounts disabled)'
+                              : 'Status: Inactive. Click to activate (live across platform)'
+                          }
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              coupon.status === 'active' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                            }`}
+                          />
+                          {coupon.status === 'active' ? 'Active' : 'Inactive'}
+                        </button>
+                      )}
                     </td>
 
                     {/* Actions */}

@@ -1,0 +1,15 @@
+[
+  {
+    "id": "tkt_1792856844661",
+    "user_id": "usr_test_1",
+    "user_name": "Test Customer",
+    "user_email": "test@example.com",
+    "subject": "Courier delivery delay test",
+    "title": "Courier delivery delay test",
+    "category": "Logistics & Delivery Delay",
+    "message": "Testing persistent ticket storage",
+    "status": "pending",
+    "created_at": "2026-10-24T15:47:24.661Z",
+    "updated_at": "2026-10-24T15:47:24.661Z"
+  }
+]

@@ -37,7 +37,6 @@ import { TaxonomyModal } from './components/TaxonomyModal';
 import { useAuth } from './context/AuthContext';
 
 // Data & Types
-import { PRODUCTS, SELLERS } from './data/mockData';
 import { Product, CartItem, Seller, MarketFeedPost } from './types/marketplace';
 import {
   loadLocalCart,
@@ -129,8 +128,8 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilterCategory, setSelectedFilterCategory] = useState<string | null>(null);
 
-  // Dynamic Combined Products List State (Mock Data + Live Database Products)
-  const [productsList, setProductsList] = useState<Product[]>(PRODUCTS);
+  // 100% Real Database Products List State (Zero mock data fallback)
+  const [productsList, setProductsList] = useState<Product[]>([]);
 
   const fetchDynamicProducts = async () => {
     try {
@@ -178,9 +177,7 @@ export default function App() {
             };
           });
 
-          // Filter out matching duplicate IDs from mock data
-          const filteredMock = PRODUCTS.filter(mock => !mappedDb.some(dbProd => dbProd.id === mock.id));
-          setProductsList([...mappedDb, ...filteredMock]);
+          setProductsList(mappedDb);
         }
       }
     } catch (err) {
@@ -229,26 +226,48 @@ export default function App() {
     }
   }, []);
 
-  // Global Auto-Redirect upon Login / Registration success (standalone auth page inputs)
+  // Global Auto-Redirect upon Login / Registration success / Session reload
   useEffect(() => {
     if (user) {
-      if (
-        activePage === 'login' ||
-        activePage === 'register' ||
-        activePage === 'verify' ||
-        activePage === 'account'
-      ) {
-        if (user.role === 'admin') {
-          handleNavigatePage('admin', '/admin');
-        } else if (user.role === 'seller') {
+      if (user.role === 'seller') {
+        // Sellers must strictly land on their Seller Dashboard and never on customer-dashboard
+        if (
+          activePage === 'login' ||
+          activePage === 'register' ||
+          activePage === 'verify' ||
+          activePage === 'account' ||
+          activePage === 'customer-dashboard'
+        ) {
           const catKey = (user.business_type || 'Retailer').toLowerCase();
           handleNavigatePage(`seller-${catKey}-dashboard`, `/seller/${catKey}/dashboard`);
-        } else {
+        }
+      } else if (user.role === 'admin') {
+        if (
+          activePage === 'login' ||
+          activePage === 'register' ||
+          activePage === 'verify'
+        ) {
+          handleNavigatePage('admin', '/admin');
+        }
+      } else if (user.role === 'buyer') {
+        if (
+          activePage === 'login' ||
+          activePage === 'register' ||
+          activePage === 'verify' ||
+          activePage === 'account' ||
+          activePage.includes('seller-') ||
+          activePage === 'seller-dashboard'
+        ) {
           handleNavigatePage('customer-dashboard', '/customer-dashboard');
         }
       }
     } else {
-      if (activePage === 'customer-dashboard' || activePage === 'account') {
+      if (
+        activePage === 'customer-dashboard' ||
+        activePage === 'account' ||
+        activePage.includes('seller-') ||
+        activePage === 'seller-dashboard'
+      ) {
         handleNavigatePage('login', '/login');
       }
     }
@@ -812,7 +831,7 @@ export default function App() {
 
         {activePage === 'customer-dashboard' && (
           <ProtectedRoute
-            allowedRoles={['buyer', 'seller', 'admin']}
+            allowedRoles={['buyer', 'admin']}
             onNavigateHome={() => handleNavigatePage('home', '/')}
             onOpenAuth={() => {
               setAuthModalMode('signin');

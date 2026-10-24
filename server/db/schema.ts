@@ -1,0 +1,228 @@
+import { sqliteTable, text, integer, real } from 'drizzle-orm/sqlite-core';
+
+export const usersTable = sqliteTable('users', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  email: text('email').notNull().unique(),
+  password_hash: text('password_hash').notNull(),
+  role: text('role').notNull(), // 'buyer' | 'seller' | 'admin'
+  is_verified: integer('is_verified').notNull().default(0),
+  verification_token: text('verification_token'),
+  verification_token_expires: text('verification_token_expires'),
+  reset_token_hash: text('reset_token_hash'),
+  reset_token_expires: text('reset_token_expires'),
+  refresh_token_hash: text('refresh_token_hash'),
+  two_factor_secret: text('two_factor_secret'),
+  two_factor_temp_secret: text('two_factor_temp_secret'),
+  two_factor_enabled: integer('two_factor_enabled').notNull().default(0),
+  seller_status: text('seller_status').default('unverified'),
+  business_type: text('business_type'),
+  shop_id: text('shop_id'),
+  customer_id: text('customer_id'),
+  store_name: text('store_name'),
+  store_description: text('store_description'),
+  phone: text('phone'),
+  avatar: text('avatar'),
+  cover_photo: text('cover_photo'),
+  address: text('address'),
+  bio: text('bio'),
+  is_locked: integer('is_locked').default(0),
+  lock_reason: text('lock_reason'),
+  admin_type: text('admin_type'),
+  permissions: text('permissions'), // JSON array
+  seller_commission_percent: real('seller_commission_percent'),
+  seller_commission_active: integer('seller_commission_active').default(1),
+  kyc_data: text('kyc_data'), // JSON object
+  notifications: text('notifications'), // JSON array
+  addresses: text('addresses'), // JSON array
+  payment_methods: text('payment_methods'), // JSON array
+  tickets: text('tickets'), // JSON array
+  following_sellers: text('following_sellers'), // JSON array
+  reviews: text('reviews'), // JSON array
+  joined_groups: text('joined_groups'), // JSON array
+  posts: text('posts'), // JSON array
+  cart: text('cart'), // JSON array
+  wishlist: text('wishlist'), // JSON array
+  cashback_balance: real('cashback_balance').default(0),
+  reward_points: integer('reward_points').default(0),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const productsTable = sqliteTable('products', {
+  id: text('id').primaryKey(),
+  seller_id: text('seller_id').notNull(),
+  seller_name: text('seller_name'),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  price: real('price').notNull(),
+  old_price: real('old_price'),
+  category: text('category').notNull(),
+  stock: integer('stock').notNull().default(0),
+  status: text('status').notNull().default('active'),
+  image_url: text('image_url'),
+  video_url: text('video_url'),
+  vendor_type: text('vendor_type'),
+  sku: text('sku'),
+  brand: text('brand'),
+  badge: text('badge'),
+  is_featured: integer('is_featured').default(0),
+  special_offer_id: text('special_offer_id'),
+  weight_kg: real('weight_kg'),
+  moq: integer('moq'),
+  country_source: text('country_source'),
+  import_cost_bdt: real('import_cost_bdt'),
+  supplier_location: text('supplier_location'),
+  meta_title: text('meta_title'),
+  meta_keywords: text('meta_keywords'),
+  meta_description: text('meta_description'),
+  courier_status: text('courier_status').default('locked'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const ordersTable = sqliteTable('orders', {
+  id: text('id').primaryKey(),
+  buyer_id: text('buyer_id').notNull(),
+  buyer_name: text('buyer_name').notNull(),
+  buyer_customer_id: text('buyer_customer_id'),
+  buyer_phone: text('buyer_phone'),
+  buyer_address: text('buyer_address'),
+  buyer_district: text('buyer_district'),
+  items: text('items').notNull(), // JSON array of OrderItem
+  total_amount: real('total_amount').notNull(),
+  sale_amount: real('sale_amount'),
+  marketplace_commission_type: text('marketplace_commission_type'),
+  marketplace_commission_percent: real('marketplace_commission_percent'),
+  marketplace_commission_amount: real('marketplace_commission_amount'),
+  cod_fee: real('cod_fee'),
+  cod_commission_amount: real('cod_commission_amount'),
+  seller_earnings: real('seller_earnings'),
+  is_cod: integer('is_cod').default(0),
+  payment_method: text('payment_method'),
+  payment_gateway: text('payment_gateway'),
+  is_advance_paid: integer('is_advance_paid').default(0),
+  requires_advance: integer('requires_advance').default(0),
+  advance_percent: real('advance_percent'),
+  advance_amount: real('advance_amount'),
+  paid_amount: real('paid_amount'),
+  due_amount: real('due_amount'),
+  payment_choice: text('payment_choice'),
+  sender_number: text('sender_number'),
+  payment_sender_account: text('payment_sender_account'),
+  sender_phone: text('sender_phone'),
+  transaction_id: text('transaction_id'),
+  trx_id: text('trx_id'),
+  payment_status: text('payment_status'),
+  payment_verified_at: text('payment_verified_at'),
+  payment_verified_by: text('payment_verified_by'),
+  order_segment: text('order_segment'),
+  coupon_code: text('coupon_code'),
+  coupon_discount: real('coupon_discount'),
+  applied_discount: real('applied_discount'),
+  is_free_shipping: integer('is_free_shipping').default(0),
+  coupon_funded_by: text('coupon_funded_by'),
+  commission_rate: real('commission_rate'),
+  commission_amount: real('commission_amount'),
+  status: text('status').notNull().default('pending'),
+  status_history: text('status_history'), // JSON object
+  invoice_number: text('invoice_number'),
+  invoice_url: text('invoice_url'),
+  delivery_partner: text('delivery_partner'),
+  tracking_code: text('tracking_code'),
+  estimated_delivery: text('estimated_delivery'),
+  shipping_cost: real('shipping_cost'),
+  shipping_address: text('shipping_address'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const categoriesTable = sqliteTable('categories', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  slug: text('slug').notNull(),
+  icon: text('icon'),
+  image_url: text('image_url'),
+  banner_url: text('banner_url'),
+  description: text('description'),
+  is_active: integer('is_active').default(1),
+  created_at: text('created_at'),
+  updated_at: text('updated_at'),
+});
+
+export const brandsTable = sqliteTable('brands', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  slug: text('slug').notNull(),
+  logo_url: text('logo_url'),
+  is_active: integer('is_active').default(1),
+  created_at: text('created_at'),
+  updated_at: text('updated_at'),
+});
+
+export const couponsTable = sqliteTable('coupons', {
+  id: text('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  discount_type: text('discount_type').notNull(),
+  value: real('value').notNull(),
+  first_order_only: integer('first_order_only').default(0),
+  giftable_system: integer('giftable_system').default(0),
+  intention_strategy: text('intention_strategy').default('Manual Usage'),
+  funded_by: text('funded_by').default('platform'),
+  category_restriction: text('category_restriction'),
+  min_purchase: real('min_purchase').default(0),
+  max_discount: real('max_discount'),
+  total_usage_limit: integer('total_usage_limit').default(1000),
+  per_user_limit: integer('per_user_limit').default(1),
+  start_date: text('start_date'),
+  expiry_date: text('expiry_date'),
+  popup_deadline_hours: integer('popup_deadline_hours'),
+  promote_banner_popup: integer('promote_banner_popup').default(0),
+  banner_image: text('banner_image'),
+  status: text('status').default('active'),
+  times_used: integer('times_used').default(0),
+  seller_type: text('seller_type'),
+  created_at: text('created_at'),
+  updated_at: text('updated_at'),
+});
+
+export const commissionSettingsTable = sqliteTable('commission_settings', {
+  id: text('id').primaryKey(), // singleton
+  platform_commission_enabled: integer('platform_commission_enabled').default(1),
+  category_commission_enabled: integer('category_commission_enabled').default(1),
+  seller_commission_enabled: integer('seller_commission_enabled').default(1),
+  retailer_commission_percent: real('retailer_commission_percent').default(3.0),
+  wholesaler_commission_percent: real('wholesaler_commission_percent').default(2.0),
+  importer_commission_percent: real('importer_commission_percent').default(1.5),
+  cod_commission_percent: real('cod_commission_percent').default(2.0),
+  cod_fee: real('cod_fee').default(0),
+  category_commissions: text('category_commissions'), // JSON array
+  seller_commissions: text('seller_commissions'), // JSON array
+  updated_at: text('updated_at'),
+});
+
+export const reviewsTable = sqliteTable('reviews', {
+  id: text('id').primaryKey(),
+  user_id: text('user_id').notNull(),
+  product_id: text('product_id').notNull(),
+  order_id: text('order_id').notNull(),
+  rating: integer('rating').notNull(),
+  comment: text('comment'),
+  image_urls: text('image_urls'), // JSON array
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const ticketsTable = sqliteTable('tickets', {
+  id: text('id').primaryKey(),
+  user_id: text('user_id').notNull(),
+  user_name: text('user_name').notNull(),
+  user_email: text('user_email').notNull(),
+  subject: text('subject').notNull(),
+  category: text('category').default('General'),
+  message: text('message').notNull(),
+  attachment_url: text('attachment_url'),
+  status: text('status').notNull().default('pending'), // 'pending' | 'resolved'
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});

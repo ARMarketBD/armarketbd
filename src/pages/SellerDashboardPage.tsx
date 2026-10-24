@@ -99,8 +99,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   const fetchSellerProducts = async () => {
     setIsLoadingProducts(true);
     try {
-      const res = await fetch('/api/seller/products');
-      if (res.ok) {
+      const res = await fetch('/api/seller/products', {
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        credentials: 'include',
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
         const data = await res.json();
         if (data.success && Array.isArray(data.products)) {
           setSellerProducts(data.products);
@@ -227,11 +231,13 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   const fetchSellerNotifications = async () => {
     try {
       const res = await fetch('/api/seller/notifications', {
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         credentials: 'include',
       });
-      const data = await res.json();
-      if (res.ok && data.success && Array.isArray(data.notifications)) {
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.notifications)) {
         const formatted = data.notifications.map((n: any) => {
           const rawTitle = n.title;
           let derivedTitle = rawTitle;
@@ -289,6 +295,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         }
 
         setNotifications(formatted);
+        }
       }
     } catch {
       // Ignored
@@ -326,20 +333,23 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     }
     try {
       const res = await fetch('/api/seller/overview-stats', {
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         credentials: 'include',
       });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setOverviewStats({
-          totalSales: Number(data.totalSales ?? data.totalEarnings ?? 0),
-          totalOrders: Number(data.totalOrders ?? 0),
-          netRevenue: Number(data.netRevenue ?? data.totalSales ?? data.totalEarnings ?? 0),
-          confirmedOrdersCount: Number(data.confirmedOrdersCount ?? 0),
-          deliveredOrdersCount: Number(data.deliveredOrdersCount ?? 0),
-          recentOrders: Array.isArray(data.recentOrders) ? data.recentOrders : [],
-          isLoading: false,
-        });
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const data = await res.json();
+        if (data.success) {
+          setOverviewStats({
+            totalSales: Number(data.totalSales ?? data.totalEarnings ?? 0),
+            totalOrders: Number(data.totalOrders ?? 0),
+            netRevenue: Number(data.netRevenue ?? data.totalSales ?? data.totalEarnings ?? 0),
+            confirmedOrdersCount: Number(data.confirmedOrdersCount ?? 0),
+            deliveredOrdersCount: Number(data.deliveredOrdersCount ?? 0),
+            recentOrders: Array.isArray(data.recentOrders) ? data.recentOrders : [],
+            isLoading: false,
+          });
+        }
       }
     } catch (err) {
       console.error('Error fetching seller overview stats:', err);
@@ -387,12 +397,15 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     if (showSpinner) setLoadingOrders(true);
     try {
       const res = await fetch('/api/seller/orders', {
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         credentials: 'include',
       });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setSellerOrders(data.orders || []);
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const data = await res.json();
+        if (data.success) {
+          setSellerOrders(data.orders || []);
+        }
       }
     } catch {
       // Fallback
@@ -1241,23 +1254,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         </div>
       </header>
 
-      {/* Mobile Active Tab Quick Bar */}
-      <div className="lg:hidden bg-white border-b border-slate-200 px-4 py-2.5 flex items-center justify-between gap-2 shadow-2xs">
-        <button
-          type="button"
-          onClick={() => setIsMobileDrawerOpen(true)}
-          className="flex items-center gap-2 text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl cursor-pointer"
-        >
-          <Menu className="w-4 h-4 text-[#008080]" />
-          <span>Tab: <span className="text-[#008080]">{navigationItems.find((m) => m.key === activeTab)?.label}</span></span>
-        </button>
-        
-        <div className="flex items-center gap-1.5">
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${sellerStatus === 'approved' ? 'bg-emerald-100 text-emerald-800' : sellerStatus === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}`}>
-            {sellerStatus.toUpperCase()}
-          </span>
-        </div>
-      </div>
+
 
       {/* Mobile Off-Canvas Drawer */}
       {isMobileDrawerOpen && (
@@ -2905,7 +2902,6 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           <div>
                             <p className="text-slate-400 font-semibold mb-0.5">Customer Details</p>
                             <p className="font-bold text-slate-800 text-sm">{order.buyer_name}</p>
-                            <p className="text-slate-600">{order.buyer_phone}</p>
                             <p className="text-slate-500 mt-1">{order.buyer_address}, {order.buyer_district}</p>
                           </div>
                           <div>
@@ -3267,6 +3263,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               <span>✕ Close Invoice</span>
             </button>
             <InvoiceView
+              isSellerView={true}
               order={{
                 ...selectedInvoiceOrder,
                 id: selectedInvoiceOrder.id,

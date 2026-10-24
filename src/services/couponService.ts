@@ -30,7 +30,6 @@ const STORAGE_KEY = 'armarket_coupons_cache_v1';
 export const COUPONS_UPDATED_EVENT = 'armarket_coupons_updated';
 
 export const INITIAL_COUPONS: CouponItem[] = [];
-const DUMMY_COUPON_CODES = new Set(['FREESHIP', 'NEXUS50', 'ARTEAL20', 'WELCOME2026', 'EIDMEGA']);
 const ADMIN_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json',
   'X-Admin-Request': 'true',
@@ -44,14 +43,7 @@ class CouponService {
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
-          // Permanently filter out any fake/dummy coupon data
-          const realCoupons = parsed.filter(
-            (c: any) => c && c.code && !DUMMY_COUPON_CODES.has(c.code.trim().toUpperCase())
-          );
-          if (realCoupons.length !== parsed.length) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(realCoupons));
-          }
-          return realCoupons;
+          return parsed.filter((c: any) => c && c.code);
         }
       }
     } catch {

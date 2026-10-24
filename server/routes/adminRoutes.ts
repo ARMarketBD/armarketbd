@@ -371,16 +371,19 @@ adminRouter.patch('/orders/:id/status', (req: Request, res: Response): void => {
       updated = db.updateOrder(id, { courier_dispatch }) || updated;
     }
 
-    // Real-time notification for buyer
+    // Real-time notification for buyer (Strictly Standard English)
     if (updated.buyer_id) {
+      const cleanOrderId = updated.id.startsWith('#') ? updated.id : `#${updated.id}`;
+      const statusFormatted = status.replace(/_/g, ' ').toUpperCase();
       db.addUserNotification(
         updated.buyer_id,
-        `আপনার অর্ডার #${updated.id}-এর স্ট্যাটাস পরিবর্তন হয়েছে: ${status.replace(/_/g, ' ').toUpperCase()}`,
-        status === 'cancelled' ? 'warning' : 'success'
+        `Your order ${cleanOrderId} status has been updated to: ${statusFormatted}`,
+        status === 'cancelled' ? 'warning' : 'success',
+        `Order Status: ${statusFormatted}`
       );
     }
 
-    // Real-time notification for item sellers
+    // Real-time notification for item sellers (Strictly Standard English)
     const sellerIds = new Set<string>();
     if ((updated as any).seller_id) {
       sellerIds.add((updated as any).seller_id);
@@ -391,10 +394,13 @@ adminRouter.patch('/orders/:id/status', (req: Request, res: Response): void => {
       if (sId) sellerIds.add(sId);
     });
     sellerIds.forEach((sId) => {
+      const cleanOrderId = updated.id.startsWith('#') ? updated.id : `#${updated.id}`;
+      const statusFormatted = status.replace(/_/g, ' ').toUpperCase();
       db.addUserNotification(
         sId,
-        `অ্যাডমিন অর্ডার #${updated.id}-এর ফাইনাল স্ট্যাটাস আপডেট করেছেন: ${status.replace(/_/g, ' ').toUpperCase()}`,
-        status === 'cancelled' ? 'warning' : 'info'
+        `Order ${cleanOrderId} status has been updated to: ${statusFormatted}`,
+        status === 'cancelled' ? 'warning' : 'info',
+        `Order Status: ${statusFormatted}`
       );
     });
 
@@ -1338,54 +1344,27 @@ adminRouter.post('/orders/:id/verify-payment', handleVerifyPaymentRequest);
 // COUPONS & VOUCHER ECOSYSTEM ENDPOINTS
 // ==========================================
 
-const COUPONS_FILE = path.join(process.cwd(), 'data', 'coupons.json');
-const DUMMY_COUPON_CODES = new Set(['FREESHIP', 'NEXUS50', 'ARTEAL20', 'WELCOME2026', 'EIDMEGA']);
-
-function getStoredCoupons(): any[] {
-  try {
-    if (fs.existsSync(COUPONS_FILE)) {
-      const raw = JSON.parse(fs.readFileSync(COUPONS_FILE, 'utf-8'));
-      if (Array.isArray(raw)) {
-        // Permanently filter out any fake/dummy coupons
-        const realCoupons = raw.filter(
-          (c: any) => c && c.code && !DUMMY_COUPON_CODES.has(c.code.trim().toUpperCase())
-        );
-        if (realCoupons.length !== raw.length) {
-          saveStoredCoupons(realCoupons);
-        }
-        return realCoupons;
-      }
-    }
-  } catch (err) {
-    console.error('Error reading coupons:', err);
-  }
-  return [];
-}
-
-function saveStoredCoupons(coupons: any[]): void {
-  try {
-    const dir = path.dirname(COUPONS_FILE);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(COUPONS_FILE, JSON.stringify(coupons, null, 2), 'utf-8');
-  } catch (err) {
-    console.error('Error saving coupons:', err);
-  }
-}
+// ==========================================
+// COUPONS & VOUCHER ECOSYSTEM ENDPOINTS
+// ==========================================
 
 /**
  * GET /api/admin/coupons
+ * Returns all configured coupons (Active, Inactive, Expired) directly from SQLite DB
  */
 adminRouter.get('/coupons', (_req: Request, res: Response): void => {
   try {
-    const coupons = getStoredCoupons();
+    const coupons = db.getAllCoupons();
     res.json({ success: true, coupons });
   } catch (error) {
+    console.error('Error fetching admin coupons:', error);
     res.status(500).json({ success: false, error: 'Failed to fetch coupons' });
   }
 });
 
 /**
  * POST /api/admin/coupons
+ * Creates and persists a new coupon in SQLite database
  */
 adminRouter.post('/coupons', (req: Request, res: Response): void => {
   try {
@@ -1408,6 +1387,7 @@ adminRouter.post('/coupons', (req: Request, res: Response): void => {
       popupDeadlineHours,
       promoteBannerPopup,
       bannerImage,
+      status,
     } = req.body;
 
     if (!code || !code.trim()) {
@@ -1416,42 +1396,51 @@ adminRouter.post('/coupons', (req: Request, res: Response): void => {
     }
 
     const cleanCode = code.trim().toUpperCase();
-    const coupons = getStoredCoupons();
 
-    // Check duplicate
-    if (coupons.some((c: any) => c.code.toUpperCase() === cleanCode)) {
+    // Check duplicate code
+    const existing = db.findCouponByCode(cleanCode);
+    if (existing) {
       res.status(400).json({ success: false, error: `Coupon code "${cleanCode}" already exists.` });
       return;
     }
 
-    const newCoupon = {
-      id: `cpn_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    const newCoupon = db.createCoupon({
       code: cleanCode,
+      discount_type: discountType || 'percentage',
       discountType: discountType || 'percentage',
       value: Number(value) || 0,
+      first_order_only: Boolean(firstOrderOnly),
       firstOrderOnly: Boolean(firstOrderOnly),
+      giftable_system: Boolean(giftableSystem),
       giftableSystem: Boolean(giftableSystem),
+      intention_strategy: intentionStrategy || 'Manual Usage',
       intentionStrategy: intentionStrategy || 'Manual Usage',
+      funded_by: fundedBy || 'Admin (Platform)',
       fundedBy: fundedBy || 'Admin (Platform)',
+      seller_type: sellerType || 'All Merchants',
       sellerType: sellerType || 'All Merchants',
+      category_restriction: categoryRestriction || 'All Categories',
       categoryRestriction: categoryRestriction || 'All Categories',
+      min_purchase: Number(minPurchase) || 0,
       minPurchase: Number(minPurchase) || 0,
+      max_discount: maxDiscount ? Number(maxDiscount) : undefined,
       maxDiscount: maxDiscount ? Number(maxDiscount) : undefined,
+      total_usage_limit: Number(totalUsageLimit) || 100,
       totalUsageLimit: Number(totalUsageLimit) || 100,
+      per_user_limit: Number(perUserLimit) || 1,
       perUserLimit: Number(perUserLimit) || 1,
+      start_date: startDate || new Date().toISOString().split('T')[0],
       startDate: startDate || new Date().toISOString().split('T')[0],
+      expiry_date: expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
       expiryDate: expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
+      popup_deadline_hours: popupDeadlineHours !== undefined ? Number(popupDeadlineHours) : 24,
       popupDeadlineHours: popupDeadlineHours !== undefined ? Number(popupDeadlineHours) : 24,
+      promote_banner_popup: Boolean(firstOrderOnly) ? true : Boolean(promoteBannerPopup),
       promoteBannerPopup: Boolean(firstOrderOnly) ? true : Boolean(promoteBannerPopup),
+      banner_image: bannerImage || '',
       bannerImage: bannerImage || '',
-      status: req.body.status || 'active',
-      timesUsed: 0,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-
-    coupons.unshift(newCoupon);
-    saveStoredCoupons(coupons);
+      status: status || 'active',
+    });
 
     res.json({
       success: true,
@@ -1466,80 +1455,77 @@ adminRouter.post('/coupons', (req: Request, res: Response): void => {
 
 /**
  * PUT /api/admin/coupons/:id
+ * Updates an existing coupon in SQLite database
  */
 adminRouter.put('/coupons/:id', (req: Request, res: Response): void => {
   try {
     const { id } = req.params;
-    const coupons = getStoredCoupons();
-    const idx = coupons.findIndex((c: any) => c.id === id);
-    if (idx === -1) {
+    const existing = db.findCouponById(id);
+    if (!existing) {
       res.status(404).json({ success: false, error: 'Coupon not found.' });
       return;
     }
 
-    const existing = coupons[idx];
-    const updated = {
-      ...existing,
+    const updated = db.updateCoupon(id, {
       ...req.body,
       code: req.body.code ? req.body.code.trim().toUpperCase() : existing.code,
+      promote_banner_popup: req.body.firstOrderOnly ? true : (req.body.promoteBannerPopup !== undefined ? Boolean(req.body.promoteBannerPopup) : existing.promote_banner_popup),
       promoteBannerPopup: req.body.firstOrderOnly ? true : (req.body.promoteBannerPopup !== undefined ? Boolean(req.body.promoteBannerPopup) : existing.promoteBannerPopup),
-      updated_at: new Date().toISOString(),
-    };
-
-    coupons[idx] = updated;
-    saveStoredCoupons(coupons);
+    });
 
     res.json({ success: true, message: 'Coupon updated successfully.', coupon: updated });
   } catch (error) {
+    console.error('Error updating coupon:', error);
     res.status(500).json({ success: false, error: 'Failed to update coupon' });
   }
 });
 
 /**
  * PATCH /api/admin/coupons/:id/toggle
+ * Toggles active / inactive status in SQLite database
  */
 adminRouter.patch('/coupons/:id/toggle', (req: Request, res: Response): void => {
   try {
     const { id } = req.params;
-    const coupons = getStoredCoupons();
-    const coupon = coupons.find((c: any) => c.id === id);
-    if (!coupon) {
+    const toggled = db.toggleCouponStatus(id);
+    if (!toggled) {
       res.status(404).json({ success: false, error: 'Coupon not found.' });
       return;
     }
 
-    coupon.status = coupon.status === 'active' ? 'inactive' : 'active';
-    coupon.updated_at = new Date().toISOString();
-    saveStoredCoupons(coupons);
-
     res.json({
       success: true,
-      message: `Coupon status changed to ${coupon.status.toUpperCase()}.`,
-      coupon,
+      message: `Coupon status changed to ${toggled.status.toUpperCase()}.`,
+      coupon: toggled,
     });
   } catch (error) {
+    console.error('Error toggling coupon status:', error);
     res.status(500).json({ success: false, error: 'Failed to toggle coupon status' });
   }
 });
 
 /**
  * DELETE /api/admin/coupons/:id
+ * Permanently deletes coupon from SQLite database (Admin manual deletion ONLY)
  */
 adminRouter.delete('/coupons/:id', (req: Request, res: Response): void => {
   try {
     const { id } = req.params;
-    let coupons = getStoredCoupons();
-    const existing = coupons.find((c: any) => c.id === id);
+    const existing = db.findCouponById(id);
     if (!existing) {
       res.status(404).json({ success: false, error: 'Coupon not found.' });
       return;
     }
 
-    coupons = coupons.filter((c: any) => c.id !== id);
-    saveStoredCoupons(coupons);
+    const deleted = db.deleteCoupon(id);
+    if (!deleted) {
+      res.status(500).json({ success: false, error: 'Failed to delete coupon from database.' });
+      return;
+    }
 
     res.json({ success: true, message: `Coupon "${existing.code}" deleted successfully.` });
   } catch (error) {
+    console.error('Error deleting coupon:', error);
     res.status(500).json({ success: false, error: 'Failed to delete coupon' });
   }
 });

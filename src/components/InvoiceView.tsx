@@ -21,9 +21,10 @@ import {
 interface InvoiceViewProps {
   order: any;
   onNavigatePage: (pageId: string, urlPath?: string) => void;
+  isSellerView?: boolean;
 }
 
-export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage }) => {
+export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage, isSellerView }) => {
   const invoiceRef = useRef<HTMLDivElement>(null);
   const [liveOrder, setLiveOrder] = useState<any>(order);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
@@ -785,16 +786,20 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage 
                   <span>:</span>
                   <strong className="font-bold text-slate-900">{buyerName}</strong>
                 </div>
-                <div className="flex gap-2">
-                  <span className="w-16 font-medium text-slate-600">Phone</span>
-                  <span>:</span>
-                  <span className="font-bold text-slate-900 font-mono">{buyerPhone}</span>
-                </div>
-                <div className="flex gap-2">
-                  <span className="w-16 font-medium text-slate-600">Email</span>
-                  <span>:</span>
-                  <span className="text-slate-700 font-medium">{buyerEmail}</span>
-                </div>
+                {!isSellerView && (
+                  <>
+                    <div className="flex gap-2">
+                      <span className="w-16 font-medium text-slate-600">Phone</span>
+                      <span>:</span>
+                      <span className="font-bold text-slate-900 font-mono">{buyerPhone}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <span className="w-16 font-medium text-slate-600">Email</span>
+                      <span>:</span>
+                      <span className="text-slate-700 font-medium">{buyerEmail}</span>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Delivery Address */}
@@ -862,8 +867,11 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage 
                     const itemTitle = item.title || item.product?.title || 'Product Item';
                     const itemImg =
                       item.image ||
+                      item.image_url ||
+                      item.thumbnail ||
                       item.product?.image ||
-                      'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=200&auto=format&fit=crop&q=80';
+                      item.product?.image_url ||
+                      '';
                     const itemQty = item.quantity || item.qty || 1;
                     const itemPrice = item.price ?? 0;
                     const itemSku =
@@ -875,11 +883,21 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage 
                       <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
                         <td className="py-3.5 px-4 sm:px-6">
                           <div className="flex items-center gap-3">
-                            <img
-                              src={itemImg}
-                              alt={itemTitle}
-                              className="w-12 h-12 sm:w-14 sm:h-14 object-cover rounded-xl border border-slate-200 bg-slate-50 shrink-0"
-                            />
+                            {itemImg ? (
+                              <img
+                                src={itemImg}
+                                alt={itemTitle}
+                                referrerPolicy="no-referrer"
+                                className="w-12 h-12 sm:w-14 sm:h-14 object-cover rounded-xl border border-slate-200 bg-slate-50 shrink-0"
+                                onError={(e) => {
+                                  (e.target as HTMLElement).style.display = 'none';
+                                }}
+                              />
+                            ) : (
+                              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl border border-teal-200 bg-teal-50/80 flex items-center justify-center text-[#008080] font-black text-xs shrink-0 uppercase">
+                                {itemTitle.slice(0, 2)}
+                              </div>
+                            )}
                             <div>
                               <p className="font-bold text-slate-900 leading-snug line-clamp-2">
                                 {itemTitle}

@@ -391,12 +391,13 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
       'order-management'
     );
 
-    // Trigger confirmation notification for customer
+    // Trigger confirmation notification for customer (Strictly Standard English)
     if (order.buyer_id) {
       db.addUserNotification(
         order.buyer_id,
-        `আপনার অর্ডার #${order.id} IVR কলের মাধ্যমে সফলভাবে কনফার্ম করা হয়েছে! দ্রুত ডেলিভারি নিশ্চিত করতে প্যাকেজিং শুরু হয়েছে।`,
-        'success'
+        `Your order #${order.id} status has been updated to: CONFIRMED. Packaging is now in progress for fast delivery.`,
+        'success',
+        `Order #${order.id} Confirmed`
       );
     }
 
@@ -465,8 +466,9 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
     if (order.buyer_id) {
       db.addUserNotification(
         order.buyer_id,
-        `আপনার অনুরোধ অনুযায়ী অর্ডার #${order.id} IVR কলের মাধ্যমে বাতিল (Cancelled) করা হয়েছে।`,
-        'warning'
+        `Your order #${order.id} status has been updated to: CANCELLED as per your automated call request.`,
+        'warning',
+        `Order #${order.id} Cancelled`
       );
     }
 

@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { Product, CartItem } from '../types/marketplace';
 import { ProductCard } from '../components/ProductCard';
+import { ProductReviews } from '../components/ProductReviews';
 
 interface ProductDetailsPageProps {
   productId: string;
@@ -133,7 +134,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
   const [quantity, setQuantity] = useState<number>(minMoq);
   const [selectedColor, setSelectedColor] = useState<string>('Obsidian Teal');
   const [selectedSize, setSelectedSize] = useState<string>('Standard Executive');
-  const [activeTab, setActiveTab] = useState<'details' | 'specs' | 'shipping' | 'escrow'>('details');
+  const [activeTab, setActiveTab] = useState<'details' | 'specs' | 'shipping' | 'escrow' | 'reviews'>('details');
 
   // Fullscreen modal preview
   const [isFullscreenModalOpen, setIsFullscreenModalOpen] = useState(false);
@@ -179,45 +180,39 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
     { id: 'bulk', label: 'Commercial Master Pack', note: '10% Tier Discount' },
   ];
 
-  // Mock verified customer reviews
-  const [reviews, setReviews] = useState([
-    {
-      id: 'rev-1',
-      author: 'Tanvir Hossain',
-      badge: 'Verified Commercial Buyer',
-      rating: 5,
-      date: '2 days ago',
-      title: 'Flawless precision & rapid escrow delivery!',
-      comment:
-        'The factory direct build quality exceeded expectations. Customs clearance was handled seamlessly with zero hidden charges. Highly recommended for commercial sourcing.',
-      helpful: 24,
-      location: 'Dhaka, Bangladesh',
-    },
-    {
-      id: 'rev-2',
-      author: 'Shahriar Ahmed',
-      badge: 'Verified Wholesaler',
-      rating: 5,
-      date: '1 week ago',
-      title: 'Great margin on bulk MOQ tier.',
-      comment:
-        'Sourced 50 units for our Gulshan retail outlet. Packaging was sealed with tamper-proof security tape. Advance payment escrow gave 100% confidence.',
-      helpful: 18,
-      location: 'Chittagong, Bangladesh',
-    },
-    {
-      id: 'rev-3',
-      author: 'Nusrat Jahan',
-      badge: 'Verified Retail Buyer',
-      rating: 4,
-      date: '2 weeks ago',
-      title: 'Top aesthetic finish and swift dispatch.',
-      comment:
-        'The product looks even more refined in person. Delivery to Sylhet took just 2 days. Multi-vendor order grouping saved on shipping fee!',
-      helpful: 9,
-      location: 'Sylhet, Bangladesh',
-    },
-  ]);
+  // Verified customer reviews
+  const [reviews, setReviews] = useState<any[]>([]);
+  const [isEligible, setIsEligible] = useState<boolean>(false);
+  const [eligibleOrderIds, setEligibleOrderIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [reviewsRes, eligibilityRes] = await Promise.all([
+          fetch(`/api/reviews?product_id=${productId}`),
+          fetch(`/api/user/reviews/eligibility/${productId}`, {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}` // Ensure token is passed
+            }
+          })
+        ]);
+        
+        const reviewsData = await reviewsRes.json();
+        if (reviewsData.success) {
+          setReviews(reviewsData.reviews);
+        }
+
+        const eligibilityData = await eligibilityRes.json();
+        if (eligibilityData.success) {
+          setIsEligible(eligibilityData.isEligible);
+          setEligibleOrderIds(eligibilityData.eligibleOrderIds || []);
+        }
+      } catch (error) {
+        console.error('Error fetching data:', error);
+      }
+    };
+    fetchData();
+  }, [productId]);
 
   // Handle 3D Parallax Mouse Move & Zoom Lens
   const handleMouseMoveTilt = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -878,6 +873,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
               { id: 'specs', label: 'Technical Specifications', icon: Sliders },
               { id: 'shipping', label: '64 Districts Shipping & Delivery', icon: Truck },
               { id: 'escrow', label: 'Escrow Buyer Protection Policy', icon: ShieldCheck },
+              { id: 'reviews', label: 'Verified Reviews', icon: Star },
             ].map((tab) => {
               const IconComp = tab.icon;
               const isActive = activeTab === tab.id;
@@ -961,6 +957,53 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     <span className="font-bold text-emerald-700">12 Months Official Manufacturer</span>
                   </div>
                 </div>
+              </div>
+            )}
+            {activeTab === 'reviews' && (
+              <div className="space-y-6 animate-in fade-in">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 font-display">
+                    Verified Customer Reviews ({reviews.length})
+                  </h3>
+                  {isEligible && (
+                    <button
+                      onClick={() => setIsWriteReviewOpen(true)}
+                      className="px-4 py-2 bg-[#008080] text-white rounded-lg font-bold text-xs hover:bg-[#006666] transition-colors"
+                    >
+                      Write a Review
+                    </button>
+                  )}
+                </div>
+                
+                <ProductReviews reviews={reviews} />
+                
+                {isWriteReviewOpen && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="bg-white p-6 rounded-2xl w-full max-w-md shadow-2xl">
+                      <h3 className="text-lg font-bold mb-4">Write a Review</h3>
+                      <textarea
+                        className="w-full p-3 border rounded-lg mb-4"
+                        placeholder="Write your review here..."
+                        value={newReviewComment}
+                        onChange={(e) => setNewReviewComment(e.target.value)}
+                      />
+                      <div className="flex items-center gap-2 mb-4">
+                        <label>Rating:</label>
+                        {[1, 2, 3, 4, 5].map(star => (
+                          <Star
+                            key={star}
+                            className={`cursor-pointer ${star <= newReviewRating ? 'fill-[#008080] text-[#008080]' : 'text-gray-300'}`}
+                            onClick={() => setNewReviewRating(star)}
+                          />
+                        ))}
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button onClick={() => setIsWriteReviewOpen(false)} className="px-4 py-2 bg-gray-200 rounded-lg">Cancel</button>
+                        <button onClick={handleAddReview} className="px-4 py-2 bg-[#008080] text-white rounded-lg">Submit</button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

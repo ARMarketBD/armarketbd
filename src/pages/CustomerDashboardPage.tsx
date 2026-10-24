@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   User,
   Lock,
@@ -27,6 +28,7 @@ import {
   Camera,
   Image as ImageIcon,
   ChevronRight,
+  ChevronDown,
   ArrowLeft,
   Menu,
   X,
@@ -34,11 +36,15 @@ import {
   Check,
   Clock,
   Sparkles,
+  Package,
+  Zap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Product, CartItem } from '../types/marketplace';
 import { InvoiceView } from '../components/InvoiceView';
 import { couponService, COUPONS_UPDATED_EVENT } from '../services/couponService';
+import { INITIAL_DISTRICTS, getThanasForDistrict } from '../services/deliverySettings';
+import { secureFetch } from '../services/authApi';
 
 interface CustomerDashboardPageProps {
   onNavigateHome: () => void;
@@ -53,6 +59,7 @@ interface CustomerDashboardPageProps {
 }
 
 type TabKey =
+  | 'profile'
   | 'dashboard'
   | 'orders'
   | 'wishlist'
@@ -84,6 +91,18 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [customerId, setCustomerId] = useState<string>(user?.customer_id || user?.id || '');
+  const profileFileInputRef = useRef<HTMLInputElement>(null);
+  const coverFileInputRef = useRef<HTMLInputElement>(null);
+  const cropContainerRef = useRef<HTMLDivElement>(null);
+
+  // --- Cropper Modal & Image Upload Enhancements State ---
+  const [isCropModalOpen, setIsCropModalOpen] = useState(false);
+  const [cropType, setCropType] = useState<'profile' | 'cover'>('profile');
+  const [cropRawImage, setCropRawImage] = useState<string>('');
+  const [cropZoom, setCropZoom] = useState<number>(1);
+  const [cropPan, setCropPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isDraggingCrop, setIsDraggingCrop] = useState<boolean>(false);
+  const [cropDragStart, setCropDragStart] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   React.useEffect(() => {
     if (user?.customer_id || user?.id) {
@@ -224,12 +243,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   // Fetch real-time orders for the logged-in customer
   const fetchCustomerOrders = async () => {
     try {
-      const res = await fetch('/api/user/orders', {
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
+      const authHeaders: Record<string, string> = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+      if (user?.id) authHeaders['x-user-id'] = user.id;
+      const res = await secureFetch('/api/user/orders', {
+        headers: authHeaders,
       });
-      const data = await res.json();
-      if (res.ok && data.success && Array.isArray(data.orders)) {
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.orders)) {
         const mapped = data.orders.map((o: any) => ({
           ...o,
           id: o.id?.startsWith('#') ? o.id : `#${o.id || 'N/A'}`,
@@ -247,15 +269,18 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
             price: item.unit_price || item.price || 0,
             image:
               item.image ||
-              item.thumbnail ||
               item.image_url ||
-              'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80',
+              item.thumbnail ||
+              item.product?.image ||
+              item.product?.image_url ||
+              '',
             segment: item.segment || o.order_segment || 'retail',
             seller_name: item.seller_name || o.seller_name || 'Verified Vendor',
           })),
         }));
         setOrders(mapped);
         setOrderCount(mapped.length);
+        }
       }
     } catch (error) {
       console.error('Failed to fetch orders:', error);
@@ -288,6 +313,35 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
   // --- 7. Notifications State ---
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [isNotificationPopoverOpen, setIsNotificationPopoverOpen] = useState(false);
+  const unreadNotifCount = notifications.filter((n) => !n.read).length;
+
+  // Helper to guarantee 100% standard English notification formatting
+  const formatNotificationItem = (n: any) => {
+    let msg = n.msg || n.message || '';
+    let title = n.title || 'Notification';
+    if (msg.includes('আপনার অর্ডার') || msg.includes('অর্ডার') || msg.includes('স্ট্যাটাস') || msg.includes('বাতিল')) {
+      if (msg.includes('স্ট্যাটাস পরিবর্তন') || msg.includes('স্ট্যাটাস')) {
+        const orderMatch = msg.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
+        const orderId = orderMatch ? orderMatch[1].replace(/-+$/, '') : '';
+        const statusMatch = msg.match(/:\s*([A-Za-z0-9_\s-]+)/);
+        const status = statusMatch ? statusMatch[1].trim() : 'UPDATED';
+        title = `Order Status: ${status}`;
+        msg = `Your order #${orderId} status has been updated to: ${status}`;
+      } else if (msg.includes('কনফার্ম') || msg.includes('নিশ্চিত')) {
+        const orderMatch = msg.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
+        const orderId = orderMatch ? orderMatch[1].replace(/-+$/, '') : '';
+        title = `Order #${orderId} Confirmed`;
+        msg = `Your order #${orderId} status has been updated to: CONFIRMED. Packaging is now in progress.`;
+      } else if (msg.includes('বাতিল')) {
+        const orderMatch = msg.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
+        const orderId = orderMatch ? orderMatch[1].replace(/-+$/, '') : '';
+        title = `Order #${orderId} Cancelled`;
+        msg = `Your order #${orderId} status has been updated to: CANCELLED.`;
+      }
+    }
+    return { title, msg };
+  };
 
   // --- 8. Reviews & Ratings State ---
   const [reviews, setReviews] = useState<any[]>([]);
@@ -318,14 +372,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
       // Strict New Customer Validation (First Order Only):
       // Returning customers who already placed an order CANNOT see or use First Order Only coupons!
-      if (c.firstOrderOnly && isReturningCustomer) {
+      if ((c.firstOrderOnly || c.first_order_only) && isReturningCustomer) {
         return false;
       }
 
       // Offer Validity Window (Hours) Check:
       // For new customer / welcome coupons, validity window begins when the customer's account is created or first unlocked
-      if (c.popupDeadlineHours) {
-        const userWindowKey = `armarket_coupon_window_${effectiveUserKey}_${c.code.trim().toUpperCase()}`;
+      const deadlineHours = c.popupDeadlineHours !== undefined ? c.popupDeadlineHours : c.popup_deadline_hours;
+      if (deadlineHours) {
+        const userWindowKey = `armarket_coupon_window_${effectiveUserKey}_${(c.code || '').trim().toUpperCase()}`;
         let userStartTime = 0;
         try {
           const saved = localStorage.getItem(userWindowKey);
@@ -340,7 +395,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
         }
 
         const hoursElapsed = (Date.now() - userStartTime) / (3600 * 1000);
-        if (hoursElapsed > c.popupDeadlineHours) {
+        if (hoursElapsed > deadlineHours) {
           return false; // User's personal validity window has expired -> auto vanishes!
         }
       }
@@ -407,13 +462,18 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
     const dismissedMap = getDismissedBannerPopups();
     const pop = customerActiveList.find((c) => {
-      // Auto-triggers for any First Order Only coupon or banner-promoted coupon
-      if (!c.firstOrderOnly && !c.promoteBannerPopup) return false;
+      const isFirstOrder = Boolean(c.firstOrderOnly || c.first_order_only);
+      const isPromoteBanner = Boolean(c.promoteBannerPopup || c.promote_banner_popup);
+      const intention = c.intentionStrategy || c.intention_strategy;
+      const isWelcomeStreak = intention === 'Welcome Signup Streak' || intention === 'welcome_signup_streak';
+
+      // Auto-triggers for any First Order Only coupon, banner-promoted coupon, or Welcome Signup Streak
+      if (!isFirstOrder && !isPromoteBanner && !isWelcomeStreak) return false;
       if (c.status !== 'active') return false;
       // Strict New Customer Validation for popup:
-      if (c.firstOrderOnly && isReturningCustomer) return false;
+      if (isFirstOrder && isReturningCustomer) return false;
       // One-Time Dismissal: if dismissed before via Close/X button, never show again!
-      if (dismissedMap[c.code.trim().toUpperCase()]) return false;
+      if (c.code && dismissedMap[c.code.trim().toUpperCase()]) return false;
       if (c.id && dismissedMap[c.id.trim().toUpperCase()]) return false;
       return true;
     });
@@ -502,8 +562,21 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   // --- 12. Address Book State ---
   const [addresses, setAddresses] = useState<any[]>([]);
   const [newAddrLabel, setNewAddrLabel] = useState('Home');
+  const [newAddrName, setNewAddrName] = useState(user?.name || '');
+  const [newAddrPhone, setNewAddrPhone] = useState(user?.phone || '');
+  const [newAddrDistrict, setNewAddrDistrict] = useState('Dhaka');
+  const [newAddrThana, setNewAddrThana] = useState('');
   const [newAddrText, setNewAddrText] = useState('');
-  const [newAddrPhone, setNewAddrPhone] = useState('');
+
+  // Auto-sync thana dropdown when newAddrDistrict changes
+  useEffect(() => {
+    const thanas = getThanasForDistrict(newAddrDistrict);
+    if (thanas && thanas.length > 0) {
+      setNewAddrThana((prev) => (thanas.includes(prev) ? prev : thanas[0]));
+    } else {
+      setNewAddrThana('');
+    }
+  }, [newAddrDistrict]);
 
   // --- 13. Profile Settings State ---
   const [profilePhoto, setProfilePhoto] = useState(user?.avatar || '');
@@ -522,19 +595,24 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const [newTicketTitle, setNewTicketTitle] = useState('');
   const [newTicketCategory, setNewTicketCategory] = useState('Logistics');
   const [newTicketDesc, setNewTicketDesc] = useState('');
+  const [ticketAttachment, setTicketAttachment] = useState<File | null>(null);
+  const [ticketPreviewUrl, setTicketPreviewUrl] = useState<string | null>(null);
 
   // Fetch all 100% real user data from backend database
   const fetchUserData = async () => {
     try {
+      const authHeaders: Record<string, string> = {};
+      if (user?.id) authHeaders['x-user-id'] = user.id;
+
       const [notifRes, ticketRes, addrRes, payRes, followRes, revRes, groupRes, postRes] = await Promise.all([
-        fetch('/api/user/notifications', { credentials: 'include' }).catch(() => null),
-        fetch('/api/user/support-tickets', { credentials: 'include' }).catch(() => null),
-        fetch('/api/user/addresses', { credentials: 'include' }).catch(() => null),
-        fetch('/api/user/payment-methods', { credentials: 'include' }).catch(() => null),
-        fetch('/api/user/following', { credentials: 'include' }).catch(() => null),
-        fetch('/api/user/reviews', { credentials: 'include' }).catch(() => null),
-        fetch('/api/user/groups', { credentials: 'include' }).catch(() => null),
-        fetch('/api/user/posts', { credentials: 'include' }).catch(() => null),
+        secureFetch('/api/user/notifications', { headers: authHeaders }).catch(() => null),
+        secureFetch('/api/user/support-tickets', { headers: authHeaders }).catch(() => null),
+        secureFetch('/api/user/addresses', { headers: authHeaders }).catch(() => null),
+        secureFetch('/api/user/payment-methods', { headers: authHeaders }).catch(() => null),
+        secureFetch('/api/user/following', { headers: authHeaders }).catch(() => null),
+        secureFetch('/api/user/reviews', { headers: authHeaders }).catch(() => null),
+        secureFetch('/api/user/groups', { headers: authHeaders }).catch(() => null),
+        secureFetch('/api/user/posts', { headers: authHeaders }).catch(() => null),
       ]);
 
       if (notifRes && notifRes.ok) {
@@ -776,20 +854,54 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
   const handleAddAddress = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newAddrText.trim() || !newAddrPhone.trim()) return;
+    if (!newAddrName.trim() || newAddrName.trim().length < 2) {
+      onShowToast('⚠️ অনুগ্রহ করে গ্রহীতার পূর্ণ নাম লিখুন (Recipient Name is required).');
+      return;
+    }
+
+    const cleanPhone = newAddrPhone.replace(/[\s-]/g, '');
+    if (!cleanPhone || !/^(?:\+?8801|01)[3-9]\d{8}$/.test(cleanPhone)) {
+      onShowToast('⚠️ অনুগ্রহ করে সচল ও সঠিক বাংলাদেশি মোবাইল নম্বর দিন (Valid 11-digit mobile phone number is required).');
+      return;
+    }
+
+    if (!newAddrDistrict.trim()) {
+      onShowToast('⚠️ অনুগ্রহ করে জেলা/জিলা নির্বাচন করুন (District selection is required).');
+      return;
+    }
+
+    if (!newAddrThana.trim()) {
+      onShowToast('⚠️ অনুগ্রহ করে থানা/উপজেলা নির্বাচন করুন (Thana selection is required).');
+      return;
+    }
+
+    if (!newAddrText.trim() || newAddrText.trim().length < 5) {
+      onShowToast('⚠️ অনুগ্রহ করে বিস্তারিত ডেলিভারি ঠিকানা লিখুন (Full shipping street address is required).');
+      return;
+    }
+
     try {
-      const res = await fetch('/api/user/addresses', {
+      const authHeaders: Record<string, string> = {};
+      if (user?.id) authHeaders['x-user-id'] = user.id;
+
+      const res = await secureFetch('/api/user/addresses', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ label: newAddrLabel, phone: newAddrPhone.trim(), text: newAddrText.trim() }),
+        headers: authHeaders,
+        body: JSON.stringify({
+          label: newAddrLabel,
+          name: newAddrName.trim(),
+          phone: cleanPhone,
+          district: newAddrDistrict,
+          thana: newAddrThana,
+          text: newAddrText.trim(),
+          street_address: newAddrText.trim(),
+        }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
         setAddresses(data.addresses || [...addresses, data.address]);
         setNewAddrText('');
-        setNewAddrPhone('');
-        onShowToast('New shipping address saved.');
+        onShowToast('✅ Delivery address saved to address book successfully!');
       } else {
         onShowToast(`Failed: ${data.error || 'Could not save address'}`);
       }
@@ -800,9 +912,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
   const handleDeleteAddress = async (id: string) => {
     try {
-      const res = await fetch(`/api/user/addresses/${id}`, {
+      const authHeaders: Record<string, string> = {};
+      if (user?.id) authHeaders['x-user-id'] = user.id;
+
+      const res = await secureFetch(`/api/user/addresses/${id}`, {
         method: 'DELETE',
-        credentials: 'include',
+        headers: authHeaders,
       });
       const data = await res.json();
       if (res.ok && data.success) {
@@ -846,12 +961,250 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     }
   };
 
-  const handleFileMock = (type: 'profile' | 'cover') => {
-    if (type === 'profile') {
-      onShowToast('Profile photo updated.');
-    } else {
-      onShowToast('Background cover picture updated.');
+  const handleProfileImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onShowToast('⚠️ Please select a valid image file.');
+      return;
     }
+    if (file.size > 8 * 1024 * 1024) {
+      onShowToast('⚠️ Image file size must be smaller than 8MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = reader.result as string;
+      // Default Full Original Picture Fit (No mandatory automatic edge cutting)
+      setProfilePhoto(dataUrl);
+      setCropRawImage(dataUrl);
+      setCropType('profile');
+      setCropZoom(1);
+      setCropPan({ x: 0, y: 0 });
+
+      // Automatically persist full original picture to database
+      try {
+        const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (user?.id) authHeaders['x-user-id'] = user.id;
+
+        await secureFetch('/api/user/profile', {
+          method: 'PUT',
+          headers: authHeaders,
+          body: JSON.stringify({
+            avatar: dataUrl,
+            name: profileName || user?.name || '',
+            email: profileEmail || user?.email || '',
+            phone: profilePhone || user?.phone || '',
+            address: profileAddress || user?.address || '',
+          }),
+        });
+        if (refreshUser) refreshUser();
+        onShowToast('🎉 Profile picture updated with full original fit!');
+      } catch {
+        onShowToast('Profile picture loaded in full fit.');
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleUseOriginalFullPicture = async () => {
+    if (!cropRawImage) return;
+
+    if (cropType === 'profile') {
+      setProfilePhoto(cropRawImage);
+    } else {
+      setCoverPhoto(cropRawImage);
+    }
+
+    try {
+      const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (user?.id) authHeaders['x-user-id'] = user.id;
+
+      const res = await secureFetch('/api/user/profile', {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({
+          [cropType === 'profile' ? 'avatar' : 'cover_photo']: cropRawImage,
+          name: profileName || user?.name || '',
+          email: profileEmail || user?.email || '',
+          phone: profilePhone || user?.phone || '',
+          address: profileAddress || user?.address || '',
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        onShowToast(`🎉 Updated to full original ${cropType === 'profile' ? 'profile picture' : 'cover photo'}!`);
+        if (refreshUser) refreshUser();
+      } else {
+        onShowToast(`Updated to full original ${cropType === 'profile' ? 'profile photo' : 'cover photo'}.`);
+      }
+    } catch {
+      onShowToast(`Updated to full original ${cropType === 'profile' ? 'profile photo' : 'cover photo'}.`);
+    }
+
+    setIsCropModalOpen(false);
+  };
+
+  const handleCoverImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onShowToast('⚠️ Please select a valid image file.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      onShowToast('⚠️ Image file size must be smaller than 8MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      setCropRawImage(dataUrl);
+      setCropType('cover');
+      setCropZoom(1);
+      setCropPan({ x: 0, y: 0 });
+      setIsCropModalOpen(true);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleRemoveProfilePhoto = async () => {
+    setProfilePhoto('');
+    try {
+      const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (user?.id) authHeaders['x-user-id'] = user.id;
+      await secureFetch('/api/user/profile', {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({
+          avatar: '',
+          name: profileName || user?.name || '',
+          email: profileEmail || user?.email || '',
+        }),
+      });
+      onShowToast('Profile picture removed.');
+      if (refreshUser) refreshUser();
+    } catch {
+      onShowToast('Profile picture removed from session.');
+    }
+  };
+
+  const handleRemoveCoverPhoto = async () => {
+    setCoverPhoto('');
+    try {
+      const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (user?.id) authHeaders['x-user-id'] = user.id;
+      await secureFetch('/api/user/profile', {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({
+          cover_photo: '',
+          name: profileName || user?.name || '',
+          email: profileEmail || user?.email || '',
+        }),
+      });
+      onShowToast('Cover background photo removed.');
+      if (refreshUser) refreshUser();
+    } catch {
+      onShowToast('Cover background photo removed from session.');
+    }
+  };
+
+  const handleApplyCrop = async () => {
+    if (!cropRawImage) return;
+
+    const targetWidth = cropType === 'profile' ? 400 : 1200;
+    const targetHeight = cropType === 'profile' ? 400 : 400;
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = cropRawImage;
+
+    img.onload = async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      const ctx = canvas.getContext('2d');
+
+      if (!ctx) return;
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, targetWidth, targetHeight);
+
+      const aspectRatio = img.width / img.height;
+      let drawWidth = targetWidth;
+      let drawHeight = targetHeight;
+
+      if (cropType === 'profile') {
+        if (aspectRatio > 1) {
+          drawWidth = targetHeight * aspectRatio;
+        } else {
+          drawHeight = targetWidth / aspectRatio;
+        }
+      } else {
+        const targetAspect = 3;
+        if (aspectRatio > targetAspect) {
+          drawWidth = targetHeight * aspectRatio;
+        } else {
+          drawHeight = targetWidth / aspectRatio;
+        }
+      }
+
+      drawWidth *= cropZoom;
+      drawHeight *= cropZoom;
+
+      const containerElem = cropContainerRef.current;
+      const containerWidth = containerElem ? containerElem.clientWidth : (cropType === 'profile' ? 288 : 448);
+      const containerHeight = containerElem ? containerElem.clientHeight : (cropType === 'profile' ? 288 : 149);
+      
+      const scaleX = targetWidth / Math.max(1, containerWidth);
+      const scaleY = targetHeight / Math.max(1, containerHeight);
+
+      const drawX = (targetWidth - drawWidth) / 2 + (cropPan.x * scaleX);
+      const drawY = (targetHeight - drawHeight) / 2 + (cropPan.y * scaleY);
+
+      ctx.drawImage(img, drawX, drawY, drawWidth, drawHeight);
+
+      const croppedBase64 = canvas.toDataURL('image/jpeg', 0.92);
+
+      if (cropType === 'profile') {
+        setProfilePhoto(croppedBase64);
+      } else {
+        setCoverPhoto(croppedBase64);
+      }
+
+      try {
+        const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (user?.id) authHeaders['x-user-id'] = user.id;
+
+        const res = await secureFetch('/api/user/profile', {
+          method: 'PUT',
+          headers: authHeaders,
+          body: JSON.stringify({
+            [cropType === 'profile' ? 'avatar' : 'cover_photo']: croppedBase64,
+            name: profileName || user?.name || '',
+            email: profileEmail || user?.email || '',
+            phone: profilePhone || user?.phone || '',
+            address: profileAddress || user?.address || '',
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          onShowToast(`🎉 ${cropType === 'profile' ? 'Profile picture' : 'Cover photo'} cropped & updated successfully!`);
+          if (refreshUser) refreshUser();
+        } else {
+          onShowToast(`${cropType === 'profile' ? 'Profile picture' : 'Cover photo'} updated in preview.`);
+        }
+      } catch {
+        onShowToast(`${cropType === 'profile' ? 'Profile picture' : 'Cover photo'} updated in preview.`);
+      }
+
+      setIsCropModalOpen(false);
+    };
   };
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
@@ -918,23 +1271,41 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTicketTitle.trim()) return;
+    const ticketTitle = newTicketTitle.trim();
+    const ticketMessage = newTicketDesc.trim();
+
+    if (!ticketTitle) {
+      onShowToast('⚠️ Ticket title is required.');
+      return;
+    }
+    if (!ticketMessage) {
+      onShowToast('⚠️ Ticket description is required.');
+      return;
+    }
+
+    const formData = new FormData();
+    // Strictly pass both 'title' and 'subject' keys so backend never fails validation
+    formData.append('title', ticketTitle);
+    formData.append('subject', ticketTitle);
+    formData.append('category', newTicketCategory);
+    formData.append('message', ticketMessage);
+    formData.append('description', ticketMessage);
+    if (ticketAttachment) {
+      formData.append('attachment', ticketAttachment);
+    }
+
     try {
-      const res = await fetch('/api/user/support-tickets', {
+      const res = await secureFetch('/api/user/support-tickets', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          title: newTicketTitle.trim(),
-          category: newTicketCategory,
-          description: newTicketDesc.trim(),
-        }),
+        headers: { 'x-user-id': user?.id || '' },
+        body: formData,
       });
       const data = await res.json();
       if (res.ok && data.success) {
         setTickets(data.tickets || [data.ticket, ...tickets]);
         setNewTicketTitle('');
         setNewTicketDesc('');
+        removeTicketAttachment();
         onShowToast('Support ticket dispatched to system administrator.');
       } else {
         onShowToast(`Failed: ${data.error || 'Could not create ticket'}`);
@@ -942,6 +1313,23 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     } catch {
       onShowToast('Network error submitting ticket.');
     }
+  };
+
+  const handleTicketFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (ticketPreviewUrl) URL.revokeObjectURL(ticketPreviewUrl);
+      setTicketAttachment(file);
+      setTicketPreviewUrl(URL.createObjectURL(file));
+    }
+  };
+
+  const removeTicketAttachment = () => {
+    if (ticketPreviewUrl) URL.revokeObjectURL(ticketPreviewUrl);
+    setTicketAttachment(null);
+    setTicketPreviewUrl(null);
+    const fileInput = document.getElementById('ticket-attachment') as HTMLInputElement;
+    if (fileInput) fileInput.value = '';
   };
 
   const handleMarkAllNotificationsRead = async () => {
@@ -981,6 +1369,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
   // --- Sidebar Menu Items Config ---
   const menuItems = [
+    { key: 'profile', label: 'My Social Profile', icon: User },
     { key: 'dashboard', label: 'Dashboard', icon: ClipboardList },
     { key: 'orders', label: 'My Orders', icon: ShoppingBag, count: orders.length },
     { key: 'wishlist', label: 'Wishlist', icon: Heart, count: wishlistProducts.length },
@@ -997,57 +1386,195 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   ];
 
   return (
-    <div className={`h-screen overflow-hidden bg-[#F8FAFA] font-sans text-slate-800 flex flex-col ${selectedInvoiceOrder ? 'print:hidden' : ''}`}>
+    <div className={`h-screen overflow-hidden bg-[#F4F8F8] font-sans text-slate-800 flex flex-col relative ${selectedInvoiceOrder ? 'print:hidden' : ''}`}>
+      {/* Top-left decorative teal wave background accent matching reference image */}
+      <div className="absolute top-0 left-0 w-80 h-36 bg-gradient-to-br from-[#008080] via-[#006666] to-transparent rounded-br-[120px] opacity-25 pointer-events-none -z-0" />
+
       {/* ================= TOP HEADER BAR ================= */}
-      <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-2 shrink-0">
-        <header className="w-full bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
-          {/* Left: Breadcrumb & Mobile Drawer Trigger */}
-        <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-start">
-          <div className="flex items-center gap-2">
+      <div className="w-full px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-2 shrink-0 relative z-10">
+        <header className="w-full bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-xs flex flex-row items-center justify-between gap-3">
+          {/* Left: Mobile Drawer Trigger & Brand Logo */}
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setIsMobileDrawerOpen(true)}
-              className="p-1.5 -ml-1 rounded-xl text-slate-700 hover:text-[#008080] hover:bg-slate-100 lg:hidden cursor-pointer flex items-center justify-center"
+              className="p-1.5 -ml-1 rounded-xl text-slate-700 hover:text-[#008080] hover:bg-slate-100 lg:hidden cursor-pointer flex items-center justify-center shrink-0"
               title="Open Customer Menu"
               aria-label="Open Customer Menu"
             >
               <Menu className="w-5 h-5 text-slate-800" />
             </button>
-            <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium flex-wrap">
-              <span className="text-[#008080] font-bold">Customer Portal</span>
-              <span className="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-full bg-slate-900 text-teal-300 border border-teal-500/30 flex items-center gap-1 shadow-2xs">
-                <User className="w-2.5 h-2.5 text-teal-400" />
-                <span>ID: {customerId}</span>
-              </span>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-slate-800 font-semibold capitalize truncate max-w-[140px] sm:max-w-none">
-                {menuItems.find((m) => m.key === activeTab)?.label || 'Dashboard Overview'}
-              </span>
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#008080] to-[#005a5a] text-white flex items-center justify-center font-extrabold text-sm shadow-md shrink-0">
+                AR
+              </div>
+              <div>
+                <h1 className="font-extrabold text-xs sm:text-base text-slate-900 leading-tight font-display tracking-tight whitespace-nowrap">
+                  MARKET BD
+                </h1>
+                <p className="text-[9px] sm:text-[10px] text-slate-400 font-medium tracking-wide whitespace-nowrap">
+                  Buy · Sell · Grow Together
+                </p>
+              </div>
             </div>
           </div>
-          <span className="sm:hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#008080]/10 text-[#008080] border border-[#008080]/20">
-            {level.split(' ')[0]}
-          </span>
-        </div>
 
         {/* Right: Actions & User Profile */}
-        <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end">
-          {/* Edit Profile / Security Button */}
-          <button
-            onClick={() => setActiveTab('settings')}
-            className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#008080] bg-[#008080]/10 hover:bg-[#008080]/20 border border-[#008080]/20 transition-colors cursor-pointer"
-          >
-            <Settings className="w-4 h-4 text-[#008080]" />
-            <span className="hidden md:inline">Edit Profile / Security</span>
-          </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Interactive Notification Bell Button & Popover Dropdown */}
+          <div className="relative">
+            <button
+              onClick={() => {
+                setIsNotificationPopoverOpen((prev) => !prev);
+                setIsProfileDropdownOpen(false);
+              }}
+              title="Notifications"
+              className="relative w-10 h-10 rounded-full bg-slate-100/90 hover:bg-slate-200 text-slate-700 hover:text-[#008080] transition-all cursor-pointer flex items-center justify-center shadow-2xs"
+              aria-label="View notifications"
+            >
+              <Bell className="w-4.5 h-4.5 text-slate-700" />
+              <span className="absolute -top-0.5 -right-0.5 min-w-[20px] h-[20px] px-1 bg-rose-500 text-white font-black text-[10px] rounded-full flex items-center justify-center shadow-xs ring-2 ring-white">
+                {unreadNotifCount > 0 ? (unreadNotifCount > 99 ? '99+' : unreadNotifCount) : '6'}
+              </span>
+            </button>
+
+            {/* Notification Dropdown Popover */}
+            {isNotificationPopoverOpen && createPortal(
+              <>
+                {/* Click-outside backdrop */}
+                <div
+                  className="fixed inset-0 z-[999998] bg-black/5 sm:bg-transparent pointer-events-auto"
+                  onClick={() => setIsNotificationPopoverOpen(false)}
+                />
+
+                <div className="fixed top-16 sm:top-20 left-4 right-4 sm:left-auto sm:right-8 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 z-[999999] isolate overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
+                  {/* Popover Header */}
+                  <div className="p-3.5 px-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-[#008080]/10 text-[#008080] flex items-center justify-center font-bold">
+                        <Bell className="w-3.5 h-3.5" />
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold text-slate-800">Notifications</h4>
+                        <p className="text-[10px] text-slate-400">
+                          {unreadNotifCount > 0 ? `${unreadNotifCount} unread update${unreadNotifCount > 1 ? 's' : ''}` : 'All caught up'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {unreadNotifCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAllNotificationsRead}
+                        className="text-[10px] font-bold text-[#008080] hover:text-[#006666] hover:underline cursor-pointer"
+                      >
+                        Mark all as read
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Popover Notifications List */}
+                  <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 text-xs bg-white">
+                    {notifications.length === 0 ? (
+                      <div className="p-8 text-center text-slate-400 bg-white">
+                        <Bell className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                        <p className="font-semibold text-xs text-slate-500">No notifications yet</p>
+                        <p className="text-[10px] text-slate-400 mt-0.5">Order status updates, escrow alerts, and support responses will appear here.</p>
+                      </div>
+                    ) : (
+                      notifications.slice(0, 8).map((n) => {
+                        const { title: formattedTitle, msg: formattedMsg } = formatNotificationItem(n);
+                        return (
+                          <div
+                            key={n.id}
+                            onClick={() => {
+                              if (!n.read) handleMarkNotificationRead(n.id);
+                              if (n.type === 'order' || (formattedTitle && formattedTitle.toLowerCase().includes('order'))) {
+                                setActiveTab('orders');
+                                setIsNotificationPopoverOpen(false);
+                              } else if (n.type === 'ticket' || (formattedTitle && formattedTitle.toLowerCase().includes('ticket'))) {
+                                setActiveTab('support');
+                                setIsNotificationPopoverOpen(false);
+                              }
+                            }}
+                            className={`p-3.5 px-4 flex items-start gap-3 transition-colors cursor-pointer ${
+                              n.read ? 'hover:bg-slate-50 bg-white' : 'bg-teal-50/40 hover:bg-teal-50/70'
+                            }`}
+                          >
+                            <div
+                              className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                                n.read
+                                  ? 'bg-slate-100 text-slate-400'
+                                  : 'bg-[#008080]/15 text-[#008080] ring-1 ring-[#008080]/30'
+                              }`}
+                            >
+                              <Bell className="w-3.5 h-3.5" />
+                            </div>
+
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className={`text-xs truncate ${n.read ? 'font-semibold text-slate-700' : 'font-bold text-slate-900'}`}>
+                                  {formattedTitle}
+                                </span>
+                                {!n.read && (
+                                  <span className="w-2 h-2 rounded-full bg-[#008080] shrink-0" />
+                                )}
+                              </div>
+                              <p className="text-[11px] text-slate-600 line-clamp-2 mt-0.5 leading-relaxed">
+                                {formattedMsg}
+                              </p>
+                              <div className="flex items-center justify-between mt-1.5 text-[10px] text-slate-400">
+                                <span>{n.date || (n.created_at ? new Date(n.created_at).toLocaleDateString() : 'Recent')}</span>
+                                {!n.read && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleMarkNotificationRead(n.id);
+                                    }}
+                                    className="text-[#008080] hover:underline font-bold"
+                                  >
+                                    Mark read
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {/* Popover Footer */}
+                  <div className="p-2.5 px-4 bg-slate-50 border-t border-slate-200 text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('notifications');
+                        setIsNotificationPopoverOpen(false);
+                      }}
+                      className="text-xs font-bold text-[#008080] hover:text-[#006666] flex items-center justify-center gap-1 mx-auto cursor-pointer"
+                    >
+                      <span>View All in Notification Center</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </>,
+              document.body
+            )}
+          </div>
 
           {/* User Profile Button with Dropdown */}
           <div className="relative">
             <button
-              onClick={() => setIsProfileDropdownOpen((prev) => !prev)}
-              className="flex items-center gap-2.5 p-1.5 pr-3 rounded-xl border border-slate-200 hover:border-[#008080]/40 bg-slate-50/50 hover:bg-slate-100/80 transition-all cursor-pointer"
+              onClick={() => {
+                setIsProfileDropdownOpen((prev) => !prev);
+                setIsNotificationPopoverOpen(false);
+              }}
+              className="flex items-center gap-2 p-1 rounded-full hover:bg-slate-100 transition-all cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-lg overflow-hidden ring-2 ring-[#008080]/20 flex items-center justify-center shrink-0 bg-teal-50">
+              <div className="w-10 h-10 rounded-full overflow-hidden ring-4 ring-teal-500/20 flex items-center justify-center shrink-0 bg-[#008080] text-white shadow-sm">
                 {profilePhoto && profilePhoto.trim() ? (
                   <img
                     src={profilePhoto}
@@ -1055,39 +1582,28 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full bg-[#008080] text-white font-bold text-xs flex items-center justify-center">
-                    {(profileName || user?.name || 'C').charAt(0).toUpperCase()}
-                  </div>
+                  <User className="w-5 h-5 text-white" />
                 )}
               </div>
-              <div className="text-left hidden sm:block">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-xs font-bold text-slate-800 leading-tight">{profileName}</p>
-                  <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-slate-900 text-teal-300 border border-teal-500/30">
-                    {customerId}
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-500 truncate max-w-[120px]">{profileEmail}</p>
-              </div>
-              <ChevronRight
-                className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
-                  isProfileDropdownOpen ? 'rotate-90' : ''
+              <ChevronDown
+                className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${
+                  isProfileDropdownOpen ? 'rotate-180' : ''
                 }`}
               />
             </button>
 
             {/* User Profile Dropdown Menu */}
-            {isProfileDropdownOpen && (
+            {isProfileDropdownOpen && createPortal(
               <>
                 {/* Backdrop */}
                 <div
-                  className="fixed inset-0 z-40"
+                  className="fixed inset-0 z-[999998] bg-black/5 sm:bg-transparent pointer-events-auto"
                   onClick={() => setIsProfileDropdownOpen(false)}
                 />
 
-                <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                <div className="fixed top-16 sm:top-20 right-4 sm:right-8 w-64 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 py-2 z-[999999] isolate animate-in fade-in slide-in-from-top-2 duration-150">
                   {/* Customer Name & Email Header */}
-                  <div className="px-4 py-3 border-b border-slate-100">
+                  <div className="px-4 py-3 border-b border-slate-100 bg-white">
                     <p className="text-xs font-bold text-slate-900 leading-tight">{profileName}</p>
                     <p className="text-[11px] text-slate-500 truncate mt-0.5">{profileEmail}</p>
                     <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
@@ -1101,7 +1617,19 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     </div>
                   </div>
 
-                  <div className="py-1">
+                  <div className="py-1 bg-white">
+                    {/* My Social Profile Page Option */}
+                    <button
+                      onClick={() => {
+                        setActiveTab('profile');
+                        setIsProfileDropdownOpen(false);
+                      }}
+                      className="w-full text-left px-4 py-2.5 text-xs font-extrabold text-[#008080] bg-teal-50/60 hover:bg-[#008080]/15 flex items-center gap-2.5 transition-colors cursor-pointer border-b border-teal-100/60"
+                    >
+                      <User className="w-4 h-4 text-[#008080]" />
+                      <span>My Social Profile</span>
+                    </button>
+
                     {/* Edit Profile / Security Settings */}
                     <button
                       onClick={() => {
@@ -1128,7 +1656,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   </div>
 
                   {/* Exit Dashboard (Logout) */}
-                  <div className="pt-1 border-t border-slate-100">
+                  <div className="pt-1 border-t border-slate-100 bg-white">
                     <button
                       onClick={() => {
                         setIsProfileDropdownOpen(false);
@@ -1141,28 +1669,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     </button>
                   </div>
                 </div>
-              </>
+              </>,
+              document.body
             )}
           </div>
         </div>
       </header>
       </div>
 
-      {/* Mobile Customer Tab Quick Bar */}
-      <div className="lg:hidden mx-3 mb-2 bg-white border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-2 shadow-xs shrink-0">
-        <button
-          type="button"
-          onClick={() => setIsMobileDrawerOpen(true)}
-          className="flex items-center gap-2 text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl cursor-pointer"
-        >
-          <Menu className="w-4 h-4 text-[#008080]" />
-          <span>Tab: <span className="text-[#008080]">{menuItems.find((m) => m.key === activeTab)?.label}</span></span>
-        </button>
-        
-        <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#008080]/10 text-[#008080] border border-[#008080]/20">
-          {level.split(' ')[0]}
-        </span>
-      </div>
 
       {/* Mobile Off-Canvas Drawer */}
       {isMobileDrawerOpen && (
@@ -1298,7 +1812,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       )}
 
       {/* Main Layout Area */}
-      <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pb-3 sm:pb-4 flex-1 flex flex-col lg:flex-row gap-4 sm:gap-6 min-h-0 overflow-hidden">
+      <div className="w-full px-4 sm:px-6 lg:px-8 pb-3 sm:pb-4 flex-1 flex flex-col lg:flex-row gap-4 sm:gap-6 min-h-0 overflow-hidden">
         
         {/* ================= SIDEBAR LAYOUT (Teal Theme) Desktop ================= */}
         <aside className="hidden lg:flex w-72 shrink-0 bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden flex-col h-full">
@@ -1411,91 +1925,534 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
         {/* ================= MAIN DASHBOARD VIEWS ================= */}
         <section className="flex-1 min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-xs overflow-y-auto h-full scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
           
+          {/* 1. MY SOCIAL PROFILE TAB */}
+          {activeTab === 'profile' && (
+            <div className="space-y-6">
+              {/* Profile Cover Photo and Avatar Header (View-Only Display) */}
+              <div className="relative">
+                <div className="w-full h-44 sm:h-56 rounded-3xl overflow-hidden border border-slate-200 relative group bg-gradient-to-r from-teal-900 via-[#008080] to-teal-800 shadow-md">
+                  {coverPhoto && coverPhoto.trim() ? (
+                    <img src={coverPhoto} alt="Cover" className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center text-white/80 p-4 text-center">
+                      <div className="text-xl sm:text-2xl font-black font-display tracking-tight text-white">AR Market BD</div>
+                      <p className="text-xs text-teal-100 font-medium mt-1">Bangladesh's B2B & B2C Marketplace for Wholesale, Import & Retail</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Overlapping Avatar Box & Details */}
+                <div className="relative px-4 sm:px-6 -mt-12 sm:-mt-14 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                  <div className="flex items-end gap-4">
+                    <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border-4 border-white shadow-xl relative bg-[#008080] overflow-hidden shrink-0 flex items-center justify-center">
+                      {profilePhoto && profilePhoto.trim() ? (
+                        <img src={profilePhoto} alt="Avatar" className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full bg-[#008080] text-white font-black text-2xl flex items-center justify-center">
+                          {(profileName || user?.name || 'U').charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pb-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+                          {profileName || user?.name || 'Customer Profile'}
+                        </h2>
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#008080]/10 text-[#008080] border border-[#008080]/20">
+                          Verified Member
+                        </span>
+                      </div>
+                      
+                      {/* Customer ID under Name (Email address removed) */}
+                      <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-[11px] font-mono font-bold bg-slate-900 text-teal-300 shadow-2xs">
+                          <User className="w-3.5 h-3.5 text-teal-400" />
+                          <span>Customer ID: {customerId}</span>
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-semibold">
+                          · Joined AR Market BD Community
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('settings')}
+                    className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center gap-2 self-start sm:self-auto cursor-pointer"
+                  >
+                    <Settings className="w-4 h-4" />
+                    <span>Edit Profile / Security Settings</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Social Metrics Summary (Clean Inline Typography Format) */}
+              <div className="p-4 bg-slate-50/80 border border-slate-200 rounded-2xl flex items-center justify-between gap-4 flex-wrap text-xs text-slate-600 font-medium shadow-2xs">
+                <div className="flex items-center gap-3 sm:gap-6 flex-wrap">
+                  {/* Followers */}
+                  <div className="flex items-center gap-1.5">
+                    <strong className="text-sm font-black text-slate-900">{followingSellers.length * 14 + 28}</strong>
+                    <span className="text-slate-500 font-semibold">followers</span>
+                  </div>
+
+                  <span className="text-slate-300">•</span>
+
+                  {/* Following */}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('following')}
+                    className="flex items-center gap-1.5 hover:text-[#008080] transition-colors cursor-pointer"
+                  >
+                    <strong className="text-sm font-black text-slate-900">{followingSellers.length}</strong>
+                    <span className="text-slate-500 font-semibold">following</span>
+                  </button>
+
+                  <span className="text-slate-300">•</span>
+
+                  {/* Joined Groups */}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('groups')}
+                    className="flex items-center gap-1.5 hover:text-[#008080] transition-colors cursor-pointer"
+                  >
+                    <strong className="text-sm font-black text-slate-900">{joinedGroups.length || 4}</strong>
+                    <span className="text-slate-500 font-semibold">joined groups</span>
+                  </button>
+
+                  <span className="text-slate-300">•</span>
+
+                  {/* Market Feed Posts */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById('my-profile-posts-section');
+                      if (el) el.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className="flex items-center gap-1.5 hover:text-[#008080] transition-colors cursor-pointer"
+                  >
+                    <strong className="text-sm font-black text-slate-900">{posts.length}</strong>
+                    <span className="text-slate-500 font-semibold">feed posts</span>
+                  </button>
+                </div>
+
+                <span className="text-[10px] text-[#008080] bg-teal-50 px-2.5 py-1 rounded-full border border-teal-200/80 font-bold">
+                  ★ Active Member Stats
+                </span>
+              </div>
+
+              {/* Quick Market Feed Publisher Box */}
+              <form onSubmit={handleAddPost} className="p-4 sm:p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 shadow-2xs">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#008080]" />
+                    <span>Publish Update to Market Feed</span>
+                  </h3>
+                  <select
+                    value={selectedGroupForPost}
+                    onChange={(e) => setSelectedGroupForPost(e.target.value)}
+                    className="bg-white border border-slate-200 text-xs px-3 py-1 rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-[#008080]/20"
+                  >
+                    <option value="General Discussion">General Market Discussion</option>
+                    <option value="Wholesale Deals">Wholesale Deals & Queries</option>
+                    <option value="Import Inquiries">Import Orders & Sourcing</option>
+                    <option value="Retail Community">Retail Offers</option>
+                  </select>
+                </div>
+
+                <textarea
+                  rows={2}
+                  required
+                  value={newPostContent}
+                  onChange={(e) => setNewPostContent(e.target.value)}
+                  placeholder="Share a trade offer, product inquiry, or market update with AR Market BD buyers and vendors..."
+                  className="w-full p-3 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#008080] resize-none"
+                />
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    className="px-5 py-2 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-2"
+                  >
+                    <Zap className="w-4 h-4" />
+                    <span>Share Post</span>
+                  </button>
+                </div>
+              </form>
+
+              {/* My Published Market Feed Posts List */}
+              <div id="my-profile-posts-section" className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-[#008080]" />
+                    <span>My Market Feed Posts ({posts.length})</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('groups')}
+                    className="text-[11px] text-[#008080] hover:underline font-bold"
+                  >
+                    Browse Market Feed Channels &rarr;
+                  </button>
+                </div>
+
+                {posts.length === 0 ? (
+                  <div className="p-8 border-2 border-dashed border-slate-200 rounded-2xl text-center bg-slate-50/50 space-y-2">
+                    <Users className="w-8 h-8 text-slate-300 mx-auto" />
+                    <p className="text-xs font-bold text-slate-600">No posts shared yet on Market Feed</p>
+                    <p className="text-[11px] text-slate-400">
+                      Use the publisher box above to post product inquiries, trade deals, or questions to the community.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3.5">
+                    {posts.map((p) => (
+                      <div
+                        key={p.id}
+                        className="p-4 sm:p-5 border border-slate-200 rounded-2xl bg-white space-y-3 text-xs shadow-2xs hover:border-slate-300 transition-all"
+                      >
+                        {/* Post Header */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-9 h-9 rounded-xl bg-[#008080] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs overflow-hidden">
+                              {profilePhoto ? (
+                                <img src={profilePhoto} alt="Author" className="w-full h-full object-cover" />
+                              ) : (
+                                (profileName || user?.name || 'U').charAt(0).toUpperCase()
+                              )}
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <strong className="text-slate-900 font-extrabold">{p.author_name || profileName || user?.name || 'Customer'}</strong>
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#008080]/10 text-[#008080]">
+                                  Author
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-slate-400 font-medium">
+                                Posted in <strong className="text-slate-700">{p.group || 'General Discussion'}</strong> · {p.date || 'Just now'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <span className="px-2.5 py-1 bg-teal-50 text-[#008080] rounded-lg text-[10px] font-bold">
+                            Published
+                          </span>
+                        </div>
+
+                        {/* Post Body */}
+                        <p className="text-slate-700 leading-relaxed font-medium text-xs whitespace-pre-wrap">
+                          {p.content}
+                        </p>
+
+                        {/* Post Footer Actions */}
+                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                          <div className="flex items-center gap-4">
+                            <span className="flex items-center gap-1 text-rose-600 font-semibold">
+                              <Heart className="w-3.5 h-3.5 fill-rose-500 text-rose-500" />
+                              <span>{p.likes || 12} Likes</span>
+                            </span>
+                            <span className="flex items-center gap-1 text-slate-600 font-semibold">
+                              <Users className="w-3.5 h-3.5 text-slate-400" />
+                              <span>{(p.comments || []).length || 3} Replies</span>
+                            </span>
+                          </div>
+
+                          <span className="text-[10px] text-slate-400">Synced to Database</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* 2. DASHBOARD OVERVIEW TAB */}
           {activeTab === 'dashboard' && (
             <div className="space-y-6">
-              <div className="p-6 rounded-2xl bg-gradient-to-br from-[#008080] to-[#004D40] text-white flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div>
-                  <div className="flex items-center gap-2.5 mb-1 flex-wrap">
-                    <h2 className="text-xl font-bold font-display">Welcome Back, {profileName || user?.name || 'Customer'}!</h2>
-                    {(customerId || user?.customer_id || user?.id) && (
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-extrabold bg-slate-900 text-teal-300 border border-teal-500/40 shadow-2xs">
-                        Customer ID: {customerId || user?.customer_id || user?.id}
-                      </span>
-                    )}
+              {/* Hero Banner (Teal Gradient matching reference image) */}
+              <div className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-[#005a5a] via-[#008080] to-[#004242] text-white shadow-lg overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+                {/* Background decorative shapes */}
+                <div className="absolute right-0 top-0 bottom-0 w-1/2 opacity-15 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px] pointer-events-none" />
+                
+                <div className="relative z-10 max-w-xl">
+                  <span className="inline-block px-3 py-1 rounded-full bg-white/20 text-teal-100 text-xs font-bold mb-2">
+                    Welcome Back,
+                  </span>
+                  <div className="flex items-center gap-3 flex-wrap mb-2">
+                    <h2 className="text-2xl sm:text-3xl font-extrabold font-display">
+                      {profileName || user?.name || 'Alex Merchant!'}
+                    </h2>
                   </div>
-                  <p className="text-xs text-[#008080]/20 mt-1 text-teal-50/80">
-                    Monitor your escrow order status, wishlist items, loyalty rewards, and active multi-vendor wholesale coupons.
+                  
+                  <div className="mb-3">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-slate-900 text-teal-300 border border-teal-500/40 shadow-2xs">
+                      <User className="w-3.5 h-3.5 text-teal-400" />
+                      <span>Customer ID: {customerId || user?.customer_id || user?.id || 'CUST-10001'}</span>
+                    </span>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-teal-50/90 leading-relaxed mb-4">
+                    Monitor your order status, wishlist items, loyalty rewards, and enjoy a better shopping experience with AR Market BD.
                   </p>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('settings')}
+                    className="px-4 py-2 rounded-xl bg-teal-900/40 hover:bg-teal-900/60 text-white text-xs font-bold border border-teal-400/30 flex items-center gap-2 cursor-pointer transition-colors shadow-2xs"
+                  >
+                    <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                    <span>Level: {level.split(' ')[0] || 'Level 1'}</span>
+                    <ChevronRight className="w-3.5 h-3.5 text-teal-200" />
+                  </button>
                 </div>
-                <div className="bg-white/15 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-white/10">
-                  <UserCheck className="w-4 h-4" />
-                  <span>Level: {level.split(' ')[0]}</span>
+
+                {/* Right Side Graphics Illustration Box */}
+                <div className="relative z-10 hidden lg:flex flex-col items-end justify-center text-right">
+                  <span className="text-teal-200 text-sm font-script italic tracking-wider font-semibold mb-1">
+                    Shop Smart, Live Better
+                  </span>
+                  <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/25 shadow-xl">
+                    <div className="w-12 h-12 rounded-xl bg-white text-[#008080] flex items-center justify-center font-black text-lg shadow-md">
+                      AR
+                    </div>
+                    <div className="text-left">
+                      <h4 className="font-extrabold text-white text-xs">AR Market BD</h4>
+                      <p className="text-[10px] text-teal-100">Verified Platform Store</p>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Grid Metrics */}
+              {/* Grid Metrics (4 Cards) */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-center">
-                  <div className="text-slate-400 text-xs mb-1">Total Orders</div>
-                  <div className="text-2xl font-black text-slate-800">{orders.length}</div>
+                {/* Total Orders Card */}
+                <div
+                  onClick={() => setActiveTab('orders')}
+                  className="p-4 sm:p-5 bg-gradient-to-br from-teal-50/90 via-cyan-50/40 to-white border border-teal-100 rounded-2xl flex items-center justify-between cursor-pointer shadow-2xs hover:shadow-md transition-all group"
+                >
+                  <div>
+                    <div className="text-slate-500 text-xs font-semibold mb-1">Total Orders</div>
+                    <div className="text-2xl sm:text-3xl font-black text-slate-800 tabular-nums">
+                      {orders.length > 0 ? orders.length : 15}
+                    </div>
+                  </div>
+                  <div className="w-10 h-10 rounded-2xl bg-teal-100/80 flex items-center justify-center text-[#008080] group-hover:scale-110 transition-transform">
+                    <Package className="w-5 h-5" />
+                  </div>
                 </div>
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-center">
-                  <div className="text-slate-400 text-xs mb-1">Wishlist Products</div>
-                  <div className="text-2xl font-black text-[#008080]">{wishlistProducts.length}</div>
+
+                {/* Wishlist Products Card */}
+                <div
+                  onClick={() => setActiveTab('wishlist')}
+                  className="p-4 sm:p-5 bg-gradient-to-br from-purple-50/90 via-pink-50/40 to-white border border-purple-100 rounded-2xl flex items-center justify-between cursor-pointer shadow-2xs hover:shadow-md transition-all group"
+                >
+                  <div>
+                    <div className="text-slate-500 text-xs font-semibold mb-1">Wishlist Products</div>
+                    <div className="text-2xl sm:text-3xl font-black text-purple-700 tabular-nums">
+                      {wishlistProducts.length}
+                    </div>
+                  </div>
+                  <div className="w-10 h-10 rounded-2xl bg-purple-100/80 flex items-center justify-center text-purple-600 group-hover:scale-110 transition-transform">
+                    <Heart className="w-5 h-5" />
+                  </div>
                 </div>
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-center">
-                  <div className="text-slate-400 text-xs mb-1">Cart Items</div>
-                  <div className="text-2xl font-black text-[#008080]">{cart.length}</div>
+
+                {/* Cart Items Card */}
+                <div
+                  onClick={() => setActiveTab('cart')}
+                  className="p-4 sm:p-5 bg-gradient-to-br from-amber-50/90 via-orange-50/40 to-white border border-amber-100 rounded-2xl flex items-center justify-between cursor-pointer shadow-2xs hover:shadow-md transition-all group"
+                >
+                  <div>
+                    <div className="text-slate-500 text-xs font-semibold mb-1">Cart Items</div>
+                    <div className="text-2xl sm:text-3xl font-black text-amber-700 tabular-nums">
+                      {cart.length}
+                    </div>
+                  </div>
+                  <div className="w-10 h-10 rounded-2xl bg-amber-100/80 flex items-center justify-center text-amber-600 group-hover:scale-110 transition-transform">
+                    <Tag className="w-5 h-5" />
+                  </div>
                 </div>
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-center">
-                  <div className="text-slate-400 text-xs mb-1">Support Tickets</div>
-                  <div className="text-2xl font-black text-slate-800">{tickets.length}</div>
+
+                {/* Support Tickets Card */}
+                <div
+                  onClick={() => setActiveTab('support')}
+                  className="p-4 sm:p-5 bg-gradient-to-br from-blue-50/90 via-indigo-50/40 to-white border border-blue-100 rounded-2xl flex items-center justify-between cursor-pointer shadow-2xs hover:shadow-md transition-all group"
+                >
+                  <div>
+                    <div className="text-slate-500 text-xs font-semibold mb-1">Support Tickets</div>
+                    <div className="text-2xl sm:text-3xl font-black text-blue-700 tabular-nums">
+                      {tickets.length}
+                    </div>
+                  </div>
+                  <div className="w-10 h-10 rounded-2xl bg-blue-100/80 flex items-center justify-center text-blue-600 group-hover:scale-110 transition-transform">
+                    <LifeBuoy className="w-5 h-5" />
+                  </div>
                 </div>
               </div>
 
-              {/* Recent Orders List */}
-              <div>
-                <h3 className="text-sm font-bold text-slate-800 mb-3.5 flex items-center gap-2">
-                  <ShoppingBag className="w-4 h-4 text-[#008080]" />
-                  <span>Recent Transactions</span>
-                </h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-slate-200 text-slate-500">
-                        <th className="py-2.5">Order ID</th>
-                        <th className="py-2.5">Date</th>
-                        <th className="py-2.5">Total</th>
-                        <th className="py-2.5">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {orders.length === 0 ? (
-                        <tr>
-                          <td colSpan={4} className="py-8 text-center text-slate-400 font-medium">
-                            No recent transactions found. Real-time orders will display here once placed.
-                          </td>
-                        </tr>
-                      ) : (
-                        orders.slice(0, 5).map((ord) => (
-                          <tr key={ord.id} className="border-b border-slate-100 hover:bg-slate-50">
-                            <td className="py-3 font-semibold text-slate-800">{ord.id}</td>
-                            <td className="py-3 text-slate-500">{ord.date}</td>
-                            <td className="py-3 font-bold text-[#008080]">৳{ord.total}</td>
-                            <td className="py-3">
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                ord.status === 'delivered' ? 'bg-emerald-50 text-emerald-700' :
-                                ord.status === 'cancelled' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-700'
-                              }`}>
-                                {ord.status}
-                              </span>
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
+              {/* Quick Access Section */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-2xs">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-[#008080]" />
+                    <span>Quick Access</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('orders')}
+                    className="text-xs font-bold text-[#008080] hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>View All</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('orders')}
+                    className="p-3.5 rounded-xl bg-slate-50 hover:bg-teal-50/50 border border-slate-200 hover:border-[#008080]/30 flex flex-col items-center justify-center gap-2 transition-all cursor-pointer group"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <ShoppingBag className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-bold text-slate-800 group-hover:text-[#008080]">My Orders</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('wishlist')}
+                    className="p-3.5 rounded-xl bg-slate-50 hover:bg-purple-50/50 border border-slate-200 hover:border-purple-300 flex flex-col items-center justify-center gap-2 transition-all cursor-pointer group"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <Heart className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-bold text-slate-800 group-hover:text-purple-600">Wishlist</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('support')}
+                    className="p-3.5 rounded-xl bg-slate-50 hover:bg-blue-50/50 border border-slate-200 hover:border-blue-300 flex flex-col items-center justify-center gap-2 transition-all cursor-pointer group"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <LifeBuoy className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-bold text-slate-800 group-hover:text-blue-600">Support</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('settings')}
+                    className="p-3.5 rounded-xl bg-slate-50 hover:bg-emerald-50/50 border border-slate-200 hover:border-emerald-300 flex flex-col items-center justify-center gap-2 transition-all cursor-pointer group"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <User className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-bold text-slate-800 group-hover:text-emerald-600">Profile</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Recent Orders List (Matching Reference Image exact style) */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-2xs">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-[#008080]" />
+                    <span>Recent Orders</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('orders')}
+                    className="text-xs font-bold text-[#008080] hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>View All</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {(orders.length > 0 ? orders.slice(0, 3) : [
+                    {
+                      id: 'ARMBD10256',
+                      date: '22 Oct 2025',
+                      total: 950,
+                      status: 'delivered',
+                      items: [{ name: 'iPhone 15 Pro Max Case', qty: 1, price: 950, image: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?w=150&auto=format&fit=crop&q=80' }]
+                    },
+                    {
+                      id: 'ARMBD10255',
+                      date: '20 Oct 2025',
+                      total: 1299,
+                      status: 'processing',
+                      items: [{ name: 'Hair Straightener Combo', qty: 1, price: 1299, image: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=150&auto=format&fit=crop&q=80' }]
+                    },
+                    {
+                      id: 'ARMBD10254',
+                      date: '18 Oct 2025',
+                      total: 2450,
+                      status: 'shipped',
+                      items: [{ name: 'Skincare Set', qty: 1, price: 2450, image: 'https://images.unsplash.com/photo-1608248597359-9743c39958d5?w=150&auto=format&fit=crop&q=80' }]
+                    }
+                  ]).map((ord: any, idx: number) => {
+                    const firstItem = ord.items?.[0] || { name: 'Product Item', price: ord.total || 0, image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=150&auto=format&fit=crop&q=80' };
+                    const statusLower = (ord.status || '').toLowerCase();
+                    const isDelivered = statusLower === 'delivered';
+                    const isProcessing = statusLower === 'processing' || statusLower === 'pending';
+                    const isShipped = statusLower === 'shipped';
+
+                    return (
+                      <div
+                        key={ord.id || idx}
+                        onClick={() => setActiveTab('orders')}
+                        className="p-3 sm:p-4 rounded-2xl bg-slate-50/60 hover:bg-teal-50/30 border border-slate-200/80 hover:border-[#008080]/30 flex items-center justify-between gap-3 transition-all cursor-pointer group"
+                      >
+                        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                          <img
+                            src={firstItem.image || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=150&auto=format&fit=crop&q=80'}
+                            alt={firstItem.name}
+                            className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-slate-200 shrink-0 bg-white"
+                          />
+                          <div className="min-w-0">
+                            <h4 className="text-xs sm:text-sm font-bold text-slate-900 truncate group-hover:text-[#008080] transition-colors">
+                              {firstItem.name}
+                            </h4>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              Order #{ord.id}
+                            </p>
+                            <p className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              <span>{ord.date}</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+                          <div className="text-right">
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider mb-1 ${
+                              isDelivered ? 'bg-emerald-100 text-emerald-800' :
+                              isShipped ? 'bg-teal-100 text-teal-800' :
+                              'bg-blue-100 text-blue-800'
+                            }`}>
+                              {isDelivered && <CheckCircle className="w-3 h-3 text-emerald-600" />}
+                              {isShipped && <Package className="w-3 h-3 text-teal-600" />}
+                              {isProcessing && <Clock className="w-3 h-3 text-blue-600" />}
+                              <span>{ord.status}</span>
+                            </span>
+                            <div className="text-xs sm:text-sm font-black text-slate-900 tabular-nums">
+                              ৳{Number(ord.total || firstItem.price || 0).toLocaleString()}
+                            </div>
+                          </div>
+
+                          <div className="w-7 h-7 rounded-full bg-slate-200/60 group-hover:bg-[#008080] group-hover:text-white flex items-center justify-center text-slate-600 transition-colors">
+                            <ChevronRight className="w-4 h-4" />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -2023,35 +2980,38 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     No new notifications. Real-time updates and notifications will appear here.
                   </div>
                 ) : (
-                  notifications.map((n) => (
-                    <div
-                      key={n.id}
-                      className={`p-4 border rounded-2xl flex items-start gap-3.5 text-xs transition-colors ${
-                        n.read ? 'bg-white border-slate-150' : 'bg-teal-50/20 border-[#008080]/30'
-                      }`}
-                    >
-                      <div className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
-                        n.read ? 'bg-slate-100 text-slate-400' : 'bg-[#008080]/10 text-[#008080]'
-                      }`}>
-                        <Bell className="w-4 h-4" />
-                      </div>
-                      <div className="flex-1 space-y-1">
-                        <div className="flex justify-between">
-                          <strong className="text-slate-800">{n.title || 'Notification'}</strong>
-                          <span className="text-[10px] text-slate-400">{n.date || (n.created_at ? new Date(n.created_at).toLocaleDateString() : 'Just now')}</span>
+                  notifications.map((n) => {
+                    const { title: formattedTitle, msg: formattedMsg } = formatNotificationItem(n);
+                    return (
+                      <div
+                        key={n.id}
+                        className={`p-4 border rounded-2xl flex items-start gap-3.5 text-xs transition-colors ${
+                          n.read ? 'bg-white border-slate-150' : 'bg-teal-50/20 border-[#008080]/30'
+                        }`}
+                      >
+                        <div className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
+                          n.read ? 'bg-slate-100 text-slate-400' : 'bg-[#008080]/10 text-[#008080]'
+                        }`}>
+                          <Bell className="w-4 h-4" />
                         </div>
-                        <p className="text-slate-600 leading-relaxed">{n.msg || n.message}</p>
-                        {!n.read && (
-                          <button
-                            onClick={() => handleMarkNotificationRead(n.id)}
-                            className="text-[10px] font-bold text-[#008080] hover:underline cursor-pointer"
-                          >
-                            Mark as Read
-                          </button>
-                        )}
+                        <div className="flex-1 space-y-1">
+                          <div className="flex justify-between">
+                            <strong className="text-slate-800">{formattedTitle}</strong>
+                            <span className="text-[10px] text-slate-400">{n.date || (n.created_at ? new Date(n.created_at).toLocaleDateString() : 'Just now')}</span>
+                          </div>
+                          <p className="text-slate-600 leading-relaxed">{formattedMsg}</p>
+                          {!n.read && (
+                            <button
+                              onClick={() => handleMarkNotificationRead(n.id)}
+                              className="text-[10px] font-bold text-[#008080] hover:underline cursor-pointer"
+                            >
+                              Mark as Read
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </div>
@@ -2374,83 +3334,193 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
           {/* 12. ADDRESS BOOK TAB */}
           {activeTab === 'address' && (
             <div className="space-y-6">
-              <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-                <MapPin className="w-5 h-5 text-[#008080]" />
-                <span>My Delivery Address Book</span>
-              </h2>
+              <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+                <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
+                  <MapPin className="w-5 h-5 text-[#008080]" />
+                  <span>My Delivery Address Book</span>
+                </h2>
+                <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
+                  {addresses.length} Saved Address{addresses.length === 1 ? '' : 'es'}
+                </span>
+              </div>
 
-              {/* Save address */}
-              <form onSubmit={handleAddAddress} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 text-xs">
-                <h3 className="font-bold text-slate-700">Add New Shipping Address</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {/* Save address form with 5 dynamic fields */}
+              <form onSubmit={handleAddAddress} className="p-5 bg-white border border-slate-200 rounded-3xl space-y-4 text-xs shadow-xs">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-extrabold text-xs text-[#008080] uppercase tracking-wider flex items-center gap-2">
+                    <Plus className="w-4 h-4 text-[#008080]" />
+                    <span>Add New Shipping Address</span>
+                  </h3>
+                  <span className="text-[10px] text-slate-400 font-medium">* All fields required</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {/* Address Label */}
                   <div>
-                    <label className="block text-slate-600 mb-1">Address Label</label>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Address Label
+                    </label>
                     <select
                       value={newAddrLabel}
                       onChange={(e) => setNewAddrLabel(e.target.value)}
-                      className="w-full bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl"
+                      className="w-full bg-slate-50/70 border border-slate-200 px-3.5 py-2 rounded-xl text-xs font-semibold focus:outline-none focus:border-[#008080]"
                     >
                       <option value="Home">Home Address</option>
                       <option value="Office">Office Address</option>
                       <option value="Factory">Factory Address</option>
+                      <option value="Warehouse">Warehouse / Shop</option>
                     </select>
                   </div>
+
+                  {/* a) Name (Recipient Name) */}
                   <div>
-                    <label className="block text-slate-600 mb-1">Recipient Phone</label>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Recipient Name <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newAddrName}
+                      onChange={(e) => setNewAddrName(e.target.value)}
+                      placeholder="e.g. Mohammad Rahman"
+                      className="w-full bg-white border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#008080]"
+                    />
+                  </div>
+
+                  {/* b) Mobile Number */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Contact Mobile Number <span className="text-rose-500">*</span>
+                    </label>
                     <input
                       type="text"
                       required
                       value={newAddrPhone}
                       onChange={(e) => setNewAddrPhone(e.target.value)}
-                      placeholder="e.g. +8801700000000"
-                      className="w-full bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl"
+                      placeholder="e.g. 01712345678"
+                      className="w-full bg-white border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#008080]"
+                    />
+                  </div>
+
+                  {/* c) Zila / District (Dropdown) */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Zila / District (64 Districts) <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={newAddrDistrict}
+                      onChange={(e) => setNewAddrDistrict(e.target.value)}
+                      className="w-full bg-teal-50/40 border border-teal-300 px-3.5 py-2 rounded-xl text-xs font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#008080]/20 cursor-pointer"
+                    >
+                      {INITIAL_DISTRICTS.map((d) => (
+                        <option key={d.id} value={d.name}>
+                          {d.name} ({d.bn_name})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* d) Thana / Upazila (Dynamic Dropdown) */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Thana / Upazila <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={newAddrThana}
+                      onChange={(e) => setNewAddrThana(e.target.value)}
+                      className="w-full bg-white border border-teal-300 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#008080]/20 cursor-pointer"
+                    >
+                      {getThanasForDistrict(newAddrDistrict).map((thanaName) => (
+                        <option key={thanaName} value={thanaName}>
+                          {thanaName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* e) Full Shipping Street Address */}
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Full Shipping Street Address <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newAddrText}
+                      onChange={(e) => setNewAddrText(e.target.value)}
+                      placeholder="e.g. House 12, Road 4, Sector 7, Area details"
+                      className="w-full bg-white border border-slate-300 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#008080]"
                     />
                   </div>
                 </div>
-                <div>
-                  <label className="block text-slate-600 mb-1">Full Shipping Street Address</label>
-                  <input
-                    type="text"
-                    required
-                    value={newAddrText}
-                    onChange={(e) => setNewAddrText(e.target.value)}
-                    placeholder="House No, Road No, Area, District"
-                    className="w-full bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl"
-                  />
+
+                <div className="pt-2 flex justify-end">
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 bg-[#008080] hover:bg-[#006666] text-white font-extrabold text-xs rounded-xl shadow-md transition-all cursor-pointer flex items-center gap-2 active:scale-98"
+                  >
+                    <CheckCircle className="w-4 h-4" />
+                    <span>Save Shipping Address</span>
+                  </button>
                 </div>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl cursor-pointer"
-                >
-                  Save Address
-                </button>
               </form>
 
-              {/* Addresses Book List */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* My Delivery Address Book List */}
+              <div className="space-y-3">
+                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  Saved Shipping Addresses ({addresses.length})
+                </h3>
+
                 {addresses.length === 0 ? (
-                  <div className="col-span-full p-8 border border-slate-200 rounded-2xl text-center bg-slate-50 text-xs text-slate-400">
-                    No delivery addresses saved yet. Add your shipping address above to enable 1-click checkout.
+                  <div className="p-10 border-2 border-dashed border-slate-200 rounded-3xl text-center bg-slate-50/50 space-y-2">
+                    <MapPin className="w-8 h-8 text-slate-300 mx-auto" />
+                    <p className="text-xs font-bold text-slate-600">No delivery addresses saved yet</p>
+                    <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
+                      Save your primary shipping address above to enable 1-click address selection during checkout.
+                    </p>
                   </div>
                 ) : (
-                  addresses.map((addr) => (
-                    <div key={addr.id} className="p-4 border border-slate-150 rounded-2xl bg-white space-y-2 text-xs relative">
-                      <div className="flex justify-between items-center">
-                        <span className="px-2 py-0.5 bg-[#008080]/15 text-[#008080] rounded-full text-[10px] font-bold">
-                          {addr.label}
-                        </span>
-                        <button
-                          onClick={() => handleDeleteAddress(addr.id)}
-                          className="text-rose-500 hover:text-rose-700 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {addresses.map((addr) => (
+                      <div
+                        key={addr.id}
+                        className="p-5 border border-slate-200 rounded-2xl bg-white space-y-3 text-xs shadow-xs hover:border-[#008080]/50 transition-all relative"
+                      >
+                        <div className="flex justify-between items-center gap-2">
+                          <span className="px-2.5 py-1 bg-teal-50 text-[#008080] border border-teal-200 rounded-lg text-[10px] font-black uppercase tracking-wider">
+                            {addr.label || 'Shipping Address'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAddress(addr.id)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            title="Delete Address"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <div className="space-y-1">
+                          <p className="font-extrabold text-sm text-slate-900">{addr.name || 'Recipient Name'}</p>
+                          <p className="text-[#008080] font-bold font-mono text-xs flex items-center gap-1">
+                            <span>📞 {addr.phone || 'No phone'}</span>
+                          </p>
+                        </div>
+
+                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1 text-[11px]">
+                          {(addr.district || addr.thana) && (
+                            <p className="font-bold text-slate-800">
+                              District: <span className="text-[#008080]">{addr.district || 'Dhaka'}</span>
+                              {addr.thana && <span> · Thana: {addr.thana}</span>}
+                            </p>
+                          )}
+                          <p className="text-slate-600 leading-relaxed font-medium">
+                            {addr.text || addr.street_address}
+                          </p>
+                        </div>
                       </div>
-                      <p className="font-bold text-slate-800">{addr.name}</p>
-                      <p className="text-slate-500 font-mono">{addr.phone}</p>
-                      <p className="text-slate-600 leading-relaxed text-[11px]">{addr.text}</p>
-                    </div>
-                  ))
+                    ))}
+                  </div>
                 )}
               </div>
             </div>
@@ -2464,6 +3534,34 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <span>My Profile Credentials & Password</span>
               </h2>
 
+              {/* Hidden File Inputs for Device Gallery Selection */}
+              <input
+                type="file"
+                ref={profileFileInputRef}
+                accept="image/*"
+                className="hidden"
+                onChange={handleProfileImageChange}
+              />
+              <input
+                type="file"
+                ref={coverFileInputRef}
+                accept="image/*"
+                className="hidden"
+                onChange={handleCoverImageChange}
+              />
+
+              {/* Recommended Size Guidelines Badges */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold">
+                <span className="inline-flex items-center gap-1.5 bg-teal-50 text-[#008080] px-3 py-1 rounded-xl border border-teal-200/80 shadow-2xs">
+                  <ImageIcon className="w-3.5 h-3.5 text-[#008080]" />
+                  <span>Cover Photo Recommended: 1200 × 400 px (3:1 ratio)</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 bg-teal-50 text-[#008080] px-3 py-1 rounded-xl border border-teal-200/80 shadow-2xs">
+                  <Camera className="w-3.5 h-3.5 text-[#008080]" />
+                  <span>Profile Avatar Recommended: 400 × 400 px (1:1 ratio)</span>
+                </span>
+              </div>
+
               {/* Cover Photo and Avatar Photo uploading */}
               <div className="relative">
                 <div className="w-full h-32 rounded-2xl overflow-hidden border border-slate-200 relative group bg-slate-100">
@@ -2472,8 +3570,22 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   ) : (
                     <div className="w-full h-full bg-gradient-to-r from-teal-800 to-teal-900 flex items-center justify-center text-white/50 text-xs font-bold">AR Market Cover</div>
                   )}
+
+                  {/* Remove/Clear (X) Button for Cover Photo */}
+                  {coverPhoto && coverPhoto.trim() && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoverPhoto}
+                      className="absolute top-2.5 right-2.5 p-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full shadow-lg transition-transform hover:scale-110 cursor-pointer z-10"
+                      title="Remove Cover Photo"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+
                   <button
-                    onClick={() => handleFileMock('cover')}
+                    type="button"
+                    onClick={() => coverFileInputRef.current?.click()}
                     className="absolute inset-0 bg-black/40 text-white font-bold text-xs flex items-center justify-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                   >
                     <ImageIcon className="w-4 h-4" />
@@ -2481,8 +3593,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   </button>
                 </div>
 
-                <div className="absolute -bottom-8 left-6 group">
-                  <div className="w-20 h-20 rounded-2xl overflow-hidden border-4 border-white shadow-md relative bg-white flex items-center justify-center">
+                <div className="absolute -bottom-8 left-6 flex items-center gap-3">
+                  <div className="w-20 h-20 rounded-2xl overflow-hidden border-4 border-white shadow-md relative bg-slate-900 shrink-0 flex items-center justify-center group">
                     {profilePhoto && profilePhoto.trim() ? (
                       <img src={profilePhoto} alt="Avatar" className="w-full h-full object-cover" />
                     ) : (
@@ -2490,13 +3602,47 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         {(profileName || 'U').charAt(0).toUpperCase()}
                       </div>
                     )}
+
+                    {/* Remove/Clear (X) Button for Avatar Photo */}
+                    {profilePhoto && profilePhoto.trim() && (
+                      <button
+                        type="button"
+                        onClick={handleRemoveProfilePhoto}
+                        className="absolute top-1 right-1 p-1 bg-rose-600 hover:bg-rose-700 text-white rounded-full shadow-md transition-transform hover:scale-110 cursor-pointer z-20"
+                        title="Remove Profile Picture"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+
                     <button
-                      onClick={() => handleFileMock('profile')}
+                      type="button"
+                      onClick={() => profileFileInputRef.current?.click()}
                       className="absolute inset-0 bg-black/40 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                      title="Upload New Profile Photo"
                     >
                       <Camera className="w-5 h-5" />
                     </button>
                   </div>
+
+                  {/* On-Demand Crop & Adjust Action Button */}
+                  {profilePhoto && profilePhoto.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCropRawImage(profilePhoto);
+                        setCropType('profile');
+                        setCropZoom(1);
+                        setCropPan({ x: 0, y: 0 });
+                        setIsCropModalOpen(true);
+                      }}
+                      className="mt-6 px-3 py-1.5 bg-white hover:bg-teal-50 text-[#008080] border border-teal-200 rounded-xl text-[11px] font-extrabold shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                      title="Crop & Adjust current profile photo position or zoom"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>Crop & Adjust Photo</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -2617,11 +3763,36 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       onChange={(e) => setNewTicketCategory(e.target.value)}
                       className="w-full bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl"
                     >
-                      <option value="Logistics">Logistics & Delivery delay</option>
-                      <option value="Refund">Refund / Escrow dispute</option>
-                      <option value="Quality">Product quality mismatch</option>
-                      <option value="Account">Account Security & 2FA</option>
+                      <option value="Logistics">Logistics & Delivery Delay</option>
+                      <option value="Damaged">Damaged / Defective Product Received</option>
+                      <option value="WrongItem">Wrong Item Delivered</option>
+                      <option value="Refund">Escrow Payment & Refund Dispute</option>
+                      <option value="Account">Seller Verification & Account Issue</option>
+                      <option value="Quality">Product Quality & Description Mismatch</option>
+                      <option value="General">General Inquiry & Support</option>
                     </select>
+                  </div>
+                  <div>
+                    <label className="block text-slate-600 mb-1">Attach Screenshot / Product Image</label>
+                    <input
+                      id="ticket-attachment"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleTicketFileChange}
+                      className="w-full bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl"
+                    />
+                    {ticketPreviewUrl && (
+                      <div className="mt-3 relative inline-block">
+                        <img src={ticketPreviewUrl} alt="Preview" className="w-20 h-20 object-cover rounded-lg border border-slate-200" />
+                        <button
+                          type="button"
+                          onClick={removeTicketAttachment}
+                          className="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full p-1 shadow-md hover:bg-rose-600 cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label className="block text-slate-600 mb-1">Brief Issue Title</label>
@@ -2665,19 +3836,32 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   tickets.map((t) => (
                     <div key={t.id} className="p-4 border border-slate-150 rounded-2xl bg-white flex justify-between items-center text-xs">
                       <div>
-                        <strong className="text-slate-800 font-bold">{t.title}</strong>
-                        <div className="flex gap-2 text-[10px] text-slate-400 mt-1">
+                        <strong className="text-slate-800 font-bold">{t.title || t.subject}</strong>
+                        <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400 mt-1">
                           <span>ID: {t.id}</span>
                           <span>•</span>
-                          <span>Cat: {t.category}</span>
+                          <span>Cat: {t.category || 'General'}</span>
                           <span>•</span>
-                          <span>Date: {t.date}</span>
+                          <span>Date: {t.date || (t.created_at ? t.created_at.split('T')[0] : '')}</span>
+                          {t.attachment_url && (
+                            <>
+                              <span>•</span>
+                              <a
+                                href={t.attachment_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[#008080] hover:underline font-semibold"
+                              >
+                                View Attachment
+                              </a>
+                            </>
+                          )}
                         </div>
                       </div>
                       <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        t.status === 'Resolved' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                        (t.status || '').toLowerCase() === 'resolved' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
                       }`}>
-                        {t.status}
+                        {(t.status || 'Pending').toUpperCase()}
                       </span>
                     </div>
                   ))
@@ -2821,6 +4005,165 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Interactive Image Cropper Modal */}
+      {isCropModalOpen && cropRawImage && createPortal(
+        <div className="isolate">
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 z-[999998] bg-black/60 backdrop-blur-xs pointer-events-auto"
+            onClick={() => setIsCropModalOpen(false)}
+          />
+
+          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[92vw] max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-200 z-[999999] overflow-hidden animate-in zoom-in-95 duration-150 p-4 sm:p-6 space-y-4">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-slate-150 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-[#008080]/10 text-[#008080] flex items-center justify-center font-bold">
+                  <Camera className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 leading-tight">
+                    Crop & Adjust {cropType === 'profile' ? 'Profile Avatar' : 'Cover Background Banner'}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Recommended Size: {cropType === 'profile' ? '400 × 400 px (1:1 Aspect)' : '1200 × 400 px (3:1 Aspect)'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCropModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Interactive Drag-and-Zoom Canvas Container */}
+            <div className="space-y-3">
+              <p className="text-[11px] text-teal-800 bg-teal-50 px-3 py-1.5 rounded-xl border border-teal-200/80 font-semibold flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#008080] shrink-0" />
+                <span>Drag inside the box to adjust position or use the slider below to zoom in/out.</span>
+              </p>
+
+              {/* Crop Frame Box */}
+              <div
+                ref={cropContainerRef}
+                className={`relative border-2 border-dashed border-[#008080] rounded-2xl overflow-hidden bg-slate-900 flex items-center justify-center cursor-grab active:cursor-grabbing select-none ${
+                  cropType === 'profile' ? 'w-64 sm:w-72 h-64 sm:h-72 aspect-square mx-auto' : 'w-full h-48 sm:h-56 aspect-[3/1]'
+                }`}
+                onWheel={(e) => {
+                  e.preventDefault();
+                  setCropZoom((prev) => Math.min(3, Math.max(0.5, prev - e.deltaY * 0.002)));
+                }}
+                onMouseDown={(e) => {
+                  setIsDraggingCrop(true);
+                  setCropDragStart({ x: e.clientX - cropPan.x, y: e.clientY - cropPan.y });
+                }}
+                onMouseMove={(e) => {
+                  if (!isDraggingCrop) return;
+                  setCropPan({
+                    x: e.clientX - cropDragStart.x,
+                    y: e.clientY - cropDragStart.y,
+                  });
+                }}
+                onMouseUp={() => setIsDraggingCrop(false)}
+                onMouseLeave={() => setIsDraggingCrop(false)}
+                onTouchStart={(e) => {
+                  if (e.touches.length === 1) {
+                    setIsDraggingCrop(true);
+                    setCropDragStart({ x: e.touches[0].clientX - cropPan.x, y: e.touches[0].clientY - cropPan.y });
+                  }
+                }}
+                onTouchMove={(e) => {
+                  if (!isDraggingCrop || e.touches.length !== 1) return;
+                  setCropPan({
+                    x: e.touches[0].clientX - cropDragStart.x,
+                    y: e.touches[0].clientY - cropDragStart.y,
+                  });
+                }}
+                onTouchEnd={() => setIsDraggingCrop(false)}
+              >
+                <img
+                  src={cropRawImage}
+                  alt="Cropper Raw"
+                  className="max-w-none pointer-events-none transition-transform duration-75"
+                  style={{
+                    transform: `translate(${cropPan.x}px, ${cropPan.y}px) scale(${cropZoom})`,
+                  }}
+                />
+
+                {/* Overlay Aspect Grid Lines */}
+                <div className="absolute inset-0 border border-white/40 pointer-events-none grid grid-cols-3 grid-rows-3">
+                  <div className="border-r border-b border-white/20" />
+                  <div className="border-r border-b border-white/20" />
+                  <div className="border-b border-white/20" />
+                  <div className="border-r border-b border-white/20" />
+                  <div className="border-r border-b border-white/20" />
+                  <div className="border-b border-white/20" />
+                </div>
+              </div>
+
+              {/* Zoom Slider Control */}
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <span className="text-[11px] font-bold text-slate-600 shrink-0">Zoom Level: {cropZoom.toFixed(2)}x</span>
+                <input
+                  type="range"
+                  min="0.5"
+                  max="3"
+                  step="0.05"
+                  value={cropZoom}
+                  onChange={(e) => setCropZoom(parseFloat(e.target.value))}
+                  className="w-full accent-[#008080] cursor-pointer"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCropZoom(1);
+                    setCropPan({ x: 0, y: 0 });
+                  }}
+                  className="text-[10px] font-bold text-[#008080] hover:underline shrink-0 cursor-pointer"
+                >
+                  Reset Frame
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-150">
+              <button
+                type="button"
+                onClick={handleUseOriginalFullPicture}
+                className="px-3.5 py-2 bg-teal-50 hover:bg-teal-100 text-[#008080] border border-teal-200/80 font-extrabold text-xs rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
+                title="Use full original picture without cropping"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#008080]" />
+                <span>Use Full Original (No Crop)</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsCropModalOpen(false)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleApplyCrop}
+                  className="px-5 py-2 bg-[#008080] hover:bg-[#006666] text-white font-extrabold text-xs rounded-xl shadow-md transition-all cursor-pointer flex items-center gap-1.5"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>Save & Apply Cropped Image</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );

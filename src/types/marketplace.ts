@@ -110,3 +110,15 @@ export interface CartItem {
   product: Product;
   quantity: number;
 }
+
+export interface Review {
+  id: string;
+  user_id: string;
+  product_id: string;
+  order_id: string;
+  rating: number;
+  comment?: string;
+  image_urls?: string[];
+  created_at: string;
+  updated_at: string;
+}

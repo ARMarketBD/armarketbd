@@ -110,6 +110,20 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
     const sellerId = req.user!.id;
     const stats = db.getSellerOverviewStats(sellerId);
 
+    const sanitizedRecentOrders = (stats.recentOrders || []).map((o: any) => {
+      const copy = { ...o };
+      delete copy.buyer_phone;
+      delete copy.buyer_email;
+      delete copy.phone;
+      delete copy.email;
+      delete copy.sender_number;
+      delete copy.sender_phone;
+      delete copy.payment_sender_account;
+      delete copy.customer_phone;
+      delete copy.customer_email;
+      return copy;
+    });
+
     res.json({
       success: true,
       totalSales: stats.totalSales,
@@ -123,7 +137,7 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
       pendingOrders: stats.pendingOrders,
       sellerStatus: stats.sellerStatus,
       storeName: stats.storeName,
-      recentOrders: stats.recentOrders,
+      recentOrders: sanitizedRecentOrders,
     });
   } catch (error) {
     console.error('Error fetching seller overview stats:', error);
@@ -585,24 +599,37 @@ sellerRouter.get('/orders', (req: Request, res: Response): void => {
     });
 
     const allProducts = db.getAllProducts();
-    const enrichedSellerOrders = sellerOrders.map((o) => ({
-      ...o,
-      items: (o.items || []).map((item) => {
-        const prod = allProducts.find((p) => p.id === item.product_id);
-        const img =
-          (item as any).image_url ||
-          (item as any).image ||
-          prod?.image_url ||
-          ((prod as any)?.images && (prod as any).images[0]) ||
-          (prod as any)?.image ||
-          '';
-        return {
-          ...item,
-          image: img,
-          image_url: img,
-        };
-      }),
-    }));
+    const enrichedSellerOrders = sellerOrders.map((o) => {
+      const sanitized: Record<string, any> = { ...o };
+      delete sanitized.buyer_phone;
+      delete sanitized.buyer_email;
+      delete sanitized.phone;
+      delete sanitized.email;
+      delete sanitized.sender_number;
+      delete sanitized.sender_phone;
+      delete sanitized.payment_sender_account;
+      delete sanitized.customer_phone;
+      delete sanitized.customer_email;
+
+      return {
+        ...sanitized,
+        items: (sanitized.items || []).map((item: any) => {
+          const prod = allProducts.find((p) => p.id === item.product_id);
+          const img =
+            (item as any).image_url ||
+            (item as any).image ||
+            prod?.image_url ||
+            ((prod as any)?.images && (prod as any).images[0]) ||
+            (prod as any)?.image ||
+            '';
+          return {
+            ...item,
+            image: img,
+            image_url: img,
+          };
+        }),
+      };
+    });
 
     res.json({
       success: true,

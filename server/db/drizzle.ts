@@ -1,0 +1,451 @@
+import fs from 'fs';
+import path from 'path';
+import { DatabaseSync } from 'node:sqlite';
+import { drizzle } from 'drizzle-orm/sqlite-proxy';
+import * as schema from '@/server/db/schema';
+
+const dataDir = path.resolve(process.cwd(), 'data');
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+
+const dbPath = path.join(dataDir, 'sqlite.db');
+
+export const sqlite = new DatabaseSync(dbPath);
+sqlite.exec('PRAGMA journal_mode = WAL;');
+sqlite.exec('PRAGMA foreign_keys = ON;');
+
+// Drizzle ORM instance wrapping SQLite
+export const drizzleDb =
+// @ts-ignore
+ drizzle(
+  async (sql, params, method) => {
+    try {
+      if (method === 'get') {
+        const row = sqlite.prepare(sql).get(...params);
+        return { rows: row ? Object.values(row) : [] };
+      } else if (method === 'all' || method === 'values') {
+        const rows = sqlite.prepare(sql).all(...params);
+        return { rows: rows.map((r: any) => Object.values(r)) };
+      } else {
+        sqlite.prepare(sql).run(...params);
+        return { rows: [] };
+      }
+    } catch (err: any) {
+      console.error('Drizzle query execution error:', err?.message || err);
+      throw err;
+    }
+  },
+  { schema }
+);
+
+// Initialize database schema tables
+export function initializeDatabase() {
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL,
+      is_verified INTEGER NOT NULL DEFAULT 0,
+      verification_token TEXT,
+      verification_token_expires TEXT,
+      reset_token_hash TEXT,
+      reset_token_expires TEXT,
+      refresh_token_hash TEXT,
+      two_factor_secret TEXT,
+      two_factor_temp_secret TEXT,
+      two_factor_enabled INTEGER NOT NULL DEFAULT 0,
+      seller_status TEXT DEFAULT 'unverified',
+      business_type TEXT,
+      shop_id TEXT,
+      customer_id TEXT,
+      store_name TEXT,
+      store_description TEXT,
+      phone TEXT,
+      avatar TEXT,
+      cover_photo TEXT,
+      address TEXT,
+      bio TEXT,
+      is_locked INTEGER DEFAULT 0,
+      lock_reason TEXT,
+      admin_type TEXT,
+      permissions TEXT,
+      seller_commission_percent REAL,
+      seller_commission_active INTEGER DEFAULT 1,
+      kyc_data TEXT,
+      notifications TEXT,
+      addresses TEXT,
+      payment_methods TEXT,
+      tickets TEXT,
+      following_sellers TEXT,
+      reviews TEXT,
+      joined_groups TEXT,
+      posts TEXT,
+      cart TEXT,
+      wishlist TEXT,
+      cashback_balance REAL DEFAULT 0,
+      reward_points INTEGER DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS products (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      seller_name TEXT,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      price REAL NOT NULL,
+      old_price REAL,
+      category TEXT NOT NULL,
+      stock INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'active',
+      image_url TEXT,
+      video_url TEXT,
+      vendor_type TEXT,
+      sku TEXT,
+      brand TEXT,
+      badge TEXT,
+      is_featured INTEGER DEFAULT 0,
+      special_offer_id TEXT,
+      weight_kg REAL,
+      moq INTEGER,
+      country_source TEXT,
+      import_cost_bdt REAL,
+      supplier_location TEXT,
+      meta_title TEXT,
+      meta_keywords TEXT,
+      meta_description TEXT,
+      courier_status TEXT DEFAULT 'locked',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS orders (
+      id TEXT PRIMARY KEY,
+      buyer_id TEXT NOT NULL,
+      buyer_name TEXT NOT NULL,
+      buyer_customer_id TEXT,
+      buyer_phone TEXT,
+      buyer_address TEXT,
+      buyer_district TEXT,
+      items TEXT NOT NULL,
+      total_amount REAL NOT NULL,
+      sale_amount REAL,
+      marketplace_commission_type TEXT,
+      marketplace_commission_percent REAL,
+      marketplace_commission_amount REAL,
+      cod_fee REAL,
+      cod_commission_amount REAL,
+      seller_earnings REAL,
+      is_cod INTEGER DEFAULT 0,
+      payment_method TEXT,
+      payment_gateway TEXT,
+      is_advance_paid INTEGER DEFAULT 0,
+      requires_advance INTEGER DEFAULT 0,
+      advance_percent REAL,
+      advance_amount REAL,
+      paid_amount REAL,
+      due_amount REAL,
+      payment_choice TEXT,
+      sender_number TEXT,
+      payment_sender_account TEXT,
+      sender_phone TEXT,
+      transaction_id TEXT,
+      trx_id TEXT,
+      payment_status TEXT,
+      payment_verified_at TEXT,
+      payment_verified_by TEXT,
+      order_segment TEXT,
+      coupon_code TEXT,
+      coupon_discount REAL,
+      applied_discount REAL,
+      is_free_shipping INTEGER DEFAULT 0,
+      coupon_funded_by TEXT,
+      commission_rate REAL,
+      commission_amount REAL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      status_history TEXT,
+      invoice_number TEXT,
+      invoice_url TEXT,
+      delivery_partner TEXT,
+      tracking_code TEXT,
+      estimated_delivery TEXT,
+      shipping_cost REAL,
+      shipping_address TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS categories (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      slug TEXT NOT NULL,
+      icon TEXT,
+      image_url TEXT,
+      banner_url TEXT,
+      description TEXT,
+      is_active INTEGER DEFAULT 1,
+      created_at TEXT,
+      updated_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS brands (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      slug TEXT NOT NULL,
+      logo_url TEXT,
+      is_active INTEGER DEFAULT 1,
+      created_at TEXT,
+      updated_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS coupons (
+      id TEXT PRIMARY KEY,
+      code TEXT NOT NULL UNIQUE,
+      discount_type TEXT NOT NULL,
+      value REAL NOT NULL,
+      first_order_only INTEGER DEFAULT 0,
+      giftable_system INTEGER DEFAULT 0,
+      intention_strategy TEXT DEFAULT 'Manual Usage',
+      funded_by TEXT DEFAULT 'platform',
+      category_restriction TEXT,
+      min_purchase REAL DEFAULT 0,
+      max_discount REAL,
+      total_usage_limit INTEGER DEFAULT 1000,
+      per_user_limit INTEGER DEFAULT 1,
+      start_date TEXT,
+      expiry_date TEXT,
+      popup_deadline_hours INTEGER,
+      promote_banner_popup INTEGER DEFAULT 0,
+      banner_image TEXT,
+      status TEXT DEFAULT 'active',
+      times_used INTEGER DEFAULT 0,
+      created_at TEXT,
+      updated_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS commission_settings (
+      id TEXT PRIMARY KEY,
+      platform_commission_enabled INTEGER DEFAULT 1,
+      category_commission_enabled INTEGER DEFAULT 1,
+      seller_commission_enabled INTEGER DEFAULT 1,
+      retailer_commission_percent REAL DEFAULT 3.0,
+      wholesaler_commission_percent REAL DEFAULT 2.0,
+      importer_commission_percent REAL DEFAULT 1.5,
+      cod_commission_percent REAL DEFAULT 2.0,
+      cod_fee REAL DEFAULT 0,
+      category_commissions TEXT,
+      seller_commissions TEXT,
+      updated_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS tickets (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      user_name TEXT NOT NULL,
+      user_email TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      category TEXT DEFAULT 'General',
+      message TEXT NOT NULL,
+      attachment_url TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+  `);
+
+  // Migrate tickets table if columns are missing
+  try {
+    const ticketCols = sqlite.prepare("PRAGMA table_info('tickets')").all().map((c: any) => c.name);
+    if (!ticketCols.includes('attachment_url')) {
+      sqlite.exec('ALTER TABLE tickets ADD COLUMN attachment_url TEXT;');
+    }
+    if (!ticketCols.includes('category')) {
+      sqlite.exec("ALTER TABLE tickets ADD COLUMN category TEXT DEFAULT 'General';");
+    }
+  } catch (ticketErr) {
+    console.warn('Ticket column migration notice:', ticketErr);
+  }
+
+  // Migrate coupons table if columns are missing
+  try {
+    const couponCols = sqlite.prepare("PRAGMA table_info('coupons')").all().map((c: any) => c.name);
+    if (!couponCols.includes('intention_strategy')) {
+      sqlite.exec("ALTER TABLE coupons ADD COLUMN intention_strategy TEXT DEFAULT 'Manual Usage';");
+    }
+    if (!couponCols.includes('seller_type')) {
+      sqlite.exec("ALTER TABLE coupons ADD COLUMN seller_type TEXT DEFAULT 'All Merchants';");
+    }
+  } catch (colErr) {
+    console.warn('Coupon column migration notice:', colErr);
+  }
+
+  // Ensure users table allows buyer and seller with same email without crashing
+  try {
+    const userIndexes = sqlite.prepare("PRAGMA index_list('users')").all();
+    const hasStrictEmailUnique = userIndexes.some((idx: any) => idx.name === 'sqlite_autoindex_users_2');
+    if (hasStrictEmailUnique) {
+      // Migrate users table to remove strict global unique on email alone, replacing with unique per (email, role)
+      sqlite.exec(`
+        PRAGMA foreign_keys = OFF;
+        CREATE TABLE IF NOT EXISTS users_migration (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          email TEXT NOT NULL,
+          password_hash TEXT NOT NULL,
+          role TEXT NOT NULL,
+          is_verified INTEGER NOT NULL DEFAULT 0,
+          verification_token TEXT,
+          verification_token_expires TEXT,
+          reset_token_hash TEXT,
+          reset_token_expires TEXT,
+          refresh_token_hash TEXT,
+          two_factor_secret TEXT,
+          two_factor_temp_secret TEXT,
+          two_factor_enabled INTEGER NOT NULL DEFAULT 0,
+          seller_status TEXT DEFAULT 'unverified',
+          business_type TEXT,
+          shop_id TEXT,
+          customer_id TEXT,
+          store_name TEXT,
+          store_description TEXT,
+          phone TEXT,
+          avatar TEXT,
+          cover_photo TEXT,
+          address TEXT,
+          bio TEXT,
+          is_locked INTEGER DEFAULT 0,
+          lock_reason TEXT,
+          admin_type TEXT,
+          permissions TEXT,
+          seller_commission_percent REAL,
+          seller_commission_active INTEGER DEFAULT 1,
+          kyc_data TEXT,
+          notifications TEXT,
+          addresses TEXT,
+          payment_methods TEXT,
+          tickets TEXT,
+          following_sellers TEXT,
+          reviews TEXT,
+          joined_groups TEXT,
+          posts TEXT,
+          cart TEXT,
+          wishlist TEXT,
+          cashback_balance REAL DEFAULT 0,
+          reward_points INTEGER DEFAULT 0,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          UNIQUE(email, role)
+        );
+        INSERT OR IGNORE INTO users_migration SELECT * FROM users;
+        DROP TABLE users;
+        ALTER TABLE users_migration RENAME TO users;
+        PRAGMA foreign_keys = ON;
+      `);
+    }
+  } catch (uMigErr) {
+    console.warn('Users table migration notice:', uMigErr);
+  }
+}
+
+// Model serialization/deserialization helpers
+export function parseUserRow(row: any): any {
+  if (!row) return undefined;
+  return {
+    ...row,
+    is_verified: Boolean(row.is_verified),
+    two_factor_enabled: Boolean(row.two_factor_enabled),
+    is_locked: Boolean(row.is_locked),
+    seller_commission_active: Boolean(row.seller_commission_active),
+    permissions: typeof row.permissions === 'string' ? safeJsonParse(row.permissions, []) : row.permissions || [],
+    kyc_data: typeof row.kyc_data === 'string' ? safeJsonParse(row.kyc_data, undefined) : row.kyc_data,
+    notifications: typeof row.notifications === 'string' ? safeJsonParse(row.notifications, []) : row.notifications || [],
+    addresses: typeof row.addresses === 'string' ? safeJsonParse(row.addresses, []) : row.addresses || [],
+    payment_methods: typeof row.payment_methods === 'string' ? safeJsonParse(row.payment_methods, []) : row.payment_methods || [],
+    tickets: typeof row.tickets === 'string' ? safeJsonParse(row.tickets, []) : row.tickets || [],
+    following_sellers: typeof row.following_sellers === 'string' ? safeJsonParse(row.following_sellers, []) : row.following_sellers || [],
+    reviews: typeof row.reviews === 'string' ? safeJsonParse(row.reviews, []) : row.reviews || [],
+    joined_groups: typeof row.joined_groups === 'string' ? safeJsonParse(row.joined_groups, []) : row.joined_groups || [],
+    posts: typeof row.posts === 'string' ? safeJsonParse(row.posts, []) : row.posts || [],
+    cart: typeof row.cart === 'string' ? safeJsonParse(row.cart, []) : row.cart || [],
+    wishlist: typeof row.wishlist === 'string' ? safeJsonParse(row.wishlist, []) : row.wishlist || [],
+    cashback_balance: Number(row.cashback_balance || 0),
+    reward_points: Number(row.reward_points || 0),
+  };
+}
+
+export function parseProductRow(row: any): any {
+  if (!row) return undefined;
+  return {
+    ...row,
+    is_featured: Boolean(row.is_featured),
+    price: Number(row.price || 0),
+    old_price: row.old_price ? Number(row.old_price) : undefined,
+    stock: Number(row.stock || 0),
+    weight_kg: row.weight_kg ? Number(row.weight_kg) : undefined,
+    moq: row.moq ? Number(row.moq) : undefined,
+    import_cost_bdt: row.import_cost_bdt ? Number(row.import_cost_bdt) : undefined,
+  };
+}
+
+export function parseOrderRow(row: any): any {
+  if (!row) return undefined;
+  return {
+    ...row,
+    items: typeof row.items === 'string' ? safeJsonParse(row.items, []) : row.items || [],
+    status_history: typeof row.status_history === 'string' ? safeJsonParse(row.status_history, undefined) : row.status_history,
+    total_amount: Number(row.total_amount || 0),
+    sale_amount: row.sale_amount ? Number(row.sale_amount) : undefined,
+    marketplace_commission_percent: row.marketplace_commission_percent ? Number(row.marketplace_commission_percent) : undefined,
+    marketplace_commission_amount: row.marketplace_commission_amount ? Number(row.marketplace_commission_amount) : undefined,
+    cod_fee: row.cod_fee ? Number(row.cod_fee) : undefined,
+    cod_commission_amount: row.cod_commission_amount ? Number(row.cod_commission_amount) : undefined,
+    seller_earnings: row.seller_earnings ? Number(row.seller_earnings) : undefined,
+    is_cod: Boolean(row.is_cod),
+    is_advance_paid: Boolean(row.is_advance_paid),
+    requires_advance: Boolean(row.requires_advance),
+    advance_percent: row.advance_percent ? Number(row.advance_percent) : undefined,
+    advance_amount: row.advance_amount ? Number(row.advance_amount) : undefined,
+    paid_amount: row.paid_amount ? Number(row.paid_amount) : undefined,
+    due_amount: row.due_amount ? Number(row.due_amount) : undefined,
+    coupon_discount: row.coupon_discount ? Number(row.coupon_discount) : undefined,
+    applied_discount: row.applied_discount ? Number(row.applied_discount) : undefined,
+    is_free_shipping: Boolean(row.is_free_shipping),
+    commission_rate: row.commission_rate ? Number(row.commission_rate) : undefined,
+    commission_amount: row.commission_amount ? Number(row.commission_amount) : undefined,
+    shipping_cost: row.shipping_cost ? Number(row.shipping_cost) : undefined,
+  };
+}
+
+export function parseCouponRow(row: any): any {
+  if (!row) return undefined;
+  return {
+    ...row,
+    value: Number(row.value || 0),
+    first_order_only: Boolean(row.first_order_only),
+    giftable_system: Boolean(row.giftable_system),
+    min_purchase: Number(row.min_purchase || 0),
+    max_discount: row.max_discount !== null && row.max_discount !== undefined ? Number(row.max_discount) : undefined,
+    total_usage_limit: row.total_usage_limit !== null && row.total_usage_limit !== undefined ? Number(row.total_usage_limit) : 1000,
+    per_user_limit: row.per_user_limit !== null && row.per_user_limit !== undefined ? Number(row.per_user_limit) : 1,
+    popup_deadline_hours: row.popup_deadline_hours !== null && row.popup_deadline_hours !== undefined ? Number(row.popup_deadline_hours) : undefined,
+    promote_banner_popup: Boolean(row.promote_banner_popup),
+    times_used: Number(row.times_used || 0),
+    category_restriction: row.category_restriction || 'All Categories',
+    intention_strategy: row.intention_strategy || 'Manual Usage',
+    seller_type: row.seller_type || 'All Merchants',
+  };
+}
+
+function safeJsonParse(val: string, fallback: any) {
+  try {
+    return JSON.parse(val);
+  } catch {
+    return fallback;
+  }
+}
+
+export const db = drizzleDb;
