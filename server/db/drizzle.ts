@@ -11,6 +11,27 @@ if (!fs.existsSync(dataDir)) {
 
 const dbPath = path.join(dataDir, 'sqlite.db');
 
+// Suppress Node.js experimental SQLite warning
+if (typeof process !== 'undefined') {
+  const defaultEmitWarning = process.emitWarning;
+  process.emitWarning = (warning: string | Error, ...args: any[]) => {
+    const msg = typeof warning === 'string' ? warning : warning?.message || '';
+    if (msg.includes('SQLite') || msg.includes('node:sqlite')) {
+      return;
+    }
+    return (defaultEmitWarning as any).call(process, warning, ...args);
+  };
+  process.on('warning', (warning) => {
+    if (
+      warning.name === 'ExperimentalWarning' &&
+      (warning.message.includes('SQLite') || warning.message.includes('node:sqlite'))
+    ) {
+      return;
+    }
+    console.warn(warning);
+  });
+}
+
 export const sqlite = new DatabaseSync(dbPath);
 sqlite.exec('PRAGMA journal_mode = WAL;');
 sqlite.exec('PRAGMA foreign_keys = ON;');

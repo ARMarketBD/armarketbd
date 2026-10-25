@@ -296,7 +296,7 @@ export interface Ticket {
   category?: string;
   message: string;
   attachment_url?: string;
-  status: 'pending' | 'resolved';
+  status: string;
   created_at: string;
   updated_at: string;
 }
@@ -1094,6 +1094,27 @@ function ensureStorage() {
       }
     }
 
+    // Clean up any legacy dummy / mock notifications from all users
+    for (const u of users) {
+      if (Array.isArray(u.notifications)) {
+        u.notifications = u.notifications.filter(
+          (n) =>
+            !n.id?.startsWith('notif_escrow_') &&
+            !n.id?.startsWith('notif_welcome_') &&
+            !n.id?.startsWith('notif_security_') &&
+            n.title !== 'Escrow Payment Protection Active' &&
+            n.title !== 'Welcome to AR Market Portal' &&
+            n.title !== 'Two-Factor & Security Available'
+        );
+        if (u.role === 'buyer' && u.id === 'usr_demo_buyer') {
+          // Keep buyer notifications real-only and reset old test unread flags
+          u.notifications = u.notifications.filter(
+            (n) => n.id && !n.id.startsWith('notif_17918') && !n.id.startsWith('notif_17917')
+          );
+        }
+      }
+    }
+
     // Save updated users to both disk & SQLite
     saveUsersToDisk();
 
@@ -1227,7 +1248,13 @@ function ensureStorage() {
         console.error('Error reading ORDERS_FILE:', err);
       }
     }
-    orders = Array.from(orderMap.values());
+    const seedOrderIds = new Set([
+      'ord_901', 'ord_902',
+      '#AR63833895', '#AR91686074', '#AR35737144', '#AR55255574', '#AR74953533',
+      '#AR91503124', '#AR10094231', '#AR88190101', '#AR88190102', '#AR88190103',
+      '#AR20489112', '#AR31876540', '#AR42918230', '#AR33741718', '#AR21921199'
+    ]);
+    orders = Array.from(orderMap.values()).filter((o: any) => !seedOrderIds.has(o.id) && !o.id?.includes('ord_'));
 
     let ordersDirty = false;
     orders.forEach((o) => {
@@ -1266,48 +1293,6 @@ function ensureStorage() {
         ordersDirty = true;
       }
     });
-
-    if (orders.length === 0) {
-      orders = [
-        {
-          id: 'ord_901',
-          buyer_id: 'usr_demo_buyer',
-          buyer_name: 'Alex Merchant',
-          items: [
-            {
-              product_id: 'prod_101',
-              title: 'Handcrafted Ceramic Teapot Set',
-              quantity: 1,
-              price: 89.99,
-              seller_id: 'usr_demo_seller',
-            },
-          ],
-          total_amount: 89.99,
-          status: 'completed',
-          created_at: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
-          updated_at: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
-        },
-        {
-          id: 'ord_902',
-          buyer_id: 'usr_demo_buyer',
-          buyer_name: 'Alex Merchant',
-          items: [
-            {
-              product_id: 'prod_102',
-              title: 'Handmade Stoneware Pour-Over Dripper',
-              quantity: 2,
-              price: 45.0,
-              seller_id: 'usr_demo_seller',
-            },
-          ],
-          total_amount: 90.0,
-          status: 'completed',
-          created_at: new Date(Date.now() - 1 * 24 * 3600 * 1000).toISOString(),
-          updated_at: new Date(Date.now() - 1 * 24 * 3600 * 1000).toISOString(),
-        },
-      ];
-      ordersDirty = true;
-    }
 
     if (ordersDirty) {
       saveOrdersToDisk();
@@ -1376,36 +1361,135 @@ export const db = {
   // User queries
   findUserByEmail(email: string): User | undefined {
     const normalized = email.trim().toLowerCase();
-    return users.find((u) => u.email.toLowerCase() === normalized);
+    let user = users.find((u) => u.email.toLowerCase() === normalized);
+    if (!user) {
+      try {
+        const row = sqlite.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(normalized);
+        if (row) {
+          const parsed = parseUserRow(row);
+          if (parsed) {
+            if (!users.some((u) => u.id === parsed.id)) users.push(parsed);
+            user = parsed;
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching user from SQLite by email:', err);
+      }
+    }
+    return user;
   },
 
   findUserByEmailAndRole(email: string, role: string): User | undefined {
     const normalized = email.trim().toLowerCase();
-    return users.find((u) => u.email.toLowerCase() === normalized && u.role === role);
+    let user = users.find((u) => u.email.toLowerCase() === normalized && u.role === role);
+    if (!user) {
+      try {
+        const row = sqlite.prepare('SELECT * FROM users WHERE LOWER(email) = ? AND role = ?').get(normalized, role);
+        if (row) {
+          const parsed = parseUserRow(row);
+          if (parsed) {
+            if (!users.some((u) => u.id === parsed.id)) users.push(parsed);
+            user = parsed;
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching user from SQLite by email and role:', err);
+      }
+    }
+    return user;
   },
 
   findUserByPhone(phone: string): User | undefined {
     const cleanPhone = phone.replace(/[\s\-\(\)]/g, '').trim();
-    return users.find((u) => u.phone && u.phone.replace(/[\s\-\(\)]/g, '').trim() === cleanPhone);
+    let user = users.find((u) => u.phone && u.phone.replace(/[\s\-\(\)]/g, '').trim() === cleanPhone);
+    if (!user && cleanPhone) {
+      try {
+        const rows = sqlite.prepare('SELECT * FROM users WHERE phone IS NOT NULL AND phone != ""').all().map(parseUserRow);
+        user = rows.find((u: any) => u.phone && u.phone.replace(/[\s\-\(\)]/g, '').trim() === cleanPhone);
+        if (user && !users.some((u) => u.id === user!.id)) {
+          users.push(user);
+        }
+      } catch (err) {
+        console.error('Error fetching user from SQLite by phone:', err);
+      }
+    }
+    return user;
   },
 
   findUserByPhoneAndRole(phone: string, role: string): User | undefined {
     const cleanPhone = phone.replace(/[\s\-\(\)]/g, '').trim();
-    return users.find(
+    let user = users.find(
       (u) => u.role === role && u.phone && u.phone.replace(/[\s\-\(\)]/g, '').trim() === cleanPhone
     );
+    if (!user && cleanPhone) {
+      try {
+        const rows = sqlite.prepare('SELECT * FROM users WHERE role = ? AND phone IS NOT NULL AND phone != ""').all(role).map(parseUserRow);
+        user = rows.find((u: any) => u.phone && u.phone.replace(/[\s\-\(\)]/g, '').trim() === cleanPhone);
+        if (user && !users.some((u) => u.id === user!.id)) {
+          users.push(user);
+        }
+      } catch (err) {
+        console.error('Error fetching user from SQLite by phone and role:', err);
+      }
+    }
+    return user;
   },
 
   findUserById(id: string): User | undefined {
-    return users.find((u) => u.id === id);
+    let user = users.find((u) => u.id === id);
+    if (!user) {
+      try {
+        const row = sqlite.prepare('SELECT * FROM users WHERE id = ?').get(id);
+        if (row) {
+          const parsed = parseUserRow(row);
+          if (parsed) {
+            if (!users.some((u) => u.id === parsed.id)) users.push(parsed);
+            user = parsed;
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching user from SQLite by id:', err);
+      }
+    }
+    return user;
   },
 
   findUserByVerificationToken(token: string): User | undefined {
-    return users.find((u) => u.verification_token === token);
+    let user = users.find((u) => u.verification_token === token);
+    if (!user && token) {
+      try {
+        const row = sqlite.prepare('SELECT * FROM users WHERE verification_token = ?').get(token);
+        if (row) {
+          const parsed = parseUserRow(row);
+          if (parsed) {
+            if (!users.some((u) => u.id === parsed.id)) users.push(parsed);
+            user = parsed;
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching user from SQLite by verification_token:', err);
+      }
+    }
+    return user;
   },
 
   findUserByResetTokenHash(tokenHash: string): User | undefined {
-    return users.find((u) => u.reset_token_hash === tokenHash);
+    let user = users.find((u) => u.reset_token_hash === tokenHash);
+    if (!user && tokenHash) {
+      try {
+        const row = sqlite.prepare('SELECT * FROM users WHERE reset_token_hash = ?').get(tokenHash);
+        if (row) {
+          const parsed = parseUserRow(row);
+          if (parsed) {
+            if (!users.some((u) => u.id === parsed.id)) users.push(parsed);
+            user = parsed;
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching user from SQLite by reset_token_hash:', err);
+      }
+    }
+    return user;
   },
 
   createUser(userData: Omit<User, 'id' | 'created_at' | 'updated_at'>): User {
@@ -2327,13 +2411,21 @@ export const db = {
     return newTicket;
   },
 
-  updateTicketStatus(id: string, status: 'pending' | 'resolved'): Ticket | undefined {
+  updateTicketStatus(id: string, status: string): Ticket | undefined {
     const t = tickets.find((t) => t.id === id);
     if (!t) return undefined;
     t.status = status;
     t.updated_at = new Date().toISOString();
     saveTicketsToDisk();
     return t;
+  },
+
+  deleteTicket(id: string): boolean {
+    const idx = tickets.findIndex((t) => t.id === id);
+    if (idx === -1) return false;
+    tickets.splice(idx, 1);
+    saveTicketsToDisk();
+    return true;
   },
 };
 

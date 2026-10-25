@@ -67,111 +67,107 @@ authRouter.get('/csrf-token', (req: Request, res: Response) => {
   res.json({ csrfToken });
 });
 
-/**
- * POST /api/auth/register
- * Registers a new user account with hashed password and sends verification email
- */
-authRouter.post(
-  '/register',
-  authRateLimiter,
-  csrfProtection,
-  validateRegistration,
-  checkValidation,
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const { name, store_name, email, password, role = 'buyer', phone, business_type = 'Retailer' } = req.body;
+const handleRegister = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { name, store_name, email, password, role = 'buyer', phone, business_type = 'Retailer' } = req.body;
 
-      // Uniqueness rule: Allow max 1 Seller and 1 Customer account per email and phone
-      const accountType = role === 'seller' ? 'Seller' : 'Customer';
-      
-      const existingEmailRole = db.findUserByEmailAndRole(email, role);
-      if (existingEmailRole) {
+    // Uniqueness rule: Allow max 1 Seller and 1 Customer account per email and phone
+    const accountType = role === 'seller' ? 'Seller' : 'Customer';
+    
+    const existingEmailRole = db.findUserByEmailAndRole(email, role);
+    if (existingEmailRole) {
+      res.status(409).json({
+        error: `This Email Address is already registered for a ${accountType} account.`,
+      });
+      return;
+    }
+
+    if (phone && phone.trim()) {
+      const existingPhoneRole = db.findUserByPhoneAndRole(phone, role);
+      if (existingPhoneRole) {
         res.status(409).json({
-          error: `This Email Address is already registered for a ${accountType} account.`,
+          error: `This Mobile Number is already registered for a ${accountType} account.`,
         });
         return;
       }
-
-      if (phone && phone.trim()) {
-        const existingPhoneRole = db.findUserByPhoneAndRole(phone, role);
-        if (existingPhoneRole) {
-          res.status(409).json({
-            error: `This Mobile Number is already registered for a ${accountType} account.`,
-          });
-          return;
-        }
-      }
-
-      // Password hashing using bcrypt with cost factor 12
-      const salt = await bcrypt.genSalt(12);
-      const password_hash = await bcrypt.hash(password, salt);
-
-      // Generate verification token (expires in 24 hours)
-      const verification_token = tokenService.generateRandomString(32);
-      const verification_token_expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-
-      const user = db.createUser({
-        name: name || store_name,
-        email,
-        password_hash,
-        role: role as 'buyer' | 'seller',
-        phone: phone || '',
-        business_type: role === 'seller' ? business_type : undefined,
-        seller_status: role === 'seller' ? 'unverified' : undefined,
-        store_name: role === 'seller' ? (store_name || name) : undefined,
-        is_verified: false,
-        verification_token,
-        verification_token_expires,
-        reset_token_hash: null,
-        reset_token_expires: null,
-        refresh_token_hash: null,
-        two_factor_secret: null,
-        two_factor_enabled: false,
-      });
-
-      // Send verification email via Nodemailer
-      await emailService.sendVerificationEmail(user.email, verification_token, user.name);
-
-      // Real-time Admin Notification & Sidebar Badge Alert for new registrations
-      if (role === 'seller') {
-        const storeOrName = user.store_name || user.name;
-        db.notifyAdmins(
-          `New Seller Registration: ${storeOrName}`,
-          `New merchant account registered: ${storeOrName} (${user.business_type || 'Retailer'}). Shop ID: ${user.shop_id || 'Pending'}.`,
-          'verification',
-          'manage-sellers'
-        );
-      } else if (role === 'buyer') {
-        db.notifyAdmins(
-          `New Customer Account Created: ${user.name}`,
-          `New customer account registered: ${user.name} (${user.email}). Customer ID: ${user.customer_id || 'Assigned'}.`,
-          'alert',
-          'manage-customers'
-        );
-      }
-
-      // Issue Access & Refresh session tokens immediately for Auto-Login
-      const tokenPayload = { userId: user.id, email: user.email, role: user.role };
-      const accessToken = tokenService.generateAccessToken(tokenPayload);
-      const refreshToken = tokenService.generateRefreshToken(tokenPayload);
-
-      const refreshTokenHash = tokenService.hashToken(refreshToken);
-      db.updateUser(user.id, { refresh_token_hash: refreshTokenHash });
-
-      res.cookie('access_token', accessToken, getCookieOptions(req, false));
-      res.cookie('refresh_token', refreshToken, getCookieOptions(req, true));
-
-      res.status(201).json({
-        success: true,
-        message: 'Account created successfully! Auto-login complete.',
-        user: sanitizeUser(user),
-      });
-    } catch (err: any) {
-      console.error('Registration error:', err);
-      res.status(500).json({ error: 'Failed to create account. Please try again later.' });
     }
+
+    // Password hashing using bcrypt with cost factor 12
+    const salt = await bcrypt.genSalt(12);
+    const password_hash = await bcrypt.hash(password, salt);
+
+    // Generate verification token (expires in 24 hours)
+    const verification_token = tokenService.generateRandomString(32);
+    const verification_token_expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+    const user = db.createUser({
+      name: name || store_name,
+      email,
+      password_hash,
+      role: role as 'buyer' | 'seller',
+      phone: phone || '',
+      business_type: role === 'seller' ? business_type : undefined,
+      seller_status: role === 'seller' ? 'unverified' : undefined,
+      store_name: role === 'seller' ? (store_name || name) : undefined,
+      is_verified: false,
+      verification_token,
+      verification_token_expires,
+      reset_token_hash: null,
+      reset_token_expires: null,
+      refresh_token_hash: null,
+      two_factor_secret: null,
+      two_factor_enabled: false,
+    });
+
+    // Send verification email via Nodemailer
+    await emailService.sendVerificationEmail(user.email, verification_token, user.name);
+
+    // Real-time Admin Notification & Sidebar Badge Alert for new registrations
+    if (role === 'seller') {
+      const storeOrName = user.store_name || user.name;
+      db.notifyAdmins(
+        `New Seller Registration: ${storeOrName}`,
+        `New merchant account registered: ${storeOrName} (${user.business_type || 'Retailer'}). Shop ID: ${user.shop_id || 'Pending'}.`,
+        'verification',
+        'manage-sellers'
+      );
+    } else if (role === 'buyer') {
+      db.notifyAdmins(
+        `New Customer Account Created: ${user.name}`,
+        `New customer account registered: ${user.name} (${user.email}). Customer ID: ${user.customer_id || 'Assigned'}.`,
+        'alert',
+        'manage-customers'
+      );
+    }
+
+    // Issue Access & Refresh session tokens immediately for Auto-Login
+    const tokenPayload = { userId: user.id, email: user.email, role: user.role };
+    const accessToken = tokenService.generateAccessToken(tokenPayload);
+    const refreshToken = tokenService.generateRefreshToken(tokenPayload);
+
+    const refreshTokenHash = tokenService.hashToken(refreshToken);
+    db.updateUser(user.id, { refresh_token_hash: refreshTokenHash });
+
+    res.cookie('access_token', accessToken, getCookieOptions(req, false));
+    res.cookie('refresh_token', refreshToken, getCookieOptions(req, true));
+
+    res.status(201).json({
+      success: true,
+      message: 'Account created successfully! Auto-login complete.',
+      user: sanitizeUser(user),
+    });
+  } catch (err: any) {
+    console.error('Registration error:', err);
+    res.status(500).json({ error: 'Failed to create account. Please try again later.' });
   }
-);
+};
+
+/**
+ * POST /api/auth/register & /api/auth/signup
+ * Registers a new user account with hashed password and saves directly to SQLite database
+ */
+authRouter.post('/register', authRateLimiter, csrfProtection, validateRegistration, checkValidation, handleRegister);
+authRouter.post('/signup', authRateLimiter, csrfProtection, validateRegistration, checkValidation, handleRegister);
 
 /**
  * POST /api/auth/login
@@ -186,13 +182,12 @@ authRouter.post(
   checkValidation,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const { email, password } = req.body;
+      const { email, password, role } = req.body;
       const normalizedEmail = (email || '').toLowerCase().trim();
       const cleanPassword = (password || '').trim();
 
-      let user = db.findUserByEmail(normalizedEmail);
-
       // Auto-provision Super Admin if missing
+      let user = db.findUserByEmail(normalizedEmail);
       if (!user && normalizedEmail === 'admin@armarket.com') {
         const hash = bcrypt.hashSync('Admin@2026#Secure', 12);
         user = db.createUser({
@@ -215,27 +210,51 @@ authRouter.post(
         });
       }
 
-      if (!user) {
-        // Generic invalid credentials message to prevent user enumeration
+      // Find candidate accounts matching the email (and optional role)
+      let candidates = role
+        ? [db.findUserByEmailAndRole(normalizedEmail, role)].filter((u): u is User => Boolean(u))
+        : [];
+      if (candidates.length === 0) {
+        candidates = db.getAllUsers().filter((u) => u.email.toLowerCase() === normalizedEmail);
+      }
+
+      if (candidates.length === 0) {
         res.status(401).json({ error: 'Invalid email or password.' });
         return;
       }
 
-      let isPasswordValid = await bcrypt.compare(cleanPassword, user.password_hash);
-      // Ensure default super admin credentials always match
-      if (!isPasswordValid && normalizedEmail === 'admin@armarket.com' && (cleanPassword === 'Admin@2026#Secure' || password === 'Admin@2026#Secure')) {
-        const adminHash = bcrypt.hashSync('Admin@2026#Secure', 12);
-        db.updateUser(user.id, { password_hash: adminHash, role: 'admin', is_verified: true });
-        isPasswordValid = true;
-      }
-      if (!isPasswordValid && (normalizedEmail === 'seller@armarketbd.com' || normalizedEmail === 'alex@armarketbd.com') && cleanPassword === 'Password123!') {
-        isPasswordValid = true;
+      // Match password against candidate accounts
+      let matchedUser: User | undefined;
+      let isPasswordValid = false;
+
+      for (const candidate of candidates) {
+        const isValid = await bcrypt.compare(cleanPassword, candidate.password_hash);
+        if (isValid) {
+          matchedUser = candidate;
+          isPasswordValid = true;
+          break;
+        }
+        // Check default credentials for demo/admin accounts
+        if (normalizedEmail === 'admin@armarket.com' && (cleanPassword === 'Admin@2026#Secure' || password === 'Admin@2026#Secure')) {
+          const adminHash = bcrypt.hashSync('Admin@2026#Secure', 12);
+          db.updateUser(candidate.id, { password_hash: adminHash, role: 'admin', is_verified: true });
+          matchedUser = candidate;
+          isPasswordValid = true;
+          break;
+        }
+        if ((normalizedEmail === 'seller@armarketbd.com' || normalizedEmail === 'alex@armarketbd.com') && cleanPassword === 'Password123!') {
+          matchedUser = candidate;
+          isPasswordValid = true;
+          break;
+        }
       }
 
-      if (!isPasswordValid) {
+      if (!isPasswordValid || !matchedUser) {
         res.status(401).json({ error: 'Invalid email or password.' });
         return;
       }
+
+      user = matchedUser;
 
       // If user has 2FA enabled, require TOTP code before granting JWT session
       if (user.two_factor_enabled && user.two_factor_secret) {

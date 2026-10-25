@@ -45,6 +45,13 @@ ticketRouter.post('/', authMiddleware, upload.single('attachment'), (req: Reques
       attachment_url,
     });
 
+    db.notifyAdmins(
+      'New Support Ticket',
+      `New support ticket (${ticket.id}) submitted by ${user.name}: "${finalTitle}"`,
+      'alert',
+      'contact-support'
+    );
+
     // Also sync to user object if user exists
     const userObj = db.findUserById(user.id);
     if (userObj) {
@@ -88,24 +95,60 @@ ticketRouter.patch('/admin/:id/status', (req: Request, res: Response): void => {
   try {
     const { id } = req.params;
     const { status } = req.body;
-    const updated = db.updateTicketStatus(id, status);
+    const normalizedStatus = String(status || 'pending').toLowerCase();
+    const updated = db.updateTicketStatus(id, normalizedStatus);
     if (!updated) {
       res.status(404).json({ error: 'Ticket not found.' });
       return;
     }
-    // Update user tickets array if present
+    // Update user tickets array and dispatch real event notification to customer in strict English
     if (updated.user_id) {
       const user = db.findUserById(updated.user_id);
       if (user && Array.isArray(user.tickets)) {
         const mapped = user.tickets.map((t: any) =>
-          t.id === id ? { ...t, status: status === 'resolved' ? 'Resolved' : 'Pending' } : t
+          t.id === id ? { ...t, status: normalizedStatus === 'resolved' ? 'Resolved' : normalizedStatus === 'rejected' ? 'Rejected' : 'Pending' } : t
         );
         db.updateUser(user.id, { tickets: mapped });
       }
+
+      let notifMsg = '';
+      let notifTitle = '';
+      let notifType: 'success' | 'error' | 'info' | 'warning' = 'info';
+
+      if (normalizedStatus === 'resolved') {
+        notifMsg = `Your support ticket (ID: ${id}) has been marked as Resolved by Admin.`;
+        notifTitle = 'Support Ticket Resolved';
+        notifType = 'success';
+      } else if (normalizedStatus === 'rejected') {
+        notifMsg = `Your support ticket (ID: ${id}) has been Rejected by Admin.`;
+        notifTitle = 'Support Ticket Rejected';
+        notifType = 'error';
+      } else {
+        notifMsg = `Your support ticket (ID: ${id}) status has been updated to: ${normalizedStatus.toUpperCase()}.`;
+        notifTitle = 'Support Ticket Updated';
+        notifType = 'info';
+      }
+
+      db.addUserNotification(updated.user_id, notifMsg, notifType, notifTitle);
     }
     res.json({ success: true, ticket: updated });
   } catch (error) {
     console.error('Error updating ticket status:', error);
     res.status(500).json({ error: 'Failed to update ticket status.' });
+  }
+});
+
+ticketRouter.delete('/admin/:id', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    const success = db.deleteTicket(id);
+    if (!success) {
+      res.status(404).json({ error: 'Ticket not found.' });
+      return;
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting ticket:', error);
+    res.status(500).json({ error: 'Failed to delete ticket.' });
   }
 });

@@ -118,11 +118,37 @@ userRouter.put('/profile', (req: Request, res: Response): void => {
     }
 
     if (phone !== undefined) updates.phone = String(phone).trim();
-    if (avatar !== undefined) updates.avatar = String(avatar).trim();
+    if (avatar !== undefined) {
+      const avatarStr = String(avatar).trim();
+      if (avatarStr.startsWith('data:image/')) {
+        const base64Data = avatarStr.split(',')[1] || avatarStr;
+        const approxBytes = Math.ceil((base64Data.length * 3) / 4);
+        if (approxBytes > 2 * 1024 * 1024) {
+          res.status(400).json({
+            error: 'Image size must be less than 2MB. Please choose a smaller image.',
+          });
+          return;
+        }
+      }
+      updates.avatar = avatarStr;
+    }
     if (address !== undefined) updates.address = String(address).trim();
     if (bio !== undefined) updates.bio = String(bio).trim();
 
-    if (cover_photo !== undefined) updates.cover_photo = String(cover_photo).trim();
+    if (cover_photo !== undefined) {
+      const coverStr = String(cover_photo).trim();
+      if (coverStr.startsWith('data:image/')) {
+        const base64Data = coverStr.split(',')[1] || coverStr;
+        const approxBytes = Math.ceil((base64Data.length * 3) / 4);
+        if (approxBytes > 2 * 1024 * 1024) {
+          res.status(400).json({
+            error: 'Image size must be less than 2MB. Please choose a smaller image.',
+          });
+          return;
+        }
+      }
+      updates.cover_photo = coverStr;
+    }
 
     // Seller-specific profile fields
     if (req.user!.role === 'seller' || req.user!.role === 'admin') {
@@ -358,42 +384,26 @@ userRouter.get('/notifications', (req: Request, res: Response): void => {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
-    let notifs = Array.isArray(user.notifications) ? user.notifications : [];
-    if (notifs.length === 0) {
-      notifs = [
-        {
-          id: 'notif_escrow_1',
-          title: 'Escrow Payment Protection Active',
-          message: 'All your marketplace transactions are held safely in escrow until you inspect and approve delivered items.',
-          msg: 'All your marketplace transactions are held safely in escrow until you inspect and approve delivered items.',
-          type: 'success',
-          read: false,
-          created_at: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
-          date: 'Just now',
-        },
-        {
-          id: 'notif_welcome_1',
-          title: 'Welcome to AR Market Portal',
-          message: 'Explore retail, wholesale, and direct import orders with guaranteed buyer protection and IVR call confirmation.',
-          msg: 'Explore retail, wholesale, and direct import orders with guaranteed buyer protection and IVR call confirmation.',
-          type: 'info',
-          read: false,
-          created_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-          date: '2 hours ago',
-        },
-        {
-          id: 'notif_security_1',
-          title: 'Two-Factor & Security Available',
-          message: 'You can enable 2FA and manage your delivery addresses anytime from your dashboard settings.',
-          msg: 'You can enable 2FA and manage your delivery addresses anytime from your dashboard settings.',
-          type: 'info',
-          read: true,
-          created_at: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
-          date: '1 day ago',
-        },
-      ];
-      db.updateUser(user.id, { notifications: notifs });
+    const rawNotifs = Array.isArray(user.notifications) ? user.notifications : [];
+    
+    // Strictly filter out any fake, dummy, or mock seeded notifications
+    const realNotifs = rawNotifs.filter(
+      (n) =>
+        !n.id?.startsWith('notif_escrow_') &&
+        !n.id?.startsWith('notif_welcome_') &&
+        !n.id?.startsWith('notif_security_') &&
+        n.title !== 'Escrow Payment Protection Active' &&
+        n.title !== 'Welcome to AR Market Portal' &&
+        n.title !== 'Two-Factor & Security Available'
+    );
+
+    // If dummy notifications were purged, persist the clean real-only list
+    if (rawNotifs.length !== realNotifs.length) {
+      user.notifications = realNotifs;
+      db.updateUser(user.id, { notifications: realNotifs });
     }
+
+    let notifs = realNotifs;
 
     // Strictly convert any existing stored Bengali notifications into standard English
     let hasBengali = false;
@@ -481,7 +491,7 @@ userRouter.get('/support-tickets', (req: Request, res: Response): void => {
       description: t.message,
       message: t.message,
       attachment_url: t.attachment_url,
-      status: t.status === 'resolved' ? 'Resolved' : 'Pending',
+      status: t.status === 'resolved' ? 'Resolved' : t.status === 'rejected' ? 'Rejected' : 'Pending',
       date: t.created_at ? t.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
       created_at: t.created_at,
     }));
@@ -546,7 +556,7 @@ userRouter.post('/support-tickets', uploadTicket.single('attachment'), (req: Req
       description: created.message,
       message: created.message,
       attachment_url: created.attachment_url,
-      status: created.status === 'resolved' ? 'Resolved' : 'Pending',
+      status: created.status === 'resolved' ? 'Resolved' : created.status === 'rejected' ? 'Rejected' : 'Pending',
       date: created.created_at.split('T')[0],
       created_at: created.created_at,
     };
@@ -568,7 +578,7 @@ userRouter.post('/support-tickets', uploadTicket.single('attachment'), (req: Req
       description: t.message,
       message: t.message,
       attachment_url: t.attachment_url,
-      status: t.status === 'resolved' ? 'Resolved' : 'Pending',
+      status: t.status === 'resolved' ? 'Resolved' : t.status === 'rejected' ? 'Rejected' : 'Pending',
       date: t.created_at ? t.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
       created_at: t.created_at,
     }));
@@ -958,7 +968,7 @@ userRouter.post('/posts', (req: Request, res: Response): void => {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
-    const { group, content } = req.body;
+    const { group, content, image_url, video_url, article_title } = req.body;
     if (!content || !String(content).trim()) {
       res.status(400).json({ success: false, error: 'Post content is required.' });
       return;
@@ -968,6 +978,10 @@ userRouter.post('/posts', (req: Request, res: Response): void => {
       group: group || 'General Discussion',
       content: String(content).trim(),
       author_name: user.name || 'Customer',
+      author_avatar: user.avatar || '',
+      image_url: image_url ? String(image_url).trim() : undefined,
+      video_url: video_url ? String(video_url).trim() : undefined,
+      article_title: article_title ? String(article_title).trim() : undefined,
       created_at: new Date().toISOString(),
     };
     const existing = Array.isArray(user.posts) ? user.posts : [];

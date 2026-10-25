@@ -819,6 +819,7 @@ adminRouter.get('/notifications', (req: Request, res: Response): void => {
     const sanitizeNotification = (n: any) => {
       const desc = n.description || n.message || '';
       const title = n.title || '';
+      const category = n.category || 'order';
 
       // Check for legacy Bangla order status update
       const banglaMatch = desc.match(/সেলার\s*#?([^\s]+)\s*অর্ডার\s*#?([^\s\-]+)(?:-এর|\s+).*:\s*([A-Za-z0-9_]+)/i);
@@ -833,6 +834,7 @@ adminRouter.get('/notifications', (req: Request, res: Response): void => {
           message: `Seller ${sellerId} updated order ${orderId} status to: ${status}`,
           category: 'order',
           targetView: 'orders',
+          type: 'success' as const,
           unread: n.unread !== undefined ? n.unread : !n.read,
           read: n.read !== undefined ? n.read : !n.unread,
           time: n.time || 'Just now',
@@ -853,6 +855,7 @@ adminRouter.get('/notifications', (req: Request, res: Response): void => {
           message: `Seller ${sellerId} updated order ${orderId} status to: ${status}`,
           category: 'order',
           targetView: 'orders',
+          type: 'success' as const,
           unread: n.unread !== undefined ? n.unread : !n.read,
           read: n.read !== undefined ? n.read : !n.unread,
           time: n.time || 'Just now',
@@ -860,15 +863,16 @@ adminRouter.get('/notifications', (req: Request, res: Response): void => {
         };
       }
 
-      // If already a valid order category notification indicating a status update
-      if (n.category === 'order' && (title.toLowerCase().includes('status') || desc.toLowerCase().includes('status'))) {
+      // Accept valid real notification categories (order, verification, alert, payment, ticket, etc.)
+      if (['order', 'verification', 'alert', 'payment', 'ticket'].includes(category) || title || desc) {
         return {
-          ...n,
-          title: n.title || 'Order Status Updated',
+          id: n.id || `notif_${Math.random().toString(36).substring(2, 7)}`,
+          title: title || 'System Notification',
           description: desc,
           message: desc,
-          category: 'order',
-          targetView: 'orders',
+          category: category || 'alert',
+          targetView: n.targetView || (category === 'verification' ? 'seller-verification' : category === 'ticket' ? 'contact-support' : 'orders'),
+          type: (n.type as any) || (category === 'verification' ? 'warning' : category === 'ticket' ? 'error' : 'info'),
           unread: n.unread !== undefined ? n.unread : !n.read,
           read: n.read !== undefined ? n.read : !n.unread,
           time: n.time || 'Just now',
@@ -876,7 +880,6 @@ adminRouter.get('/notifications', (req: Request, res: Response): void => {
         };
       }
 
-      // Purge all other fake, dummy, or non-status notifications
       return null;
     };
 

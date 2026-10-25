@@ -261,7 +261,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           setAppliedCoupon(null);
           setDiscountAmount(0);
           setIsFreeShipping(false);
-          setCouponError(`⚠️ Coupon expired or invalid for this category.`);
+          setCouponError(`This coupon is only valid for products in the ${appliedCoupon.categoryRestriction} category.`);
           return;
         }
       }
@@ -379,7 +379,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
       if (!matchesCategory) {
         setIsValidatingCoupon(false);
-        setCouponError(`⚠️ Coupon expired or invalid for this category`);
+        setCouponError(`This coupon is only valid for products in the ${matchedCoupon.categoryRestriction} category.`);
         return;
       }
     }

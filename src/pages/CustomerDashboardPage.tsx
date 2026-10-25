@@ -38,6 +38,9 @@ import {
   Sparkles,
   Package,
   Zap,
+  Video,
+  Newspaper,
+  Send,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Product, CartItem } from '../types/marketplace';
@@ -94,6 +97,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const profileFileInputRef = useRef<HTMLInputElement>(null);
   const coverFileInputRef = useRef<HTMLInputElement>(null);
   const cropContainerRef = useRef<HTMLDivElement>(null);
+  const postImageInputRef = useRef<HTMLInputElement>(null);
+  const postVideoInputRef = useRef<HTMLInputElement>(null);
 
   // --- Cropper Modal & Image Upload Enhancements State ---
   const [isCropModalOpen, setIsCropModalOpen] = useState(false);
@@ -304,12 +309,19 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     };
   }, []);
 
-  // --- 6. Group Activity State ---
+  // --- 6. Group Activity & Modern Feed Publisher State ---
   const [joinedGroups, setJoinedGroups] = useState<any[]>([]);
   const [posts, setPosts] = useState<any[]>([]);
   const [comments, setComments] = useState<any[]>([]);
   const [newPostContent, setNewPostContent] = useState('');
   const [selectedGroupForPost, setSelectedGroupForPost] = useState('General Discussion');
+  const [postAttachmentImage, setPostAttachmentImage] = useState<string | null>(null);
+  const [postAttachmentVideo, setPostAttachmentVideo] = useState<string | null>(null);
+  const [postAttachmentVideoName, setPostAttachmentVideoName] = useState<string | null>(null);
+  const [isComposerExpanded, setIsComposerExpanded] = useState<boolean>(false);
+  const [isArticleModalOpen, setIsArticleModalOpen] = useState<boolean>(false);
+  const [articleTitle, setArticleTitle] = useState<string>('');
+  const [articleBody, setArticleBody] = useState<string>('');
 
   // --- 7. Notifications State ---
   const [notifications, setNotifications] = useState<any[]>([]);
@@ -654,7 +666,24 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
   useEffect(() => {
     fetchUserData();
-  }, []);
+    const notifInterval = setInterval(async () => {
+      try {
+        const authHeaders: Record<string, string> = {};
+        if (user?.id) authHeaders['x-user-id'] = user.id;
+        const res = await secureFetch('/api/user/notifications', { headers: authHeaders }).catch(() => null);
+        if (res && res.ok) {
+          const d = await res.json();
+          if (d.success && Array.isArray(d.notifications)) {
+            setNotifications(d.notifications);
+          }
+        }
+      } catch {
+        // silent
+      }
+    }, 5000);
+
+    return () => clearInterval(notifInterval);
+  }, [user?.id]);
 
   useEffect(() => {
     if (user) {
@@ -688,7 +717,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       if (coupon.categoryRestriction && coupon.categoryRestriction !== 'All Categories') {
         const matchesCategory = cart.some((item) => item.product.category?.toLowerCase() === coupon.categoryRestriction.toLowerCase());
         if (!matchesCategory) {
-          onShowToast(`⚠️ Coupon "${coupon.code}" is restricted to category: "${coupon.categoryRestriction}".`);
+          onShowToast(`This coupon is only valid for products in the ${coupon.categoryRestriction} category.`);
           return;
         }
       }
@@ -761,21 +790,82 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     }
   };
 
-  const handleAddPost = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newPostContent.trim()) return;
+  const handlePostImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onShowToast('⚠️ Please select a valid image file.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      onShowToast('⚠️ Image must be smaller than 8MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPostAttachmentImage(reader.result as string);
+      setIsComposerExpanded(true);
+      onShowToast('Photo attached to post!');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handlePostVideoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('video/')) {
+      onShowToast('⚠️ Please select a valid video file.');
+      return;
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      onShowToast('⚠️ Video file must be smaller than 50MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPostAttachmentVideo(reader.result as string);
+      setPostAttachmentVideoName(file.name);
+      setIsComposerExpanded(true);
+      onShowToast('Video attached to post!');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleAddPost = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const cleanContent = newPostContent.trim();
+    if (!cleanContent && !postAttachmentImage && !postAttachmentVideo && !articleTitle.trim()) {
+      onShowToast('⚠️ Please enter post text or attach media before sharing.');
+      return;
+    }
     try {
-      const res = await fetch('/api/user/posts', {
+      const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (user?.id) authHeaders['x-user-id'] = user.id;
+
+      const res = await secureFetch('/api/user/posts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ group: selectedGroupForPost, content: newPostContent }),
+        headers: authHeaders,
+        body: JSON.stringify({
+          group: selectedGroupForPost,
+          content: cleanContent || (articleTitle ? `[Article] ${articleTitle}` : 'Shared an update with the community.'),
+          image_url: postAttachmentImage || undefined,
+          video_url: postAttachmentVideo || undefined,
+          article_title: articleTitle.trim() || undefined,
+        }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
         setPosts(data.posts || [data.post, ...posts]);
         setNewPostContent('');
-        onShowToast('Post shared to Market Feed!');
+        setPostAttachmentImage(null);
+        setPostAttachmentVideo(null);
+        setPostAttachmentVideoName(null);
+        setArticleTitle('');
+        setIsComposerExpanded(false);
+        setIsArticleModalOpen(false);
+        onShowToast('🎉 Post shared to Market Feed successfully!');
       } else {
         onShowToast(`Failed: ${data.error || 'Could not publish post'}`);
       }
@@ -966,10 +1056,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       onShowToast('⚠️ Please select a valid image file.');
+      e.target.value = '';
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      onShowToast('⚠️ Image file size must be smaller than 8MB.');
+    if (file.size > 2 * 1024 * 1024) {
+      onShowToast('Image size must be less than 2MB. Please choose a smaller image.');
+      e.target.value = '';
       return;
     }
 
@@ -1052,10 +1144,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       onShowToast('⚠️ Please select a valid image file.');
+      e.target.value = '';
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      onShowToast('⚠️ Image file size must be smaller than 8MB.');
+    if (file.size > 2 * 1024 * 1024) {
+      onShowToast('Image size must be less than 2MB. Please choose a smaller image.');
+      e.target.value = '';
       return;
     }
 
@@ -1433,9 +1527,11 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               aria-label="View notifications"
             >
               <Bell className="w-4.5 h-4.5 text-slate-700" />
-              <span className="absolute -top-0.5 -right-0.5 min-w-[20px] h-[20px] px-1 bg-rose-500 text-white font-black text-[10px] rounded-full flex items-center justify-center shadow-xs ring-2 ring-white">
-                {unreadNotifCount > 0 ? (unreadNotifCount > 99 ? '99+' : unreadNotifCount) : '6'}
-              </span>
+              {unreadNotifCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[20px] h-[20px] px-1 bg-rose-500 text-white font-black text-[10px] rounded-full flex items-center justify-center shadow-xs ring-2 ring-white">
+                  {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+                </span>
+              )}
             </button>
 
             {/* Notification Dropdown Popover */}
@@ -1457,7 +1553,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       <div>
                         <h4 className="text-xs font-bold text-slate-800">Notifications</h4>
                         <p className="text-[10px] text-slate-400">
-                          {unreadNotifCount > 0 ? `${unreadNotifCount} unread update${unreadNotifCount > 1 ? 's' : ''}` : 'All caught up'}
+                          {unreadNotifCount > 0 ? `${unreadNotifCount} unread update${unreadNotifCount > 1 ? 's' : ''}` : '0 unread notifications · All caught up'}
                         </p>
                       </div>
                     </div>
@@ -2042,44 +2138,185 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 </span>
               </div>
 
-              {/* Quick Market Feed Publisher Box */}
-              <form onSubmit={handleAddPost} className="p-4 sm:p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 shadow-2xs">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-bold text-slate-800 flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#008080]" />
-                    <span>Publish Update to Market Feed</span>
-                  </h3>
-                  <select
-                    value={selectedGroupForPost}
-                    onChange={(e) => setSelectedGroupForPost(e.target.value)}
-                    className="bg-white border border-slate-200 text-xs px-3 py-1 rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-[#008080]/20"
-                  >
-                    <option value="General Discussion">General Market Discussion</option>
-                    <option value="Wholesale Deals">Wholesale Deals & Queries</option>
-                    <option value="Import Inquiries">Import Orders & Sourcing</option>
-                    <option value="Retail Community">Retail Offers</option>
-                  </select>
+              {/* Modern Social Feed Publisher Box (Screenshot Style) */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3 transition-all hover:border-slate-300">
+                {/* Top Row: User Profile Avatar + Clean Modern Input Box */}
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden bg-[#008080] text-white flex items-center justify-center font-black text-sm shrink-0 ring-2 ring-teal-500/15 shadow-2xs">
+                    {profilePhoto && profilePhoto.trim() ? (
+                      <img src={profilePhoto} alt="My Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      (profileName || user?.name || 'U').charAt(0).toUpperCase()
+                    )}
+                  </div>
+
+                  <div className="flex-1">
+                    <input
+                      type="text"
+                      value={newPostContent}
+                      onChange={(e) => setNewPostContent(e.target.value)}
+                      onFocus={() => setIsComposerExpanded(true)}
+                      placeholder="Start a post, share bulk inquiry, or review a seller..."
+                      className="w-full py-2.5 px-4 rounded-full bg-slate-100 hover:bg-slate-200/70 focus:bg-white text-xs sm:text-sm text-slate-800 placeholder-slate-500 border border-transparent focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/15 outline-none transition-all cursor-text font-medium"
+                    />
+                  </div>
                 </div>
 
-                <textarea
-                  rows={2}
-                  required
-                  value={newPostContent}
-                  onChange={(e) => setNewPostContent(e.target.value)}
-                  placeholder="Share a trade offer, product inquiry, or market update with AR Market BD buyers and vendors..."
-                  className="w-full p-3 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#008080] resize-none"
+                {/* Expanded Composer Panel */}
+                {isComposerExpanded && (
+                  <div className="space-y-3 pt-2 border-t border-slate-100 animate-in fade-in duration-150">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 text-xs text-slate-600 font-semibold">
+                        <span className="text-[11px] text-slate-400">Post Channel:</span>
+                        <select
+                          value={selectedGroupForPost}
+                          onChange={(e) => setSelectedGroupForPost(e.target.value)}
+                          className="bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-[#008080] px-2.5 py-1 focus:outline-none focus:border-[#008080] cursor-pointer"
+                        >
+                          <option value="General Discussion">General Market Discussion</option>
+                          <option value="Wholesale Deals">Wholesale Deals & Queries</option>
+                          <option value="Import Inquiries">Import Orders & Sourcing</option>
+                          <option value="Retail Community">Retail Offers</option>
+                        </select>
+                      </div>
+
+                      {articleTitle && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                          <Newspaper className="w-3 h-3 text-amber-600" />
+                          <span className="truncate max-w-[200px]">{articleTitle}</span>
+                          <button
+                            type="button"
+                            onClick={() => setArticleTitle('')}
+                            className="text-amber-500 hover:text-amber-800 ml-1 cursor-pointer font-black"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      )}
+                    </div>
+
+                    <textarea
+                      rows={3}
+                      value={newPostContent}
+                      onChange={(e) => setNewPostContent(e.target.value)}
+                      placeholder="What do you want to talk about? (Add trade volume, inquiry specs, pricing details, or seller review)..."
+                      className="w-full p-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-[#008080] resize-none"
+                    />
+
+                    {/* Attached Photo Preview */}
+                    {postAttachmentImage && (
+                      <div className="relative inline-block border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
+                        <img src={postAttachmentImage} alt="Post Attachment" className="max-h-48 object-cover rounded-xl" />
+                        <button
+                          type="button"
+                          onClick={() => setPostAttachmentImage(null)}
+                          className="absolute top-1.5 right-1.5 p-1 bg-black/70 hover:bg-black text-white rounded-full transition-colors cursor-pointer"
+                          title="Remove Photo"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Attached Video Preview */}
+                    {postAttachmentVideo && (
+                      <div className="relative border border-slate-200 rounded-xl overflow-hidden bg-black max-w-sm">
+                        <video src={postAttachmentVideo} controls className="max-h-48 w-full object-contain" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPostAttachmentVideo(null);
+                            setPostAttachmentVideoName(null);
+                          }}
+                          className="absolute top-1.5 right-1.5 p-1 bg-black/70 hover:bg-black text-white rounded-full transition-colors cursor-pointer z-10"
+                          title="Remove Video"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Hidden File Inputs for Photo & Video attachments */}
+                <input
+                  type="file"
+                  ref={postImageInputRef}
+                  accept="image/*"
+                  onChange={handlePostImageSelect}
+                  className="hidden"
+                />
+                <input
+                  type="file"
+                  ref={postVideoInputRef}
+                  accept="video/*"
+                  onChange={handlePostVideoSelect}
+                  className="hidden"
                 />
 
-                <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    className="px-5 py-2 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-2"
-                  >
-                    <Zap className="w-4 h-4" />
-                    <span>Share Post</span>
-                  </button>
+                {/* Action Buttons: Photo, Video, Write Article */}
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 flex-wrap">
+                  <div className="flex items-center gap-1 sm:gap-2">
+                    {/* 1. Photo Action Button */}
+                    <button
+                      type="button"
+                      onClick={() => postImageInputRef.current?.click()}
+                      className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 text-xs font-bold transition-colors cursor-pointer group"
+                    >
+                      <ImageIcon className="w-4 h-4 text-emerald-600 group-hover:scale-110 transition-transform" />
+                      <span>Photo</span>
+                    </button>
+
+                    {/* 2. Video Action Button */}
+                    <button
+                      type="button"
+                      onClick={() => postVideoInputRef.current?.click()}
+                      className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl text-slate-600 hover:text-teal-700 hover:bg-teal-50 text-xs font-bold transition-colors cursor-pointer group"
+                    >
+                      <Video className="w-4 h-4 text-[#008080] group-hover:scale-110 transition-transform" />
+                      <span>Video</span>
+                    </button>
+
+                    {/* 3. Write Article Action Button */}
+                    <button
+                      type="button"
+                      onClick={() => setIsArticleModalOpen(true)}
+                      className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl text-slate-600 hover:text-amber-700 hover:bg-amber-50 text-xs font-bold transition-colors cursor-pointer group"
+                    >
+                      <Newspaper className="w-4 h-4 text-amber-600 group-hover:scale-110 transition-transform" />
+                      <span>Write Article</span>
+                    </button>
+                  </div>
+
+                  {/* Post Trigger Button */}
+                  <div className="flex items-center gap-2">
+                    {isComposerExpanded && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsComposerExpanded(false);
+                          setPostAttachmentImage(null);
+                          setPostAttachmentVideo(null);
+                          setArticleTitle('');
+                        }}
+                        className="px-3 py-1.5 text-xs font-bold text-slate-400 hover:text-slate-600 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={!newPostContent.trim() && !postAttachmentImage && !postAttachmentVideo && !articleTitle.trim()}
+                      onClick={() => handleAddPost()}
+                      className="px-4 py-1.5 bg-[#008080] hover:bg-[#006666] disabled:opacity-50 disabled:hover:bg-[#008080] disabled:cursor-not-allowed text-white font-extrabold text-xs rounded-full shadow-xs transition-all cursor-pointer flex items-center gap-1.5 active:scale-98"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Post</span>
+                    </button>
+                  </div>
                 </div>
-              </form>
+              </div>
 
               {/* My Published Market Feed Posts List */}
               <div id="my-profile-posts-section" className="space-y-4">
@@ -2140,10 +2377,37 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           </span>
                         </div>
 
+                        {/* Article Headline if available */}
+                        {p.article_title && (
+                          <div className="p-3 bg-amber-50/70 border border-amber-200/70 rounded-xl space-y-1">
+                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-800 uppercase tracking-wider">
+                              <Newspaper className="w-3.5 h-3.5 text-amber-600" />
+                              <span>Article / Sourcing Inquiry</span>
+                            </div>
+                            <h4 className="font-extrabold text-sm text-slate-900 leading-snug">
+                              {p.article_title}
+                            </h4>
+                          </div>
+                        )}
+
                         {/* Post Body */}
                         <p className="text-slate-700 leading-relaxed font-medium text-xs whitespace-pre-wrap">
                           {p.content}
                         </p>
+
+                        {/* Attached Photo */}
+                        {p.image_url && (
+                          <div className="rounded-xl overflow-hidden border border-slate-200 max-h-80 bg-slate-100 flex items-center justify-center">
+                            <img src={p.image_url} alt="Attached Photo" className="w-full h-full object-cover" />
+                          </div>
+                        )}
+
+                        {/* Attached Video */}
+                        {p.video_url && (
+                          <div className="rounded-xl overflow-hidden border border-slate-200 max-h-80 bg-black">
+                            <video src={p.video_url} controls className="w-full max-h-80 object-contain" />
+                          </div>
+                        )}
 
                         {/* Post Footer Actions */}
                         <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
@@ -2235,7 +2499,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   <div>
                     <div className="text-slate-500 text-xs font-semibold mb-1">Total Orders</div>
                     <div className="text-2xl sm:text-3xl font-black text-slate-800 tabular-nums">
-                      {orders.length > 0 ? orders.length : 15}
+                      {orders.length}
                     </div>
                   </div>
                   <div className="w-10 h-10 rounded-2xl bg-teal-100/80 flex items-center justify-center text-[#008080] group-hover:scale-110 transition-transform">
@@ -2374,85 +2638,69 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 </div>
 
                 <div className="space-y-3">
-                  {(orders.length > 0 ? orders.slice(0, 3) : [
-                    {
-                      id: 'ARMBD10256',
-                      date: '22 Oct 2025',
-                      total: 950,
-                      status: 'delivered',
-                      items: [{ name: 'iPhone 15 Pro Max Case', qty: 1, price: 950, image: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?w=150&auto=format&fit=crop&q=80' }]
-                    },
-                    {
-                      id: 'ARMBD10255',
-                      date: '20 Oct 2025',
-                      total: 1299,
-                      status: 'processing',
-                      items: [{ name: 'Hair Straightener Combo', qty: 1, price: 1299, image: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=150&auto=format&fit=crop&q=80' }]
-                    },
-                    {
-                      id: 'ARMBD10254',
-                      date: '18 Oct 2025',
-                      total: 2450,
-                      status: 'shipped',
-                      items: [{ name: 'Skincare Set', qty: 1, price: 2450, image: 'https://images.unsplash.com/photo-1608248597359-9743c39958d5?w=150&auto=format&fit=crop&q=80' }]
-                    }
-                  ]).map((ord: any, idx: number) => {
-                    const firstItem = ord.items?.[0] || { name: 'Product Item', price: ord.total || 0, image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=150&auto=format&fit=crop&q=80' };
-                    const statusLower = (ord.status || '').toLowerCase();
-                    const isDelivered = statusLower === 'delivered';
-                    const isProcessing = statusLower === 'processing' || statusLower === 'pending';
-                    const isShipped = statusLower === 'shipped';
+                  {orders.length > 0 ? (
+                    orders.slice(0, 3).map((ord: any, idx: number) => {
+                      const firstItem = ord.items?.[0] || { name: 'Product Item', price: ord.total || 0, image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=150&auto=format&fit=crop&q=80' };
+                      const statusLower = (ord.status || '').toLowerCase();
+                      const isDelivered = statusLower === 'delivered';
+                      const isProcessing = statusLower === 'processing' || statusLower === 'pending';
+                      const isShipped = statusLower === 'shipped';
 
-                    return (
-                      <div
-                        key={ord.id || idx}
-                        onClick={() => setActiveTab('orders')}
-                        className="p-3 sm:p-4 rounded-2xl bg-slate-50/60 hover:bg-teal-50/30 border border-slate-200/80 hover:border-[#008080]/30 flex items-center justify-between gap-3 transition-all cursor-pointer group"
-                      >
-                        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                          <img
-                            src={firstItem.image || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=150&auto=format&fit=crop&q=80'}
-                            alt={firstItem.name}
-                            className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-slate-200 shrink-0 bg-white"
-                          />
-                          <div className="min-w-0">
-                            <h4 className="text-xs sm:text-sm font-bold text-slate-900 truncate group-hover:text-[#008080] transition-colors">
-                              {firstItem.name}
-                            </h4>
-                            <p className="text-[11px] text-slate-500 mt-0.5">
-                              Order #{ord.id}
-                            </p>
-                            <p className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1">
-                              <Clock className="w-3 h-3" />
-                              <span>{ord.date}</span>
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-                          <div className="text-right">
-                            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider mb-1 ${
-                              isDelivered ? 'bg-emerald-100 text-emerald-800' :
-                              isShipped ? 'bg-teal-100 text-teal-800' :
-                              'bg-blue-100 text-blue-800'
-                            }`}>
-                              {isDelivered && <CheckCircle className="w-3 h-3 text-emerald-600" />}
-                              {isShipped && <Package className="w-3 h-3 text-teal-600" />}
-                              {isProcessing && <Clock className="w-3 h-3 text-blue-600" />}
-                              <span>{ord.status}</span>
-                            </span>
-                            <div className="text-xs sm:text-sm font-black text-slate-900 tabular-nums">
-                              ৳{Number(ord.total || firstItem.price || 0).toLocaleString()}
+                      return (
+                        <div
+                          key={ord.id || idx}
+                          onClick={() => setActiveTab('orders')}
+                          className="p-3 sm:p-4 rounded-2xl bg-slate-50/60 hover:bg-teal-50/30 border border-slate-200/80 hover:border-[#008080]/30 flex items-center justify-between gap-3 transition-all cursor-pointer group"
+                        >
+                          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                            <img
+                              src={firstItem.image || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=150&auto=format&fit=crop&q=80'}
+                              alt={firstItem.name}
+                              className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-slate-200 shrink-0 bg-white"
+                            />
+                            <div className="min-w-0">
+                              <h4 className="text-xs sm:text-sm font-bold text-slate-900 truncate group-hover:text-[#008080] transition-colors">
+                                {firstItem.name}
+                              </h4>
+                              <p className="text-[11px] text-slate-500 mt-0.5">
+                                Order #{ord.id}
+                              </p>
+                              <p className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1">
+                                <Clock className="w-3 h-3" />
+                                <span>{ord.date}</span>
+                              </p>
                             </div>
                           </div>
 
-                          <div className="w-7 h-7 rounded-full bg-slate-200/60 group-hover:bg-[#008080] group-hover:text-white flex items-center justify-center text-slate-600 transition-colors">
-                            <ChevronRight className="w-4 h-4" />
+                          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+                            <div className="text-right">
+                              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider mb-1 ${
+                                isDelivered ? 'bg-emerald-100 text-emerald-800' :
+                                isShipped ? 'bg-teal-100 text-teal-800' :
+                                'bg-blue-100 text-blue-800'
+                              }`}>
+                                {isDelivered && <CheckCircle className="w-3 h-3 text-emerald-600" />}
+                                {isShipped && <Package className="w-3 h-3 text-teal-600" />}
+                                {isProcessing && <Clock className="w-3 h-3 text-blue-600" />}
+                                <span>{ord.status}</span>
+                              </span>
+                              <div className="text-xs sm:text-sm font-black text-slate-900 tabular-nums">
+                                ৳{Number(ord.total || firstItem.price || 0).toLocaleString()}
+                              </div>
+                            </div>
+
+                            <div className="w-7 h-7 rounded-full bg-slate-200/60 group-hover:bg-[#008080] group-hover:text-white flex items-center justify-center text-slate-600 transition-colors">
+                              <ChevronRight className="w-4 h-4" />
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })
+                  ) : (
+                    <div className="text-center py-8 text-xs text-slate-400">
+                      No orders placed yet
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -2963,15 +3211,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   <Bell className="w-5 h-5 text-[#008080]" />
                   <span>Notifications Center</span>
                 </h2>
-                <button
-                  onClick={() => {
-                    setNotifications(notifications.map((n) => ({ ...n, read: true })));
-                    onShowToast('All notifications marked as read.');
-                  }}
-                  className="text-xs font-semibold text-[#008080] hover:underline cursor-pointer"
-                >
-                  Mark All as Read
-                </button>
+                {unreadNotifCount > 0 && (
+                  <button
+                    onClick={handleMarkAllNotificationsRead}
+                    className="text-xs font-semibold text-[#008080] hover:underline cursor-pointer"
+                  >
+                    Mark All as Read
+                  </button>
+                )}
               </div>
 
               <div className="space-y-3.5">
@@ -3192,11 +3439,16 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           )}
 
                           <p className="text-[11px] text-slate-600 leading-relaxed">{c.desc}</p>
-                          {c.categoryRestriction && c.categoryRestriction !== 'All Categories' && (
-                            <div className="text-[10px] text-slate-500">
-                              Category: <strong className="text-slate-700">{c.categoryRestriction}</strong>
-                            </div>
-                          )}
+                          <div className="pt-0.5">
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold border ${
+                              c.categoryRestriction && c.categoryRestriction !== 'All Categories'
+                                ? 'bg-teal-50 text-[#008080] border-teal-200'
+                                : 'bg-slate-100 text-slate-700 border-slate-200'
+                            }`}>
+                              <Tag className="w-3 h-3 text-[#008080]" />
+                              <span>Category: <strong className="font-extrabold">{c.categoryRestriction || 'All Categories'}</strong></span>
+                            </span>
+                          </div>
                         </div>
 
                         <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[10px]">
@@ -3767,7 +4019,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       <option value="Damaged">Damaged / Defective Product Received</option>
                       <option value="WrongItem">Wrong Item Delivered</option>
                       <option value="Refund">Escrow Payment & Refund Dispute</option>
-                      <option value="Account">Seller Verification & Account Issue</option>
+                      <option value="Account">Account Issue</option>
                       <option value="Quality">Product Quality & Description Mismatch</option>
                       <option value="General">General Inquiry & Support</option>
                     </select>
@@ -3858,8 +4110,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           )}
                         </div>
                       </div>
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        (t.status || '').toLowerCase() === 'resolved' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                        (t.status || '').toLowerCase() === 'resolved'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : (t.status || '').toLowerCase() === 'rejected'
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : 'bg-amber-50 text-amber-700 border-amber-200'
                       }`}>
                         {(t.status || 'Pending').toUpperCase()}
                       </span>
@@ -4160,6 +4416,161 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   <span>Save & Apply Cropped Image</span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Write Article / Bulk Sourcing Inquiry Modal */}
+      {isArticleModalOpen && createPortal(
+        <div className="isolate">
+          <div
+            className="fixed inset-0 z-[999998] bg-black/60 backdrop-blur-xs pointer-events-auto"
+            onClick={() => setIsArticleModalOpen(false)}
+          />
+          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[92vw] max-w-xl max-h-[90vh] bg-white rounded-3xl shadow-2xl border border-slate-200 z-[999999] overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col">
+            {/* Header */}
+            <div className="p-4 sm:p-5 border-b border-slate-150 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold">
+                  <Newspaper className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 leading-tight">Write Market Article & Inquiry</h3>
+                  <p className="text-[11px] text-slate-500">Publish in-depth trade specifications, seller reviews, or sourcing requirements</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsArticleModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Target Market Channel</label>
+                <select
+                  value={selectedGroupForPost}
+                  onChange={(e) => setSelectedGroupForPost(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-[#008080] focus:outline-none focus:border-[#008080] cursor-pointer"
+                >
+                  <option value="General Discussion">General Market Discussion</option>
+                  <option value="Wholesale Deals">Wholesale Deals & Queries</option>
+                  <option value="Import Inquiries">Import Orders & Sourcing</option>
+                  <option value="Retail Community">Retail Offers</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Article / Inquiry Headline <span className="text-rose-500">*</span></label>
+                <input
+                  type="text"
+                  required
+                  value={articleTitle}
+                  onChange={(e) => setArticleTitle(e.target.value)}
+                  placeholder="e.g. Sourcing 5,000 Pcs Premium Cotton Twill – Looking for Verified Exporter"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#008080] rounded-xl text-xs sm:text-sm font-bold text-slate-900 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Article Body / Inquiry Description <span className="text-rose-500">*</span></label>
+                <textarea
+                  rows={5}
+                  required
+                  value={articleBody}
+                  onChange={(e) => setArticleBody(e.target.value)}
+                  placeholder="Write full detailed specifications, target unit price, delivery timeline, payment terms, or comprehensive seller feedback..."
+                  className="w-full p-3.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#008080] rounded-xl text-xs sm:text-sm text-slate-800 outline-none resize-none leading-relaxed"
+                />
+              </div>
+
+              {/* Optional Article Attachment Photo */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Article Cover / Reference Photo (Optional)</label>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => postImageInputRef.current?.click()}
+                    className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <ImageIcon className="w-4 h-4 text-emerald-600" />
+                    <span>{postAttachmentImage ? 'Change Image' : 'Attach Photo'}</span>
+                  </button>
+                  {postAttachmentImage && (
+                    <div className="relative inline-block">
+                      <img src={postAttachmentImage} alt="Article Attachment" className="w-12 h-12 object-cover rounded-xl border border-slate-200" />
+                      <button
+                        type="button"
+                        onClick={() => setPostAttachmentImage(null)}
+                        className="absolute -top-1.5 -right-1.5 p-0.5 bg-rose-500 text-white rounded-full shadow-xs cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 sm:p-5 border-t border-slate-150 bg-slate-50 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setIsArticleModalOpen(false)}
+                className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!articleTitle.trim() || !articleBody.trim()}
+                onClick={async () => {
+                  if (!articleTitle.trim() || !articleBody.trim()) {
+                    onShowToast('⚠️ Article headline and body description are required.');
+                    return;
+                  }
+                  try {
+                    const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+                    if (user?.id) authHeaders['x-user-id'] = user.id;
+
+                    const res = await secureFetch('/api/user/posts', {
+                      method: 'POST',
+                      headers: authHeaders,
+                      body: JSON.stringify({
+                        group: selectedGroupForPost,
+                        content: articleBody.trim(),
+                        article_title: articleTitle.trim(),
+                        image_url: postAttachmentImage || undefined,
+                        video_url: postAttachmentVideo || undefined,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                      setPosts(data.posts || [data.post, ...posts]);
+                      setArticleTitle('');
+                      setArticleBody('');
+                      setPostAttachmentImage(null);
+                      setPostAttachmentVideo(null);
+                      setIsArticleModalOpen(false);
+                      onShowToast('🎉 Article published to Market Feed successfully!');
+                    } else {
+                      onShowToast(`Failed: ${data.error || 'Could not publish article'}`);
+                    }
+                  } catch {
+                    onShowToast('Network error publishing article.');
+                  }
+                }}
+                className="px-5 py-2 bg-[#008080] hover:bg-[#006666] disabled:opacity-50 disabled:hover:bg-[#008080] disabled:cursor-not-allowed text-white font-extrabold text-xs rounded-xl shadow-md transition-all cursor-pointer flex items-center gap-1.5"
+              >
+                <Send className="w-4 h-4" />
+                <span>Publish Article to Feed</span>
+              </button>
             </div>
           </div>
         </div>,

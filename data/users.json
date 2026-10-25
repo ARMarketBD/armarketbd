@@ -153,62 +153,7 @@
     "seller_commission_percent": null,
     "seller_commission_active": false,
     "kyc_data": null,
-    "notifications": [
-      {
-        "id": "notif_1791830217947_23djp",
-        "title": "Order Status: READY_FOR_SHIPMENT",
-        "message": "Your order #AR91686074 status has been updated to: READY_FOR_SHIPMENT",
-        "type": "success",
-        "read": false,
-        "created_at": "2026-10-12T18:36:57.947Z",
-        "msg": "Your order #AR91686074 status has been updated to: READY_FOR_SHIPMENT"
-      },
-      {
-        "id": "notif_1791829587130_vo52m",
-        "title": "Order Status: PACKING",
-        "message": "Your order #AR91686074 status has been updated to: PACKING",
-        "type": "success",
-        "read": false,
-        "created_at": "2026-10-12T18:26:27.130Z",
-        "msg": "Your order #AR91686074 status has been updated to: PACKING"
-      },
-      {
-        "id": "notif_1791744076458_ihncz",
-        "message": "Your order #AR35737144 status has been updated to: PACKING",
-        "type": "success",
-        "read": false,
-        "created_at": "2026-10-11T18:41:16.458Z",
-        "title": "Order Status: PACKING",
-        "msg": "Your order #AR35737144 status has been updated to: PACKING"
-      },
-      {
-        "id": "notif_1791744005903_pqj19",
-        "message": "Your order #AR88190102 status has been updated to: SHIPPED",
-        "type": "success",
-        "read": false,
-        "created_at": "2026-10-11T18:40:05.903Z",
-        "title": "Order Status: SHIPPED",
-        "msg": "Your order #AR88190102 status has been updated to: SHIPPED"
-      },
-      {
-        "id": "notif_1791743997996_3whmb",
-        "message": "Your order #AR88190102 status has been updated to: READY_FOR_SHIPMENT",
-        "type": "success",
-        "read": false,
-        "created_at": "2026-10-11T18:39:57.996Z",
-        "title": "Order Status: READY_FOR_SHIPMENT",
-        "msg": "Your order #AR88190102 status has been updated to: READY_FOR_SHIPMENT"
-      },
-      {
-        "id": "notif_1791743989094_tk1bi",
-        "message": "Your order #AR88190102 status has been updated to: PACKING",
-        "type": "success",
-        "read": false,
-        "created_at": "2026-10-11T18:39:49.094Z",
-        "title": "Order Status: PACKING",
-        "msg": "Your order #AR88190102 status has been updated to: PACKING"
-      }
-    ],
+    "notifications": [],
     "addresses": [],
     "payment_methods": [],
     "tickets": [],
