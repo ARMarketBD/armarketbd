@@ -801,9 +801,22 @@ userRouter.get('/reviews/eligibility/:productId', (req: Request, res: Response):
       return;
     }
 
+    // Strict Seller Account Permanent Block
+    if (user.role === 'seller') {
+      res.json({
+        success: true,
+        isEligible: false,
+        hasReviewed: false,
+        isSeller: true,
+        eligibleOrderIds: [],
+        message: 'Seller accounts are strictly prohibited from submitting reviews.',
+      });
+      return;
+    }
+
     const { productId } = req.params;
     
-    // Check if the user has ordered the product and the status is 'delivered' or 'cancelled'
+    // Check if the user has ordered the product and the status is strictly 'delivered' or 'cancelled'
     const allOrders = db.getAllOrders();
     const userOrders = allOrders.filter(
       (o) =>
@@ -818,16 +831,34 @@ userRouter.get('/reviews/eligibility/:productId', (req: Request, res: Response):
         o.items.some((item) => item.product_id === productId)
     );
 
-    // Filter out orders that already have a review
-    const unreviewedEligibleOrders = eligibleOrders.filter((order) => {
-      const existingReview = db.findReview(order.id, productId);
-      return !existingReview;
-    });
+    if (eligibleOrders.length === 0) {
+      res.json({
+        success: true,
+        isEligible: false,
+        hasReviewed: false,
+        isSeller: false,
+        eligibleOrderIds: [],
+        message: 'No delivered or cancelled order found for this product.',
+      });
+      return;
+    }
+
+    // Check for an existing review submitted by this user for this product across eligible orders
+    const allReviews = db.getAllReviews();
+    const existingReview = allReviews.find(
+      (r) =>
+        r.product_id === productId &&
+        (r.user_id === user.id || eligibleOrders.some((o) => o.id === r.order_id))
+    );
 
     res.json({
       success: true,
-      isEligible: unreviewedEligibleOrders.length > 0,
-      eligibleOrderIds: unreviewedEligibleOrders.map(o => o.id),
+      isEligible: true,
+      hasReviewed: Boolean(existingReview),
+      isSeller: false,
+      existingReview: existingReview || null,
+      eligibleOrderIds: eligibleOrders.map((o) => o.id),
+      activeOrderId: existingReview?.order_id || eligibleOrders[0]?.id,
     });
   } catch (error) {
     console.error('Error checking review eligibility:', error);
@@ -835,12 +866,21 @@ userRouter.get('/reviews/eligibility/:productId', (req: Request, res: Response):
   }
 });
 
-// POST /api/user/reviews - Submits a review
+// POST /api/user/reviews - Submits or updates a verified review
 userRouter.post('/reviews', (req: Request, res: Response): void => {
   try {
     const user = db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
+      return;
+    }
+
+    // Strict Seller Account Permanent Block
+    if (user.role === 'seller') {
+      res.status(403).json({
+        success: false,
+        error: 'Sellers are strictly prohibited from submitting reviews or ratings.',
+      });
       return;
     }
 
@@ -851,17 +891,29 @@ userRouter.post('/reviews', (req: Request, res: Response): void => {
       return;
     }
 
+    const numRating = Number(rating);
+    if (isNaN(numRating) || numRating < 1 || numRating > 5) {
+      res.status(400).json({ success: false, error: 'Rating must be a number between 1 and 5.' });
+      return;
+    }
+
     // 1. Strict Eligibility Validation
     const allOrders = db.getAllOrders();
-    const order = allOrders.find((o) => o.id === order_id && o.buyer_id === user.id);
+    const order = allOrders.find(
+      (o) =>
+        o.id === order_id &&
+        (o.buyer_id === user.id ||
+          (user.customer_id && o.buyer_customer_id === user.customer_id) ||
+          (user.phone && (o.buyer_phone === user.phone || o.sender_number === user.phone)))
+    );
     
     if (!order) {
-      res.status(404).json({ success: false, error: 'Order not found.' });
+      res.status(404).json({ success: false, error: 'Order not found or does not belong to your account.' });
       return;
     }
 
     if (order.status !== 'delivered' && order.status !== 'cancelled') {
-      res.status(400).json({ success: false, error: 'Review only allowed for Delivered or Cancelled orders.' });
+      res.status(400).json({ success: false, error: 'Reviews are only allowed for Delivered or Cancelled orders.' });
       return;
     }
 
@@ -871,29 +923,60 @@ userRouter.post('/reviews', (req: Request, res: Response): void => {
       return;
     }
 
-    // 2. Anti-Fake Review Validation
+    const orderItem = order.items.find((item) => item.product_id === product_id);
+    const allProducts = db.getAllProducts();
+    const product = allProducts.find((p) => p.id === product_id);
+    const sellerId = orderItem?.seller_id || product?.seller_id || '';
+    const productTitle = orderItem?.title || product?.title || 'Product';
+
+    // 2. Check if a review already exists (Edit vs Create)
     const existingReview = db.findReview(order_id, product_id);
     if (existingReview) {
-      res.status(409).json({ success: false, error: 'Review already exists for this product in this order.' });
+      existingReview.rating = numRating;
+      existingReview.comment = comment ? String(comment).trim() : '';
+      if (image_urls) {
+        existingReview.image_urls = Array.isArray(image_urls) ? image_urls : [];
+      }
+      if (!existingReview.user_name) existingReview.user_name = user.name;
+      if (!existingReview.product_title) existingReview.product_title = productTitle;
+      if (!existingReview.seller_id) existingReview.seller_id = sellerId;
+      existingReview.updated_at = new Date().toISOString();
+      db.saveReview(existingReview);
+
+      res.json({
+        success: true,
+        isEdit: true,
+        review: existingReview,
+        message: 'Review updated successfully.',
+      });
       return;
     }
 
-    // 3. Save Review
+    // 3. Save New Review
     const newRev: Review = {
-      id: `rev_${Date.now()}`,
+      id: `rev_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       user_id: user.id,
+      user_name: user.name || 'Customer',
       product_id,
+      product_title: productTitle,
+      seller_id: sellerId,
       order_id,
-      rating: Number(rating),
+      rating: numRating,
       comment: comment ? String(comment).trim() : undefined,
       image_urls: Array.isArray(image_urls) ? image_urls : [],
+      status: 'published',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
 
     db.saveReview(newRev);
 
-    res.json({ success: true, review: newRev });
+    res.json({
+      success: true,
+      isEdit: false,
+      review: newRev,
+      message: 'Review submitted successfully.',
+    });
   } catch (error) {
     console.error('Error submitting review:', error);
     res.status(500).json({ success: false, error: 'Failed to submit review.' });
@@ -914,7 +997,7 @@ userRouter.get('/groups', (req: Request, res: Response): void => {
   }
 });
 
-// POST /api/user/groups - Joins/follows a market channel in database
+// POST /api/user/groups - Joins or creates a community group in database
 userRouter.post('/groups', (req: Request, res: Response): void => {
   try {
     const user = db.findUserById(req.user!.id);
@@ -922,27 +1005,64 @@ userRouter.post('/groups', (req: Request, res: Response): void => {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
-    const { name, members } = req.body;
+    const { name, description, category, members, isNewGroup, icon, bg_color, image_url } = req.body;
     if (!name || !String(name).trim()) {
-      res.status(400).json({ success: false, error: 'Channel name is required.' });
+      res.status(400).json({ success: false, error: 'Group name is required.' });
       return;
     }
     const existing = Array.isArray(user.joined_groups) ? user.joined_groups : [];
-    if (existing.some((g: any) => g.name === name)) {
-      res.json({ success: true, groups: existing });
+    const cleanName = String(name).trim();
+
+    if (existing.some((g: any) => g.name === cleanName)) {
+      res.json({ success: true, message: 'Already joined this group.', groups: existing });
       return;
     }
+
     const newGroup = {
-      id: Date.now(),
-      name: String(name).trim(),
+      id: `grp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      name: cleanName,
+      description: description ? String(description).trim() : 'Community group for traders and shoppers.',
+      category: category || 'General Discussion',
       members: Number(members) || 1,
+      isCreator: Boolean(isNewGroup),
+      created_by: user.id,
+      created_by_name: user.name || 'Customer',
+      icon: icon || 'Users',
+      bg_color: bg_color || 'bg-teal-500',
+      image_url: image_url ? String(image_url).trim() : undefined,
+      created_at: new Date().toISOString(),
     };
+
     const updated = [...existing, newGroup];
     db.updateUser(user.id, { joined_groups: updated });
-    res.json({ success: true, group: newGroup, groups: updated });
+    res.json({
+      success: true,
+      message: isNewGroup ? 'Community group created successfully!' : 'Joined group successfully!',
+      group: newGroup,
+      groups: updated,
+    });
   } catch (error) {
-    console.error('Error following channel:', error);
-    res.status(500).json({ success: false, error: 'Failed to follow channel.' });
+    console.error('Error joining or creating group:', error);
+    res.status(500).json({ success: false, error: 'Failed to save group.' });
+  }
+});
+
+// DELETE /api/user/groups/:id - Leaves a group
+userRouter.delete('/groups/:id', (req: Request, res: Response): void => {
+  try {
+    const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found.' });
+      return;
+    }
+    const groupId = req.params.id;
+    const existing = Array.isArray(user.joined_groups) ? user.joined_groups : [];
+    const updated = existing.filter((g: any) => String(g.id) !== String(groupId) && g.name !== groupId);
+    db.updateUser(user.id, { joined_groups: updated });
+    res.json({ success: true, message: 'Left group successfully.', groups: updated });
+  } catch (error) {
+    console.error('Error leaving group:', error);
+    res.status(500).json({ success: false, error: 'Failed to leave group.' });
   }
 });
 

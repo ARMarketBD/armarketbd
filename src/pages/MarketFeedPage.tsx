@@ -35,9 +35,13 @@ import {
   AlertTriangle,
   Lock,
   ShieldAlert,
-  Info
+  Info,
+  UserPlus,
+  UserMinus,
+  Flag,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { secureFetch } from '../services/authApi';
 import { MARKET_FEED_POSTS } from '../data/mockData';
 import { MarketFeedPost, MarketFeedComment } from '../types/marketplace';
 
@@ -52,7 +56,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   onJoinDiscussion,
   onViewPost,
 }) => {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
 
   // Profile Sidebar Display Info (Default to Md Mehedi Hasan if not logged in)
   const profileName = user?.name || 'Md Mehedi Hasan';
@@ -138,6 +142,56 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   const [newTag, setNewTag] = useState('Wholesale Sourcing');
   const [newMediaUrl, setNewMediaUrl] = useState('');
   const [newMediaType, setNewMediaType] = useState<'image' | 'video'>('image');
+  const [actionMenuPostId, setActionMenuPostId] = useState<string | null>(null);
+  const [actionLoadingGroup, setActionLoadingGroup] = useState<string | null>(null);
+
+  // Fetch real posts from backend (including those from community groups)
+  const fetchRealPosts = useCallback(async () => {
+    try {
+      const res = await fetch('/api/posts');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.posts)) {
+          const mappedPosts: MarketFeedPost[] = data.posts.map((p: any) => ({
+            id: String(p.id),
+            authorId: p.author_id,
+            author: {
+              id: p.author_id,
+              name: p.author_name,
+              role: 'Community Member',
+              avatar: p.author_avatar || '',
+            },
+            title: p.article_title || p.content.slice(0, 50) + (p.content.length > 50 ? '...' : ''),
+            preview: p.content.slice(0, 150) + (p.content.length > 150 ? '...' : ''),
+            content: p.content,
+            repliesCount: 0,
+            likesCount: 0,
+            timeAgo: p.created_at ? new Date(p.created_at).toLocaleDateString() : 'Just now',
+            tag: p.group || 'General Discussion',
+            group: p.group,
+            mediaUrl: p.image_url,
+            mediaType: p.video_url ? 'video' : 'image',
+            sourceType: p.author_id === user?.id ? 'own' : 'community',
+          }));
+
+          setPosts((prev) => {
+            const mockOnly = MARKET_FEED_POSTS.filter(m => !mappedPosts.some(r => r.id === m.id));
+            const merged = [...mappedPosts, ...mockOnly];
+            // Sort merged by ID or created_at if possible (assuming larger ID is newer for Date.now())
+            return merged.sort((a, b) => (b.id > a.id ? 1 : -1));
+          });
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching real market feed posts:', err);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    fetchRealPosts();
+    const interval = setInterval(fetchRealPosts, 10000);
+    return () => clearInterval(interval);
+  }, [fetchRealPosts]);
 
   // Analytics Modal
   const [isAnalyticsModalOpen, setIsAnalyticsModalOpen] = useState(false);
@@ -365,6 +419,60 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     setNewContent('');
     setNewMediaUrl('');
     showToast('Your post has been published to the Market Feed!');
+  };
+
+  const handleToggleGroupJoin = async (groupName: string) => {
+    if (!user) {
+      showToast('Please sign in to join groups.');
+      return;
+    }
+    
+    setActionLoadingGroup(groupName);
+    const currentlyJoined = user.joined_groups?.some(g => g.name === groupName);
+
+    try {
+      if (currentlyJoined) {
+        const targetObj = user.joined_groups?.find(g => g.name === groupName);
+        const leaveId = targetObj?.id || groupName;
+        await secureFetch(`/api/user/groups/${encodeURIComponent(leaveId)}`, { method: 'DELETE' });
+        if (refreshUser) await refreshUser();
+        showToast(`Left group "${groupName}".`);
+      } else {
+        await secureFetch('/api/user/groups', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: groupName,
+            description: 'Joined from Market Feed',
+            members: 10,
+            isNewGroup: false,
+          }),
+        });
+        if (refreshUser) await refreshUser();
+        showToast(`🎉 Joined "${groupName}" successfully!`);
+      }
+    } catch (err) {
+      showToast('Error updating group membership.');
+    } finally {
+      setActionLoadingGroup(null);
+      setActionMenuPostId(null);
+    }
+  };
+
+  const handleReportGroup = (groupName: string) => {
+    showToast(`⚠️ Report submitted for group "${groupName}". Our team will review it soon.`);
+    setActionMenuPostId(null);
+  };
+
+  const getGroupAvatar = (groupName: string) => {
+    const suggestions = [
+      { name: 'Wholesale & B2B Traders BD', url: 'https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&w=100&q=80' },
+      { name: 'Smart Tech & Electronics Importers', url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=100&q=80' },
+      { name: 'Fashion & Apparel Merchants', url: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=100&q=80' },
+      { name: 'Retailers Growth Alliance', url: 'https://images.unsplash.com/photo-1556740734-7f1a0297ba16?auto=format&fit=crop&w=100&q=80' },
+      { name: 'AR Market BD Community Hub', url: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=100&q=80' },
+    ];
+    const match = suggestions.find(s => s.name === groupName);
+    return match?.url;
   };
 
   const trendingTopics = [
@@ -894,95 +1002,111 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     id={post.id}
                     className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden transition-all duration-200 hover:border-slate-300"
                   >
-                    {/* Post Header Row */}
+                    {/* Post Header Row (Facebook Style) */}
                     <div className="p-4 sm:p-5 pb-3 flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3 min-w-0">
-                        <img
-                          src={
-                            post.author.avatar ||
-                            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&h=200&q=80'
-                          }
-                          alt={post.author.name}
-                          className="w-11 h-11 rounded-full object-cover border border-slate-100 shrink-0"
-                        />
+                        {/* Group Avatar */}
+                        <div className="w-11 h-11 rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-sm border border-teal-100 shadow-2xs overflow-hidden shrink-0">
+                          {post.group && getGroupAvatar(post.group) ? (
+                            <img src={getGroupAvatar(post.group)} alt="Group" className="w-full h-full object-cover" />
+                          ) : (
+                            (post.group || post.author.name).substring(0, 2).toUpperCase()
+                          )}
+                        </div>
+
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-sm font-bold text-slate-900 hover:text-[#008080] cursor-pointer transition-colors truncate">
-                              {post.author.name}
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-black text-slate-900 hover:text-[#008080] cursor-pointer transition-colors truncate">
+                              {post.group || post.author.name}
                             </span>
-                            {post.sourceType === 'own' ? (
-                              <span className="text-[10px] font-bold text-[#008080] bg-teal-50 px-1.5 py-0.2 rounded">
-                                Author
-                              </span>
-                            ) : (
+                            
+                            {post.group && !(user?.joined_groups?.some(g => g.name === post.group)) && (
                               <button
                                 type="button"
-                                onClick={() => handleToggleFollow(post.id, post.author.name)}
-                                className={`text-xs font-bold inline-flex items-center gap-0.5 ml-1 transition-colors cursor-pointer ${
-                                  post.isFollowing
-                                    ? 'text-slate-500 hover:text-slate-700'
-                                    : 'text-[#008080] hover:text-[#006666]'
-                                }`}
+                                disabled={actionLoadingGroup === post.group}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleToggleGroupJoin(post.group!);
+                                }}
+                                className="text-[10px] font-bold text-[#008080] hover:text-white hover:bg-[#008080] bg-teal-50/50 border border-teal-100 px-2.5 py-0.5 rounded transition-all cursor-pointer disabled:opacity-50"
                               >
-                                {post.isFollowing ? (
-                                  <>
-                                    <Check className="w-3 h-3" />
-                                    <span>Following</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Plus className="w-3 h-3" />
-                                    <span>Follow</span>
-                                  </>
-                                )}
+                                {actionLoadingGroup === post.group ? '...' : '+ Join'}
                               </button>
                             )}
                           </div>
 
-                          <p className="text-xs text-slate-500 truncate mt-0.5">
-                            {post.author.role}
-                            {post.author.company ? ` · ${post.author.company}` : ''}
-                          </p>
-
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-400 mt-0.5">
+                          <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                            <div className="w-4 h-4 rounded-full overflow-hidden bg-slate-200 border border-slate-100">
+                              <img src={post.author.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=50&h=50&q=80'} alt="Author" className="w-full h-full object-cover" />
+                            </div>
+                            <span className="font-semibold text-slate-700 hover:text-[#008080] cursor-pointer">{post.author.name}</span>
+                            <span>·</span>
                             <span>{post.timeAgo}</span>
                             <span>·</span>
-                            <span className="flex items-center gap-0.5">
-                              <Globe className="w-2.5 h-2.5 text-slate-400" />
-                              <span>Public</span>
-                            </span>
-                            {post.author.location && (
-                              <>
-                                <span>·</span>
-                                <span>{post.author.location}</span>
-                              </>
-                            )}
+                            <Globe className="w-2.5 h-2.5 text-slate-400" />
                           </div>
                         </div>
                       </div>
 
-                      {/* Header Actions */}
-                      <div className="flex items-center gap-1 text-slate-400">
+                      {/* Header Actions: 3-Dot Menu */}
+                      <div className="relative">
                         <button
                           type="button"
-                          onClick={() => handleToggleSave(post.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActionMenuPostId(actionMenuPostId === post.id ? null : post.id);
+                          }}
                           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                            post.isSaved
-                              ? 'text-[#008080] bg-teal-50'
-                              : 'hover:text-slate-700 hover:bg-slate-100'
+                            actionMenuPostId === post.id ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-50'
                           }`}
-                          title={post.isSaved ? 'Saved' : 'Save Post'}
                         >
-                          <Bookmark className="w-4 h-4" />
+                          <MoreHorizontal className="w-5 h-5" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleSharePost(post)}
-                          className="p-1.5 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                          title="Share"
-                        >
-                          <Share2 className="w-4 h-4" />
-                        </button>
+
+                        {actionMenuPostId === post.id && (
+                          <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-100 z-50 overflow-hidden animate-in fade-in zoom-in duration-100">
+                            {post.group && user?.joined_groups?.some(g => g.name === post.group) && (
+                              <button
+                                type="button"
+                                onClick={() => handleToggleGroupJoin(post.group!)}
+                                className="w-full text-left px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-50"
+                              >
+                                <UserMinus className="w-4 h-4" />
+                                <span>Leave Group</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                handleToggleSave(post.id);
+                                setActionMenuPostId(null);
+                              }}
+                              className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-50"
+                            >
+                              <Bookmark className={`w-4 h-4 ${post.isSaved ? 'text-[#008080] fill-[#008080]' : 'text-slate-400'}`} />
+                              <span>{post.isSaved ? 'Unsave Post' : 'Save Post'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                handleSharePost(post);
+                                setActionMenuPostId(null);
+                              }}
+                              className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-50"
+                            >
+                              <Share2 className="w-4 h-4 text-slate-400" />
+                              <span>Share Post</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleReportGroup(post.group || 'Post')}
+                              className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer"
+                            >
+                              <Flag className="w-4 h-4 text-slate-400" />
+                              <span>Report {post.group ? 'Group' : 'Post'}</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
 

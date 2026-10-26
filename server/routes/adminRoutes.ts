@@ -355,30 +355,75 @@ adminRouter.get('/orders', (_req: Request, res: Response): void => {
 });
 
 /**
- * PATCH /api/admin/orders/:id/status
- * Updates status of any order (completed, pending, processing, cancelled, delivered, etc.)
+/**
+ * PATCH /api/admin/orders/:id/status (and POST/PUT aliases)
+ * Updates status of any order ('confirmed', 'packing', 'ready_for_shipment', 'shipped', 'delivered', 'cancelled', etc.)
  */
-adminRouter.patch('/orders/:id/status', (req: Request, res: Response): void => {
+const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
   try {
-    const { id } = req.params;
-    const { status, courier_dispatch } = req.body;
-    let updated = db.updateOrderStatus(id, status);
-    if (!updated) {
-      res.status(404).json({ error: 'Order not found.' });
+    const rawId = req.params?.id || req.body?.order_id || req.body?.id || req.body?.orderId;
+    const { status: rawStatus, courier_dispatch } = req.body || {};
+
+    if (!rawId) {
+      res.status(400).json({ success: false, error: 'Order ID is required.' });
       return;
     }
+
+    if (!rawStatus) {
+      res.status(400).json({ success: false, error: 'Order status is required.' });
+      return;
+    }
+
+    const cleanId = decodeURIComponent(String(rawId)).trim();
+    const withHash = cleanId.startsWith('#') ? cleanId : `#${cleanId}`;
+    const withoutHash = cleanId.replace(/^#/, '');
+
+    // Resolve order from database (checking clean, hashed, and unhashed variations)
+    let order =
+      db.findOrderById(cleanId) ||
+      db.findOrderById(withHash) ||
+      db.findOrderById(withoutHash) ||
+      db.getAllOrders().find((o) => o.id === cleanId || o.id === withHash || o.id === withoutHash);
+
+    if (!order) {
+      res.status(404).json({ success: false, error: `Order '${cleanId}' not found in database.` });
+      return;
+    }
+
+    // Normalize status into standard system snake_case format
+    let normalizedStatus = String(rawStatus)
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, '_');
+
+    if (normalizedStatus === 'ready_for_delivery') {
+      normalizedStatus = 'ready_for_bangladesh_delivery';
+    }
+
+    // Update order status in database & SQLite
+    let updated = db.updateOrderStatus(order.id, normalizedStatus);
+    if (!updated) {
+      updated = db.updateOrder(order.id, { status: normalizedStatus });
+    }
+
+    if (!updated) {
+      res.status(500).json({ success: false, error: 'Failed to update order in database.' });
+      return;
+    }
+
+    // If courier dispatch info is provided, merge and persist
     if (courier_dispatch) {
-      updated = db.updateOrder(id, { courier_dispatch }) || updated;
+      updated = db.updateOrder(order.id, { courier_dispatch }) || updated;
     }
 
     // Real-time notification for buyer (Strictly Standard English)
     if (updated.buyer_id) {
       const cleanOrderId = updated.id.startsWith('#') ? updated.id : `#${updated.id}`;
-      const statusFormatted = status.replace(/_/g, ' ').toUpperCase();
+      const statusFormatted = normalizedStatus.replace(/_/g, ' ').toUpperCase();
       db.addUserNotification(
         updated.buyer_id,
         `Your order ${cleanOrderId} status has been updated to: ${statusFormatted}`,
-        status === 'cancelled' ? 'warning' : 'success',
+        normalizedStatus === 'cancelled' ? 'warning' : 'success',
         `Order Status: ${statusFormatted}`
       );
     }
@@ -393,22 +438,42 @@ adminRouter.patch('/orders/:id/status', (req: Request, res: Response): void => {
       const sId = prod?.seller_id || item.seller_id;
       if (sId) sellerIds.add(sId);
     });
+
     sellerIds.forEach((sId) => {
-      const cleanOrderId = updated.id.startsWith('#') ? updated.id : `#${updated.id}`;
-      const statusFormatted = status.replace(/_/g, ' ').toUpperCase();
+      const cleanOrderId = updated!.id.startsWith('#') ? updated!.id : `#${updated!.id}`;
+      const statusFormatted = normalizedStatus.replace(/_/g, ' ').toUpperCase();
       db.addUserNotification(
         sId,
         `Order ${cleanOrderId} status has been updated to: ${statusFormatted}`,
-        status === 'cancelled' ? 'warning' : 'info',
+        normalizedStatus === 'cancelled' ? 'warning' : 'info',
         `Order Status: ${statusFormatted}`
       );
     });
 
-    res.json({ success: true, order: updated });
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to update order status.' });
+    res.json({
+      success: true,
+      message: `Order #${order.id.replace(/^#/, '')} status successfully updated to ${normalizedStatus.replace(/_/g, ' ').toUpperCase()}`,
+      order: updated,
+    });
+  } catch (error: any) {
+    console.error('Error updating admin order status:', error);
+    res.status(500).json({
+      success: false,
+      error: error?.message || 'Failed to update order status in database.',
+    });
   }
-});
+};
+
+adminRouter.patch('/orders/:id/status', handleAdminOrderStatusUpdate);
+adminRouter.post('/orders/:id/status', handleAdminOrderStatusUpdate);
+adminRouter.put('/orders/:id/status', handleAdminOrderStatusUpdate);
+
+adminRouter.patch('/orders/status', handleAdminOrderStatusUpdate);
+adminRouter.post('/orders/status', handleAdminOrderStatusUpdate);
+adminRouter.put('/orders/status', handleAdminOrderStatusUpdate);
+
+adminRouter.patch('/orders/:id', handleAdminOrderStatusUpdate);
+adminRouter.put('/orders/:id', handleAdminOrderStatusUpdate);
 
 const SETTINGS_FILE = path.join(process.cwd(), 'data', 'platform_settings.json');
 
@@ -1532,5 +1597,211 @@ adminRouter.delete('/coupons/:id', (req: Request, res: Response): void => {
     res.status(500).json({ success: false, error: 'Failed to delete coupon' });
   }
 });
+
+// ==========================================
+// ADMIN MULTI-TIER REVIEW MANAGEMENT HUB
+// ==========================================
+
+/**
+ * GET /api/admin/reviews
+ * Centralized list of all customer reviews on the platform with search, filters, and stats
+ */
+adminRouter.get('/reviews', (req: Request, res: Response): void => {
+  try {
+    const { q, status, rating, seller_id } = req.query;
+    const allReviews = db.getAllReviews();
+    const allProducts = db.getAllProducts();
+    const allUsers = db.getAllUsers();
+
+    // Enrich reviews with customer and product titles if needed
+    const enriched = allReviews.map((r) => {
+      const prod = allProducts.find((p) => p.id === r.product_id);
+      const user = allUsers.find((u) => u.id === r.user_id);
+      const seller = prod?.seller_id ? allUsers.find((u) => u.id === prod.seller_id) : undefined;
+      return {
+        ...r,
+        user_name: r.user_name || user?.name || 'Customer',
+        user_avatar: user?.avatar || '',
+        user_email: user?.email || '',
+        product_title: r.product_title || prod?.title || 'Product',
+        product_image: prod?.image_url || '',
+        seller_id: r.seller_id || prod?.seller_id || '',
+        seller_name: seller?.store_name || seller?.name || prod?.seller_name || 'Merchant',
+        status: r.status || 'published',
+      };
+    });
+
+    let filtered = enriched;
+
+    // Search filter
+    if (q && typeof q === 'string' && q.trim()) {
+      const term = q.trim().toLowerCase();
+      filtered = filtered.filter(
+        (r) =>
+          r.product_title?.toLowerCase().includes(term) ||
+          r.user_name?.toLowerCase().includes(term) ||
+          r.user_email?.toLowerCase().includes(term) ||
+          r.comment?.toLowerCase().includes(term) ||
+          r.order_id?.toLowerCase().includes(term) ||
+          r.seller_name?.toLowerCase().includes(term)
+      );
+    }
+
+    // Status filter
+    if (status && typeof status === 'string' && status !== 'all') {
+      const targetStatus = status.toLowerCase();
+      filtered = filtered.filter((r) => (r.status || 'published').toLowerCase() === targetStatus);
+    }
+
+    // Rating filter
+    if (rating && typeof rating === 'string' && rating !== 'all') {
+      const numRating = parseInt(rating, 10);
+      if (!isNaN(numRating)) {
+        filtered = filtered.filter((r) => r.rating === numRating);
+      }
+    }
+
+    // Specific seller filter
+    if (seller_id && typeof seller_id === 'string' && seller_id !== 'all') {
+      filtered = filtered.filter((r) => r.seller_id === seller_id);
+    }
+
+    // Sort newest first
+    filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+    // Compute platform summary stats
+    const totalCount = enriched.length;
+    const publishedCount = enriched.filter((r) => (r.status || 'published') === 'published').length;
+    const unpublishedCount = enriched.filter((r) => r.status === 'unpublished').length;
+    const withAdminReplyCount = enriched.filter((r) => !!r.admin_reply).length;
+    const withSellerReplyCount = enriched.filter((r) => !!r.seller_reply).length;
+    const sumRatings = enriched.reduce((sum, r) => sum + (Number(r.rating) || 5), 0);
+    const avgRating = totalCount > 0 ? Number((sumRatings / totalCount).toFixed(1)) : 5.0;
+
+    res.json({
+      success: true,
+      reviews: filtered,
+      stats: {
+        total: totalCount,
+        published: publishedCount,
+        unpublished: unpublishedCount,
+        averageRating: avgRating,
+        withAdminReply: withAdminReplyCount,
+        withSellerReply: withSellerReplyCount,
+      },
+    });
+  } catch (error) {
+    console.error('Error fetching admin reviews:', error);
+    res.status(500).json({ success: false, error: 'Failed to retrieve reviews.' });
+  }
+});
+
+/**
+ * PATCH /api/admin/reviews/:id/status
+ * Moderation control: Toggles review status between 'published' and 'unpublished' (Hidden)
+ */
+adminRouter.patch('/reviews/:id/status', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (status !== 'published' && status !== 'unpublished') {
+      res.status(400).json({
+        success: false,
+        error: 'Status must be either "published" or "unpublished".',
+      });
+      return;
+    }
+
+    const updated = db.updateReviewStatus(id, status);
+    if (!updated) {
+      res.status(404).json({ success: false, error: 'Review not found.' });
+      return;
+    }
+
+    res.json({
+      success: true,
+      message: `Review status successfully updated to ${status.toUpperCase()}.`,
+      review: updated,
+    });
+  } catch (error) {
+    console.error('Error updating review status:', error);
+    res.status(500).json({ success: false, error: 'Failed to update review status.' });
+  }
+});
+
+/**
+ * POST /api/admin/reviews/:id/reply
+ * Admin official platform response to a customer review
+ */
+adminRouter.post('/reviews/:id/reply', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    const { reply } = req.body;
+
+    if (!reply || typeof reply !== 'string' || !reply.trim()) {
+      res.status(400).json({ success: false, error: 'Reply text is required.' });
+      return;
+    }
+
+    const result = db.addReviewReply(id, reply.trim(), 'admin');
+    if (!result.success) {
+      res.status(result.error?.includes('not found') ? 404 : 400).json({
+        success: false,
+        error: result.error || 'Failed to submit admin reply.',
+      });
+      return;
+    }
+
+    const review = db.findReviewById(id);
+    if (review && review.user_id) {
+      db.addUserNotification(
+        review.user_id,
+        `AR Market BD Platform Official replied to your review on "${review.product_title || 'your purchased product'}".`,
+        'info',
+        'Review Reply Received'
+      );
+    }
+
+    res.json({
+      success: true,
+      message: 'Admin reply posted successfully.',
+      review: result.review,
+    });
+  } catch (error) {
+    console.error('Error posting admin review reply:', error);
+    res.status(500).json({ success: false, error: 'Failed to submit admin reply.' });
+  }
+});
+
+/**
+ * DELETE /api/admin/reviews/:id
+ * Permanent deletion of a review from SQLite and JSON storage
+ */
+adminRouter.delete('/reviews/:id', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    const existing = db.findReviewById(id);
+    if (!existing) {
+      res.status(404).json({ success: false, error: 'Review not found.' });
+      return;
+    }
+
+    const deleted = db.deleteReview(id);
+    if (!deleted) {
+      res.status(500).json({ success: false, error: 'Failed to delete review from database.' });
+      return;
+    }
+
+    res.json({
+      success: true,
+      message: 'Review permanently deleted successfully.',
+    });
+  } catch (error) {
+    console.error('Error deleting review:', error);
+    res.status(500).json({ success: false, error: 'Failed to delete review.' });
+  }
+});
+
 
 

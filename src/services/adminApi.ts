@@ -432,19 +432,62 @@ export const adminApi = {
     orderId: string,
     status: OrderRecord['status'],
     courier_dispatch?: any
-  ): Promise<{ success: boolean; order?: OrderRecord; error?: string }> {
+  ): Promise<{ success: boolean; order?: OrderRecord; message?: string; error?: string }> {
     try {
-      const res = await secureFetch(`/api/admin/orders/${orderId}/status`, {
+      const cleanOrderId = String(orderId || '').trim();
+      const encodedId = encodeURIComponent(cleanOrderId);
+
+      // Primary endpoint with encoded ID
+      const res = await secureFetch(`/api/admin/orders/${encodedId}/status`, {
         method: 'PATCH',
-        body: JSON.stringify({ status, courier_dispatch }),
+        body: JSON.stringify({
+          status,
+          courier_dispatch,
+          order_id: cleanOrderId,
+          id: cleanOrderId,
+        }),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        return { success: false, error: json.error || 'Failed to update order status' };
+
+      const json = await res.json().catch(() => null);
+
+      if (res.ok && json && json.success) {
+        return {
+          success: true,
+          order: json.order,
+          message: json.message,
+        };
       }
-      return { success: true, order: json.order };
-    } catch {
-      return { success: false, error: 'Network error updating order status' };
+
+      // Secondary fallback endpoint
+      const fallbackRes = await secureFetch('/api/admin/orders/status', {
+        method: 'POST',
+        body: JSON.stringify({
+          status,
+          courier_dispatch,
+          order_id: cleanOrderId,
+          id: cleanOrderId,
+        }),
+      });
+
+      const fallbackJson = await fallbackRes.json().catch(() => null);
+      if (fallbackRes.ok && fallbackJson && fallbackJson.success) {
+        return {
+          success: true,
+          order: fallbackJson.order,
+          message: fallbackJson.message,
+        };
+      }
+
+      return {
+        success: false,
+        error:
+          json?.error ||
+          fallbackJson?.error ||
+          `Failed to update order status (HTTP ${res.status || fallbackRes.status})`,
+      };
+    } catch (err: any) {
+      console.error('adminApi.updateOrderStatus error:', err);
+      return { success: false, error: err?.message || 'Network error updating order status' };
     }
   },
 

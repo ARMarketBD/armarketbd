@@ -745,12 +745,48 @@ async function startServer() {
     }
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`[AR Market BD Server] Listening on http://0.0.0.0:${PORT}`);
     // Start automated background scheduler for IVR call retries & cron tasks
     startIvrScheduler();
   });
+
+  // Graceful shutdown handler for process signals
+  const shutdown = (signal: string) => {
+    console.log(`\n[AR Market BD Server] ${signal} received. Closing HTTP server...`);
+    server.close(() => {
+      console.log('[AR Market BD Server] HTTP server closed.');
+      process.exit(0);
+    });
+
+    // Force exit if server doesn't close in 5 seconds
+    setTimeout(() => {
+      console.error('[AR Market BD Server] Forced shutdown due to timeout.');
+      process.exit(1);
+    }, 5000);
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+
+  server.on('error', (err: any) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`[AR Market BD Server] Port ${PORT} is already in use. Startup aborted.`);
+      process.exit(1);
+    } else {
+      console.error('[AR Market BD Server] Unexpected server error:', err);
+    }
+  });
 }
+
+// Global unhandled exception handlers for process stability
+process.on('uncaughtException', (err) => {
+  console.error('[AR Market BD Server] CRITICAL: Uncaught Exception:', err);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('[AR Market BD Server] CRITICAL: Unhandled Rejection at:', promise, 'reason:', reason);
+});
 
 startServer().catch((err) => {
   console.error('[AR Market BD Server] Startup failed:', err);

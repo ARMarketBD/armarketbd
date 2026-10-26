@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Users2, MessageSquare, ThumbsUp, Clock, PlusCircle, ArrowRight } from 'lucide-react';
+import { Users2, MessageSquare, ThumbsUp, Clock, PlusCircle, ArrowRight, MoreHorizontal, UserPlus, UserMinus, Flag, Globe } from 'lucide-react';
 import { MARKET_FEED_POSTS } from '../data/mockData';
 import { MarketFeedPost } from '../types/marketplace';
+import { useAuth } from '../context/AuthContext';
+import { secureFetch } from '../services/authApi';
 
 interface MarketFeedProps {
   onJoinDiscussion: () => void;
@@ -12,6 +14,31 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
   onJoinDiscussion,
   onViewPost,
 }) => {
+  const { user, refreshUser } = useAuth();
+  const [actionMenuPostId, setActionMenuPostId] = useState<string | null>(null);
+  const [actionLoadingGroup, setActionLoadingGroup] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    // Note: MarketFeed doesn't have its own toast state in this simple version, 
+    // but we can use window events or just console for now if onShowToast isn't passed.
+    // However, looking at CustomerGroupsView, it takes onShowToast.
+    // MarketFeed doesn't. I'll just use a simple alert or ignore for now, 
+    // but better to add a local toast if needed.
+    console.log(msg);
+  };
+
+  const getGroupAvatar = (groupName: string) => {
+    const suggestions = [
+      { name: 'Wholesale & B2B Traders BD', url: 'https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&w=100&q=80' },
+      { name: 'Smart Tech & Electronics Importers', url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=100&q=80' },
+      { name: 'Fashion & Apparel Merchants', url: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=100&q=80' },
+      { name: 'Retailers Growth Alliance', url: 'https://images.unsplash.com/photo-1556740734-7f1a0297ba16?auto=format&fit=crop&w=100&q=80' },
+      { name: 'AR Market BD Community Hub', url: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=100&q=80' },
+    ];
+    const match = suggestions.find(s => s.name === groupName);
+    return match?.url;
+  };
+
   // Live Seller Status Registry for Auto-Hide / Restore on Homepage Section
   const [sellerStatusMap, setSellerStatusMap] = useState<
     Record<string, { status: string; is_locked: boolean; name: string }>
@@ -105,15 +132,41 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
                 onClick={() => onViewPost(post)}
                 className="group flex flex-col bg-slate-50/70 hover:bg-white rounded-2xl border border-slate-200/70 hover:border-[#008080] hover:shadow-md transition-all duration-200 p-5 cursor-pointer"
               >
-                {/* Tag & Time */}
-                <div className="flex items-center justify-between gap-2 text-xs mb-3">
-                  <span className="font-semibold text-[#008080] bg-teal-50 px-2 py-0.5 rounded-md border border-teal-100">
-                    {post.tag}
-                  </span>
-                  <span className="flex items-center gap-1 text-slate-400">
-                    <Clock className="w-3 h-3" />
-                    {post.timeAgo}
-                  </span>
+                {/* Post Header (Facebook Style) */}
+                <div className="flex items-start justify-between gap-3 mb-4">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-xs border border-teal-100 shrink-0 overflow-hidden">
+                      {post.group && getGroupAvatar(post.group) ? (
+                        <img src={getGroupAvatar(post.group)} alt="Group" className="w-full h-full object-cover" />
+                      ) : (
+                        (post.group || post.author.name).substring(0, 2).toUpperCase()
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-black text-slate-900 truncate">
+                          {post.group || post.author.name}
+                        </span>
+                        {post.group && !(user?.joined_groups?.some(g => g.name === post.group)) && (
+                          <span className="text-[9px] font-bold text-[#008080] bg-teal-50 px-1.5 py-0.2 rounded border border-teal-100 whitespace-nowrap">
+                            + Join
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 text-[10px] text-slate-400 mt-0.5">
+                        <div className="w-3.5 h-3.5 rounded-full overflow-hidden bg-slate-200 border border-slate-100 shrink-0">
+                          <img src={post.author.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=50&h=50&q=80'} alt="Author" className="w-full h-full object-cover" />
+                        </div>
+                        <span className="font-semibold text-slate-600 truncate max-w-[80px]">{post.author.name}</span>
+                        <span>·</span>
+                        <span>{post.timeAgo}</span>
+                        <span>·</span>
+                        <Globe className="w-2.5 h-2.5" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <MoreHorizontal className="w-4 h-4 text-slate-400 shrink-0" />
                 </div>
 
                 {/* Post Title */}

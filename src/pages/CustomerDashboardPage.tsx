@@ -48,6 +48,7 @@ import { InvoiceView } from '../components/InvoiceView';
 import { couponService, COUPONS_UPDATED_EVENT } from '../services/couponService';
 import { INITIAL_DISTRICTS, getThanasForDistrict } from '../services/deliverySettings';
 import { secureFetch } from '../services/authApi';
+import { CustomerGroupsView } from '../components/customer/CustomerGroupsView';
 
 interface CustomerDashboardPageProps {
   onNavigateHome: () => void;
@@ -68,12 +69,9 @@ type TabKey =
   | 'wishlist'
   | 'cart'
   | 'groups'
-  | 'market-feed'
   | 'notifications'
-  | 'reviews'
   | 'coupons'
   | 'following'
-  | 'payment'
   | 'address'
   | 'settings'
   | 'support';
@@ -1468,12 +1466,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     { key: 'orders', label: 'My Orders', icon: ShoppingBag, count: orders.length },
     { key: 'wishlist', label: 'Wishlist', icon: Heart, count: wishlistProducts.length },
     { key: 'cart', label: 'Cart', icon: ShoppingCart, count: cart.length },
-    { key: 'groups', label: 'Market Feed Activity', icon: Users },
+    { key: 'groups', label: 'Groups', icon: Users },
     { key: 'notifications', label: 'Notifications', icon: Bell, count: notifications.filter((n) => !n.read).length },
-    { key: 'reviews', label: 'Reviews & Ratings', icon: Star },
     { key: 'coupons', label: 'Coupons & Rewards', icon: Tag },
     { key: 'following', label: 'Following', icon: UserCheck },
-    { key: 'payment', label: 'Payment Methods', icon: CreditCard },
     { key: 'address', label: 'Address Book', icon: MapPin },
     { key: 'settings', label: 'Profile Settings', icon: Settings },
     { key: 'support', label: 'Help & Support', icon: LifeBuoy, count: tickets.filter(t => t.status === 'Open').length },
@@ -2117,20 +2113,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     <span className="text-slate-500 font-semibold">joined groups</span>
                   </button>
 
-                  <span className="text-slate-300">•</span>
-
-                  {/* Market Feed Posts */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const el = document.getElementById('my-profile-posts-section');
-                      if (el) el.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className="flex items-center gap-1.5 hover:text-[#008080] transition-colors cursor-pointer"
-                  >
-                    <strong className="text-sm font-black text-slate-900">{posts.length}</strong>
-                    <span className="text-slate-500 font-semibold">feed posts</span>
-                  </button>
                 </div>
 
                 <span className="text-[10px] text-[#008080] bg-teal-50 px-2.5 py-1 rounded-full border border-teal-200/80 font-bold">
@@ -2138,298 +2120,21 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 </span>
               </div>
 
-              {/* Modern Social Feed Publisher Box (Screenshot Style) */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3 transition-all hover:border-slate-300">
-                {/* Top Row: User Profile Avatar + Clean Modern Input Box */}
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden bg-[#008080] text-white flex items-center justify-center font-black text-sm shrink-0 ring-2 ring-teal-500/15 shadow-2xs">
-                    {profilePhoto && profilePhoto.trim() ? (
-                      <img src={profilePhoto} alt="My Avatar" className="w-full h-full object-cover" />
-                    ) : (
-                      (profileName || user?.name || 'U').charAt(0).toUpperCase()
-                    )}
-                  </div>
-
-                  <div className="flex-1">
-                    <input
-                      type="text"
-                      value={newPostContent}
-                      onChange={(e) => setNewPostContent(e.target.value)}
-                      onFocus={() => setIsComposerExpanded(true)}
-                      placeholder="Start a post, share bulk inquiry, or review a seller..."
-                      className="w-full py-2.5 px-4 rounded-full bg-slate-100 hover:bg-slate-200/70 focus:bg-white text-xs sm:text-sm text-slate-800 placeholder-slate-500 border border-transparent focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/15 outline-none transition-all cursor-text font-medium"
-                    />
-                  </div>
-                </div>
-
-                {/* Expanded Composer Panel */}
-                {isComposerExpanded && (
-                  <div className="space-y-3 pt-2 border-t border-slate-100 animate-in fade-in duration-150">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-1.5 text-xs text-slate-600 font-semibold">
-                        <span className="text-[11px] text-slate-400">Post Channel:</span>
-                        <select
-                          value={selectedGroupForPost}
-                          onChange={(e) => setSelectedGroupForPost(e.target.value)}
-                          className="bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-[#008080] px-2.5 py-1 focus:outline-none focus:border-[#008080] cursor-pointer"
-                        >
-                          <option value="General Discussion">General Market Discussion</option>
-                          <option value="Wholesale Deals">Wholesale Deals & Queries</option>
-                          <option value="Import Inquiries">Import Orders & Sourcing</option>
-                          <option value="Retail Community">Retail Offers</option>
-                        </select>
-                      </div>
-
-                      {articleTitle && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                          <Newspaper className="w-3 h-3 text-amber-600" />
-                          <span className="truncate max-w-[200px]">{articleTitle}</span>
-                          <button
-                            type="button"
-                            onClick={() => setArticleTitle('')}
-                            className="text-amber-500 hover:text-amber-800 ml-1 cursor-pointer font-black"
-                          >
-                            ×
-                          </button>
-                        </span>
-                      )}
-                    </div>
-
-                    <textarea
-                      rows={3}
-                      value={newPostContent}
-                      onChange={(e) => setNewPostContent(e.target.value)}
-                      placeholder="What do you want to talk about? (Add trade volume, inquiry specs, pricing details, or seller review)..."
-                      className="w-full p-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-[#008080] resize-none"
-                    />
-
-                    {/* Attached Photo Preview */}
-                    {postAttachmentImage && (
-                      <div className="relative inline-block border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
-                        <img src={postAttachmentImage} alt="Post Attachment" className="max-h-48 object-cover rounded-xl" />
-                        <button
-                          type="button"
-                          onClick={() => setPostAttachmentImage(null)}
-                          className="absolute top-1.5 right-1.5 p-1 bg-black/70 hover:bg-black text-white rounded-full transition-colors cursor-pointer"
-                          title="Remove Photo"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Attached Video Preview */}
-                    {postAttachmentVideo && (
-                      <div className="relative border border-slate-200 rounded-xl overflow-hidden bg-black max-w-sm">
-                        <video src={postAttachmentVideo} controls className="max-h-48 w-full object-contain" />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPostAttachmentVideo(null);
-                            setPostAttachmentVideoName(null);
-                          }}
-                          className="absolute top-1.5 right-1.5 p-1 bg-black/70 hover:bg-black text-white rounded-full transition-colors cursor-pointer z-10"
-                          title="Remove Video"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Hidden File Inputs for Photo & Video attachments */}
-                <input
-                  type="file"
-                  ref={postImageInputRef}
-                  accept="image/*"
-                  onChange={handlePostImageSelect}
-                  className="hidden"
-                />
-                <input
-                  type="file"
-                  ref={postVideoInputRef}
-                  accept="video/*"
-                  onChange={handlePostVideoSelect}
-                  className="hidden"
-                />
-
-                {/* Action Buttons: Photo, Video, Write Article */}
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 flex-wrap">
-                  <div className="flex items-center gap-1 sm:gap-2">
-                    {/* 1. Photo Action Button */}
-                    <button
-                      type="button"
-                      onClick={() => postImageInputRef.current?.click()}
-                      className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 text-xs font-bold transition-colors cursor-pointer group"
-                    >
-                      <ImageIcon className="w-4 h-4 text-emerald-600 group-hover:scale-110 transition-transform" />
-                      <span>Photo</span>
-                    </button>
-
-                    {/* 2. Video Action Button */}
-                    <button
-                      type="button"
-                      onClick={() => postVideoInputRef.current?.click()}
-                      className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl text-slate-600 hover:text-teal-700 hover:bg-teal-50 text-xs font-bold transition-colors cursor-pointer group"
-                    >
-                      <Video className="w-4 h-4 text-[#008080] group-hover:scale-110 transition-transform" />
-                      <span>Video</span>
-                    </button>
-
-                    {/* 3. Write Article Action Button */}
-                    <button
-                      type="button"
-                      onClick={() => setIsArticleModalOpen(true)}
-                      className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl text-slate-600 hover:text-amber-700 hover:bg-amber-50 text-xs font-bold transition-colors cursor-pointer group"
-                    >
-                      <Newspaper className="w-4 h-4 text-amber-600 group-hover:scale-110 transition-transform" />
-                      <span>Write Article</span>
-                    </button>
-                  </div>
-
-                  {/* Post Trigger Button */}
-                  <div className="flex items-center gap-2">
-                    {isComposerExpanded && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsComposerExpanded(false);
-                          setPostAttachmentImage(null);
-                          setPostAttachmentVideo(null);
-                          setArticleTitle('');
-                        }}
-                        className="px-3 py-1.5 text-xs font-bold text-slate-400 hover:text-slate-600 cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      disabled={!newPostContent.trim() && !postAttachmentImage && !postAttachmentVideo && !articleTitle.trim()}
-                      onClick={() => handleAddPost()}
-                      className="px-4 py-1.5 bg-[#008080] hover:bg-[#006666] disabled:opacity-50 disabled:hover:bg-[#008080] disabled:cursor-not-allowed text-white font-extrabold text-xs rounded-full shadow-xs transition-all cursor-pointer flex items-center gap-1.5 active:scale-98"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>Post</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* My Published Market Feed Posts List */}
-              <div id="my-profile-posts-section" className="space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-[#008080]" />
-                    <span>My Market Feed Posts ({posts.length})</span>
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('groups')}
-                    className="text-[11px] text-[#008080] hover:underline font-bold"
-                  >
-                    Browse Market Feed Channels &rarr;
-                  </button>
-                </div>
-
-                {posts.length === 0 ? (
-                  <div className="p-8 border-2 border-dashed border-slate-200 rounded-2xl text-center bg-slate-50/50 space-y-2">
-                    <Users className="w-8 h-8 text-slate-300 mx-auto" />
-                    <p className="text-xs font-bold text-slate-600">No posts shared yet on Market Feed</p>
-                    <p className="text-[11px] text-slate-400">
-                      Use the publisher box above to post product inquiries, trade deals, or questions to the community.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-3.5">
-                    {posts.map((p) => (
-                      <div
-                        key={p.id}
-                        className="p-4 sm:p-5 border border-slate-200 rounded-2xl bg-white space-y-3 text-xs shadow-2xs hover:border-slate-300 transition-all"
-                      >
-                        {/* Post Header */}
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <div className="w-9 h-9 rounded-xl bg-[#008080] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs overflow-hidden">
-                              {profilePhoto ? (
-                                <img src={profilePhoto} alt="Author" className="w-full h-full object-cover" />
-                              ) : (
-                                (profileName || user?.name || 'U').charAt(0).toUpperCase()
-                              )}
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-1.5">
-                                <strong className="text-slate-900 font-extrabold">{p.author_name || profileName || user?.name || 'Customer'}</strong>
-                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#008080]/10 text-[#008080]">
-                                  Author
-                                </span>
-                              </div>
-                              <p className="text-[10px] text-slate-400 font-medium">
-                                Posted in <strong className="text-slate-700">{p.group || 'General Discussion'}</strong> · {p.date || 'Just now'}
-                              </p>
-                            </div>
-                          </div>
-
-                          <span className="px-2.5 py-1 bg-teal-50 text-[#008080] rounded-lg text-[10px] font-bold">
-                            Published
-                          </span>
-                        </div>
-
-                        {/* Article Headline if available */}
-                        {p.article_title && (
-                          <div className="p-3 bg-amber-50/70 border border-amber-200/70 rounded-xl space-y-1">
-                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-800 uppercase tracking-wider">
-                              <Newspaper className="w-3.5 h-3.5 text-amber-600" />
-                              <span>Article / Sourcing Inquiry</span>
-                            </div>
-                            <h4 className="font-extrabold text-sm text-slate-900 leading-snug">
-                              {p.article_title}
-                            </h4>
-                          </div>
-                        )}
-
-                        {/* Post Body */}
-                        <p className="text-slate-700 leading-relaxed font-medium text-xs whitespace-pre-wrap">
-                          {p.content}
-                        </p>
-
-                        {/* Attached Photo */}
-                        {p.image_url && (
-                          <div className="rounded-xl overflow-hidden border border-slate-200 max-h-80 bg-slate-100 flex items-center justify-center">
-                            <img src={p.image_url} alt="Attached Photo" className="w-full h-full object-cover" />
-                          </div>
-                        )}
-
-                        {/* Attached Video */}
-                        {p.video_url && (
-                          <div className="rounded-xl overflow-hidden border border-slate-200 max-h-80 bg-black">
-                            <video src={p.video_url} controls className="w-full max-h-80 object-contain" />
-                          </div>
-                        )}
-
-                        {/* Post Footer Actions */}
-                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                          <div className="flex items-center gap-4">
-                            <span className="flex items-center gap-1 text-rose-600 font-semibold">
-                              <Heart className="w-3.5 h-3.5 fill-rose-500 text-rose-500" />
-                              <span>{p.likes || 12} Likes</span>
-                            </span>
-                            <span className="flex items-center gap-1 text-slate-600 font-semibold">
-                              <Users className="w-3.5 h-3.5 text-slate-400" />
-                              <span>{(p.comments || []).length || 3} Replies</span>
-                            </span>
-                          </div>
-
-                          <span className="text-[10px] text-slate-400">Synced to Database</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
+          )}
+
+          {/* GROUPS COMMUNITY FEATURE HUB TAB */}
+          {activeTab === 'groups' && (
+            <CustomerGroupsView
+              userId={user?.id}
+              userName={user?.name || profileName}
+              userAvatar={profilePhoto || user?.avatar}
+              joinedGroups={joinedGroups}
+              onGroupsUpdate={(updated) => setJoinedGroups(updated)}
+              posts={posts}
+              onPostsUpdate={(updated) => setPosts(updated)}
+              onShowToast={onShowToast}
+            />
           )}
 
           {/* 2. DASHBOARD OVERVIEW TAB */}
@@ -3114,95 +2819,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
             </div>
           )}
 
-          {/* 6. MARKET FEED ACTIVITY TAB */}
-          {(activeTab === 'groups' || activeTab === 'market-feed') && (
-            <div className="space-y-6">
-              <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-                <Users className="w-5 h-5 text-[#008080]" />
-                <span>Market Feed Activity</span>
-              </h2>
-
-              {/* Joined Groups / Feed Channels */}
-              <div>
-                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">My Followed Market Channels</h3>
-                {joinedGroups.length === 0 ? (
-                  <div className="p-6 bg-slate-50 border border-slate-200 rounded-2xl text-center text-xs text-slate-400">
-                    No followed market channels yet. Follow channels from vendor marketplace listings.
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {joinedGroups.map((g) => (
-                      <div key={g.id} className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl flex justify-between items-center text-xs">
-                        <div>
-                          <p className="font-bold text-slate-800">{g.name}</p>
-                          <p className="text-[10px] text-slate-500">{g.members} members participating</p>
-                        </div>
-                        <span className="px-2 py-0.5 bg-[#008080]/10 text-[#008080] rounded-full text-[10px] font-bold">
-                          Followed
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Share new post in Market Feed */}
-              <form onSubmit={handleAddPost} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-                <div className="text-xs">
-                  <label className="block font-bold text-slate-700 mb-1">Select Market Channel</label>
-                  <select
-                    value={selectedGroupForPost}
-                    onChange={(e) => setSelectedGroupForPost(e.target.value)}
-                    className="w-full bg-white border border-slate-200 px-3 py-1.5 rounded-lg focus:outline-none"
-                  >
-                    <option value="General Discussion">General Discussion</option>
-                    <option value="Wholesale Bulk Buyers">Wholesale Bulk Buyers</option>
-                    <option value="Handloom & Artisans">Handloom & Artisans</option>
-                  </select>
-                </div>
-                <div className="text-xs">
-                  <label className="block font-bold text-slate-700 mb-1">Post Content</label>
-                  <textarea
-                    required
-                    value={newPostContent}
-                    onChange={(e) => setNewPostContent(e.target.value)}
-                    placeholder="Share vendor reviews, coordinate bulk deals, and ask trade advice..."
-                    rows={2}
-                    className="w-full bg-white border border-slate-200 px-3 py-2 rounded-lg focus:outline-none focus:border-[#008080]"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-xl cursor-pointer"
-                >
-                  Publish Post
-                </button>
-              </form>
-
-              {/* My Posts Feed */}
-              <div>
-                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">My Recent Feed Posts</h3>
-                {posts.length === 0 ? (
-                  <div className="p-6 bg-slate-50 border border-slate-200 rounded-2xl text-center text-xs text-slate-400">
-                    No posts published yet. Share your thoughts or vendor reviews above!
-                  </div>
-                ) : (
-                  <div className="space-y-3 text-xs">
-                    {posts.map((p) => (
-                      <div key={p.id} className="p-4 border border-slate-150 rounded-2xl bg-white space-y-2">
-                        <div className="flex justify-between text-[11px]">
-                          <strong className="text-[#008080]">{p.group}</strong>
-                          <span className="text-slate-400">{p.created_at ? new Date(p.created_at).toLocaleDateString() : 'Just Now'}</span>
-                        </div>
-                        <p className="text-slate-700 leading-relaxed">{p.content}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
           {/* 7. NOTIFICATIONS TAB */}
           {activeTab === 'notifications' && (
             <div className="space-y-6">
@@ -3259,87 +2875,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       </div>
                     );
                   })
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* 8. REVIEWS & RATINGS TAB */}
-          {activeTab === 'reviews' && (
-            <div className="space-y-6">
-              <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-                <Star className="w-5 h-5 text-amber-400" />
-                <span>My Product Reviews & Ratings</span>
-              </h2>
-
-              {/* Add review form */}
-              <form onSubmit={handleAddReview} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3.5">
-                <h3 className="text-xs font-bold text-slate-700">Add New Product Review</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Product Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={newReviewProduct}
-                      onChange={(e) => setNewReviewProduct(e.target.value)}
-                      placeholder="e.g. Organic Jute Tote Bag"
-                      className="w-full bg-white border border-slate-200 px-3 py-1.5 rounded-xl"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Rating</label>
-                    <select
-                      value={newReviewRating}
-                      onChange={(e) => setNewReviewRating(Number(e.target.value))}
-                      className="w-full bg-white border border-slate-200 px-3 py-1.5 rounded-xl text-amber-500 font-bold"
-                    >
-                      <option value={5}>⭐⭐⭐⭐⭐ (5 Star)</option>
-                      <option value={4}>⭐⭐⭐⭐ (4 Star)</option>
-                      <option value={3}>⭐⭐⭐ (3 Star)</option>
-                      <option value={2}>⭐⭐ (2 Star)</option>
-                      <option value={1}>⭐ (1 Star)</option>
-                    </select>
-                  </div>
-                </div>
-                <div className="text-xs">
-                  <label className="block font-semibold text-slate-600 mb-1">Review Comments</label>
-                  <textarea
-                    required
-                    value={newReviewComment}
-                    onChange={(e) => setNewReviewComment(e.target.value)}
-                    placeholder="Describe your purchase experience, quality of material, and courier delivery speed..."
-                    rows={2}
-                    className="w-full bg-white border border-slate-200 px-3 py-2 rounded-xl"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-xl cursor-pointer"
-                >
-                  Submit Review
-                </button>
-              </form>
-
-              {/* Reviews List */}
-              <div className="space-y-3.5">
-                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">My Published Reviews</h3>
-                {reviews.length === 0 ? (
-                  <div className="p-8 border border-slate-200 rounded-2xl text-center bg-slate-50 text-xs text-slate-400">
-                    No reviews published yet. Your product reviews will appear here.
-                  </div>
-                ) : (
-                  reviews.map((rev) => (
-                    <div key={rev.id} className="p-4 border border-slate-150 rounded-2xl bg-white space-y-2 text-xs">
-                      <div className="flex justify-between">
-                        <strong className="text-slate-800">{rev.productName}</strong>
-                        <div className="flex text-amber-400 font-bold">
-                          {Array.from({ length: rev.rating }).map((_, i) => '★')}
-                        </div>
-                      </div>
-                      <p className="text-slate-600 italic">"{rev.comment}"</p>
-                    </div>
-                  ))
                 )}
               </div>
             </div>
@@ -3503,81 +3038,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       </div>
                     ))}
                   </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* 11. PAYMENT METHODS TAB */}
-          {activeTab === 'payment' && (
-            <div className="space-y-6">
-              <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-                <CreditCard className="w-5 h-5 text-[#008080]" />
-                <span>My Saved Payment Methods</span>
-              </h2>
-
-              {/* Bind new system form */}
-              <form onSubmit={handleAddPayment} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 text-xs">
-                <h3 className="font-bold text-slate-700">Bind New Account / Card</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block text-slate-600 mb-1">Wallet/Card Type</label>
-                    <select
-                      value={newPayType}
-                      onChange={(e) => setNewPayType(e.target.value)}
-                      className="w-full bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl"
-                    >
-                      <option value="bKash">bKash Personal Wallet</option>
-                      <option value="Nagad">Nagad Personal Wallet</option>
-                      <option value="Debit Card">Debit / Credit Card</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-slate-600 mb-1">Account Number / Masked Card</label>
-                    <input
-                      type="text"
-                      required
-                      value={newPayNumber}
-                      onChange={(e) => setNewPayNumber(e.target.value)}
-                      placeholder="e.g. 01700000000 or Visa 4242"
-                      className="w-full bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl"
-                    />
-                  </div>
-                </div>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl cursor-pointer"
-                >
-                  Save Method
-                </button>
-              </form>
-
-              {/* Saved list */}
-              <div className="space-y-3">
-                {paymentMethods.length === 0 ? (
-                  <div className="p-8 border border-slate-200 rounded-2xl text-center bg-slate-50 text-xs text-slate-400">
-                    No payment methods saved yet. Bind your bKash, Nagad or card above for rapid checkout.
-                  </div>
-                ) : (
-                  paymentMethods.map((pm) => (
-                    <div key={pm.id} className="p-4 border border-slate-150 rounded-2xl bg-white flex justify-between items-center text-xs">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-[#008080]/10 text-[#008080] font-black flex items-center justify-center tracking-tight text-[10px]">
-                          {pm.type.substring(0, 5)}
-                        </div>
-                        <div>
-                          <strong className="text-slate-800">{pm.type} Account</strong>
-                          <p className="text-[10px] text-slate-400 mt-0.5">{pm.number}</p>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => handleDeletePayment(pm.id)}
-                        className="p-1.5 border border-rose-100 hover:border-rose-300 text-rose-500 rounded-lg hover:bg-rose-50 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))
                 )}
               </div>
             </div>

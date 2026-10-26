@@ -80,75 +80,93 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
   }, []);
 
   const handleUpdateStatus = async (orderId: string, nextStatus: OrderRecord['status']) => {
-    const targetOrder = orders.find((o) => o.id === orderId);
+    if (!orderId || !nextStatus) return;
+    const cleanId = orderId.replace(/^#/, '');
+    const targetOrder = orders.find(
+      (o) => o.id === orderId || o.id === `#${cleanId}` || o.id.replace(/^#/, '') === cleanId
+    );
     if (!targetOrder) return;
 
-    // Check Courier API Trigger conditions
-    const courierTrigger = courierService.shouldTriggerCourier(targetOrder, nextStatus);
-    const courierConfig = courierService.getSettings();
+    setProcessingId(orderId);
 
-    let courierDispatchData = targetOrder.courier_dispatch;
+    try {
+      // Check Courier API Trigger conditions
+      const courierTrigger = courierService.shouldTriggerCourier(targetOrder, nextStatus);
+      const courierConfig = courierService.getSettings();
 
-    if (courierTrigger.shouldTrigger) {
-      if (courierConfig.is_enabled) {
-        // Automatic Courier API Dispatch
-        const dispatchRes = await courierService.dispatchOrder(targetOrder);
-        if (dispatchRes.success && dispatchRes.tracking_id) {
-          courierDispatchData = {
-            provider: dispatchRes.provider,
-            tracking_id: dispatchRes.tracking_id,
-            consignment_id: dispatchRes.consignment_id,
-            dispatched_at: new Date().toISOString(),
-            courier_status: 'in_transit',
-            pickup_requested: true,
-            raw_payload: dispatchRes.payload,
-            last_sync_at: new Date().toISOString(),
-          };
+      let courierDispatchData = targetOrder.courier_dispatch;
+
+      if (courierTrigger.shouldTrigger) {
+        if (courierConfig.is_enabled) {
+          // Automatic Courier API Dispatch
+          const dispatchRes = await courierService.dispatchOrder(targetOrder);
+          if (dispatchRes.success && dispatchRes.tracking_id) {
+            courierDispatchData = {
+              provider: dispatchRes.provider,
+              tracking_id: dispatchRes.tracking_id,
+              consignment_id: dispatchRes.consignment_id,
+              dispatched_at: new Date().toISOString(),
+              courier_status: 'in_transit',
+              pickup_requested: true,
+              raw_payload: dispatchRes.payload,
+              last_sync_at: new Date().toISOString(),
+            };
+            onShowToast(
+              `⚡ Courier API Activated! Dispatched to ${dispatchRes.provider.toUpperCase()} (Tracking: ${dispatchRes.tracking_id})`
+            );
+          }
+        } else {
           onShowToast(
-            `⚡ Courier API Activated! Dispatched to ${dispatchRes.provider.toUpperCase()} (Tracking: ${dispatchRes.tracking_id})`
+            `Status changed to "${nextStatus.replace(/_/g, ' ')}", but Courier API is OFF. Turn ON in Manage Courier to auto-dispatch.`
           );
         }
+      }
+
+      const res = await adminApi.updateOrderStatus(targetOrder.id, nextStatus, courierDispatchData);
+      if (res.success) {
+        const updatedRecord = res.order;
+        setOrders((prev) =>
+          prev.map((o) => {
+            const isMatch =
+              o.id === orderId ||
+              o.id === targetOrder.id ||
+              o.id.replace(/^#/, '') === cleanId;
+            if (!isMatch) return o;
+            return updatedRecord
+              ? { ...o, ...updatedRecord }
+              : {
+                  ...o,
+                  status: nextStatus,
+                  courier_dispatch: courierDispatchData,
+                  updated_at: new Date().toISOString(),
+                };
+          })
+        );
+
+        // Real-time broadcast for seller and customer live sync
+        window.dispatchEvent(
+          new CustomEvent('order-status-updated', {
+            detail: { orderId: targetOrder.id, nextStatus, timestamp: Date.now() },
+          })
+        );
+        try {
+          localStorage.setItem(
+            'ar_last_order_sync',
+            JSON.stringify({ orderId: targetOrder.id, nextStatus, timestamp: Date.now() })
+          );
+        } catch {}
+
+        if (!courierTrigger.shouldTrigger) {
+          onShowToast(`Order #${cleanId} status updated to ${nextStatus.replace(/_/g, ' ').toUpperCase()}`);
+        }
       } else {
-        onShowToast(
-          `Status changed to "${nextStatus.replace(/_/g, ' ')}", but Courier API is OFF. Turn ON in Manage Courier to auto-dispatch.`
-        );
+        onShowToast(res.error || 'Failed to update order status');
       }
-    } else if (nextStatus === 'delivered') {
-      onShowToast(`Order ${orderId} delivered! Auto-mapped to completed status.`);
-    }
-
-    const res = await adminApi.updateOrderStatus(orderId, nextStatus, courierDispatchData);
-    if (res.success) {
-      setOrders((prev) =>
-        prev.map((o) =>
-          o.id === orderId
-            ? {
-                ...o,
-                status: nextStatus,
-                courier_dispatch: courierDispatchData,
-              }
-            : o
-        )
-      );
-
-      // Real-time broadcast for seller and customer live sync
-      window.dispatchEvent(
-        new CustomEvent('order-status-updated', {
-          detail: { orderId, nextStatus, timestamp: Date.now() },
-        })
-      );
-      try {
-        localStorage.setItem(
-          'ar_last_order_sync',
-          JSON.stringify({ orderId, nextStatus, timestamp: Date.now() })
-        );
-      } catch {}
-
-      if (!courierTrigger.shouldTrigger) {
-        onShowToast(`Order ${orderId} marked as ${nextStatus.replace(/_/g, ' ').toUpperCase()}`);
-      }
-    } else {
-      onShowToast(res.error || 'Failed to update order status');
+    } catch (err: any) {
+      console.error('Error in handleUpdateStatus:', err);
+      onShowToast(err?.message || 'Failed to update order status');
+    } finally {
+      setProcessingId(null);
     }
   };
 
@@ -582,8 +600,9 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                           {/* Status Dropdown */}
                           <select
                             value={ord.status}
+                            disabled={processingId === ord.id}
                             onChange={(e) => handleUpdateStatus(ord.id, e.target.value as any)}
-                            className="px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white font-medium cursor-pointer focus:outline-none focus:border-[#008080]"
+                            className="px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white font-medium cursor-pointer focus:outline-none focus:border-[#008080] disabled:opacity-60"
                           >
                             {isImport ? (
                               <>

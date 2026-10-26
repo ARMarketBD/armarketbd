@@ -277,11 +277,19 @@ export interface Order {
 export interface Review {
   id: string;
   user_id: string;
+  user_name?: string;
   product_id: string;
+  product_title?: string;
+  seller_id?: string;
   order_id: string;
   rating: number;
   comment?: string;
   image_urls?: string[];
+  status?: 'published' | 'unpublished';
+  seller_reply?: string;
+  seller_reply_at?: string;
+  admin_reply?: string;
+  admin_reply_at?: string;
   created_at: string;
   updated_at: string;
 }
@@ -809,23 +817,44 @@ function saveReviewsToDisk() {
 
     const upsert = sqlite.prepare(`
       INSERT INTO reviews (
-        id, user_id, product_id, order_id, rating, comment, image_urls, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        id, user_id, user_name, product_id, product_title, seller_id, order_id, rating, comment,
+        image_urls, status, seller_reply, seller_reply_at, admin_reply, admin_reply_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         user_id = excluded.user_id,
+        user_name = excluded.user_name,
         product_id = excluded.product_id,
+        product_title = excluded.product_title,
+        seller_id = excluded.seller_id,
         order_id = excluded.order_id,
         rating = excluded.rating,
         comment = excluded.comment,
         image_urls = excluded.image_urls,
+        status = excluded.status,
+        seller_reply = excluded.seller_reply,
+        seller_reply_at = excluded.seller_reply_at,
+        admin_reply = excluded.admin_reply,
+        admin_reply_at = excluded.admin_reply_at,
         updated_at = excluded.updated_at
     `);
 
     for (const r of reviews) {
       upsert.run(
-        r.id, r.user_id, r.product_id, r.order_id, r.rating,
+        r.id,
+        r.user_id,
+        r.user_name || null,
+        r.product_id,
+        r.product_title || null,
+        r.seller_id || null,
+        r.order_id,
+        r.rating,
         r.comment || null,
         r.image_urls ? JSON.stringify(r.image_urls) : null,
+        r.status || 'published',
+        r.seller_reply || null,
+        r.seller_reply_at || null,
+        r.admin_reply || null,
+        r.admin_reply_at || null,
         r.created_at || new Date().toISOString(),
         r.updated_at || new Date().toISOString()
       );
@@ -1180,13 +1209,23 @@ function ensureStorage() {
       const review: Review = {
         id: r.id as string,
         user_id: r.user_id as string,
+        user_name: (r.user_name as string) || undefined,
         product_id: r.product_id as string,
+        product_title: (r.product_title as string) || undefined,
+        seller_id: (r.seller_id as string) || undefined,
         order_id: r.order_id as string,
-        rating: r.rating as number,
-        comment: r.comment as string | undefined,
-        image_urls: r.image_urls ? JSON.parse(r.image_urls as string) : [],
-        created_at: r.created_at as string,
-        updated_at: r.updated_at as string,
+        rating: Number(r.rating) || 5,
+        comment: (r.comment as string) || undefined,
+        image_urls: r.image_urls
+          ? (typeof r.image_urls === 'string' ? JSON.parse(r.image_urls as string) : r.image_urls)
+          : [],
+        status: ((r.status as string) || 'published') as 'published' | 'unpublished',
+        seller_reply: (r.seller_reply as string) || undefined,
+        seller_reply_at: (r.seller_reply_at as string) || undefined,
+        admin_reply: (r.admin_reply as string) || undefined,
+        admin_reply_at: (r.admin_reply_at as string) || undefined,
+        created_at: (r.created_at as string) || new Date().toISOString(),
+        updated_at: (r.updated_at as string) || new Date().toISOString(),
       };
       reviewMap.set(review.id, review);
     }
@@ -1339,16 +1378,98 @@ function ensureStorage() {
 ensureStorage();
 
 export function saveReview(review: Review) {
-  reviews.push(review);
+  const existingIdx = reviews.findIndex(
+    (r) => r.id === review.id || (r.order_id === review.order_id && r.product_id === review.product_id)
+  );
+  if (existingIdx !== -1) {
+    reviews[existingIdx] = {
+      ...reviews[existingIdx],
+      ...review,
+      status: review.status || reviews[existingIdx].status || 'published',
+      updated_at: new Date().toISOString(),
+    };
+  } else {
+    reviews.push({
+      ...review,
+      status: review.status || 'published',
+    });
+  }
   saveReviewsToDisk();
 }
 
-export function getAllReviews() {
-  return reviews;
+export function getAllReviews(): Review[] {
+  return [...reviews];
 }
 
-export function findReview(orderId: string, productId: string) {
+export function findReview(orderId: string, productId: string): Review | undefined {
   return reviews.find((r) => r.order_id === orderId && r.product_id === productId);
+}
+
+export function findReviewById(id: string): Review | undefined {
+  return reviews.find((r) => r.id === id);
+}
+
+export function updateReviewStatus(id: string, status: 'published' | 'unpublished'): Review | undefined {
+  const rev = reviews.find((r) => r.id === id);
+  if (!rev) return undefined;
+  rev.status = status;
+  rev.updated_at = new Date().toISOString();
+  saveReviewsToDisk();
+  return rev;
+}
+
+export function addReviewReply(
+  id: string,
+  reply: string,
+  role: 'admin' | 'seller',
+  sellerId?: string
+): { success: boolean; review?: Review; error?: string } {
+  const rev = reviews.find((r) => r.id === id);
+  if (!rev) {
+    return { success: false, error: 'Review not found.' };
+  }
+
+  const now = new Date().toISOString();
+  if (role === 'admin') {
+    rev.admin_reply = reply.trim();
+    rev.admin_reply_at = now;
+  } else if (role === 'seller') {
+    // Verify product belongs to seller if sellerId is provided
+    if (sellerId && rev.seller_id && rev.seller_id !== sellerId) {
+      return { success: false, error: 'You are only authorized to reply to reviews for your own products.' };
+    }
+    rev.seller_reply = reply.trim();
+    rev.seller_reply_at = now;
+  }
+
+  rev.updated_at = now;
+  saveReviewsToDisk();
+  return { success: true, review: rev };
+}
+
+export function deleteReview(id: string): boolean {
+  const idx = reviews.findIndex((r) => r.id === id);
+  if (idx === -1) return false;
+  reviews.splice(idx, 1);
+  try {
+    sqlite.prepare('DELETE FROM reviews WHERE id = ?').run(id);
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(REVIEWS_FILE, JSON.stringify(reviews, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Error deleting review from SQLite & disk:', err);
+  }
+  return true;
+}
+
+export function getReviewsBySellerId(sellerId: string): Review[] {
+  if (!sellerId) return [];
+  // Match directly by seller_id, or by product's seller_id
+  const sellerProductIds = new Set(
+    products.filter((p) => p.seller_id === sellerId).map((p) => p.id)
+  );
+  return reviews.filter(
+    (r) => r.seller_id === sellerId || sellerProductIds.has(r.product_id)
+  );
 }
 
 export const db = {
@@ -1358,6 +1479,11 @@ export const db = {
   saveReview,
   getAllReviews,
   findReview,
+  findReviewById,
+  updateReviewStatus,
+  addReviewReply,
+  deleteReview,
+  getReviewsBySellerId,
   // User queries
   findUserByEmail(email: string): User | undefined {
     const normalized = email.trim().toLowerCase();
@@ -1404,7 +1530,7 @@ export const db = {
     let user = users.find((u) => u.phone && u.phone.replace(/[\s\-\(\)]/g, '').trim() === cleanPhone);
     if (!user && cleanPhone) {
       try {
-        const rows = sqlite.prepare('SELECT * FROM users WHERE phone IS NOT NULL AND phone != ""').all().map(parseUserRow);
+        const rows = sqlite.prepare("SELECT * FROM users WHERE phone IS NOT NULL AND phone != ''").all().map(parseUserRow);
         user = rows.find((u: any) => u.phone && u.phone.replace(/[\s\-\(\)]/g, '').trim() === cleanPhone);
         if (user && !users.some((u) => u.id === user!.id)) {
           users.push(user);
@@ -1423,7 +1549,7 @@ export const db = {
     );
     if (!user && cleanPhone) {
       try {
-        const rows = sqlite.prepare('SELECT * FROM users WHERE role = ? AND phone IS NOT NULL AND phone != ""').all(role).map(parseUserRow);
+        const rows = sqlite.prepare("SELECT * FROM users WHERE role = ? AND phone IS NOT NULL AND phone != ''").all(role).map(parseUserRow);
         user = rows.find((u: any) => u.phone && u.phone.replace(/[\s\-\(\)]/g, '').trim() === cleanPhone);
         if (user && !users.some((u) => u.id === user!.id)) {
           users.push(user);
@@ -2426,6 +2552,27 @@ export const db = {
     tickets.splice(idx, 1);
     saveTicketsToDisk();
     return true;
+  },
+
+  getAllPosts() {
+    const allPosts: any[] = [];
+    for (const u of users) {
+      if (Array.isArray(u.posts)) {
+        for (const p of u.posts) {
+          allPosts.push({
+            ...p,
+            author_id: u.id,
+            author_name: u.name,
+            author_avatar: u.avatar,
+          });
+        }
+      }
+    }
+    return allPosts.sort((a, b) => {
+      const dateA = new Date(a.created_at).getTime();
+      const dateB = new Date(b.created_at).getTime();
+      return dateB - dateA;
+    });
   },
 };
 

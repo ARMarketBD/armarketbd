@@ -276,7 +276,58 @@ export function initializeDatabase() {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS reviews (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      user_name TEXT,
+      product_id TEXT NOT NULL,
+      product_title TEXT,
+      seller_id TEXT,
+      order_id TEXT NOT NULL,
+      rating INTEGER NOT NULL,
+      comment TEXT,
+      image_urls TEXT,
+      status TEXT DEFAULT 'published',
+      seller_reply TEXT,
+      seller_reply_at TEXT,
+      admin_reply TEXT,
+      admin_reply_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
+
+  // Migrate reviews table if columns are missing
+  try {
+    const reviewCols = sqlite.prepare("PRAGMA table_info('reviews')").all().map((c: any) => c.name);
+    if (!reviewCols.includes('user_name')) {
+      sqlite.exec('ALTER TABLE reviews ADD COLUMN user_name TEXT;');
+    }
+    if (!reviewCols.includes('product_title')) {
+      sqlite.exec('ALTER TABLE reviews ADD COLUMN product_title TEXT;');
+    }
+    if (!reviewCols.includes('seller_id')) {
+      sqlite.exec('ALTER TABLE reviews ADD COLUMN seller_id TEXT;');
+    }
+    if (!reviewCols.includes('status')) {
+      sqlite.exec("ALTER TABLE reviews ADD COLUMN status TEXT DEFAULT 'published';");
+    }
+    if (!reviewCols.includes('seller_reply')) {
+      sqlite.exec('ALTER TABLE reviews ADD COLUMN seller_reply TEXT;');
+    }
+    if (!reviewCols.includes('seller_reply_at')) {
+      sqlite.exec('ALTER TABLE reviews ADD COLUMN seller_reply_at TEXT;');
+    }
+    if (!reviewCols.includes('admin_reply')) {
+      sqlite.exec('ALTER TABLE reviews ADD COLUMN admin_reply TEXT;');
+    }
+    if (!reviewCols.includes('admin_reply_at')) {
+      sqlite.exec('ALTER TABLE reviews ADD COLUMN admin_reply_at TEXT;');
+    }
+  } catch (revColErr) {
+    console.warn('Reviews column migration notice:', revColErr);
+  }
 
   // Migrate tickets table if columns are missing
   try {

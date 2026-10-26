@@ -33,10 +33,13 @@ import {
   Sliders,
   X,
   Boxes,
+  Pencil,
+  Store,
 } from 'lucide-react';
 import { Product, CartItem } from '../types/marketplace';
 import { ProductCard } from '../components/ProductCard';
 import { ProductReviews } from '../components/ProductReviews';
+import { authApi, AuthUser, secureFetch } from '../services/authApi';
 
 interface ProductDetailsPageProps {
   productId: string;
@@ -180,39 +183,132 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
     { id: 'bulk', label: 'Commercial Master Pack', note: '10% Tier Discount' },
   ];
 
-  // Verified customer reviews
+  // Current logged in user & role detection
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
+    try {
+      const stored = sessionStorage.getItem('armarket_auth_user');
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Verified customer reviews & strict eligibility states
   const [reviews, setReviews] = useState<any[]>([]);
   const [isEligible, setIsEligible] = useState<boolean>(false);
+  const [hasReviewed, setHasReviewed] = useState<boolean>(false);
+  const [existingReview, setExistingReview] = useState<any | null>(null);
   const [eligibleOrderIds, setEligibleOrderIds] = useState<string[]>([]);
+  const [activeOrderId, setActiveOrderId] = useState<string>('');
+  const [isSubmittingReview, setIsSubmittingReview] = useState<boolean>(false);
+
+  // Sync authenticated user on mount
+  useEffect(() => {
+    let isMounted = true;
+    authApi
+      .getMe()
+      .then((user) => {
+        if (isMounted && user) {
+          setCurrentUser(user);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Fetch product reviews from public endpoint
+  const fetchProductReviews = async () => {
+    try {
+      const reviewsRes = await fetch(`/api/reviews?product_id=${productId}`);
+      const reviewsData = await reviewsRes.json();
+      if (reviewsData.success && Array.isArray(reviewsData.reviews)) {
+        setReviews(
+          reviewsData.reviews.map((r: any) => ({
+            ...r,
+            id: r.id,
+            rating: r.rating,
+            comment: r.comment || '',
+            user_name: r.user_name || r.author || 'Verified Customer',
+            date: r.created_at
+              ? new Date(r.created_at).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                })
+              : 'Verified Date',
+            title: r.rating >= 4 ? 'Verified Purchase Experience' : 'Customer Feedback',
+            author: r.user_name || r.author || 'Verified Customer',
+            badge: 'Verified Buyer',
+            helpful: r.helpful || 0,
+            seller_reply: r.seller_reply,
+            seller_reply_at: r.seller_reply_at,
+            admin_reply: r.admin_reply,
+            admin_reply_at: r.admin_reply_at,
+            seller_store_name: r.seller_store_name,
+            created_at: r.created_at,
+          }))
+        );
+      }
+    } catch (err) {
+      console.error('Error fetching reviews:', err);
+    }
+  };
+
+  // Check review eligibility strictly (orders must be delivered or cancelled; sellers strictly blocked)
+  const checkReviewEligibility = async () => {
+    // 1. Permanent Block: Seller accounts can never view button or submit review
+    if (currentUser?.role === 'seller') {
+      setIsEligible(false);
+      setHasReviewed(false);
+      setExistingReview(null);
+      setEligibleOrderIds([]);
+      setActiveOrderId('');
+      return;
+    }
+
+    try {
+      const eligibilityRes = await secureFetch(`/api/user/reviews/eligibility/${productId}`);
+      if (eligibilityRes.ok) {
+        const eligibilityData = await eligibilityRes.json();
+        if (eligibilityData.success && !eligibilityData.isSeller) {
+          setIsEligible(Boolean(eligibilityData.isEligible));
+          setHasReviewed(Boolean(eligibilityData.hasReviewed));
+          setExistingReview(eligibilityData.existingReview || null);
+          setEligibleOrderIds(eligibilityData.eligibleOrderIds || []);
+          setActiveOrderId(eligibilityData.activeOrderId || eligibilityData.eligibleOrderIds?.[0] || '');
+          if (eligibilityData.existingReview) {
+            setNewReviewRating(eligibilityData.existingReview.rating || 5);
+            setNewReviewComment(eligibilityData.existingReview.comment || '');
+          }
+        } else {
+          setIsEligible(false);
+          setHasReviewed(false);
+          setExistingReview(null);
+          setEligibleOrderIds([]);
+          setActiveOrderId('');
+        }
+      } else {
+        setIsEligible(false);
+        setHasReviewed(false);
+        setExistingReview(null);
+        setEligibleOrderIds([]);
+        setActiveOrderId('');
+      }
+    } catch {
+      setIsEligible(false);
+      setHasReviewed(false);
+      setExistingReview(null);
+      setEligibleOrderIds([]);
+      setActiveOrderId('');
+    }
+  };
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [reviewsRes, eligibilityRes] = await Promise.all([
-          fetch(`/api/reviews?product_id=${productId}`),
-          fetch(`/api/user/reviews/eligibility/${productId}`, {
-            headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}` // Ensure token is passed
-            }
-          })
-        ]);
-        
-        const reviewsData = await reviewsRes.json();
-        if (reviewsData.success) {
-          setReviews(reviewsData.reviews);
-        }
-
-        const eligibilityData = await eligibilityRes.json();
-        if (eligibilityData.success) {
-          setIsEligible(eligibilityData.isEligible);
-          setEligibleOrderIds(eligibilityData.eligibleOrderIds || []);
-        }
-      } catch (error) {
-        console.error('Error fetching data:', error);
-      }
-    };
-    fetchData();
-  }, [productId]);
+    fetchProductReviews();
+    checkReviewEligibility();
+  }, [productId, currentUser?.id, currentUser?.role]);
 
   // Handle 3D Parallax Mouse Move & Zoom Lens
   const handleMouseMoveTilt = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -265,26 +361,73 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
     }
   };
 
-  // Add Review submission
-  const handleAddReview = (e: React.FormEvent) => {
+  // Add or Edit Review submission
+  const handleAddReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newReviewComment.trim()) return;
-    const newRev = {
-      id: `rev-${Date.now()}`,
-      author: newReviewName || 'Anonymous Verified Customer',
-      badge: 'Verified Buyer',
-      rating: newReviewRating,
-      date: 'Just now',
-      title: 'Customer Experience Review',
-      comment: newReviewComment,
-      helpful: 0,
-      location: 'Bangladesh',
-    };
-    setReviews([newRev, ...reviews]);
-    setNewReviewComment('');
-    setNewReviewName('');
-    setIsWriteReviewOpen(false);
-    onShowToast('Thank you! Your verified review has been submitted.');
+    if (!newReviewComment.trim()) {
+      onShowToast('Please write a review comment.');
+      return;
+    }
+
+    // Permanent block for sellers
+    if (currentUser?.role === 'seller') {
+      onShowToast('Seller accounts are strictly prohibited from submitting reviews.');
+      setIsWriteReviewOpen(false);
+      return;
+    }
+
+    const targetOrderId = activeOrderId || eligibleOrderIds[0];
+    if (!targetOrderId) {
+      onShowToast('No delivered or cancelled order found to verify this review.');
+      return;
+    }
+
+    try {
+      setIsSubmittingReview(true);
+      const res = await secureFetch('/api/user/reviews', {
+        method: 'POST',
+        body: JSON.stringify({
+          order_id: targetOrderId,
+          product_id: productId,
+          rating: newReviewRating,
+          comment: newReviewComment.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        onShowToast(
+          data.isEdit
+            ? 'Your verified review has been successfully updated!'
+            : 'Thank you! Your verified review has been submitted.'
+        );
+        setIsWriteReviewOpen(false);
+        setHasReviewed(true);
+        setExistingReview(data.review);
+        // Refresh eligibility and product reviews
+        checkReviewEligibility();
+        fetchProductReviews();
+      } else {
+        onShowToast(data.error || 'Failed to submit review.');
+      }
+    } catch (err) {
+      console.error('Error submitting review:', err);
+      onShowToast('Network error while submitting review.');
+    } finally {
+      setIsSubmittingReview(false);
+    }
+  };
+
+  const handleOpenReviewModal = () => {
+    if (currentUser?.role === 'seller') {
+      onShowToast('Seller accounts cannot submit reviews.');
+      return;
+    }
+    if (hasReviewed && existingReview) {
+      setNewReviewRating(existingReview.rating || 5);
+      setNewReviewComment(existingReview.comment || '');
+    }
+    setIsWriteReviewOpen(true);
   };
 
   // Calculate Advance Amount (20% for Wholesale/Import)
@@ -965,45 +1108,28 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   <h3 className="text-base sm:text-lg font-bold text-slate-900 font-display">
                     Verified Customer Reviews ({reviews.length})
                   </h3>
-                  {isEligible && (
+                  {isEligible && currentUser?.role !== 'seller' && (
                     <button
-                      onClick={() => setIsWriteReviewOpen(true)}
-                      className="px-4 py-2 bg-[#008080] text-white rounded-lg font-bold text-xs hover:bg-[#006666] transition-colors"
+                      type="button"
+                      onClick={handleOpenReviewModal}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#008080] text-white rounded-xl font-bold text-xs hover:bg-[#006666] transition-colors shadow-xs cursor-pointer"
                     >
-                      Write a Review
+                      {hasReviewed ? (
+                        <>
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Edit Review</span>
+                        </>
+                      ) : (
+                        <>
+                          <MessageSquare className="w-3.5 h-3.5" />
+                          <span>Write a Review</span>
+                        </>
+                      )}
                     </button>
                   )}
                 </div>
                 
                 <ProductReviews reviews={reviews} />
-                
-                {isWriteReviewOpen && (
-                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <div className="bg-white p-6 rounded-2xl w-full max-w-md shadow-2xl">
-                      <h3 className="text-lg font-bold mb-4">Write a Review</h3>
-                      <textarea
-                        className="w-full p-3 border rounded-lg mb-4"
-                        placeholder="Write your review here..."
-                        value={newReviewComment}
-                        onChange={(e) => setNewReviewComment(e.target.value)}
-                      />
-                      <div className="flex items-center gap-2 mb-4">
-                        <label>Rating:</label>
-                        {[1, 2, 3, 4, 5].map(star => (
-                          <Star
-                            key={star}
-                            className={`cursor-pointer ${star <= newReviewRating ? 'fill-[#008080] text-[#008080]' : 'text-gray-300'}`}
-                            onClick={() => setNewReviewRating(star)}
-                          />
-                        ))}
-                      </div>
-                      <div className="flex justify-end gap-2">
-                        <button onClick={() => setIsWriteReviewOpen(false)} className="px-4 py-2 bg-gray-200 rounded-lg">Cancel</button>
-                        <button onClick={handleAddReview} className="px-4 py-2 bg-[#008080] text-white rounded-lg">Submit</button>
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 
@@ -1055,55 +1181,249 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setIsWriteReviewOpen(true)}
-              className="px-4 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
-            >
-              Write a Review
-            </button>
+            {isEligible && currentUser?.role !== 'seller' && (
+              <button
+                type="button"
+                onClick={handleOpenReviewModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
+              >
+                {hasReviewed ? (
+                  <>
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Edit Review</span>
+                  </>
+                ) : (
+                  <>
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Write a Review</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
 
           {/* Reviews Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {reviews.map((rev) => (
-              <div
-                key={rev.id}
-                className="p-5 rounded-2xl bg-slate-50/70 border border-slate-200 flex flex-col justify-between space-y-3 shadow-2xs"
-              >
+          {reviews.length === 0 ? (
+            <div className="p-8 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200">
+              <MessageSquare className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+              <p className="text-sm font-bold text-slate-700">No customer reviews yet</p>
+              <p className="text-xs text-slate-500 mt-1">
+                Reviews from customers who have ordered and received this product will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {reviews.map((rev) => (
+                <div
+                  key={rev.id}
+                  className="p-5 rounded-2xl bg-slate-50/70 border border-slate-200 flex flex-col justify-between space-y-3 shadow-2xs"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center text-amber-400">
+                        {[...Array(5)].map((_, i) => (
+                          <Star
+                            key={i}
+                            className={`w-3.5 h-3.5 ${
+                              i < rev.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-[10px] text-slate-400">{rev.date}</span>
+                    </div>
+
+                    <h4 className="text-xs font-extrabold text-slate-900 mb-1">{rev.title}</h4>
+                    <p className="text-xs text-slate-600 leading-relaxed line-clamp-4">{rev.comment}</p>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between text-[11px]">
+                    <div>
+                      <p className="font-bold text-slate-800">{rev.author}</p>
+                      <p className="text-[10px] text-[#008080] font-semibold">{rev.badge}</p>
+                    </div>
+                    <div className="flex items-center gap-1 text-slate-400 text-[10px]">
+                      <ThumbsUp className="w-3 h-3" />
+                      <span>{rev.helpful}</span>
+                    </div>
+                  </div>
+
+                  {/* Nested Replies Thread Section (Seller & Admin) */}
+                  {(rev.seller_reply || rev.admin_reply) && (
+                    <div className="mt-2 space-y-2 pt-2 border-t border-slate-200 text-xs w-full">
+                      {rev.seller_reply && (
+                        <div className="bg-teal-50/80 border border-teal-100 rounded-xl p-3 flex items-start gap-2.5">
+                          <Store className="w-4 h-4 text-[#008080] shrink-0 mt-0.5" />
+                          <div className="flex-1">
+                            <div className="flex items-center justify-between flex-wrap gap-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-bold text-[#008080] text-[11px]">
+                                  Seller Response ({rev.seller_store_name || rev.seller_name || 'Store'})
+                                </span>
+                                <span className="bg-teal-100 text-teal-800 text-[9px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
+                                  <CheckCircle2 className="w-3 h-3 text-[#008080]" />
+                                  Verified Store Badge
+                                </span>
+                              </div>
+                              {rev.seller_reply_at && (
+                                <span className="text-[10px] text-teal-700 font-medium">
+                                  {new Date(rev.seller_reply_at).toLocaleDateString()}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-slate-700 mt-1 text-xs leading-relaxed">{rev.seller_reply}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {rev.admin_reply && (
+                        <div className="bg-indigo-50/80 border border-indigo-100 rounded-xl p-3 flex items-start gap-2.5">
+                          <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                          <div className="flex-1">
+                            <div className="flex items-center justify-between flex-wrap gap-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-bold text-indigo-700 text-[11px]">
+                                  Official AR Market Platform Reply
+                                </span>
+                                <span className="bg-indigo-100 text-indigo-800 text-[9px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
+                                  <CheckCircle2 className="w-3 h-3 text-indigo-600" />
+                                  Official Platform Badge
+                                </span>
+                              </div>
+                              {rev.admin_reply_at && (
+                                <span className="text-[10px] text-indigo-600 font-medium">
+                                  {new Date(rev.admin_reply_at).toLocaleDateString()}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-slate-700 mt-1 text-xs leading-relaxed">{rev.admin_reply}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* ========================================================================= */}
+        {/* WRITE / EDIT REVIEW MODAL (STRICT CUSTOMER ONLY - PERMANENT SELLER BLOCK) */}
+        {/* ========================================================================= */}
+        {isWriteReviewOpen && isEligible && currentUser?.role !== 'seller' && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+            <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl border border-slate-100 overflow-hidden">
+              <div className="px-6 py-4 bg-gradient-to-r from-teal-900 via-[#008080] to-teal-800 text-white flex items-center justify-between">
                 <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center text-amber-400">
-                      {[...Array(5)].map((_, i) => (
+                  <h3 className="text-base font-bold flex items-center gap-2">
+                    {hasReviewed ? (
+                      <>
+                        <Pencil className="w-4 h-4 text-teal-200" />
+                        <span>Edit Your Verified Review</span>
+                      </>
+                    ) : (
+                      <>
+                        <MessageSquare className="w-4 h-4 text-teal-200" />
+                        <span>Write a Customer Review</span>
+                      </>
+                    )}
+                  </h3>
+                  <p className="text-xs text-teal-100/90 mt-0.5">
+                    Order #{activeOrderId || eligibleOrderIds[0] || ''} · Verified Purchase
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsWriteReviewOpen(false)}
+                  className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleAddReview} className="p-6 space-y-5">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                    Overall Rating
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setNewReviewRating(star)}
+                        className="p-1 hover:scale-110 transition-transform cursor-pointer focus:outline-none"
+                      >
                         <Star
-                          key={i}
-                          className={`w-3.5 h-3.5 ${
-                            i < rev.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200'
+                          className={`w-6 h-6 ${
+                            star <= newReviewRating
+                              ? 'fill-amber-400 text-amber-400'
+                              : 'text-slate-300'
                           }`}
                         />
-                      ))}
-                    </div>
-                    <span className="text-[10px] text-slate-400">{rev.date}</span>
-                  </div>
-
-                  <h4 className="text-xs font-extrabold text-slate-900 mb-1">{rev.title}</h4>
-                  <p className="text-xs text-slate-600 leading-relaxed line-clamp-4">{rev.comment}</p>
-                </div>
-
-                <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between text-[11px]">
-                  <div>
-                    <p className="font-bold text-slate-800">{rev.author}</p>
-                    <p className="text-[10px] text-[#008080] font-semibold">{rev.badge}</p>
-                  </div>
-                  <div className="flex items-center gap-1 text-slate-400 text-[10px]">
-                    <ThumbsUp className="w-3 h-3" />
-                    <span>{rev.helpful}</span>
+                      </button>
+                    ))}
+                    <span className="text-xs font-semibold text-slate-600 ml-2">
+                      {newReviewRating === 5
+                        ? '5/5 Excellent'
+                        : newReviewRating === 4
+                        ? '4/5 Very Good'
+                        : newReviewRating === 3
+                        ? '3/5 Average'
+                        : newReviewRating === 2
+                        ? '2/5 Disappointing'
+                        : '1/5 Poor'}
+                    </span>
                   </div>
                 </div>
-              </div>
-            ))}
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                    Your Review & Experience
+                  </label>
+                  <textarea
+                    rows={4}
+                    className="w-full p-3.5 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#008080] focus:border-transparent transition-all placeholder:text-slate-400"
+                    placeholder="Describe product quality, delivery speed, and your experience with this item..."
+                    value={newReviewComment}
+                    onChange={(e) => setNewReviewComment(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setIsWriteReviewOpen(false)}
+                    className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingReview}
+                    className="px-5 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:opacity-50 text-white text-xs font-bold shadow-md transition-all cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    {isSubmittingReview ? (
+                      <span>Saving...</span>
+                    ) : hasReviewed ? (
+                      <>
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Update Review</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Submit Review</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* ========================================================================= */}
         {/* RELATED & RECOMMENDED PRODUCTS CAROUSEL                                    */}

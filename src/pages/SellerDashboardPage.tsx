@@ -50,6 +50,7 @@ import { useAuth } from '../context/AuthContext';
 import { KycFileUpload } from '../components/KycFileUpload';
 import { adminApi } from '../services/adminApi';
 import { InvoiceView } from '../components/InvoiceView';
+import { SellerReviewsView } from '../components/seller/SellerReviewsView';
 
 export interface SellerDashboardPageProps {
   onNavigateHome: () => void;
@@ -3233,8 +3234,13 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             </div>
           )}
 
+          {/* 6. Reviews & Ratings View (Strict Reply-Only for Sellers) */}
+          {activeTab === 'reviews' && isApproved && (
+            <SellerReviewsView onShowToast={onShowToast} />
+          )}
+
           {/* Fallback view for other unlocked tabs */}
-          {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && activeTab !== 'notifications_tab' && activeTab !== 'earnings' && isApproved && (
+          {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && activeTab !== 'notifications_tab' && activeTab !== 'earnings' && activeTab !== 'reviews' && isApproved && (
             <div className="space-y-4 py-8 text-center">
               <div className="w-12 h-12 rounded-2xl bg-[#008080]/10 text-[#008080] flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />

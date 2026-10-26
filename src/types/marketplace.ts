@@ -101,6 +101,7 @@ export interface MarketFeedPost {
   isFollowing?: boolean;
   isSaved?: boolean;
   sourceType?: 'own' | 'seller' | 'community';
+  group?: string; // Optional: The community group where this was originally posted
   comments?: MarketFeedComment[];
 }
 
@@ -114,11 +115,21 @@ export interface CartItem {
 export interface Review {
   id: string;
   user_id: string;
+  user_name?: string;
   product_id: string;
+  product_title?: string;
+  seller_id?: string;
+  seller_name?: string;
+  seller_store_name?: string;
   order_id: string;
   rating: number;
   comment?: string;
   image_urls?: string[];
+  status?: 'published' | 'unpublished';
+  seller_reply?: string;
+  seller_reply_at?: string;
+  admin_reply?: string;
+  admin_reply_at?: string;
   created_at: string;
   updated_at: string;
 }

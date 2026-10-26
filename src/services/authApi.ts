@@ -38,6 +38,7 @@ export interface AuthUser {
   order_count?: number;
   cashback_balance?: number;
   reward_points?: number;
+  joined_groups?: any[];
 }
 
 export interface DevEmail {

@@ -204,11 +204,19 @@ export const commissionSettingsTable = sqliteTable('commission_settings', {
 export const reviewsTable = sqliteTable('reviews', {
   id: text('id').primaryKey(),
   user_id: text('user_id').notNull(),
+  user_name: text('user_name'),
   product_id: text('product_id').notNull(),
+  product_title: text('product_title'),
+  seller_id: text('seller_id'),
   order_id: text('order_id').notNull(),
   rating: integer('rating').notNull(),
   comment: text('comment'),
   image_urls: text('image_urls'), // JSON array
+  status: text('status').default('published'), // 'published' | 'unpublished'
+  seller_reply: text('seller_reply'),
+  seller_reply_at: text('seller_reply_at'),
+  admin_reply: text('admin_reply'),
+  admin_reply_at: text('admin_reply_at'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
 });

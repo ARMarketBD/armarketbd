@@ -926,3 +926,136 @@ sellerRouter.patch('/orders/:id/status', handleSellerOrderStatusUpdate);
 sellerRouter.patch('/orders/status', handleSellerOrderStatusUpdate);
 sellerRouter.patch('/orders/update-status', handleSellerOrderStatusUpdate);
 sellerRouter.patch('/order-status', handleSellerOrderStatusUpdate);
+
+// ==========================================
+// SELLER REVIEWS & RATINGS (STRICT REPLY-ONLY)
+// ==========================================
+
+/**
+ * GET /api/seller/reviews
+ * Returns reviews strictly for products belonging to the authenticated seller
+ */
+sellerRouter.get('/reviews', (req: Request, res: Response): void => {
+  try {
+    const sellerId = req.user!.id;
+    const sellerReviews = db.getReviewsBySellerId(sellerId);
+    const allProducts = db.getAllProducts();
+    const allUsers = db.getAllUsers();
+
+    const enriched = sellerReviews.map((r) => {
+      const prod = allProducts.find((p) => p.id === r.product_id);
+      const user = allUsers.find((u) => u.id === r.user_id);
+      return {
+        ...r,
+        user_name: r.user_name || user?.name || 'Customer',
+        user_avatar: user?.avatar || '',
+        product_title: r.product_title || prod?.title || 'Product',
+        product_image: prod?.image_url || '',
+      };
+    });
+
+    // Sort newest first
+    enriched.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+    const total = enriched.length;
+    const repliedCount = enriched.filter((r) => !!r.seller_reply).length;
+    const sumRatings = enriched.reduce((sum, r) => sum + (Number(r.rating) || 5), 0);
+    const averageRating = total > 0 ? Number((sumRatings / total).toFixed(1)) : 5.0;
+
+    res.json({
+      success: true,
+      reviews: enriched,
+      stats: {
+        total,
+        repliedCount,
+        pendingReplyCount: total - repliedCount,
+        averageRating,
+      },
+    });
+  } catch (error) {
+    console.error('Error fetching seller reviews:', error);
+    res.status(500).json({ success: false, error: 'Failed to retrieve reviews.' });
+  }
+});
+
+/**
+ * POST /api/seller/reviews/:id/reply
+ * Seller submits or edits their reply for a customer review on their product
+ */
+sellerRouter.post('/reviews/:id/reply', (req: Request, res: Response): void => {
+  try {
+    const sellerId = req.user!.id;
+    const { id } = req.params;
+    const { reply } = req.body;
+
+    if (!reply || typeof reply !== 'string' || !reply.trim()) {
+      res.status(400).json({ success: false, error: 'Reply message cannot be empty.' });
+      return;
+    }
+
+    const review = db.findReviewById(id);
+    if (!review) {
+      res.status(404).json({ success: false, error: 'Review not found.' });
+      return;
+    }
+
+    // Strict ownership verification: review must be for one of this seller's products
+    const sellerProducts = db.getProductsBySellerId(sellerId);
+    const ownsProduct = review.seller_id === sellerId || sellerProducts.some((p) => p.id === review.product_id);
+
+    if (!ownsProduct) {
+      res.status(403).json({
+        success: false,
+        error: 'Access Denied: You are only authorized to reply to reviews for your own products.',
+      });
+      return;
+    }
+
+    const result = db.addReviewReply(id, reply.trim(), 'seller', sellerId);
+    if (!result.success) {
+      res.status(400).json({ success: false, error: result.error || 'Failed to submit reply.' });
+      return;
+    }
+
+    const sellerUser = db.findUserById(sellerId);
+    const sellerStoreName = sellerUser?.store_name || sellerUser?.name || 'Seller';
+    if (review && review.user_id) {
+      db.addUserNotification(
+        review.user_id,
+        `${sellerStoreName} replied to your review on "${review.product_title || 'your purchased product'}".`,
+        'info',
+        'Review Reply Received'
+      );
+    }
+
+    res.json({
+      success: true,
+      message: 'Your seller reply has been posted successfully.',
+      review: result.review,
+    });
+  } catch (error) {
+    console.error('Error posting seller review reply:', error);
+    res.status(500).json({ success: false, error: 'Failed to submit seller reply.' });
+  }
+});
+
+/**
+ * STRICT RBAC BLOCK: Delete review attempted by Seller role
+ */
+sellerRouter.delete('/reviews/:id', (_req: Request, res: Response): void => {
+  res.status(403).json({
+    success: false,
+    error: 'Access Denied: Sellers do not have permission to delete customer reviews.',
+  });
+});
+
+/**
+ * STRICT RBAC BLOCK: Status change / unpublish attempted by Seller role
+ */
+sellerRouter.patch('/reviews/:id/status', (_req: Request, res: Response): void => {
+  res.status(403).json({
+    success: false,
+    error: 'Access Denied: Sellers do not have permission to modify review publication status.',
+  });
+});
+
