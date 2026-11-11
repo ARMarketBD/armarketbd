@@ -41,3 +41,100 @@ marketplaceRouter.get('/posts', (_req: Request, res: Response): void => {
     res.status(500).json({ success: false, error: 'Failed to fetch community posts.' });
   }
 });
+
+// Default suggested public groups
+const DEFAULT_SUGGESTED_GROUPS = [
+  {
+    id: 'sug_1',
+    name: 'Wholesale & B2B Traders BD',
+    members: 4820,
+    description: 'Official B2B network for bulk buyers, wholesalers, and factory suppliers across Bangladesh.',
+    image_url: 'https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&w=400&q=80',
+    created_at: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'sug_2',
+    name: 'Smart Tech & Electronics Importers',
+    members: 2150,
+    description: 'Direct import updates, gadget wholesale prices, and customs clearance discussions.',
+    image_url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=400&q=80',
+    created_at: '2026-01-02T00:00:00.000Z',
+  },
+  {
+    id: 'sug_3',
+    name: 'Fashion & Apparel Merchants',
+    members: 3410,
+    description: 'Garments stock lots, boutique clothing suppliers, and seasonal fashion trends.',
+    image_url: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=400&q=80',
+    created_at: '2026-01-03T00:00:00.000Z',
+  },
+  {
+    id: 'sug_4',
+    name: 'Retailers Growth Alliance',
+    members: 1890,
+    description: 'Retail business growth strategies, courier partner reviews, and customer management tips.',
+    image_url: 'https://images.unsplash.com/photo-1556740734-7f1a0297ba16?auto=format&fit=crop&w=400&q=80',
+    created_at: '2026-01-04T00:00:00.000Z',
+  },
+  {
+    id: 'sug_5',
+    name: 'AR Market BD Community Hub',
+    members: 5600,
+    description: 'Open discussion forum for all registered buyers, sellers, and trade partners.',
+    image_url: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=400&q=80',
+    created_at: '2026-01-05T00:00:00.000Z',
+  },
+];
+
+// GET /api/groups/public - Returns all public suggested and user-created community groups
+marketplaceRouter.get('/groups/public', (_req: Request, res: Response): void => {
+  try {
+    const allUsers = db.getAllUsers();
+    const groupMap = new Map<string, any>();
+
+    // Add default groups
+    for (const g of DEFAULT_SUGGESTED_GROUPS) {
+      groupMap.set(g.name.trim().toLowerCase(), g);
+    }
+
+    // Add user-created public groups from all users
+    for (const u of allUsers) {
+      if (Array.isArray(u.joined_groups)) {
+        for (const g of u.joined_groups) {
+          if (g && g.name) {
+            const key = g.name.trim().toLowerCase();
+            if (!groupMap.has(key)) {
+              groupMap.set(key, {
+                id: g.id || `grp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+                name: g.name.trim(),
+                members: g.members || 1,
+                description: g.description || 'Community discussion and trade group.',
+                image_url: g.image_url,
+                created_by: g.created_by || u.id,
+                created_by_name: g.created_by_name || u.name || 'Member',
+                isCreator: g.isCreator,
+                created_at: g.created_at || new Date().toISOString(),
+              });
+            } else {
+              // Merge details if user group has updated image or members
+              const existing = groupMap.get(key);
+              if (g.image_url && !existing.image_url) {
+                existing.image_url = g.image_url;
+              }
+              if (g.members && g.members > existing.members) {
+                existing.members = g.members;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    const groupsList = Array.from(groupMap.values());
+    res.json({ success: true, groups: groupsList });
+  } catch (error) {
+    console.error('Error fetching public groups:', error);
+    res.status(500).json({ success: false, error: 'Failed to fetch public groups.' });
+  }
+});
+

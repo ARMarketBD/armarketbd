@@ -12,6 +12,7 @@ import {
   TrendingUp,
   Info,
   ChevronDown,
+  X,
 } from 'lucide-react';
 import { categoryService } from '../services/categoryService';
 import { brandService } from '../services/brandService';
@@ -21,19 +22,28 @@ import { useAuth } from '../context/AuthContext';
 export interface AddProductPageProps {
   onBackToDashboard: () => void;
   onShowToast: (msg: string) => void;
+  editProduct?: any | null;
+  onProductUpdated?: (updatedProduct: any) => void;
+  isModal?: boolean;
 }
 
 export const AddProductPage: React.FC<AddProductPageProps> = ({
   onBackToDashboard,
   onShowToast,
+  editProduct,
+  onProductUpdated,
+  isModal = false,
 }) => {
   const { user } = useAuth();
+  const isEditMode = Boolean(editProduct);
   const isWholesaler = String(user?.business_type || '').toLowerCase().includes('wholesal');
   const isImporter = String(user?.business_type || '').toLowerCase().includes('import');
 
   // Importer Specific States
-  const [countrySource, setCountrySource] = useState('China');
-  const [importCostBdt, setImportCostBdt] = useState('150');
+  const [countrySource, setCountrySource] = useState(editProduct?.country_source || 'China');
+  const [importCostBdt, setImportCostBdt] = useState(
+    editProduct?.import_cost_bdt !== undefined ? String(editProduct.import_cost_bdt) : '150'
+  );
 
   // 1. Core Data Lists
   const categories = categoryService.getCategories().filter(c => c.is_active);
@@ -46,39 +56,80 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
   const [isCampaignOpen, setIsCampaignOpen] = useState(false);
 
   // 3. Form States
-  const [productName, setProductName] = useState('');
-  const [sku, setSku] = useState('');
+  const [productName, setProductName] = useState(editProduct?.title || '');
+  const [sku, setSku] = useState(editProduct?.sku || '');
   
   // Custom objects or values for custom dropdown selectors
-  const [selectedCategory, setSelectedCategory] = useState(categories[0]?.name || 'General');
-  const [selectedBrand, setSelectedBrand] = useState(brands[0]?.name || '');
-  const [selectedOfferId, setSelectedOfferId] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState(
+    editProduct?.category || categories[0]?.name || 'General'
+  );
+  const [selectedBrand, setSelectedBrand] = useState(editProduct?.brand || brands[0]?.name || '');
+  const [selectedOfferId, setSelectedOfferId] = useState(editProduct?.special_offer_id || '');
 
-  const [price, setPrice] = useState('');
-  const [oldPrice, setOldPrice] = useState('');
-  const [stock, setStock] = useState('50');
+  const [price, setPrice] = useState(
+    editProduct?.price !== undefined ? String(editProduct.price) : ''
+  );
+  const [oldPrice, setOldPrice] = useState(
+    editProduct?.old_price !== undefined ? String(editProduct.old_price) : ''
+  );
+  const [stock, setStock] = useState(
+    editProduct?.stock !== undefined ? String(editProduct.stock) : '50'
+  );
   
   // Hybrid Product Badge State
-  const [badge, setBadge] = useState(isWholesaler ? 'BULK' : '');
+  const [badge, setBadge] = useState(editProduct?.badge || (isWholesaler ? 'BULK' : ''));
   
-  const [weight, setWeight] = useState('0.5');
-  const [moq, setMoq] = useState(isWholesaler ? '10' : '1');
-  const [supplierLocation, setSupplierLocation] = useState('Dhaka, Bangladesh');
-  const [videoUrl, setVideoUrl] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
+  const [weight, setWeight] = useState(
+    editProduct?.weight_kg !== undefined ? String(editProduct.weight_kg) : '0.5'
+  );
+  const [moq, setMoq] = useState(
+    editProduct?.moq !== undefined ? String(editProduct.moq) : (isWholesaler ? '10' : '1')
+  );
+  const [supplierLocation, setSupplierLocation] = useState(
+    editProduct?.supplier_location || 'Dhaka, Bangladesh'
+  );
+  const [videoUrl, setVideoUrl] = useState(editProduct?.video_url || '');
+  const [imageUrl, setImageUrl] = useState(editProduct?.image_url || '');
 
   // Marketing triggers
-  const [isFeatured, setIsFeatured] = useState(false);
+  const [isFeatured, setIsFeatured] = useState(Boolean(editProduct?.is_featured));
 
   // 4. AI Meta Generator States
-  const [aiDescription, setAiDescription] = useState('');
-  const [metaTitle, setMetaTitle] = useState('');
-  const [metaKeywords, setMetaKeywords] = useState('');
-  const [metaDescription, setMetaDescription] = useState('');
+  const [aiDescription, setAiDescription] = useState(editProduct?.description || '');
+  const [metaTitle, setMetaTitle] = useState(editProduct?.meta_title || '');
+  const [metaKeywords, setMetaKeywords] = useState(editProduct?.meta_keywords || '');
+  const [metaDescription, setMetaDescription] = useState(editProduct?.meta_description || '');
   const [isAiGenerating, setIsAiGenerating] = useState(false);
   
+  // Sync if editProduct changes
+  useEffect(() => {
+    if (editProduct) {
+      setProductName(editProduct.title || '');
+      setSku(editProduct.sku || '');
+      setSelectedCategory(editProduct.category || categories[0]?.name || 'General');
+      setSelectedBrand(editProduct.brand || brands[0]?.name || '');
+      setSelectedOfferId(editProduct.special_offer_id || '');
+      setPrice(editProduct.price !== undefined ? String(editProduct.price) : '');
+      setOldPrice(editProduct.old_price !== undefined ? String(editProduct.old_price) : '');
+      setStock(editProduct.stock !== undefined ? String(editProduct.stock) : '50');
+      setBadge(editProduct.badge || '');
+      setWeight(editProduct.weight_kg !== undefined ? String(editProduct.weight_kg) : '0.5');
+      setMoq(editProduct.moq !== undefined ? String(editProduct.moq) : '1');
+      setSupplierLocation(editProduct.supplier_location || 'Dhaka, Bangladesh');
+      setVideoUrl(editProduct.video_url || '');
+      setImageUrl(editProduct.image_url || '');
+      setIsFeatured(Boolean(editProduct.is_featured));
+      setAiDescription(editProduct.description || '');
+      setMetaTitle(editProduct.meta_title || '');
+      setMetaKeywords(editProduct.meta_keywords || '');
+      setMetaDescription(editProduct.meta_description || '');
+      if (editProduct.country_source) setCountrySource(editProduct.country_source);
+      if (editProduct.import_cost_bdt !== undefined) setImportCostBdt(String(editProduct.import_cost_bdt));
+    }
+  }, [editProduct]);
+  
   // Track previously generated names to avoid repetitive triggering
-  const lastGeneratedNameRef = useRef('');
+  const lastGeneratedNameRef = useRef(editProduct?.title || '');
 
   // Fetch Category details for the currently selected category
   const activeCategoryObj = categories.find(c => c.name === selectedCategory);
@@ -233,41 +284,54 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
         import_cost_bdt: isImporter ? parseFloat(importCostBdt) : undefined,
       };
 
-      const res = await fetch('/api/seller/products', {
-        method: 'POST',
+      const endpoint = isEditMode
+        ? `/api/seller/products/${editProduct.id}`
+        : '/api/seller/products';
+      const method = isEditMode ? 'PUT' : 'POST';
+
+      const res = await fetch(endpoint, {
+        method,
         headers: {
           'Content-Type': 'application/json',
         },
+        credentials: 'include',
         body: JSON.stringify(payload),
       });
 
       const data = await res.json();
       if (res.ok && data.success) {
-        const successMsg = isWholesaler
-          ? 'Product published and active in wholesale collection!'
-          : isImporter
-          ? 'Product published and active in global imports collection!'
-          : 'Product published and active in retail collection!';
-        onShowToast(successMsg);
+        if (isEditMode) {
+          onShowToast('Product updated successfully!');
+          if (onProductUpdated) {
+            onProductUpdated(data.product || { ...editProduct, ...payload });
+          }
+        } else {
+          const successMsg = isWholesaler
+            ? 'Product published and active in wholesale collection!'
+            : isImporter
+            ? 'Product published and active in global imports collection!'
+            : 'Product published and active in retail collection!';
+          onShowToast(successMsg);
+        }
         onBackToDashboard();
       } else {
-        onShowToast(data.error || 'Failed to submit product.');
+        onShowToast(data.error || `Failed to ${isEditMode ? 'update' : 'submit'} product.`);
       }
     } catch (err) {
-      onShowToast('Network error occurred while submitting product.');
+      onShowToast(`Network error occurred while ${isEditMode ? 'updating' : 'submitting'} product.`);
     } finally {
       setIsUploading(false);
     }
   };
 
-  // Generate automated SKU based on name
+  // Generate automated SKU based on name (only for new product)
   useEffect(() => {
-    if (productName && !sku) {
+    if (!isEditMode && productName && !sku) {
       const prefix = productName.slice(0, 3).toUpperCase().replace(/[^A-Z]/g, 'PRD');
       const randomStr = Math.random().toString(36).substring(2, 6).toUpperCase();
       setSku(`${prefix}-${randomStr}`);
     }
-  }, [productName]);
+  }, [productName, isEditMode]);
 
   // Calculate delivery charge info context based on weight
   const computedWeight = parseFloat(weight) || 0.5;
@@ -276,8 +340,8 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
   const totalEstimatedDelivery = computedDeliveryBase + computedDeliveryExtra;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFA] py-6 px-3 sm:px-6 lg:px-8">
-      <div className="max-w-[1720px] mx-auto space-y-6">
+    <div className={isModal ? "bg-[#F8FAFA] rounded-3xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl border border-slate-200" : "min-h-screen bg-[#F8FAFA] py-6 px-3 sm:px-6 lg:px-8"}>
+      <div className={isModal ? "w-full space-y-6" : "max-w-[1720px] mx-auto space-y-6"}>
         {/* Top Header Card with Back Button */}
         <div className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -290,10 +354,14 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
             </button>
             <div>
               <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 font-display">
-                {isWholesaler ? 'Create New Wholesale Product' : 'Create New Retail Product'}
+                {isEditMode
+                  ? `Edit Product: ${productName || editProduct?.title || 'Details'}`
+                  : (isWholesaler ? 'Create New Wholesale Product' : 'Create New Retail Product')}
               </h1>
               <p className="text-xs text-slate-500">
-                Publish a standalone {isWholesaler ? 'wholesale bulk' : 'retail'} product. Complete the form or let our 100% In-House AI build your optimized catalog.
+                {isEditMode
+                  ? 'Update product details, catalog specs, pricing, and AI metadata.'
+                  : `Publish a standalone ${isWholesaler ? 'wholesale bulk' : 'retail'} product. Complete the form or let our 100% In-House AI build your optimized catalog.`}
               </p>
             </div>
           </div>
@@ -302,6 +370,16 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
               <span className="w-1.5 h-1.5 rounded-full bg-[#008080] animate-pulse"></span>
               {isWholesaler ? 'Wholesale Merchant Account WHS' : 'Retail Merchant Account RTL'}
             </span>
+            {isModal && (
+              <button
+                type="button"
+                onClick={onBackToDashboard}
+                className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors cursor-pointer ml-1"
+                title="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -948,12 +1026,12 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                 {isSubmitting ? (
                   <>
                     <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                    <span>Publishing Product...</span>
+                    <span>{isEditMode ? 'Updating Product...' : 'Publishing Product...'}</span>
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Publish & Go Live</span>
+                    <span>{isEditMode ? 'Update & Save Changes' : 'Publish & Go Live'}</span>
                   </>
                 )}
               </button>

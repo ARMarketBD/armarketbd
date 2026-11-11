@@ -2129,6 +2129,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               userId={user?.id}
               userName={user?.name || profileName}
               userAvatar={profilePhoto || user?.avatar}
+              userRole={user?.role}
               joinedGroups={joinedGroups}
               onGroupsUpdate={(updated) => setJoinedGroups(updated)}
               posts={posts}

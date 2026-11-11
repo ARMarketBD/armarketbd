@@ -1047,7 +1047,7 @@ userRouter.post('/groups', (req: Request, res: Response): void => {
   }
 });
 
-// DELETE /api/user/groups/:id - Leaves a group
+// DELETE /api/user/groups/:id - Leaves or permanently deletes a group
 userRouter.delete('/groups/:id', (req: Request, res: Response): void => {
   try {
     const user = db.findUserById(req.user!.id);
@@ -1056,13 +1056,49 @@ userRouter.delete('/groups/:id', (req: Request, res: Response): void => {
       return;
     }
     const groupId = req.params.id;
+    const isPermanent = req.query.permanent === 'true';
     const existing = Array.isArray(user.joined_groups) ? user.joined_groups : [];
+    const targetGroup = existing.find((g: any) => String(g.id) === String(groupId) || g.name === groupId);
+
+    // If permanent deletion is requested, verify the user is creator or admin
+    if (isPermanent && targetGroup) {
+      const isCreator = targetGroup.isCreator || targetGroup.created_by === user.id;
+      const isAdmin = user.role === 'admin';
+      if (!isCreator && !isAdmin) {
+        res.status(403).json({ success: false, error: 'Only the group creator or admin can permanently delete this group.' });
+        return;
+      }
+    }
+
     const updated = existing.filter((g: any) => String(g.id) !== String(groupId) && g.name !== groupId);
     db.updateUser(user.id, { joined_groups: updated });
-    res.json({ success: true, message: 'Left group successfully.', groups: updated });
+
+    // Also remove from all other users if deleted permanently
+    if (isPermanent && targetGroup) {
+      try {
+        const allUsers = typeof (db as any).getAllUsers === 'function' ? (db as any).getAllUsers() : [];
+        for (const u of allUsers) {
+          if (u.id !== user.id && Array.isArray(u.joined_groups)) {
+            const hasGroup = u.joined_groups.some((g: any) => String(g.id) === String(groupId) || g.name === targetGroup.name);
+            if (hasGroup) {
+              const uUpdated = u.joined_groups.filter((g: any) => String(g.id) !== String(groupId) && g.name !== targetGroup.name);
+              db.updateUser(u.id, { joined_groups: uUpdated });
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Error syncing deleted group across users:', err);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: isPermanent ? 'Group deleted permanently.' : 'Left group successfully.',
+      groups: updated,
+    });
   } catch (error) {
-    console.error('Error leaving group:', error);
-    res.status(500).json({ success: false, error: 'Failed to leave group.' });
+    console.error('Error leaving or deleting group:', error);
+    res.status(500).json({ success: false, error: 'Failed to process group action.' });
   }
 });
 

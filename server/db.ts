@@ -114,6 +114,7 @@ export interface User {
   posts?: any[];
   cashback_balance?: number;
   reward_points?: number;
+  withdrawn_amount?: number;
   created_at: string;
   updated_at: string;
 }

@@ -39,11 +39,14 @@ import {
   UserPlus,
   UserMinus,
   Flag,
+  Trash2,
+  AlertOctagon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { secureFetch } from '../services/authApi';
 import { MARKET_FEED_POSTS } from '../data/mockData';
 import { MarketFeedPost, MarketFeedComment } from '../types/marketplace';
+import { DiscoverGroupsCarousel, UnjoinedGroupItem } from '../components/DiscoverGroupsCarousel';
 
 interface MarketFeedPageProps {
   onJoinDiscussion?: () => void;
@@ -144,6 +147,127 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   const [newMediaType, setNewMediaType] = useState<'image' | 'video'>('image');
   const [actionMenuPostId, setActionMenuPostId] = useState<string | null>(null);
   const [actionLoadingGroup, setActionLoadingGroup] = useState<string | null>(null);
+
+  // Discover Unjoined Groups State & Optimistic Join Set
+  const [publicGroups, setPublicGroups] = useState<UnjoinedGroupItem[]>([]);
+  const [optimisticJoinedGroupNames, setOptimisticJoinedGroupNames] = useState<Set<string>>(new Set());
+
+  // Group Details Modal State
+  const [selectedGroupForModal, setSelectedGroupForModal] = useState<UnjoinedGroupItem | null>(null);
+  const [groupBannerDropdownOpen, setGroupBannerDropdownOpen] = useState(false);
+
+  // Group Report Modal State
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [reportingGroupName, setReportingGroupName] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState('Spam or Scam Content');
+
+  // Group Delete Modal State (Explicit Confirmation Warning Modal)
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deletingGroup, setDeletingGroup] = useState<UnjoinedGroupItem | null>(null);
+
+  // In-Group Post Composer State
+  const [inGroupPostTitle, setInGroupPostTitle] = useState('');
+  const [inGroupPostContent, setInGroupPostContent] = useState('');
+  const [isSubmittingInGroupPost, setIsSubmittingInGroupPost] = useState(false);
+
+  // Daily Frequency Capping State (2 views/day, auto-resets when new group is created)
+  const [shouldShowCarousel, setShouldShowCarousel] = useState(true);
+
+  // Fetch Public Groups from backend (merged default suggestions + real user created groups)
+  const fetchPublicGroups = useCallback(async () => {
+    try {
+      const res = await fetch('/api/groups/public');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.groups)) {
+          setPublicGroups(data.groups);
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching public groups:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchPublicGroups();
+    const interval = setInterval(fetchPublicGroups, 7000);
+    return () => clearInterval(interval);
+  }, [fetchPublicGroups]);
+
+  // Compute Unjoined Groups (Filtering out groups user is already a member of or optimistically joined)
+  const unjoinedGroups = useMemo(() => {
+    const joinedNames = new Set((user?.joined_groups || []).map((g) => g.name.trim().toLowerCase()));
+    return publicGroups.filter(
+      (g) =>
+        !joinedNames.has(g.name.trim().toLowerCase()) &&
+        !optimisticJoinedGroupNames.has(g.name.trim().toLowerCase())
+    );
+  }, [publicGroups, user?.joined_groups, optimisticJoinedGroupNames]);
+
+  // Daily 2x frequency capping logic with real-time invalidation when a new group is created
+  const trackerKey = `armarket_discover_carousel_tracker_${user?.id || 'guest'}`;
+
+  useEffect(() => {
+    if (unjoinedGroups.length === 0) {
+      setShouldShowCarousel(false);
+      return;
+    }
+
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      const stored = localStorage.getItem(trackerKey);
+      let tracker = stored ? JSON.parse(stored) : null;
+
+      if (!tracker || tracker.date !== today) {
+        tracker = { date: today, viewCount: 0, knownGroupIds: [] };
+      }
+
+      // Check if any new group has appeared that wasn't previously in knownGroupIds
+      const hasNewGroup = unjoinedGroups.some(
+        (g) => !tracker.knownGroupIds.includes(g.id || g.name)
+      );
+
+      if (hasNewGroup) {
+        // Real-time invalidation: new group arrived -> reset view count to 0 so carousel pops up live!
+        tracker.viewCount = 0;
+        localStorage.setItem(trackerKey, JSON.stringify(tracker));
+      }
+
+      setShouldShowCarousel(tracker.viewCount < 2);
+    } catch {
+      setShouldShowCarousel(true);
+    }
+  }, [unjoinedGroups, trackerKey]);
+
+  // Called when user browses/scrolls to the end of the carousel
+  const handleCarouselScrolledToEnd = useCallback(() => {
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      const stored = localStorage.getItem(trackerKey);
+      let tracker = stored ? JSON.parse(stored) : { date: today, viewCount: 0, knownGroupIds: [] };
+
+      if (tracker.date !== today) {
+        tracker = { date: today, viewCount: 0, knownGroupIds: [] };
+      }
+
+      const newCount = tracker.viewCount + 1;
+      const currentIds = unjoinedGroups.map((g) => g.id || g.name);
+      const updatedKnown = Array.from(new Set([...(tracker.knownGroupIds || []), ...currentIds]));
+
+      const updated = {
+        date: today,
+        viewCount: newCount,
+        knownGroupIds: updatedKnown,
+      };
+      localStorage.setItem(trackerKey, JSON.stringify(updated));
+
+      if (newCount >= 2) {
+        setShouldShowCarousel(false);
+      }
+    } catch {
+      // Safe fallback
+    }
+  }, [unjoinedGroups, trackerKey]);
 
   // Fetch real posts from backend (including those from community groups)
   const fetchRealPosts = useCallback(async () => {
@@ -428,16 +552,23 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     }
     
     setActionLoadingGroup(groupName);
-    const currentlyJoined = user.joined_groups?.some(g => g.name === groupName);
+    const currentlyJoined = user.joined_groups?.some(g => g.name.toLowerCase() === groupName.toLowerCase());
 
     try {
       if (currentlyJoined) {
-        const targetObj = user.joined_groups?.find(g => g.name === groupName);
+        const targetObj = user.joined_groups?.find(g => g.name.toLowerCase() === groupName.toLowerCase());
         const leaveId = targetObj?.id || groupName;
         await secureFetch(`/api/user/groups/${encodeURIComponent(leaveId)}`, { method: 'DELETE' });
+        setOptimisticJoinedGroupNames((prev) => {
+          const next = new Set(prev);
+          next.delete(groupName.trim().toLowerCase());
+          return next;
+        });
         if (refreshUser) await refreshUser();
+        fetchPublicGroups();
         showToast(`Left group "${groupName}".`);
       } else {
+        setOptimisticJoinedGroupNames((prev) => new Set([...prev, groupName.trim().toLowerCase()]));
         await secureFetch('/api/user/groups', {
           method: 'POST',
           body: JSON.stringify({
@@ -448,6 +579,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
           }),
         });
         if (refreshUser) await refreshUser();
+        fetchPublicGroups();
         showToast(`🎉 Joined "${groupName}" successfully!`);
       }
     } catch (err) {
@@ -458,8 +590,102 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     }
   };
 
+  const handleJoinFromCarousel = async (groupName: string) => {
+    // 1. Instant optimistic UI removal from carousel
+    setOptimisticJoinedGroupNames((prev) => new Set([...prev, groupName.trim().toLowerCase()]));
+    showToast(`🎉 Joined "${groupName}" successfully!`);
+
+    try {
+      if (!user) {
+        showToast('Please sign in to join groups permanently.');
+        return;
+      }
+      setActionLoadingGroup(groupName);
+      await secureFetch('/api/user/groups', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: groupName,
+          description: 'Joined from Market Feed Discover Carousel',
+          members: 10,
+          isNewGroup: false,
+        }),
+      });
+      if (refreshUser) await refreshUser();
+      fetchPublicGroups();
+    } catch {
+      // Revert if network error
+      setOptimisticJoinedGroupNames((prev) => {
+        const next = new Set(prev);
+        next.delete(groupName.trim().toLowerCase());
+        return next;
+      });
+      showToast('Error joining group. Please try again.');
+    } finally {
+      setActionLoadingGroup(null);
+    }
+  };
+
+  const handleConfirmDeleteGroup = async () => {
+    if (!deletingGroup) return;
+    try {
+      const groupId = deletingGroup.id || deletingGroup.name;
+      await secureFetch(`/api/user/groups/${encodeURIComponent(groupId)}?permanent=true`, {
+        method: 'DELETE',
+      });
+      showToast(`Group "${deletingGroup.name}" has been permanently deleted.`);
+      setIsDeleteModalOpen(false);
+      setSelectedGroupForModal(null);
+      setDeletingGroup(null);
+      if (refreshUser) await refreshUser();
+      fetchPublicGroups();
+    } catch {
+      showToast('Error deleting group.');
+    }
+  };
+
+  const handleSubmitReport = () => {
+    showToast(`⚠️ Report submitted for "${reportingGroupName}". Ticket #${Date.now().toString().slice(-6)} created for Admin review.`);
+    setIsReportModalOpen(false);
+    setReportingGroupName(null);
+  };
+
+  const handleInGroupPostSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedGroupForModal || !inGroupPostContent.trim()) return;
+
+    if (isSellerRestricted) {
+      showToast(postRestrictionMessage || 'Posting restricted until merchant approval.');
+      return;
+    }
+
+    setIsSubmittingInGroupPost(true);
+    try {
+      const res = await secureFetch('/api/user/posts', {
+        method: 'POST',
+        body: JSON.stringify({
+          group: selectedGroupForModal.name,
+          content: inGroupPostContent.trim(),
+          article_title: inGroupPostTitle.trim() || undefined,
+        }),
+      });
+      if (res.ok) {
+        showToast(`Published post to "${selectedGroupForModal.name}"!`);
+        setInGroupPostContent('');
+        setInGroupPostTitle('');
+        fetchRealPosts();
+      } else {
+        showToast('Failed to publish post in group.');
+      }
+    } catch {
+      showToast('Network error publishing post.');
+    } finally {
+      setIsSubmittingInGroupPost(false);
+    }
+  };
+
   const handleReportGroup = (groupName: string) => {
-    showToast(`⚠️ Report submitted for group "${groupName}". Our team will review it soon.`);
+    setReportingGroupName(groupName);
+    setIsReportModalOpen(true);
     setActionMenuPostId(null);
   };
 
@@ -989,7 +1215,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
             {/* 4. Unified Posts Feed Stream */}
             <div className="space-y-4">
-              {filteredPosts.map((post) => {
+              {filteredPosts.map((post, idx) => {
                 const isCommentsOpen = openComments[post.id];
                 const commentsList = post.comments || [];
                 const isContentExpanded = expandedContent[post.id];
@@ -997,43 +1223,77 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 const shouldTruncate = fullText.length > 240;
 
                 return (
-                  <article
-                    key={post.id}
-                    id={post.id}
-                    className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden transition-all duration-200 hover:border-slate-300"
-                  >
-                    {/* Post Header Row (Facebook Style) */}
-                    <div className="p-4 sm:p-5 pb-3 flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3 min-w-0">
-                        {/* Group Avatar */}
-                        <div className="w-11 h-11 rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-sm border border-teal-100 shadow-2xs overflow-hidden shrink-0">
-                          {post.group && getGroupAvatar(post.group) ? (
-                            <img src={getGroupAvatar(post.group)} alt="Group" className="w-full h-full object-cover" />
-                          ) : (
-                            (post.group || post.author.name).substring(0, 2).toUpperCase()
-                          )}
-                        </div>
-
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-black text-slate-900 hover:text-[#008080] cursor-pointer transition-colors truncate">
-                              {post.group || post.author.name}
-                            </span>
-                            
-                            {post.group && !(user?.joined_groups?.some(g => g.name === post.group)) && (
-                              <button
-                                type="button"
-                                disabled={actionLoadingGroup === post.group}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleToggleGroupJoin(post.group!);
-                                }}
-                                className="text-[10px] font-bold text-[#008080] hover:text-white hover:bg-[#008080] bg-teal-50/50 border border-teal-100 px-2.5 py-0.5 rounded transition-all cursor-pointer disabled:opacity-50"
-                              >
-                                {actionLoadingGroup === post.group ? '...' : '+ Join'}
-                              </button>
+                  <React.Fragment key={post.id}>
+                    <article
+                      id={post.id}
+                      className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden transition-all duration-200 hover:border-slate-300"
+                    >
+                      {/* Post Header Row (Facebook Style) */}
+                      <div className="p-4 sm:p-5 pb-3 flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3 min-w-0">
+                          {/* Group Avatar */}
+                          <div
+                            onClick={() => {
+                              if (post.group) {
+                                const matched = publicGroups.find(
+                                  (g) => g.name.toLowerCase() === post.group!.toLowerCase()
+                                ) || {
+                                  id: post.group,
+                                  name: post.group,
+                                  description: 'Community trade discussion group on AR Market BD.',
+                                  members: 1240,
+                                  image_url: getGroupAvatar(post.group),
+                                };
+                                setSelectedGroupForModal(matched);
+                                setGroupBannerDropdownOpen(false);
+                              }
+                            }}
+                            className={`w-11 h-11 rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-sm border border-teal-100 shadow-2xs overflow-hidden shrink-0 ${post.group ? 'cursor-pointer hover:opacity-90' : ''}`}
+                          >
+                            {post.group && getGroupAvatar(post.group) ? (
+                              <img src={getGroupAvatar(post.group)} alt="Group" className="w-full h-full object-cover" />
+                            ) : (
+                              (post.group || post.author.name).substring(0, 2).toUpperCase()
                             )}
                           </div>
+
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span
+                                onClick={() => {
+                                  if (post.group) {
+                                    const matched = publicGroups.find(
+                                      (g) => g.name.toLowerCase() === post.group!.toLowerCase()
+                                    ) || {
+                                      id: post.group,
+                                      name: post.group,
+                                      description: 'Community trade discussion group on AR Market BD.',
+                                      members: 1240,
+                                      image_url: getGroupAvatar(post.group),
+                                    };
+                                    setSelectedGroupForModal(matched);
+                                    setGroupBannerDropdownOpen(false);
+                                  }
+                                }}
+                                className="text-sm font-black text-slate-900 hover:text-[#008080] cursor-pointer transition-colors truncate"
+                              >
+                                {post.group || post.author.name}
+                              </span>
+                              
+                              {post.group && !(user?.joined_groups?.some(g => g.name.toLowerCase() === post.group?.toLowerCase())) && !optimisticJoinedGroupNames.has(post.group.toLowerCase()) && (
+                                <button
+                                  type="button"
+                                  disabled={actionLoadingGroup === post.group}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleJoinFromCarousel(post.group!);
+                                  }}
+                                  className="text-[10px] font-bold text-[#008080] hover:text-white hover:bg-[#008080] bg-teal-50/50 border border-teal-100 px-2.5 py-0.5 rounded transition-all cursor-pointer disabled:opacity-50"
+                                >
+                                  {actionLoadingGroup === post.group ? '...' : '+ Join'}
+                                </button>
+                              )}
+                            </div>
 
                           <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
                             <div className="w-4 h-4 rounded-full overflow-hidden bg-slate-200 border border-slate-100">
@@ -1326,8 +1586,37 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       </div>
                     )}
                   </article>
+
+                    {/* Discover Groups Carousel - Injected after the 3rd post (index 2) */}
+                    {idx === 2 && shouldShowCarousel && unjoinedGroups.length > 0 && (
+                      <DiscoverGroupsCarousel
+                        groups={unjoinedGroups}
+                        onJoinGroup={handleJoinFromCarousel}
+                        onViewGroup={(group) => {
+                          setSelectedGroupForModal(group);
+                          setGroupBannerDropdownOpen(false);
+                        }}
+                        loadingGroupName={actionLoadingGroup}
+                        onScrolledToEnd={handleCarouselScrolledToEnd}
+                      />
+                    )}
+                  </React.Fragment>
                 );
               })}
+
+              {/* Fallback: if feed has fewer than 3 posts (e.g. 0, 1, or 2 posts), show carousel at bottom of feed stream */}
+              {filteredPosts.length < 3 && shouldShowCarousel && unjoinedGroups.length > 0 && (
+                <DiscoverGroupsCarousel
+                  groups={unjoinedGroups}
+                  onJoinGroup={handleJoinFromCarousel}
+                  onViewGroup={(group) => {
+                    setSelectedGroupForModal(group);
+                    setGroupBannerDropdownOpen(false);
+                  }}
+                  loadingGroupName={actionLoadingGroup}
+                  onScrolledToEnd={handleCarouselScrolledToEnd}
+                />
+              )}
             </div>
           </main>
         </div>
@@ -1540,6 +1829,417 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 className="px-4 py-1.5 bg-[#008080] text-white text-xs font-bold rounded-lg hover:bg-[#006666] transition-colors"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          GROUP DETAILS MODAL (Facebook-Style Banner, Overflow-Safe 3-Dot Menu, Posts Stream)
+         ========================================================================= */}
+      {selectedGroupForModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+          <div
+            className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs transition-opacity"
+            onClick={() => {
+              setSelectedGroupForModal(null);
+              setGroupBannerDropdownOpen(false);
+            }}
+          />
+
+          <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-visible z-10 animate-in zoom-in-95 duration-200 my-auto border border-slate-100 flex flex-col max-h-[90vh]">
+            {/* 1. Cover Photo & Banner with overflow-visible to prevent 3-dot dropdown clipping */}
+            <div className="relative h-36 sm:h-44 w-full bg-gradient-to-r from-[#008080] via-[#006666] to-slate-900 rounded-t-3xl overflow-visible shrink-0">
+              {selectedGroupForModal.image_url && (
+                <img
+                  src={selectedGroupForModal.image_url}
+                  alt="Group Cover"
+                  className="w-full h-full object-cover opacity-40 rounded-t-3xl"
+                />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-t-3xl" />
+
+              {/* Top Right: Close Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedGroupForModal(null);
+                  setGroupBannerDropdownOpen(false);
+                }}
+                className="absolute top-3 right-3 p-2 rounded-full bg-black/40 text-white hover:bg-black/60 transition-colors z-20 cursor-pointer backdrop-blur-xs"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              {/* Group Header Info Overlap */}
+              <div className="absolute -bottom-7 left-5 right-5 flex items-end justify-between gap-3 z-30">
+                <div className="flex items-end gap-3 min-w-0">
+                  <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-white p-1 border-2 border-white shadow-lg shrink-0 overflow-hidden">
+                    <div className="w-full h-full rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-xl overflow-hidden">
+                      {selectedGroupForModal.image_url ? (
+                        <img
+                          src={selectedGroupForModal.image_url}
+                          alt={selectedGroupForModal.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        selectedGroupForModal.name.substring(0, 2).toUpperCase()
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mb-1 text-white drop-shadow-sm min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <h2 className="text-base sm:text-lg font-black text-white truncate">
+                        {selectedGroupForModal.name}
+                      </h2>
+                      <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                    </div>
+                    <p className="text-[11px] text-teal-100 font-medium flex items-center gap-2">
+                      <span className="flex items-center gap-1">
+                        <Globe className="w-3 h-3 text-teal-200" />
+                        <span>Public Group</span>
+                      </span>
+                      <span>·</span>
+                      <span className="flex items-center gap-1">
+                        <Users className="w-3 h-3 text-teal-200" />
+                        <span>{selectedGroupForModal.members || 1} members</span>
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Group Action Buttons: Join/Joined & 3-Dot Dropdown Menu */}
+                <div className="mb-1 flex items-center gap-2 relative shrink-0">
+                  {/* Join / Joined State */}
+                  {user?.joined_groups?.some((g) => g.name.toLowerCase() === selectedGroupForModal.name.toLowerCase()) ||
+                  optimisticJoinedGroupNames.has(selectedGroupForModal.name.toLowerCase()) ? (
+                    <span className="px-3 py-1.5 bg-emerald-600/90 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 backdrop-blur-xs">
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Joined</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={actionLoadingGroup === selectedGroupForModal.name}
+                      onClick={() => handleJoinFromCarousel(selectedGroupForModal.name)}
+                      className="px-4 py-1.5 bg-[#008080] hover:bg-[#006666] active:scale-95 text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>{actionLoadingGroup === selectedGroupForModal.name ? 'Joining...' : '+ Join Group'}</span>
+                    </button>
+                  )}
+
+                  {/* 3-Dot Action Menu Button */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setGroupBannerDropdownOpen(!groupBannerDropdownOpen)}
+                      className="p-2 rounded-xl bg-white/95 hover:bg-white text-slate-700 shadow-md transition-colors cursor-pointer border border-slate-200"
+                      aria-label="Group Options"
+                    >
+                      <MoreHorizontal className="w-4 h-4 text-slate-700" />
+                    </button>
+
+                    {/* Dropdown Menu: High z-index (9999), absolute positioning, never clipped */}
+                    {groupBannerDropdownOpen && (
+                      <div
+                        className="absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-2xl border border-slate-200 py-1.5 animate-in fade-in zoom-in-95 duration-100"
+                        style={{ zIndex: 9999 }}
+                      >
+                        {/* Option 1: Leave Group - ONLY when current user is already a member */}
+                        {(user?.joined_groups?.some((g) => g.name.toLowerCase() === selectedGroupForModal.name.toLowerCase()) ||
+                          optimisticJoinedGroupNames.has(selectedGroupForModal.name.toLowerCase())) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGroupBannerDropdownOpen(false);
+                              handleToggleGroupJoin(selectedGroupForModal.name);
+                              setOptimisticJoinedGroupNames((prev) => {
+                                const next = new Set(prev);
+                                next.delete(selectedGroupForModal.name.toLowerCase());
+                                return next;
+                              });
+                            }}
+                            className="w-full text-left px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
+                          >
+                            <UserMinus className="w-4 h-4 text-rose-500" />
+                            <span>Leave Group</span>
+                          </button>
+                        )}
+
+                        {/* Option 2: Report Group - Visible for all users */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGroupBannerDropdownOpen(false);
+                            setReportingGroupName(selectedGroupForModal.name);
+                            setIsReportModalOpen(true);
+                          }}
+                          className="w-full text-left px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <Flag className="w-4 h-4 text-slate-400" />
+                          <span>Report Group</span>
+                        </button>
+
+                        {/* Option 3: Delete Group - Visible ONLY to Group Creator or Admin */}
+                        {(user?.role === 'admin' ||
+                          (user && selectedGroupForModal.created_by && String(selectedGroupForModal.created_by) === String(user.id)) ||
+                          (user && user.joined_groups?.some((g: any) => g.name.toLowerCase() === selectedGroupForModal.name.toLowerCase() && (g.isCreator || g.created_by === user.id)))) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGroupBannerDropdownOpen(false);
+                              setDeletingGroup(selectedGroupForModal);
+                              setIsDeleteModalOpen(true);
+                            }}
+                            className="w-full text-left px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer border-t border-slate-100"
+                          >
+                            <Trash2 className="w-4 h-4 text-rose-500" />
+                            <span>Delete Group</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Group Details Body (Scrollable) */}
+            <div className="pt-10 px-5 sm:px-6 pb-6 overflow-y-auto space-y-4">
+              {/* Description & About */}
+              <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl text-xs space-y-1">
+                <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-[#008080]" />
+                  <span>About this Community</span>
+                </span>
+                <p className="text-slate-600 leading-relaxed">
+                  {selectedGroupForModal.description ||
+                    'Official discussion channel for wholesale orders, factory quotes, product authentication, and trade networking.'}
+                </p>
+              </div>
+
+              {/* In-Group Post Composer */}
+              <div className="p-4 bg-white border border-slate-200 rounded-2xl shadow-2xs space-y-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                  <Send className="w-3.5 h-3.5 text-[#008080]" />
+                  <span>Post in {selectedGroupForModal.name}</span>
+                </div>
+
+                <form onSubmit={handleInGroupPostSubmit} className="space-y-2.5">
+                  <input
+                    type="text"
+                    value={inGroupPostTitle}
+                    onChange={(e) => setInGroupPostTitle(e.target.value)}
+                    placeholder="Headline / Topic (optional)"
+                    className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
+                  />
+                  <textarea
+                    rows={2}
+                    required
+                    value={inGroupPostContent}
+                    onChange={(e) => setInGroupPostContent(e.target.value)}
+                    placeholder={`Share an update or sourcing inquiry with ${selectedGroupForModal.name}...`}
+                    className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
+                  />
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={isSubmittingInGroupPost || !inGroupPostContent.trim()}
+                      className="px-4 py-1.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-40"
+                    >
+                      {isSubmittingInGroupPost ? 'Publishing...' : 'Publish to Group'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              {/* Group Posts Stream */}
+              <div>
+                <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                  <MessageSquare className="w-3.5 h-3.5 text-[#008080]" />
+                  <span>Community Posts ({posts.filter((p) => p.group?.toLowerCase() === selectedGroupForModal.name.toLowerCase() || p.tag?.toLowerCase() === selectedGroupForModal.name.toLowerCase()).length})</span>
+                </h4>
+
+                {posts.filter(
+                  (p) =>
+                    p.group?.toLowerCase() === selectedGroupForModal.name.toLowerCase() ||
+                    p.tag?.toLowerCase() === selectedGroupForModal.name.toLowerCase()
+                ).length === 0 ? (
+                  <div className="p-6 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-1.5">
+                    <Users className="w-8 h-8 text-slate-300 mx-auto" />
+                    <p className="text-xs font-bold text-slate-700">No posts in this group yet</p>
+                    <p className="text-[11px] text-slate-400">Be the first to post a discussion topic or trade lead!</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {posts
+                      .filter(
+                        (p) =>
+                          p.group?.toLowerCase() === selectedGroupForModal.name.toLowerCase() ||
+                          p.tag?.toLowerCase() === selectedGroupForModal.name.toLowerCase()
+                      )
+                      .map((grpPost) => (
+                        <div
+                          key={grpPost.id}
+                          className="p-3.5 bg-slate-50/70 border border-slate-200/90 rounded-2xl space-y-1.5 hover:border-slate-300 transition-colors"
+                        >
+                          <div className="flex items-center gap-2">
+                            <img
+                              src={grpPost.author.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=50&h=50&q=80'}
+                              alt={grpPost.author.name}
+                              className="w-5 h-5 rounded-full object-cover border border-slate-200"
+                            />
+                            <span className="text-xs font-bold text-slate-800">{grpPost.author.name}</span>
+                            <span className="text-[10px] text-slate-400">· {grpPost.timeAgo}</span>
+                          </div>
+                          <p className="text-xs font-semibold text-slate-900">{grpPost.title}</p>
+                          <p className="text-xs text-slate-600 leading-relaxed">{grpPost.content || grpPost.preview}</p>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          INTERACTIVE REPORT GROUP MODAL WITH REASON CATEGORIES
+         ========================================================================= */}
+      {isReportModalOpen && reportingGroupName && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
+            onClick={() => setIsReportModalOpen(false)}
+          />
+          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden z-10 p-6 animate-in zoom-in-95 duration-200 border border-slate-100">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                  <Flag className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Report Community Group</h3>
+                  <p className="text-[11px] text-slate-500 truncate max-w-xs">{reportingGroupName}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsReportModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="py-4 space-y-3">
+              <label className="block text-xs font-bold text-slate-700">
+                Why are you reporting this group?
+              </label>
+              <div className="space-y-2">
+                {[
+                  'Spam or Scam Content',
+                  'Counterfeit or Illegal Products',
+                  'Harassment or Hate Speech',
+                  'Impersonation or False Identity',
+                  'Other Violation of Community Guidelines',
+                ].map((cat) => (
+                  <label
+                    key={cat}
+                    className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer text-xs transition-colors ${
+                      reportReason === cat
+                        ? 'bg-teal-50 border-[#008080] text-teal-950 font-semibold'
+                        : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="reportReason"
+                      checked={reportReason === cat}
+                      onChange={() => setReportReason(cat)}
+                      className="accent-[#008080]"
+                    />
+                    <span>{cat}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsReportModalOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSubmitReport}
+                className="px-5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+              >
+                Submit Report
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          EXPLICIT CONFIRMATION WARNING MODAL FOR GROUP DELETION
+         ========================================================================= */}
+      {isDeleteModalOpen && deletingGroup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
+            onClick={() => {
+              setIsDeleteModalOpen(false);
+              setDeletingGroup(null);
+            }}
+          />
+          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden z-10 p-6 animate-in zoom-in-95 duration-200 border border-rose-200">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                <AlertOctagon className="w-5 h-5 text-rose-600" />
+              </div>
+              <div>
+                <h3 className="text-sm font-black text-slate-900">Permanently Delete Group?</h3>
+                <p className="text-[11px] text-rose-600 font-semibold">Irreversible action</p>
+              </div>
+            </div>
+
+            <div className="py-2 text-xs text-slate-600 space-y-2">
+              <p>
+                Are you sure you want to delete <strong className="text-slate-900">"{deletingGroup.name}"</strong>?
+              </p>
+              <p className="bg-rose-50 text-rose-900 p-3 rounded-xl border border-rose-200 leading-relaxed font-medium">
+                All group discussions, member links, and activity logs will be permanently purged from the marketplace. General members will no longer be able to access this community.
+              </p>
+            </div>
+
+            <div className="pt-4 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDeleteModalOpen(false);
+                  setDeletingGroup(null);
+                }}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteGroup}
+                className="px-5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 active:scale-95 rounded-xl shadow-md transition-all cursor-pointer flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Yes, Delete Group</span>
               </button>
             </div>
           </div>

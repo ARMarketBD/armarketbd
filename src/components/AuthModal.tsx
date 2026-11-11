@@ -83,6 +83,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   }, [isOpen, initialMode, initialToken]);
 
+  // Dynamic detection for Email vs Phone login input
+  const isPhoneInput = React.useMemo(() => {
+    const trimmed = (email || '').trim();
+    if (!trimmed) return false;
+    if (trimmed.includes('@')) return false;
+    return /^[+]?[\d\s\-()]+$/.test(trimmed) && trimmed.replace(/\D/g, '').length >= 3;
+  }, [email]);
+
   if (!isOpen) return null;
 
   // Auto-verify if opened with token
@@ -332,16 +340,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'signin' && (
             <form onSubmit={handleLogin} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Email Address or Phone Number
+                </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  {isPhoneInput ? (
+                    <Phone className="w-4 h-4 text-[#008080] absolute left-3 top-1/2 -translate-y-1/2 transition-colors animate-in fade-in duration-150" />
+                  ) : (
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 transition-colors animate-in fade-in duration-150" />
+                  )}
                   <input
-                    type="email"
+                    type="text"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@company.com"
-                    className="w-full pl-9 pr-3 py-2.5 text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
+                    placeholder="Enter your email or phone number"
+                    className="w-full pl-9 pr-3 py-2.5 text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white transition-all"
                   />
                 </div>
               </div>

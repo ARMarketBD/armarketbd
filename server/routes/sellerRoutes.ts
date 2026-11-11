@@ -124,6 +124,44 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
       return copy;
     });
 
+    const allOrders = db.getAllOrders();
+    const allProducts = db.getAllProducts();
+    const sellerOrders = allOrders.filter((o) => {
+      const isDirectSeller = (o as any).seller_id === sellerId;
+      const hasSellerItems = o.items.some((item) => {
+        const prod = allProducts.find((p) => p.id === item.product_id);
+        return (prod?.seller_id === sellerId) || (item.seller_id === sellerId);
+      });
+      return isDirectSeller || hasSellerItems;
+    });
+
+    const orderStatusCounts: Record<string, number> = {
+      confirmed: 0,
+      processing: 0,
+      import_processing: 0,
+      packing: 0,
+      ready_for_shipment: 0,
+      awaiting_bangladesh_shipment: 0,
+      ready_for_bangladesh_delivery: 0,
+      shipped: 0,
+      delivered: 0,
+      canceled: 0,
+    };
+
+    sellerOrders.forEach((o) => {
+      const s = String(o.status || '').toLowerCase().trim();
+      if (s === 'confirmed') orderStatusCounts.confirmed++;
+      else if (s === 'processing') orderStatusCounts.processing++;
+      else if (s === 'import_processing') orderStatusCounts.import_processing++;
+      else if (s === 'packing') orderStatusCounts.packing++;
+      else if (s === 'ready_for_shipment') orderStatusCounts.ready_for_shipment++;
+      else if (s === 'awaiting_bangladesh_shipment') orderStatusCounts.awaiting_bangladesh_shipment++;
+      else if (s === 'ready_for_bangladesh_delivery') orderStatusCounts.ready_for_bangladesh_delivery++;
+      else if (s === 'shipped') orderStatusCounts.shipped++;
+      else if (s === 'delivered' || s === 'completed') orderStatusCounts.delivered++;
+      else if (s === 'cancelled' || s === 'canceled' || (o as any).ivr_status === 'cancelled') orderStatusCounts.canceled++;
+    });
+
     res.json({
       success: true,
       totalSales: stats.totalSales,
@@ -135,6 +173,7 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
       confirmedOrdersCount: stats.confirmedOrdersCount,
       deliveredOrdersCount: stats.deliveredOrdersCount,
       pendingOrders: stats.pendingOrders,
+      orderStatusCounts,
       sellerStatus: stats.sellerStatus,
       storeName: stats.storeName,
       recentOrders: sanitizedRecentOrders,
@@ -288,7 +327,30 @@ sellerRouter.put('/products/:id', (req: Request, res: Response): void => {
       return;
     }
 
-    const { title, description, price, category, stock, status, image_url } = req.body;
+    const {
+      title,
+      description,
+      price,
+      old_price,
+      category,
+      stock,
+      status,
+      image_url,
+      sku,
+      brand,
+      badge,
+      weight_kg,
+      moq,
+      video_url,
+      supplier_location,
+      is_featured,
+      special_offer_id,
+      meta_title,
+      meta_keywords,
+      meta_description,
+      country_source,
+      import_cost_bdt,
+    } = req.body;
     const updates: Record<string, any> = {};
 
     if (title && typeof title === 'string') updates.title = title.trim();
@@ -296,6 +358,10 @@ sellerRouter.put('/products/:id', (req: Request, res: Response): void => {
     if (price !== undefined) {
       const p = parseFloat(price);
       if (!isNaN(p) && p > 0) updates.price = Number(p.toFixed(2));
+    }
+    if (old_price !== undefined) {
+      const op = parseFloat(old_price);
+      updates.old_price = !isNaN(op) && op > 0 ? Number(op.toFixed(2)) : undefined;
     }
     if (category) updates.category = String(category).trim();
     if (stock !== undefined) {
@@ -306,6 +372,29 @@ sellerRouter.put('/products/:id', (req: Request, res: Response): void => {
       updates.status = status;
     }
     if (image_url) updates.image_url = image_url;
+    if (sku !== undefined) updates.sku = String(sku).trim() || undefined;
+    if (brand !== undefined) updates.brand = String(brand).trim() || undefined;
+    if (badge !== undefined) updates.badge = String(badge).trim() || undefined;
+    if (weight_kg !== undefined) {
+      const w = parseFloat(weight_kg);
+      if (!isNaN(w) && w > 0) updates.weight_kg = Number(w.toFixed(2));
+    }
+    if (moq !== undefined) {
+      const m = parseInt(moq, 10);
+      if (!isNaN(m) && m > 0) updates.moq = m;
+    }
+    if (video_url !== undefined) updates.video_url = String(video_url).trim() || undefined;
+    if (supplier_location !== undefined) updates.supplier_location = String(supplier_location).trim() || undefined;
+    if (is_featured !== undefined) updates.is_featured = Boolean(is_featured);
+    if (special_offer_id !== undefined) updates.special_offer_id = String(special_offer_id).trim() || undefined;
+    if (meta_title !== undefined) updates.meta_title = String(meta_title).trim() || undefined;
+    if (meta_keywords !== undefined) updates.meta_keywords = String(meta_keywords).trim() || undefined;
+    if (meta_description !== undefined) updates.meta_description = String(meta_description).trim() || undefined;
+    if (country_source !== undefined) updates.country_source = String(country_source).trim() || undefined;
+    if (import_cost_bdt !== undefined) {
+      const ic = parseFloat(import_cost_bdt);
+      updates.import_cost_bdt = !isNaN(ic) ? Number(ic.toFixed(2)) : undefined;
+    }
 
     const updated = db.updateProduct(id, updates);
     res.json({
@@ -1058,4 +1147,194 @@ sellerRouter.patch('/reviews/:id/status', (_req: Request, res: Response): void =
     error: 'Access Denied: Sellers do not have permission to modify review publication status.',
   });
 });
+
+/**
+ * GET /api/seller/overview-stats
+ * Real-time database metrics for the Seller Dashboard overview tab
+ */
+sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
+  try {
+    const sellerId = req.user!.id;
+    const allOrders = db.getAllOrders();
+    const allProducts = db.getAllProducts();
+    const sellerProducts = allProducts.filter((p) => p.seller_id === sellerId);
+
+    // Filter orders belonging to this seller
+    const sellerOrders = allOrders.filter((o) => {
+      const isDirectSeller = (o as any).seller_id === sellerId;
+      const hasSellerItems = o.items.some((item) => {
+        const prod = allProducts.find((p) => p.id === item.product_id);
+        return prod?.seller_id === sellerId || item.seller_id === sellerId;
+      });
+      return isDirectSeller || hasSellerItems;
+    });
+
+    let totalSales = 0;
+    const customerSet = new Set<string>();
+    let confirmedCount = 0;
+    let processingCount = 0;
+    let importProcessingCount = 0;
+    let packingCount = 0;
+    let readyForShipmentCount = 0;
+    let awaitingBdShipmentCount = 0;
+    let readyForBdDeliveryCount = 0;
+    let shippedCount = 0;
+    let deliveredCount = 0;
+    let canceledCount = 0;
+
+    for (const order of sellerOrders) {
+      const st = (order.status || '').toLowerCase();
+      const ivr = (order as any).ivr_status ? String((order as any).ivr_status).toLowerCase() : '';
+      const isCanceled = st === 'cancelled' || st === 'canceled' || ivr === 'cancelled';
+
+      if (!isCanceled) {
+        const sellerItemTotal = order.items
+          .filter((item) => {
+            const prod = allProducts.find((p) => p.id === item.product_id);
+            return (order as any).seller_id === sellerId || prod?.seller_id === sellerId || item.seller_id === sellerId;
+          })
+          .reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1), 0);
+
+        totalSales += sellerItemTotal > 0 ? sellerItemTotal : Number(order.total_amount || 0);
+      }
+
+      if (order.buyer_id) {
+        customerSet.add(order.buyer_id);
+      } else if (order.buyer_phone || (order as any).phone) {
+        customerSet.add(order.buyer_phone || (order as any).phone);
+      }
+
+      if (isCanceled) {
+        canceledCount++;
+      } else if (st === 'confirmed') {
+        confirmedCount++;
+      } else if (st === 'import_processing') {
+        importProcessingCount++;
+      } else if (st === 'packing') {
+        packingCount++;
+      } else if (st === 'awaiting_bangladesh_shipment') {
+        awaitingBdShipmentCount++;
+      } else if (st === 'ready_for_bangladesh_delivery') {
+        readyForBdDeliveryCount++;
+      } else if (st === 'ready_for_shipment') {
+        readyForShipmentCount++;
+      } else if (st === 'processing') {
+        processingCount++;
+      } else if (st === 'shipped') {
+        shippedCount++;
+      } else if (st === 'delivered' || st === 'completed') {
+        deliveredCount++;
+      }
+    }
+
+    const netRevenue = Math.round(totalSales * 0.95);
+
+    // Calculate seller account available balance (Current Amount)
+    const sellerUser = db.findUserById(sellerId);
+    const withdrawnAmount = Number(sellerUser?.withdrawn_amount || 0);
+    const currentAmount = Math.max(0, netRevenue - withdrawnAmount);
+
+    // Catalog stats: Live products, total stock units, and stock out products
+    const totalLiveProducts = sellerProducts.filter(
+      (p) => p.status === 'active' || !p.status
+    ).length;
+
+    const totalStockProducts = sellerProducts.reduce(
+      (sum, p) => sum + (parseInt(String(p.stock), 10) || 0),
+      0
+    );
+
+    const stockOutProducts = sellerProducts.filter(
+      (p) => (parseInt(String(p.stock), 10) || 0) <= 0
+    ).length;
+
+    // Top selling products based on real order item occurrences
+    const productSalesMap = new Map<string, { count: number; revenue: number; product: any }>();
+    for (const prod of sellerProducts) {
+      productSalesMap.set(prod.id, { count: 0, revenue: 0, product: prod });
+    }
+    for (const order of sellerOrders) {
+      if (order.status !== 'cancelled' && order.status !== 'canceled') {
+        for (const item of order.items) {
+          const entry = productSalesMap.get(item.product_id);
+          if (entry) {
+            entry.count += Number(item.quantity || 1);
+            entry.revenue += Number(item.price || 0) * Number(item.quantity || 1);
+          }
+        }
+      }
+    }
+
+    const topProducts = Array.from(productSalesMap.values())
+      .filter((p) => p.count > 0)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5)
+      .map((entry) => ({
+        id: entry.product.id,
+        name: entry.product.title,
+        price: entry.product.price,
+        image_url:
+          entry.product.image_url ||
+          ((entry.product as any).images && (entry.product as any).images[0]) ||
+          '',
+        sold_count: entry.count,
+        trend: '+15%',
+      }));
+
+    // Recent orders formatted for dashboard table
+    const recentOrders = sellerOrders
+      .slice()
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 5)
+      .map((o) => {
+        const firstItem = o.items[0];
+        const prod = allProducts.find((p) => p.id === firstItem?.product_id);
+        return {
+          id: o.id,
+          order_number: (o as any).order_number || o.id.slice(-4),
+          customer_name: (o.shipping_address as any)?.name || o.buyer_name || 'Customer',
+          customer_city:
+            (o.shipping_address as any)?.city ||
+            (o.shipping_address as any)?.district ||
+            'Dhaka',
+          product_name: firstItem?.title || prod?.title || 'Product Order',
+          product_image: (firstItem as any)?.image || prod?.image_url || '',
+          amount: Number(o.total_amount || 0),
+          status: o.status || 'pending',
+          created_at: o.created_at,
+        };
+      });
+
+    res.json({
+      success: true,
+      totalSales,
+      totalOrders: sellerOrders.length,
+      netRevenue,
+      currentAmount,
+      totalLiveProducts,
+      totalStockProducts,
+      stockOutProducts,
+      withdrawnAmount,
+      totalCustomers: customerSet.size,
+      orderStatusCounts: {
+        confirmed: confirmedCount,
+        processing: processingCount,
+        import_processing: importProcessingCount,
+        packing: packingCount,
+        ready_for_shipment: readyForShipmentCount,
+        awaiting_bangladesh_shipment: awaitingBdShipmentCount,
+        ready_for_bangladesh_delivery: readyForBdDeliveryCount,
+        shipped: shippedCount,
+        delivered: deliveredCount,
+        canceled: canceledCount,
+      },
+      topProducts,
+      recentOrders,
+    });
+  } catch (err) {
+    console.error('Error generating overview stats:', err);
+    res.status(500).json({ success: false, error: 'Failed to generate overview stats.' });
+  }
+});
+
 

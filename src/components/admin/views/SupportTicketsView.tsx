@@ -8,6 +8,49 @@ export const SupportTicketsView: React.FC = () => {
   const [ticketToDelete, setTicketToDelete] = useState<any | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
+  const [dropdownPosition, setDropdownPosition] = useState<{
+    top?: number;
+    bottom?: number;
+    right: number;
+    openUpward: boolean;
+  } | null>(null);
+
+  const handleToggleDropdown = (e: React.MouseEvent<HTMLButtonElement>, ticketId: string) => {
+    e.stopPropagation();
+    if (activeDropdownId === ticketId) {
+      setActiveDropdownId(null);
+      setDropdownPosition(null);
+      return;
+    }
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const menuHeight = 150; // estimated dropdown menu height
+    const openUpward = spaceBelow < menuHeight && rect.top > menuHeight;
+
+    setDropdownPosition({
+      top: openUpward ? undefined : rect.bottom + 6,
+      bottom: openUpward ? window.innerHeight - rect.top + 6 : undefined,
+      right: Math.max(16, window.innerWidth - rect.right),
+      openUpward,
+    });
+    setActiveDropdownId(ticketId);
+  };
+
+  useEffect(() => {
+    const handleScrollOrResize = () => {
+      if (activeDropdownId) {
+        setActiveDropdownId(null);
+        setDropdownPosition(null);
+      }
+    };
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, [activeDropdownId]);
 
   const fetchTickets = async () => {
     setLoading(true);
@@ -243,8 +286,8 @@ export const SupportTicketsView: React.FC = () => {
           No support tickets match the selected filter.
         </div>
       ) : (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="overflow-x-auto">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200">
+          <div className="overflow-x-auto overflow-y-visible">
             <table className="w-full text-xs text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
                 <tr>
@@ -319,21 +362,40 @@ export const SupportTicketsView: React.FC = () => {
                       <td className="px-5 py-4 align-top text-right whitespace-nowrap">
                         <div className="relative inline-block text-right">
                           <button
-                            onClick={() => setActiveDropdownId(activeDropdownId === t.id ? null : t.id)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] transition-colors cursor-pointer"
+                            type="button"
+                            onClick={(e) => handleToggleDropdown(e, t.id)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] transition-colors cursor-pointer border border-transparent hover:border-slate-300"
                           >
                             <span>Actions</span>
-                            <ChevronDown className="w-3.5 h-3.5" />
+                            <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-150 ${activeDropdownId === t.id ? 'rotate-180 text-[#008080]' : ''}`} />
                           </button>
-                          {activeDropdownId === t.id && (
+                          {activeDropdownId === t.id && dropdownPosition && (
                             <>
-                              <div className="fixed inset-0 z-10" onClick={() => setActiveDropdownId(null)} />
-                              <div className="absolute right-0 mt-2 w-44 rounded-xl bg-white shadow-xl border border-slate-200 z-20 py-1 text-left">
+                              <div
+                                className="fixed inset-0 z-40 bg-transparent"
+                                onClick={() => {
+                                  setActiveDropdownId(null);
+                                  setDropdownPosition(null);
+                                }}
+                              />
+                              <div
+                                style={{
+                                  position: 'fixed',
+                                  top: dropdownPosition.top !== undefined ? `${dropdownPosition.top}px` : 'auto',
+                                  bottom: dropdownPosition.bottom !== undefined ? `${dropdownPosition.bottom}px` : 'auto',
+                                  right: `${dropdownPosition.right}px`,
+                                }}
+                                className={`w-48 rounded-2xl bg-white shadow-2xl border border-slate-200 z-50 py-1.5 text-left animate-in fade-in zoom-in-95 duration-100 ${
+                                  dropdownPosition.openUpward ? 'origin-bottom-right' : 'origin-top-right'
+                                }`}
+                              >
                                 {status !== 'resolved' && (
                                   <button
+                                    type="button"
                                     onClick={() => {
                                       updateStatus(t.id, 'resolved');
                                       setActiveDropdownId(null);
+                                      setDropdownPosition(null);
                                     }}
                                     className="w-full px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-teal-50 hover:text-[#008080] flex items-center gap-2 transition-colors cursor-pointer"
                                   >
@@ -343,25 +405,29 @@ export const SupportTicketsView: React.FC = () => {
                                 )}
                                 {status !== 'rejected' && (
                                   <button
+                                    type="button"
                                     onClick={() => {
                                       updateStatus(t.id, 'rejected');
                                       setActiveDropdownId(null);
+                                      setDropdownPosition(null);
                                     }}
                                     className="w-full px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-600 flex items-center gap-2 transition-colors cursor-pointer"
                                   >
                                     <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                                    <span>Rejected</span>
+                                    <span>Mark Rejected</span>
                                   </button>
                                 )}
                                 <button
+                                  type="button"
                                   onClick={() => {
                                     setTicketToDelete(t);
                                     setActiveDropdownId(null);
+                                    setDropdownPosition(null);
                                   }}
                                   className="w-full px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer border-t border-slate-100"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
-                                  <span>Delete</span>
+                                  <span>Delete Ticket</span>
                                 </button>
                               </div>
                             </>

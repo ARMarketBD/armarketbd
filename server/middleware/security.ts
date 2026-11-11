@@ -83,7 +83,23 @@ export const validateRegistration = [
 ];
 
 export const validateLogin = [
-  body('email').isEmail().withMessage('Valid email is required').normalizeEmail({ gmail_remove_dots: false }).trim(),
+  body('email')
+    .notEmpty()
+    .withMessage('Email address or phone number is required')
+    .trim()
+    .custom((value) => {
+      const trimmed = String(value || '').trim();
+      if (!trimmed) {
+        throw new Error('Email address or phone number is required');
+      }
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
+      const digits = trimmed.replace(/\D/g, '');
+      const isPhone = digits.length >= 8 && digits.length <= 15;
+      if (!isEmail && !isPhone) {
+        throw new Error('Please enter a valid email address or phone number');
+      }
+      return true;
+    }),
   body('password').notEmpty().withMessage('Password is required'),
 ];
 

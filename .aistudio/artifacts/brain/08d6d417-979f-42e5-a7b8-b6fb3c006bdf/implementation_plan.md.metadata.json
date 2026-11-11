@@ -1,6 +1,0 @@
-{
-  "summary":  "Updated implementation plan to include custom group profile picture uploads and read-only access for non-members in the Community Groups Hub.\n- Added support for Group Profile Picture / Banner uploads during group creation.\n- Implemented read-only access for public groups, allowing non-members to browse posts but restricting interaction until they join.\n- Enhanced group cards and detail headers to prominently display group avatars.",
-  "updatedAt":  "2026-10-26T19:52:33.351772068Z",
-  "requestFeedback":  true,
-  "userFacing":  true
-}

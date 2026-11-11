@@ -22,8 +22,10 @@ import {
   Star,
   Settings,
   BadgeCheck,
+  Copy,
   Upload,
   ChevronRight,
+  ChevronDown,
   Sparkles,
   ArrowRight,
   AlertTriangle,
@@ -45,12 +47,31 @@ import {
   Printer,
   Download,
   Layers,
+  Search,
+  Heart,
+  TrendingUp,
+  Crown,
+  Home,
+  MoreHorizontal,
+  Briefcase,
+  LifeBuoy,
+  Trash2,
+  Edit2,
+  Wallet,
+  Boxes,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { KycFileUpload } from '../components/KycFileUpload';
 import { adminApi } from '../services/adminApi';
 import { InvoiceView } from '../components/InvoiceView';
 import { SellerReviewsView } from '../components/seller/SellerReviewsView';
+import { CustomerGroupsView } from '../components/customer/CustomerGroupsView';
+import { categoryService } from '../services/categoryService';
+import { brandService } from '../services/brandService';
+import { specialOfferService } from '../services/specialOfferService';
+import { AddProductPage } from './AddProductPage';
+import welcomeBannerImg from '../assets/images/seller_welcome_3d_1793354534831.jpg';
+import promoBoxImg from '../assets/images/seller_promo_box_1793354552593.jpg';
 
 export interface SellerDashboardPageProps {
   onNavigateHome: () => void;
@@ -97,6 +118,116 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   const [sellerProducts, setSellerProducts] = useState<any[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState<boolean>(false);
 
+  // Product Catalog Table Filter & Dynamic Stock Metrics
+  const [productCatalogFilter, setProductCatalogFilter] = useState<'all' | 'live' | 'stock_out'>('all');
+
+  const liveProductCount = useMemo(() => {
+    return sellerProducts.filter((p) => p.status === 'active' || !p.status || p.status === 'live').length;
+  }, [sellerProducts]);
+
+  const totalStockCount = useMemo(() => {
+    return sellerProducts.reduce((sum, p) => sum + (parseInt(String(p.stock), 10) || 0), 0);
+  }, [sellerProducts]);
+
+  const stockOutCount = useMemo(() => {
+    return sellerProducts.filter((p) => (parseInt(String(p.stock), 10) || 0) <= 0).length;
+  }, [sellerProducts]);
+
+  const displayedCatalogProducts = useMemo(() => {
+    if (productCatalogFilter === 'live') {
+      return sellerProducts.filter((p) => p.status === 'active' || !p.status || p.status === 'live');
+    }
+    if (productCatalogFilter === 'stock_out') {
+      return sellerProducts.filter((p) => (parseInt(String(p.stock), 10) || 0) <= 0);
+    }
+    return sellerProducts;
+  }, [sellerProducts, productCatalogFilter]);
+
+  // Edit & Delete Product Management Modal States
+  const [editingProduct, setEditingProduct] = useState<any | null>(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+
+  // Delete Product Confirmation State
+  const [productToDelete, setProductToDelete] = useState<any | null>(null);
+  const [isDeletingProduct, setIsDeletingProduct] = useState(false);
+
+  // Product Table Actions Dropdown State (Floating Fixed Popover)
+  const [activeProductDropdownId, setActiveProductDropdownId] = useState<string | null>(null);
+  const [productDropdownPosition, setProductDropdownPosition] = useState<{
+    top?: number;
+    bottom?: number;
+    right: number;
+    openUpward: boolean;
+  } | null>(null);
+
+  const handleToggleProductDropdown = (e: React.MouseEvent, productId: string) => {
+    e.stopPropagation();
+    if (activeProductDropdownId === productId) {
+      setActiveProductDropdownId(null);
+      setProductDropdownPosition(null);
+      return;
+    }
+
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const shouldOpenUpward = spaceBelow < 150 && rect.top > 150;
+
+    const rightOffset = Math.max(8, window.innerWidth - rect.right);
+
+    setProductDropdownPosition({
+      top: shouldOpenUpward ? undefined : rect.bottom + 6,
+      bottom: shouldOpenUpward ? window.innerHeight - rect.top + 6 : undefined,
+      right: rightOffset,
+      openUpward: shouldOpenUpward,
+    });
+    setActiveProductDropdownId(productId);
+  };
+
+  useEffect(() => {
+    if (!activeProductDropdownId) return;
+    const handleDismiss = () => {
+      setActiveProductDropdownId(null);
+      setProductDropdownPosition(null);
+    };
+    window.addEventListener('scroll', handleDismiss, true);
+    window.addEventListener('resize', handleDismiss);
+    return () => {
+      window.removeEventListener('scroll', handleDismiss, true);
+      window.removeEventListener('resize', handleDismiss);
+    };
+  }, [activeProductDropdownId]);
+
+  // Open Edit Product Modal
+  const handleOpenEditProduct = (prod: any) => {
+    setEditingProduct(prod);
+    setIsEditModalOpen(true);
+  };
+
+  // Delete Product Handler
+  const handleConfirmDeleteProduct = async () => {
+    if (!productToDelete) return;
+    setIsDeletingProduct(true);
+    try {
+      const res = await fetch(`/api/seller/products/${productToDelete.id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        onShowToast('Product deleted successfully from catalog.');
+        setSellerProducts((prev) => prev.filter((p) => p.id !== productToDelete.id));
+        setProductToDelete(null);
+      } else {
+        onShowToast(data.error || 'Failed to delete product.');
+      }
+    } catch {
+      onShowToast('Network error deleting product.');
+    } finally {
+      setIsDeletingProduct(false);
+    }
+  };
+
   const fetchSellerProducts = async () => {
     setIsLoadingProducts(true);
     try {
@@ -136,6 +267,116 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   const [shopBio, setShopBio] = useState<string>(user?.bio || user?.store_description || '');
   const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
 
+  // Groups and Support State for Seller Dashboard (Identical to Customer Dashboard)
+  const [joinedGroups, setJoinedGroups] = useState<any[]>([]);
+  const [groupsPosts, setGroupsPosts] = useState<any[]>([]);
+  const [tickets, setTickets] = useState<any[]>([]);
+  const [newTicketTitle, setNewTicketTitle] = useState('');
+  const [newTicketCategory, setNewTicketCategory] = useState('Logistics');
+  const [newTicketDesc, setNewTicketDesc] = useState('');
+  const [ticketAttachment, setTicketAttachment] = useState<File | null>(null);
+  const [ticketPreviewUrl, setTicketPreviewUrl] = useState<string | null>(null);
+  const [isSubmittingTicket, setIsSubmittingTicket] = useState(false);
+
+  // Fetch groups and support tickets for seller
+  const fetchSellerCommunityAndSupport = async () => {
+    try {
+      const authHeaders: Record<string, string> = { Accept: 'application/json' };
+      if (user?.id) authHeaders['x-user-id'] = user.id;
+
+      const [groupRes, postRes, ticketRes] = await Promise.all([
+        fetch('/api/user/groups', { headers: authHeaders, credentials: 'include' }).catch(() => null),
+        fetch('/api/user/posts', { headers: authHeaders, credentials: 'include' }).catch(() => null),
+        fetch('/api/user/support-tickets', { headers: authHeaders, credentials: 'include' }).catch(() => null),
+      ]);
+
+      if (groupRes && groupRes.ok) {
+        const d = await groupRes.json();
+        if (d.success && Array.isArray(d.groups)) setJoinedGroups(d.groups);
+      }
+      if (postRes && postRes.ok) {
+        const d = await postRes.json();
+        if (d.success && Array.isArray(d.posts)) setGroupsPosts(d.posts);
+      }
+      if (ticketRes && ticketRes.ok) {
+        const d = await ticketRes.json();
+        if (d.success && Array.isArray(d.tickets)) setTickets(d.tickets);
+      }
+    } catch (err) {
+      console.error('Error fetching seller groups or support tickets:', err);
+    }
+  };
+
+  useEffect(() => {
+    fetchSellerCommunityAndSupport();
+  }, [user?.id]);
+
+  const handleTicketFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (ticketPreviewUrl) URL.revokeObjectURL(ticketPreviewUrl);
+      setTicketAttachment(file);
+      setTicketPreviewUrl(URL.createObjectURL(file));
+    }
+  };
+
+  const removeTicketAttachment = () => {
+    if (ticketPreviewUrl) URL.revokeObjectURL(ticketPreviewUrl);
+    setTicketAttachment(null);
+    setTicketPreviewUrl(null);
+    const fileInput = document.getElementById('seller-ticket-attachment') as HTMLInputElement;
+    if (fileInput) fileInput.value = '';
+  };
+
+  const handleCreateTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const ticketTitle = newTicketTitle.trim();
+    const ticketMessage = newTicketDesc.trim();
+
+    if (!ticketTitle) {
+      onShowToast('⚠️ Ticket title is required.');
+      return;
+    }
+    if (!ticketMessage) {
+      onShowToast('⚠️ Ticket description is required.');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('title', ticketTitle);
+    formData.append('subject', ticketTitle);
+    formData.append('category', newTicketCategory);
+    formData.append('message', ticketMessage);
+    formData.append('description', ticketMessage);
+    if (ticketAttachment) {
+      formData.append('attachment', ticketAttachment);
+    }
+
+    setIsSubmittingTicket(true);
+    try {
+      const res = await fetch('/api/user/support-tickets', {
+        method: 'POST',
+        headers: { 'x-user-id': user?.id || '' },
+        credentials: 'include',
+        body: formData,
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setTickets(data.tickets || [data.ticket, ...tickets]);
+        setNewTicketTitle('');
+        setNewTicketDesc('');
+        removeTicketAttachment();
+        onShowToast('Support ticket dispatched to system administrator.');
+      } else {
+        onShowToast(`Failed: ${data.error || 'Could not create ticket'}`);
+      }
+    } catch {
+      onShowToast('Network error submitting ticket.');
+    } finally {
+      setIsSubmittingTicket(false);
+    }
+  };
+
   // Sync shop profile data when user object updates
   useEffect(() => {
     if (user) {
@@ -143,6 +384,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       if (user.avatar) setShopLogo(user.avatar);
       if (user.cover_photo) setShopCover(user.cover_photo);
       if (user.bio || user.store_description) setShopBio(user.bio || user.store_description || '');
+      if (user.business_type) setBusinessType(user.business_type);
+      if (user.seller_status) setSellerStatus(user.seller_status as any);
     }
   }, [user]);
 
@@ -314,16 +557,40 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     totalSales: number;
     totalOrders: number;
     netRevenue: number;
+    currentAmount: number;
+    totalLiveProducts: number;
+    totalStockProducts: number;
+    stockOutProducts: number;
+    withdrawnAmount: number;
+    totalCustomers: number;
     confirmedOrdersCount: number;
     deliveredOrdersCount: number;
+    orderStatusCounts: Record<string, number>;
+    topProducts: any[];
     recentOrders: any[];
     isLoading: boolean;
   }>({
     totalSales: 0,
     totalOrders: 0,
     netRevenue: 0,
+    currentAmount: 0,
+    totalLiveProducts: 0,
+    totalStockProducts: 0,
+    stockOutProducts: 0,
+    withdrawnAmount: 0,
+    totalCustomers: 0,
     confirmedOrdersCount: 0,
     deliveredOrdersCount: 0,
+    orderStatusCounts: {
+      confirmed: 0,
+      processing: 0,
+      packing: 0,
+      ready_for_shipment: 0,
+      shipped: 0,
+      delivered: 0,
+      canceled: 0,
+    },
+    topProducts: [],
     recentOrders: [],
     isLoading: true,
   });
@@ -341,12 +608,36 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       if (res.ok && contentType.includes('application/json')) {
         const data = await res.json();
         if (data.success) {
+          const calcSales = Number(data.totalSales ?? data.totalEarnings ?? 0);
+          const calcNet = Number(data.netRevenue ?? data.totalSales ?? data.totalEarnings ?? 0);
+          const calcWithdrawn = Number(data.withdrawnAmount ?? 0);
+          const calcCurrent = Number(data.currentAmount ?? Math.max(0, calcNet - calcWithdrawn));
+
           setOverviewStats({
-            totalSales: Number(data.totalSales ?? data.totalEarnings ?? 0),
+            totalSales: calcSales,
             totalOrders: Number(data.totalOrders ?? 0),
-            netRevenue: Number(data.netRevenue ?? data.totalSales ?? data.totalEarnings ?? 0),
-            confirmedOrdersCount: Number(data.confirmedOrdersCount ?? 0),
-            deliveredOrdersCount: Number(data.deliveredOrdersCount ?? 0),
+            netRevenue: calcNet,
+            currentAmount: calcCurrent,
+            totalLiveProducts: Number(data.totalLiveProducts ?? 0),
+            totalStockProducts: Number(data.totalStockProducts ?? 0),
+            stockOutProducts: Number(data.stockOutProducts ?? 0),
+            withdrawnAmount: calcWithdrawn,
+            totalCustomers: Number(data.totalCustomers ?? 0),
+            confirmedOrdersCount: Number(data.orderStatusCounts?.confirmed ?? 0),
+            deliveredOrdersCount: Number(data.orderStatusCounts?.delivered ?? 0),
+            orderStatusCounts: data.orderStatusCounts || {
+              confirmed: 0,
+              processing: 0,
+              import_processing: 0,
+              packing: 0,
+              ready_for_shipment: 0,
+              awaiting_bangladesh_shipment: 0,
+              ready_for_bangladesh_delivery: 0,
+              shipped: 0,
+              delivered: 0,
+              canceled: 0,
+            },
+            topProducts: Array.isArray(data.topProducts) ? data.topProducts : [],
             recentOrders: Array.isArray(data.recentOrders) ? data.recentOrders : [],
             isLoading: false,
           });
@@ -393,6 +684,102 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     }
     return sellerOrders;
   }, [sellerOrders, orderFilterTab]);
+
+  // Role-Based Order Status List for the Seller Dashboard Breakdown
+  const isImporterRole = useMemo(() => {
+    return (businessType || user?.business_type || '').toLowerCase().includes('import');
+  }, [businessType, user?.business_type]);
+
+  const roleOrderStatusList = useMemo(() => {
+    const getCount = (key: string): number => {
+      if (sellerOrders && sellerOrders.length > 0) {
+        if (key === 'canceled') {
+          return sellerOrders.filter(
+            (o) => o.status === 'cancelled' || o.status === 'canceled' || o.ivr_status === 'cancelled'
+          ).length;
+        }
+        if (key === 'delivered') {
+          return sellerOrders.filter((o) => o.status === 'delivered' || o.status === 'completed').length;
+        }
+        if (key === 'ready_for_shipment') {
+          return sellerOrders.filter((o) => ['ready_for_shipment', 'ready for shipment'].includes((o.status || '').toLowerCase())).length;
+        }
+        if (key === 'import_processing') {
+          return sellerOrders.filter((o) => ['import_processing', 'import processing'].includes((o.status || '').toLowerCase())).length;
+        }
+        if (key === 'awaiting_bangladesh_shipment') {
+          return sellerOrders.filter((o) => ['awaiting_bangladesh_shipment', 'awaiting bangladesh shipment'].includes((o.status || '').toLowerCase())).length;
+        }
+        if (key === 'ready_for_bangladesh_delivery') {
+          return sellerOrders.filter((o) => ['ready_for_bangladesh_delivery', 'ready for bangladesh delivery'].includes((o.status || '').toLowerCase())).length;
+        }
+        return sellerOrders.filter((o) => (o.status || '').toLowerCase() === key).length;
+      }
+      return overviewStats.orderStatusCounts?.[key] || 0;
+    };
+
+    if (isImporterRole) {
+      return [
+        { key: 'confirmed', label: 'Confirmed', color: '#008080', dotClass: 'bg-[#008080]', count: getCount('confirmed') },
+        { key: 'import_processing', label: 'Import Processing', color: '#0284C7', dotClass: 'bg-sky-600', count: getCount('import_processing') },
+        { key: 'packing', label: 'Packing', color: '#F59E0B', dotClass: 'bg-amber-500', count: getCount('packing') },
+        { key: 'awaiting_bangladesh_shipment', label: 'Awaiting Bangladesh Shipment', color: '#F97316', dotClass: 'bg-orange-500', count: getCount('awaiting_bangladesh_shipment') },
+        { key: 'ready_for_bangladesh_delivery', label: 'Ready for Bangladesh Delivery', color: '#0D9488', dotClass: 'bg-teal-600', count: getCount('ready_for_bangladesh_delivery') },
+        { key: 'shipped', label: 'Shipped', color: '#8B5CF6', dotClass: 'bg-purple-500', count: getCount('shipped') },
+        { key: 'delivered', label: 'Delivered', color: '#10B981', dotClass: 'bg-emerald-500', count: getCount('delivered') },
+        { key: 'canceled', label: 'Canceled', color: '#EF4444', dotClass: 'bg-rose-500', count: getCount('canceled') },
+      ];
+    }
+
+    // Retailer & Wholesaler (7 items)
+    return [
+      { key: 'confirmed', label: 'Confirmed', color: '#008080', dotClass: 'bg-[#008080]', count: getCount('confirmed') },
+      { key: 'processing', label: 'Processing', color: '#0284C7', dotClass: 'bg-sky-600', count: getCount('processing') },
+      { key: 'packing', label: 'Packing', color: '#F59E0B', dotClass: 'bg-amber-500', count: getCount('packing') },
+      { key: 'ready_for_shipment', label: 'Ready For Shipment', color: '#0D9488', dotClass: 'bg-teal-600', count: getCount('ready_for_shipment') },
+      { key: 'shipped', label: 'Shipped', color: '#8B5CF6', dotClass: 'bg-purple-500', count: getCount('shipped') },
+      { key: 'delivered', label: 'Delivered', color: '#10B981', dotClass: 'bg-emerald-500', count: getCount('delivered') },
+      { key: 'canceled', label: 'Canceled', color: '#EF4444', dotClass: 'bg-rose-500', count: getCount('canceled') },
+    ];
+  }, [isImporterRole, sellerOrders, overviewStats.orderStatusCounts]);
+
+  const totalBreakdownOrders = useMemo(() => {
+    const sum = roleOrderStatusList.reduce((acc, curr) => acc + curr.count, 0);
+    return sum > 0 ? sum : (overviewStats.totalOrders || 0);
+  }, [roleOrderStatusList, overviewStats.totalOrders]);
+
+  // Dynamic Role-Based Portal Subtitle Mapping
+  const portalTitle = useMemo(() => {
+    const type = (businessType || user?.business_type || '').toLowerCase();
+    if (type.includes('import')) return 'Importer Portal';
+    if (type.includes('whole')) return 'Wholesaler Portal';
+    return 'Retailer Portal';
+  }, [businessType, user?.business_type]);
+
+  // Dynamic Seller Shop ID
+  const effectiveShopId = useMemo(() => {
+    if (user?.shop_id && String(user.shop_id).trim()) {
+      return String(user.shop_id).trim();
+    }
+    const type = (businessType || user?.business_type || '').toLowerCase();
+    if (type.includes('import')) return 'IMP-10042';
+    if (type.includes('whole')) return 'WHS-10085';
+    return 'RTL-10024';
+  }, [user?.shop_id, businessType, user?.business_type]);
+
+  const handleCopyShopId = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      if (navigator?.clipboard?.writeText) {
+        navigator.clipboard.writeText(effectiveShopId);
+        onShowToast(`Shop ID (${effectiveShopId}) copied to clipboard!`);
+      } else {
+        onShowToast(`Shop ID: ${effectiveShopId}`);
+      }
+    } catch {
+      onShowToast(`Shop ID: ${effectiveShopId}`);
+    }
+  };
 
   const fetchSellerOrders = async (showSpinner = false) => {
     if (showSpinner) setLoadingOrders(true);
@@ -841,7 +1228,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     {
       key: 'dashboard',
       label: 'Dashboard',
-      icon: LayoutDashboard,
+      icon: Home,
       subItems: ['Sales Overview', 'Orders', 'Revenue'],
       locked: !isApproved,
     },
@@ -857,6 +1244,13 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       label: 'Order Management',
       icon: ShoppingCart,
       subItems: ['New Orders', 'Processing', 'Delivered', 'Cancelled'],
+      locked: !isApproved,
+    },
+    {
+      key: 'groups',
+      label: 'Groups',
+      icon: Users,
+      subItems: ['My Groups', 'Discover Groups', 'Group Posts'],
       locked: !isApproved,
     },
     {
@@ -876,7 +1270,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     {
       key: 'shop',
       label: 'Shop Settings',
-      icon: Store,
+      icon: Settings,
       subItems: ['Shop Name', 'Shop Logo', 'Banner', 'Business Info'],
       locked: !isApproved,
     },
@@ -911,9 +1305,16 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     {
       key: 'security',
       label: 'Security Settings',
-      icon: Settings,
+      icon: ShieldCheck,
       subItems: ['Change Password', 'Login Security'],
       locked: false,
+    },
+    {
+      key: 'support',
+      label: 'Help & Support',
+      icon: LifeBuoy,
+      subItems: ['File Ticket', 'Support History', 'Dispute Resolution'],
+      locked: false, // ALWAYS ACCESSIBLE FOR VENDOR SUPPORT
     },
     {
       key: 'kyc',
@@ -1020,244 +1421,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         </div>
       )}
 
-      {/* ================= TOP HEADER BAR ================= */}
-      <header className="bg-white border-b border-slate-200 shrink-0 z-30 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4">
-          
-          {/* Left: Branding & Breadcrumb & Mobile Drawer Trigger */}
-          <div className="flex items-center gap-2 sm:gap-4">
-            {/* Mobile Menu Hamburger Button */}
-            <button
-              type="button"
-              onClick={() => setIsMobileDrawerOpen(true)}
-              className="p-2 -ml-1 rounded-xl text-slate-700 hover:text-[#008080] hover:bg-slate-100 lg:hidden cursor-pointer flex items-center justify-center"
-              title="Open Navigation Menu"
-              aria-label="Open Navigation Menu"
-            >
-              <Menu className="w-5 h-5 text-slate-800" />
-            </button>
-
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#008080] flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-[#008080]/20">
-                AR
-              </div>
-              <div>
-                <h2 className="font-extrabold text-xs sm:text-sm text-slate-900 leading-tight">
-                  AR Market BD
-                </h2>
-                <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                  <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-[#008080]/10 text-[#008080] border border-[#008080]/20 uppercase tracking-wider">
-                    {businessType} Portal
-                  </span>
-                  <span className="text-[9px] sm:text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-full bg-slate-900 text-teal-300 border border-teal-500/30 flex items-center gap-1 shadow-2xs">
-                    <Store className="w-2.5 h-2.5 text-teal-400" />
-                    <span>ID: {shopId}</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="hidden md:flex items-center gap-2 text-xs text-slate-400 font-medium pl-4 border-l border-slate-200">
-              <span>Seller Portal</span>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-300" />
-              <span className="text-slate-800 font-semibold capitalize">
-                {navigationItems.find((m) => m.key === activeTab)?.label || 'KYC Verification'}
-              </span>
-            </div>
-          </div>
-
-          {/* Center: Status Indicator Banner */}
-          <div className="hidden sm:flex items-center gap-2">
-            {sellerStatus === 'unverified' && (
-              <div className="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-1.5 shadow-2xs">
-                <Lock className="w-3.5 h-3.5 text-rose-600" />
-                <span>Status: Unverified (KYC Required)</span>
-              </div>
-            )}
-            {sellerStatus === 'pending' && (
-              <div className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs animate-pulse">
-                <Clock className="w-3.5 h-3.5 text-amber-600" />
-                <span>Status: Pending Verification</span>
-              </div>
-            )}
-            {sellerStatus === 'rejected' && (
-              <div className="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-1.5 shadow-2xs">
-                <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                <span>Status: KYC Rejected</span>
-              </div>
-            )}
-          </div>
-
-          {/* Right: Notification Icon & User Profile Dropdown */}
-          <div className="flex items-center gap-3">
-            
-            {/* 2. Header Notification Icon (ALWAYS ACCESSIBLE) */}
-            <div className="relative">
-              <button
-                onClick={() => setIsNotificationsOpen((prev) => !prev)}
-                className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 relative transition-colors cursor-pointer"
-                title="Notifications"
-              >
-                <Bell className="w-4 h-4 text-[#008080]" />
-                {notifications.some((n) => !n.read) && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
-                )}
-              </button>
-
-              {/* Notifications Popover */}
-              {isNotificationsOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-40"
-                    onClick={() => setIsNotificationsOpen(false)}
-                  />
-                  <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                      <h4 className="font-extrabold text-xs text-slate-900">Notifications</h4>
-                      <span className="text-[10px] font-bold text-[#008080] bg-[#008080]/10 px-2 py-0.5 rounded-md">
-                        Real-time Updates
-                      </span>
-                    </div>
-                    <div className="py-2 space-y-2 max-h-64 overflow-y-auto">
-                      {notifications.map((n) => (
-                        <div
-                          key={n.id}
-                          className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1"
-                        >
-                          <div className="flex items-center justify-between font-bold text-slate-800">
-                            <span>{n.title}</span>
-                            <span className="text-[9px] font-normal text-slate-400">{n.time}</span>
-                          </div>
-                          <p className="text-[11px] text-slate-600 leading-snug">{n.message}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* 1. Header Profile Dropdown (ALWAYS ACCESSIBLE) */}
-            <div className="relative">
-              <button
-                onClick={() => setIsProfileDropdownOpen((prev) => !prev)}
-                className="flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border border-slate-200 hover:border-[#008080]/40 bg-slate-50 hover:bg-slate-100 transition-all cursor-pointer"
-              >
-                <div className="w-8 h-8 rounded-lg bg-[#008080]/10 flex items-center justify-center text-[#008080] font-extrabold text-xs overflow-hidden shrink-0 shadow-2xs">
-                  {user?.avatar && user.avatar.trim() ? (
-                    <img
-                      src={user.avatar}
-                      alt={user.store_name || user.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span>{user?.name?.charAt(0) || 'S'}</span>
-                  )}
-                </div>
-                <div className="text-left hidden md:block">
-                  <p className="text-xs font-bold text-slate-800 leading-tight">
-                    {user?.store_name || user?.name || 'Seller Store'}
-                  </p>
-                  <p className="text-[10px] text-slate-500 truncate max-w-[100px]">
-                    {user?.email}
-                  </p>
-                </div>
-              </button>
-
-              {/* User Dropdown */}
-              {isProfileDropdownOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-40"
-                    onClick={() => setIsProfileDropdownOpen(false)}
-                  />
-                  <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                    <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#008080]/10 flex items-center justify-center text-[#008080] font-extrabold text-sm overflow-hidden shrink-0 border border-slate-100 shadow-2xs">
-                        {user?.avatar && user.avatar.trim() ? (
-                          <img
-                            src={user.avatar}
-                            alt={user.store_name || user.name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <span>{user?.name?.charAt(0) || 'S'}</span>
-                        )}
-                      </div>
-                      <div className="overflow-hidden">
-                        <p className="text-xs font-bold text-slate-900 leading-tight truncate">
-                          {user?.store_name || user?.name}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">{user?.email}</p>
-                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                          <span className="inline-block px-1.5 py-0.5 rounded-md text-[8px] font-bold bg-[#008080]/10 text-[#008080]">
-                            {businessType}
-                          </span>
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[8px] font-mono font-bold bg-slate-900 text-teal-300">
-                            <span>ID: {shopId}</span>
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="py-1">
-                      {isAccountLocked ? (
-                        <div className="px-4 py-2.5 text-xs font-bold text-rose-600 bg-rose-50/70 border-b border-rose-100 flex items-center gap-2">
-                          <Lock className="w-3.5 h-3.5 text-rose-500" />
-                          <span>Features Locked by Authority</span>
-                        </div>
-                      ) : (
-                        <>
-                          <button
-                            onClick={() => {
-                              setIsProfileDropdownOpen(false);
-                              setActiveTab('my_profile');
-                            }}
-                            className="w-full text-left px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-[#008080]/5 hover:text-[#008080] flex items-center gap-2.5 transition-colors cursor-pointer"
-                          >
-                            <User className="w-4 h-4 text-[#008080]" />
-                            <span>My Profile</span>
-                          </button>
-
-                          <button
-                            onClick={() => {
-                              setIsProfileDropdownOpen(false);
-                              onNavigateHome();
-                            }}
-                            className="w-full text-left px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-[#008080]/5 hover:text-[#008080] flex items-center gap-2.5 transition-colors cursor-pointer"
-                          >
-                            <ShoppingBag className="w-4 h-4 text-[#008080]" />
-                            <span>Visit Marketplace Storefront</span>
-                          </button>
-                        </>
-                      )}
-                    </div>
-
-                    <div className="pt-1 border-t border-slate-100">
-                      <button
-                        onClick={() => {
-                          setIsProfileDropdownOpen(false);
-                          handleLogout();
-                        }}
-                        className="w-full text-left px-4 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition-colors cursor-pointer"
-                      >
-                        <LogOut className="w-4 h-4 text-rose-500" />
-                        <span>Logout Seller Account</span>
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-          </div>
-
-        </div>
-      </header>
-
-
-
-      {/* Mobile Off-Canvas Drawer */}
+      {/* Mobile Off-Canvas Navigation Drawer */}
       {isMobileDrawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           {/* Backdrop */}
@@ -1266,32 +1430,43 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             onClick={() => setIsMobileDrawerOpen(false)}
           />
           {/* Sliding Drawer Container */}
-          <div className="relative w-72 max-w-[85vw] bg-white h-full shadow-2xl flex flex-col justify-between z-50 animate-in slide-in-from-left duration-200 overflow-y-auto">
+          <div className="relative w-72 max-w-[85vw] bg-white h-full shadow-2xl flex flex-col justify-between z-50 animate-in slide-in-from-left duration-200 overflow-y-auto p-4">
             <div>
-              {/* Drawer Header: 1. Teal Accent Header */}
-              <div className="p-4 bg-[#008080] text-white flex items-center justify-between shadow-xs">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-white text-[#008080] flex items-center justify-center font-extrabold text-xs shadow-xs">
-                    AR
+              {/* Drawer Brand Header */}
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#005B5B] to-[#008080] flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-[#008080]/20 shrink-0 mt-0.5">
+                    <span className="italic font-serif font-black text-base tracking-tighter">AR</span>
                   </div>
-                  <div>
-                    <h3 className="font-extrabold text-xs text-white">AR Market BD</h3>
-                    <span className="text-[10px] font-semibold text-teal-100 uppercase">{businessType} Portal</span>
+                  <div className="min-w-0 flex flex-col">
+                    <h3 className="font-extrabold text-xs text-slate-900 leading-tight">AR Market BD</h3>
+                    <span className="text-[10px] font-semibold text-teal-800 mt-0.5 leading-tight">{portalTitle}</span>
+                    <div className="mt-1">
+                      <button
+                        type="button"
+                        onClick={handleCopyShopId}
+                        title="Click to copy Shop ID"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold text-black bg-slate-100 hover:bg-slate-200 border border-slate-200 transition-colors cursor-pointer group shadow-2xs"
+                      >
+                        <span className="text-black font-bold tracking-tight">{effectiveShopId}</span>
+                        <Copy className="w-2.5 h-2.5 text-slate-700 group-hover:text-black shrink-0" />
+                      </button>
+                    </div>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsMobileDrawerOpen(false)}
-                  className="p-1.5 rounded-lg text-teal-100 hover:text-white hover:bg-white/10 cursor-pointer"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               {/* 12 Navigation Items */}
-              <div className="p-3 space-y-1">
-                <div className="px-2.5 py-1 text-[10px] font-black text-[#008080] uppercase tracking-wider">
-                  Seller Navigation (12 Options)
+              <div className="py-3 space-y-1">
+                <div className="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Menu Navigation
                 </div>
                 {navigationItems.map((item) => {
                   const IconComp = item.icon;
@@ -1323,27 +1498,31 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         setIsMobileDrawerOpen(false);
                         handleTabClick(item.key, isLocked);
                       }}
-                      className={`w-full flex items-center justify-between px-2.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                         isActive
-                          ? 'border-l-4 border-[#008080] bg-[#008080]/10 text-[#008080] font-bold shadow-2xs rounded-r-lg'
+                          ? 'bg-[#008080] text-white shadow-sm font-bold'
                           : isLocked
-                          ? 'border-l-4 border-transparent text-slate-400 bg-slate-50/50 cursor-not-allowed rounded-r-lg'
-                          : 'border-l-4 border-transparent text-slate-700 hover:text-[#008080] hover:bg-slate-50 rounded-r-lg'
+                          ? 'text-slate-400 bg-slate-50/50 cursor-not-allowed'
+                          : 'text-slate-700 hover:text-[#008080] hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
                         <IconComp
                           className={`w-4 h-4 ${
-                            isActive ? 'text-[#008080]' : isLocked ? 'text-slate-400' : 'text-slate-400 group-hover:text-[#008080]'
+                            isActive ? 'text-white' : isLocked ? 'text-slate-400' : 'text-slate-400'
                           }`}
                         />
                         <span>{item.label}</span>
                       </div>
-                      {isLocked ? (
+                      {item.key === 'notifications_tab' ? (
+                        <span className={`w-5 h-5 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 ${isActive ? 'bg-white/30 text-white' : 'bg-rose-500'}`}>
+                          3
+                        </span>
+                      ) : isLocked ? (
                         <Lock className="w-3 h-3 text-amber-500" />
                       ) : item.key === 'kyc' ? (
                         <span className="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-teal-100 text-teal-800 uppercase">
-                          {sellerStatus}
+                          {sellerStatus === 'approved' ? 'APPROVED' : sellerStatus}
                         </span>
                       ) : null}
                     </button>
@@ -1353,14 +1532,14 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             </div>
 
             {/* Drawer Footer Storefront Link */}
-            <div className="p-3 border-t border-slate-100 bg-slate-50">
+            <div className="pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => {
                   setIsMobileDrawerOpen(false);
                   onNavigateHome();
                 }}
-                className="w-full py-2 px-3 text-xs font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080]/20 rounded-xl border border-[#008080]/20 flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-2.5 px-3 text-xs font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080]/20 rounded-xl border border-[#008080]/20 flex items-center justify-center gap-2 cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4" />
                 <span>Visit Storefront</span>
@@ -1371,26 +1550,39 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       )}
 
       {/* Main Container Layout */}
-      <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 py-3 sm:py-4 flex-1 flex flex-col lg:flex-row gap-4 sm:gap-6 min-h-0 overflow-hidden">
+      <div className="flex-1 max-w-[1600px] w-full mx-auto p-2.5 sm:p-4 lg:p-5 flex flex-col lg:flex-row gap-4 sm:gap-5 h-full min-h-0 overflow-hidden">
         
-        {/* ================= SIDEBAR NAVIGATION (12 Items) Desktop ================= */}
-        <aside className="hidden lg:flex w-72 shrink-0 bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden flex-col h-full">
-          {/* 1. Teal Accent Header */}
-          <div className="p-4 bg-[#008080] text-white flex items-center gap-2.5 shadow-xs shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-white text-[#008080] flex items-center justify-center font-black text-xs shadow-xs">
-              AR
+        {/* ================= LEFT SIDEBAR (12 Items) Desktop ================= */}
+        <aside className="hidden lg:flex w-72 shrink-0 bg-white border border-slate-200/90 rounded-3xl shadow-xs overflow-hidden flex-col h-full p-4">
+          
+          {/* Top Brand Monogram & Name */}
+          <div className="flex items-start gap-3 px-2 py-2 mb-3 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#005B5B] to-[#008080] flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-[#008080]/20 shrink-0 mt-0.5">
+              <span className="italic font-serif font-black text-base tracking-tighter">AR</span>
             </div>
-            <div>
-              <h3 className="font-extrabold text-xs text-white leading-tight font-display">AR Market BD</h3>
-              <span className="text-[10px] font-semibold text-teal-100 uppercase">{businessType} Portal</span>
+            <div className="min-w-0 flex-1 flex flex-col">
+              <h1 className="font-extrabold text-sm text-slate-900 tracking-tight leading-tight">
+                AR Market BD
+              </h1>
+              <span className="text-[10px] text-teal-800 font-semibold mt-0.5 leading-tight">
+                {portalTitle}
+              </span>
+              <div className="mt-1">
+                <button
+                  type="button"
+                  onClick={handleCopyShopId}
+                  title="Click to copy Shop ID"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold text-black bg-slate-100 hover:bg-slate-200 border border-slate-200 transition-colors cursor-pointer group shadow-2xs"
+                >
+                  <span className="text-black font-bold tracking-tight">{effectiveShopId}</span>
+                  <Copy className="w-2.5 h-2.5 text-slate-700 group-hover:text-black shrink-0" />
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="p-3 space-y-1 flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
-            <div className="px-2.5 py-1 text-[10px] font-black text-[#008080] uppercase tracking-wider">
-              Seller Navigation (12 Options)
-            </div>
-
+          {/* 12 Navigation Items */}
+          <div className="p-1 space-y-1 flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
             {navigationItems.map((item) => {
               const IconComp = item.icon;
               const isActive = activeTab === item.key;
@@ -1401,15 +1593,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   <button
                     key={item.key}
                     onClick={handleLogout}
-                    className="w-full flex items-center justify-between p-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer mt-4 border-t border-slate-100"
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-xs font-semibold text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer mt-1"
                   >
-                    <div className="flex items-center gap-2.5">
-                      <IconComp className="w-4 h-4 text-rose-500" />
-                      <span>{item.label}</span>
-                    </div>
-                    <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">
-                      Always Open
-                    </span>
+                    <IconComp className="w-4 h-4 text-rose-500 shrink-0" />
+                    <span>{item.label}</span>
                   </button>
                 );
               }
@@ -1418,39 +1605,41 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 <button
                   key={item.key}
                   onClick={() => handleTabClick(item.key, isLocked)}
-                  className={`w-full flex items-center justify-between px-2.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-semibold transition-all cursor-pointer group ${
                     isActive
-                      ? 'border-l-4 border-[#008080] bg-[#008080]/10 text-[#008080] font-bold shadow-2xs rounded-r-lg'
+                      ? 'bg-[#008080] text-white shadow-sm shadow-[#008080]/30 font-bold'
                       : isLocked
-                      ? 'border-l-4 border-transparent text-slate-400 bg-slate-50/50 hover:bg-slate-100/80 cursor-not-allowed rounded-r-lg'
-                      : 'border-l-4 border-transparent text-slate-700 hover:text-[#008080] hover:bg-slate-50 rounded-r-lg'
+                      ? 'text-slate-400 bg-slate-50/50 hover:bg-slate-100/80 cursor-not-allowed'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
                     <IconComp
-                      className={`w-4 h-4 ${
-                        isActive ? 'text-[#008080]' : isLocked ? 'text-slate-400' : 'text-slate-400 group-hover:text-[#008080]'
+                      className={`w-4 h-4 shrink-0 ${
+                        isActive ? 'text-white' : isLocked ? 'text-slate-400' : 'text-slate-400 group-hover:text-slate-700'
                       }`}
                     />
-                    <span className={isLocked ? 'opacity-70' : ''}>{item.label}</span>
+                    <span className="truncate">{item.label}</span>
                   </div>
 
-                  {isLocked ? (
+                  {item.key === 'notifications_tab' ? (
+                    <span className={`w-5 h-5 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 ${isActive ? 'bg-white/30 text-white' : 'bg-rose-500'}`}>
+                      3
+                    </span>
+                  ) : isLocked ? (
                     <span className="p-1 rounded-md bg-amber-100/80 text-amber-800 text-[9px] font-bold flex items-center gap-1">
                       <Lock className="w-3 h-3 text-amber-600" />
                       <span>Locked</span>
                     </span>
                   ) : item.key === 'kyc' ? (
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[9px] font-extrabold ${
+                      className={`px-2 py-0.5 rounded-full text-[9px] font-black shrink-0 uppercase tracking-wider ${
                         sellerStatus === 'approved'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : sellerStatus === 'pending'
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-rose-100 text-rose-800'
+                          ? (isActive ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700')
+                          : 'bg-amber-100 text-amber-700'
                       }`}
                     >
-                      {sellerStatus.toUpperCase()}
+                      {sellerStatus === 'approved' ? 'APPROVED' : sellerStatus.toUpperCase()}
                     </span>
                   ) : null}
                 </button>
@@ -1458,23 +1647,193 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             })}
           </div>
 
-          {/* Sidebar Footer Lock Notice */}
-          {!isApproved && (
-            <div className="p-4 m-3 bg-amber-50/80 rounded-xl border border-amber-200 text-xs space-y-2 shrink-0">
-              <div className="flex items-center gap-1.5 font-bold text-amber-900">
-                <Lock className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>KYC Verification Lock</span>
-              </div>
-              <p className="text-[11px] text-amber-800 leading-snug">
-                Complete your KYC Verification to unlock full product management, orders, and withdraw tools.
-              </p>
+          {/* Bottom Card: "Grow Together" with Organic Waves */}
+          <div className="relative mt-3 overflow-hidden rounded-2xl bg-gradient-to-b from-[#F2FBF9] to-[#E4F5F1] border border-teal-100/60 p-4 shrink-0">
+            <h4 className="font-serif italic font-bold text-base text-slate-800">
+              Grow Together”
+            </h4>
+            <p className="text-xs font-bold text-slate-700 mt-1">AR Market BD</p>
+            <p className="text-[10px] text-slate-500 leading-tight">Your Success, Our Priority</p>
+
+            {/* Organic Teal Waves Graphic */}
+            <div className="mt-2 -mx-4 -mb-4">
+              <svg viewBox="0 0 200 60" className="w-full h-12 block" preserveAspectRatio="none">
+                <path
+                  d="M0 35 Q 50 15, 100 30 T 200 20 L 200 60 L 0 60 Z"
+                  fill="#0D9488"
+                  opacity="0.85"
+                />
+                <path
+                  d="M0 45 Q 60 25, 120 40 T 200 30 L 200 60 L 0 60 Z"
+                  fill="#005656"
+                />
+              </svg>
             </div>
-          )}
+          </div>
 
         </aside>
 
-        {/* ================= MAIN DYNAMIC CONTENT AREA ================= */}
-        <main className="flex-1 min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 lg:p-8 shadow-xs overflow-y-auto h-full scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+        {/* ================= RIGHT MAIN AREA (Header + Dynamic Content) ================= */}
+        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+          
+          {/* Top Header Bar */}
+          <header className="bg-white rounded-3xl border border-slate-200/90 px-4 sm:px-6 py-2.5 mb-3 sm:mb-4 flex items-center justify-between gap-4 shadow-xs shrink-0">
+            {/* Mobile Hamburger Menu & Logo */}
+            <div className="flex items-center gap-3 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setIsMobileDrawerOpen(true)}
+                className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 cursor-pointer"
+                aria-label="Open Navigation Menu"
+              >
+                <Menu className="w-5 h-5 text-slate-800" />
+              </button>
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-[#008080] flex items-center justify-center text-white font-extrabold text-xs shrink-0">
+                  AR
+                </div>
+                <div className="leading-tight min-w-0 flex flex-col">
+                  <span className="font-extrabold text-xs text-slate-900 block truncate">AR Market BD</span>
+                  <span className="text-[9px] text-teal-800 font-semibold leading-tight">{portalTitle}</span>
+                  <div className="mt-0.5">
+                    <button
+                      type="button"
+                      onClick={handleCopyShopId}
+                      title="Click to copy Shop ID"
+                      className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[8.5px] font-mono font-bold text-black bg-slate-100 hover:bg-slate-200 border border-slate-200 transition-colors cursor-pointer group shadow-2xs"
+                    >
+                      <span className="text-black font-bold tracking-tight">{effectiveShopId}</span>
+                      <Copy className="w-2 h-2 text-slate-700 group-hover:text-black shrink-0" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Desktop Left Spacer */}
+            <div className="hidden lg:block" />
+
+            {/* Right Controls: Notifications & Profile Pill */}
+            <div className="flex items-center gap-2 sm:gap-3 ml-auto">
+              {/* Notification Bell with 3 */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsNotificationsOpen((prev) => !prev)}
+                  className="p-2.5 rounded-full hover:bg-slate-100 text-slate-600 relative transition-colors cursor-pointer"
+                  title="Notifications"
+                >
+                  <Bell className="w-4 h-4 text-slate-600" />
+                  <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center ring-2 ring-white">
+                    3
+                  </span>
+                </button>
+
+                {/* Popover */}
+                {isNotificationsOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setIsNotificationsOpen(false)} />
+                    <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-4 z-50 animate-in fade-in duration-150">
+                      <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                        <h4 className="font-extrabold text-xs text-slate-900">Notifications</h4>
+                        <span className="text-[10px] font-bold text-[#008080] bg-[#008080]/10 px-2 py-0.5 rounded-md">
+                          Real-time
+                        </span>
+                      </div>
+                      <div className="py-2 space-y-2 max-h-64 overflow-y-auto">
+                        {notifications.map((n) => (
+                          <div key={n.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1">
+                            <div className="flex items-center justify-between font-bold text-slate-800">
+                              <span>{n.title}</span>
+                              <span className="text-[9px] font-normal text-slate-400">{n.time}</span>
+                            </div>
+                            <p className="text-[11px] text-slate-600 leading-snug">{n.message}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* User Profile Pill ("Elena Rostova / Retailer") */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsProfileDropdownOpen((prev) => !prev)}
+                  className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-slate-200 hover:border-[#008080]/40 bg-slate-50/80 hover:bg-slate-100 transition-all cursor-pointer"
+                >
+                  <div className="w-7 h-7 rounded-full bg-[#008080] text-white flex items-center justify-center font-bold text-xs overflow-hidden shrink-0">
+                    {user?.avatar && user.avatar.trim() ? (
+                      <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      <User className="w-4 h-4 text-white" />
+                    )}
+                  </div>
+                  <div className="text-left hidden sm:block">
+                    <p className="text-xs font-bold text-slate-800 leading-none">
+                      {user?.name || user?.store_name || 'Elena Rostova'}
+                    </p>
+                    <p className="text-[10px] text-slate-400 font-medium leading-tight mt-0.5">
+                      {businessType || 'Retailer'}
+                    </p>
+                  </div>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 ml-0.5" />
+                </button>
+
+                {/* Dropdown */}
+                {isProfileDropdownOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setIsProfileDropdownOpen(false)} />
+                    <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in duration-150">
+                      <div className="px-4 py-2 border-b border-slate-100">
+                        <p className="text-xs font-bold text-slate-900 truncate">{user?.name || user?.store_name || 'Elena Rostova'}</p>
+                        <p className="text-[10px] text-slate-400 truncate">{user?.email || 'elena.rostova@armarketbd.com'}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsProfileDropdownOpen(false);
+                          setActiveTab('profile');
+                        }}
+                        className="w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                      >
+                        <User className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Shop Profile Settings</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsProfileDropdownOpen(false);
+                          onNavigateHome();
+                        }}
+                        className="w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                      >
+                        <Store className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Visit Marketplace Store</span>
+                      </button>
+                      <div className="border-t border-slate-100 mt-1 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsProfileDropdownOpen(false);
+                            handleLogout();
+                          }}
+                          className="w-full text-left px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
+                        >
+                          <LogOut className="w-3.5 h-3.5 text-rose-500" />
+                          <span>Logout</span>
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </header>
+
+          {/* Main Scrollable Content */}
+          <main className="flex-1 min-w-0 overflow-y-auto pb-20 lg:pb-6 pr-1 scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
           
           {/* Seller Profile Locked Alert Banner */}
           {isAccountLocked && (
@@ -2245,123 +2604,714 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             </div>
           )}
 
-          {/* 1. Dashboard View (Unlocked) */}
+          {/* 1. Dashboard View (Unlocked & Mockup Synchronized) */}
           {activeTab === 'dashboard' && isApproved && (
-            <div className="space-y-6">
-              <div className="flex items-center justify-between flex-wrap gap-4">
-                <div>
-                  <h2 className="text-xl font-bold text-slate-900 font-display">Sales & Revenue Overview</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Live database statistics calculated exclusively from confirmed and delivered orders.
-                  </p>
+            <div className="space-y-4 sm:space-y-5">
+              
+              {/* ================= HERO WELCOME BANNER ================= */}
+              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#005252] via-[#008080] to-[#0A9E9E] p-5 sm:p-7 text-white shadow-lg shadow-[#008080]/15">
+                {/* Date Badge Top Right */}
+                <div className="absolute top-4 right-4 sm:top-6 sm:right-6 flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-semibold text-teal-100 border border-white/20 shadow-xs">
+                  <span>📅</span>
+                  <span>Oct 26, 2026</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    fetchOverviewStats(true);
-                    fetchSellerOrders(false);
-                  }}
-                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+
+                <div className="relative z-10 max-w-xl pr-0 sm:pr-48">
+                  <span className="text-xs sm:text-sm font-medium text-teal-100 flex items-center gap-1.5">
+                    <span>Hello, {user?.name || user?.store_name || 'Shop Owner'}</span>
+                    <span>👋</span>
+                  </span>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1 font-display tracking-tight">
+                    Welcome Back!
+                  </h2>
+                  <p className="text-xs sm:text-sm text-teal-100/90 mt-1 font-normal">
+                    Let's make your business bigger and better.
+                  </p>
+
+                  {/* 4 Feature Tags */}
+                  <div className="flex items-center gap-2 mt-4 flex-wrap">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-medium text-white border border-white/20 shadow-2xs">
+                      <span>🏷️</span>
+                      <span>Sell More</span>
+                    </div>
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-medium text-white border border-white/20 shadow-2xs">
+                      <span>📋</span>
+                      <span>Manage Orders</span>
+                    </div>
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-medium text-white border border-white/20 shadow-2xs">
+                      <span>📈</span>
+                      <span>Grow Faster</span>
+                    </div>
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-medium text-white border border-white/20 shadow-2xs">
+                      <span>🌿</span>
+                      <span>AR Market BD</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3D Illustration Right Side */}
+                <div className="absolute right-0 bottom-0 top-0 w-40 sm:w-64 pointer-events-none flex items-center justify-end overflow-hidden opacity-90 sm:opacity-100">
+                  <img
+                    src={welcomeBannerImg}
+                    alt="Welcome Illustration"
+                    className="h-full w-full object-contain object-right drop-shadow-2xl"
+                  />
+                </div>
+              </div>
+
+              {/* ================= 6 STAT CARDS (RESPONSIVE 3x2 GRID) ================= */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                
+                {/* Card 1: Current Amount (Withdrawable Balance) */}
+                <div
+                  onClick={() => setActiveTab('earnings')}
+                  className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-teal-300 transition-all cursor-pointer group select-none"
+                  title="Click to view Earnings & Withdrawal"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${overviewStats.isLoading ? 'animate-spin' : ''}`} />
-                  <span>Refresh Stats</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-5 rounded-2xl bg-teal-50 border border-teal-100 transition-all">
-                  <span className="text-xs text-teal-700 font-bold">Total Sales</span>
-                  <p className="text-2xl font-extrabold text-[#008080] mt-1 font-mono">
-                    ৳ {overviewStats.totalSales.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
-                  </p>
-                  <p className="text-[11px] text-teal-700/80 mt-1 font-medium">
-                    {overviewStats.totalOrders > 0
-                      ? `From ${overviewStats.totalOrders} active order${overviewStats.totalOrders > 1 ? 's' : ''}`
-                      : '৳ 0 Total Sales'}
-                  </p>
-                </div>
-                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 transition-all">
-                  <span className="text-xs text-slate-600 font-bold">Total Orders</span>
-                  <p className="text-2xl font-extrabold text-slate-900 mt-1 font-mono">
-                    {overviewStats.totalOrders} {overviewStats.totalOrders === 1 ? 'Order' : 'Orders'}
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-1 font-medium">
-                    {overviewStats.totalOrders > 0
-                      ? `${overviewStats.deliveredOrdersCount || 0} Delivered, ${overviewStats.confirmedOrdersCount || 0} In Pipeline`
-                      : '0 Orders in Database'}
-                  </p>
-                </div>
-                <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-100 transition-all">
-                  <span className="text-xs text-emerald-700 font-bold">Net Revenue</span>
-                  <p className="text-2xl font-extrabold text-emerald-800 mt-1 font-mono">
-                    ৳ {overviewStats.netRevenue.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
-                  </p>
-                  <p className="text-[11px] text-emerald-700/80 mt-1 font-medium">
-                    {overviewStats.totalOrders > 0
-                      ? 'Net seller earnings after platform fee'
-                      : '৳ 0 Net Revenue'}
-                  </p>
-                </div>
-              </div>
-
-              {/* Real-time Order Summary / Activity */}
-              {overviewStats.totalOrders === 0 ? (
-                <div className="bg-white p-8 rounded-2xl border border-dashed border-slate-200 text-center space-y-3">
-                  <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto">
-                    <ShoppingBag className="w-6 h-6" />
-                  </div>
-                  <h3 className="text-sm font-bold text-slate-900">No Confirmed Orders Yet</h3>
-                  <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                    When customers place orders and confirm them via IVR call, your live sales and revenue will update here automatically.
-                  </p>
-                </div>
-              ) : (
-                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                      <ShoppingBag className="w-4 h-4 text-[#008080]" />
-                      <span>Recent Confirmed & Delivered Activity</span>
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('orders')}
-                      className="text-xs font-bold text-[#008080] hover:underline cursor-pointer flex items-center gap-1"
-                    >
-                      <span>Manage All Orders ({overviewStats.totalOrders})</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <div className="divide-y divide-slate-100">
-                    {(overviewStats.recentOrders.length > 0 ? overviewStats.recentOrders : sellerOrders.slice(0, 5)).map((ro: any) => (
-                      <div key={ro.orderId || ro.id} className="py-2.5 flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-3">
-                          <span className="font-mono font-bold text-[#008080] bg-[#008080]/10 px-2 py-0.5 rounded text-[11px]">
-                            {ro.orderId || ro.id}
-                          </span>
-                          <span className="font-medium text-slate-800">
-                            {ro.buyerName || ro.buyer_name || 'Customer'}
-                          </span>
-                          <span className="text-[11px] text-slate-400">
-                            {ro.date || ro.created_at ? new Date(ro.date || ro.created_at).toLocaleDateString() : ''}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className="font-mono font-bold text-slate-900">
-                            ৳{Number(ro.amount || ro.total_amount || 0).toLocaleString()}
-                          </span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
-                            (ro.status === 'delivered' || ro.status === 'completed')
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-blue-100 text-blue-800'
-                          }`}>
-                            {(ro.status || 'confirmed').replace(/_/g, ' ')}
-                          </span>
-                        </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-10 h-10 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <Wallet className="w-5 h-5 text-[#008080]" />
                       </div>
-                    ))}
+                      <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-100">
+                        Available
+                      </span>
+                    </div>
+                    <span className="text-xs font-semibold text-slate-500 block">Current Amount</span>
+                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight">
+                      ৳ {(overviewStats.currentAmount ?? Math.max(0, overviewStats.netRevenue - (overviewStats.withdrawnAmount || 0))).toLocaleString('en-BD')}
+                    </p>
+                    <div className="flex items-center justify-between text-[11px] mt-2">
+                      <span className="font-bold text-[#008080]">Net ready for payout</span>
+                      <span className="text-slate-400 group-hover:text-teal-600 transition-colors">Details &rarr;</span>
+                    </div>
+                  </div>
+                  {/* Teal SVG Sparkline */}
+                  <div className="mt-3 -mx-2 -mb-2">
+                    <svg viewBox="0 0 100 24" className="w-full h-8 overflow-visible">
+                      <path
+                        d="M 0 18 Q 20 22, 35 15 T 70 17 T 100 8"
+                        fill="none"
+                        stroke="#008080"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
                   </div>
                 </div>
-              )}
+
+                {/* Card 2: Total Orders */}
+                <div
+                  onClick={() => setActiveTab('orders')}
+                  className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-sky-300 transition-all cursor-pointer group select-none"
+                  title="Click to view Orders Management"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <FileText className="w-5 h-5 text-sky-600" />
+                      </div>
+                      <span className="text-[10px] font-bold text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-100">
+                        Orders
+                      </span>
+                    </div>
+                    <span className="text-xs font-semibold text-slate-500 block">Total Orders</span>
+                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight">
+                      {overviewStats.totalOrders}
+                    </p>
+                    <div className="flex items-center justify-between text-[11px] mt-2">
+                      <span className="font-bold text-sky-600">
+                        {overviewStats.deliveredOrdersCount || 0} delivered
+                      </span>
+                      <span className="text-slate-400 group-hover:text-sky-600 transition-colors">Manage &rarr;</span>
+                    </div>
+                  </div>
+                  {/* Blue SVG Sparkline */}
+                  <div className="mt-3 -mx-2 -mb-2">
+                    <svg viewBox="0 0 100 24" className="w-full h-8 overflow-visible">
+                      <path
+                        d="M 0 19 Q 25 10, 50 18 T 80 14 T 100 6"
+                        fill="none"
+                        stroke="#0284C7"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
+                </div>
+
+                {/* Card 3: Net Revenue (All Time) */}
+                <div
+                  onClick={() => setActiveTab('earnings')}
+                  className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-emerald-300 transition-all cursor-pointer group select-none"
+                  title="Click to view Revenue Breakdown"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <TrendingUp className="w-5 h-5 text-emerald-600" />
+                      </div>
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100">
+                        Earnings
+                      </span>
+                    </div>
+                    <span className="text-xs font-semibold text-slate-500 block">Net Revenue</span>
+                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight">
+                      ৳ {overviewStats.netRevenue.toLocaleString('en-BD')}
+                    </p>
+                    <div className="flex items-center justify-between text-[11px] mt-2">
+                      <span className="font-bold text-emerald-600">After COD & commission</span>
+                      <span className="text-slate-400 group-hover:text-emerald-600 transition-colors">Ledger &rarr;</span>
+                    </div>
+                  </div>
+                  {/* Emerald SVG Sparkline */}
+                  <div className="mt-3 -mx-2 -mb-2">
+                    <svg viewBox="0 0 100 24" className="w-full h-8 overflow-visible">
+                      <path
+                        d="M 0 16 Q 20 20, 45 13 T 75 16 T 100 7"
+                        fill="none"
+                        stroke="#10B981"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
+                </div>
+
+                {/* Card 4: Total Live Products (Replaces Total Customers) */}
+                <div
+                  onClick={() => {
+                    setProductCatalogFilter('live');
+                    setActiveTab('products');
+                  }}
+                  className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-indigo-300 transition-all cursor-pointer group select-none"
+                  title="Click to view Live Products in Catalog"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <Layers className="w-5 h-5 text-indigo-600" />
+                      </div>
+                      <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">
+                        Active
+                      </span>
+                    </div>
+                    <span className="text-xs font-semibold text-slate-500 block">Total Live Products</span>
+                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight">
+                      {overviewStats.totalLiveProducts > 0 ? overviewStats.totalLiveProducts : liveProductCount}
+                    </p>
+                    <div className="flex items-center justify-between text-[11px] mt-2">
+                      <span className="font-bold text-indigo-600">Active in marketplace</span>
+                      <span className="text-slate-400 group-hover:text-indigo-600 transition-colors">Catalog &rarr;</span>
+                    </div>
+                  </div>
+                  {/* Indigo SVG Sparkline */}
+                  <div className="mt-3 -mx-2 -mb-2">
+                    <svg viewBox="0 0 100 24" className="w-full h-8 overflow-visible">
+                      <path
+                        d="M 0 18 Q 30 12, 55 19 T 80 13 T 100 8"
+                        fill="none"
+                        stroke="#6366F1"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
+                </div>
+
+                {/* Card 5: Total Stock Products */}
+                <div
+                  onClick={() => {
+                    setProductCatalogFilter('all');
+                    setActiveTab('products');
+                  }}
+                  className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-amber-300 transition-all cursor-pointer group select-none"
+                  title="Click to view Total Stock Units in Catalog"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <Boxes className="w-5 h-5 text-amber-600" />
+                      </div>
+                      <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-100">
+                        Inventory
+                      </span>
+                    </div>
+                    <span className="text-xs font-semibold text-slate-500 block">Total Stock Products</span>
+                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight">
+                      {(overviewStats.totalStockProducts > 0 ? overviewStats.totalStockProducts : totalStockCount).toLocaleString('en-BD')}{' '}
+                      <span className="text-xs font-medium text-slate-400">units</span>
+                    </p>
+                    <div className="flex items-center justify-between text-[11px] mt-2">
+                      <span className="font-bold text-amber-600">Available units</span>
+                      <span className="text-slate-400 group-hover:text-amber-600 transition-colors">Inspect &rarr;</span>
+                    </div>
+                  </div>
+                  {/* Amber SVG Sparkline */}
+                  <div className="mt-3 -mx-2 -mb-2">
+                    <svg viewBox="0 0 100 24" className="w-full h-8 overflow-visible">
+                      <path
+                        d="M 0 17 Q 25 21, 50 14 T 75 16 T 100 9"
+                        fill="none"
+                        stroke="#F59E0B"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
+                </div>
+
+                {/* Card 6: Stock Out Products */}
+                <div
+                  onClick={() => {
+                    setProductCatalogFilter('stock_out');
+                    setActiveTab('products');
+                  }}
+                  className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-rose-300 transition-all cursor-pointer group select-none"
+                  title="Click to filter 0-stock products requiring restock"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <AlertTriangle className="w-5 h-5 text-rose-600" />
+                      </div>
+                      <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                        (overviewStats.stockOutProducts > 0 || stockOutCount > 0)
+                          ? 'text-rose-700 bg-rose-50 border-rose-200'
+                          : 'text-slate-600 bg-slate-50 border-slate-200'
+                      }`}>
+                        {(overviewStats.stockOutProducts > 0 || stockOutCount > 0) ? 'Action Required' : 'Healthy'}
+                      </span>
+                    </div>
+                    <span className="text-xs font-semibold text-slate-500 block">Stock Out Products</span>
+                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight">
+                      {overviewStats.stockOutProducts > 0 ? overviewStats.stockOutProducts : stockOutCount}{' '}
+                      <span className="text-xs font-medium text-rose-500">items</span>
+                    </p>
+                    <div className="flex items-center justify-between text-[11px] mt-2">
+                      <span className="font-bold text-rose-600">
+                        {(overviewStats.stockOutProducts > 0 || stockOutCount > 0) ? 'Needs restocking' : 'All items in stock'}
+                      </span>
+                      <span className="text-slate-400 group-hover:text-rose-600 transition-colors">Filter &rarr;</span>
+                    </div>
+                  </div>
+                  {/* Rose SVG Sparkline */}
+                  <div className="mt-3 -mx-2 -mb-2">
+                    <svg viewBox="0 0 100 24" className="w-full h-8 overflow-visible">
+                      <path
+                        d="M 0 10 Q 25 18, 50 12 T 75 20 T 100 17"
+                        fill="none"
+                        stroke="#E11D48"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* ================= MIDDLE ROW: CHARTS ================= */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+                
+                {/* Sales Overview Line Chart (7 Cols) */}
+                <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center">
+                        <TrendingUp className="w-4 h-4 text-[#008080]" />
+                      </div>
+                      <div>
+                        <h3 className="font-extrabold text-sm text-slate-900">Sales Overview</h3>
+                        <p className="text-[11px] text-slate-400">Your sales performance at a glance</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-slate-200 text-xs text-slate-600 bg-slate-50 cursor-pointer font-medium">
+                      <span>Last 7 Days</span>
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                    </div>
+                  </div>
+
+                  {/* SVG Chart Graphic */}
+                  <div className="pt-4 relative">
+                    <svg viewBox="0 0 520 200" className="w-full h-52 sm:h-56 overflow-visible">
+                      <defs>
+                        <linearGradient id="salesGradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#008080" stopOpacity="0.28" />
+                          <stop offset="100%" stopColor="#008080" stopOpacity="0.0" />
+                        </linearGradient>
+                      </defs>
+
+                      {/* Horizontal Grid Lines & Y-Labels */}
+                      <g className="text-[10px] fill-slate-400 font-medium font-sans">
+                        <line x1="55" y1="20" x2="510" y2="20" stroke="#F1F5F9" strokeWidth="1" strokeDasharray="3 3" />
+                        <text x="15" y="24">৳60K</text>
+
+                        <line x1="55" y1="58" x2="510" y2="58" stroke="#F1F5F9" strokeWidth="1" strokeDasharray="3 3" />
+                        <text x="15" y="62">৳45K</text>
+
+                        <line x1="55" y1="95" x2="510" y2="95" stroke="#F1F5F9" strokeWidth="1" strokeDasharray="3 3" />
+                        <text x="15" y="99">৳30K</text>
+
+                        <line x1="55" y1="133" x2="510" y2="133" stroke="#F1F5F9" strokeWidth="1" strokeDasharray="3 3" />
+                        <text x="15" y="137">৳15K</text>
+
+                        <line x1="55" y1="170" x2="510" y2="170" stroke="#E2E8F0" strokeWidth="1" />
+                        <text x="25" y="174">৳0</text>
+                      </g>
+
+                      {/* Area Fill & Curve */}
+                      {overviewStats.totalSales > 0 ? (
+                        <>
+                          <path
+                            d="M 70 135 Q 120 120, 140 128 T 210 115 T 280 125 T 350 100 T 420 85 T 490 40 L 490 170 L 70 170 Z"
+                            fill="url(#salesGradient)"
+                          />
+                          <path
+                            d="M 70 135 Q 120 120, 140 128 T 210 115 T 280 125 T 350 100 T 420 85 T 490 40"
+                            fill="none"
+                            stroke="#008080"
+                            strokeWidth="3"
+                            strokeLinecap="round"
+                          />
+
+                          {/* Data Points */}
+                          <circle cx="70" cy="135" r="4" fill="#008080" stroke="#ffffff" strokeWidth="2" />
+                          <circle cx="140" cy="128" r="4" fill="#008080" stroke="#ffffff" strokeWidth="2" />
+                          <circle cx="210" cy="115" r="4" fill="#008080" stroke="#ffffff" strokeWidth="2" />
+                          <circle cx="280" cy="125" r="4" fill="#008080" stroke="#ffffff" strokeWidth="2" />
+                          <circle cx="350" cy="100" r="4" fill="#008080" stroke="#ffffff" strokeWidth="2" />
+                          <circle cx="420" cy="85" r="4" fill="#008080" stroke="#ffffff" strokeWidth="2" />
+                          
+                          {/* Active Peak Point with Tooltip */}
+                          <circle cx="490" cy="40" r="6" fill="#008080" stroke="#ffffff" strokeWidth="3" className="drop-shadow-md" />
+                          
+                          {/* Tooltip Tag */}
+                          <g transform="translate(425, 0)">
+                            <rect x="0" y="0" width="85" height="26" rx="8" fill="#043E3E" className="drop-shadow-lg" />
+                            <text x="42" y="12" textAnchor="middle" className="text-[9px] font-extrabold fill-teal-200">
+                              ৳ {overviewStats.totalSales.toLocaleString()}
+                            </text>
+                            <text x="42" y="21" textAnchor="middle" className="text-[8px] font-medium fill-slate-300">
+                              Oct 26
+                            </text>
+                          </g>
+                        </>
+                      ) : (
+                        <>
+                          {/* Zero Mock Baseline */}
+                          <path
+                            d="M 70 170 L 490 170"
+                            fill="none"
+                            stroke="#CBD5E1"
+                            strokeWidth="2"
+                            strokeDasharray="4 4"
+                          />
+                          <text x="280" y="100" textAnchor="middle" className="text-xs font-semibold fill-slate-400">
+                            No sales activity recorded in this period yet
+                          </text>
+                        </>
+                      )}
+
+                      {/* X-Axis Date Labels */}
+                      <g className="text-[10px] fill-slate-400 font-medium font-sans">
+                        <text x="70" y="190" textAnchor="middle">Oct 20</text>
+                        <text x="140" y="190" textAnchor="middle">Oct 21</text>
+                        <text x="210" y="190" textAnchor="middle">Oct 22</text>
+                        <text x="280" y="190" textAnchor="middle">Oct 23</text>
+                        <text x="350" y="190" textAnchor="middle">Oct 24</text>
+                        <text x="420" y="190" textAnchor="middle">Oct 25</text>
+                        <text x="490" y="190" textAnchor="middle">Oct 26</text>
+                      </g>
+                    </svg>
+                  </div>
+                </div>
+
+                {/* Order Status Donut Chart (5 Cols) */}
+                <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center">
+                        <Package className="w-4 h-4 text-[#008080]" />
+                      </div>
+                      <div>
+                        <h3 className="font-extrabold text-sm text-slate-900">Order Status</h3>
+                        <p className="text-[11px] text-slate-400">Current order processing status</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-slate-200 text-xs text-slate-600 bg-slate-50 cursor-pointer font-medium">
+                      <span>This Week</span>
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-6 py-4">
+                    {/* Donut Chart SVG */}
+                    <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
+                      <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+                        {/* Background track */}
+                        <circle cx="50" cy="50" r="38" fill="transparent" stroke="#F1F5F9" strokeWidth="12" />
+                        
+                        {totalBreakdownOrders > 0 ? (
+                          (() => {
+                            const circumference = 238.76;
+                            let currentOffset = 0;
+                            return roleOrderStatusList.map((item) => {
+                              if (item.count <= 0) return null;
+                              const strokeDash = (item.count / totalBreakdownOrders) * circumference;
+                              const offset = currentOffset;
+                              currentOffset += strokeDash;
+                              return (
+                                <circle
+                                  key={item.key}
+                                  cx="50"
+                                  cy="50"
+                                  r="38"
+                                  fill="transparent"
+                                  stroke={item.color}
+                                  strokeWidth="12"
+                                  strokeDasharray={`${strokeDash} ${circumference}`}
+                                  strokeDashoffset={`-${offset}`}
+                                />
+                              );
+                            });
+                          })()
+                        ) : (
+                          <circle cx="50" cy="50" r="38" fill="transparent" stroke="#E2E8F0" strokeWidth="12" />
+                        )}
+                      </svg>
+
+                      {/* Center Summary Counter */}
+                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                        <span className="text-2xl font-black text-slate-900 leading-none">
+                          {totalBreakdownOrders}
+                        </span>
+                        <span className="text-[9px] font-bold text-slate-400 tracking-tight mt-1">
+                          Total Orders
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Donut Legend */}
+                    <div className="flex-1 w-full space-y-1.5 text-xs">
+                      {roleOrderStatusList.map((item) => {
+                        const pct = totalBreakdownOrders > 0
+                          ? Math.round((item.count / totalBreakdownOrders) * 100)
+                          : 0;
+                        return (
+                          <div key={item.key} className="flex items-center justify-between">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: item.color }}
+                              />
+                              <span className="text-slate-600 font-medium truncate">{item.label}</span>
+                            </div>
+                            <div className="flex items-center gap-3 shrink-0">
+                              <span className="font-bold text-slate-800">{item.count}</span>
+                              <span className="text-slate-400 w-10 text-right">
+                                {pct}%
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* ================= BOTTOM ROW (3 Columns) ================= */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 sm:gap-5">
+                
+                {/* Column 1: Top Selling Products (4 Cols) */}
+                <div className="lg:col-span-4 bg-white rounded-3xl border border-slate-200/90 p-5 shadow-xs flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+                      <div className="flex items-center gap-2">
+                        <Crown className="w-4 h-4 text-amber-500" />
+                        <h3 className="font-extrabold text-sm text-slate-900">Top Selling Products</h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('products')}
+                        className="text-xs font-bold text-[#008080] hover:underline cursor-pointer"
+                      >
+                        View All
+                      </button>
+                    </div>
+
+                    <div className="space-y-3">
+                      {(overviewStats.topProducts.length > 0
+                        ? overviewStats.topProducts
+                        : sellerProducts.slice(0, 4)
+                      ).map((prod: any, idx: number) => (
+                        <div key={prod.id || idx} className="flex items-center justify-between gap-3 text-xs">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-10 h-10 rounded-xl bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center border border-slate-100">
+                              {prod.image_url || prod.image ? (
+                                <img
+                                  src={prod.image_url || prod.image}
+                                  alt={prod.name || prod.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <Package className="w-5 h-5 text-slate-400" />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-800 truncate leading-tight">
+                                {prod.name || prod.title || 'Product'}
+                              </p>
+                              <p className="text-[11px] text-slate-400 mt-0.5">
+                                {prod.sold_count ?? 0} sold • ৳{Number(prod.price || 0).toLocaleString()}
+                              </p>
+                            </div>
+                          </div>
+
+                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 shrink-0">
+                            <span>↑</span>
+                            <span>{prod.trend || '15%'}</span>
+                          </span>
+                        </div>
+                      ))}
+
+                      {overviewStats.topProducts.length === 0 && sellerProducts.length === 0 && (
+                        <div className="py-6 text-center text-xs text-slate-400 space-y-1">
+                          <p className="font-semibold text-slate-600">No products recorded yet</p>
+                          <p className="text-[11px]">List your products to start tracking top sales</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Column 2: Recent Orders Table (5 Cols) */}
+                <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200/90 p-5 shadow-xs flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-2">
+                      <div className="flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-[#008080]" />
+                        <h3 className="font-extrabold text-sm text-slate-900">Recent Orders</h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('orders')}
+                        className="text-xs font-bold text-[#008080] hover:underline cursor-pointer"
+                      >
+                        View All
+                      </button>
+                    </div>
+
+                    {overviewStats.recentOrders.length > 0 || sellerOrders.length > 0 ? (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="text-slate-400 font-semibold text-[10px] uppercase border-b border-slate-100">
+                              <th className="py-2 pr-2">#</th>
+                              <th className="py-2 px-2">Customer</th>
+                              <th className="py-2 px-2">Amount</th>
+                              <th className="py-2 pl-2 text-right">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {(overviewStats.recentOrders.length > 0
+                              ? overviewStats.recentOrders
+                              : sellerOrders.slice(0, 4)
+                            ).map((o: any, idx: number) => {
+                              const orderNum = o.order_number || o.id?.slice(-4) || String(1020 + idx);
+                              const st = (o.status || 'confirmed').toLowerCase();
+                              return (
+                                <tr key={o.id || idx} className="hover:bg-slate-50/70 transition-colors">
+                                  <td className="py-2.5 pr-2 font-mono font-bold text-slate-500 text-[11px]">
+                                    #{orderNum}
+                                  </td>
+                                  <td className="py-2.5 px-2">
+                                    <div className="min-w-0">
+                                      <p className="font-bold text-slate-800 truncate leading-tight">
+                                        {o.customer_name || o.buyer_name || 'Customer'}
+                                      </p>
+                                      <p className="text-[10px] text-slate-400">
+                                        {o.customer_city || 'Dhaka'}
+                                      </p>
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-2 font-bold text-slate-900">
+                                    ৳{Number(o.amount || o.total_amount || 0).toLocaleString()}
+                                  </td>
+                                  <td className="py-2.5 pl-2 text-right">
+                                    <span
+                                      className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold capitalize ${
+                                        st === 'confirmed'
+                                          ? 'bg-emerald-100 text-emerald-800'
+                                          : st === 'processing'
+                                          ? 'bg-blue-100 text-blue-800'
+                                          : st === 'shipped'
+                                          ? 'bg-purple-100 text-purple-800'
+                                          : st === 'pending'
+                                          ? 'bg-amber-100 text-amber-800'
+                                          : 'bg-teal-100 text-teal-800'
+                                      }`}
+                                    >
+                                      {st.replace(/_/g, ' ')}
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <div className="py-8 text-center text-xs text-slate-400 space-y-1">
+                        <p className="font-semibold text-slate-600">No orders received yet</p>
+                        <p className="text-[11px]">Confirmed orders will appear here automatically</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Column 3: Better Sales Bigger Dreams Promotional Card (3 Cols) */}
+                <div className="lg:col-span-3 rounded-3xl bg-gradient-to-b from-[#E7F6F3] via-[#DCF1ED] to-[#C9ECE5] border border-teal-100/70 p-5 shadow-xs flex flex-col justify-between overflow-hidden relative min-h-[220px]">
+                  {/* 3D Parcel Box Center */}
+                  <div className="w-full h-32 flex items-center justify-center relative">
+                    <img
+                      src={promoBoxImg}
+                      alt="Better Sales Promotional Parcel"
+                      className="h-28 w-28 object-contain drop-shadow-xl hover:scale-105 transition-transform"
+                    />
+                  </div>
+
+                  {/* Typography & Brand Tag */}
+                  <div className="relative z-10 pt-2 text-left">
+                    <h3 className="text-lg font-black text-[#004747] leading-tight font-display tracking-tight">
+                      Better Sales<br />Bigger Dreams
+                    </h3>
+                    <div className="flex items-center gap-1.5 mt-3">
+                      <div className="w-5 h-5 rounded-md bg-[#008080] flex items-center justify-center text-white font-extrabold text-[10px]">
+                        AR
+                      </div>
+                      <span className="text-[10px] font-bold text-teal-900 tracking-wide">
+                        AR Market BD Retailer Portal
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Organic Wave Graphic at Bottom */}
+                  <div className="absolute -bottom-1 -left-2 -right-2 pointer-events-none">
+                    <svg viewBox="0 0 100 24" className="w-full h-7 block" preserveAspectRatio="none">
+                      <path
+                        d="M 0 15 Q 30 8, 60 16 T 100 10 L 100 24 L 0 24 Z"
+                        fill="#008080"
+                        opacity="0.15"
+                      />
+                    </svg>
+                  </div>
+                </div>
+
+              </div>
+
             </div>
           )}
 
@@ -2373,25 +3323,62 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   <h2 className="text-xl font-bold text-slate-900 font-display">Product Catalog</h2>
                   <p className="text-xs text-slate-500">Manage your product catalog, stock counts, and list new products.</p>
                 </div>
-                <button
-                  onClick={() => {
-                    if (onNavigatePage) {
-                      const bType = (businessType || '').toLowerCase();
-                      const path = bType.includes('wholesal') 
-                        ? '/wholesaler/products/add-new' 
-                        : bType.includes('import') 
-                        ? '/importer/products/add-new' 
-                        : '/retailer/products/add-new';
-                      onNavigatePage('seller-add-product', path);
-                    } else {
-                      onShowToast('Routing system not fully linked.');
-                    }
-                  }}
-                  className="inline-flex items-center justify-center gap-2 px-4.5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer select-none"
-                >
-                  <span className="text-sm">+</span>
-                  <span>Add New Product</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl text-xs font-semibold border border-slate-200/80">
+                    <button
+                      type="button"
+                      onClick={() => setProductCatalogFilter('all')}
+                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                        productCatalogFilter === 'all'
+                          ? 'bg-white text-slate-900 shadow-xs font-bold'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      All ({sellerProducts.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setProductCatalogFilter('live')}
+                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                        productCatalogFilter === 'live'
+                          ? 'bg-white text-indigo-700 shadow-xs font-bold'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Live ({liveProductCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setProductCatalogFilter('stock_out')}
+                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                        productCatalogFilter === 'stock_out'
+                          ? 'bg-white text-rose-700 shadow-xs font-bold'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Stock Out ({stockOutCount})
+                    </button>
+                  </div>
+                  <button
+                    onClick={() => {
+                      if (onNavigatePage) {
+                        const bType = (businessType || '').toLowerCase();
+                        const path = bType.includes('wholesal') 
+                          ? '/wholesaler/products/add-new' 
+                          : bType.includes('import') 
+                          ? '/importer/products/add-new' 
+                          : '/retailer/products/add-new';
+                        onNavigatePage('seller-add-product', path);
+                      } else {
+                        onShowToast('Routing system not fully linked.');
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-2 px-4.5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer select-none"
+                  >
+                    <span className="text-sm">+</span>
+                    <span>Add New Product</span>
+                  </button>
+                </div>
               </div>
 
               {isLoadingProducts ? (
@@ -2429,16 +3416,32 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           <th className="py-3 px-4 text-center">Stock</th>
                           <th className="py-3 px-4 text-center">Weight</th>
                           <th className="py-3 px-4 text-center">Badges</th>
+                          <th className="py-3 px-4 text-right">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
-                        {sellerProducts.map((p) => (
-                          <tr key={p.id} className="hover:bg-slate-50/50 transition-colors">
+                        {displayedCatalogProducts.length === 0 ? (
+                          <tr>
+                            <td colSpan={8} className="py-12 text-center text-slate-500">
+                              <p className="font-semibold text-sm text-slate-700">
+                                No products found matching &ldquo;{productCatalogFilter === 'stock_out' ? 'Stock Out' : 'Live'}&rdquo; filter.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => setProductCatalogFilter('all')}
+                                className="mt-2 text-xs font-bold text-[#008080] hover:underline cursor-pointer"
+                              >
+                                View all {sellerProducts.length} products &rarr;
+                              </button>
+                            </td>
+                          </tr>
+                        ) : displayedCatalogProducts.map((p) => (
+                            <tr key={p.id} className="hover:bg-slate-50/50 transition-colors">
                             <td className="py-3.5 px-4 flex items-center gap-3">
                               <img
                                 src={p.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=80&q=80'}
                                 alt={p.title}
-                                className="w-10 h-10 rounded-lg object-cover bg-slate-100 border border-slate-200"
+                                className="w-10 h-10 rounded-lg object-cover bg-slate-100 border border-slate-200 shrink-0"
                               />
                               <div className="min-w-0">
                                 <h4 className="font-bold text-slate-900 truncate max-w-[200px]" title={p.title}>
@@ -2487,13 +3490,81 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                 )}
                               </div>
                             </td>
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <div className="relative inline-block text-right">
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleToggleProductDropdown(e, p.id)}
+                                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[11px] font-bold transition-all cursor-pointer shadow-2xs ${
+                                    activeProductDropdownId === p.id
+                                      ? 'bg-teal-50 text-[#008080] border-teal-300 ring-2 ring-[#008080]/15'
+                                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-transparent hover:border-slate-300'
+                                  }`}
+                                >
+                                  <span>Actions</span>
+                                  <ChevronDown
+                                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                                      activeProductDropdownId === p.id ? 'rotate-180 text-[#008080]' : 'text-slate-500'
+                                    }`}
+                                  />
+                                </button>
+
+                                {activeProductDropdownId === p.id && productDropdownPosition && (
+                                  <>
+                                    <div
+                                      className="fixed inset-0 z-40 bg-transparent"
+                                      onClick={() => {
+                                        setActiveProductDropdownId(null);
+                                        setProductDropdownPosition(null);
+                                      }}
+                                    />
+                                    <div
+                                      style={{
+                                        position: 'fixed',
+                                        top: productDropdownPosition.top !== undefined ? `${productDropdownPosition.top}px` : 'auto',
+                                        bottom: productDropdownPosition.bottom !== undefined ? `${productDropdownPosition.bottom}px` : 'auto',
+                                        right: `${productDropdownPosition.right}px`,
+                                      }}
+                                      className={`w-44 rounded-2xl bg-white shadow-2xl border border-slate-200 z-50 py-1.5 text-left animate-in fade-in zoom-in-95 duration-100 ${
+                                        productDropdownPosition.openUpward ? 'origin-bottom-right' : 'origin-top-right'
+                                      }`}
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setActiveProductDropdownId(null);
+                                          setProductDropdownPosition(null);
+                                          handleOpenEditProduct(p);
+                                        }}
+                                        className="w-full px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-teal-50 hover:text-[#008080] flex items-center gap-2 transition-colors cursor-pointer"
+                                      >
+                                        <Edit2 className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#008080]" />
+                                        <span>Edit Product</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setActiveProductDropdownId(null);
+                                          setProductDropdownPosition(null);
+                                          setProductToDelete(p);
+                                        }}
+                                        className="w-full px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer border-t border-slate-100"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                                        <span>Delete Product</span>
+                                      </button>
+                                    </div>
+                                  </>
+                                )}
+                              </div>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
                   <div className="p-3 bg-slate-50 border-t border-slate-100 text-[10px] text-slate-400 font-bold text-center">
-                    Displaying {sellerProducts.length} premium products listed in your seller account.
+                    Displaying {displayedCatalogProducts.length} of {sellerProducts.length} premium products listed in your seller account.
                   </div>
                 </div>
               )}
@@ -3180,12 +4251,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-5 rounded-2xl bg-teal-50 border border-teal-100">
-                  <span className="text-xs text-teal-700 font-bold">Total Sales</span>
+                  <span className="text-xs text-teal-700 font-bold">Current Amount</span>
                   <p className="text-2xl font-extrabold text-[#008080] mt-1 font-mono">
-                    ৳ {overviewStats.totalSales.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                    ৳ {(overviewStats.currentAmount ?? overviewStats.netRevenue).toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                   </p>
                   <p className="text-[11px] text-teal-700/80 mt-1 font-medium">
-                    Gross order volume
+                    Available withdrawable balance
                   </p>
                 </div>
                 <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-100">
@@ -3212,7 +4283,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <h3 className="text-sm font-bold text-slate-900">Withdrawal Request</h3>
                   <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-teal-50 text-[#008080]">
-                    Real-time Balance: ৳ {overviewStats.netRevenue.toLocaleString()}
+                    Available Balance: ৳ {(overviewStats.currentAmount ?? overviewStats.netRevenue).toLocaleString()}
                   </span>
                 </div>
                 {overviewStats.netRevenue <= 0 ? (
@@ -3239,8 +4310,173 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             <SellerReviewsView onShowToast={onShowToast} />
           )}
 
+          {/* GROUPS COMMUNITY FEATURE HUB TAB (Identical to Customer Dashboard) */}
+          {activeTab === 'groups' && isApproved && (
+            <div className="space-y-4">
+              <CustomerGroupsView
+                userId={user?.id}
+                userName={shopName || user?.name || 'Seller'}
+                userAvatar={shopLogo || user?.avatar}
+                userRole={user?.role || businessType}
+                joinedGroups={joinedGroups}
+                onGroupsUpdate={(updated) => setJoinedGroups(updated)}
+                posts={groupsPosts}
+                onPostsUpdate={(updated) => setGroupsPosts(updated)}
+                onShowToast={onShowToast}
+              />
+            </div>
+          )}
+
+          {/* HELP & SUPPORT TAB (Identical to Customer Dashboard) */}
+          {activeTab === 'support' && (
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <LifeBuoy className="w-5 h-5 text-[#008080]" />
+                    <span>Help & Escrow Support Ticket Portal</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Open a technical support ticket or dispute directly with AR Market BD administration.
+                  </p>
+                </div>
+                {tickets.length > 0 && (
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-[#008080] border border-teal-200">
+                    <span>Active Tickets:</span>
+                    <strong className="font-bold">{tickets.length}</strong>
+                  </div>
+                )}
+              </div>
+
+              {/* Ticket Creation Form */}
+              <form onSubmit={handleCreateTicket} className="p-4 sm:p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-4 text-xs">
+                <h3 className="font-bold text-slate-800 text-sm">Open Technical Support Ticket</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">Issue Category</label>
+                    <select
+                      value={newTicketCategory}
+                      onChange={(e) => setNewTicketCategory(e.target.value)}
+                      className="w-full bg-white border border-slate-200 px-3.5 py-2 rounded-xl text-xs focus:outline-none focus:border-[#008080] transition-colors"
+                    >
+                      <option value="Logistics">Logistics & Delivery Delay</option>
+                      <option value="Damaged">Damaged / Defective Product Dispute</option>
+                      <option value="Payout">Seller Payout & Earnings Settlement</option>
+                      <option value="Account">Merchant Account & KYC Inquiries</option>
+                      <option value="Inventory">Inventory & Product Catalog Verification</option>
+                      <option value="General">General Merchant Support</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">Attach Screenshot / Document</label>
+                    <input
+                      id="seller-ticket-attachment"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleTicketFileChange}
+                      className="w-full bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl text-xs file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-teal-50 file:text-[#008080] hover:file:bg-teal-100 cursor-pointer"
+                    />
+                    {ticketPreviewUrl && (
+                      <div className="mt-3 relative inline-block">
+                        <img src={ticketPreviewUrl} alt="Preview" className="w-20 h-20 object-cover rounded-lg border border-slate-200" />
+                        <button
+                          type="button"
+                          onClick={removeTicketAttachment}
+                          className="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full p-1 shadow-md hover:bg-rose-600 cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block text-slate-700 font-semibold mb-1">Brief Issue Title</label>
+                    <input
+                      type="text"
+                      required
+                      value={newTicketTitle}
+                      onChange={(e) => setNewTicketTitle(e.target.value)}
+                      placeholder="e.g. Inquire about weekly payout disbursement"
+                      className="w-full bg-white border border-slate-200 px-3.5 py-2 rounded-xl text-xs focus:outline-none focus:border-[#008080] transition-colors"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Full Explanatory Description</label>
+                  <textarea
+                    required
+                    value={newTicketDesc}
+                    onChange={(e) => setNewTicketDesc(e.target.value)}
+                    placeholder="Provide full details, order IDs, or questions for administrative intervention..."
+                    rows={3}
+                    className="w-full bg-white border border-slate-200 px-3.5 py-2 rounded-xl text-xs focus:outline-none focus:border-[#008080] transition-colors"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={isSubmittingTicket}
+                    className="px-5 py-2 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl cursor-pointer shadow-sm transition-colors disabled:opacity-50"
+                  >
+                    {isSubmittingTicket ? 'Submitting...' : 'File Ticket'}
+                  </button>
+                </div>
+              </form>
+
+              {/* Past Tickets List */}
+              <div className="space-y-3.5">
+                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">My Support Tickets</h3>
+                {tickets.length === 0 ? (
+                  <div className="p-8 border border-slate-200 rounded-2xl text-center bg-slate-50 text-xs text-slate-400">
+                    No support tickets found. If you have an inquiry or payout question, file a ticket above.
+                  </div>
+                ) : (
+                  tickets.map((t) => (
+                    <div key={t.id} className="p-4 border border-slate-200 rounded-2xl bg-white flex flex-col sm:flex-row justify-between sm:items-center gap-3 text-xs shadow-2xs">
+                      <div>
+                        <strong className="text-slate-800 font-bold text-sm">{t.title || t.subject}</strong>
+                        {t.description && (
+                          <p className="text-xs text-slate-600 mt-1 line-clamp-2">{t.description}</p>
+                        )}
+                        <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400 mt-2">
+                          <span>ID: {t.id}</span>
+                          <span>•</span>
+                          <span>Cat: {t.category || 'General'}</span>
+                          <span>•</span>
+                          <span>Date: {t.date || (t.created_at ? t.created_at.split('T')[0] : '')}</span>
+                          {t.attachment_url && (
+                            <>
+                              <span>•</span>
+                              <a
+                                href={t.attachment_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[#008080] hover:underline font-semibold"
+                              >
+                                View Attachment
+                              </a>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border self-start sm:self-center shrink-0 ${
+                        (t.status || '').toLowerCase() === 'resolved'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : (t.status || '').toLowerCase() === 'rejected'
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : 'bg-amber-50 text-amber-700 border-amber-200'
+                      }`}>
+                        {(t.status || 'Pending').toUpperCase()}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Fallback view for other unlocked tabs */}
-          {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && activeTab !== 'notifications_tab' && activeTab !== 'earnings' && activeTab !== 'reviews' && isApproved && (
+          {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && activeTab !== 'notifications_tab' && activeTab !== 'earnings' && activeTab !== 'reviews' && activeTab !== 'groups' && activeTab !== 'support' && isApproved && (
             <div className="space-y-4 py-8 text-center">
               <div className="w-12 h-12 rounded-2xl bg-[#008080]/10 text-[#008080] flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />
@@ -3255,8 +4491,60 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           )}
 
         </main>
-
       </div>
+    </div>
+
+    {/* ================= FIXED MOBILE BOTTOM NAVIGATION BAR ================= */}
+    <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-3 py-2 flex items-center justify-around shadow-lg">
+      <button
+        type="button"
+        onClick={() => setActiveTab('dashboard')}
+        className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition-colors cursor-pointer ${
+          activeTab === 'dashboard' ? 'text-[#008080]' : 'text-slate-400 hover:text-slate-700'
+        }`}
+      >
+        <Home className="w-5 h-5" />
+        <span className="text-[10px] font-bold">Home</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setActiveTab('orders')}
+        className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition-colors cursor-pointer ${
+          activeTab === 'orders' ? 'text-[#008080]' : 'text-slate-400 hover:text-slate-700'
+        }`}
+      >
+        <ShoppingCart className="w-5 h-5" />
+        <span className="text-[10px] font-bold">Orders</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setActiveTab('products')}
+        className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition-colors cursor-pointer ${
+          activeTab === 'products' ? 'text-[#008080]' : 'text-slate-400 hover:text-slate-700'
+        }`}
+      >
+        <Package className="w-5 h-5" />
+        <span className="text-[10px] font-bold">Products</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setActiveTab('messages')}
+        className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition-colors cursor-pointer ${
+          activeTab === 'messages' ? 'text-[#008080]' : 'text-slate-400 hover:text-slate-700'
+        }`}
+      >
+        <MessageSquare className="w-5 h-5" />
+        <span className="text-[10px] font-bold">Messages</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setIsMobileDrawerOpen(true)}
+        className="flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+      >
+        <MoreHorizontal className="w-5 h-5" />
+        <span className="text-[10px] font-bold">More</span>
+      </button>
+    </nav>
 
       {/* 100% EXACT REPLICA INVOICE MODAL (PRINT & PDF DOWNLOAD) */}
       {selectedInvoiceOrder && (
@@ -3346,6 +4634,97 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 }
               }}
             />
+          </div>
+        </div>
+      )}
+      {/* ================= EDIT PRODUCT MODAL (USING EXACT SAME FULL ADD PRODUCT FORM) ================= */}
+      {isEditModalOpen && editingProduct && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+          <div className="relative w-full max-w-6xl my-auto animate-in zoom-in-95 duration-150">
+            <AddProductPage
+              editProduct={editingProduct}
+              isModal={true}
+              onBackToDashboard={() => {
+                setIsEditModalOpen(false);
+                setEditingProduct(null);
+              }}
+              onShowToast={onShowToast}
+              onProductUpdated={(updated) => {
+                setSellerProducts((prev) =>
+                  prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p))
+                );
+                setIsEditModalOpen(false);
+                setEditingProduct(null);
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ================= DELETE PRODUCT CONFIRMATION MODAL ================= */}
+      {productToDelete && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-100 text-center space-y-4 animate-in zoom-in-95 duration-150">
+            <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center mx-auto shadow-2xs">
+              <Trash2 className="w-7 h-7 text-rose-600" />
+            </div>
+
+            <div>
+              <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 uppercase tracking-widest">
+                Permanent Removal
+              </span>
+              <h3 className="text-lg font-black text-slate-900 mt-2 font-display">
+                Delete This Product?
+              </h3>
+            </div>
+
+            <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-2xl flex items-center gap-3 text-left">
+              <img
+                src={productToDelete.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=80&q=80'}
+                alt={productToDelete.title}
+                className="w-12 h-12 rounded-xl object-cover bg-white border border-slate-200 shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <h4 className="font-bold text-slate-900 text-xs truncate">{productToDelete.title}</h4>
+                <div className="flex items-center gap-2 text-[10px] text-slate-400 mt-0.5 font-mono">
+                  <span>SKU: {productToDelete.sku || 'N/A'}</span>
+                  <span>•</span>
+                  <span className="text-slate-900 font-bold">৳{productToDelete.price}</span>
+                </div>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Are you sure you want to remove this product? It will be permanently removed from your seller catalog and will no longer appear on AR Market BD storefront.
+            </p>
+
+            <div className="pt-2 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setProductToDelete(null)}
+                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+              >
+                Keep Product
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingProduct}
+                onClick={handleConfirmDeleteProduct}
+                className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {isDeletingProduct ? (
+                  <>
+                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Product</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}

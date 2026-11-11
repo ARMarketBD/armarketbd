@@ -174,6 +174,26 @@ authRouter.post('/signup', authRateLimiter, csrfProtection, validateRegistration
  * Validates credentials. If 2FA enabled, returns temporary 2FA token.
  * Otherwise issues HTTP-Only Access & Refresh cookies.
  */
+// Helper to find candidate users by phone number with BD formatting tolerance
+function findCandidatesByPhone(rawPhone: string, targetRole?: string): User[] {
+  const phoneDigits = rawPhone.replace(/\D/g, '');
+  if (!phoneDigits) return [];
+  const allUsers = db.getAllUsers();
+  return allUsers.filter((u) => {
+    if (targetRole && u.role !== targetRole) return false;
+    if (!u.phone) return false;
+    const userDigits = u.phone.replace(/\D/g, '');
+    if (!userDigits) return false;
+    // Exact digits match
+    if (userDigits === phoneDigits) return true;
+    // Match subscriber number (last 10 digits for BD numbers: 1XXXXXXXXX)
+    if (userDigits.length >= 10 && phoneDigits.length >= 10) {
+      return userDigits.slice(-10) === phoneDigits.slice(-10);
+    }
+    return false;
+  });
+}
+
 authRouter.post(
   '/login',
   authRateLimiter,
@@ -183,11 +203,13 @@ authRouter.post(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const { email, password, role } = req.body;
-      const normalizedEmail = (email || '').toLowerCase().trim();
-      const cleanPassword = (password || '').trim();
+      const rawIdentifier = String(email || '').trim();
+      const cleanPassword = String(password || '').trim();
+      const isEmail = rawIdentifier.includes('@');
+      const normalizedEmail = isEmail ? rawIdentifier.toLowerCase() : '';
 
       // Auto-provision Super Admin if missing
-      let user = db.findUserByEmail(normalizedEmail);
+      let user = normalizedEmail ? db.findUserByEmail(normalizedEmail) : undefined;
       if (!user && normalizedEmail === 'admin@armarket.com') {
         const hash = bcrypt.hashSync('Admin@2026#Secure', 12);
         user = db.createUser({
@@ -210,16 +232,29 @@ authRouter.post(
         });
       }
 
-      // Find candidate accounts matching the email (and optional role)
-      let candidates = role
-        ? [db.findUserByEmailAndRole(normalizedEmail, role)].filter((u): u is User => Boolean(u))
-        : [];
-      if (candidates.length === 0) {
-        candidates = db.getAllUsers().filter((u) => u.email.toLowerCase() === normalizedEmail);
+      // Find candidate accounts matching email OR phone
+      let candidates: User[] = [];
+      if (isEmail) {
+        if (role) {
+          const u = db.findUserByEmailAndRole(normalizedEmail, role);
+          if (u) candidates.push(u);
+        }
+        if (candidates.length === 0) {
+          candidates = db.getAllUsers().filter((u) => u.email.toLowerCase() === normalizedEmail);
+        }
+      } else {
+        candidates = findCandidatesByPhone(rawIdentifier, role);
+        if (candidates.length === 0 && role) {
+          candidates = findCandidatesByPhone(rawIdentifier);
+        }
       }
 
       if (candidates.length === 0) {
-        res.status(401).json({ error: 'Invalid email or password.' });
+        res.status(401).json({
+          error: isEmail
+            ? 'Invalid email or password.'
+            : 'Invalid phone number or password.',
+        });
         return;
       }
 
@@ -235,14 +270,23 @@ authRouter.post(
           break;
         }
         // Check default credentials for demo/admin accounts
-        if (normalizedEmail === 'admin@armarket.com' && (cleanPassword === 'Admin@2026#Secure' || password === 'Admin@2026#Secure')) {
+        if (
+          (candidate.email === 'admin@armarket.com' || normalizedEmail === 'admin@armarket.com') &&
+          (cleanPassword === 'Admin@2026#Secure' || password === 'Admin@2026#Secure')
+        ) {
           const adminHash = bcrypt.hashSync('Admin@2026#Secure', 12);
           db.updateUser(candidate.id, { password_hash: adminHash, role: 'admin', is_verified: true });
           matchedUser = candidate;
           isPasswordValid = true;
           break;
         }
-        if ((normalizedEmail === 'seller@armarketbd.com' || normalizedEmail === 'alex@armarketbd.com') && cleanPassword === 'Password123!') {
+        if (
+          (candidate.email === 'seller@armarketbd.com' ||
+            candidate.email === 'alex@armarketbd.com' ||
+            normalizedEmail === 'seller@armarketbd.com' ||
+            normalizedEmail === 'alex@armarketbd.com') &&
+          cleanPassword === 'Password123!'
+        ) {
           matchedUser = candidate;
           isPasswordValid = true;
           break;
@@ -250,7 +294,11 @@ authRouter.post(
       }
 
       if (!isPasswordValid || !matchedUser) {
-        res.status(401).json({ error: 'Invalid email or password.' });
+        res.status(401).json({
+          error: isEmail
+            ? 'Invalid email or password.'
+            : 'Invalid phone number or password.',
+        });
         return;
       }
 
