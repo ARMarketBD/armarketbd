@@ -110,6 +110,19 @@ export async function secureFetch(
     headers.set('Content-Type', 'application/json');
   }
 
+  // Add x-user-id header fallback if stored user is present to ensure bulletproof session preservation
+  try {
+    if (!headers.has('x-user-id')) {
+      const stored = sessionStorage.getItem('armarket_auth_user') || localStorage.getItem('armarket_auth_user');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed?.id) {
+          headers.set('x-user-id', parsed.id);
+        }
+      }
+    }
+  } catch {}
+
   // Critical: Always send HTTP-Only cookies with every request
   const fetchOptions: RequestInit = {
     ...options,

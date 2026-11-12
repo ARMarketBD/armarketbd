@@ -10,7 +10,6 @@ import { ManageSellersView } from '../../components/admin/views/ManageSellersVie
 import { ManageCustomersView } from '../../components/admin/views/ManageCustomersView';
 import { OrderManagementView } from '../../components/admin/views/OrderManagementView';
 import { ActivityLogsView } from '../../components/admin/views/ActivityLogsView';
-import { PaymentTaxView } from '../../components/admin/views/PaymentTaxView';
 import { AnalyticsReportsView } from '../../components/admin/views/AnalyticsReportsView';
 import { ManageProductsView } from '../../components/admin/views/ManageProductsView';
 import { DeliverySettingsView } from '../../components/admin/views/DeliverySettingsView';
@@ -26,6 +25,7 @@ import { AdvancePaymentOrdersView } from '../../components/admin/views/AdvancePa
 import { CouponManagementView } from '../../components/admin/views/CouponManagementView';
 import { SupportTicketsView } from '../../components/admin/views/SupportTicketsView';
 import { ReviewManagementView } from '../../components/admin/views/ReviewManagementView';
+import { SellerWithdrawalsView } from '../../components/admin/views/SellerWithdrawalsView';
 import { GeneralModuleView } from '../../components/admin/views/GeneralModuleView';
 import { useAuth } from '../../context/AuthContext';
 import { adminApi } from '../../services/adminApi';
@@ -61,6 +61,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [pendingVerificationsCount, setPendingVerificationsCount] = useState<number>(0);
   const [liveCallsCount, setLiveCallsCount] = useState<number>(0);
   const [pendingAdvanceCount, setPendingAdvanceCount] = useState<number>(0);
+  const [pendingWithdrawalsCount, setPendingWithdrawalsCount] = useState<number>(0);
 
   // Tracking sets for seen/reviewed records in current browser session
   const seenVerificationsRef = React.useRef<Set<string>>(new Set());
@@ -198,6 +199,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         }
       }
 
+      // 5. Real-Time Dynamic Pending Seller Withdrawals Badge Count
+      const withdrawalsRes = await adminApi.getSellerWithdrawals();
+      if (withdrawalsRes.success && typeof withdrawalsRes.pendingCount === 'number') {
+        setPendingWithdrawalsCount(withdrawalsRes.pendingCount);
+      }
+
       if (isInitialLoadRef.current) {
         isInitialLoadRef.current = false;
       }
@@ -314,6 +321,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     } else if (view === 'order-management') {
       adminApi.markNotificationsRead(undefined, 'order-management');
       window.dispatchEvent(new CustomEvent('admin-notifications-refresh'));
+    } else if (view === 'payment-requests' || view === 'seller-withdrawals') {
+      adminApi.markNotificationsRead(undefined, 'payment-requests');
+      adminApi.markNotificationsRead(undefined, 'seller-withdrawals');
+      window.dispatchEvent(new CustomEvent('admin-notifications-refresh'));
     }
   };
 
@@ -347,6 +358,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           newCustomersCount={newCustomersCount}
           liveCallsCount={liveCallsCount}
           pendingAdvanceCount={pendingAdvanceCount}
+          pendingWithdrawalsCount={pendingWithdrawalsCount}
         />
 
         {/* Main Content Area */}
@@ -362,8 +374,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           />
 
           {/* Dynamic View Body */}
-          <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-            <div className="max-w-7xl mx-auto">
+          <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">
+            <div className="w-full max-w-full">
               {activeView === 'overview' && (
                 <DashboardOverviewView
                   onNavigateView={(view) => setActiveView(view)}
@@ -406,10 +418,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
               {activeView === 'seo-robots-txt' && (
                 <WebsiteSeoView initialSubTab="robots-txt" onShowToast={onShowToast} />
-              )}
-
-              {activeView === 'payment-tax' && (
-                <PaymentTaxView onShowToast={onShowToast} />
               )}
 
               {activeView === 'ip-number-api' && (
@@ -468,12 +476,18 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 <ReviewManagementView onShowToast={onShowToast} />
               )}
 
+              {(activeView === 'payment-requests' || activeView === 'seller-withdrawals') && (
+                <SellerWithdrawalsView onShowToast={onShowToast} />
+              )}
+
               {/* All other modules handled smoothly with specialized controls */}
               {![
                 'overview',
                 'analytics-reports',
                 'activity-logs',
                 'seller-verification',
+                'payment-requests',
+                'seller-withdrawals',
                 'manage-sellers',
                 'manage-customers',
                 'order-management',
@@ -492,7 +506,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 'seo-general-identity',
                 'seo-xml-sitemap',
                 'seo-robots-txt',
-                'payment-tax',
                 'ip-number-api',
                 'coupon',
                 'support-tickets',

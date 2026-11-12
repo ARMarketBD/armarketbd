@@ -1034,6 +1034,55 @@ export const adminApi = {
   },
 
   /**
+   * Fetch all seller withdrawal requests and pending/ready/paid summary aggregates
+   */
+  async getSellerWithdrawals(): Promise<{
+    success: boolean;
+    withdrawals?: AdminWithdrawalRecord[];
+    pendingAmount?: number;
+    pendingCount?: number;
+    awaitingReviewAmount?: number;
+    awaitingReviewCount?: number;
+    readyAmount?: number;
+    readyCount?: number;
+    paidAmount?: number;
+    paidCount?: number;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/withdrawals');
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to load seller withdrawal requests' };
+    }
+  },
+
+  /**
+   * Update seller payment request status across Pending, Ready, Paid (completed), or Rejected
+   */
+  async updateSellerWithdrawalStatus(
+    id: string,
+    status: 'pending' | 'ready' | 'completed' | 'rejected',
+    adminNote?: string
+  ): Promise<{
+    success: boolean;
+    message?: string;
+    withdrawal?: AdminWithdrawalRecord;
+    withdrawals?: AdminWithdrawalRecord[];
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch(`/api/admin/withdrawals/${encodeURIComponent(id)}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status, adminNote }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to update withdrawal status' };
+    }
+  },
+
+  /**
    * Permanently disabled: Mock order simulation
    */
   async simulateBulkIvrOrders(_count: number = 3): Promise<{
@@ -1049,6 +1098,32 @@ export const adminApi = {
     };
   },
 };
+
+export interface AdminWithdrawalRecord {
+  id: string;
+  request_code?: string;
+  seller_id: string;
+  store_name?: string;
+  seller_name?: string;
+  seller_email?: string;
+  shop_id?: string;
+  amount: number;
+  status: 'pending' | 'ready' | 'approved' | 'completed' | 'rejected';
+  payment_method_id: string;
+  payment_provider: string;
+  account_type?: string;
+  account_number: string;
+  account_holder_name?: string;
+  bank_name?: string;
+  branch_name?: string;
+  routing_code?: string;
+  note?: string;
+  admin_note?: string;
+  paid_at?: string;
+  processed_at?: string;
+  created_at: string;
+  updated_at: string;
+}
 
 export interface ActiveCallItem {
   callId: string;

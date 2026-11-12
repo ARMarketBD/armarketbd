@@ -35,14 +35,23 @@ export interface AuthContextType {
   }>;
   refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
-  setUser: (user: AuthUser | null) => void;
+  setUser: React.Dispatch<React.SetStateAction<AuthUser | null>>;
+  updateUserSession: (updatedFields: Partial<AuthUser>) => void;
   fetchDevEmails: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = sessionStorage.getItem('armarket_auth_user') || localStorage.getItem('armarket_auth_user');
+        if (stored) return JSON.parse(stored);
+      } catch {}
+    }
+    return null;
+  });
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
   const [devEmails, setDevEmails] = useState<DevEmail[]>([]);
@@ -128,7 +137,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = useCallback(async () => {
     await authApi.logout();
+    try {
+      sessionStorage.removeItem('armarket_auth_user');
+      localStorage.removeItem('armarket_auth_user');
+    } catch {}
     setUser(null);
+  }, []);
+
+  const updateUserSession = useCallback((updatedFields: Partial<AuthUser>) => {
+    setUser((prev) => {
+      if (!prev) return null;
+      const merged = { ...prev, ...updatedFields };
+      try {
+        sessionStorage.setItem('armarket_auth_user', JSON.stringify(merged));
+        localStorage.setItem('armarket_auth_user', JSON.stringify(merged));
+      } catch {}
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('armarket_user_updated', { detail: merged }));
+      }
+      return merged;
+    });
+  }, []);
+
+  // Listen for real-time user updates from anywhere in the app
+  useEffect(() => {
+    const handleSync = (e: Event) => {
+      const ce = e as CustomEvent<AuthUser>;
+      if (ce?.detail) {
+        setUser((prev) => (prev ? { ...prev, ...ce.detail } : ce.detail));
+      }
+    };
+    window.addEventListener('armarket_user_updated', handleSync);
+    return () => {
+      window.removeEventListener('armarket_user_updated', handleSync);
+    };
   }, []);
 
   // On initial mount: retrieve anti-CSRF token and verify HTTP-Only cookie via GET /api/auth/me
@@ -169,6 +211,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         refreshUser,
         logout,
         setUser,
+        updateUserSession,
         fetchDevEmails,
       }}
     >

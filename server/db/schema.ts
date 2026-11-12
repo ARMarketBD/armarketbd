@@ -45,6 +45,7 @@ export const usersTable = sqliteTable('users', {
   wishlist: text('wishlist'), // JSON array
   cashback_balance: real('cashback_balance').default(0),
   reward_points: integer('reward_points').default(0),
+  withdrawn_amount: real('withdrawn_amount').default(0),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
 });
@@ -234,3 +235,28 @@ export const ticketsTable = sqliteTable('tickets', {
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
 });
+
+export const sellerWithdrawalsTable = sqliteTable('seller_withdrawals', {
+  id: text('id').primaryKey(),
+  request_code: text('request_code'),
+  seller_id: text('seller_id').notNull(),
+  seller_name: text('seller_name'),
+  shop_id: text('shop_id'),
+  amount: real('amount').notNull(),
+  status: text('status').notNull().default('pending'), // 'pending' | 'approved' | 'completed' | 'rejected'
+  payment_method_id: text('payment_method_id').notNull(),
+  payment_provider: text('payment_provider').notNull(),
+  account_type: text('account_type'),
+  account_number: text('account_number').notNull(),
+  account_holder_name: text('account_holder_name'),
+  bank_name: text('bank_name'),
+  branch_name: text('branch_name'),
+  routing_code: text('routing_code'),
+  note: text('note'),
+  admin_note: text('admin_note'),
+  paid_at: text('paid_at'),
+  processed_at: text('processed_at'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+

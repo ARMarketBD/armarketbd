@@ -310,6 +310,32 @@ export interface Ticket {
   updated_at: string;
 }
 
+export interface SellerWithdrawal {
+  id: string;
+  request_code?: string;
+  seller_id: string;
+  store_name?: string;
+  seller_name?: string;
+  seller_email?: string;
+  shop_id?: string;
+  amount: number;
+  status: 'pending' | 'ready' | 'approved' | 'completed' | 'rejected';
+  payment_method_id: string;
+  payment_provider: string;
+  account_type?: string;
+  account_number: string;
+  account_holder_name?: string;
+  bank_name?: string;
+  branch_name?: string;
+  routing_code?: string;
+  note?: string;
+  admin_note?: string;
+  paid_at?: string;
+  processed_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
@@ -319,6 +345,7 @@ const COMMISSION_FILE = path.join(DATA_DIR, 'commission_settings.json');
 const COUPONS_FILE = path.join(DATA_DIR, 'coupons.json');
 const REVIEWS_FILE = path.join(DATA_DIR, 'reviews.json');
 const TICKETS_FILE = path.join(DATA_DIR, 'tickets.json');
+const WITHDRAWALS_FILE = path.join(DATA_DIR, 'seller_withdrawals.json');
 
 // In-memory caches synced to disk and SQLite
 let users: User[] = [];
@@ -327,6 +354,7 @@ let orders: Order[] = [];
 let coupons: Coupon[] = [];
 let reviews: Review[] = [];
 let tickets: Ticket[] = [];
+let sellerWithdrawals: SellerWithdrawal[] = [];
 let commissionSettings: any = null;
 
 function saveCommissionToDisk() {
@@ -442,7 +470,7 @@ function saveUsersToDisk() {
         phone, avatar, cover_photo, address, bio, is_locked, lock_reason, admin_type, permissions,
         seller_commission_percent, seller_commission_active, kyc_data, notifications, addresses, payment_methods,
         tickets, following_sellers, reviews, joined_groups, posts, cart, wishlist, cashback_balance, reward_points,
-        created_at, updated_at
+        withdrawn_amount, created_at, updated_at
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
@@ -450,7 +478,7 @@ function saveUsersToDisk() {
         ?, ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?, ?, ?,
-        ?, ?
+        ?, ?, ?
       )
       ON CONFLICT(id) DO UPDATE SET
         name = excluded.name,
@@ -496,6 +524,7 @@ function saveUsersToDisk() {
         wishlist = excluded.wishlist,
         cashback_balance = excluded.cashback_balance,
         reward_points = excluded.reward_points,
+        withdrawn_amount = excluded.withdrawn_amount,
         updated_at = excluded.updated_at
     `);
 
@@ -523,6 +552,7 @@ function saveUsersToDisk() {
         u.cart ? JSON.stringify(u.cart) : null,
         u.wishlist ? JSON.stringify(u.wishlist) : null,
         Number(u.cashback_balance || 0), Number(u.reward_points || 0),
+        Number(u.withdrawn_amount || 0),
         u.created_at || new Date().toISOString(), u.updated_at || new Date().toISOString()
       );
     }
@@ -905,6 +935,72 @@ function saveTicketsToDisk() {
     }
   } catch (err) {
     console.error('Error saving tickets to disk & SQLite:', err);
+  }
+}
+
+function generateWithdrawalRequestCode(): string {
+  let highestNum = 10000;
+  for (const w of sellerWithdrawals) {
+    if (w.request_code && /^WR-\d+$/i.test(w.request_code)) {
+      const num = parseInt(w.request_code.split('-')[1], 10);
+      if (!isNaN(num) && num > highestNum) {
+        highestNum = num;
+      }
+    }
+  }
+  return `WR-${highestNum + 1}`;
+}
+
+function saveWithdrawalsToDisk() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(WITHDRAWALS_FILE, JSON.stringify(sellerWithdrawals, null, 2), 'utf-8');
+
+    const upsert = sqlite.prepare(`
+      INSERT INTO seller_withdrawals (
+        id, request_code, seller_id, seller_name, shop_id, amount, status,
+        payment_method_id, payment_provider, account_type, account_number,
+        account_holder_name, bank_name, branch_name, routing_code,
+        note, admin_note, paid_at, processed_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        request_code = COALESCE(excluded.request_code, seller_withdrawals.request_code),
+        status = excluded.status,
+        admin_note = excluded.admin_note,
+        paid_at = excluded.paid_at,
+        processed_at = excluded.processed_at,
+        updated_at = excluded.updated_at
+    `);
+
+    for (const w of sellerWithdrawals) {
+      upsert.run(
+        w.id,
+        w.request_code || null,
+        w.seller_id,
+        w.seller_name || null,
+        w.shop_id || null,
+        Number(w.amount || 0),
+        w.status || 'pending',
+        w.payment_method_id,
+        w.payment_provider,
+        w.account_type || null,
+        w.account_number,
+        w.account_holder_name || null,
+        w.bank_name || null,
+        w.branch_name || null,
+        w.routing_code || null,
+        w.note || null,
+        w.admin_note || null,
+        w.paid_at || null,
+        w.processed_at || null,
+        w.created_at,
+        w.updated_at
+      );
+    }
+  } catch (err) {
+    console.error('Error saving seller withdrawals to disk & SQLite:', err);
   }
 }
 
@@ -1370,6 +1466,66 @@ function ensureStorage() {
     }
     coupons = Array.from(couponMap.values());
     saveCouponsToDisk();
+
+    // 6. Seller Withdrawals Initialization (Dual-source recovery: SQLite + disk merge)
+    const dbWithdrawals = sqlite.prepare('SELECT * FROM seller_withdrawals').all();
+    const withdrawalMap = new Map<string, SellerWithdrawal>();
+    for (const w of dbWithdrawals) {
+      withdrawalMap.set(w.id as string, {
+        ...(w as any),
+        amount: Number((w as any).amount || 0),
+      });
+    }
+    if (fs.existsSync(WITHDRAWALS_FILE)) {
+      try {
+        const fileWithdrawals: SellerWithdrawal[] = JSON.parse(fs.readFileSync(WITHDRAWALS_FILE, 'utf-8'));
+        if (Array.isArray(fileWithdrawals)) {
+          for (const fw of fileWithdrawals) {
+            if (fw && fw.id && !withdrawalMap.has(fw.id)) {
+              withdrawalMap.set(fw.id, { ...fw, amount: Number(fw.amount || 0) });
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Error reading WITHDRAWALS_FILE:', err);
+      }
+    }
+    sellerWithdrawals = Array.from(withdrawalMap.values()).sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+
+    // Backfill unique WR-XXXXX request_code & paid_at chronologically for any legacy records
+    if (sellerWithdrawals.length > 0) {
+      const chronological = [...sellerWithdrawals].sort(
+        (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      );
+      for (const w of chronological) {
+        if (!w.request_code || !/^WR-\d+$/i.test(w.request_code)) {
+          w.request_code = generateWithdrawalRequestCode();
+        }
+        if ((w.status === 'completed' || w.status === 'approved') && !w.paid_at) {
+          w.paid_at = w.processed_at || w.updated_at || w.created_at;
+        }
+      }
+    }
+
+    // Reconcile withdrawn_amount from non-rejected withdrawals if SQLite column was newly migrated
+    if (sellerWithdrawals.length > 0) {
+      let usersAdjusted = false;
+      for (const u of users) {
+        if (u.role === 'seller') {
+          const activeSum = sellerWithdrawals
+            .filter((w) => w.seller_id === u.id && w.status !== 'rejected')
+            .reduce((sum, w) => sum + Number(w.amount || 0), 0);
+          if (activeSum > Number(u.withdrawn_amount || 0)) {
+            u.withdrawn_amount = activeSum;
+            usersAdjusted = true;
+          }
+        }
+      }
+      if (usersAdjusted) saveUsersToDisk();
+    }
+    saveWithdrawalsToDisk();
   } catch (err) {
     console.error('Error initializing data storage:', err);
   }
@@ -1673,6 +1829,22 @@ export const db = {
       updated_at: new Date().toISOString(),
     };
     saveUsersToDisk();
+
+    // Sync seller_name in products if store_name or name was updated
+    const updatedStoreName = updates.store_name || (existing.role === 'seller' ? updates.name : undefined);
+    if (updatedStoreName) {
+      let productsModified = false;
+      products.forEach((p) => {
+        if (p.seller_id === id) {
+          p.seller_name = updatedStoreName;
+          productsModified = true;
+        }
+      });
+      if (productsModified) {
+        saveProductsToDisk();
+      }
+    }
+
     return users[index];
   },
 
@@ -1874,6 +2046,17 @@ export const db = {
       created_at: new Date().toISOString(),
     });
     saveUsersToDisk();
+  },
+
+  markUserNotificationsRead(userId: string, id?: string): boolean {
+    const user = users.find((u) => u.id === userId);
+    if (!user) return false;
+    if (!Array.isArray(user.notifications) || user.notifications.length === 0) return true;
+    user.notifications = user.notifications.map((n: any) =>
+      !id || n.id === id ? { ...n, read: true } : n
+    );
+    saveUsersToDisk();
+    return true;
   },
 
   notifyAdmins(
@@ -2574,6 +2757,239 @@ export const db = {
       const dateB = new Date(b.created_at).getTime();
       return dateB - dateA;
     });
+  },
+
+  // ==========================================
+  // SELLER WITHDRAWAL REQUEST MANAGEMENT
+  // ==========================================
+  getSellerWithdrawals(sellerId: string): SellerWithdrawal[] {
+    return sellerWithdrawals
+      .filter((w) => w.seller_id === sellerId)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  },
+
+  getAllSellerWithdrawals(): SellerWithdrawal[] {
+    const userMap = new Map(users.map((u) => [u.id, u]));
+    return [...sellerWithdrawals]
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .map((w) => {
+        const seller = userMap.get(w.seller_id);
+        return {
+          ...w,
+          store_name: seller?.store_name || w.store_name || w.seller_name || seller?.name || 'Seller Store',
+          seller_name: seller?.store_name || seller?.name || w.seller_name,
+          seller_email: seller?.email || w.seller_email || '',
+          shop_id: seller?.shop_id || w.shop_id || w.seller_id,
+        };
+      });
+  },
+
+  executeSellerWithdrawalTransaction(params: {
+    sellerId: string;
+    amount: number;
+    availableNetRevenue: number;
+    paymentMethod: any;
+    note?: string;
+  }): { success: boolean; error?: string; withdrawal?: SellerWithdrawal; withdrawnAmount?: number; currentAmount?: number } {
+    const sellerIndex = users.findIndex((u) => u.id === params.sellerId);
+    if (sellerIndex === -1) {
+      return { success: false, error: 'Seller account not found.' };
+    }
+
+    const seller = users[sellerIndex];
+    const requestedAmount = Math.round(Number(params.amount) * 100) / 100;
+    if (!Number.isFinite(requestedAmount) || requestedAmount <= 0) {
+      return { success: false, error: 'Withdrawal amount must be greater than zero.' };
+    }
+
+    const previousWithdrawn = Number(seller.withdrawn_amount || 0);
+    const availableBalance = Math.max(0, Number(params.availableNetRevenue || 0) - previousWithdrawn);
+
+    if (requestedAmount > availableBalance) {
+      return {
+        success: false,
+        error: `Requested amount (৳${requestedAmount.toLocaleString()}) exceeds your available balance (৳${availableBalance.toLocaleString()}).`,
+      };
+    }
+
+    const now = new Date().toISOString();
+    const pm = params.paymentMethod || {};
+    const provider = String(pm.provider || pm.type || 'bKash').trim();
+    const accountNumber = String(pm.account_number || pm.number || '').trim();
+
+    const newWithdrawal: SellerWithdrawal = {
+      id: `wd_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      request_code: generateWithdrawalRequestCode(),
+      seller_id: seller.id,
+      store_name: seller.store_name || seller.name,
+      seller_name: seller.store_name || seller.name,
+      seller_email: seller.email,
+      shop_id: seller.shop_id,
+      amount: requestedAmount,
+      status: 'pending',
+      payment_method_id: String(pm.id || ''),
+      payment_provider: provider,
+      account_type: pm.account_type || undefined,
+      account_number: accountNumber,
+      account_holder_name: pm.account_holder_name || undefined,
+      bank_name: pm.bank_name || undefined,
+      branch_name: pm.branch_name || undefined,
+      routing_code: pm.routing_code || undefined,
+      note: params.note ? String(params.note).trim() : undefined,
+      created_at: now,
+      updated_at: now,
+    };
+
+    const newWithdrawnAmount = Math.round((previousWithdrawn + requestedAmount) * 100) / 100;
+    const newCurrentAmount = Math.max(0, Math.round((Number(params.availableNetRevenue || 0) - newWithdrawnAmount) * 100) / 100);
+
+    // Atomic SQLite transaction updating both user balance and inserting withdrawal record
+    try {
+      sqlite.exec('BEGIN IMMEDIATE;');
+      users[sellerIndex] = {
+        ...seller,
+        withdrawn_amount: newWithdrawnAmount,
+        updated_at: now,
+      };
+      sellerWithdrawals.unshift(newWithdrawal);
+      saveUsersToDisk();
+      saveWithdrawalsToDisk();
+      sqlite.exec('COMMIT;');
+    } catch (txErr) {
+      try {
+        sqlite.exec('ROLLBACK;');
+      } catch {}
+      console.error('Seller withdrawal transaction failed:', txErr);
+      return { success: false, error: 'Database transaction failed while processing withdrawal.' };
+    }
+
+    return {
+      success: true,
+      withdrawal: newWithdrawal,
+      withdrawnAmount: newWithdrawnAmount,
+      currentAmount: newCurrentAmount,
+    };
+  },
+
+  updateSellerWithdrawalStatus(params: {
+    id: string;
+    status: 'pending' | 'ready' | 'completed' | 'rejected';
+    adminNote?: string;
+    availableNetRevenue?: number;
+  }): { success: boolean; error?: string; withdrawal?: SellerWithdrawal } {
+    const idx = sellerWithdrawals.findIndex((w) => w.id === params.id);
+    if (idx === -1) {
+      return { success: false, error: 'Withdrawal request not found.' };
+    }
+
+    const existing = sellerWithdrawals[idx];
+    const prevStatus = String(existing.status || 'pending').toLowerCase();
+    const isPrevPaid = prevStatus === 'completed' || prevStatus === 'paid' || prevStatus === 'approved';
+    const isNextPaid = params.status === 'completed';
+    const isSameStatus =
+      (isPrevPaid && isNextPaid) || prevStatus === params.status;
+
+    if (isSameStatus) {
+      return { success: true, withdrawal: existing };
+    }
+
+    const wasRejected = prevStatus === 'rejected';
+    const willBeRejected = params.status === 'rejected';
+    const reqAmount = Number(existing.amount || 0);
+    const now = new Date().toISOString();
+
+    const sellerIndex = users.findIndex((u) => u.id === existing.seller_id);
+    let balanceDelta: 'refund' | 'deduct' | null = null;
+
+    if (!wasRejected && willBeRejected) {
+      balanceDelta = 'refund';
+    } else if (wasRejected && !willBeRejected) {
+      if (sellerIndex !== -1 && typeof params.availableNetRevenue === 'number') {
+        const prevWithdrawn = Number(users[sellerIndex].withdrawn_amount || 0);
+        const currentAvailable = Math.max(0, params.availableNetRevenue - prevWithdrawn);
+        if (reqAmount > currentAvailable) {
+          return {
+            success: false,
+            error: `Cannot reactivate ${existing.request_code || existing.id}: seller available balance (৳${currentAvailable.toLocaleString()}) is less than ৳${reqAmount.toLocaleString()}.`,
+          };
+        }
+      }
+      balanceDelta = 'deduct';
+    }
+
+    const updated: SellerWithdrawal = {
+      ...existing,
+      status: params.status,
+      admin_note: params.adminNote ? String(params.adminNote).trim().slice(0, 300) : existing.admin_note,
+      processed_at: params.status === 'pending' ? undefined : now,
+      paid_at: params.status === 'completed' ? now : undefined,
+      updated_at: now,
+    };
+
+    try {
+      sqlite.exec('BEGIN IMMEDIATE;');
+      sellerWithdrawals[idx] = updated;
+
+      if (balanceDelta && sellerIndex !== -1) {
+        const seller = users[sellerIndex];
+        const prevWithdrawn = Number(seller.withdrawn_amount || 0);
+        const nextWithdrawn =
+          balanceDelta === 'refund'
+            ? Math.max(0, Math.round((prevWithdrawn - reqAmount) * 100) / 100)
+            : Math.round((prevWithdrawn + reqAmount) * 100) / 100;
+        users[sellerIndex] = {
+          ...seller,
+          withdrawn_amount: nextWithdrawn,
+          updated_at: now,
+        };
+        saveUsersToDisk();
+      }
+
+      saveWithdrawalsToDisk();
+      sqlite.exec('COMMIT;');
+    } catch (txErr) {
+      try {
+        sqlite.exec('ROLLBACK;');
+      } catch {}
+      console.error('Error updating withdrawal status:', txErr);
+      return { success: false, error: 'Database transaction failed while updating withdrawal status.' };
+    }
+
+    const reqCode = updated.request_code || updated.id;
+    const formattedAmt = Number(updated.amount || 0).toLocaleString('en-BD');
+    if (params.status === 'completed') {
+      this.addUserNotification(
+        updated.seller_id,
+        `Your withdrawal request ${reqCode} of ৳${formattedAmt} to ${updated.payment_provider} (${updated.account_number}) has been marked as Paid.`,
+        'success',
+        `Withdrawal Paid (${reqCode})`
+      );
+    } else if (params.status === 'ready') {
+      this.addUserNotification(
+        updated.seller_id,
+        `Your withdrawal request ${reqCode} of ৳${formattedAmt} to ${updated.payment_provider} (${updated.account_number}) is now Ready for payout settlement.`,
+        'info',
+        `Withdrawal Ready (${reqCode})`
+      );
+    } else if (params.status === 'rejected') {
+      const reasonSuffix = updated.admin_note ? ` Reason: ${updated.admin_note}` : '';
+      this.addUserNotification(
+        updated.seller_id,
+        `Your withdrawal request ${reqCode} of ৳${formattedAmt} was Rejected and refunded to your available balance.${reasonSuffix}`,
+        'warning',
+        `Withdrawal Rejected (${reqCode})`
+      );
+    } else {
+      this.addUserNotification(
+        updated.seller_id,
+        `Your withdrawal request ${reqCode} of ৳${formattedAmt} status has been updated to Pending review.`,
+        'info',
+        `Withdrawal Status: Pending (${reqCode})`
+      );
+    }
+
+    const enriched = this.getAllSellerWithdrawals().find((w) => w.id === updated.id) || updated;
+    return { success: true, withdrawal: enriched };
   },
 };
 

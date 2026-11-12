@@ -166,7 +166,7 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
 
   return (
     <section id="categories" className="py-4 sm:py-5 bg-white border-b border-slate-100">
-      <div className="max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-4">
+      <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* ========================================================================= */}
         {/* MOBILE VIEW: 4-Column Circular Category Badges Grid                       */}
         {/* ========================================================================= */}

@@ -342,7 +342,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
 
   return (
     <section id="special-offers" className="py-3 sm:py-4 bg-[#f8fafc] border-b border-slate-200/60">
-      <div className="max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-4 space-y-3">
+      <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
         {/* ========================================================================= */}
         {/* MOBILE VIEW: Interactive Carousel Banner Only (Ultra-Slim Format & Aspect Scaling) */}
         <div className="block md:hidden space-y-1.5">

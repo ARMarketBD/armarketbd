@@ -187,7 +187,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
 
   return (
     <section id="hero" className="w-full bg-[#f8fafc] pt-2 pb-3.5">
-      <div className="max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-4 space-y-3">
+      <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
         {/* ========================================================================= */}
         {/* 1. MOBILE HERO SLIDER (Slim, Compact Full-Width Banner with Clean Card Border) */}
         {/* ========================================================================= */}

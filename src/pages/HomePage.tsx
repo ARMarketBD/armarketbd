@@ -48,7 +48,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [isAIAssistantOpen, setIsAIAssistantOpen] = useState(false);
 
   return (
-    <div>
+    <div className="w-full max-w-full">
       {/* 1. HERO SECTION & 5-COLUMN TRUST BADGES */}
       <HeroSlider
         onShopNow={() => onNavigatePage('shop')}

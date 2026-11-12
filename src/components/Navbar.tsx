@@ -70,7 +70,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header className="sticky top-0 z-40 w-full bg-white shadow-[0_2px_12px_rgba(0,128,128,0.06)] border-b border-slate-100">
       {/* Top Banner Bar for Trust / Multi-Vendor highlight */}
-      <div className="bg-[#008080] text-white text-[12px] py-1.5 px-3 sm:px-4 lg:px-4 hidden md:block">
+      <div className="bg-[#008080] text-white text-[12px] py-1.5 px-4 sm:px-6 lg:px-8 hidden md:block">
         <div className="max-w-[1720px] mx-auto flex items-center justify-between">
           <div className="flex items-center gap-6">
             <span className="flex items-center gap-1.5">
@@ -106,7 +106,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Main Navbar Row */}
-      <div className="max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-4 py-3.5">
+      <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
         <div className="flex items-center justify-between gap-4 lg:gap-8">
           {/* Logo on Left: AR Market BD */}
           <div className="flex items-center gap-3">
@@ -236,14 +236,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <div className="w-7 h-7 rounded-full bg-[#008080]/10 text-[#008080] flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-slate-200">
                   {user.avatar && user.avatar.trim() ? (
-                    <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
+                    <img src={user.avatar} alt={user.role === 'seller' ? (user.store_name || user.name) : user.name} className="w-full h-full object-cover" />
                   ) : (
-                    user.name.charAt(0).toUpperCase()
+                    (user.role === 'seller' ? (user.store_name || user.name) : user.name).charAt(0).toUpperCase()
                   )}
                 </div>
                 <div className="hidden lg:flex flex-col text-left">
                   <span className="text-xs font-semibold text-slate-800 leading-tight flex items-center gap-1">
-                    {user.name.split(' ')[0]}
+                    {user.role === 'seller' ? (user.store_name || user.name) : user.name.split(' ')[0]}
                     {user.is_verified && <ShieldCheck className="w-3 h-3 text-emerald-600" />}
                     {user.two_factor_enabled && <Lock className="w-2.5 h-2.5 text-[#008080]" />}
                   </span>
@@ -319,7 +319,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Navigation Menu Below Main Row */}
       <nav className="bg-gradient-to-r from-[#042f24] via-[#064e3b] to-[#0f766e] shadow-md hidden md:block border-t border-teal-600/30">
-        <div className="max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-4">
+        <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-1 lg:space-x-1.5 py-2">
               {navLinks.map((link) => {
@@ -404,10 +404,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }}
                   className="text-[#008080] font-bold flex items-center gap-2 cursor-pointer"
                 >
-                  <div className="w-6 h-6 rounded-full bg-[#008080]/15 text-[#008080] flex items-center justify-center font-bold text-[11px]">
-                    {user.name.charAt(0).toUpperCase()}
+                  <div className="w-6 h-6 rounded-full bg-[#008080]/15 text-[#008080] flex items-center justify-center font-bold text-[11px] overflow-hidden">
+                    {user.avatar && user.avatar.trim() ? (
+                      <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      (user.role === 'seller' ? (user.store_name || user.name) : user.name).charAt(0).toUpperCase()
+                    )}
                   </div>
-                  <span>My Account ({user.name.split(' ')[0]})</span>
+                  <span>{user.role === 'seller' ? (user.store_name || user.name) : `My Account (${user.name.split(' ')[0]})`}</span>
                 </button>
                 <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#008080] text-white uppercase">
                   {user.role}

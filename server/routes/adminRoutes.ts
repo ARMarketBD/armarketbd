@@ -1803,5 +1803,142 @@ adminRouter.delete('/reviews/:id', (req: Request, res: Response): void => {
   }
 });
 
+/**
+ * GET /api/admin/withdrawals
+ * Returns all seller withdrawal requests with pending/ready/paid summary aggregates
+ */
+adminRouter.get('/withdrawals', (_req: Request, res: Response): void => {
+  try {
+    const withdrawals = db.getAllSellerWithdrawals();
+    let pendingAmount = 0;
+    let pendingCount = 0;
+    let readyAmount = 0;
+    let readyCount = 0;
+    let paidAmount = 0;
+    let paidCount = 0;
 
+    for (const w of withdrawals) {
+      const st = String(w.status || 'pending').toLowerCase();
+      const amt = Number(w.amount || 0);
+      if (st === 'pending') {
+        pendingAmount += amt;
+        pendingCount++;
+      } else if (st === 'ready') {
+        readyAmount += amt;
+        readyCount++;
+      } else if (st === 'completed' || st === 'approved' || st === 'paid') {
+        paidAmount += amt;
+        paidCount++;
+      }
+    }
+
+    res.json({
+      success: true,
+      withdrawals,
+      pendingAmount: Math.round((pendingAmount + readyAmount) * 100) / 100,
+      pendingCount: pendingCount + readyCount,
+      awaitingReviewAmount: Math.round(pendingAmount * 100) / 100,
+      awaitingReviewCount: pendingCount,
+      readyAmount: Math.round(readyAmount * 100) / 100,
+      readyCount,
+      paidAmount: Math.round(paidAmount * 100) / 100,
+      paidCount,
+    });
+  } catch (error) {
+    console.error('Error fetching seller withdrawals for admin:', error);
+    res.status(500).json({ success: false, error: 'Failed to load seller withdrawal requests.' });
+  }
+});
+
+/**
+ * PATCH /api/admin/withdrawals/:id/status
+ * Updates seller payment request status across Pending, Ready, Paid (completed), or Rejected
+ */
+adminRouter.patch('/withdrawals/:id/status', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    const rawStatus = String(req.body?.status || '').trim().toLowerCase();
+    const adminNote = req.body?.adminNote ? String(req.body.adminNote).trim() : undefined;
+
+    let normalizedStatus: 'pending' | 'ready' | 'completed' | 'rejected' | null = null;
+    if (rawStatus === 'pending') {
+      normalizedStatus = 'pending';
+    } else if (rawStatus === 'ready') {
+      normalizedStatus = 'ready';
+    } else if (rawStatus === 'completed' || rawStatus === 'paid' || rawStatus === 'approved') {
+      normalizedStatus = 'completed';
+    } else if (rawStatus === 'rejected') {
+      normalizedStatus = 'rejected';
+    }
+
+    if (!normalizedStatus) {
+      res.status(400).json({
+        success: false,
+        error: 'Invalid status. Use pending, ready, completed (paid), or rejected.',
+      });
+      return;
+    }
+
+    // Compute seller's authoritative net revenue in case transitioning out of rejected back to active
+    const targetRow = db.getAllSellerWithdrawals().find((w) => w.id === id);
+    let availableNetRevenue: number | undefined;
+    if (targetRow && String(targetRow.status).toLowerCase() === 'rejected' && normalizedStatus !== 'rejected') {
+      const allOrders = db.getAllOrders();
+      const allProducts = db.getAllProducts();
+      let totalSales = 0;
+      for (const order of allOrders) {
+        const st = (order.status || '').toLowerCase();
+        const ivr = (order as any).ivr_status ? String((order as any).ivr_status).toLowerCase() : '';
+        const isCanceled = st === 'cancelled' || st === 'canceled' || ivr === 'cancelled';
+        if (isCanceled) continue;
+        const isDirectSeller = (order as any).seller_id === targetRow.seller_id;
+        const sellerItems = order.items.filter((item) => {
+          const prod = allProducts.find((p) => p.id === item.product_id);
+          return isDirectSeller || prod?.seller_id === targetRow.seller_id || item.seller_id === targetRow.seller_id;
+        });
+        if (isDirectSeller || sellerItems.length > 0) {
+          const itemSum = sellerItems.reduce(
+            (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1),
+            0
+          );
+          totalSales += itemSum > 0 ? itemSum : Number(order.total_amount || 0);
+        }
+      }
+      availableNetRevenue = Math.round(totalSales * 0.95);
+    }
+
+    const result = db.updateSellerWithdrawalStatus({
+      id,
+      status: normalizedStatus,
+      adminNote,
+      availableNetRevenue,
+    });
+
+    if (!result.success || !result.withdrawal) {
+      res.status(result.error?.includes('not found') ? 404 : 400).json({
+        success: false,
+        error: result.error || 'Failed to update withdrawal request status.',
+      });
+      return;
+    }
+
+    const reqCode = result.withdrawal.request_code || result.withdrawal.id;
+    const statusLabelMap: Record<'pending' | 'ready' | 'completed' | 'rejected', string> = {
+      pending: `Payment Request ${reqCode} moved back to Pending.`,
+      ready: `Payment Request ${reqCode} marked as Ready for payout! Seller notified.`,
+      completed: `Payment Request ${reqCode} marked as Paid! Seller notified.`,
+      rejected: `Payment Request ${reqCode} rejected, balance refunded, and seller notified.`,
+    };
+
+    res.json({
+      success: true,
+      message: statusLabelMap[normalizedStatus],
+      withdrawal: result.withdrawal,
+      withdrawals: db.getAllSellerWithdrawals(),
+    });
+  } catch (error) {
+    console.error('Error updating seller withdrawal status:', error);
+    res.status(500).json({ success: false, error: 'Failed to update withdrawal status.' });
+  }
+});
 

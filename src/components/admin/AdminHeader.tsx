@@ -86,7 +86,11 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
               : (n.time || 'Just now'),
             unread: n.unread !== undefined ? n.unread : !n.read,
             category: n.category || 'order',
-            targetView: (n.targetView === 'orders' ? 'order-management' : (n.targetView || 'order-management')) as AdminViewKey,
+            targetView: (n.targetView === 'orders'
+              ? 'order-management'
+              : n.targetView === 'seller-withdrawals'
+              ? 'payment-requests'
+              : (n.targetView || 'order-management')) as AdminViewKey,
           };
         });
 
@@ -206,8 +210,9 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
       case 'seo-robots-txt':
         return { category: 'Platform & System Settings', page: 'Website & SEO / Robots.txt Protocol' };
 
-      case 'payment-tax':
-        return { category: 'Platform & System Settings', page: 'Payment & Tax' };
+      case 'payment-requests':
+      case 'seller-withdrawals':
+        return { category: 'Platform & System Settings', page: 'Payment Requests' };
       case 'ip-number-api':
         return { category: 'Platform & System Settings', page: 'IP Number API' };
       case 'email-sms':

@@ -474,7 +474,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       icon: DollarSign,
       color: 'text-emerald-700',
       bgColor: 'bg-emerald-50 border-emerald-100',
-      actionView: 'payment-tax' as AdminViewKey,
+      actionView: 'payment-requests' as AdminViewKey,
     },
     {
       label: 'Direct Sales',

@@ -748,6 +748,25 @@ sellerRouter.get('/notifications', (req: Request, res: Response): void => {
 });
 
 /**
+ * POST /api/seller/notifications/read
+ * Marks a single seller notification or all seller notifications as read
+ */
+sellerRouter.post('/notifications/read', (req: Request, res: Response): void => {
+  try {
+    const sellerId = req.user!.id;
+    const id = req.body?.id ? String(req.body.id) : undefined;
+    db.markUserNotificationsRead(sellerId, id);
+    const user = db.findUserById(sellerId);
+    res.json({
+      success: true,
+      notifications: user?.notifications || [],
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to mark notifications as read.' });
+  }
+});
+
+/**
  * Helper to execute order status transition for seller
  */
 function executeOrderStatusTransition(
@@ -1149,27 +1168,103 @@ sellerRouter.patch('/reviews/:id/status', (_req: Request, res: Response): void =
 });
 
 /**
+ * Shared server-authoritative financial snapshot helper for a seller
+ */
+function computeSellerFinancialSnapshot(sellerId: string) {
+  const allOrders = db.getAllOrders();
+  const allProducts = db.getAllProducts();
+  const sellerProducts = allProducts.filter((p) => p.seller_id === sellerId);
+
+  const sellerOrders = allOrders.filter((o) => {
+    const isDirectSeller = (o as any).seller_id === sellerId;
+    const hasSellerItems = o.items.some((item) => {
+      const prod = allProducts.find((p) => p.id === item.product_id);
+      return prod?.seller_id === sellerId || item.seller_id === sellerId;
+    });
+    return isDirectSeller || hasSellerItems;
+  });
+
+  let totalSales = 0;
+  for (const order of sellerOrders) {
+    const st = (order.status || '').toLowerCase();
+    const ivr = (order as any).ivr_status ? String((order as any).ivr_status).toLowerCase() : '';
+    const isCanceled = st === 'cancelled' || st === 'canceled' || ivr === 'cancelled';
+
+    if (!isCanceled) {
+      const sellerItemTotal = order.items
+        .filter((item) => {
+          const prod = allProducts.find((p) => p.id === item.product_id);
+          return (order as any).seller_id === sellerId || prod?.seller_id === sellerId || item.seller_id === sellerId;
+        })
+        .reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1), 0);
+
+      totalSales += sellerItemTotal > 0 ? sellerItemTotal : Number(order.total_amount || 0);
+    }
+  }
+
+  const netRevenue = Math.round(totalSales * 0.95);
+  const sellerUser = db.findUserById(sellerId);
+  const withdrawnAmount = Number(sellerUser?.withdrawn_amount || 0);
+  const currentAmount = Math.max(0, netRevenue - withdrawnAmount);
+
+  const withdrawals = db.getSellerWithdrawals(sellerId);
+  let pendingAmount = 0;
+  let pendingCount = 0;
+  let paidAmount = 0;
+  let paidCount = 0;
+
+  for (const w of withdrawals) {
+    const st = String(w.status || 'pending').toLowerCase();
+    const amt = Number(w.amount || 0);
+    if (st === 'pending' || st === 'ready') {
+      pendingAmount += amt;
+      pendingCount++;
+    } else if (st === 'completed' || st === 'approved' || st === 'paid') {
+      paidAmount += amt;
+      paidCount++;
+    }
+  }
+
+  pendingAmount = Math.round(pendingAmount * 100) / 100;
+  paidAmount = Math.round(paidAmount * 100) / 100;
+
+  return {
+    allProducts,
+    sellerProducts,
+    sellerOrders,
+    totalSales,
+    netRevenue,
+    withdrawnAmount,
+    currentAmount,
+    pendingAmount,
+    pendingCount,
+    paidAmount,
+    paidCount,
+    withdrawals,
+  };
+}
+
+/**
  * GET /api/seller/overview-stats
  * Real-time database metrics for the Seller Dashboard overview tab
  */
 sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
   try {
     const sellerId = req.user!.id;
-    const allOrders = db.getAllOrders();
-    const allProducts = db.getAllProducts();
-    const sellerProducts = allProducts.filter((p) => p.seller_id === sellerId);
+    const {
+      allProducts,
+      sellerProducts,
+      sellerOrders,
+      totalSales,
+      netRevenue,
+      withdrawnAmount,
+      currentAmount,
+      pendingAmount,
+      pendingCount,
+      paidAmount,
+      paidCount,
+    } = computeSellerFinancialSnapshot(sellerId);
 
-    // Filter orders belonging to this seller
-    const sellerOrders = allOrders.filter((o) => {
-      const isDirectSeller = (o as any).seller_id === sellerId;
-      const hasSellerItems = o.items.some((item) => {
-        const prod = allProducts.find((p) => p.id === item.product_id);
-        return prod?.seller_id === sellerId || item.seller_id === sellerId;
-      });
-      return isDirectSeller || hasSellerItems;
-    });
-
-    let totalSales = 0;
     const customerSet = new Set<string>();
     let confirmedCount = 0;
     let processingCount = 0;
@@ -1186,17 +1281,6 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
       const st = (order.status || '').toLowerCase();
       const ivr = (order as any).ivr_status ? String((order as any).ivr_status).toLowerCase() : '';
       const isCanceled = st === 'cancelled' || st === 'canceled' || ivr === 'cancelled';
-
-      if (!isCanceled) {
-        const sellerItemTotal = order.items
-          .filter((item) => {
-            const prod = allProducts.find((p) => p.id === item.product_id);
-            return (order as any).seller_id === sellerId || prod?.seller_id === sellerId || item.seller_id === sellerId;
-          })
-          .reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1), 0);
-
-        totalSales += sellerItemTotal > 0 ? sellerItemTotal : Number(order.total_amount || 0);
-      }
 
       if (order.buyer_id) {
         customerSet.add(order.buyer_id);
@@ -1226,13 +1310,6 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
         deliveredCount++;
       }
     }
-
-    const netRevenue = Math.round(totalSales * 0.95);
-
-    // Calculate seller account available balance (Current Amount)
-    const sellerUser = db.findUserById(sellerId);
-    const withdrawnAmount = Number(sellerUser?.withdrawn_amount || 0);
-    const currentAmount = Math.max(0, netRevenue - withdrawnAmount);
 
     // Catalog stats: Live products, total stock units, and stock out products
     const totalLiveProducts = sellerProducts.filter(
@@ -1311,6 +1388,10 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
       totalOrders: sellerOrders.length,
       netRevenue,
       currentAmount,
+      pendingAmount,
+      pendingCount,
+      paidAmount,
+      paidCount,
       totalLiveProducts,
       totalStockProducts,
       stockOutProducts,
@@ -1337,4 +1418,411 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
   }
 });
 
+/**
+ * GET /api/seller/payment-methods
+ * Returns the authenticated seller's configured payout / withdrawal methods
+ */
+sellerRouter.get('/payment-methods', (req: Request, res: Response): void => {
+  try {
+    const seller = db.findUserById(req.user!.id);
+    if (!seller) {
+      res.status(404).json({ success: false, error: 'Seller account not found.' });
+      return;
+    }
+    const methods = Array.isArray(seller.payment_methods) ? seller.payment_methods : [];
+    res.json({
+      success: true,
+      paymentMethods: methods,
+    });
+  } catch (error) {
+    console.error('Error fetching seller payment methods:', error);
+    res.status(500).json({ success: false, error: 'Failed to load payment methods.' });
+  }
+});
+
+/**
+ * Helper to validate and sanitize seller payout method payload
+ */
+function parseSellerPayoutPayload(body: any): { error?: string; data?: any } {
+  const providerRaw = String(body.provider || body.type || '').trim();
+  const validProviders = ['bKash', 'Nagad', 'Rocket', 'Bank Account'];
+  const provider = validProviders.find((p) => p.toLowerCase() === providerRaw.toLowerCase());
+
+  if (!provider) {
+    return { error: 'Invalid payment provider. Choose bKash, Nagad, Rocket, or Bank Account.' };
+  }
+
+  const is_default = Boolean(body.is_default);
+
+  if (provider === 'Bank Account') {
+    const bank_name = String(body.bank_name || '').trim();
+    const account_holder_name = String(body.account_holder_name || '').trim();
+    const account_number = String(body.account_number || body.number || '').trim();
+    const branch_name = String(body.branch_name || '').trim();
+    const routing_code = String(body.routing_code || body.swift_code || '').trim();
+
+    if (bank_name.length < 2) return { error: 'Bank Name is required.' };
+    if (account_holder_name.length < 2) return { error: 'Account Holder Name is required.' };
+    if (account_number.length < 6) return { error: 'Valid Bank Account Number is required.' };
+    if (branch_name.length < 2) return { error: 'Branch Name is required.' };
+    if (routing_code.length < 4) return { error: 'Routing / SWIFT Code is required.' };
+
+    return {
+      data: {
+        provider,
+        type: 'Bank Account',
+        bank_name,
+        account_holder_name,
+        account_number,
+        number: account_number,
+        branch_name,
+        routing_code,
+        is_default,
+      },
+    };
+  }
+
+  // Mobile Financial Services: bKash, Nagad, Rocket
+  const account_type_raw = String(body.account_type || 'Personal').trim();
+  const validTypes = ['Personal', 'Agent', 'Merchant'];
+  const account_type = validTypes.find((t) => t.toLowerCase() === account_type_raw.toLowerCase()) || 'Personal';
+  const account_number_raw = String(body.account_number || body.number || '').trim();
+  const cleanedDigits = account_number_raw.replace(/[\s-]/g, '');
+  const account_holder_name = String(body.account_holder_name || body.account_name || '').trim();
+
+  if (!/^01\d{9,10}$/.test(cleanedDigits)) {
+    return {
+      error: `Please enter a valid ${provider} account number (e.g., 017XXXXXXXX${provider === 'Rocket' ? ' or 12-digit Rocket number' : ''}).`,
+    };
+  }
+
+  return {
+    data: {
+      provider,
+      type: provider,
+      account_type,
+      account_number: cleanedDigits,
+      number: cleanedDigits,
+      account_holder_name,
+      is_default,
+    },
+  };
+}
+
+/**
+ * POST /api/seller/payment-methods
+ * Adds a new seller payout / withdrawal method
+ */
+sellerRouter.post('/payment-methods', (req: Request, res: Response): void => {
+  try {
+    const seller = db.findUserById(req.user!.id);
+    if (!seller) {
+      res.status(404).json({ success: false, error: 'Seller account not found.' });
+      return;
+    }
+
+    const parsed = parseSellerPayoutPayload(req.body);
+    if (parsed.error || !parsed.data) {
+      res.status(400).json({ success: false, error: parsed.error || 'Invalid payout method details.' });
+      return;
+    }
+
+    const existing = Array.isArray(seller.payment_methods) ? [...seller.payment_methods] : [];
+    const shouldBeDefault = parsed.data.is_default || existing.length === 0;
+
+    const normalizedExisting = shouldBeDefault
+      ? existing.map((pm: any) => ({ ...pm, is_default: false }))
+      : existing;
+
+    const now = new Date().toISOString();
+    const newMethod = {
+      id: `pm_seller_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      ...parsed.data,
+      is_default: shouldBeDefault,
+      created_at: now,
+      updated_at: now,
+    };
+
+    const updated = [...normalizedExisting, newMethod];
+    db.updateUser(seller.id, { payment_methods: updated });
+
+    res.status(201).json({
+      success: true,
+      message: `${parsed.data.provider} payout account saved successfully.`,
+      paymentMethod: newMethod,
+      paymentMethods: updated,
+    });
+  } catch (error) {
+    console.error('Error saving seller payment method:', error);
+    res.status(500).json({ success: false, error: 'Failed to save payment method.' });
+  }
+});
+
+/**
+ * PUT /api/seller/payment-methods/:id
+ * Updates an existing seller payout / withdrawal method
+ */
+sellerRouter.put('/payment-methods/:id', (req: Request, res: Response): void => {
+  try {
+    const seller = db.findUserById(req.user!.id);
+    if (!seller) {
+      res.status(404).json({ success: false, error: 'Seller account not found.' });
+      return;
+    }
+
+    const { id } = req.params;
+    const existing = Array.isArray(seller.payment_methods) ? [...seller.payment_methods] : [];
+    const targetIdx = existing.findIndex((pm: any) => pm.id === id);
+
+    if (targetIdx === -1) {
+      res.status(404).json({ success: false, error: 'Payment method not found.' });
+      return;
+    }
+
+    const parsed = parseSellerPayoutPayload(req.body);
+    if (parsed.error || !parsed.data) {
+      res.status(400).json({ success: false, error: parsed.error || 'Invalid payout method details.' });
+      return;
+    }
+
+    const shouldBeDefault = Boolean(parsed.data.is_default || existing[targetIdx].is_default);
+    const updated = existing.map((pm: any) => {
+      if (pm.id === id) {
+        return {
+          ...pm,
+          ...parsed.data,
+          is_default: shouldBeDefault,
+          updated_at: new Date().toISOString(),
+        };
+      }
+      return shouldBeDefault ? { ...pm, is_default: false } : pm;
+    });
+
+    db.updateUser(seller.id, { payment_methods: updated });
+    const updatedMethod = updated.find((pm: any) => pm.id === id);
+
+    res.json({
+      success: true,
+      message: `${parsed.data.provider} payout account updated successfully.`,
+      paymentMethod: updatedMethod,
+      paymentMethods: updated,
+    });
+  } catch (error) {
+    console.error('Error updating seller payment method:', error);
+    res.status(500).json({ success: false, error: 'Failed to update payment method.' });
+  }
+});
+
+/**
+ * PATCH /api/seller/payment-methods/:id/default
+ * Marks a saved payout method as the primary/default withdrawal account
+ */
+sellerRouter.patch('/payment-methods/:id/default', (req: Request, res: Response): void => {
+  try {
+    const seller = db.findUserById(req.user!.id);
+    if (!seller) {
+      res.status(404).json({ success: false, error: 'Seller account not found.' });
+      return;
+    }
+
+    const { id } = req.params;
+    const existing = Array.isArray(seller.payment_methods) ? [...seller.payment_methods] : [];
+    if (!existing.some((pm: any) => pm.id === id)) {
+      res.status(404).json({ success: false, error: 'Payment method not found.' });
+      return;
+    }
+
+    const updated = existing.map((pm: any) => ({
+      ...pm,
+      is_default: pm.id === id,
+      updated_at: pm.id === id ? new Date().toISOString() : pm.updated_at,
+    }));
+
+    db.updateUser(seller.id, { payment_methods: updated });
+
+    res.json({
+      success: true,
+      message: 'Primary payout account updated.',
+      paymentMethods: updated,
+    });
+  } catch (error) {
+    console.error('Error setting default payment method:', error);
+    res.status(500).json({ success: false, error: 'Failed to set default payment method.' });
+  }
+});
+
+/**
+ * DELETE /api/seller/payment-methods/:id
+ * Deletes a seller payout / withdrawal method
+ */
+sellerRouter.delete('/payment-methods/:id', (req: Request, res: Response): void => {
+  try {
+    const seller = db.findUserById(req.user!.id);
+    if (!seller) {
+      res.status(404).json({ success: false, error: 'Seller account not found.' });
+      return;
+    }
+
+    const { id } = req.params;
+    const existing = Array.isArray(seller.payment_methods) ? [...seller.payment_methods] : [];
+    const target = existing.find((pm: any) => pm.id === id);
+
+    if (!target) {
+      res.status(404).json({ success: false, error: 'Payment method not found.' });
+      return;
+    }
+
+    let updated = existing.filter((pm: any) => pm.id !== id);
+    if (target.is_default && updated.length > 0 && !updated.some((pm: any) => pm.is_default)) {
+      updated[0] = { ...updated[0], is_default: true };
+    }
+
+    db.updateUser(seller.id, { payment_methods: updated });
+
+    res.json({
+      success: true,
+      message: 'Payout account removed successfully.',
+      paymentMethods: updated,
+    });
+  } catch (error) {
+    console.error('Error deleting seller payment method:', error);
+    res.status(500).json({ success: false, error: 'Failed to delete payment method.' });
+  }
+});
+
+/**
+ * GET /api/seller/withdrawals
+ * Returns seller's withdrawal request history & live available balance snapshot
+ */
+sellerRouter.get('/withdrawals', (req: Request, res: Response): void => {
+  try {
+    const sellerId = req.user!.id;
+    const seller = db.findUserById(sellerId);
+    if (!seller) {
+      res.status(404).json({ success: false, error: 'Seller account not found.' });
+      return;
+    }
+
+    const snapshot = computeSellerFinancialSnapshot(sellerId);
+
+    res.json({
+      success: true,
+      withdrawals: snapshot.withdrawals,
+      totalSales: snapshot.totalSales,
+      netRevenue: snapshot.netRevenue,
+      withdrawnAmount: snapshot.withdrawnAmount,
+      currentAmount: snapshot.currentAmount,
+      pendingAmount: snapshot.pendingAmount,
+      pendingCount: snapshot.pendingCount,
+      paidAmount: snapshot.paidAmount,
+      paidCount: snapshot.paidCount,
+    });
+  } catch (error) {
+    console.error('Error fetching seller withdrawals:', error);
+    res.status(500).json({ success: false, error: 'Failed to load withdrawal history.' });
+  }
+});
+
+/**
+ * POST /api/seller/withdrawals
+ * Submits a new seller withdrawal request against a saved payout method
+ */
+sellerRouter.post('/withdrawals', (req: Request, res: Response): void => {
+  try {
+    const sellerId = req.user!.id;
+    const seller = db.findUserById(sellerId);
+    if (!seller) {
+      res.status(404).json({ success: false, error: 'Seller account not found.' });
+      return;
+    }
+
+    const savedMethods = Array.isArray(seller.payment_methods) ? seller.payment_methods : [];
+    if (savedMethods.length === 0) {
+      res.status(400).json({
+        success: false,
+        error: 'Please add a payment method first before submitting a withdrawal request.',
+      });
+      return;
+    }
+
+    const rawAmount = Number(req.body?.amount);
+    if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
+      res.status(400).json({
+        success: false,
+        error: 'Please enter a valid withdrawal amount greater than ৳0.',
+      });
+      return;
+    }
+
+    const paymentMethodId = String(req.body?.paymentMethodId || '').trim();
+    const selectedMethod = paymentMethodId
+      ? savedMethods.find((m: any) => m.id === paymentMethodId)
+      : savedMethods.find((m: any) => m.is_default) || savedMethods[0];
+
+    if (!selectedMethod) {
+      res.status(400).json({
+        success: false,
+        error: 'Selected payment method was not found. Please choose a valid saved payout account.',
+      });
+      return;
+    }
+
+    const snapshot = computeSellerFinancialSnapshot(sellerId);
+    const note = req.body?.note ? String(req.body.note).trim().slice(0, 240) : undefined;
+
+    const tx = db.executeSellerWithdrawalTransaction({
+      sellerId,
+      amount: rawAmount,
+      availableNetRevenue: snapshot.netRevenue,
+      paymentMethod: selectedMethod,
+      note,
+    });
+
+    if (!tx.success || !tx.withdrawal) {
+      res.status(400).json({
+        success: false,
+        error: tx.error || 'Failed to submit withdrawal request.',
+      });
+      return;
+    }
+
+    const providerLabel = tx.withdrawal.payment_provider;
+    const accountLabel = tx.withdrawal.account_number;
+    const reqCode = tx.withdrawal.request_code || tx.withdrawal.id;
+    const formattedAmt = Number(tx.withdrawal.amount).toLocaleString('en-BD');
+
+    db.addUserNotification(
+      sellerId,
+      `Withdrawal request ${reqCode} of ৳${formattedAmt} to ${providerLabel} (${accountLabel}) submitted and is pending review.`,
+      'info',
+      `Withdrawal Request Submitted (${reqCode})`
+    );
+
+    db.notifyAdmins(
+      'New Seller Payment Request',
+      `${seller.store_name || seller.name} (${seller.shop_id || seller.id}) submitted ${reqCode} for ৳${formattedAmt} via ${providerLabel} (${accountLabel}).`,
+      'payment',
+      'payment-requests'
+    );
+
+    const updatedSnapshot = computeSellerFinancialSnapshot(sellerId);
+
+    res.status(201).json({
+      success: true,
+      message: `Withdrawal request ${reqCode} of ৳${formattedAmt} submitted successfully!`,
+      withdrawal: tx.withdrawal,
+      withdrawals: updatedSnapshot.withdrawals,
+      netRevenue: updatedSnapshot.netRevenue,
+      withdrawnAmount: tx.withdrawnAmount ?? updatedSnapshot.withdrawnAmount,
+      currentAmount: tx.currentAmount ?? updatedSnapshot.currentAmount,
+      pendingAmount: updatedSnapshot.pendingAmount,
+      pendingCount: updatedSnapshot.pendingCount,
+      paidAmount: updatedSnapshot.paidAmount,
+      paidCount: updatedSnapshot.paidCount,
+    });
+  } catch (error) {
+    console.error('Error submitting seller withdrawal request:', error);
+    res.status(500).json({ success: false, error: 'Failed to submit withdrawal request.' });
+  }
+});
 

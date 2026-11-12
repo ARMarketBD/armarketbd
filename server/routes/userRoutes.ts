@@ -123,9 +123,9 @@ userRouter.put('/profile', (req: Request, res: Response): void => {
       if (avatarStr.startsWith('data:image/')) {
         const base64Data = avatarStr.split(',')[1] || avatarStr;
         const approxBytes = Math.ceil((base64Data.length * 3) / 4);
-        if (approxBytes > 2 * 1024 * 1024) {
+        if (approxBytes > 8 * 1024 * 1024) {
           res.status(400).json({
-            error: 'Image size must be less than 2MB. Please choose a smaller image.',
+            error: 'Avatar image size must be less than 8MB. Please choose a smaller image.',
           });
           return;
         }
@@ -140,9 +140,9 @@ userRouter.put('/profile', (req: Request, res: Response): void => {
       if (coverStr.startsWith('data:image/')) {
         const base64Data = coverStr.split(',')[1] || coverStr;
         const approxBytes = Math.ceil((base64Data.length * 3) / 4);
-        if (approxBytes > 2 * 1024 * 1024) {
+        if (approxBytes > 8 * 1024 * 1024) {
           res.status(400).json({
-            error: 'Image size must be less than 2MB. Please choose a smaller image.',
+            error: 'Cover image size must be less than 8MB. Please choose a smaller image.',
           });
           return;
         }
@@ -150,10 +150,12 @@ userRouter.put('/profile', (req: Request, res: Response): void => {
       updates.cover_photo = coverStr;
     }
 
-    // Seller-specific profile fields
-    if (req.user!.role === 'seller' || req.user!.role === 'admin') {
-      if (store_name !== undefined) updates.store_name = String(store_name).trim();
-      if (store_description !== undefined) updates.store_description = String(store_description).trim();
+    // Store & seller profile fields
+    if (store_name !== undefined) {
+      updates.store_name = String(store_name).trim();
+    }
+    if (store_description !== undefined) {
+      updates.store_description = String(store_description).trim();
     }
 
     const updatedUser = db.updateUser(userId, updates);

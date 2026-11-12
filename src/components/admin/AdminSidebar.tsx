@@ -28,7 +28,6 @@ import {
   Bot,
   Users2,
   Globe,
-  Receipt,
   Mail,
   MessagesSquare,
   Coins,
@@ -52,6 +51,7 @@ import {
   Compass,
   Sliders,
   Ticket,
+  Wallet,
 } from 'lucide-react';
 
 export type AdminViewKey =
@@ -68,6 +68,7 @@ export type AdminViewKey =
   | 'manage-market-feed'
   | 'special-offers'
   | 'seller-verification'
+  | 'seller-withdrawals'
   | 'commission-settings'
   | 'delivery-settings'
   | 'manage-courier'
@@ -92,7 +93,7 @@ export type AdminViewKey =
   | 'seo-general-identity'
   | 'seo-xml-sitemap'
   | 'seo-robots-txt'
-  | 'payment-tax'
+  | 'payment-requests'
   | 'ip-number-api'
   | 'email-sms'
   | 'chat-settings'
@@ -141,6 +142,7 @@ interface AdminSidebarProps {
   newCustomersCount?: number;
   liveCallsCount?: number;
   pendingAdvanceCount?: number;
+  pendingWithdrawalsCount?: number;
 }
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
@@ -154,6 +156,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   newCustomersCount = 0,
   liveCallsCount = 0,
   pendingAdvanceCount = 0,
+  pendingWithdrawalsCount = 0,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [seoExpanded, setSeoExpanded] = useState(
@@ -253,7 +256,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             { key: 'seo-robots-txt', label: 'Robots.txt Protocol', icon: ScrollText },
           ],
         },
-        { key: 'payment-tax', label: 'Payment & Tax', icon: Receipt },
+        {
+          key: 'payment-requests',
+          label: 'Payment Requests',
+          icon: Wallet,
+          badge: pendingWithdrawalsCount > 0 ? pendingWithdrawalsCount : undefined,
+          badgeColor: 'bg-amber-400 text-slate-900 font-bold',
+        },
         { key: 'ip-number-api', label: 'IP Number API', icon: PhoneCall },
         { key: 'email-sms', label: 'Email & SMS', icon: Mail },
         { key: 'chat-settings', label: 'Chat Settings', icon: MessagesSquare },
@@ -280,7 +289,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         { key: 'contact-support', label: 'Contact & Support', icon: HelpCircle },
       ],
     },
-  ], [pendingVerificationsCount, newSellersCount, newCustomersCount]);
+  ], [pendingVerificationsCount, newSellersCount, newCustomersCount, liveCallsCount, pendingAdvanceCount, pendingWithdrawalsCount]);
 
   // Filter items if user uses sidebar search
   const filteredCategories = useMemo(() => {

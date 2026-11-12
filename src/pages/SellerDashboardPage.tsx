@@ -59,12 +59,22 @@ import {
   Edit2,
   Wallet,
   Boxes,
+  CreditCard,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { secureFetch } from '../services/authApi';
 import { KycFileUpload } from '../components/KycFileUpload';
 import { adminApi } from '../services/adminApi';
 import { InvoiceView } from '../components/InvoiceView';
 import { SellerReviewsView } from '../components/seller/SellerReviewsView';
+import {
+  SellerPaymentMethodsView,
+  SellerPayoutMethod,
+} from '../components/seller/SellerPaymentMethodsView';
+import {
+  SellerWithdrawalModal,
+  SellerWithdrawalRecord,
+} from '../components/seller/SellerWithdrawalModal';
 import { CustomerGroupsView } from '../components/customer/CustomerGroupsView';
 import { categoryService } from '../services/categoryService';
 import { brandService } from '../services/brandService';
@@ -84,7 +94,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   onShowToast,
   onNavigatePage,
 }) => {
-  const { user, setUser, logout, setIsMailboxOpen } = useAuth();
+  const { user, setUser, updateUserSession, logout, setIsMailboxOpen } = useAuth();
 
   // Determine Seller Status: 'unverified' | 'pending' | 'approved' | 'rejected' | 'suspended' | 'need_docs'
   const [sellerStatus, setSellerStatus] = useState<
@@ -307,8 +317,119 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     }
   };
 
+  // Seller Payout / Payment Methods & Withdrawals State
+  const [sellerPaymentMethods, setSellerPaymentMethods] = useState<SellerPayoutMethod[]>(
+    () => (Array.isArray((user as any)?.payment_methods) ? (user as any).payment_methods : [])
+  );
+  const [isLoadingPaymentMethods, setIsLoadingPaymentMethods] = useState<boolean>(false);
+  const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState<boolean>(false);
+  const [withdrawalHistory, setWithdrawalHistory] = useState<SellerWithdrawalRecord[]>([]);
+  const [isLoadingWithdrawals, setIsLoadingWithdrawals] = useState<boolean>(false);
+  const [withdrawalHistoryFilter, setWithdrawalHistoryFilter] = useState<'all' | 'pending' | 'paid'>('all');
+  const withdrawalHistorySectionRef = React.useRef<HTMLDivElement | null>(null);
+
+  const fetchSellerPaymentMethods = async () => {
+    if (!user?.id) return;
+    setIsLoadingPaymentMethods(true);
+    try {
+      const res = await secureFetch('/api/seller/payment-methods', {
+        headers: { 'x-user-id': user.id },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.paymentMethods)) {
+          setSellerPaymentMethods(data.paymentMethods);
+        }
+      }
+    } catch {
+      // Non-blocking background load
+    } finally {
+      setIsLoadingPaymentMethods(false);
+    }
+  };
+
+  const fetchSellerWithdrawals = async (showSpinner = false) => {
+    if (!user?.id) return;
+    if (showSpinner) setIsLoadingWithdrawals(true);
+    try {
+      const res = await secureFetch('/api/seller/withdrawals', {
+        headers: { 'x-user-id': user.id },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.withdrawals)) {
+          setWithdrawalHistory(data.withdrawals);
+          setOverviewStats((prev) => ({
+            ...prev,
+            pendingAmount: data.pendingAmount !== undefined ? Number(data.pendingAmount) : prev.pendingAmount,
+            pendingCount: data.pendingCount !== undefined ? Number(data.pendingCount) : prev.pendingCount,
+            paidAmount: data.paidAmount !== undefined ? Number(data.paidAmount) : prev.paidAmount,
+            paidCount: data.paidCount !== undefined ? Number(data.paidCount) : prev.paidCount,
+            currentAmount: data.currentAmount !== undefined ? Number(data.currentAmount) : prev.currentAmount,
+            withdrawnAmount: data.withdrawnAmount !== undefined ? Number(data.withdrawnAmount) : prev.withdrawnAmount,
+          }));
+        }
+      }
+    } catch {
+      // Non-blocking background load
+    } finally {
+      if (showSpinner) setIsLoadingWithdrawals(false);
+    }
+  };
+
+  const withdrawalAggregates = useMemo(() => {
+    let pendingAmount = 0;
+    let pendingCount = 0;
+    let paidAmount = 0;
+    let paidCount = 0;
+
+    for (const w of withdrawalHistory) {
+      const st = String(w.status || 'pending').toLowerCase();
+      const amt = Number(w.amount || 0);
+      if (st === 'pending' || st === 'ready') {
+        pendingAmount += amt;
+        pendingCount++;
+      } else if (st === 'completed' || st === 'approved' || st === 'paid') {
+        paidAmount += amt;
+        paidCount++;
+      }
+    }
+
+    return {
+      pendingAmount: Math.round(pendingAmount * 100) / 100,
+      pendingCount,
+      paidAmount: Math.round(paidAmount * 100) / 100,
+      paidCount,
+    };
+  }, [withdrawalHistory]);
+
+  const filteredWithdrawalHistory = useMemo(() => {
+    if (withdrawalHistoryFilter === 'pending') {
+      return withdrawalHistory.filter((w) => {
+        const st = String(w.status || 'pending').toLowerCase();
+        return st === 'pending' || st === 'ready';
+      });
+    }
+    if (withdrawalHistoryFilter === 'paid') {
+      return withdrawalHistory.filter((w) => {
+        const st = String(w.status || '').toLowerCase();
+        return st === 'completed' || st === 'approved' || st === 'paid';
+      });
+    }
+    return withdrawalHistory;
+  }, [withdrawalHistory, withdrawalHistoryFilter]);
+
+  const handleToggleWithdrawalFilter = (target: 'pending' | 'paid') => {
+    setWithdrawalHistoryFilter((prev) => (prev === target ? 'all' : target));
+    setTimeout(() => {
+      withdrawalHistorySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+
   useEffect(() => {
     fetchSellerCommunityAndSupport();
+    fetchSellerPaymentMethods();
+    fetchSellerWithdrawals(false);
   }, [user?.id]);
 
   const handleTicketFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -380,10 +501,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   // Sync shop profile data when user object updates
   useEffect(() => {
     if (user) {
-      if (user.store_name) setShopName(user.store_name);
-      if (user.avatar) setShopLogo(user.avatar);
-      if (user.cover_photo) setShopCover(user.cover_photo);
-      if (user.bio || user.store_description) setShopBio(user.bio || user.store_description || '');
+      setShopName(user.store_name || user.name || '');
+      setShopLogo(user.avatar || '');
+      setShopCover(user.cover_photo || '');
+      setShopBio(user.bio || user.store_description || '');
       if (user.business_type) setBusinessType(user.business_type);
       if (user.seller_status) setSellerStatus(user.seller_status as any);
     }
@@ -428,7 +549,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   // Save Shop Profile Changes
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!shopName.trim()) {
+    const trimmedShopName = shopName.trim();
+    if (!trimmedShopName) {
       onShowToast('Shop Name cannot be empty.');
       return;
     }
@@ -436,15 +558,31 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     setIsSavingProfile(true);
     try {
       const res = await adminApi.updateProfile({
-        store_name: shopName.trim(),
-        avatar: shopLogo,
-        cover_photo: shopCover,
+        name: trimmedShopName,
+        store_name: trimmedShopName,
+        avatar: shopLogo || '',
+        cover_photo: shopCover || '',
         bio: shopBio.trim(),
         store_description: shopBio.trim(),
       });
 
       if (res.success && res.user) {
-        if (setUser) setUser(res.user);
+        if (updateUserSession) {
+          updateUserSession(res.user);
+        } else if (setUser) {
+          setUser(res.user);
+        }
+        try {
+          sessionStorage.setItem('armarket_auth_user', JSON.stringify(res.user));
+          localStorage.setItem('armarket_auth_user', JSON.stringify(res.user));
+        } catch {}
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('armarket_user_updated', { detail: res.user }));
+        }
+        setShopName(res.user.store_name || res.user.name || '');
+        setShopLogo(res.user.avatar || '');
+        setShopCover(res.user.cover_photo || '');
+        setShopBio(res.user.bio || res.user.store_description || '');
         onShowToast(res.message || 'Shop Profile Updated Successfully!');
       } else {
         onShowToast(res.error || 'Failed to update shop profile.');
@@ -523,16 +661,22 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           };
         });
 
-        // Trigger real-time alert and auto-sync orders if new notification arrives
+        // Trigger real-time alert and auto-sync orders & payouts if new notification arrives
         if (!isInitialNotifLoadRef.current) {
+          let hasNew = false;
           formatted.forEach((notif: any) => {
             if (!seenNotificationIdsRef.current.has(notif.id)) {
               seenNotificationIdsRef.current.add(notif.id);
+              hasNew = true;
               onShowToast(`🔔 ${notif.title}: ${notif.message}`);
-              // Real-time synchronization: refresh seller orders list immediately
-              fetchSellerOrders(false);
             }
           });
+          if (hasNew) {
+            // Real-time synchronization: refresh orders, withdrawal history, and available balance immediately
+            fetchSellerOrders(false);
+            fetchSellerWithdrawals(false);
+            fetchOverviewStats(false);
+          }
         } else {
           formatted.forEach((notif: any) => seenNotificationIdsRef.current.add(notif.id));
           isInitialNotifLoadRef.current = false;
@@ -541,6 +685,27 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         setNotifications(formatted);
         }
       }
+    } catch {
+      // Ignored
+    }
+  };
+
+  const unreadNotificationsCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications]
+  );
+
+  const handleMarkSellerNotificationsRead = async (id?: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (!id || n.id === id ? { ...n, read: true } : n))
+    );
+    try {
+      await fetch('/api/seller/notifications/read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(id ? { id } : {}),
+      });
     } catch {
       // Ignored
     }
@@ -562,6 +727,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     totalStockProducts: number;
     stockOutProducts: number;
     withdrawnAmount: number;
+    pendingAmount: number;
+    pendingCount: number;
+    paidAmount: number;
+    paidCount: number;
     totalCustomers: number;
     confirmedOrdersCount: number;
     deliveredOrdersCount: number;
@@ -578,6 +747,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     totalStockProducts: 0,
     stockOutProducts: 0,
     withdrawnAmount: 0,
+    pendingAmount: 0,
+    pendingCount: 0,
+    paidAmount: 0,
+    paidCount: 0,
     totalCustomers: 0,
     confirmedOrdersCount: 0,
     deliveredOrdersCount: 0,
@@ -622,6 +795,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             totalStockProducts: Number(data.totalStockProducts ?? 0),
             stockOutProducts: Number(data.stockOutProducts ?? 0),
             withdrawnAmount: calcWithdrawn,
+            pendingAmount: Number(data.pendingAmount ?? 0),
+            pendingCount: Number(data.pendingCount ?? 0),
+            paidAmount: Number(data.paidAmount ?? 0),
+            paidCount: Number(data.paidCount ?? 0),
             totalCustomers: Number(data.totalCustomers ?? 0),
             confirmedOrdersCount: Number(data.orderStatusCounts?.confirmed ?? 0),
             deliveredOrdersCount: Number(data.orderStatusCounts?.delivered ?? 0),
@@ -807,16 +984,23 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
     fetchOverviewStats(true);
     fetchSellerOrders(activeTab === 'orders');
+    if (activeTab === 'earnings') {
+      fetchSellerWithdrawals(false);
+    }
 
-    // Real-time synchronization: Poll every 3 seconds so IVR order confirmations & dispatch changes reflect live
+    // Real-time synchronization: Poll every 3 seconds so IVR order confirmations & payout updates reflect live
     const pollInterval = setInterval(() => {
       fetchOverviewStats(false);
       fetchSellerOrders(false);
+      if (activeTab === 'earnings') {
+        fetchSellerWithdrawals(false);
+      }
     }, 3000);
 
     const handleSync = () => {
       fetchOverviewStats(false);
       fetchSellerOrders(false);
+      fetchSellerWithdrawals(false);
     };
 
     window.addEventListener('order-status-updated', handleSync);
@@ -1268,11 +1452,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       locked: !isApproved,
     },
     {
-      key: 'shop',
-      label: 'Shop Settings',
-      icon: Settings,
-      subItems: ['Shop Name', 'Shop Logo', 'Banner', 'Business Info'],
-      locked: !isApproved,
+      key: 'payment_methods',
+      label: 'Payment Methods',
+      icon: CreditCard,
+      subItems: ['bKash', 'Nagad', 'Rocket', 'Bank Account'],
+      locked: false,
     },
     {
       key: 'earnings',
@@ -1435,11 +1619,19 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               {/* Drawer Brand Header */}
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#005B5B] to-[#008080] flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-[#008080]/20 shrink-0 mt-0.5">
-                    <span className="italic font-serif font-black text-base tracking-tighter">AR</span>
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#005B5B] to-[#008080] flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-[#008080]/20 shrink-0 mt-0.5 overflow-hidden">
+                    {user?.avatar && user.avatar.trim() ? (
+                      <img src={user.avatar} alt={user?.store_name || 'Logo'} className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="italic font-serif font-black text-base tracking-tighter">
+                        {(user?.store_name || 'AR').slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
                   </div>
                   <div className="min-w-0 flex flex-col">
-                    <h3 className="font-extrabold text-xs text-slate-900 leading-tight">AR Market BD</h3>
+                    <h3 className="font-extrabold text-xs text-slate-900 leading-tight truncate">
+                      {user?.store_name || 'AR Market BD'}
+                    </h3>
                     <span className="text-[10px] font-semibold text-teal-800 mt-0.5 leading-tight">{portalTitle}</span>
                     <div className="mt-1">
                       <button
@@ -1515,9 +1707,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         <span>{item.label}</span>
                       </div>
                       {item.key === 'notifications_tab' ? (
-                        <span className={`w-5 h-5 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 ${isActive ? 'bg-white/30 text-white' : 'bg-rose-500'}`}>
-                          3
-                        </span>
+                        unreadNotificationsCount > 0 ? (
+                          <span className={`min-w-5 h-5 px-1 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 ${isActive ? 'bg-white/30 text-white' : 'bg-rose-500'}`}>
+                            {unreadNotificationsCount}
+                          </span>
+                        ) : null
                       ) : isLocked ? (
                         <Lock className="w-3 h-3 text-amber-500" />
                       ) : item.key === 'kyc' ? (
@@ -1550,19 +1744,25 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       )}
 
       {/* Main Container Layout */}
-      <div className="flex-1 max-w-[1600px] w-full mx-auto p-2.5 sm:p-4 lg:p-5 flex flex-col lg:flex-row gap-4 sm:gap-5 h-full min-h-0 overflow-hidden">
+      <div className="flex-1 w-full max-w-full px-4 sm:px-6 lg:px-8 py-3 sm:py-4 lg:py-5 flex flex-col lg:flex-row gap-4 sm:gap-6 h-full min-h-0 overflow-hidden">
         
         {/* ================= LEFT SIDEBAR (12 Items) Desktop ================= */}
         <aside className="hidden lg:flex w-72 shrink-0 bg-white border border-slate-200/90 rounded-3xl shadow-xs overflow-hidden flex-col h-full p-4">
           
           {/* Top Brand Monogram & Name */}
           <div className="flex items-start gap-3 px-2 py-2 mb-3 shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#005B5B] to-[#008080] flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-[#008080]/20 shrink-0 mt-0.5">
-              <span className="italic font-serif font-black text-base tracking-tighter">AR</span>
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#005B5B] to-[#008080] flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-[#008080]/20 shrink-0 mt-0.5 overflow-hidden">
+              {user?.avatar && user.avatar.trim() ? (
+                <img src={user.avatar} alt={user?.store_name || 'Logo'} className="w-full h-full object-cover" />
+              ) : (
+                <span className="italic font-serif font-black text-base tracking-tighter">
+                  {(user?.store_name || 'AR').slice(0, 2).toUpperCase()}
+                </span>
+              )}
             </div>
             <div className="min-w-0 flex-1 flex flex-col">
-              <h1 className="font-extrabold text-sm text-slate-900 tracking-tight leading-tight">
-                AR Market BD
+              <h1 className="font-extrabold text-sm text-slate-900 tracking-tight leading-tight truncate">
+                {user?.store_name || 'AR Market BD'}
               </h1>
               <span className="text-[10px] text-teal-800 font-semibold mt-0.5 leading-tight">
                 {portalTitle}
@@ -1623,9 +1823,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   </div>
 
                   {item.key === 'notifications_tab' ? (
-                    <span className={`w-5 h-5 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 ${isActive ? 'bg-white/30 text-white' : 'bg-rose-500'}`}>
-                      3
-                    </span>
+                    unreadNotificationsCount > 0 ? (
+                      <span className={`min-w-5 h-5 px-1 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 ${isActive ? 'bg-white/30 text-white' : 'bg-rose-500'}`}>
+                        {unreadNotificationsCount}
+                      </span>
+                    ) : null
                   ) : isLocked ? (
                     <span className="p-1 rounded-md bg-amber-100/80 text-amber-800 text-[9px] font-bold flex items-center gap-1">
                       <Lock className="w-3 h-3 text-amber-600" />
@@ -1689,11 +1891,15 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 <Menu className="w-5 h-5 text-slate-800" />
               </button>
               <div className="flex items-center gap-2 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-[#008080] flex items-center justify-center text-white font-extrabold text-xs shrink-0">
-                  AR
+                <div className="w-8 h-8 rounded-lg bg-[#008080] flex items-center justify-center text-white font-extrabold text-xs shrink-0 overflow-hidden">
+                  {user?.avatar && user.avatar.trim() ? (
+                    <img src={user.avatar} alt="Logo" className="w-full h-full object-cover" />
+                  ) : (
+                    (user?.store_name || 'AR').slice(0, 2).toUpperCase()
+                  )}
                 </div>
                 <div className="leading-tight min-w-0 flex flex-col">
-                  <span className="font-extrabold text-xs text-slate-900 block truncate">AR Market BD</span>
+                  <span className="font-extrabold text-xs text-slate-900 block truncate">{user?.store_name || 'AR Market BD'}</span>
                   <span className="text-[9px] text-teal-800 font-semibold leading-tight">{portalTitle}</span>
                   <div className="mt-0.5">
                     <button
@@ -1715,7 +1921,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
             {/* Right Controls: Notifications & Profile Pill */}
             <div className="flex items-center gap-2 sm:gap-3 ml-auto">
-              {/* Notification Bell with 3 */}
+              {/* Notification Bell */}
               <div className="relative">
                 <button
                   type="button"
@@ -1724,9 +1930,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   title="Notifications"
                 >
                   <Bell className="w-4 h-4 text-slate-600" />
-                  <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center ring-2 ring-white">
-                    3
-                  </span>
+                  {unreadNotificationsCount > 0 && (
+                    <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center ring-2 ring-white">
+                      {unreadNotificationsCount}
+                    </span>
+                  )}
                 </button>
 
                 {/* Popover */}
@@ -1736,16 +1944,35 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-4 z-50 animate-in fade-in duration-150">
                       <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                         <h4 className="font-extrabold text-xs text-slate-900">Notifications</h4>
-                        <span className="text-[10px] font-bold text-[#008080] bg-[#008080]/10 px-2 py-0.5 rounded-md">
-                          Real-time
-                        </span>
+                        <div className="flex items-center gap-2">
+                          {unreadNotificationsCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleMarkSellerNotificationsRead()}
+                              className="text-[10px] font-bold text-[#008080] hover:underline cursor-pointer"
+                            >
+                              Mark all read
+                            </button>
+                          )}
+                          <span className="text-[10px] font-bold text-[#008080] bg-[#008080]/10 px-2 py-0.5 rounded-md">
+                            Real-time
+                          </span>
+                        </div>
                       </div>
                       <div className="py-2 space-y-2 max-h-64 overflow-y-auto">
                         {notifications.map((n) => (
-                          <div key={n.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1">
-                            <div className="flex items-center justify-between font-bold text-slate-800">
-                              <span>{n.title}</span>
-                              <span className="text-[9px] font-normal text-slate-400">{n.time}</span>
+                          <div
+                            key={n.id}
+                            onClick={() => {
+                              if (!n.read) handleMarkSellerNotificationsRead(n.id);
+                            }}
+                            className={`p-2.5 rounded-xl border text-xs space-y-1 cursor-pointer transition-colors ${
+                              n.read ? 'bg-slate-50 border-slate-100' : 'bg-teal-50/60 border-teal-200/80'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 font-bold text-slate-800">
+                              <span className="truncate">{n.title}</span>
+                              <span className="text-[9px] font-normal text-slate-400 shrink-0">{n.time}</span>
                             </div>
                             <p className="text-[11px] text-slate-600 leading-snug">{n.message}</p>
                           </div>
@@ -1763,16 +1990,16 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   onClick={() => setIsProfileDropdownOpen((prev) => !prev)}
                   className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-slate-200 hover:border-[#008080]/40 bg-slate-50/80 hover:bg-slate-100 transition-all cursor-pointer"
                 >
-                  <div className="w-7 h-7 rounded-full bg-[#008080] text-white flex items-center justify-center font-bold text-xs overflow-hidden shrink-0">
+                  <div className="w-7 h-7 rounded-full bg-[#008080] text-white flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-teal-600/30">
                     {user?.avatar && user.avatar.trim() ? (
-                      <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                      <img src={user.avatar} alt={user?.store_name || user?.name || 'Avatar'} className="w-full h-full object-cover" />
                     ) : (
-                      <User className="w-4 h-4 text-white" />
+                      (user?.store_name || user?.name || 'S').charAt(0).toUpperCase()
                     )}
                   </div>
                   <div className="text-left hidden sm:block">
                     <p className="text-xs font-bold text-slate-800 leading-none">
-                      {user?.name || user?.store_name || 'Elena Rostova'}
+                      {user?.store_name || user?.name || 'Elena Rostova'}
                     </p>
                     <p className="text-[10px] text-slate-400 font-medium leading-tight mt-0.5">
                       {businessType || 'Retailer'}
@@ -1785,10 +2012,19 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 {isProfileDropdownOpen && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setIsProfileDropdownOpen(false)} />
-                    <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in duration-150">
-                      <div className="px-4 py-2 border-b border-slate-100">
-                        <p className="text-xs font-bold text-slate-900 truncate">{user?.name || user?.store_name || 'Elena Rostova'}</p>
-                        <p className="text-[10px] text-slate-400 truncate">{user?.email || 'elena.rostova@armarketbd.com'}</p>
+                    <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in duration-150">
+                      <div className="px-4 py-2.5 border-b border-slate-100 flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-full bg-[#008080] text-white flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-teal-600/30">
+                          {user?.avatar && user.avatar.trim() ? (
+                            <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                          ) : (
+                            (user?.store_name || user?.name || 'S').charAt(0).toUpperCase()
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-slate-900 truncate">{user?.store_name || user?.name || 'Elena Rostova'}</p>
+                          <p className="text-[10px] text-slate-400 truncate">{user?.email || 'elena.rostova@armarketbd.com'}</p>
+                        </div>
                       </div>
                       <button
                         type="button"
@@ -2337,21 +2573,26 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       {/* Upload File Control */}
                       <div className="space-y-2 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <label className="px-4 py-2 bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] border border-[#008080]/30 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5">
+                          <label className="px-4 py-2 bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] border border-[#008080]/30 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs">
                             <Camera className="w-3.5 h-3.5 text-[#008080]" />
                             <span>Upload Logo Image</span>
                             <input
+                              id="seller-shop-logo-file-input"
                               type="file"
                               accept="image/*"
                               onChange={handleLogoFileChange}
                               className="hidden"
                             />
                           </label>
-                          {shopLogo && (
+                          {shopLogo && shopLogo.trim() !== '' && (
                             <button
                               type="button"
-                              onClick={() => setShopLogo('')}
-                              className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1"
+                              onClick={() => {
+                                setShopLogo('');
+                                const el = document.getElementById('seller-shop-logo-file-input') as HTMLInputElement;
+                                if (el) el.value = '';
+                              }}
+                              className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
                             >
                               <X className="w-3.5 h-3.5" />
                               <span>Remove</span>
@@ -2394,10 +2635,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
                       {/* Cover Photo Upload Button */}
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <label className="px-4 py-2 bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] border border-[#008080]/30 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5">
+                        <label className="px-4 py-2 bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] border border-[#008080]/30 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs">
                           <ImageIcon className="w-3.5 h-3.5 text-[#008080]" />
                           <span>Upload Cover Banner</span>
                           <input
+                            id="seller-shop-cover-file-input"
                             type="file"
                             accept="image/*"
                             onChange={handleCoverFileChange}
@@ -2405,11 +2647,15 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           />
                         </label>
 
-                        {shopCover && (
+                        {shopCover && shopCover.trim() !== '' && (
                           <button
                             type="button"
-                            onClick={() => setShopCover('')}
-                            className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1"
+                            onClick={() => {
+                              setShopCover('');
+                              const el = document.getElementById('seller-shop-cover-file-input') as HTMLInputElement;
+                              if (el) el.value = '';
+                            }}
+                            className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
                           >
                             <X className="w-3.5 h-3.5" />
                             <span>Remove Cover Banner</span>
@@ -2618,7 +2864,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
                 <div className="relative z-10 max-w-xl pr-0 sm:pr-48">
                   <span className="text-xs sm:text-sm font-medium text-teal-100 flex items-center gap-1.5">
-                    <span>Hello, {user?.name || user?.store_name || 'Shop Owner'}</span>
+                    <span>Hello, {user?.store_name || user?.name || 'Shop Owner'}</span>
                     <span>👋</span>
                   </span>
                   <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1 font-display tracking-tight">
@@ -2673,9 +2919,16 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       <div className="w-10 h-10 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center group-hover:scale-105 transition-transform">
                         <Wallet className="w-5 h-5 text-[#008080]" />
                       </div>
-                      <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-100">
-                        Available
-                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsWithdrawModalOpen(true);
+                        }}
+                        className="text-[11px] font-bold text-white bg-[#008080] hover:bg-[#006666] px-3 py-1 rounded-full shadow-2xs transition-colors cursor-pointer"
+                      >
+                        Withdraw
+                      </button>
                     </div>
                     <span className="text-xs font-semibold text-slate-500 block">Current Amount</span>
                     <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight">
@@ -2683,7 +2936,16 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     </p>
                     <div className="flex items-center justify-between text-[11px] mt-2">
                       <span className="font-bold text-[#008080]">Net ready for payout</span>
-                      <span className="text-slate-400 group-hover:text-teal-600 transition-colors">Details &rarr;</span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsWithdrawModalOpen(true);
+                        }}
+                        className="text-slate-500 hover:text-[#008080] font-semibold transition-colors cursor-pointer"
+                      >
+                        Details &rarr;
+                      </button>
                     </div>
                   </div>
                   {/* Teal SVG Sparkline */}
@@ -4175,14 +4437,25 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     Live notifications for verified retail orders, customer confirmations, and store activity.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={fetchSellerNotifications}
-                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                  <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Refresh</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  {unreadNotificationsCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleMarkSellerNotificationsRead()}
+                      className="px-3.5 py-2 bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={fetchSellerNotifications}
+                    className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Refresh</span>
+                  </button>
+                </div>
               </div>
 
               {notifications.length === 0 ? (
@@ -4224,6 +4497,22 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             </div>
           )}
 
+          {/* 4.5 Payment Methods View */}
+          {activeTab === 'payment_methods' && (
+            <SellerPaymentMethodsView
+              paymentMethods={sellerPaymentMethods}
+              isLoading={isLoadingPaymentMethods}
+              userId={user?.id}
+              onShowToast={onShowToast}
+              onMethodsChange={(updated) => {
+                setSellerPaymentMethods(updated);
+                if (updateUserSession) {
+                  updateUserSession({ payment_methods: updated } as any);
+                }
+              }}
+            />
+          )}
+
           {/* 5. Earnings & Withdraw View */}
           {activeTab === 'earnings' && isApproved && (
             <div className="space-y-6">
@@ -4241,64 +4530,394 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   type="button"
                   onClick={() => {
                     fetchOverviewStats(true);
+                    fetchSellerWithdrawals(true);
                   }}
                   className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${overviewStats.isLoading ? 'animate-spin' : ''}`} />
+                  <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${overviewStats.isLoading || isLoadingWithdrawals ? 'animate-spin' : ''}`} />
                   <span>Refresh</span>
                 </button>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-5 rounded-2xl bg-teal-50 border border-teal-100">
-                  <span className="text-xs text-teal-700 font-bold">Current Amount</span>
-                  <p className="text-2xl font-extrabold text-[#008080] mt-1 font-mono">
-                    ৳ {(overviewStats.currentAmount ?? overviewStats.netRevenue).toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
-                  </p>
-                  <p className="text-[11px] text-teal-700/80 mt-1 font-medium">
-                    Available withdrawable balance
-                  </p>
+                {/* Card 1: Current Amount */}
+                <div className="p-5 rounded-2xl bg-teal-50 border border-teal-200/80 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-teal-800 font-bold">Current Amount</span>
+                      <button
+                        type="button"
+                        onClick={() => setIsWithdrawModalOpen(true)}
+                        className="text-[11px] font-bold text-white bg-[#008080] hover:bg-[#006666] px-3 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        Withdraw
+                      </button>
+                    </div>
+                    <p className="text-2xl font-extrabold text-[#008080] mt-2 font-mono tabular-nums">
+                      ৳ {(overviewStats.currentAmount ?? overviewStats.netRevenue).toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between mt-3 pt-2 border-t border-teal-200/60">
+                    <span className="text-[11px] text-teal-700/90 font-medium">
+                      Available withdrawable balance
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsWithdrawModalOpen(true)}
+                      className="text-[11px] font-bold text-[#008080] hover:underline cursor-pointer whitespace-nowrap"
+                    >
+                      Details &rarr;
+                    </button>
+                  </div>
                 </div>
-                <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-100">
-                  <span className="text-xs text-emerald-700 font-bold">Net Revenue</span>
-                  <p className="text-2xl font-extrabold text-emerald-800 mt-1 font-mono">
-                    ৳ {overviewStats.netRevenue.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
-                  </p>
-                  <p className="text-[11px] text-emerald-700/80 mt-1 font-medium">
-                    Net seller earnings
-                  </p>
-                </div>
-                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200">
-                  <span className="text-xs text-slate-600 font-bold">Delivered Orders</span>
-                  <p className="text-2xl font-extrabold text-slate-900 mt-1 font-mono">
-                    {overviewStats.deliveredOrdersCount || 0} Delivered
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-1 font-medium">
-                    {overviewStats.confirmedOrdersCount || 0} in active transit
-                  </p>
-                </div>
+
+                {/* Card 2: Pending Amount (Click to filter Pending requests) */}
+                <button
+                  type="button"
+                  onClick={() => handleToggleWithdrawalFilter('pending')}
+                  className={`text-left p-5 rounded-2xl border transition-all flex flex-col justify-between cursor-pointer group ${
+                    withdrawalHistoryFilter === 'pending'
+                      ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-400/25 shadow-xs'
+                      : 'bg-amber-50/70 border-amber-200/80 hover:border-amber-400 hover:bg-amber-50'
+                  }`}
+                >
+                  <div className="w-full">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-amber-800 font-bold flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Pending Amount</span>
+                      </span>
+                      <span className="text-[11px] font-semibold text-amber-700 font-mono tabular-nums">
+                        {withdrawalHistory.length > 0 ? withdrawalAggregates.pendingCount : overviewStats.pendingCount} req
+                      </span>
+                    </div>
+                    <p className="text-2xl font-extrabold text-amber-800 mt-2 font-mono tabular-nums">
+                      ৳ {(withdrawalHistory.length > 0 ? withdrawalAggregates.pendingAmount : overviewStats.pendingAmount).toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between w-full mt-3 pt-2 border-t border-amber-200/60 text-[11px]">
+                    <span className="text-amber-700/90 font-medium">
+                      Awaiting admin payout
+                    </span>
+                    <span className="font-bold text-amber-800 group-hover:underline whitespace-nowrap">
+                      {withdrawalHistoryFilter === 'pending' ? 'Filtered ✓' : 'View Pending →'}
+                    </span>
+                  </div>
+                </button>
+
+                {/* Card 3: Paid Amount (Click to filter Paid requests) */}
+                <button
+                  type="button"
+                  onClick={() => handleToggleWithdrawalFilter('paid')}
+                  className={`text-left p-5 rounded-2xl border transition-all flex flex-col justify-between cursor-pointer group ${
+                    withdrawalHistoryFilter === 'paid'
+                      ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/25 shadow-xs'
+                      : 'bg-emerald-50/70 border-emerald-200/80 hover:border-emerald-400 hover:bg-emerald-50'
+                  }`}
+                >
+                  <div className="w-full">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-emerald-800 font-bold flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Paid Amount</span>
+                      </span>
+                      <span className="text-[11px] font-semibold text-emerald-700 font-mono tabular-nums">
+                        {withdrawalHistory.length > 0 ? withdrawalAggregates.paidCount : overviewStats.paidCount} paid
+                      </span>
+                    </div>
+                    <p className="text-2xl font-extrabold text-emerald-800 mt-2 font-mono tabular-nums">
+                      ৳ {(withdrawalHistory.length > 0 ? withdrawalAggregates.paidAmount : overviewStats.paidAmount).toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between w-full mt-3 pt-2 border-t border-emerald-200/60 text-[11px]">
+                    <span className="text-emerald-700/90 font-medium">
+                      Total settled payouts
+                    </span>
+                    <span className="font-bold text-emerald-800 group-hover:underline whitespace-nowrap">
+                      {withdrawalHistoryFilter === 'paid' ? 'Filtered ✓' : 'View Paid →'}
+                    </span>
+                  </div>
+                </button>
               </div>
 
               <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
                   <h3 className="text-sm font-bold text-slate-900">Withdrawal Request</h3>
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-teal-50 text-[#008080]">
-                    Available Balance: ৳ {(overviewStats.currentAmount ?? overviewStats.netRevenue).toLocaleString()}
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-semibold text-[#008080] font-mono tabular-nums">
+                      Available: ৳ {(overviewStats.currentAmount ?? overviewStats.netRevenue).toLocaleString('en-BD')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsWithdrawModalOpen(true)}
+                      className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <Wallet className="w-3.5 h-3.5" />
+                      <span>Withdraw Funds</span>
+                    </button>
+                  </div>
                 </div>
-                {overviewStats.netRevenue <= 0 ? (
+                {/* Configured Payout Account Summary */}
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <CreditCard className="w-4 h-4 text-[#008080]" />
+                      <span>Configured Withdrawal Account</span>
+                    </div>
+                    {sellerPaymentMethods.length > 0 ? (
+                      (() => {
+                        const primary =
+                          sellerPaymentMethods.find((m) => m.is_default) || sellerPaymentMethods[0];
+                        const prov = primary.provider || primary.type || 'bKash';
+                        const num = primary.account_number || primary.number || '';
+                        return (
+                          <p className="text-xs text-slate-600">
+                            <span className="font-bold text-[#008080]">{prov}</span>
+                            {primary.account_type ? ` (${primary.account_type})` : ''} —{' '}
+                            <span className="font-mono font-bold text-slate-900">{num}</span>
+                            {primary.bank_name ? ` · ${primary.bank_name}` : ''}
+                            {sellerPaymentMethods.length > 1 && (
+                              <span className="text-slate-400 ml-1">
+                                (+{sellerPaymentMethods.length - 1} more)
+                              </span>
+                            )}
+                          </p>
+                        );
+                      })()
+                    ) : (
+                      <p className="text-xs text-amber-700 font-medium">
+                        No payout account configured yet. Add bKash, Nagad, Rocket, or Bank Account to receive withdrawals.
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('payment_methods')}
+                    className="px-3.5 py-2 bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] border border-[#008080]/30 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-auto whitespace-nowrap"
+                  >
+                    {sellerPaymentMethods.length > 0 ? 'Manage Payment Methods' : 'Add Payment Method'}
+                  </button>
+                </div>
+
+                {(overviewStats.currentAmount ?? 0) <= 0 ? (
                   <p className="text-xs text-slate-500 italic">
-                    No completed order balance available for withdrawal yet. Once orders are delivered to customers, your balance will unlock for payout.
+                    No available order balance for withdrawal right now. Once orders are confirmed/delivered, your withdrawable balance will unlock for payout.
                   </p>
                 ) : (
                   <div className="space-y-3">
                     <p className="text-xs text-slate-600">
-                      Your store has an available net balance of <span className="font-bold text-[#008080]">৳ {overviewStats.netRevenue.toLocaleString()}</span>. Automatic bi-weekly disbursements are transferred directly to your verified bank or mobile financial services (MFS) account.
+                      Your store has an available balance of <span className="font-bold text-[#008080] font-mono tabular-nums">৳ {(overviewStats.currentAmount ?? 0).toLocaleString('en-BD')}</span>. Click <span className="font-bold text-slate-900">Withdraw Funds</span> above to submit a payout request directly to your saved account.
                     </p>
                     <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs flex items-center justify-between">
-                      <span className="text-slate-600 font-medium">Auto-Payout Status:</span>
-                      <span className="font-bold text-emerald-600">Eligible on next settlement cycle</span>
+                      <span className="text-slate-600 font-medium">Payout Eligibility:</span>
+                      <span className="font-bold text-emerald-600">Ready for instant withdrawal request</span>
                     </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Withdrawal History Table */}
+              <div
+                ref={withdrawalHistorySectionRef}
+                className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 scroll-mt-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Withdrawal History
+                      {withdrawalHistoryFilter === 'pending' && ' — Pending Requests'}
+                      {withdrawalHistoryFilter === 'paid' && ' — Paid Payouts'}
+                    </h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Unique Payment Request IDs, submission timestamps, and settlement paid dates.
+                    </p>
+                  </div>
+
+                  {/* Synced Filter Tabs (All | Pending | Paid) */}
+                  <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setWithdrawalHistoryFilter('all')}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                        withdrawalHistoryFilter === 'all'
+                          ? 'bg-white text-slate-900 shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      All ({withdrawalHistory.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWithdrawalHistoryFilter('pending')}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                        withdrawalHistoryFilter === 'pending'
+                          ? 'bg-amber-500 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-amber-700'
+                      }`}
+                    >
+                      Pending ({withdrawalAggregates.pendingCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWithdrawalHistoryFilter('paid')}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                        withdrawalHistoryFilter === 'paid'
+                          ? 'bg-[#008080] text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-[#008080]'
+                      }`}
+                    >
+                      Paid ({withdrawalAggregates.paidCount})
+                    </button>
+                  </div>
+                </div>
+
+                {filteredWithdrawalHistory.length === 0 ? (
+                  <div className="py-8 text-center space-y-2.5">
+                    <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                      <Wallet className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs font-bold text-slate-700">
+                      {withdrawalHistoryFilter === 'pending'
+                        ? 'No pending withdrawal requests'
+                        : withdrawalHistoryFilter === 'paid'
+                        ? 'No paid payouts completed yet'
+                        : 'No withdrawal requests yet'}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {withdrawalHistoryFilter === 'all'
+                        ? 'Submit a withdrawal request from your Current Amount card to see payout records here.'
+                        : 'Click Show All Requests to view your complete withdrawal history.'}
+                    </p>
+                    {withdrawalHistoryFilter !== 'all' && (
+                      <button
+                        type="button"
+                        onClick={() => setWithdrawalHistoryFilter('all')}
+                        className="mt-1 px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                      >
+                        Show All Requests
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-100 text-[11px] font-bold text-slate-500 tracking-wide">
+                          <th className="py-2.5 pr-4 whitespace-nowrap">Payment Request ID</th>
+                          <th className="py-2.5 pr-4 whitespace-nowrap">Payout Account</th>
+                          <th className="py-2.5 pr-4 whitespace-nowrap">Payment Request Date</th>
+                          <th className="py-2.5 pr-4 whitespace-nowrap">Payment Paid Date</th>
+                          <th className="py-2.5 pr-4 text-right whitespace-nowrap">Amount</th>
+                          <th className="py-2.5 text-right whitespace-nowrap">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-xs">
+                        {filteredWithdrawalHistory.map((wd, idx) => {
+                          const statusLower = (wd.status || 'pending').toLowerCase();
+                          const isPaid =
+                            statusLower === 'completed' ||
+                            statusLower === 'approved' ||
+                            statusLower === 'paid';
+                          const isReady = statusLower === 'ready';
+                          const isRejected = statusLower === 'rejected';
+                          const paidTimestamp = isPaid ? wd.paid_at || wd.processed_at || wd.updated_at : null;
+                          const requestIdDisplay =
+                            wd.request_code || `WR-${10000 + filteredWithdrawalHistory.length - idx}`;
+                          const statusClass = isPaid
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : isReady
+                            ? 'bg-teal-50 text-[#008080] border-teal-200'
+                            : isRejected
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200';
+
+                          return (
+                            <tr key={wd.id} className="hover:bg-slate-50/70 transition-colors">
+                              <td className="py-3 pr-4 whitespace-nowrap">
+                                <span className="font-mono tabular-nums font-bold text-[#008080]">
+                                  {requestIdDisplay}
+                                </span>
+                                {(wd.admin_note || wd.note) && (
+                                  <span className="block text-[11px] text-slate-400 truncate max-w-[190px] mt-0.5">
+                                    {wd.admin_note || wd.note}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-3 pr-4">
+                                <div className="font-semibold text-slate-900">
+                                  {wd.payment_provider}
+                                  {wd.account_type ? ` · ${wd.account_type}` : ''}
+                                </div>
+                                <div className="text-[11px] font-mono tabular-nums text-slate-500">
+                                  {wd.account_number}
+                                  {wd.bank_name ? ` · ${wd.bank_name}` : ''}
+                                </div>
+                              </td>
+                              <td className="py-3 pr-4 text-slate-700 whitespace-nowrap font-mono tabular-nums">
+                                <div>
+                                  {new Date(wd.created_at).toLocaleDateString('en-BD', {
+                                    year: 'numeric',
+                                    month: 'short',
+                                    day: 'numeric',
+                                  })}
+                                </div>
+                                <div className="text-[11px] text-slate-400">
+                                  {new Date(wd.created_at).toLocaleTimeString([], {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </div>
+                              </td>
+                              <td className="py-3 pr-4 whitespace-nowrap font-mono tabular-nums">
+                                {paidTimestamp ? (
+                                  <div>
+                                    <div className="text-emerald-700 font-semibold">
+                                      {new Date(paidTimestamp).toLocaleDateString('en-BD', {
+                                        year: 'numeric',
+                                        month: 'short',
+                                        day: 'numeric',
+                                      })}
+                                    </div>
+                                    <div className="text-[11px] text-emerald-600/80">
+                                      {new Date(paidTimestamp).toLocaleTimeString([], {
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })}
+                                    </div>
+                                  </div>
+                                ) : isReady ? (
+                                  <span className="text-[#008080] font-sans text-[11px] font-semibold">
+                                    Ready for payout
+                                  </span>
+                                ) : isRejected ? (
+                                  <span className="text-rose-600 font-sans text-[11px] font-medium">
+                                    Rejected{wd.processed_at ? ` · ${new Date(wd.processed_at).toLocaleDateString('en-BD', { month: 'short', day: 'numeric' })}` : ''}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400 font-sans text-[11px]">
+                                    Awaiting payout
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-3 pr-4 text-right font-mono tabular-nums font-extrabold text-[#008080] whitespace-nowrap">
+                                ৳ {Number(wd.amount || 0).toLocaleString('en-BD')}
+                              </td>
+                              <td className="py-3 text-right whitespace-nowrap">
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusClass}`}
+                                >
+                                  {statusLower === 'pending' && <Clock className="w-3 h-3" />}
+                                  {isReady && <CheckCircle2 className="w-3 h-3" />}
+                                  {isPaid && <CheckCircle2 className="w-3 h-3" />}
+                                  {isRejected && <XCircle className="w-3 h-3" />}
+                                  <span>{isPaid ? 'Paid' : isReady ? 'Ready' : isRejected ? 'Rejected' : 'Pending'}</span>
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>
@@ -4476,7 +5095,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           )}
 
           {/* Fallback view for other unlocked tabs */}
-          {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && activeTab !== 'notifications_tab' && activeTab !== 'earnings' && activeTab !== 'reviews' && activeTab !== 'groups' && activeTab !== 'support' && isApproved && (
+          {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && activeTab !== 'notifications_tab' && activeTab !== 'payment_methods' && activeTab !== 'earnings' && activeTab !== 'reviews' && activeTab !== 'groups' && activeTab !== 'support' && isApproved && (
             <div className="space-y-4 py-8 text-center">
               <div className="w-12 h-12 rounded-2xl bg-[#008080]/10 text-[#008080] flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />
@@ -4728,6 +5347,37 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           </div>
         </div>
       )}
+
+      {/* ================= SELLER WITHDRAWAL REQUEST MODAL ================= */}
+      <SellerWithdrawalModal
+        isOpen={isWithdrawModalOpen}
+        onClose={() => setIsWithdrawModalOpen(false)}
+        currentAmount={
+          overviewStats.currentAmount ??
+          Math.max(0, overviewStats.netRevenue - (overviewStats.withdrawnAmount || 0))
+        }
+        netRevenue={overviewStats.netRevenue}
+        withdrawnAmount={overviewStats.withdrawnAmount || 0}
+        paymentMethods={sellerPaymentMethods}
+        userId={user?.id}
+        onNavigateToPaymentMethods={() => setActiveTab('payment_methods')}
+        onSuccess={(payload) => {
+          setOverviewStats((prev) => ({
+            ...prev,
+            currentAmount: payload.currentAmount,
+            withdrawnAmount: payload.withdrawnAmount,
+            netRevenue: payload.netRevenue || prev.netRevenue,
+            pendingAmount: payload.pendingAmount !== undefined ? payload.pendingAmount : prev.pendingAmount,
+            pendingCount: payload.pendingCount !== undefined ? payload.pendingCount : prev.pendingCount,
+            paidAmount: payload.paidAmount !== undefined ? payload.paidAmount : prev.paidAmount,
+            paidCount: payload.paidCount !== undefined ? payload.paidCount : prev.paidCount,
+          }));
+          setWithdrawalHistory(payload.withdrawals);
+          fetchOverviewStats(false);
+          fetchSellerWithdrawals(false);
+        }}
+        onShowToast={onShowToast}
+      />
     </div>
   );
 };

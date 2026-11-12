@@ -15,7 +15,6 @@ import {
   ExternalLink,
   MapPin,
   Store,
-  Phone,
   User,
   ShieldCheck,
   Sparkles,
@@ -496,13 +495,6 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
                 <strong className="font-bold text-slate-900 text-sm">
                   {order?.buyer_name || 'Customer'}
                 </strong>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Phone className="w-4 h-4 text-slate-400 shrink-0" />
-                <span className="font-mono text-slate-800">
-                  {order?.buyer_phone || '01XXXXXXXXX'}
-                </span>
               </div>
 
               <div className="flex items-start gap-2 pt-1">

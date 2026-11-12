@@ -108,6 +108,7 @@ export function initializeDatabase() {
       wishlist TEXT,
       cashback_balance REAL DEFAULT 0,
       reward_points INTEGER DEFAULT 0,
+      withdrawn_amount REAL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -296,6 +297,30 @@ export function initializeDatabase() {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS seller_withdrawals (
+      id TEXT PRIMARY KEY,
+      request_code TEXT,
+      seller_id TEXT NOT NULL,
+      seller_name TEXT,
+      shop_id TEXT,
+      amount REAL NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      payment_method_id TEXT NOT NULL,
+      payment_provider TEXT NOT NULL,
+      account_type TEXT,
+      account_number TEXT NOT NULL,
+      account_holder_name TEXT,
+      bank_name TEXT,
+      branch_name TEXT,
+      routing_code TEXT,
+      note TEXT,
+      admin_note TEXT,
+      paid_at TEXT,
+      processed_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   // Migrate reviews table if columns are missing
@@ -421,6 +446,29 @@ export function initializeDatabase() {
   } catch (uMigErr) {
     console.warn('Users table migration notice:', uMigErr);
   }
+
+  // Ensure users table has withdrawn_amount column
+  try {
+    const userCols = sqlite.prepare("PRAGMA table_info('users')").all().map((c: any) => c.name);
+    if (!userCols.includes('withdrawn_amount')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN withdrawn_amount REAL DEFAULT 0;');
+    }
+  } catch (uWithdrawColErr) {
+    console.warn('Users withdrawn_amount column migration notice:', uWithdrawColErr);
+  }
+
+  // Ensure seller_withdrawals table has request_code and paid_at columns
+  try {
+    const wdCols = sqlite.prepare("PRAGMA table_info('seller_withdrawals')").all().map((c: any) => c.name);
+    if (!wdCols.includes('request_code')) {
+      sqlite.exec('ALTER TABLE seller_withdrawals ADD COLUMN request_code TEXT;');
+    }
+    if (!wdCols.includes('paid_at')) {
+      sqlite.exec('ALTER TABLE seller_withdrawals ADD COLUMN paid_at TEXT;');
+    }
+  } catch (wdColErr) {
+    console.warn('Seller withdrawals column migration notice:', wdColErr);
+  }
 }
 
 // Model serialization/deserialization helpers
@@ -446,6 +494,7 @@ export function parseUserRow(row: any): any {
     wishlist: typeof row.wishlist === 'string' ? safeJsonParse(row.wishlist, []) : row.wishlist || [],
     cashback_balance: Number(row.cashback_balance || 0),
     reward_points: Number(row.reward_points || 0),
+    withdrawn_amount: Number(row.withdrawn_amount || 0),
   };
 }
 

@@ -28,7 +28,7 @@ export const FeaturedProducts: React.FC<FeaturedProductsProps> = ({
 
   return (
     <section id="featured-products" className="py-8 sm:py-10 bg-gradient-to-b from-[#008080]/5 to-transparent border-b border-slate-100 scroll-mt-24">
-      <div className="max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-4">
+      <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto mb-10">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-[#008080] text-xs font-bold uppercase tracking-wider mb-2 animate-bounce">
