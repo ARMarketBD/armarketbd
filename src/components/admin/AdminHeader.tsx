@@ -84,7 +84,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
             time: n.created_at
               ? new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
               : (n.time || 'Just now'),
-            unread: n.unread !== undefined ? n.unread : !n.read,
+            unread: !(Boolean(n.read) || n.unread === false),
             category: n.category || 'order',
             targetView: (n.targetView === 'orders'
               ? 'order-management'

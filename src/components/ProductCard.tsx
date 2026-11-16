@@ -24,6 +24,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 }) => {
   const [imageError, setImageError] = useState(false);
 
+  const isOutOfStock =
+    !product.inStock ||
+    product.status === 'out_of_stock' ||
+    (typeof product.stock === 'number' && product.stock <= 0);
+
   const discountPercent =
     product.originalPrice && product.originalPrice > product.price
       ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
@@ -79,8 +84,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               </span>
             )}
             {product.segment === 'retail' && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-900 bg-emerald-100 rounded sm:rounded-md shadow-xs">
-                Retail · In Stock
+              <span className={`inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider rounded sm:rounded-md shadow-xs ${
+                isOutOfStock ? 'text-rose-900 bg-rose-100' : 'text-emerald-900 bg-emerald-100'
+              }`}>
+                {isOutOfStock ? 'Out of Stock' : 'Retail · In Stock'}
               </span>
             )}
           </div>
@@ -150,9 +157,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <span className="text-slate-400 text-[10px] sm:text-xs">({product.reviewsCount} reviews)</span>
               <span className="text-slate-300">·</span>
               <span className={`text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full ${
-                product.inStock ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                !isOutOfStock ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
               }`}>
-                {product.inStock ? 'In Stock' : 'Out of Stock'}
+                {!isOutOfStock ? 'In Stock' : 'Out of Stock'}
               </span>
             </div>
 
@@ -247,11 +254,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <span className="truncate">{product.originCountry || 'Import'}</span>
             </span>
           )}
-          {product.segment === 'retail' && (
+          {isOutOfStock ? (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-rose-900 bg-rose-100 rounded sm:rounded-md shadow-xs truncate">
+              Out of Stock
+            </span>
+          ) : product.segment === 'retail' ? (
             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-900 bg-emerald-100 rounded sm:rounded-md shadow-xs truncate">
               Retail
             </span>
-          )}
+          ) : null}
         </div>
 
         {/* Discount Badge on Image Corner */}

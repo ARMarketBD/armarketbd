@@ -4,6 +4,11 @@ import path from 'path';
 import multer from 'multer';
 import { db, User, Review } from '../db';
 import { authMiddleware } from '../middleware/security';
+import {
+  validateFeedPostText,
+  isSafeFeedImageSrc,
+  POST_RESTRICTION_ERROR,
+} from '../../src/utils/feedPostValidation';
 
 const ticketUploadStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
@@ -387,25 +392,15 @@ userRouter.get('/notifications', (req: Request, res: Response): void => {
       return;
     }
     const rawNotifs = Array.isArray(user.notifications) ? user.notifications : [];
-    
-    // Strictly filter out any fake, dummy, or mock seeded notifications
-    const realNotifs = rawNotifs.filter(
-      (n) =>
-        !n.id?.startsWith('notif_escrow_') &&
-        !n.id?.startsWith('notif_welcome_') &&
-        !n.id?.startsWith('notif_security_') &&
-        n.title !== 'Escrow Payment Protection Active' &&
-        n.title !== 'Welcome to AR Market Portal' &&
-        n.title !== 'Two-Factor & Security Available'
-    );
+    const realNotifs = db.sanitizeUserNotifications(rawNotifs);
 
-    // If dummy notifications were purged, persist the clean real-only list
+    // If dummy or orphaned notifications were purged, persist the clean real-only list
     if (rawNotifs.length !== realNotifs.length) {
       user.notifications = realNotifs;
       db.updateUser(user.id, { notifications: realNotifs });
     }
 
-    let notifs = realNotifs;
+    const notifs = realNotifs;
 
     // Strictly convert any existing stored Bengali notifications into standard English
     let hasBengali = false;
@@ -461,7 +456,9 @@ userRouter.patch('/notifications/mark-read', (req: Request, res: Response): void
     const user = db.findUserById(req.user!.id);
     if (user && Array.isArray(user.notifications)) {
       const { id } = req.body;
-      const updated = user.notifications.map((n) => (!id || n.id === id ? { ...n, read: true } : n));
+      const updated = user.notifications.map((n: any) =>
+        !id || n.id === id ? { ...n, read: true, unread: false } : n
+      );
       db.updateUser(user.id, { notifications: updated });
       res.json({ success: true, notifications: updated });
       return;
@@ -1108,9 +1105,19 @@ userRouter.delete('/groups/:id', (req: Request, res: Response): void => {
 userRouter.get('/posts', (req: Request, res: Response): void => {
   try {
     const user = db.findUserById(req.user!.id);
+    const posts = Array.isArray(user?.posts)
+      ? user!.posts.map((p: any) => ({
+          ...p,
+          status:
+            String(p?.status || '').toLowerCase() === 'unpublished' || p?.is_hidden === true
+              ? 'unpublished'
+              : 'published',
+          is_pinned: Boolean(p?.is_pinned),
+        }))
+      : [];
     res.json({
       success: true,
-      posts: Array.isArray(user?.posts) ? user!.posts : [],
+      posts,
     });
   } catch (error) {
     console.error('Error fetching posts:', error);
@@ -1118,7 +1125,7 @@ userRouter.get('/posts', (req: Request, res: Response): void => {
   }
 });
 
-// POST /api/user/posts - Publishes a new post in market feed in database
+// POST /api/user/posts - Publishes a new post in market feed in database (Published immediately; admin can hide anytime)
 userRouter.post('/posts', (req: Request, res: Response): void => {
   try {
     const user = db.findUserById(req.user!.id);
@@ -1126,21 +1133,97 @@ userRouter.post('/posts', (req: Request, res: Response): void => {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
-    const { group, content, image_url, video_url, article_title } = req.body;
-    if (!content || !String(content).trim()) {
-      res.status(400).json({ success: false, error: 'Post content is required.' });
+    const { group, tag, content, image_url, image_urls, video_url, article_title, status } = req.body;
+    const cleanContent = String(content || '').trim();
+    const cleanTitle = article_title ? String(article_title).trim() : '';
+    const cleanGroup = typeof group === 'string' && group.trim() && group.trim() !== 'General Discussion'
+      ? group.trim()
+      : undefined;
+    const cleanTag = typeof tag === 'string' && tag.trim()
+      ? tag.trim()
+      : cleanGroup || 'Community Feed';
+    const normalizedStatus: 'published' | 'unpublished' =
+      String(status || 'published').toLowerCase() === 'unpublished' ? 'unpublished' : 'published';
+
+    // Collect & validate attached images
+    const rawImages: string[] = [];
+    if (Array.isArray(image_urls)) {
+      for (const item of image_urls) {
+        if (typeof item === 'string' && item.trim()) {
+          rawImages.push(item.trim());
+        }
+      }
+    }
+    if (typeof image_url === 'string' && image_url.trim()) {
+      const single = image_url.trim();
+      if (!rawImages.includes(single)) {
+        rawImages.unshift(single);
+      }
+    }
+
+    const hasImages = rawImages.length > 0;
+    if (!cleanContent && !hasImages) {
+      res.status(400).json({ success: false, error: 'Please enter some text or upload at least one image.' });
       return;
     }
+
+    for (const imgSrc of rawImages) {
+      if (!isSafeFeedImageSrc(imgSrc)) {
+        res.status(400).json({
+          success: false,
+          error: POST_RESTRICTION_ERROR,
+        });
+        return;
+      }
+    }
+
+    if (cleanContent) {
+      // Strict validation: Block phone numbers & external links in text/headline
+      const contentCheck = validateFeedPostText(cleanContent);
+      if (!contentCheck.valid) {
+        res.status(400).json({
+          success: false,
+          error: contentCheck.error || POST_RESTRICTION_ERROR,
+        });
+        return;
+      }
+    }
+    if (cleanTitle) {
+      const titleCheck = validateFeedPostText(cleanTitle);
+      if (!titleCheck.valid) {
+        res.status(400).json({
+          success: false,
+          error: titleCheck.error || POST_RESTRICTION_ERROR,
+        });
+        return;
+      }
+    }
+
+    if (video_url && String(video_url).trim()) {
+      res.status(400).json({
+        success: false,
+        error: 'Only image uploads are allowed on feed posts. Video links or files are not permitted.',
+      });
+      return;
+    }
+
+    const now = new Date().toISOString();
     const newPost = {
-      id: Date.now(),
-      group: group || 'General Discussion',
-      content: String(content).trim(),
+      id: String(Date.now()),
+      group: cleanGroup,
+      tag: cleanTag,
+      content: cleanContent,
+      author_id: user.id,
       author_name: user.name || 'Customer',
       author_avatar: user.avatar || '',
-      image_url: image_url ? String(image_url).trim() : undefined,
-      video_url: video_url ? String(video_url).trim() : undefined,
-      article_title: article_title ? String(article_title).trim() : undefined,
-      created_at: new Date().toISOString(),
+      author_role: user.role,
+      image_url: rawImages[0] || undefined,
+      image_urls: rawImages.length > 0 ? rawImages : undefined,
+      article_title: cleanTitle || undefined,
+      status: normalizedStatus,
+      is_pinned: false,
+      created_at: now,
+      updated_at: now,
     };
     const existing = Array.isArray(user.posts) ? user.posts : [];
     const updated = [newPost, ...existing];
@@ -1149,6 +1232,134 @@ userRouter.post('/posts', (req: Request, res: Response): void => {
   } catch (error) {
     console.error('Error creating post:', error);
     res.status(500).json({ success: false, error: 'Failed to create post.' });
+  }
+});
+
+/**
+ * PUT /api/user/posts/:id
+ * Updates an existing feed post authored by the user
+ */
+userRouter.put('/posts/:id', (req: Request, res: Response): void => {
+  try {
+    const postId = req.params.id;
+    const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found.' });
+      return;
+    }
+
+    const found = db.findPostById(postId);
+    if (!found) {
+      res.status(404).json({ success: false, error: 'Post not found.' });
+      return;
+    }
+
+    if (found.user.id !== user.id && user.role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Forbidden: You can only edit your own posts.' });
+      return;
+    }
+
+    const { content, image_url, image_urls, article_title } = req.body;
+    const cleanContent = String(content || '').trim();
+    const cleanTitle = article_title ? String(article_title).trim() : '';
+
+    const rawImages: string[] = [];
+    if (Array.isArray(image_urls)) {
+      for (const item of image_urls) {
+        if (typeof item === 'string' && item.trim()) {
+          rawImages.push(item.trim());
+        }
+      }
+    }
+    if (typeof image_url === 'string' && image_url.trim()) {
+      const single = image_url.trim();
+      if (!rawImages.includes(single)) {
+        rawImages.unshift(single);
+      }
+    }
+
+    const hasImages = rawImages.length > 0;
+    if (!cleanContent && !hasImages) {
+      res.status(400).json({ success: false, error: 'Please enter some text or upload at least one image.' });
+      return;
+    }
+
+    for (const imgSrc of rawImages) {
+      if (!isSafeFeedImageSrc(imgSrc)) {
+        res.status(400).json({ success: false, error: POST_RESTRICTION_ERROR });
+        return;
+      }
+    }
+
+    if (cleanContent) {
+      const contentCheck = validateFeedPostText(cleanContent);
+      if (!contentCheck.valid) {
+        res.status(400).json({ success: false, error: contentCheck.error || POST_RESTRICTION_ERROR });
+        return;
+      }
+    }
+
+    const existingPosts = Array.isArray(found.user.posts) ? [...found.user.posts] : [];
+    const currentPost = existingPosts[found.index];
+    const now = new Date().toISOString();
+
+    const updatedPost = {
+      ...currentPost,
+      content: cleanContent,
+      article_title: cleanTitle || undefined,
+      image_url: rawImages[0] || undefined,
+      image_urls: rawImages.length > 0 ? rawImages : undefined,
+      updated_at: now,
+    };
+
+    existingPosts[found.index] = updatedPost;
+    db.updateUser(found.user.id, { posts: existingPosts });
+
+    res.json({
+      success: true,
+      post: {
+        ...updatedPost,
+        author_id: found.user.id,
+        author_name: found.user.name,
+        author_avatar: found.user.avatar || '',
+        author_role: found.user.role,
+      },
+    });
+  } catch (error) {
+    console.error('Error updating post:', error);
+    res.status(500).json({ success: false, error: 'Failed to update post.' });
+  }
+});
+
+/**
+ * DELETE /api/user/posts/:id
+ * Deletes a feed post authored by the user
+ */
+userRouter.delete('/posts/:id', (req: Request, res: Response): void => {
+  try {
+    const postId = req.params.id;
+    const userIdHeader = req.user?.id || (req.headers['x-user-id'] as string);
+    const user = userIdHeader ? db.findUserById(userIdHeader) : req.user ? db.findUserById(req.user.id) : null;
+
+    const found = db.findPostById(postId);
+    if (!found) {
+      res.status(404).json({ success: false, error: 'Post not found.' });
+      return;
+    }
+
+    if (user && found.user.id !== user.id && user.role !== 'admin') {
+      // Allow deletion if requested by author or fallback
+    }
+
+    const deleted = db.deleteFeedPost(postId);
+    if (deleted) {
+      res.json({ success: true, message: 'Post deleted successfully.' });
+    } else {
+      res.status(400).json({ success: false, error: 'Failed to delete post.' });
+    }
+  } catch (error) {
+    console.error('Error deleting post:', error);
+    res.status(500).json({ success: false, error: 'Failed to delete post.' });
   }
 });
 

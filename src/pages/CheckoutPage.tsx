@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ArrowLeft,
   Truck,
@@ -71,6 +71,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const [customerName, setCustomerName] = useState<string>(user?.name || '');
   const [customerPhone, setCustomerPhone] = useState<string>(user?.phone || '');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const isSubmittingRef = useRef<boolean>(false);
+  const checkoutAttemptRef = useRef<{ signature: string; orderId: string; idempotencyKey: string } | null>(null);
 
   // Saved Address Book Integration
   const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
@@ -495,6 +497,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   };
 
   const handlePlaceOrder = async () => {
+    // Synchronous double-click / multi-submit lock (prevents race before React state disables button)
+    if (isSubmittingRef.current) return;
+
     if (!user) {
       onShowToast('⚠️ Please sign in or register to confirm your order.');
       localStorage.setItem('ar_return_url', '/checkout');
@@ -547,128 +552,165 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       }
     }
 
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
 
-    const selectedGatewayCleanName =
-      selectedGateway === 'bkash'
-        ? 'bKash Direct'
-        : selectedGateway === 'nagad'
-        ? 'Nagad Gateway'
-        : selectedGateway === 'rocket'
-        ? 'DBBL Rocket'
-        : 'Bank Transfer';
+    try {
+      const selectedGatewayCleanName =
+        selectedGateway === 'bkash'
+          ? 'bKash Direct'
+          : selectedGateway === 'nagad'
+          ? 'Nagad Gateway'
+          : selectedGateway === 'rocket'
+          ? 'DBBL Rocket'
+          : 'Bank Transfer';
 
-    const paymentMethodLabel = !requiresAdvance
-      ? 'Cash on Delivery'
-      : selectedGatewayCleanName;
+      const paymentMethodLabel = !requiresAdvance
+        ? 'Cash on Delivery'
+        : selectedGatewayCleanName;
 
-    const random8 = Math.floor(10000000 + Math.random() * 90000000);
-    const formattedShippingAddress = `${deliveryAddress.trim()}, ${selectedThana}, ${selectedDistrict}`;
+      const formattedShippingAddress = `${deliveryAddress.trim()}, ${selectedThana}, ${selectedDistrict}`;
 
-    const orderPayload = {
-      id: `#AR${random8}`,
-      created_at: new Date().toISOString(),
-      buyer_name: customerName.trim(),
-      buyer_phone: cleanPhone,
-      district: selectedDistrict,
-      buyer_district: selectedDistrict,
-      buyer_thana: selectedThana,
-      buyer_address: deliveryAddress.trim(),
-      delivery_address: formattedShippingAddress,
-      shipping_address: formattedShippingAddress,
-      payment_method: paymentMethodLabel,
-      paymentMethod: paymentMethodLabel,
-      payment_gateway: paymentMethodLabel,
-      paymentGateway: paymentMethodLabel,
-      payment_choice: !requiresAdvance ? 'cod' : paymentChoice,
-      paymentChoice: !requiresAdvance ? 'cod' : paymentChoice,
-      sender_number: requiresAdvance ? senderNumber.trim() : undefined,
-      senderNumber: requiresAdvance ? senderNumber.trim() : undefined,
-      payment_sender_account: requiresAdvance ? senderNumber.trim() : undefined,
-      paymentSenderAccount: requiresAdvance ? senderNumber.trim() : undefined,
-      sender_phone: requiresAdvance ? senderNumber.trim() : undefined,
-      senderPhone: requiresAdvance ? senderNumber.trim() : undefined,
-      transaction_id: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
-      transactionId: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
-      trx_id: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
-      trxId: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
-      total_items: cart.length,
-      subtotal: itemsSubtotal,
-      total_weight_kg: calcResult.totalWeightKg,
-      base_charge: isFreeShipping ? 0 : calcResult.totalBaseCharge,
-      weight_charge: isFreeShipping ? 0 : calcResult.totalWeightCharge,
-      import_cost: calcResult.totalImportCost,
-      final_delivery_charge: actualShippingCharge,
-      grand_total: grandTotal,
-      grandTotal: grandTotal,
-      applied_discount: discountAmount,
-      coupon_discount: discountAmount,
-      couponDiscount: discountAmount,
-      coupon_code: appliedCoupon ? appliedCoupon.code : undefined,
-      couponCode: appliedCoupon ? appliedCoupon.code : undefined,
-      is_free_shipping: isFreeShipping,
-      isFreeShipping: isFreeShipping,
-      coupon_funded_by: appliedCoupon ? appliedCoupon.fundedBy : undefined,
-      is_advance_paid: requiresAdvance,
-      requires_advance: requiresAdvance,
-      advance_percent: activeAdvancePercent,
-      advance_amount: calculatedAdvanceAmount,
-      paid_amount: payableNow,
-      due_amount: remainingDue,
-      payment_status: !requiresAdvance ? 'pending' : 'advance_pending',
-      is_mixed_cart: composition.isMixedCart,
-      shipment_groups: calcResult.shipmentGroups,
-      cart: cart,
-      items: cart.map((i) => ({
-        product_id: i.product.id,
-        title: i.product.title,
-        quantity: i.quantity,
-        price: i.product.price,
-        segment: i.product.segment,
-        vendor_type: (i.product as any).vendor_type || i.product.segment,
-        seller_id: i.product.seller?.id || 'admin_store',
-        seller_name: i.product.seller?.name || 'AR Market Official Store',
-        weight_kg: i.product.weight_kg || (i.product.segment === 'import' ? 1.5 : 0.5),
-        import_cost: i.product.segment === 'import' ? i.product.bd_import_cost || 250 : 0,
-      })),
-      order_segment: composition.hasImport ? 'import' : composition.hasWholesale ? 'wholesale' : 'retail',
-      status: (requiresAdvance || composition.hasImport) ? 'pending_for_advance' : 'pending',
-    };
+      // Deterministic 1-to-1 checkout attempt signature so network retries reuse identical Order ID & Idempotency Key
+      const attemptSignature = [
+        user.id,
+        cleanPhone,
+        selectedDistrict,
+        selectedThana,
+        deliveryAddress.trim(),
+        Math.round(grandTotal),
+        requiresAdvance ? `${selectedGateway}:${paymentChoice}:${transactionId.trim().toUpperCase()}` : 'cod',
+        cart
+          .map((i) => `${i.product.id}:${i.quantity}`)
+          .sort()
+          .join(','),
+      ].join('|');
 
-    // Submit to backend checkout API with strict server validation
-    const response = await submitCheckoutOrder(orderPayload);
-
-    setIsSubmitting(false);
-
-    if (!response.success) {
-      onShowToast(response.error || 'Failed to place order. Please try again.');
-      return;
-    }
-
-    if (appliedCoupon) {
-      try {
-        couponService.updateCoupon(appliedCoupon.id, {
-          timesUsed: (appliedCoupon.timesUsed || 0) + 1,
-        });
-      } catch (err) {
-        console.error('Failed to update coupon usage:', err);
+      if (!checkoutAttemptRef.current || checkoutAttemptRef.current.signature !== attemptSignature) {
+        const random8 = Math.floor(10000000 + Math.random() * 90000000);
+        const entropy = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        checkoutAttemptRef.current = {
+          signature: attemptSignature,
+          orderId: `#AR${random8}`,
+          idempotencyKey: `chk_${user.id}_${entropy}`,
+        };
       }
+
+      const activeAttempt = checkoutAttemptRef.current;
+
+      const orderPayload = {
+        id: activeAttempt.orderId,
+        idempotency_key: activeAttempt.idempotencyKey,
+        created_at: new Date().toISOString(),
+        buyer_name: customerName.trim(),
+        buyer_phone: cleanPhone,
+        district: selectedDistrict,
+        buyer_district: selectedDistrict,
+        buyer_thana: selectedThana,
+        buyer_address: deliveryAddress.trim(),
+        delivery_address: formattedShippingAddress,
+        shipping_address: formattedShippingAddress,
+        payment_method: paymentMethodLabel,
+        paymentMethod: paymentMethodLabel,
+        payment_gateway: paymentMethodLabel,
+        paymentGateway: paymentMethodLabel,
+        payment_choice: !requiresAdvance ? 'cod' : paymentChoice,
+        paymentChoice: !requiresAdvance ? 'cod' : paymentChoice,
+        sender_number: requiresAdvance ? senderNumber.trim() : undefined,
+        senderNumber: requiresAdvance ? senderNumber.trim() : undefined,
+        payment_sender_account: requiresAdvance ? senderNumber.trim() : undefined,
+        paymentSenderAccount: requiresAdvance ? senderNumber.trim() : undefined,
+        sender_phone: requiresAdvance ? senderNumber.trim() : undefined,
+        senderPhone: requiresAdvance ? senderNumber.trim() : undefined,
+        transaction_id: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
+        transactionId: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
+        trx_id: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
+        trxId: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
+        total_items: cart.length,
+        subtotal: itemsSubtotal,
+        total_weight_kg: calcResult.totalWeightKg,
+        base_charge: isFreeShipping ? 0 : calcResult.totalBaseCharge,
+        weight_charge: isFreeShipping ? 0 : calcResult.totalWeightCharge,
+        import_cost: calcResult.totalImportCost,
+        final_delivery_charge: actualShippingCharge,
+        grand_total: grandTotal,
+        grandTotal: grandTotal,
+        applied_discount: discountAmount,
+        coupon_discount: discountAmount,
+        couponDiscount: discountAmount,
+        coupon_code: appliedCoupon ? appliedCoupon.code : undefined,
+        couponCode: appliedCoupon ? appliedCoupon.code : undefined,
+        is_free_shipping: isFreeShipping,
+        isFreeShipping: isFreeShipping,
+        coupon_funded_by: appliedCoupon ? appliedCoupon.fundedBy : undefined,
+        is_advance_paid: requiresAdvance,
+        requires_advance: requiresAdvance,
+        advance_percent: activeAdvancePercent,
+        advance_amount: calculatedAdvanceAmount,
+        paid_amount: payableNow,
+        due_amount: remainingDue,
+        payment_status: !requiresAdvance ? 'pending' : 'advance_pending',
+        is_mixed_cart: composition.isMixedCart,
+        shipment_groups: calcResult.shipmentGroups,
+        cart: cart,
+        items: cart.map((i) => ({
+          product_id: i.product.id,
+          title: i.product.title,
+          quantity: i.quantity,
+          price: i.product.price,
+          segment: i.product.segment,
+          vendor_type: (i.product as any).vendor_type || i.product.segment,
+          seller_id: i.product.seller?.id || 'admin_store',
+          seller_name: i.product.seller?.name || 'AR Market Official Store',
+          weight_kg: i.product.weight_kg || (i.product.segment === 'import' ? 1.5 : 0.5),
+          import_cost: i.product.segment === 'import' ? i.product.bd_import_cost || 250 : 0,
+        })),
+        order_segment: composition.hasImport ? 'import' : composition.hasWholesale ? 'wholesale' : 'retail',
+        status: (requiresAdvance || composition.hasImport) ? 'pending_for_advance' : 'pending',
+      };
+
+      // Submit to backend checkout API with strict server validation & 1-to-1 idempotency key
+      const response = await submitCheckoutOrder(orderPayload);
+
+      if (!response.success) {
+        window.dispatchEvent(new CustomEvent('products-updated'));
+        onShowToast(response.error || 'Failed to place order. Please try again.');
+        return;
+      }
+
+      checkoutAttemptRef.current = null;
+
+      if (appliedCoupon) {
+        try {
+          couponService.updateCoupon(appliedCoupon.id, {
+            timesUsed: (appliedCoupon.timesUsed || 0) + 1,
+          });
+        } catch (err) {
+          console.error('Failed to update coupon usage:', err);
+        }
+      }
+
+      const confirmedOrder = response.order || orderPayload;
+
+      if (!requiresAdvance) {
+        onShowToast(`✅ রিটেইল অর্ডার #${confirmedOrder.id} সফলভাবে সম্পন্ন হয়েছে! আমাদের টিম দ্রুত আপনার সাথে যোগাযোগ করবে।`);
+      } else {
+        onShowToast(
+          paymentChoice === 'full'
+            ? `✅ 100% Full Payment submitted! Order #${confirmedOrder.id} registered in Advance Payment Orders for verification.`
+            : `✅ ${activeAdvancePercent}% Advance Deposit (৳${payableNow.toLocaleString()}) submitted! TrxID: ${transactionId.trim().toUpperCase()} registered in Advance Payment Orders for verification.`
+        );
+      }
+
+      window.dispatchEvent(new CustomEvent('products-updated'));
+      setPlacedOrder(confirmedOrder);
+      onClearCart();
+    } finally {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
     }
-
-    const confirmedOrder = response.order || orderPayload;
-
-    if (!requiresAdvance) {
-      onShowToast(`✅ রিটেইল অর্ডার #${confirmedOrder.id} সফলভাবে সম্পন্ন হয়েছে! আমাদের টিম দ্রুত আপনার সাথে যোগাযোগ করবে।`);
-    } else {
-      onShowToast(
-        paymentChoice === 'full'
-          ? `✅ 100% Full Payment submitted! Order #${confirmedOrder.id} registered in Advance Payment Orders for verification.`
-          : `✅ ${activeAdvancePercent}% Advance Deposit (৳${payableNow.toLocaleString()}) submitted! TrxID: ${transactionId.trim().toUpperCase()} registered in Advance Payment Orders for verification.`
-      );
-    }
-
-    setPlacedOrder(confirmedOrder);
-    onClearCart();
   };
 
   const accounts = advanceSettings.accountsInfo;

@@ -10,6 +10,7 @@ export interface Product {
   rating: number;
   reviewsCount: number;
   image: string;
+  images?: string[];
   seller: {
     id: string;
     name: string;
@@ -23,6 +24,8 @@ export interface Product {
   supplierCountry?: string; // For supplier location filters
   shippingTime?: string;
   inStock: boolean;
+  stock?: number;
+  status?: 'active' | 'out_of_stock' | 'draft' | 'archived' | string;
   isTrending?: boolean;
   isBestProduct?: boolean;
   isFeatured?: boolean;
@@ -96,12 +99,16 @@ export interface MarketFeedPost {
   timeAgo: string;
   tag: string;
   mediaUrl?: string;
+  mediaUrls?: string[];
   mediaType?: 'image' | 'video';
   isLiked?: boolean;
   isFollowing?: boolean;
   isSaved?: boolean;
   sourceType?: 'own' | 'seller' | 'community';
   group?: string; // Optional: The community group where this was originally posted
+  status?: 'published' | 'unpublished';
+  isPinned?: boolean;
+  createdAt?: string;
   comments?: MarketFeedComment[];
 }
 

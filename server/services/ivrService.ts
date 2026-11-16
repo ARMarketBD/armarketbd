@@ -3,6 +3,60 @@ import fs from 'fs';
 import path from 'path';
 import { db, Order } from '../db';
 
+function isSyntheticOrTestOrderId(orderId?: string): boolean {
+  const upper = String(orderId || '').trim().toUpperCase();
+  return (
+    !upper ||
+    upper.startsWith('ORD-TEST') ||
+    upper.startsWith('SIM-') ||
+    upper.startsWith('DUMMY-') ||
+    upper.startsWith('FAKE-') ||
+    upper.startsWith('TEST-') ||
+    upper.includes('MOCK')
+  );
+}
+
+function isRealOrderEligibleForIvrQueue(o: Order): boolean {
+  if (!o || !o.id || isSyntheticOrTestOrderId(o.id)) return false;
+  if (!o.buyer_id || String(o.buyer_id).trim() === '') return false;
+  if (!Array.isArray(o.items) || o.items.length === 0) return false;
+  if (Number(o.total_amount || 0) <= 0) return false;
+  const cleanPhone = String(o.buyer_phone || '').replace(/[\s-]/g, '');
+  if (cleanPhone.length < 10) return false;
+
+  if (
+    o.status === 'confirmed' ||
+    o.status === 'delivered' ||
+    o.status === 'completed' ||
+    o.status === 'cancelled' ||
+    o.status === 'rejected' ||
+    o.payment_status === 'rejected' ||
+    o.ivr_status === 'confirmed' ||
+    o.ivr_status === 'cancelled'
+  ) {
+    return false;
+  }
+
+  if (
+    o.ivr_status === 'unanswered' ||
+    o.ivr_status === 'busy' ||
+    o.ivr_status === 'failed' ||
+    o.ivr_status === 'manual_review_needed'
+  ) {
+    return false;
+  }
+
+  if (
+    o.status === 'pending_for_advance' ||
+    o.ivr_status === 'pending_advance_verification' ||
+    (o.requires_advance && o.payment_status === 'advance_pending')
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
 const SETTINGS_FILE = path.join(process.cwd(), 'data', 'platform_settings.json');
 
 // Secret Encryption Key for IP PBX API Authorization Key (AES-256-GCM / AES-256-CBC)
@@ -296,8 +350,8 @@ export async function dispatchOutboundIvrCall(
 
   const latencyMs = Math.max(12, Date.now() - startTime);
 
-  // Update order record in database
-  if (order) {
+  // Update order record in database ONLY if it is a genuine persisted order (never synthetic/test orders)
+  if (order && !isSyntheticOrTestOrderId(orderId)) {
     const newAttemptCount = (order.ivr_attempts || 0) + 1;
     const nowIso = new Date().toISOString();
     const nextRetryDate = new Date(Date.now() + settings.retryInterval * 60 * 1000).toISOString();
@@ -331,11 +385,17 @@ export async function dispatchOutboundIvrCall(
 }
 
 /**
- * Triggers a standalone Test Call for Admin Connectivity Verification
+ * Triggers a standalone Test Call for Admin Connectivity Verification (strictly dry-run; never creates orders or queue items)
  */
 export async function triggerTestCall(testPhone: string = '+880 1711-000000', testOrderId?: string) {
-  const orderId = testOrderId || `ORD-TEST-${Math.floor(1000 + Math.random() * 9000)}`;
-  return dispatchOutboundIvrCall(orderId, testPhone, false);
+  const safeTestId = testOrderId && !isSyntheticOrTestOrderId(testOrderId)
+    ? `DRYRUN-${testOrderId.replace(/[^A-Za-z0-9_-]/g, '')}`
+    : `ORD-TEST-${Math.floor(1000 + Math.random() * 9000)}`;
+  const result = await dispatchOutboundIvrCall(safeTestId, testPhone, false);
+  return {
+    ...result,
+    dryRunTest: true,
+  };
 }
 
 /**
@@ -700,67 +760,20 @@ export function syncAndBalanceQueue(): void {
   const orderMap = new Map(allOrders.map((o) => [o.id, o]));
 
   // 1. Clean up active calls:
-  // Remove any order that has been confirmed, cancelled, delivered, or moved to failed/unanswered
+  // Remove any order that is missing, synthetic, rejected, confirmed, cancelled, delivered, or moved to failed/unanswered
   for (const [orderId] of Array.from(activeCallsMap.entries())) {
     const o = orderMap.get(orderId);
-    if (!o) {
-      activeCallsMap.delete(orderId);
-      continue;
-    }
-    const isResolved =
-      o.status === 'confirmed' ||
-      o.status === 'delivered' ||
-      o.status === 'completed' ||
-      o.status === 'cancelled' ||
-      o.ivr_status === 'confirmed' ||
-      o.ivr_status === 'cancelled';
-    const isFailedOrUnanswered =
-      o.ivr_status === 'unanswered' ||
-      o.ivr_status === 'busy' ||
-      o.ivr_status === 'failed' ||
-      o.ivr_status === 'manual_review_needed';
-
-    if (isResolved || isFailedOrUnanswered) {
+    if (!o || !isRealOrderEligibleForIvrQueue(o)) {
       activeCallsMap.delete(orderId);
     }
   }
 
-  // 2. Filter eligible orders that belong in the IVR confirmation pipeline:
-  // Must NOT be resolved (confirmed/cancelled/delivered)
-  // Must NOT be in failed/unanswered/manual_review_needed
-  // Must NOT be awaiting advance payment verification (these wait in Advance Payment Orders)
+  // 2. Strictly whitelist only genuine customer orders eligible for the IVR confirmation pipeline (deduplicated by order ID)
+  const seenOrderIds = new Set<string>();
   const eligibleOrders = allOrders.filter((o) => {
-    // Exclude resolved
-    if (
-      o.status === 'confirmed' ||
-      o.status === 'delivered' ||
-      o.status === 'completed' ||
-      o.status === 'cancelled' ||
-      o.ivr_status === 'confirmed' ||
-      o.ivr_status === 'cancelled'
-    ) {
-      return false;
-    }
-
-    // Exclude failed / unanswered / manual review (these belong in Failed Calls & Unanswered table)
-    if (
-      o.ivr_status === 'unanswered' ||
-      o.ivr_status === 'busy' ||
-      o.ivr_status === 'failed' ||
-      o.ivr_status === 'manual_review_needed'
-    ) {
-      return false;
-    }
-
-    // Exclude advance orders pending admin verification
-    if (
-      o.status === 'pending_for_advance' ||
-      o.ivr_status === 'pending_advance_verification' ||
-      (o.requires_advance && o.payment_status === 'advance_pending')
-    ) {
-      return false;
-    }
-
+    if (!isRealOrderEligibleForIvrQueue(o)) return false;
+    if (seenOrderIds.has(o.id)) return false;
+    seenOrderIds.add(o.id);
     return true;
   });
 
@@ -786,9 +799,14 @@ export function syncAndBalanceQueue(): void {
     const nextOrder = waitingOrders.shift();
     if (!nextOrder) break;
 
-    const callId = `call_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const attempts = (nextOrder.ivr_attempts || 0) + 1;
-    const phone = nextOrder.buyer_phone || '+880 1711-000000';
+    const alreadyHasCall = nextOrder.ivr_status === 'calling' && Boolean(nextOrder.ivr_call_id);
+    const callId = alreadyHasCall && nextOrder.ivr_call_id
+      ? nextOrder.ivr_call_id
+      : `call_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const attempts = alreadyHasCall && (nextOrder.ivr_attempts || 0) > 0
+      ? Number(nextOrder.ivr_attempts || 1)
+      : (nextOrder.ivr_attempts || 0) + 1;
+    const phone = nextOrder.buyer_phone || '';
     const customerName = nextOrder.buyer_name || 'Customer';
     const amount = nextOrder.total_amount || 0;
 
@@ -798,19 +816,19 @@ export function syncAndBalanceQueue(): void {
       phone,
       customerName,
       amount,
-      startedAt: Date.now(),
+      startedAt: alreadyHasCall && nextOrder.ivr_last_call ? new Date(nextOrder.ivr_last_call).getTime() || Date.now() : Date.now(),
       attempts,
     });
 
-    db.updateOrder(nextOrder.id, {
-      ivr_status: 'calling',
-      ivr_call_id: callId,
-      ivr_attempts: attempts,
-      ivr_last_call: new Date().toISOString(),
-      ivr_notes: `Outbound IVR call dispatched (attempt ${attempts}/3) to ${phone}. Awaiting customer DTMF response.`,
-    });
-
-    console.log(`[IVR FIFO Auto-Dialer] Promoted Order #${nextOrder.id} to Active Call (${activeCallsMap.size}/${MAX_CONCURRENT_CHANNELS})`);
+    if (!alreadyHasCall) {
+      db.updateOrder(nextOrder.id, {
+        ivr_status: 'calling',
+        ivr_call_id: callId,
+        ivr_attempts: attempts,
+        ivr_last_call: new Date().toISOString(),
+        ivr_notes: `Outbound IVR call dispatched (attempt ${attempts}/3) to ${phone}. Awaiting customer DTMF response.`,
+      });
+    }
   }
 
   // 5. Update callQueueList strictly with remaining waiting orders
@@ -818,7 +836,7 @@ export function syncAndBalanceQueue(): void {
   waitingOrders.forEach((o, index) => {
     callQueueList.push({
       orderId: o.id,
-      phone: o.buyer_phone || '+880 1711-000000',
+      phone: o.buyer_phone || '',
       customerName: o.buyer_name || 'Customer',
       amount: o.total_amount || 0,
       enqueuedAt: new Date(o.created_at || o.updated_at || Date.now()).getTime(),
@@ -835,16 +853,47 @@ export function syncAndBalanceQueue(): void {
 }
 
 /**
- * Enqueue an order for automatic IVR dialing (Queue / Bulk Orders Management)
+ * Enqueue an order for automatic IVR dialing (Strictly 1-to-1 idempotent for real orders only)
  */
 export async function enqueueOrderForIvr(
   orderId: string,
   _overridePhone?: string,
   _isPriority: boolean = false
 ): Promise<{ status: 'calling' | 'queued'; message: string; callId?: string }> {
+  if (!orderId || isSyntheticOrTestOrderId(orderId)) {
+    return {
+      status: 'queued',
+      message: 'Ignored synthetic/non-existent order ID.',
+    };
+  }
+
   const order = db.findOrderById(orderId);
-  if (order) {
-    db.updateOrder(orderId, {
+  if (!order || !isRealOrderEligibleForIvrQueue(order)) {
+    return {
+      status: 'queued',
+      message: 'Order does not require IVR queueing or is ineligible.',
+    };
+  }
+
+  // Strict idempotency: if already active or already queued, never re-mutate or double enqueue
+  if (activeCallsMap.has(order.id)) {
+    const existingSession = activeCallsMap.get(order.id);
+    return {
+      status: 'calling',
+      callId: existingSession?.callId,
+      message: `Order #${order.id} is already active in Live Calls.`,
+    };
+  }
+  const existingPos = callQueueList.findIndex((item) => item.orderId === order.id);
+  if (existingPos !== -1) {
+    return {
+      status: 'queued',
+      message: `Order #${order.id} is already queued at position #${existingPos + 1}.`,
+    };
+  }
+
+  if (order.ivr_status !== 'queued' && order.ivr_status !== 'calling') {
+    db.updateOrder(order.id, {
       ivr_status: 'queued',
       ivr_notes: 'Enqueued in IVR Auto-Dialer FIFO Queue.',
       updated_at: new Date().toISOString(),
@@ -853,16 +902,16 @@ export async function enqueueOrderForIvr(
 
   syncAndBalanceQueue();
 
-  const isNowActive = activeCallsMap.has(orderId);
+  const isNowActive = activeCallsMap.has(order.id);
   if (isNowActive) {
-    const session = activeCallsMap.get(orderId);
+    const session = activeCallsMap.get(order.id);
     return {
       status: 'calling',
       callId: session?.callId,
       message: `Direct Outbound Call Dispatched on SIP Trunk #${activeCallsMap.size}.`,
     };
   } else {
-    const pos = callQueueList.findIndex((item) => item.orderId === orderId) + 1;
+    const pos = callQueueList.findIndex((item) => item.orderId === order.id) + 1;
     return {
       status: 'queued',
       message: `All ${MAX_CONCURRENT_CHANNELS} channels active. Order placed in Call Queue at position #${pos || callQueueList.length}.`,
@@ -930,14 +979,20 @@ export function getLiveCallMonitor() {
     attempts: item.attempts,
   }));
 
-  // Failed / Unanswered / Busy Calls: strictly those in failed / unanswered / manual review status
+  // Failed / Unanswered / Busy Calls: strictly real orders in failed / unanswered / manual review status
   const failedCalls = allOrders
     .filter(
       (o) =>
-        o.ivr_status === 'unanswered' ||
-        o.ivr_status === 'busy' ||
-        o.ivr_status === 'failed' ||
-        o.ivr_status === 'manual_review_needed'
+        o &&
+        !isSyntheticOrTestOrderId(o.id) &&
+        Array.isArray(o.items) &&
+        o.items.length > 0 &&
+        Number(o.total_amount || 0) > 0 &&
+        o.status !== 'rejected' &&
+        (o.ivr_status === 'unanswered' ||
+          o.ivr_status === 'busy' ||
+          o.ivr_status === 'failed' ||
+          o.ivr_status === 'manual_review_needed')
     )
     .map((o) => ({
       orderId: o.id,
@@ -954,7 +1009,15 @@ export function getLiveCallMonitor() {
 
   // Confirmed Calls via IVR or Super Admin
   const confirmedCalls = allOrders
-    .filter((o) => o.ivr_status === 'confirmed' || o.status === 'confirmed')
+    .filter(
+      (o) =>
+        o &&
+        !isSyntheticOrTestOrderId(o.id) &&
+        Array.isArray(o.items) &&
+        o.items.length > 0 &&
+        Number(o.total_amount || 0) > 0 &&
+        (o.ivr_status === 'confirmed' || o.status === 'confirmed')
+    )
     .slice(0, 15)
     .map((o) => ({
       orderId: o.id,

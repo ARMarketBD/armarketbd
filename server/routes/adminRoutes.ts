@@ -669,6 +669,15 @@ adminRouter.post('/ivr/dispatch-call', async (req: Request, res: Response): Prom
       res.status(400).json({ success: false, error: 'Order ID is required' });
       return;
     }
+    if (db.isSyntheticOrderId(order_id)) {
+      res.status(400).json({ success: false, error: 'Synthetic or test order IDs cannot be dispatched.' });
+      return;
+    }
+    const existingOrder = db.findOrderById(order_id);
+    if (!existingOrder) {
+      res.status(404).json({ success: false, error: `Order #${order_id} does not exist.` });
+      return;
+    }
     const result = await dispatchOutboundIvrCall(order_id, phone);
     res.json(result);
   } catch (error: any) {
@@ -686,6 +695,10 @@ adminRouter.post('/ivr/simulate-keypress', async (req: Request, res: Response): 
     const { order_id, keypress } = req.body;
     if (!order_id || !keypress) {
       res.status(400).json({ success: false, error: 'order_id and keypress are required' });
+      return;
+    }
+    if (db.isSyntheticOrderId(order_id)) {
+      res.status(400).json({ success: false, error: 'Synthetic or test order IDs are not permitted.' });
       return;
     }
 
@@ -880,11 +893,13 @@ adminRouter.get('/notifications', (req: Request, res: Response): void => {
   try {
     const adminUser = db.findUserById(req.user!.id);
     const rawNotifications = adminUser?.notifications || [];
+    const verifiedNotifications = db.sanitizeUserNotifications(rawNotifications);
 
     const sanitizeNotification = (n: any) => {
       const desc = n.description || n.message || '';
       const title = n.title || '';
       const category = n.category || 'order';
+      const isRead = Boolean(n.read) || n.unread === false;
 
       // Check for legacy Bangla order status update
       const banglaMatch = desc.match(/সেলার\s*#?([^\s]+)\s*অর্ডার\s*#?([^\s\-]+)(?:-এর|\s+).*:\s*([A-Za-z0-9_]+)/i);
@@ -900,8 +915,8 @@ adminRouter.get('/notifications', (req: Request, res: Response): void => {
           category: 'order',
           targetView: 'orders',
           type: 'success' as const,
-          unread: n.unread !== undefined ? n.unread : !n.read,
-          read: n.read !== undefined ? n.read : !n.unread,
+          unread: !isRead,
+          read: isRead,
           time: n.time || 'Just now',
           created_at: n.created_at || new Date().toISOString(),
         };
@@ -921,8 +936,8 @@ adminRouter.get('/notifications', (req: Request, res: Response): void => {
           category: 'order',
           targetView: 'orders',
           type: 'success' as const,
-          unread: n.unread !== undefined ? n.unread : !n.read,
-          read: n.read !== undefined ? n.read : !n.unread,
+          unread: !isRead,
+          read: isRead,
           time: n.time || 'Just now',
           created_at: n.created_at || new Date().toISOString(),
         };
@@ -938,8 +953,8 @@ adminRouter.get('/notifications', (req: Request, res: Response): void => {
           category: category || 'alert',
           targetView: n.targetView || (category === 'verification' ? 'seller-verification' : category === 'ticket' ? 'contact-support' : 'orders'),
           type: (n.type as any) || (category === 'verification' ? 'warning' : category === 'ticket' ? 'error' : 'info'),
-          unread: n.unread !== undefined ? n.unread : !n.read,
-          read: n.read !== undefined ? n.read : !n.unread,
+          unread: !isRead,
+          read: isRead,
           time: n.time || 'Just now',
           created_at: n.created_at || new Date().toISOString(),
         };
@@ -948,11 +963,11 @@ adminRouter.get('/notifications', (req: Request, res: Response): void => {
       return null;
     };
 
-    const sanitizedNotifications = rawNotifications
+    const sanitizedNotifications = verifiedNotifications
       .map(sanitizeNotification)
       .filter((n): n is NonNullable<typeof n> => n !== null);
 
-    // Persist cleaned list if fake or unformatted notifications were purged
+    // Persist cleaned list if fake, orphaned, or unformatted notifications were purged
     if (adminUser && rawNotifications.length !== sanitizedNotifications.length) {
       adminUser.notifications = sanitizedNotifications;
       db.updateUser(adminUser.id, { notifications: sanitizedNotifications });
@@ -1879,32 +1894,11 @@ adminRouter.patch('/withdrawals/:id/status', (req: Request, res: Response): void
       return;
     }
 
-    // Compute seller's authoritative net revenue in case transitioning out of rejected back to active
+    // Compute seller's strictly delivery-gated net revenue in case transitioning out of rejected back to active
     const targetRow = db.getAllSellerWithdrawals().find((w) => w.id === id);
     let availableNetRevenue: number | undefined;
     if (targetRow && String(targetRow.status).toLowerCase() === 'rejected' && normalizedStatus !== 'rejected') {
-      const allOrders = db.getAllOrders();
-      const allProducts = db.getAllProducts();
-      let totalSales = 0;
-      for (const order of allOrders) {
-        const st = (order.status || '').toLowerCase();
-        const ivr = (order as any).ivr_status ? String((order as any).ivr_status).toLowerCase() : '';
-        const isCanceled = st === 'cancelled' || st === 'canceled' || ivr === 'cancelled';
-        if (isCanceled) continue;
-        const isDirectSeller = (order as any).seller_id === targetRow.seller_id;
-        const sellerItems = order.items.filter((item) => {
-          const prod = allProducts.find((p) => p.id === item.product_id);
-          return isDirectSeller || prod?.seller_id === targetRow.seller_id || item.seller_id === targetRow.seller_id;
-        });
-        if (isDirectSeller || sellerItems.length > 0) {
-          const itemSum = sellerItems.reduce(
-            (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1),
-            0
-          );
-          totalSales += itemSum > 0 ? itemSum : Number(order.total_amount || 0);
-        }
-      }
-      availableNetRevenue = Math.round(totalSales * 0.95);
+      availableNetRevenue = db.computeSellerFinancialSnapshot(targetRow.seller_id).netRevenue;
     }
 
     const result = db.updateSellerWithdrawalStatus({
@@ -1941,4 +1935,164 @@ adminRouter.patch('/withdrawals/:id/status', (req: Request, res: Response): void
     res.status(500).json({ success: false, error: 'Failed to update withdrawal status.' });
   }
 });
+
+// ==========================================
+// FEED POSTS MODERATION MANAGEMENT
+// ==========================================
+
+/**
+ * GET /api/admin/posts
+ * Returns all feed posts (including Unpublished / Hidden) with status filtering, search, and aggregate counts
+ */
+adminRouter.get('/posts', (req: Request, res: Response): void => {
+  try {
+    const rawStatus = String(req.query.status || 'all').trim().toLowerCase();
+    const searchQuery = String(req.query.q || '').trim().toLowerCase();
+
+    const allPosts = db.getAllPosts({ includeUnpublished: true, status: 'all' });
+
+    const totalCount = allPosts.length;
+    const publishedCount = allPosts.filter((p) => p.status === 'published').length;
+    const unpublishedCount = allPosts.filter((p) => p.status === 'unpublished').length;
+    const pinnedCount = allPosts.filter((p) => Boolean(p.is_pinned)).length;
+
+    let filtered = allPosts;
+    if (rawStatus === 'published') {
+      filtered = filtered.filter((p) => p.status === 'published');
+    } else if (rawStatus === 'unpublished' || rawStatus === 'hidden') {
+      filtered = filtered.filter((p) => p.status === 'unpublished');
+    }
+
+    if (searchQuery) {
+      filtered = filtered.filter((p) => {
+        const haystack = [
+          p.id,
+          p.article_title,
+          p.content,
+          p.group,
+          p.tag,
+          p.author_name,
+          p.author_email,
+          p.author_store_name,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(searchQuery);
+      });
+    }
+
+    res.json({
+      success: true,
+      posts: filtered,
+      stats: {
+        total: totalCount,
+        published: publishedCount,
+        unpublished: unpublishedCount,
+        pinned: pinnedCount,
+      },
+    });
+  } catch (error) {
+    console.error('Error fetching admin feed posts:', error);
+    res.status(500).json({ success: false, error: 'Failed to retrieve feed posts.' });
+  }
+});
+
+/**
+ * PATCH /api/admin/posts/:id/status
+ * Toggles feed post visibility between 'published' and 'unpublished' (Hidden)
+ */
+adminRouter.patch('/posts/:id/status', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    const rawStatus = String(req.body?.status || '').trim().toLowerCase();
+
+    if (rawStatus !== 'published' && rawStatus !== 'unpublished') {
+      res.status(400).json({
+        success: false,
+        error: 'Status must be either "published" or "unpublished".',
+      });
+      return;
+    }
+
+    const updated = db.updatePostModeration(id, { status: rawStatus });
+    if (!updated) {
+      res.status(404).json({ success: false, error: 'Feed post not found.' });
+      return;
+    }
+
+    res.json({
+      success: true,
+      message:
+        rawStatus === 'unpublished'
+          ? 'Post unpublished and hidden from the public Market Feed.'
+          : 'Post published and restored to the public Market Feed.',
+      post: updated,
+    });
+  } catch (error) {
+    console.error('Error updating feed post status:', error);
+    res.status(500).json({ success: false, error: 'Failed to update feed post status.' });
+  }
+});
+
+/**
+ * PATCH /api/admin/posts/:id/pin
+ * Pins or unpins a feed post to prioritize it on the feed
+ */
+adminRouter.patch('/posts/:id/pin', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    const existing = db.findPostById(id);
+    if (!existing) {
+      res.status(404).json({ success: false, error: 'Feed post not found.' });
+      return;
+    }
+
+    const nextPinned =
+      typeof req.body?.is_pinned === 'boolean'
+        ? req.body.is_pinned
+        : !Boolean(existing.post.is_pinned);
+
+    const updated = db.updatePostModeration(id, { is_pinned: nextPinned });
+    if (!updated) {
+      res.status(404).json({ success: false, error: 'Feed post not found.' });
+      return;
+    }
+
+    res.json({
+      success: true,
+      message: nextPinned
+        ? 'Feed post pinned to top of the stream.'
+        : 'Feed post unpinned.',
+      post: updated,
+    });
+  } catch (error) {
+    console.error('Error pinning feed post:', error);
+    res.status(500).json({ success: false, error: 'Failed to update post pin state.' });
+  }
+});
+
+/**
+ * DELETE /api/admin/posts/:id
+ * Permanently removes a feed post from storage
+ */
+adminRouter.delete('/posts/:id', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    const deleted = db.deleteFeedPost(id);
+    if (!deleted) {
+      res.status(404).json({ success: false, error: 'Feed post not found.' });
+      return;
+    }
+
+    res.json({
+      success: true,
+      message: 'Feed post permanently deleted.',
+    });
+  } catch (error) {
+    console.error('Error deleting feed post:', error);
+    res.status(500).json({ success: false, error: 'Failed to delete feed post.' });
+  }
+});
+
 

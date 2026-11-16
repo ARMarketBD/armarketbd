@@ -129,7 +129,7 @@ export interface Product {
   old_price?: number;
   category: string;
   stock: number;
-  status: 'active' | 'draft' | 'archived';
+  status: 'active' | 'out_of_stock' | 'draft' | 'archived';
   image_url?: string;
   video_url?: string;
   vendor_type?: 'Retailer' | 'Wholesaler' | 'Importer';
@@ -269,8 +269,10 @@ export interface Order {
     | 'delivered'
     | 'completed'
     | 'cancelled'
+    | 'rejected'
     | 'manual_review_needed'
     | string;
+  idempotency_key?: string;
   created_at: string;
   updated_at: string;
 }
@@ -632,6 +634,34 @@ function saveProductsToDisk() {
   }
 }
 
+export class InventoryError extends Error {
+  statusCode: number;
+  code: string;
+  constructor(message: string, code = 'OUT_OF_STOCK', statusCode = 400) {
+    super(message);
+    this.name = 'InventoryError';
+    this.statusCode = statusCode;
+    this.code = code;
+  }
+}
+
+function normalizeProductInventoryState(prod: Product): boolean {
+  const prevStock = Number(prod.stock || 0);
+  const prevStatus = prod.status;
+  const clampedStock = Math.max(0, Math.floor(isNaN(prevStock) ? 0 : prevStock));
+  prod.stock = clampedStock;
+
+  if (clampedStock <= 0) {
+    if (prod.status !== 'draft' && prod.status !== 'archived') {
+      prod.status = 'out_of_stock';
+    }
+  } else if (prod.status === 'out_of_stock' || !prod.status) {
+    prod.status = 'active';
+  }
+
+  return prod.stock !== prevStock || prod.status !== prevStatus;
+}
+
 function saveOrdersToDisk() {
   try {
     if (!fs.existsSync(DATA_DIR)) {
@@ -650,7 +680,7 @@ function saveOrdersToDisk() {
         order_segment, coupon_code, coupon_discount, applied_discount, is_free_shipping, coupon_funded_by,
         commission_rate, commission_amount, status, status_history, invoice_number, invoice_url,
         delivery_partner, tracking_code, estimated_delivery, shipping_cost, shipping_address,
-        created_at, updated_at
+        idempotency_key, created_at, updated_at
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
@@ -661,7 +691,7 @@ function saveOrdersToDisk() {
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?
+        ?, ?, ?
       )
       ON CONFLICT(id) DO UPDATE SET
         buyer_id = excluded.buyer_id,
@@ -714,6 +744,7 @@ function saveOrdersToDisk() {
         estimated_delivery = excluded.estimated_delivery,
         shipping_cost = excluded.shipping_cost,
         shipping_address = excluded.shipping_address,
+        idempotency_key = COALESCE(excluded.idempotency_key, orders.idempotency_key),
         updated_at = excluded.updated_at
     `);
 
@@ -754,6 +785,7 @@ function saveOrdersToDisk() {
         o.estimated_delivery || null,
         o.shipping_cost ? Number(o.shipping_cost) : null,
         o.shipping_address || null,
+        o.idempotency_key || null,
         o.created_at || new Date().toISOString(), o.updated_at || new Date().toISOString()
       );
     }
@@ -1034,7 +1066,11 @@ function ensureStorage() {
     }
     users = Array.from(userMap.values());
 
-    const defaultPasswordHash = bcrypt.hashSync('Password123!', 12);
+    let cachedDefaultHash: string | null = null;
+    const getDefaultPasswordHash = () => {
+      if (!cachedDefaultHash) cachedDefaultHash = bcrypt.hashSync('Password123!', 12);
+      return cachedDefaultHash;
+    };
     const now = new Date().toISOString();
 
     // Ensure demo buyer exists (preserving demo accounts)
@@ -1045,7 +1081,7 @@ function ensureStorage() {
         name: 'Alex Merchant',
         email: 'alex@armarketbd.com',
         customer_id: 'CUST-10001',
-        password_hash: defaultPasswordHash,
+        password_hash: getDefaultPasswordHash(),
         role: 'buyer',
         is_verified: true,
         verification_token: null,
@@ -1067,14 +1103,13 @@ function ensureStorage() {
     }
 
     // Ensure armarket super admin exists (Requirement: admin@armarket.com / Admin@2026#Secure)
-    const armarketAdminHash = bcrypt.hashSync('Admin@2026#Secure', 12);
     const existingArmarketAdmin = users.find((u) => u.email.toLowerCase() === 'admin@armarket.com');
     if (!existingArmarketAdmin) {
       users.push({
         id: 'usr_armarket_super_admin',
         name: 'AR Super Admin',
         email: 'admin@armarket.com',
-        password_hash: armarketAdminHash,
+        password_hash: bcrypt.hashSync('Admin@2026#Secure', 12),
         role: 'admin',
         is_verified: true,
         verification_token: null,
@@ -1095,7 +1130,7 @@ function ensureStorage() {
       existingArmarketAdmin.role = 'admin';
       existingArmarketAdmin.is_verified = true;
       if (!existingArmarketAdmin.password_hash || !bcrypt.compareSync('Admin@2026#Secure', existingArmarketAdmin.password_hash)) {
-        existingArmarketAdmin.password_hash = armarketAdminHash;
+        existingArmarketAdmin.password_hash = bcrypt.hashSync('Admin@2026#Secure', 12);
       }
     }
 
@@ -1105,7 +1140,7 @@ function ensureStorage() {
         id: 'usr_demo_admin',
         name: 'Super Administrator',
         email: 'admin@armarketbd.com',
-        password_hash: defaultPasswordHash,
+        password_hash: getDefaultPasswordHash(),
         role: 'admin',
         is_verified: true,
         verification_token: null,
@@ -1131,7 +1166,7 @@ function ensureStorage() {
         id: 'usr_demo_seller',
         name: 'Elena Rostova',
         email: 'seller@armarketbd.com',
-        password_hash: defaultPasswordHash,
+        password_hash: getDefaultPasswordHash(),
         role: 'seller',
         seller_status: 'approved',
         business_type: 'Retailer',
@@ -1165,7 +1200,7 @@ function ensureStorage() {
         id: 'usr_pending_seller_1',
         name: 'Marcus Vance',
         email: 'craftsman@greenworks.io',
-        password_hash: defaultPasswordHash,
+        password_hash: getDefaultPasswordHash(),
         role: 'seller',
         seller_status: 'pending',
         business_type: 'Wholesaler',
@@ -1225,19 +1260,16 @@ function ensureStorage() {
       if (Array.isArray(u.notifications)) {
         u.notifications = u.notifications.filter(
           (n) =>
+            n &&
             !n.id?.startsWith('notif_escrow_') &&
             !n.id?.startsWith('notif_welcome_') &&
             !n.id?.startsWith('notif_security_') &&
+            n.id !== '1' &&
             n.title !== 'Escrow Payment Protection Active' &&
             n.title !== 'Welcome to AR Market Portal' &&
+            n.title !== 'Welcome to AR Market BD Seller Portal' &&
             n.title !== 'Two-Factor & Security Available'
         );
-        if (u.role === 'buyer' && u.id === 'usr_demo_buyer') {
-          // Keep buyer notifications real-only and reset old test unread flags
-          u.notifications = u.notifications.filter(
-            (n) => n.id && !n.id.startsWith('notif_17918') && !n.id.startsWith('notif_17917')
-          );
-        }
       }
     }
 
@@ -1296,6 +1328,17 @@ function ensureStorage() {
           updated_at: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString(),
         },
       ];
+      saveProductsToDisk();
+    }
+
+    // Normalize existing product inventory states (stock <= 0 -> 'out_of_stock')
+    let productsNormalized = false;
+    for (const p of products) {
+      if (normalizeProductInventoryState(p)) {
+        productsNormalized = true;
+      }
+    }
+    if (productsNormalized) {
       saveProductsToDisk();
     }
 
@@ -1390,9 +1433,44 @@ function ensureStorage() {
       '#AR91503124', '#AR10094231', '#AR88190101', '#AR88190102', '#AR88190103',
       '#AR20489112', '#AR31876540', '#AR42918230', '#AR33741718', '#AR21921199'
     ]);
-    orders = Array.from(orderMap.values()).filter((o: any) => !seedOrderIds.has(o.id) && !o.id?.includes('ord_'));
+    const rawOrderCount = orderMap.size;
+    const isSyntheticId = (rawId: unknown): boolean => {
+      const upper = String(rawId || '').trim().toUpperCase();
+      return (
+        upper.startsWith('ORD-TEST') ||
+        upper.startsWith('SIM-') ||
+        upper.startsWith('DUMMY-') ||
+        upper.startsWith('FAKE-') ||
+        upper.startsWith('TEST-') ||
+        upper.includes('MOCK')
+      );
+    };
+    orders = Array.from(orderMap.values()).filter(
+      (o: any) =>
+        o &&
+        o.id &&
+        !seedOrderIds.has(o.id) &&
+        !o.id.includes('ord_') &&
+        !isSyntheticId(o.id) &&
+        Array.isArray(o.items) &&
+        o.items.length > 0 &&
+        Number(o.total_amount || 0) > 0
+    );
 
-    let ordersDirty = false;
+    let ordersDirty = orders.length !== rawOrderCount;
+    if (ordersDirty) {
+      // Remove any purged synthetic/dummy records from SQLite as well
+      try {
+        const validIds = new Set(orders.map((o) => o.id));
+        for (const oldId of orderMap.keys()) {
+          if (!validIds.has(oldId)) {
+            sqlite.prepare('DELETE FROM orders WHERE id = ?').run(oldId);
+          }
+        }
+      } catch (cleanupErr) {
+        console.warn('Order startup sanitization warning:', cleanupErr);
+      }
+    }
     orders.forEach((o) => {
       // Normalize any hardcoded 'bKash Escrow Advance'
       if (o.payment_method === 'bKash Escrow Advance' || o.payment_method === 'bKash Escrow') {
@@ -1432,6 +1510,48 @@ function ensureStorage() {
 
     if (ordersDirty) {
       saveOrdersToDisk();
+    }
+
+    // Prune orphaned notifications that reference non-existent/deleted/test orders and sync read/unread flags
+    let userNotifsSanitized = false;
+    const validOrderIdSet = new Set<string>();
+    for (const o of orders) {
+      if (o?.id) {
+        validOrderIdSet.add(o.id);
+        validOrderIdSet.add(o.id.replace(/^#/, ''));
+      }
+    }
+    for (const u of users) {
+      if (Array.isArray(u.notifications) && u.notifications.length > 0) {
+        const beforeLen = u.notifications.length;
+        const cleaned = u.notifications
+          .filter((n: any) => {
+            if (!n) return false;
+            const text = `${n.title || ''} ${n.message || ''} ${(n as any).description || ''}`;
+            const ordRefs = text.match(/#AR[0-9A-Za-z_-]+/gi) || [];
+            for (const ref of ordRefs) {
+              const cleanRef = ref.trim();
+              if (!validOrderIdSet.has(cleanRef) && !validOrderIdSet.has(cleanRef.replace(/^#/, ''))) {
+                return false;
+              }
+            }
+            if (/ORD-TEST-|DUMMY-|SIM-|MOCK/i.test(text)) return false;
+            return true;
+          })
+          .map((n: any) => {
+            const isRead = Boolean(n.read) || n.unread === false;
+            return { ...n, read: isRead, unread: !isRead };
+          });
+        if (cleaned.length !== beforeLen) {
+          u.notifications = cleaned;
+          userNotifsSanitized = true;
+        } else {
+          u.notifications = cleaned;
+        }
+      }
+    }
+    if (userNotifsSanitized) {
+      saveUsersToDisk();
     }
 
     // 4. Commission Settings Initialization
@@ -1887,14 +2007,26 @@ export const db = {
     return sellers.map((seller) => {
       const sellerProducts = products.filter((p) => p.seller_id === seller.id);
       
-      // Calculate total sales amount for seller
+      // Calculate strictly delivered/completed gross sales amount for seller
       let totalSales = 0;
       for (const order of orders) {
-        if (order.status === 'completed') {
-          for (const item of order.items) {
-            if (item.seller_id === seller.id) {
-              totalSales += item.price * item.quantity;
-            }
+        const st = String(order.status || '').trim().toLowerCase();
+        const ivr = String((order as any).ivr_status || '').trim().toLowerCase();
+        const isCanceled = st === 'cancelled' || st === 'canceled' || st === 'rejected' || ivr === 'cancelled';
+        if (!isCanceled && (st === 'delivered' || st === 'completed')) {
+          const isDirectSeller = (order as any).seller_id === seller.id;
+          const matchingItems = order.items.filter((item) => {
+            if (item.seller_id === seller.id) return true;
+            const prod = products.find((p) => p.id === item.product_id);
+            return prod?.seller_id === seller.id || (isDirectSeller && !item.seller_id);
+          });
+          if (matchingItems.length > 0) {
+            totalSales += matchingItems.reduce(
+              (acc, item) => acc + Number(item.price || 0) * Number(item.quantity || 1),
+              0
+            );
+          } else if (isDirectSeller) {
+            totalSales += Number(order.total_amount || 0);
           }
         }
       }
@@ -1997,6 +2129,47 @@ export const db = {
     return true;
   },
 
+  sanitizeUserNotifications(rawList: any[]): any[] {
+    if (!Array.isArray(rawList)) return [];
+    const validOrderIdSet = new Set<string>();
+    for (const o of orders) {
+      if (o?.id) {
+        validOrderIdSet.add(o.id);
+        validOrderIdSet.add(o.id.replace(/^#/, ''));
+      }
+    }
+    return rawList
+      .filter((n: any) => {
+        if (!n) return false;
+        if (
+          n.id?.startsWith('notif_escrow_') ||
+          n.id?.startsWith('notif_welcome_') ||
+          n.id?.startsWith('notif_security_') ||
+          n.id === '1' ||
+          n.title === 'Escrow Payment Protection Active' ||
+          n.title === 'Welcome to AR Market Portal' ||
+          n.title === 'Welcome to AR Market BD Seller Portal' ||
+          n.title === 'Two-Factor & Security Available'
+        ) {
+          return false;
+        }
+        const text = `${n.title || ''} ${n.message || ''} ${n.description || ''}`;
+        if (/ORD-TEST-|DUMMY-|SIM-|MOCK/i.test(text)) return false;
+        const ordRefs = text.match(/#AR[0-9A-Za-z_-]+/gi) || [];
+        for (const ref of ordRefs) {
+          const cleanRef = ref.trim();
+          if (!validOrderIdSet.has(cleanRef) && !validOrderIdSet.has(cleanRef.replace(/^#/, ''))) {
+            return false;
+          }
+        }
+        return true;
+      })
+      .map((n: any) => {
+        const isRead = Boolean(n.read) || n.unread === false;
+        return { ...n, read: isRead, unread: !isRead };
+      });
+  },
+
   addUserNotification(
     userId: string,
     message: string,
@@ -2043,8 +2216,9 @@ export const db = {
       msg: cleanMessage,
       type,
       read: false,
+      unread: true,
       created_at: new Date().toISOString(),
-    });
+    } as any);
     saveUsersToDisk();
   },
 
@@ -2053,7 +2227,7 @@ export const db = {
     if (!user) return false;
     if (!Array.isArray(user.notifications) || user.notifications.length === 0) return true;
     user.notifications = user.notifications.map((n: any) =>
-      !id || n.id === id ? { ...n, read: true } : n
+      !id || n.id === id ? { ...n, read: true, unread: false } : n
     );
     saveUsersToDisk();
     return true;
@@ -2147,9 +2321,12 @@ export const db = {
     const newProduct: Product = {
       ...productData,
       id,
+      stock: Math.max(0, Math.floor(Number(productData.stock || 0))),
+      status: productData.status || 'active',
       created_at: now,
       updated_at: now,
     };
+    normalizeProductInventoryState(newProduct);
     products.unshift(newProduct);
     saveProductsToDisk();
     return newProduct;
@@ -2158,11 +2335,24 @@ export const db = {
   updateProduct(id: string, updates: Partial<Product>): Product | undefined {
     const index = products.findIndex((p) => p.id === id);
     if (index === -1) return undefined;
-    products[index] = {
+    const prevStatus = products[index].status;
+    const nextProduct: Product = {
       ...products[index],
       ...updates,
       updated_at: new Date().toISOString(),
     };
+    // If product is being restocked above 0 and wasn't explicitly set to draft/archived, restore to active
+    if (
+      updates.stock !== undefined &&
+      Number(updates.stock) > 0 &&
+      prevStatus === 'out_of_stock' &&
+      updates.status !== 'draft' &&
+      updates.status !== 'archived'
+    ) {
+      nextProduct.status = 'active';
+    }
+    normalizeProductInventoryState(nextProduct);
+    products[index] = nextProduct;
     saveProductsToDisk();
     return products[index];
   },
@@ -2183,16 +2373,78 @@ export const db = {
     return true;
   },
 
-  getSellerOverviewStats(sellerId: string) {
+  computeSellerFinancialSnapshot(sellerId: string) {
+    const sellerUser = users.find((u) => u.id === sellerId);
     const sellerProducts = products.filter((p) => p.seller_id === sellerId);
-    const activeProducts = sellerProducts.filter((p) => p.status === 'active').length;
-    const totalProducts = sellerProducts.length;
+    const commSettings = this.getCommissionSettings();
 
-    let totalSales = 0;
-    let netRevenue = 0;
-    let totalOrdersCount = 0;
-    let confirmedOrdersCount = 0;
+    const sellerOrders = orders.filter((o) => {
+      const isDirectSeller = (o as any).seller_id === sellerId;
+      const hasSellerItems = o.items.some((item) => {
+        if (item.seller_id === sellerId) return true;
+        const prod = products.find((p) => p.id === item.product_id);
+        return prod?.seller_id === sellerId || (isDirectSeller && !item.seller_id);
+      });
+      return isDirectSeller || hasSellerItems;
+    });
+
+    // Priority 1: Seller-wise custom commission override (highest priority)
+    let sellerOverridePercent = 0;
+    if (commSettings?.seller_commission_enabled) {
+      const customRule = commSettings.seller_commissions?.find(
+        (s: any) => s.seller_id === sellerId && s.seller_commission_active
+      );
+      if (customRule && Number(customRule.seller_commission_percent || 0) > 0) {
+        sellerOverridePercent = Number(customRule.seller_commission_percent);
+      } else if (
+        sellerUser?.seller_commission_active &&
+        Number(sellerUser?.seller_commission_percent || 0) > 0
+      ) {
+        sellerOverridePercent = Number(sellerUser.seller_commission_percent);
+      }
+    }
+
+    // Priority 3: Platform global commission rate by seller business type
+    let platformPercent = 0;
+    if (commSettings?.platform_commission_enabled) {
+      const bType = String(sellerUser?.business_type || 'Retailer').toLowerCase();
+      if (bType.includes('whole')) {
+        platformPercent = Number(commSettings.wholesaler_commission_percent ?? 2.0);
+      } else if (bType.includes('import')) {
+        platformPercent = Number(commSettings.importer_commission_percent ?? 1.5);
+      } else {
+        platformPercent = Number(commSettings.retailer_commission_percent ?? 3.0);
+      }
+    }
+
+    const resolveCategoryPercent = (categoryRaw?: string): number | null => {
+      if (!commSettings?.category_commission_enabled || !categoryRaw) return null;
+      const catLower = String(categoryRaw).trim().toLowerCase();
+      const matched = commSettings.category_commissions?.find((c: any) => {
+        if (!c.is_active) return false;
+        const nameLower = String(c.category_name || '').trim().toLowerCase();
+        const idLower = String(c.category_id || '').trim().toLowerCase();
+        return (
+          idLower === catLower ||
+          nameLower === catLower ||
+          nameLower.includes(catLower) ||
+          catLower.includes(nameLower.split('&')[0].trim())
+        );
+      });
+      if (matched && Number(matched.category_commission_percent || 0) > 0) {
+        return Number(matched.category_commission_percent);
+      }
+      return null;
+    };
+
+    let totalDeliveredSales = 0;
+    let netRevenueAccum = 0;
+    let totalCommissionDeducted = 0;
+    let totalCodFeeDeducted = 0;
+    let escrowLockedAmount = 0;
+    let escrowOrdersCount = 0;
     let deliveredOrdersCount = 0;
+    let confirmedOrdersCount = 0;
     let pendingOrdersCount = 0;
 
     const recentOrders: Array<{
@@ -2204,35 +2456,12 @@ export const db = {
       status: string;
     }> = [];
 
-    // Exclude unconfirmed, advance-pending, and cancelled/rejected orders
-    const unconfirmedStatuses = [
-      'pending',
-      'pending_for_advance',
-      'advance_pending',
-      'paid_advance',
-      'rejected',
-      'cancelled',
-    ];
+    for (const order of sellerOrders) {
+      const st = String(order.status || '').trim().toLowerCase();
+      const ivr = String((order as any).ivr_status || '').trim().toLowerCase();
+      const isCanceled =
+        st === 'cancelled' || st === 'canceled' || st === 'rejected' || ivr === 'cancelled';
 
-    const commSettings = this.getCommissionSettings();
-    const sellerUser = users.find((u) => u.id === sellerId);
-
-    // Calculate commission rate for net revenue calculation
-    let commissionPercent = 0;
-    if (commSettings?.seller_commission_enabled) {
-      const customSellerComm = commSettings.seller_commissions?.find((s: any) => s.seller_id === sellerId);
-      if (customSellerComm && customSellerComm.seller_commission_active) {
-        commissionPercent = customSellerComm.seller_commission_percent || 0;
-      } else if (commSettings.platform_commission_enabled) {
-        const bType = (sellerUser?.business_type || '').toLowerCase();
-        if (bType.includes('whole')) commissionPercent = commSettings.wholesaler_commission_percent || 2.0;
-        else if (bType.includes('import')) commissionPercent = commSettings.importer_commission_percent || 1.5;
-        else commissionPercent = commSettings.retailer_commission_percent || 3.0;
-      }
-    }
-
-    for (const order of orders) {
-      // Check if order belongs to this seller
       const isDirectSeller = (order as any).seller_id === sellerId;
       const sellerItems = order.items.filter((item) => {
         if (item.seller_id === sellerId) return true;
@@ -2240,67 +2469,207 @@ export const db = {
         return prod?.seller_id === sellerId || (isDirectSeller && !item.seller_id);
       });
 
-      if (!isDirectSeller && sellerItems.length === 0) {
-        continue;
-      }
+      const sellerItemTotal = sellerItems.reduce(
+        (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1),
+        0
+      );
+      const orderGross =
+        sellerItems.length > 0 ? sellerItemTotal : Number(order.total_amount || 0);
 
-      // Check if order is confirmed/delivered
-      if (unconfirmedStatuses.includes(order.status)) {
+      if (isCanceled) {
         pendingOrdersCount++;
         continue;
       }
 
-      // Count this confirmed or delivered order
-      totalOrdersCount++;
+      // STRICT ESCROW GUARDRAIL: Only strictly 'delivered' or 'completed' unlocks payout/revenue
+      const isDelivered = st === 'delivered' || st === 'completed';
 
-      if (order.status === 'delivered' || order.status === 'completed') {
-        deliveredOrdersCount++;
+      if (!isDelivered) {
+        escrowLockedAmount += orderGross;
+        escrowOrdersCount++;
+        if (['pending', 'pending_for_advance', 'advance_pending', 'paid_advance'].includes(st)) {
+          pendingOrdersCount++;
+        } else {
+          confirmedOrdersCount++;
+        }
+        recentOrders.push({
+          orderId: order.id,
+          date: order.created_at,
+          buyerName: order.buyer_name,
+          itemsCount:
+            sellerItems.length > 0
+              ? sellerItems.reduce((acc, it) => acc + Number(it.quantity || 1), 0)
+              : order.items.length,
+          amount: Number(orderGross.toFixed(2)),
+          status: order.status,
+        });
+        continue;
+      }
+
+      // Order is strictly 'delivered' or 'completed'
+      deliveredOrdersCount++;
+      totalDeliveredSales += orderGross;
+
+      const fullOrderGross = Number(order.total_amount || 0);
+      const shareRatio =
+        fullOrderGross > 0 && orderGross < fullOrderGross
+          ? Math.min(1, orderGross / fullOrderGross)
+          : 1;
+
+      // 1. Marketplace Commission Deduction (Priority: Stored Order Amount > Seller Override > Category > Platform)
+      let orderMarketplaceCommission = 0;
+      if (
+        order.marketplace_commission_amount !== undefined &&
+        order.marketplace_commission_amount !== null &&
+        Number(order.marketplace_commission_amount) > 0
+      ) {
+        orderMarketplaceCommission = Number(order.marketplace_commission_amount) * shareRatio;
+      } else if (sellerOverridePercent > 0) {
+        orderMarketplaceCommission = (orderGross * sellerOverridePercent) / 100;
+      } else if (sellerItems.length > 0) {
+        for (const item of sellerItems) {
+          const itemAmount = Number(item.price || 0) * Number(item.quantity || 1);
+          const prod = products.find((p) => p.id === item.product_id);
+          const catPct = resolveCategoryPercent(prod?.category || (item as any).category);
+          const effectivePct = catPct !== null ? catPct : platformPercent;
+          orderMarketplaceCommission += (itemAmount * effectivePct) / 100;
+        }
       } else {
-        confirmedOrdersCount++;
+        orderMarketplaceCommission = (orderGross * platformPercent) / 100;
       }
 
-      const sellerOrderTotal = sellerItems.length > 0
-        ? sellerItems.reduce((acc, it) => acc + (Number(it.price) || 0) * (Number(it.quantity) || 1), 0)
-        : (Number(order.total_amount) || 0);
+      // 2. COD Fee & COD Commission Deduction (Applied for COD / partial-COD orders)
+      const pm = String(order.payment_method || (order as any).paymentMethod || '').toLowerCase();
+      const pc = String((order as any).payment_choice || (order as any).paymentChoice || '').toLowerCase();
+      const hasCodDue = Number((order as any).due_amount || 0) > 0 && pc !== 'full';
+      const isCodOrder =
+        pc === 'cod' || pm.includes('cod') || pm.includes('cash on delivery') || hasCodDue;
 
-      totalSales += sellerOrderTotal;
-
-      // Calculate Net Revenue
-      let orderCommission = 0;
-      if (order.marketplace_commission_amount !== undefined && order.marketplace_commission_amount > 0) {
-        orderCommission = order.marketplace_commission_amount;
-      } else if (commissionPercent > 0) {
-        orderCommission = (sellerOrderTotal * commissionPercent) / 100;
+      let orderCodDeduction = 0;
+      if (
+        order.cod_commission_amount !== undefined &&
+        order.cod_commission_amount !== null &&
+        Number(order.cod_commission_amount) > 0
+      ) {
+        orderCodDeduction = Number(order.cod_commission_amount) * shareRatio;
+      } else if (
+        order.cod_fee !== undefined &&
+        order.cod_fee !== null &&
+        Number(order.cod_fee) > 0
+      ) {
+        const codPct = isCodOrder ? Number(commSettings?.cod_commission_percent ?? 0) : 0;
+        orderCodDeduction = ((orderGross * codPct) / 100) + Number(order.cod_fee) * shareRatio;
+      } else if (isCodOrder) {
+        const codPct = Number(commSettings?.cod_commission_percent ?? 0);
+        const flatCodFee = Number(commSettings?.cod_fee ?? 0);
+        orderCodDeduction = ((orderGross * codPct) / 100) + flatCodFee * shareRatio;
       }
 
-      const orderNet = Math.max(0, sellerOrderTotal - orderCommission);
-      netRevenue += orderNet;
+      const roundedComm = Math.round(orderMarketplaceCommission * 100) / 100;
+      const roundedCod = Math.round(orderCodDeduction * 100) / 100;
+      const orderNet = Math.max(0, Math.round((orderGross - roundedComm - roundedCod) * 100) / 100);
+
+      totalCommissionDeducted += roundedComm;
+      totalCodFeeDeducted += roundedCod;
+      netRevenueAccum += orderNet;
 
       recentOrders.push({
         orderId: order.id,
         date: order.created_at,
         buyerName: order.buyer_name,
-        itemsCount: sellerItems.length > 0 ? sellerItems.reduce((acc, it) => acc + (it.quantity || 1), 0) : order.items.length,
-        amount: Number(sellerOrderTotal.toFixed(2)),
+        itemsCount:
+          sellerItems.length > 0
+            ? sellerItems.reduce((acc, it) => acc + Number(it.quantity || 1), 0)
+            : order.items.length,
+        amount: Number(orderGross.toFixed(2)),
         status: order.status,
       });
     }
 
+    const totalSales = Math.round(totalDeliveredSales * 100) / 100;
+    const netRevenue = Math.round(netRevenueAccum * 100) / 100;
+    const withdrawnAmount = Number(sellerUser?.withdrawn_amount || 0);
+    const currentAmount = Math.max(0, Math.round((netRevenue - withdrawnAmount) * 100) / 100);
+    escrowLockedAmount = Math.round(escrowLockedAmount * 100) / 100;
+    totalCommissionDeducted = Math.round(totalCommissionDeducted * 100) / 100;
+    totalCodFeeDeducted = Math.round(totalCodFeeDeducted * 100) / 100;
+
+    const withdrawals = this.getSellerWithdrawals(sellerId);
+    let pendingAmount = 0;
+    let pendingCount = 0;
+    let paidAmount = 0;
+    let paidCount = 0;
+
+    for (const w of withdrawals) {
+      const wst = String(w.status || 'pending').toLowerCase();
+      const amt = Number(w.amount || 0);
+      if (wst === 'pending' || wst === 'ready') {
+        pendingAmount += amt;
+        pendingCount++;
+      } else if (wst === 'completed' || wst === 'approved' || wst === 'paid') {
+        paidAmount += amt;
+        paidCount++;
+      }
+    }
+
+    pendingAmount = Math.round(pendingAmount * 100) / 100;
+    paidAmount = Math.round(paidAmount * 100) / 100;
+
     return {
-      totalSales: Number(totalSales.toFixed(2)),
-      totalEarnings: Number(totalSales.toFixed(2)),
-      netRevenue: Number(netRevenue.toFixed(2)),
-      totalOrders: totalOrdersCount,
-      confirmedOrdersCount,
+      allProducts: products,
+      sellerProducts,
+      sellerOrders,
+      totalSales,
+      netRevenue,
+      withdrawnAmount,
+      currentAmount,
+      escrowLockedAmount,
+      escrowOrdersCount,
+      totalCommissionDeducted,
+      totalCodFeeDeducted,
+      pendingAmount,
+      pendingCount,
+      paidAmount,
+      paidCount,
+      withdrawals,
       deliveredOrdersCount,
+      confirmedOrdersCount,
+      pendingOrdersCount,
+      recentOrders,
+      sellerUser,
+    };
+  },
+
+  getSellerOverviewStats(sellerId: string) {
+    const snap = this.computeSellerFinancialSnapshot(sellerId);
+    const activeProducts = snap.sellerProducts.filter((p) => p.status === 'active').length;
+    const totalProducts = snap.sellerProducts.length;
+
+    return {
+      totalSales: snap.totalSales,
+      totalEarnings: snap.totalSales,
+      netRevenue: snap.netRevenue,
+      currentAmount: snap.currentAmount,
+      withdrawnAmount: snap.withdrawnAmount,
+      escrowLockedAmount: snap.escrowLockedAmount,
+      escrowOrdersCount: snap.escrowOrdersCount,
+      totalCommissionDeducted: snap.totalCommissionDeducted,
+      totalCodFeeDeducted: snap.totalCodFeeDeducted,
+      pendingAmount: snap.pendingAmount,
+      pendingCount: snap.pendingCount,
+      paidAmount: snap.paidAmount,
+      paidCount: snap.paidCount,
+      totalOrders: snap.sellerOrders.length,
+      confirmedOrdersCount: snap.confirmedOrdersCount,
+      deliveredOrdersCount: snap.deliveredOrdersCount,
       activeProducts,
       totalProducts,
-      pendingOrders: pendingOrdersCount,
-      sellerStatus: sellerUser?.seller_status || 'pending',
-      storeName: sellerUser?.store_name || sellerUser?.name,
-      shopId: sellerUser?.shop_id,
-      businessType: sellerUser?.business_type,
-      recentOrders: recentOrders.slice(0, 10),
+      pendingOrders: snap.pendingOrdersCount,
+      sellerStatus: snap.sellerUser?.seller_status || 'pending',
+      storeName: snap.sellerUser?.store_name || snap.sellerUser?.name,
+      shopId: snap.sellerUser?.shop_id,
+      businessType: snap.sellerUser?.business_type,
+      recentOrders: snap.recentOrders.slice(0, 10),
     };
   },
 
@@ -2330,9 +2699,78 @@ export const db = {
     );
   },
 
+  isSyntheticOrderId(orderId?: string): boolean {
+    const upper = String(orderId || '').trim().toUpperCase();
+    return (
+      !upper ||
+      upper.startsWith('ORD-TEST') ||
+      upper.startsWith('SIM-') ||
+      upper.startsWith('DUMMY-') ||
+      upper.startsWith('FAKE-') ||
+      upper.startsWith('TEST-') ||
+      upper.includes('MOCK')
+    );
+  },
+
+  findOrderByIdempotencyKey(key?: string): Order | undefined {
+    const cleanKey = String(key || '').trim();
+    if (!cleanKey) return undefined;
+    const memMatch = orders.find((o) => o.idempotency_key === cleanKey);
+    if (memMatch) return memMatch;
+    try {
+      const row = sqlite.prepare('SELECT * FROM orders WHERE idempotency_key = ? LIMIT 1').get(cleanKey);
+      if (row) {
+        const parsed = parseOrderRow(row) as Order;
+        if (parsed && parsed.id && !orders.some((o) => o.id === parsed.id)) {
+          orders.unshift(parsed);
+        }
+        return parsed;
+      }
+    } catch (_) {}
+    return undefined;
+  },
+
+  findRecentDuplicateOrder(params: {
+    buyer_id?: string;
+    buyer_phone?: string;
+    items?: { product_id: string; quantity: number }[];
+    total_amount?: number;
+    windowMs?: number;
+  }): Order | undefined {
+    const buyerId = String(params.buyer_id || '').trim();
+    const cleanPhone = String(params.buyer_phone || '').replace(/[\s-]/g, '');
+    const targetAmount = Math.round(Number(params.total_amount || 0));
+    const windowMs = params.windowMs ?? 20000;
+    const reqItems = Array.isArray(params.items) ? params.items : [];
+    if (!buyerId || !cleanPhone || reqItems.length === 0 || targetAmount <= 0) return undefined;
+
+    const buildSig = (list: { product_id: string; quantity: number }[]) =>
+      list
+        .map((i) => `${String(i.product_id || '').trim()}:${Math.max(1, Math.floor(Number(i.quantity || 1)))}`)
+        .sort()
+        .join('|');
+
+    const reqSig = buildSig(reqItems);
+    const now = Date.now();
+
+    return orders.find((o) => {
+      if (o.status === 'cancelled' || o.status === 'rejected') return false;
+      if (String(o.buyer_id || '').trim() !== buyerId) return false;
+      const oPhone = String(o.buyer_phone || '').replace(/[\s-]/g, '');
+      if (oPhone !== cleanPhone) return false;
+      if (Math.round(Number(o.total_amount || 0)) !== targetAmount) return false;
+      const createdMs = new Date(o.created_at || 0).getTime();
+      if (!createdMs || now - createdMs > windowMs) return false;
+      return buildSig(o.items || []) === reqSig;
+    });
+  },
+
   createOrder(orderData: Partial<Order>): Order {
     const random8 = Math.floor(10000000 + Math.random() * 90000000);
     const id = orderData.id || `#AR${random8}`;
+    if (this.isSyntheticOrderId(id)) {
+      throw new InventoryError('Synthetic/dummy order IDs are forbidden.', 'INVALID_ORDER_ID', 400);
+    }
     const now = new Date().toISOString();
 
     const resolvedTrxId =
@@ -2366,6 +2804,7 @@ export const db = {
     const newOrder: Order = {
       ...orderData,
       id,
+      idempotency_key: orderData.idempotency_key ? String(orderData.idempotency_key).trim() : undefined,
       buyer_id: orderData.buyer_id || 'usr_demo_buyer',
       buyer_name: orderData.buyer_name || 'Customer',
       buyer_customer_id: orderData.buyer_customer_id || 'CUST-10001',
@@ -2426,6 +2865,174 @@ export const db = {
     return newOrder;
   },
 
+  createOrderWithInventoryStrict(orderData: Partial<Order>): { order: Order; duplicatePrevented: boolean } {
+    const items = Array.isArray(orderData.items) ? orderData.items : [];
+    if (items.length === 0) {
+      throw new InventoryError('Cannot create an order with empty cart items.', 'EMPTY_ORDER_ITEMS', 400);
+    }
+    if (!orderData.buyer_id || String(orderData.buyer_id).trim() === '') {
+      throw new InventoryError('Authenticated customer ID is required.', 'BUYER_ID_REQUIRED', 401);
+    }
+    if (orderData.id && this.isSyntheticOrderId(orderData.id)) {
+      throw new InventoryError('Synthetic/test order IDs cannot be persisted.', 'INVALID_ORDER_ID', 400);
+    }
+    if (Number(orderData.total_amount || 0) <= 0) {
+      throw new InventoryError('Order total must be greater than zero.', 'INVALID_ORDER_TOTAL', 400);
+    }
+
+    const requestedByProduct = new Map<string, { qty: number; title?: string }>();
+    for (const item of items) {
+      const pid = String(item.product_id || '').trim();
+      if (!pid) continue;
+      const qty = Math.max(1, Math.floor(Number(item.quantity || 1)));
+      const existing = requestedByProduct.get(pid);
+      if (existing) {
+        existing.qty += qty;
+      } else {
+        requestedByProduct.set(pid, { qty, title: item.title });
+      }
+    }
+
+    const cleanIdemKey = orderData.idempotency_key ? String(orderData.idempotency_key).trim() : '';
+    const now = new Date().toISOString();
+    const matchedProducts: { product: Product; prevStock: number; prevStatus: Product['status']; nextStock: number }[] = [];
+
+    sqlite.exec('BEGIN IMMEDIATE');
+    try {
+      // Phase 0: Atomic 1-to-1 Idempotency & Duplicate Check inside SQLite transaction lock
+      if (cleanIdemKey) {
+        const existingByKey = this.findOrderByIdempotencyKey(cleanIdemKey);
+        if (existingByKey) {
+          sqlite.exec('COMMIT');
+          return { order: existingByKey, duplicatePrevented: true };
+        }
+      }
+
+      if (orderData.id) {
+        const existingById = this.findOrderById(orderData.id);
+        if (existingById) {
+          if (existingById.buyer_id === orderData.buyer_id) {
+            sqlite.exec('COMMIT');
+            return { order: existingById, duplicatePrevented: true };
+          }
+          // Generate fresh collision-free ID if same random ID happened to belong to another buyer
+          orderData = {
+            ...orderData,
+            id: `#AR${Math.floor(10000000 + Math.random() * 90000000)}`,
+          };
+        }
+      }
+
+      const recentDup = this.findRecentDuplicateOrder({
+        buyer_id: orderData.buyer_id,
+        buyer_phone: orderData.buyer_phone,
+        items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
+        total_amount: Number(orderData.total_amount || 0),
+        windowMs: 20000,
+      });
+      if (recentDup) {
+        sqlite.exec('COMMIT');
+        return { order: recentDup, duplicatePrevented: true };
+      }
+
+      // Phase 1: Validate all requested items strictly BEFORE mutating anything
+      for (const [pid, reqInfo] of requestedByProduct.entries()) {
+        const prod = products.find((p) => p.id === pid);
+        if (!prod) continue;
+
+        if (prod.status === 'draft' || prod.status === 'archived') {
+          throw new InventoryError(
+            `"${prod.title}" is currently unavailable for purchase.`,
+            'PRODUCT_UNAVAILABLE',
+            400
+          );
+        }
+
+        const currentStock = Math.max(0, Math.floor(Number(prod.stock || 0)));
+        if (currentStock <= 0 || prod.status === 'out_of_stock') {
+          throw new InventoryError(
+            `"${prod.title}" is currently Out of Stock.`,
+            'OUT_OF_STOCK',
+            400
+          );
+        }
+
+        if (reqInfo.qty > currentStock) {
+          throw new InventoryError(
+            `Only ${currentStock} unit${currentStock === 1 ? '' : 's'} remaining for "${prod.title}".`,
+            'INSUFFICIENT_STOCK',
+            400
+          );
+        }
+
+        matchedProducts.push({
+          product: prod,
+          prevStock: prod.stock,
+          prevStatus: prod.status,
+          nextStock: Math.max(0, currentStock - reqInfo.qty),
+        });
+      }
+
+      // Phase 2: Deduct stock and auto-mark 'out_of_stock' if stock hits 0
+      for (const entry of matchedProducts) {
+        entry.product.stock = entry.nextStock;
+        entry.product.updated_at = now;
+        normalizeProductInventoryState(entry.product);
+      }
+
+      if (matchedProducts.length > 0) {
+        saveProductsToDisk();
+      }
+
+      const createdOrder = this.createOrder(orderData);
+      sqlite.exec('COMMIT');
+      return { order: createdOrder, duplicatePrevented: false };
+    } catch (err) {
+      for (const entry of matchedProducts) {
+        entry.product.stock = entry.prevStock;
+        entry.product.status = entry.prevStatus;
+      }
+      try {
+        sqlite.exec('ROLLBACK');
+      } catch (_) {
+        // Ignore rollback failure if already rolled back
+      }
+      throw err;
+    }
+  },
+
+  createOrderWithInventory(orderData: Partial<Order>): Order {
+    return this.createOrderWithInventoryStrict(orderData).order;
+  },
+
+  restoreOrderInventory(orderId: string): boolean {
+    const order = this.findOrderById(orderId);
+    if (!order || (order as any).stock_restored) return false;
+
+    const items = Array.isArray(order.items) ? order.items : [];
+    const now = new Date().toISOString();
+    let productsChanged = false;
+
+    for (const item of items) {
+      const pid = String(item.product_id || '').trim();
+      if (!pid) continue;
+      const prod = products.find((p) => p.id === pid);
+      if (!prod) continue;
+
+      const qty = Math.max(1, Math.floor(Number(item.quantity || 1)));
+      prod.stock = Math.max(0, Math.floor(Number(prod.stock || 0))) + qty;
+      prod.updated_at = now;
+      normalizeProductInventoryState(prod);
+      productsChanged = true;
+    }
+
+    (order as any).stock_restored = true;
+    if (productsChanged) {
+      saveProductsToDisk();
+    }
+    return productsChanged;
+  },
+
   updateOrder(orderId: string, updates: Partial<Order>): Order | undefined {
     if (!orderId) return undefined;
     const cleanId = String(orderId).trim();
@@ -2441,8 +3048,13 @@ export const db = {
         o.id === `#${decodedId.replace(/^#/, '')}`
     );
     if (!order) return undefined;
+    const prevStatus = String(order.status || '').toLowerCase();
     Object.assign(order, updates);
     order.updated_at = new Date().toISOString();
+    const nextStatus = String(order.status || '').toLowerCase();
+    if (nextStatus === 'cancelled' && prevStatus !== 'cancelled') {
+      this.restoreOrderInventory(order.id);
+    }
     saveOrdersToDisk();
     return order;
   },
@@ -2450,6 +3062,7 @@ export const db = {
   updateOrderStatus(orderId: string, status: Order['status']): Order | undefined {
     const order = this.findOrderById(orderId);
     if (!order) return undefined;
+    const prevStatus = String(order.status || '').toLowerCase();
     order.status = status;
     const now = new Date().toISOString();
     order.updated_at = now;
@@ -2473,6 +3086,9 @@ export const db = {
       order.status_history.delivered_at = now;
     } else if (s === 'cancelled') {
       order.status_history.cancelled_at = now;
+      if (prevStatus !== 'cancelled') {
+        this.restoreOrderInventory(order.id);
+      }
     }
     saveOrdersToDisk();
     return order;
@@ -2738,25 +3354,147 @@ export const db = {
     return true;
   },
 
-  getAllPosts() {
+  getAllPosts(options?: {
+    status?: 'all' | 'published' | 'unpublished';
+    includeUnpublished?: boolean;
+  }) {
+    const requestedStatus = options?.status;
+    const includeUnpublished = Boolean(options?.includeUnpublished);
     const allPosts: any[] = [];
+
     for (const u of users) {
       if (Array.isArray(u.posts)) {
         for (const p of u.posts) {
+          if (!p || typeof p !== 'object') continue;
+          const normalizedStatus: 'published' | 'unpublished' =
+            String(p.status || '').toLowerCase() === 'unpublished' || p.is_hidden === true
+              ? 'unpublished'
+              : 'published';
+
+          if (requestedStatus === 'published' && normalizedStatus !== 'published') {
+            continue;
+          }
+          if (requestedStatus === 'unpublished' && normalizedStatus !== 'unpublished') {
+            continue;
+          }
+          if (!requestedStatus && !includeUnpublished && normalizedStatus !== 'published') {
+            continue;
+          }
+
           allPosts.push({
             ...p,
+            id: String(p.id),
+            status: normalizedStatus,
+            is_pinned: Boolean(p.is_pinned),
             author_id: u.id,
             author_name: u.name,
-            author_avatar: u.avatar,
+            author_email: u.email,
+            author_avatar: u.avatar || '',
+            author_role: u.role,
+            author_store_name: u.store_name || '',
+            author_seller_status: u.seller_status || '',
+            author_is_locked: Boolean(u.is_locked),
           });
         }
       }
     }
+
     return allPosts.sort((a, b) => {
-      const dateA = new Date(a.created_at).getTime();
-      const dateB = new Date(b.created_at).getTime();
+      if (Boolean(a.is_pinned) !== Boolean(b.is_pinned)) {
+        return a.is_pinned ? -1 : 1;
+      }
+      const dateA = new Date(a.created_at || 0).getTime();
+      const dateB = new Date(b.created_at || 0).getTime();
       return dateB - dateA;
     });
+  },
+
+  findPostById(postId: string) {
+    const targetId = String(postId);
+    for (const u of users) {
+      if (Array.isArray(u.posts)) {
+        const idx = u.posts.findIndex((p: any) => p && String(p.id) === targetId);
+        if (idx !== -1) {
+          const p = u.posts[idx];
+          const normalizedStatus: 'published' | 'unpublished' =
+            String(p.status || '').toLowerCase() === 'unpublished' || p.is_hidden === true
+              ? 'unpublished'
+              : 'published';
+          return {
+            user: u,
+            index: idx,
+            post: {
+              ...p,
+              id: String(p.id),
+              status: normalizedStatus,
+              is_pinned: Boolean(p.is_pinned),
+              author_id: u.id,
+              author_name: u.name,
+              author_email: u.email,
+              author_avatar: u.avatar || '',
+              author_role: u.role,
+              author_store_name: u.store_name || '',
+            },
+          };
+        }
+      }
+    }
+    return null;
+  },
+
+  updatePostModeration(
+    postId: string,
+    updates: { status?: 'published' | 'unpublished'; is_pinned?: boolean }
+  ) {
+    const found = this.findPostById(postId);
+    if (!found) return null;
+
+    const existingPosts = Array.isArray(found.user.posts) ? [...found.user.posts] : [];
+    const current = existingPosts[found.index];
+    const now = new Date().toISOString();
+
+    const nextStatus: 'published' | 'unpublished' =
+      updates.status !== undefined
+        ? updates.status
+        : String(current.status || '').toLowerCase() === 'unpublished' || current.is_hidden === true
+        ? 'unpublished'
+        : 'published';
+
+    const nextPinned =
+      updates.is_pinned !== undefined ? Boolean(updates.is_pinned) : Boolean(current.is_pinned);
+
+    const updatedRawPost = {
+      ...current,
+      status: nextStatus,
+      is_hidden: nextStatus === 'unpublished',
+      is_pinned: nextPinned,
+      moderated_at: now,
+      updated_at: now,
+    };
+
+    existingPosts[found.index] = updatedRawPost;
+    this.updateUser(found.user.id, { posts: existingPosts });
+
+    return {
+      ...updatedRawPost,
+      id: String(updatedRawPost.id),
+      author_id: found.user.id,
+      author_name: found.user.name,
+      author_email: found.user.email,
+      author_avatar: found.user.avatar || '',
+      author_role: found.user.role,
+      author_store_name: found.user.store_name || '',
+    };
+  },
+
+  deleteFeedPost(postId: string): boolean {
+    const found = this.findPostById(postId);
+    if (!found) return false;
+
+    const existingPosts = Array.isArray(found.user.posts) ? [...found.user.posts] : [];
+    existingPosts.splice(found.index, 1);
+    this.updateUser(found.user.id, { posts: existingPosts });
+    return true;
   },
 
   // ==========================================

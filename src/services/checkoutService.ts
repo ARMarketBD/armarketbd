@@ -133,8 +133,14 @@ export async function submitCheckoutOrder(orderPayload: any): Promise<{
   requires_advance?: boolean;
 }> {
   try {
+    const headers: Record<string, string> = {};
+    if (orderPayload?.idempotency_key) {
+      headers['X-Idempotency-Key'] = String(orderPayload.idempotency_key);
+    }
+
     const res = await secureFetch('/api/checkout', {
       method: 'POST',
+      headers,
       body: JSON.stringify(orderPayload),
     });
 

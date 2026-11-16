@@ -19,9 +19,9 @@
     "banner_image": null,
     "status": "active",
     "times_used": 0,
-    "seller_type": "All Merchants",
     "created_at": "2026-10-23T04:18:12.280Z",
-    "updated_at": "2026-10-23T04:18:12.280Z"
+    "updated_at": "2026-10-23T04:18:12.280Z",
+    "seller_type": "All Merchants"
   },
   {
     "id": "cpn_1792729092289_ncued",
@@ -43,9 +43,9 @@
     "banner_image": null,
     "status": "active",
     "times_used": 0,
-    "seller_type": "All Merchants",
     "created_at": "2026-10-23T04:18:12.289Z",
-    "updated_at": "2026-10-23T04:18:12.289Z"
+    "updated_at": "2026-10-23T04:18:12.289Z",
+    "seller_type": "All Merchants"
   },
   {
     "id": "cpn_1792730785219_n3xx3",
@@ -67,9 +67,9 @@
     "banner_image": null,
     "status": "active",
     "times_used": 0,
-    "seller_type": "All Merchants",
     "created_at": "2026-10-23T04:46:25.219Z",
-    "updated_at": "2026-10-23T04:46:25.219Z"
+    "updated_at": "2026-10-23T04:46:25.219Z",
+    "seller_type": "All Merchants"
   },
   {
     "id": "cpn_1792730785222_tfwgv",
@@ -91,9 +91,9 @@
     "banner_image": null,
     "status": "active",
     "times_used": 0,
-    "seller_type": "All Merchants",
     "created_at": "2026-10-23T04:46:25.222Z",
-    "updated_at": "2026-10-23T04:46:25.222Z"
+    "updated_at": "2026-10-23T04:46:25.222Z",
+    "seller_type": "All Merchants"
   },
   {
     "id": "cpn_test_123",
@@ -114,9 +114,9 @@
     "banner_image": null,
     "status": "active",
     "times_used": 0,
-    "seller_type": "All Merchants",
     "created_at": "2026-10-23T04:49:23.870Z",
-    "updated_at": "2026-10-23T04:49:31.910Z"
+    "updated_at": "2026-10-23T04:49:31.910Z",
+    "seller_type": "All Merchants"
   },
   {
     "id": "cpn_1792730971904_1skqk",
@@ -138,9 +138,9 @@
     "banner_image": null,
     "status": "active",
     "times_used": 0,
-    "seller_type": "All Merchants",
     "created_at": "2026-10-23T04:49:31.904Z",
-    "updated_at": "2026-10-23T04:49:31.904Z"
+    "updated_at": "2026-10-23T04:49:31.904Z",
+    "seller_type": "All Merchants"
   },
   {
     "id": "cpn_1792730971908_zvc9y",
@@ -162,8 +162,8 @@
     "banner_image": null,
     "status": "active",
     "times_used": 0,
-    "seller_type": "All Merchants",
     "created_at": "2026-10-23T04:49:31.908Z",
-    "updated_at": "2026-10-23T04:49:31.908Z"
+    "updated_at": "2026-10-23T04:49:31.908Z",
+    "seller_type": "All Merchants"
   }
 ]

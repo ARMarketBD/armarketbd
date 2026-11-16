@@ -68,47 +68,32 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
     return found || allProducts[0];
   }, [productId, allProducts]);
 
-  // Gallery Images List (Simulate multi-angle luxury product photography)
+  // Gallery Images List (Strictly uploaded product images only - zero dummy/placeholder fallbacks)
   const galleryImages = useMemo(() => {
     if (!product) return [];
-    const baseImg = product.image;
-    return [
-      { id: 'view-1', label: 'Front Perspective', url: baseImg },
-      {
-        id: 'view-2',
-        label: 'Studio Angle',
-        url:
-          product.category.includes('Electronics')
-            ? 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80'
-            : product.category.includes('Fashion')
-            ? 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800&auto=format&fit=crop&q=80'
-            : 'https://images.unsplash.com/photo-1544816155-12df9643f363?w=800&auto=format&fit=crop&q=80',
-      },
-      {
-        id: 'view-3',
-        label: 'Macro Detail',
-        url:
-          product.category.includes('Electronics')
-            ? 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=800&auto=format&fit=crop&q=80'
-            : product.category.includes('Fashion')
-            ? 'https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=800&auto=format&fit=crop&q=80'
-            : 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=800&auto=format&fit=crop&q=80',
-      },
-      {
-        id: 'view-4',
-        label: 'Lifestyle Context',
-        url:
-          product.category.includes('Electronics')
-            ? 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800&auto=format&fit=crop&q=80'
-            : 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&auto=format&fit=crop&q=80',
-      },
-      {
-        id: 'view-5',
-        label: 'Packaging & Seal',
-        url:
-          'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=800&auto=format&fit=crop&q=80',
-      },
+    const seen = new Set<string>();
+    const rawCandidates: unknown[] = [
+      product.image,
+      ...(Array.isArray(product.images) ? product.images : []),
+      ...(Array.isArray((product as any).gallery_images) ? (product as any).gallery_images : []),
+      ...(Array.isArray((product as any).image_urls) ? (product as any).image_urls : []),
     ];
+    const uploadedUrls: string[] = [];
+    for (const candidate of rawCandidates) {
+      if (typeof candidate === 'string') {
+        const trimmed = candidate.trim();
+        if (trimmed && !seen.has(trimmed)) {
+          seen.add(trimmed);
+          uploadedUrls.push(trimmed);
+        }
+      }
+    }
+
+    return uploadedUrls.map((url, idx) => ({
+      id: `view-${idx + 1}`,
+      label: uploadedUrls.length === 1 ? 'Product Image' : `Product Image ${idx + 1}`,
+      url,
+    }));
   }, [product]);
 
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
@@ -133,6 +118,12 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
     String((product as any).vendor_type || '').toLowerCase().includes('import');
   const isWholesaleOrImport = isWholesale || isImport;
 
+  const isOutOfStock =
+    !product.inStock ||
+    product.status === 'out_of_stock' ||
+    (typeof product.stock === 'number' && product.stock <= 0);
+  const maxStock = typeof product.stock === 'number' && product.stock > 0 ? product.stock : Infinity;
+
   const minMoq = isWholesale ? product.moq || 10 : 1;
   const [quantity, setQuantity] = useState<number>(minMoq);
   const [selectedColor, setSelectedColor] = useState<string>('Obsidian Teal');
@@ -151,8 +142,11 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    setActiveImageIndex(0);
     setQuantity(isWholesale ? product.moq || 10 : 1);
   }, [productId, isWholesale, product.moq]);
+
+  const activeGalleryItem = galleryImages[activeImageIndex] || galleryImages[0];
 
   useEffect(() => {
     const handleScroll = () => {
@@ -596,21 +590,28 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     transformStyle: 'preserve-3d',
                   }}
                 >
-                  <img
-                    src={galleryImages[activeImageIndex]?.url || product.image}
-                    alt={product.title}
-                    className="max-w-full max-h-full object-contain filter drop-shadow-[0_20px_35px_rgba(0,128,128,0.18)] transition-all duration-300"
-                  />
+                  {activeGalleryItem?.url ? (
+                    <img
+                      src={activeGalleryItem.url}
+                      alt={product.title}
+                      className="max-w-full max-h-full object-contain filter drop-shadow-[0_20px_35px_rgba(0,128,128,0.18)] transition-all duration-300"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center text-slate-400 gap-2">
+                      <Package className="w-12 h-12" />
+                      <span className="text-xs font-semibold">No product image uploaded</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Zoom Magnifier Lens Window */}
-                {activeViewMode === 'zoom' && zoomCoords.show && (
+                {activeViewMode === 'zoom' && zoomCoords.show && activeGalleryItem?.url && (
                   <div
                     className="absolute z-30 w-48 h-48 rounded-2xl border-2 border-[#008080] shadow-2xl overflow-hidden pointer-events-none bg-white"
                     style={{
                       left: `calc(${zoomCoords.x}% - 96px)`,
                       top: `calc(${zoomCoords.y}% - 96px)`,
-                      backgroundImage: `url(${galleryImages[activeImageIndex]?.url || product.image})`,
+                      backgroundImage: `url(${activeGalleryItem.url})`,
                       backgroundPosition: `${zoomCoords.x}% ${zoomCoords.y}%`,
                       backgroundSize: '350%',
                     }}
@@ -642,10 +643,12 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 )}
 
                 {/* Bottom Left Angle Label Pill */}
-                <div className="absolute bottom-3 left-3 z-20 px-3 py-1.5 rounded-xl bg-white/90 backdrop-blur-md border border-slate-200 text-[11px] font-bold text-slate-700 shadow-sm flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#008080]" />
-                  <span>{galleryImages[activeImageIndex]?.label}</span>
-                </div>
+                {activeGalleryItem?.label && (
+                  <div className="absolute bottom-3 left-3 z-20 px-3 py-1.5 rounded-xl bg-white/90 backdrop-blur-md border border-slate-200 text-[11px] font-bold text-slate-700 shadow-sm flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-[#008080]" />
+                    <span>{activeGalleryItem.label}</span>
+                  </div>
+                )}
 
                 {/* Bottom Right Interactive Hint */}
                 <div className="absolute bottom-3 right-3 z-20 px-3 py-1.5 rounded-xl bg-white/90 backdrop-blur-md border border-slate-200 text-[10px] font-bold text-slate-500 shadow-sm hidden sm:flex items-center gap-1.5">
@@ -658,50 +661,55 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             {/* ========================================================================= */}
             {/* LUXURY HEXAGONAL & CIRCULAR GALLERY THUMBNAIL STRIP                      */}
             {/* ========================================================================= */}
-            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <Eye className="w-3.5 h-3.5 text-[#008080]" />
-                  <span>Multi-Angle Studio Gallery ({galleryImages.length} Perspectives)</span>
-                </span>
-                <span className="text-[11px] font-bold text-[#008080]">
-                  {activeImageIndex + 1} of {galleryImages.length}
-                </span>
-              </div>
+            {galleryImages.length > 0 && (
+              <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <Eye className="w-3.5 h-3.5 text-[#008080]" />
+                    <span>
+                      Multi-Angle Studio Gallery ({galleryImages.length}{' '}
+                      {galleryImages.length === 1 ? 'Image' : 'Images'})
+                    </span>
+                  </span>
+                  <span className="text-[11px] font-bold text-[#008080]">
+                    {Math.min(activeImageIndex + 1, galleryImages.length)} of {galleryImages.length}
+                  </span>
+                </div>
 
-              {/* Unique Hexagonal / Geometric Thumbnail Strip */}
-              <div className="flex items-center gap-3 overflow-x-auto pb-2 scrollbar-thin">
-                {galleryImages.map((img, idx) => {
-                  const isSelected = activeImageIndex === idx;
-                  return (
-                    <button
-                      key={img.id}
-                      type="button"
-                      onClick={() => setActiveImageIndex(idx)}
-                      className={`relative group shrink-0 w-16 sm:w-20 h-16 sm:h-20 rounded-2xl p-1 transition-all duration-300 cursor-pointer ${
-                        isSelected
-                          ? 'bg-gradient-to-tr from-[#008080] via-teal-400 to-amber-500 scale-105 shadow-md ring-2 ring-[#008080]/30'
-                          : 'bg-slate-100 hover:bg-slate-200/80 hover:scale-102'
-                      }`}
-                    >
-                      {/* Inner image wrapper */}
-                      <div className="w-full h-full rounded-xl bg-white overflow-hidden flex items-center justify-center p-1 relative">
-                        <img
-                          src={img.url}
-                          alt={img.label}
-                          className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-110"
-                        />
-                        {isSelected && (
-                          <div className="absolute inset-0 bg-[#008080]/10 flex items-center justify-center">
-                            <span className="w-2 h-2 rounded-full bg-[#008080]" />
-                          </div>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
+                {/* Unique Hexagonal / Geometric Thumbnail Strip */}
+                <div className="flex items-center gap-3 overflow-x-auto pb-2 scrollbar-thin">
+                  {galleryImages.map((img, idx) => {
+                    const isSelected = (galleryImages[activeImageIndex] ? activeImageIndex : 0) === idx;
+                    return (
+                      <button
+                        key={img.id}
+                        type="button"
+                        onClick={() => setActiveImageIndex(idx)}
+                        className={`relative group shrink-0 w-16 sm:w-20 h-16 sm:h-20 rounded-2xl p-1 transition-all duration-300 cursor-pointer ${
+                          isSelected
+                            ? 'bg-gradient-to-tr from-[#008080] via-teal-400 to-amber-500 scale-105 shadow-md ring-2 ring-[#008080]/30'
+                            : 'bg-slate-100 hover:bg-slate-200/80 hover:scale-102'
+                        }`}
+                      >
+                        {/* Inner image wrapper */}
+                        <div className="w-full h-full rounded-xl bg-white overflow-hidden flex items-center justify-center p-1 relative">
+                          <img
+                            src={img.url}
+                            alt={img.label}
+                            className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-110"
+                          />
+                          {isSelected && (
+                            <div className="absolute inset-0 bg-[#008080]/10 flex items-center justify-center">
+                              <span className="w-2 h-2 rounded-full bg-[#008080]" />
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Guaranteed Escrow & Logistics Highlight Badges */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -773,8 +781,12 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   </span>
                 )}
                 {!isWholesale && !isImport && (
-                  <span className="px-2.5 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-900 border border-emerald-300">
-                    Retail · In Stock
+                  <span className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider border ${
+                    isOutOfStock
+                      ? 'bg-rose-100 text-rose-900 border-rose-300'
+                      : 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                  }`}>
+                    {isOutOfStock ? 'Retail · Out of Stock' : 'Retail · In Stock'}
                   </span>
                 )}
               </div>
@@ -842,8 +854,10 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   <span className="text-slate-500">({product.reviewsCount || 24} Verified Reviews)</span>
                 </div>
 
-                <span className="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md text-[11px]">
-                  {product.inStock ? 'Ready for Dispatch' : 'Backorder'}
+                <span className={`font-bold px-2 py-0.5 rounded-md text-[11px] ${
+                  isOutOfStock ? 'text-rose-700 bg-rose-50' : 'text-emerald-700 bg-emerald-50'
+                }`}>
+                  {isOutOfStock ? 'Out of Stock' : 'Ready for Dispatch'}
                 </span>
               </div>
 
@@ -919,18 +933,19 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setQuantity((q) => Math.max(minMoq, q - 1))}
-                    disabled={quantity <= minMoq}
+                    disabled={isOutOfStock || quantity <= minMoq}
                     className="px-3.5 py-2 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors cursor-pointer"
                   >
                     -
                   </button>
                   <span className="px-4 py-2 text-xs font-black font-mono text-slate-900 tabular-nums">
-                    {quantity}
+                    {isOutOfStock ? 0 : quantity}
                   </span>
                   <button
                     type="button"
-                    onClick={() => setQuantity((q) => q + 1)}
-                    className="px-3.5 py-2 text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                    onClick={() => setQuantity((q) => Math.min(maxStock, q + 1))}
+                    disabled={isOutOfStock || quantity >= maxStock}
+                    className="px-3.5 py-2 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors cursor-pointer"
                   >
                     +
                   </button>
@@ -958,7 +973,15 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
 
               {/* Action Buttons: Add to Cart & Buy Now / Pay Advance */}
               <div className="space-y-2.5 pt-2">
-                {isWholesaleOrImport ? (
+                {isOutOfStock ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full py-4 px-6 rounded-2xl bg-rose-50 text-rose-700 border border-rose-200 font-extrabold text-sm flex items-center justify-center gap-2 cursor-not-allowed"
+                  >
+                    <span>Out of Stock · Currently Unavailable</span>
+                  </button>
+                ) : isWholesaleOrImport ? (
                   <>
                     <button
                       type="button"
@@ -1535,13 +1558,15 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
           >
             <X className="w-6 h-6" />
           </button>
-          <img
-            src={galleryImages[activeImageIndex]?.url || product.image}
-            alt={product.title}
-            className="max-w-[90vw] max-h-[85vh] object-contain filter drop-shadow-2xl"
-          />
+          {activeGalleryItem?.url && (
+            <img
+              src={activeGalleryItem.url}
+              alt={product.title}
+              className="max-w-[90vw] max-h-[85vh] object-contain filter drop-shadow-2xl"
+            />
+          )}
           <p className="text-white text-xs font-bold mt-4 bg-white/10 px-4 py-1.5 rounded-full">
-            {galleryImages[activeImageIndex]?.label} · Press ESC or Close to Exit
+            {activeGalleryItem?.label || product.title} · Press ESC or Close to Exit
           </p>
         </div>
       )}

@@ -11,6 +11,7 @@ const uploadsBaseDir = path.resolve(process.cwd(), 'uploads');
 const categoriesUploadDir = path.resolve(uploadsBaseDir, 'categories');
 const brandsUploadDir = path.resolve(uploadsBaseDir, 'brands');
 const offersUploadDir = path.resolve(uploadsBaseDir, 'offers');
+const feedUploadDir = path.resolve(uploadsBaseDir, 'feed');
 
 if (!fs.existsSync(uploadsBaseDir)) {
   fs.mkdirSync(uploadsBaseDir, { recursive: true });
@@ -23,6 +24,9 @@ if (!fs.existsSync(brandsUploadDir)) {
 }
 if (!fs.existsSync(offersUploadDir)) {
   fs.mkdirSync(offersUploadDir, { recursive: true });
+}
+if (!fs.existsSync(feedUploadDir)) {
+  fs.mkdirSync(feedUploadDir, { recursive: true });
 }
 
 // Allowed MIME types and extensions
@@ -473,3 +477,121 @@ uploadRouter.post(
     }
   }
 );
+
+// Strict raster image-only filter for Market Feed posts (Zero videos, SVGs, or other files)
+const FEED_IMAGE_MIME_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+]);
+
+const feedImageUpload = multer({
+  storage,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB per image
+    files: 8,
+  },
+  fileFilter: (_req, file, cb) => {
+    if (!FEED_IMAGE_MIME_TYPES.has(file.mimetype.toLowerCase())) {
+      return cb(new Error('INVALID_FEED_IMAGE_TYPE'));
+    }
+    cb(null, true);
+  },
+});
+
+/**
+ * POST /api/upload/feed-assets
+ * Strictly validates and saves multiple raster images (PNG, JPG, JPEG, WEBP) for Market Feed posts.
+ * Videos and other media formats are strictly rejected.
+ */
+uploadRouter.post(
+  '/feed-assets',
+  (req: Request, res: Response, next: NextFunction) => {
+    feedImageUpload.array('files', 8)(req, res, (err: any) => {
+      if (err) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          res.status(400).json({
+            success: false,
+            error: 'Each image must be 5MB or smaller.',
+          });
+          return;
+        }
+        if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') {
+          res.status(400).json({
+            success: false,
+            error: 'You can upload up to 8 images per post.',
+          });
+          return;
+        }
+        if (err.message === 'INVALID_FEED_IMAGE_TYPE') {
+          res.status(400).json({
+            success: false,
+            error: 'Only image files (PNG, JPG, JPEG, WEBP) are allowed. Videos and other files are not permitted.',
+          });
+          return;
+        }
+        res.status(400).json({
+          success: false,
+          error: err.message || 'Image upload failed.',
+        });
+        return;
+      }
+      next();
+    });
+  },
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const files = (req.files as Express.Multer.File[]) || [];
+      if (!files.length) {
+        res.status(400).json({
+          success: false,
+          error: 'No image files were provided.',
+        });
+        return;
+      }
+
+      const urls: string[] = [];
+      for (const file of files) {
+        const mimetype = file.mimetype.toLowerCase();
+        if (!FEED_IMAGE_MIME_TYPES.has(mimetype)) {
+          res.status(400).json({
+            success: false,
+            error: 'Only PNG, JPG, JPEG, and WEBP images are allowed.',
+          });
+          return;
+        }
+
+        const isSignatureValid = validateBufferMagicBytes(file.buffer, mimetype);
+        if (!isSignatureValid) {
+          res.status(400).json({
+            success: false,
+            error: 'Invalid or corrupted image file signature detected.',
+          });
+          return;
+        }
+
+        const ext = EXTENSION_MAP[mimetype] || '.jpg';
+        const randomToken = crypto.randomBytes(8).toString('hex');
+        const safeFilename = `feed-img-${Date.now()}-${randomToken}${ext}`;
+        const targetPath = path.join(feedUploadDir, safeFilename);
+        await fs.promises.writeFile(targetPath, file.buffer);
+        urls.push(`/uploads/feed/${safeFilename}`);
+      }
+
+      res.json({
+        success: true,
+        urls,
+        count: urls.length,
+        uploadedAt: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      console.error('[UploadRouter] Feed image upload failed:', error);
+      res.status(500).json({
+        success: false,
+        error: 'Internal server error while saving feed images.',
+      });
+    }
+  }
+);
+

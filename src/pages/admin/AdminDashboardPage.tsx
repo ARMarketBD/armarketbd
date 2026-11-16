@@ -26,6 +26,7 @@ import { CouponManagementView } from '../../components/admin/views/CouponManagem
 import { SupportTicketsView } from '../../components/admin/views/SupportTicketsView';
 import { ReviewManagementView } from '../../components/admin/views/ReviewManagementView';
 import { SellerWithdrawalsView } from '../../components/admin/views/SellerWithdrawalsView';
+import { FeedPostManagementView } from '../../components/admin/views/FeedPostManagementView';
 import { GeneralModuleView } from '../../components/admin/views/GeneralModuleView';
 import { useAuth } from '../../context/AuthContext';
 import { adminApi } from '../../services/adminApi';
@@ -95,16 +96,19 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       const notifsRes = await adminApi.getNotifications();
       const notifs = notifsRes.success && Array.isArray(notifsRes.notifications) ? notifsRes.notifications : [];
 
+      const isNotifUnread = (n: any) =>
+        n.unread !== undefined ? Boolean(n.unread) && !Boolean(n.read) : !Boolean(n.read);
+
       const unreadSellers = notifs.filter(
         (n: any) =>
-          (n.unread || !n.read) &&
+          isNotifUnread(n) &&
           (n.targetView === 'manage-sellers' ||
             (n.title && n.title.toLowerCase().includes('seller registration')))
       ).length;
 
       const unreadCustomers = notifs.filter(
         (n: any) =>
-          (n.unread || !n.read) &&
+          isNotifUnread(n) &&
           (n.targetView === 'manage-customers' ||
             (n.title && n.title.toLowerCase().includes('customer account')))
       ).length;
@@ -476,6 +480,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 <ReviewManagementView onShowToast={onShowToast} />
               )}
 
+              {activeView === 'manage-feed-post' && (
+                <FeedPostManagementView onShowToast={onShowToast} />
+              )}
+
               {(activeView === 'payment-requests' || activeView === 'seller-withdrawals') && (
                 <SellerWithdrawalsView onShowToast={onShowToast} />
               )}
@@ -510,6 +518,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 'coupon',
                 'support-tickets',
                 'review-rating',
+                'manage-feed-post',
               ].includes(activeView) && (
                 <GeneralModuleView
                   viewKey={activeView}

@@ -1097,7 +1097,126 @@ export const adminApi = {
       error: 'ফেক বা ডামি অর্ডার তৈরি স্থায়ীভাবে বন্ধ রাখা হয়েছে।',
     };
   },
+
+  /**
+   * Fetch all community/seller feed posts for Admin moderation with optional status & search filters
+   */
+  async getFeedPosts(params?: {
+    status?: 'all' | 'published' | 'unpublished';
+    q?: string;
+  }): Promise<{
+    success: boolean;
+    posts?: AdminFeedPostItem[];
+    stats?: AdminFeedPostStats;
+    error?: string;
+  }> {
+    try {
+      const qs = new URLSearchParams();
+      if (params?.status && params.status !== 'all') qs.append('status', params.status);
+      if (params?.q && params.q.trim()) qs.append('q', params.q.trim());
+      const queryStr = qs.toString();
+      const res = await secureFetch(`/api/admin/posts${queryStr ? `?${queryStr}` : ''}`);
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to load feed posts' };
+    }
+  },
+
+  /**
+   * Publish or Unpublish (Hide) a feed post
+   */
+  async updateFeedPostStatus(
+    id: string,
+    status: 'published' | 'unpublished'
+  ): Promise<{
+    success: boolean;
+    message?: string;
+    post?: AdminFeedPostItem;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch(`/api/admin/posts/${encodeURIComponent(id)}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to update feed post status' };
+    }
+  },
+
+  /**
+   * Pin or Unpin a feed post
+   */
+  async toggleFeedPostPin(
+    id: string,
+    is_pinned: boolean
+  ): Promise<{
+    success: boolean;
+    message?: string;
+    post?: AdminFeedPostItem;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch(`/api/admin/posts/${encodeURIComponent(id)}/pin`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_pinned }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to update feed post pin state' };
+    }
+  },
+
+  /**
+   * Permanently delete a feed post
+   */
+  async deleteFeedPost(id: string): Promise<{
+    success: boolean;
+    message?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch(`/api/admin/posts/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to delete feed post' };
+    }
+  },
 };
+
+export interface AdminFeedPostItem {
+  id: string;
+  author_id: string;
+  author_name: string;
+  author_email?: string;
+  author_avatar?: string;
+  author_role?: string;
+  author_store_name?: string;
+  author_seller_status?: string;
+  author_is_locked?: boolean;
+  group?: string;
+  tag?: string;
+  article_title?: string;
+  content: string;
+  image_url?: string;
+  image_urls?: string[];
+  video_url?: string;
+  status: 'published' | 'unpublished';
+  is_pinned: boolean;
+  created_at: string;
+  updated_at?: string;
+  moderated_at?: string;
+}
+
+export interface AdminFeedPostStats {
+  total: number;
+  published: number;
+  unpublished: number;
+  pinned: number;
+}
 
 export interface AdminWithdrawalRecord {
   id: string;

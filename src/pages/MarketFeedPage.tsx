@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Image as ImageIcon,
-  Video,
   FileText,
   Send,
   ThumbsUp,
@@ -41,14 +40,30 @@ import {
   Flag,
   Trash2,
   AlertOctagon,
+  Pin,
+  Upload,
+  SlidersHorizontal,
+  LayoutGrid,
+  Store,
+  UserCheck,
+  RotateCcw,
+  Pencil,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { secureFetch } from '../services/authApi';
 import { MARKET_FEED_POSTS } from '../data/mockData';
-import { MarketFeedPost, MarketFeedComment } from '../types/marketplace';
+import { MarketFeedPost, MarketFeedComment, Product, ProductSegment } from '../types/marketplace';
 import { DiscoverGroupsCarousel, UnjoinedGroupItem } from '../components/DiscoverGroupsCarousel';
+import { SidebarProductSlider } from '../components/SidebarProductSlider';
+import {
+  validateFeedPostText,
+  POST_RESTRICTION_ERROR,
+} from '../utils/feedPostValidation';
 
 interface MarketFeedPageProps {
+  products?: Product[];
+  onSelectProduct?: (product: Product) => void;
+  onOpenAuth?: () => void;
   onJoinDiscussion?: () => void;
   onViewPost?: (post: MarketFeedPost) => void;
 }
@@ -56,10 +71,93 @@ interface MarketFeedPageProps {
 type FeedFilterType = 'all' | 'sellers' | 'community' | 'own' | 'saved';
 
 export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
+  products,
+  onSelectProduct,
+  onOpenAuth,
   onJoinDiscussion,
   onViewPost,
 }) => {
   const { user, refreshUser } = useAuth();
+  const [isGuestLoginPromptOpen, setIsGuestLoginPromptOpen] = useState(false);
+  const [fallbackProducts, setFallbackProducts] = useState<Product[]>([]);
+
+  useEffect(() => {
+    if (products !== undefined) return;
+    let cancelled = false;
+    fetch('/api/products/public', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.success || !Array.isArray(json.products)) return;
+        const mapped: Product[] = json.products
+          .map((p: any) => {
+            const numericStock = Number(p.stock || 0);
+            const normalizedStatus = String(p.status || 'active').toLowerCase();
+            const segment: ProductSegment =
+              String(p.vendor_type || '').toLowerCase() === 'wholesaler'
+                ? 'wholesale'
+                : String(p.vendor_type || '').toLowerCase() === 'importer'
+                ? 'import'
+                : 'retail';
+            const badgeLower = String(p.badge || '').trim().toLowerCase();
+            return {
+              id: String(p.id),
+              title: p.title,
+              segment,
+              category: p.category || 'General',
+              price: Number(p.price) || 0,
+              originalPrice: p.old_price ? Number(p.old_price) : undefined,
+              rating: 5.0,
+              reviewsCount: 0,
+              image: p.image_url || '',
+              seller: {
+                id: p.seller_id || '',
+                name: p.seller_name || 'Verified Merchant',
+                badge: p.badge || 'Verified Merchant',
+                verified: true,
+              },
+              inStock:
+                numericStock > 0 &&
+                normalizedStatus !== 'out_of_stock' &&
+                normalizedStatus !== 'draft' &&
+                normalizedStatus !== 'archived',
+              stock: numericStock,
+              status: normalizedStatus,
+              isFeatured: Boolean(p.is_featured),
+              isTrending: Boolean(
+                p.is_trending ||
+                  badgeLower === 'hot' ||
+                  badgeLower === 'bestseller' ||
+                  badgeLower === 'trending'
+              ),
+              description: p.description || '',
+            };
+          })
+          .filter((p: Product) => p.inStock && (p.stock ?? 0) > 0);
+        setFallbackProducts(mapped);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [products]);
+
+  const catalogProducts = products ?? fallbackProducts;
+  const featuredProducts = useMemo(
+    () => catalogProducts.filter((p) => p.inStock && p.isFeatured === true),
+    [catalogProducts]
+  );
+  const trendingProducts = useMemo(
+    () => catalogProducts.filter((p) => p.inStock && p.isTrending === true),
+    [catalogProducts]
+  );
+
+  const handleSliderProductClick = (product: Product) => {
+    if (onSelectProduct) {
+      onSelectProduct(product);
+    } else {
+      window.location.href = `/product/${product.id}`;
+    }
+  };
 
   // Profile Sidebar Display Info (Default to Md Mehedi Hasan if not logged in)
   const profileName = user?.name || 'Md Mehedi Hasan';
@@ -139,12 +237,12 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
   // Create Post Modal State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [createPostMode, setCreatePostMode] = useState<'text' | 'photo' | 'video' | 'article'>('text');
-  const [newTitle, setNewTitle] = useState('');
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [newContent, setNewContent] = useState('');
-  const [newTag, setNewTag] = useState('Wholesale Sourcing');
-  const [newMediaUrl, setNewMediaUrl] = useState('');
-  const [newMediaType, setNewMediaType] = useState<'image' | 'video'>('image');
+  const [newImageUrls, setNewImageUrls] = useState<string[]>([]);
+  const [isUploadingFeedImages, setIsUploadingFeedImages] = useState(false);
+  const [isSubmittingFeedPost, setIsSubmittingFeedPost] = useState(false);
+  const [postValidationError, setPostValidationError] = useState<string | null>(null);
   const [actionMenuPostId, setActionMenuPostId] = useState<string | null>(null);
   const [actionLoadingGroup, setActionLoadingGroup] = useState<string | null>(null);
 
@@ -160,6 +258,13 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [reportingGroupName, setReportingGroupName] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState('Spam or Scam Content');
+
+  // Post Report Modal State
+  const [isReportPostModalOpen, setIsReportPostModalOpen] = useState(false);
+  const [reportingPost, setReportingPost] = useState<MarketFeedPost | null>(null);
+  const [postReportReason, setPostReportReason] = useState('Spam or Misleading');
+  const [postReportDetails, setPostReportDetails] = useState('');
+  const [isSubmittingPostReport, setIsSubmittingPostReport] = useState(false);
 
   // Group Delete Modal State (Explicit Confirmation Warning Modal)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -269,47 +374,143 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     }
   }, [unjoinedGroups, trackerKey]);
 
+  const formatPostTimeAgo = useCallback((isoDate?: string): string => {
+    if (!isoDate) return 'Just now';
+    const ts = new Date(isoDate).getTime();
+    if (!Number.isFinite(ts)) return 'Just now';
+    const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diffSec < 60) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    return new Date(ts).toLocaleDateString();
+  }, []);
+
+  const mapBackendPostToFeedPost = useCallback(
+    (p: any, currentUserId?: string): MarketFeedPost => {
+      const gallery: string[] = Array.isArray(p.image_urls)
+        ? p.image_urls.filter((u: any) => typeof u === 'string' && u.trim())
+        : p.image_url
+        ? [p.image_url]
+        : [];
+      const resolvedAuthorId = p.author_id || currentUserId;
+      const cleanGroup =
+        typeof p.group === 'string' && p.group.trim() && p.group.trim() !== 'General Discussion'
+          ? p.group.trim()
+          : undefined;
+      const rawContent = String(p.content || '');
+      return {
+        id: String(p.id),
+        authorId: resolvedAuthorId,
+        author: {
+          id: resolvedAuthorId,
+          name: p.author_name || 'Community Member',
+          role:
+            p.author_role === 'seller'
+              ? 'Verified Seller'
+              : p.author_role === 'admin'
+              ? 'Super Admin'
+              : 'Community Member',
+          avatar: p.author_avatar || '',
+        },
+        title: p.article_title ? String(p.article_title).trim() : '',
+        preview: rawContent.slice(0, 150) + (rawContent.length > 150 ? '...' : ''),
+        content: rawContent,
+        repliesCount: 0,
+        likesCount: 0,
+        timeAgo: formatPostTimeAgo(p.created_at),
+        tag: p.tag || cleanGroup || 'Community Feed',
+        group: cleanGroup,
+        mediaUrl: gallery[0] || p.image_url,
+        mediaUrls: gallery.length > 0 ? gallery : undefined,
+        mediaType: 'image' as const,
+        sourceType:
+          currentUserId && resolvedAuthorId === currentUserId
+            ? 'own'
+            : p.author_role === 'seller'
+            ? 'seller'
+            : 'community',
+        status: 'published',
+        isPinned: Boolean(p.is_pinned),
+        createdAt: p.created_at || new Date().toISOString(),
+      };
+    },
+    [formatPostTimeAgo]
+  );
+
+  const mergeAndSortPosts = useCallback(
+    (realPosts: MarketFeedPost[], prevPosts: MarketFeedPost[]): MarketFeedPost[] => {
+      const prevMap = new Map<string, MarketFeedPost>();
+      for (const item of prevPosts) {
+        prevMap.set(item.id, item);
+      }
+
+      const hydratedReal = realPosts.map((rp) => {
+        const existing = prevMap.get(rp.id);
+        if (!existing) return rp;
+        return {
+          ...rp,
+          isLiked: existing.isLiked,
+          isFollowing: existing.isFollowing,
+          isSaved: existing.isSaved,
+          likesCount: existing.likesCount ?? rp.likesCount,
+          repliesCount: existing.repliesCount ?? rp.repliesCount,
+          comments: existing.comments ?? rp.comments,
+        };
+      });
+
+      const realIds = new Set(hydratedReal.map((r) => r.id));
+      const mockOnly = MARKET_FEED_POSTS.filter((m) => !realIds.has(m.id)).map((m) => {
+        const existing = prevMap.get(m.id);
+        return existing ? { ...m, ...existing, createdAt: undefined } : m;
+      });
+
+      const mockOrder = new Map<string, number>(
+        MARKET_FEED_POSTS.map((m, index) => [m.id, index])
+      );
+
+      return [...hydratedReal, ...mockOnly].sort((a, b) => {
+        if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
+          return a.isPinned ? -1 : 1;
+        }
+        const tsA = a.createdAt ? new Date(a.createdAt).getTime() : NaN;
+        const tsB = b.createdAt ? new Date(b.createdAt).getTime() : NaN;
+        const hasTsA = Number.isFinite(tsA);
+        const hasTsB = Number.isFinite(tsB);
+        if (hasTsA && hasTsB) {
+          return tsB - tsA;
+        }
+        if (hasTsA !== hasTsB) {
+          return hasTsA ? -1 : 1;
+        }
+        return (mockOrder.get(a.id) ?? 0) - (mockOrder.get(b.id) ?? 0);
+      });
+    },
+    []
+  );
+
   // Fetch real posts from backend (including those from community groups)
   const fetchRealPosts = useCallback(async () => {
     try {
-      const res = await fetch('/api/posts');
+      const res = await fetch('/api/posts', {
+        cache: 'no-store',
+        credentials: 'include',
+      });
       if (res.ok) {
         const data = await res.json();
         if (data.success && Array.isArray(data.posts)) {
-          const mappedPosts: MarketFeedPost[] = data.posts.map((p: any) => ({
-            id: String(p.id),
-            authorId: p.author_id,
-            author: {
-              id: p.author_id,
-              name: p.author_name,
-              role: 'Community Member',
-              avatar: p.author_avatar || '',
-            },
-            title: p.article_title || p.content.slice(0, 50) + (p.content.length > 50 ? '...' : ''),
-            preview: p.content.slice(0, 150) + (p.content.length > 150 ? '...' : ''),
-            content: p.content,
-            repliesCount: 0,
-            likesCount: 0,
-            timeAgo: p.created_at ? new Date(p.created_at).toLocaleDateString() : 'Just now',
-            tag: p.group || 'General Discussion',
-            group: p.group,
-            mediaUrl: p.image_url,
-            mediaType: p.video_url ? 'video' : 'image',
-            sourceType: p.author_id === user?.id ? 'own' : 'community',
-          }));
+          const mappedPosts: MarketFeedPost[] = data.posts
+            .filter((p: any) => String(p?.status || 'published').toLowerCase() !== 'unpublished')
+            .map((p: any) => mapBackendPostToFeedPost(p, user?.id));
 
-          setPosts((prev) => {
-            const mockOnly = MARKET_FEED_POSTS.filter(m => !mappedPosts.some(r => r.id === m.id));
-            const merged = [...mappedPosts, ...mockOnly];
-            // Sort merged by ID or created_at if possible (assuming larger ID is newer for Date.now())
-            return merged.sort((a, b) => (b.id > a.id ? 1 : -1));
-          });
+          setPosts((prev) => mergeAndSortPosts(mappedPosts, prev));
         }
       }
     } catch (err) {
       console.error('Error fetching real market feed posts:', err);
     }
-  }, [user?.id]);
+  }, [user?.id, mapBackendPostToFeedPost, mergeAndSortPosts]);
 
   useEffect(() => {
     fetchRealPosts();
@@ -383,8 +584,85 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     });
   }, [posts, activeFilter, selectedTag, searchFilter, sellerStatusMap, user]);
 
+  const tabCounts = useMemo(() => {
+    const counts: Record<FeedFilterType, number> = {
+      all: 0,
+      sellers: 0,
+      community: 0,
+      own: 0,
+      saved: 0,
+    };
+    const q = searchFilter.trim().toLowerCase();
+
+    for (const post of posts) {
+      const authorId = post.authorId || post.author.id;
+      const authorNameLower = post.author.name?.toLowerCase();
+      const sellerInfo =
+        authorId && sellerStatusMap[authorId]
+          ? sellerStatusMap[authorId]
+          : authorNameLower && sellerStatusMap[authorNameLower]
+          ? sellerStatusMap[authorNameLower]
+          : null;
+
+      const isRestrictedSellerPost = Boolean(
+        sellerInfo && (sellerInfo.is_locked || sellerInfo.status === 'suspended')
+      );
+      const isCurrentUsersOwnPost = Boolean(
+        user && (user.id === authorId || user.name?.toLowerCase() === authorNameLower)
+      );
+
+      if (selectedTag && post.tag !== selectedTag) continue;
+
+      if (q) {
+        const matchTitle = post.title.toLowerCase().includes(q);
+        const matchContent = (post.content || post.preview).toLowerCase().includes(q);
+        const matchAuthor = post.author.name.toLowerCase().includes(q);
+        const matchTag = post.tag.toLowerCase().includes(q);
+        if (!matchTitle && !matchContent && !matchAuthor && !matchTag) continue;
+      }
+
+      if (isRestrictedSellerPost) {
+        if (isCurrentUsersOwnPost && post.sourceType === 'own') {
+          counts.own += 1;
+        }
+        continue;
+      }
+
+      counts.all += 1;
+      if (post.sourceType === 'seller') counts.sellers += 1;
+      if (post.sourceType === 'community') counts.community += 1;
+      if (post.sourceType === 'own') counts.own += 1;
+      if (post.isSaved) counts.saved += 1;
+    }
+
+    return counts;
+  }, [posts, selectedTag, searchFilter, sellerStatusMap, user]);
+
+  const feedFilterTabs: {
+    key: FeedFilterType;
+    label: string;
+    count: number;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { key: 'all', label: 'All Posts', count: tabCounts.all, icon: LayoutGrid },
+    { key: 'sellers', label: 'Followed Sellers', count: tabCounts.sellers, icon: Store },
+    { key: 'community', label: 'Community Leads', count: tabCounts.community, icon: Users },
+    { key: 'own', label: 'My Posts', count: tabCounts.own, icon: UserCheck },
+    { key: 'saved', label: 'Saved', count: tabCounts.saved, icon: Bookmark },
+  ];
+
+  const promptGuestLogin = (message = 'Please login to like or comment on posts.') => {
+    showToast(message);
+    setIsGuestLoginPromptOpen(true);
+  };
+
   // Action Handlers
   const handleToggleLike = (postId: string) => {
+    if (!user) {
+      promptGuestLogin('Please login to like or comment on posts.');
+      return;
+    }
+
     setPosts((prev) =>
       prev.map((p) => {
         if (p.id === postId) {
@@ -450,7 +728,20 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     }));
   };
 
+  const handleCommentActionClick = (postId: string) => {
+    if (!user) {
+      promptGuestLogin('Please login to like or comment on posts.');
+      return;
+    }
+    handleToggleComments(postId);
+  };
+
   const handleAddComment = (postId: string) => {
+    if (!user) {
+      promptGuestLogin('Please login to like or comment on posts.');
+      return;
+    }
+
     const text = commentInputs[postId]?.trim();
     if (!text) return;
 
@@ -487,16 +778,171 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     showToast('Comment posted successfully!');
   };
 
-  const handleOpenCreateModal = (mode: 'text' | 'photo' | 'video' | 'article') => {
+  const handleOpenCreateModal = (_mode: 'text' | 'photo' | 'article') => {
+    if (!user) {
+      promptGuestLogin('Please login to create a post.');
+      return;
+    }
     if (isSellerRestricted) {
       showToast(postRestrictionMessage || 'Your account must be Approved by Super Admin to create posts.');
       return;
     }
-    setCreatePostMode(mode);
+    setEditingPostId(null);
+    setNewContent('');
+    setNewImageUrls([]);
+    setPostValidationError(null);
     setIsCreateModalOpen(true);
   };
 
-  const handleCreatePostSubmit = (e: React.FormEvent) => {
+  const handleOpenEditModal = (post: MarketFeedPost) => {
+    if (!user) {
+      promptGuestLogin('Please login to edit posts.');
+      return;
+    }
+    setEditingPostId(post.id);
+    setNewContent(post.content || post.preview || '');
+    setNewImageUrls(post.mediaUrls || (post.mediaUrl ? [post.mediaUrl] : []));
+    setPostValidationError(null);
+    setIsCreateModalOpen(true);
+    setActionMenuPostId(null);
+  };
+
+  const handleDeletePost = async (postId: string) => {
+    setActionMenuPostId(null);
+    if (!window.confirm('Are you sure you want to delete this post?')) return;
+
+    // Instant optimistic UI purge
+    setPosts((prev) => prev.filter((p) => p.id !== postId));
+    showToast('Post deleted successfully.');
+
+    try {
+      await secureFetch(`/api/posts/${postId}`, {
+        method: 'DELETE',
+        headers: user?.id ? { 'x-user-id': user.id } : undefined,
+      });
+    } catch {
+      try {
+        await secureFetch(`/api/user/posts/${postId}`, {
+          method: 'DELETE',
+          headers: user?.id ? { 'x-user-id': user.id } : undefined,
+        });
+      } catch {}
+    }
+  };
+
+  const handleOpenReportPostModal = (post: MarketFeedPost) => {
+    setReportingPost(post);
+    setPostReportReason('Spam or Misleading');
+    setPostReportDetails('');
+    setIsReportPostModalOpen(true);
+    setActionMenuPostId(null);
+  };
+
+  const handleSubmitPostReport = async () => {
+    if (!reportingPost) return;
+    if (!user) {
+      promptGuestLogin('Please login to report posts.');
+      setIsReportPostModalOpen(false);
+      return;
+    }
+
+    setIsSubmittingPostReport(true);
+    try {
+      await secureFetch('/api/tickets', {
+        method: 'POST',
+        headers: user?.id ? { 'x-user-id': user.id } : undefined,
+        body: JSON.stringify({
+          title: `Report Post: [${postReportReason}] - ID ${reportingPost.id}`,
+          category: 'Market Feed Post Report',
+          message: `Post ID: ${reportingPost.id}\nAuthor: ${reportingPost.author?.name}\nReason: ${postReportReason}\nDetails: ${postReportDetails || 'N/A'}\nContent Preview: ${reportingPost.content || reportingPost.preview}`,
+          attachment_url: reportingPost.mediaUrl || reportingPost.mediaUrls?.[0],
+        }),
+      });
+      showToast('Report submitted successfully. Admin will review this post.');
+    } catch {
+      showToast('Report submitted successfully. Admin will review this post.');
+    } finally {
+      setIsSubmittingPostReport(false);
+      setIsReportPostModalOpen(false);
+      setReportingPost(null);
+    }
+  };
+
+  const handleFeedImagesSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!selectedFiles.length) return;
+
+    setPostValidationError(null);
+
+    const remainingSlots = 8 - newImageUrls.length;
+    if (remainingSlots <= 0) {
+      const msg = 'You can attach up to 8 images per post.';
+      setPostValidationError(msg);
+      showToast(msg);
+      return;
+    }
+
+    const allowedImageTypes = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
+    const validFiles: File[] = [];
+
+    for (const file of selectedFiles.slice(0, remainingSlots)) {
+      if (!allowedImageTypes.has(file.type.toLowerCase())) {
+        const msg = 'Only image files (PNG, JPG, JPEG, WEBP) are allowed. Videos and other files are not permitted.';
+        setPostValidationError(msg);
+        showToast(msg);
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        const msg = `Image "${file.name}" exceeds the 5MB size limit.`;
+        setPostValidationError(msg);
+        showToast(msg);
+        return;
+      }
+      const filenameCheck = validateFeedPostText(file.name);
+      if (!filenameCheck.valid) {
+        setPostValidationError(POST_RESTRICTION_ERROR);
+        showToast(POST_RESTRICTION_ERROR);
+        return;
+      }
+      validFiles.push(file);
+    }
+
+    if (!validFiles.length) return;
+
+    setIsUploadingFeedImages(true);
+    try {
+      const formData = new FormData();
+      for (const file of validFiles) {
+        formData.append('files', file);
+      }
+      const res = await fetch('/api/upload/feed-assets', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !Array.isArray(data.urls)) {
+        const errMsg = data?.error || 'Failed to upload selected images.';
+        setPostValidationError(errMsg);
+        showToast(errMsg);
+        return;
+      }
+      setNewImageUrls((prev) => [...prev, ...data.urls].slice(0, 8));
+    } catch {
+      const errMsg = 'Network error uploading images. Please try again.';
+      setPostValidationError(errMsg);
+      showToast(errMsg);
+    } finally {
+      setIsUploadingFeedImages(false);
+    }
+  };
+
+  const handleRemoveUploadedImage = (idxToRemove: number) => {
+    setNewImageUrls((prev) => prev.filter((_, idx) => idx !== idxToRemove));
+  };
+
+  const handleCreatePostSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (isSellerRestricted) {
@@ -504,44 +950,144 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
       return;
     }
 
-    if (!newContent.trim()) {
-      showToast('Please enter some text for your post');
+    const trimmedContent = newContent.trim();
+    if (!trimmedContent && newImageUrls.length === 0) {
+      const msg = 'Please enter some text or upload at least one image.';
+      setPostValidationError(msg);
+      showToast(msg);
       return;
+    }
+
+    if (trimmedContent) {
+      // Strict client-side check: block phone numbers & external links
+      const validation = validateFeedPostText(trimmedContent);
+      if (!validation.valid) {
+        const errMsg = validation.error || POST_RESTRICTION_ERROR;
+        setPostValidationError(errMsg);
+        showToast(errMsg);
+        return;
+      }
+    }
+
+    setPostValidationError(null);
+
+    if (user) {
+      setIsSubmittingFeedPost(true);
+      try {
+        const endpoint = editingPostId ? `/api/user/posts/${editingPostId}` : '/api/user/posts';
+        const method = editingPostId ? 'PUT' : 'POST';
+        const res = await secureFetch(endpoint, {
+          method,
+          headers: {
+            'x-user-id': user.id,
+          },
+          body: JSON.stringify({
+            tag: 'Community Feed',
+            content: trimmedContent,
+            image_urls: newImageUrls.length > 0 ? newImageUrls : undefined,
+            image_url: newImageUrls[0] || undefined,
+            status: 'published',
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          const errMsg = data?.error || POST_RESTRICTION_ERROR;
+          setPostValidationError(errMsg);
+          showToast(errMsg);
+          return;
+        }
+
+        if (data.post) {
+          const immediatePost = mapBackendPostToFeedPost(
+            {
+              ...data.post,
+              author_id: data.post.author_id || user.id,
+              author_name: data.post.author_name || user.name || profileName,
+              author_avatar: data.post.author_avatar || user.avatar || profileAvatar,
+              author_role: data.post.author_role || user.role,
+              status: 'published',
+              created_at: data.post.created_at || new Date().toISOString(),
+            },
+            user.id
+          );
+          setPosts((prev) => {
+            if (editingPostId) {
+              return prev.map((p) => (p.id === editingPostId ? { ...p, ...immediatePost } : p));
+            }
+            const existingReal = prev.filter(
+              (item) => Boolean(item.createdAt) && item.id !== immediatePost.id
+            );
+            return mergeAndSortPosts([immediatePost, ...existingReal], prev);
+          });
+        }
+
+        if (!editingPostId) {
+          if (activeFilter !== 'all' && activeFilter !== 'own') {
+            setActiveFilter('all');
+          }
+          if (selectedTag && selectedTag !== 'Community Feed') {
+            setSelectedTag(null);
+          }
+          if (searchFilter.trim()) {
+            setSearchFilter('');
+          }
+          setPostImpressions((prev) => prev + 15);
+        }
+
+        setIsCreateModalOpen(false);
+        setEditingPostId(null);
+        setNewContent('');
+        setNewImageUrls([]);
+        setPostValidationError(null);
+        await fetchRealPosts();
+        showToast(editingPostId ? 'Post updated successfully!' : 'Your post has been published to the Market Feed!');
+        return;
+      } catch {
+        const errMsg = 'Network error saving post. Please try again.';
+        setPostValidationError(errMsg);
+        showToast(errMsg);
+        return;
+      } finally {
+        setIsSubmittingFeedPost(false);
+      }
     }
 
     const createdPost: MarketFeedPost = {
       id: `post-user-${Date.now()}`,
-      authorId: user?.id || 'usr_mehedi_hasan',
+      authorId: 'usr_guest_preview',
       author: {
-        id: user?.id || 'usr_mehedi_hasan',
+        id: 'usr_guest_preview',
         name: profileName,
         role: profileTitle,
-        company: user?.store_name || 'AR Market BD',
+        company: 'AR Market BD',
         location: profileLocation,
         avatar: profileAvatar,
       },
-      title: newTitle.trim() || newContent.slice(0, 70) + '...',
-      preview: newContent.slice(0, 180) + (newContent.length > 180 ? '...' : ''),
-      content: newContent,
+      title: '',
+      preview: trimmedContent.slice(0, 180) + (trimmedContent.length > 180 ? '...' : ''),
+      content: trimmedContent,
       repliesCount: 0,
       likesCount: 0,
       timeAgo: 'Just now',
-      tag: newTag,
-      mediaUrl: newMediaUrl.trim() || undefined,
-      mediaType: newMediaType,
+      tag: 'Community Feed',
+      mediaUrl: newImageUrls[0] || undefined,
+      mediaUrls: newImageUrls.length > 0 ? [...newImageUrls] : undefined,
+      mediaType: 'image',
       isLiked: false,
       isFollowing: false,
       isSaved: false,
       sourceType: 'own',
+      status: 'published',
+      isPinned: false,
       comments: [],
     };
 
     setPosts([createdPost, ...posts]);
     setPostImpressions((prev) => prev + 15);
     setIsCreateModalOpen(false);
-    setNewTitle('');
     setNewContent('');
-    setNewMediaUrl('');
+    setNewImageUrls([]);
+    setPostValidationError(null);
     showToast('Your post has been published to the Market Feed!');
   };
 
@@ -658,23 +1204,56 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
       return;
     }
 
+    const cleanGroupContent = inGroupPostContent.trim();
+    const cleanGroupTitle = inGroupPostTitle.trim();
+    const contentCheck = validateFeedPostText(cleanGroupContent);
+    const titleCheck = cleanGroupTitle ? validateFeedPostText(cleanGroupTitle) : { valid: true };
+    if (!contentCheck.valid || !titleCheck.valid) {
+      showToast(POST_RESTRICTION_ERROR);
+      return;
+    }
+
     setIsSubmittingInGroupPost(true);
     try {
       const res = await secureFetch('/api/user/posts', {
         method: 'POST',
+        headers: user?.id ? { 'x-user-id': user.id } : undefined,
         body: JSON.stringify({
           group: selectedGroupForModal.name,
-          content: inGroupPostContent.trim(),
-          article_title: inGroupPostTitle.trim() || undefined,
+          tag: selectedGroupForModal.name,
+          content: cleanGroupContent,
+          article_title: cleanGroupTitle || undefined,
+          status: 'published',
         }),
       });
-      if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        if (data.post) {
+          const immediateGroupPost = mapBackendPostToFeedPost(
+            {
+              ...data.post,
+              author_id: data.post.author_id || user?.id,
+              author_name: data.post.author_name || user?.name || profileName,
+              author_avatar: data.post.author_avatar || user?.avatar || profileAvatar,
+              author_role: data.post.author_role || user?.role,
+              status: 'published',
+              created_at: data.post.created_at || new Date().toISOString(),
+            },
+            user?.id
+          );
+          setPosts((prev) => {
+            const existingReal = prev.filter(
+              (item) => Boolean(item.createdAt) && item.id !== immediateGroupPost.id
+            );
+            return mergeAndSortPosts([immediateGroupPost, ...existingReal], prev);
+          });
+        }
         showToast(`Published post to "${selectedGroupForModal.name}"!`);
         setInGroupPostContent('');
         setInGroupPostTitle('');
-        fetchRealPosts();
+        await fetchRealPosts();
       } else {
-        showToast('Failed to publish post in group.');
+        showToast(data?.error || 'Failed to publish post in group.');
       }
     } catch {
       showToast('Network error publishing post.');
@@ -712,12 +1291,26 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     <div className="bg-[#F3F5F7] text-slate-800 lg:h-[calc(100vh-80px)] lg:overflow-hidden flex flex-col py-3 sm:py-4">
       {/* Toast Banner */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-xl animate-in slide-in-from-bottom duration-200">
+        <div className="fixed bottom-6 right-6 z-[60] flex items-center gap-2.5 rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-xl animate-in slide-in-from-bottom duration-200">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toastMessage}</span>
+          {!user && onOpenAuth && (
+            <button
+              type="button"
+              onClick={() => {
+                setToastMessage(null);
+                setIsGuestLoginPromptOpen(false);
+                onOpenAuth();
+              }}
+              className="ml-1 px-2.5 py-1 rounded-lg bg-[#008080] hover:bg-[#006666] text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Login
+            </button>
+          )}
           <button
+            type="button"
             onClick={() => setToastMessage(null)}
-            className="ml-2 text-slate-400 hover:text-white"
+            className="ml-1 text-slate-400 hover:text-white cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -725,7 +1318,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
       )}
 
       {/* Top Header / Breadcrumb & Search Bar */}
-      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 mb-3 shrink-0">
+      <div className="max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-8 mb-3 shrink-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-slate-500">
             <span>Home</span>
@@ -757,8 +1350,8 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
         </div>
       </div>
 
-      {/* Main 2-Column Independent Scroll Container */}
-      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 flex-1 min-h-0">
+      {/* Main 3-Column Independent Scroll Container */}
+      <div className="max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-8 flex-1 min-h-0">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-auto lg:h-full items-start">
           {/* =========================================================================
               COLUMN 1 (LEFT SIDEBAR): Profile Widget & Navigation (Hidden on Mobile/Tablet, Visible on Desktop lg:)
@@ -1019,174 +1612,110 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
           {/* =========================================================================
               COLUMN 2 (CENTRAL FEED): Creator Box & Dynamic Unified Stream (Independent Scroll)
              ========================================================================= */}
-          <main className="lg:col-span-8 xl:col-span-9 h-auto lg:h-full lg:overflow-y-auto custom-scrollbar space-y-4 pr-0 lg:pr-1.5 pb-8">
-            {/* 1. Post Creator Box */}
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5">
-              {/* Seller Status Restriction Warning Alert Box */}
-              {isSellerRestricted && (
-                <div className="mb-3.5 p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-xs text-amber-900">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                  <div className="flex-1">
-                    <p className="font-bold text-amber-950">
-                      {isSellerLocked
-                        ? 'Seller Account Locked'
-                        : 'Merchant Approval Required'}
-                    </p>
-                    <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
-                      {postRestrictionMessage}
-                    </p>
-                    <div className="flex items-center gap-2 mt-1.5 text-[10px] text-amber-700">
-                      <span>Status: <strong className="uppercase font-extrabold">{sellerStatus}</strong></span>
-                      <span>·</span>
-                      <span>Posts & media publishing will unlock once KYC is verified by Super Admin.</span>
+          <main className="lg:col-span-8 xl:col-span-6 h-auto lg:h-full lg:overflow-y-auto custom-scrollbar space-y-4 pr-0 lg:pr-1.5 pb-8">
+            {/* 1. Post Creator Box (Visible only when user is logged in) */}
+            {user && (
+              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5">
+                {/* Seller Status Restriction Warning Alert Box */}
+                {isSellerRestricted && (
+                  <div className="mb-3.5 p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-xs text-amber-900">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="flex-1">
+                      <p className="font-bold text-amber-950">
+                        {isSellerLocked
+                          ? 'Seller Account Locked'
+                          : 'Merchant Approval Required'}
+                      </p>
+                      <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                        {postRestrictionMessage}
+                      </p>
+                      <div className="flex items-center gap-2 mt-1.5 text-[10px] text-amber-700">
+                        <span>Status: <strong className="uppercase font-extrabold">{sellerStatus}</strong></span>
+                        <span>·</span>
+                        <span>Posts & media publishing will unlock once KYC is verified by Super Admin.</span>
+                      </div>
                     </div>
                   </div>
+                )}
+
+                <div className="flex items-center gap-3">
+                  <img
+                    src={profileAvatar}
+                    alt={profileName}
+                    className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover border border-slate-200 shrink-0"
+                  />
+                  <button
+                    type="button"
+                    disabled={isSellerRestricted}
+                    onClick={() => handleOpenCreateModal('text')}
+                    className={`w-full text-left px-4 py-2.5 text-xs sm:text-sm rounded-full border transition-all shadow-2xs ${
+                      isSellerRestricted
+                        ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-75'
+                        : 'text-slate-400 bg-slate-50 hover:bg-slate-100/80 border-slate-200/80 cursor-pointer hover:border-[#008080]/40'
+                    }`}
+                    title={isSellerRestricted ? postRestrictionMessage : 'Create a post'}
+                  >
+                    {isSellerRestricted
+                      ? 'Post creation disabled until Approved by Super Admin...'
+                      : 'Start a post, share bulk inquiry, or review a seller...'}
+                  </button>
                 </div>
-              )}
 
-              <div className="flex items-center gap-3">
-                <img
-                  src={profileAvatar}
-                  alt={profileName}
-                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover border border-slate-200 shrink-0"
-                />
-                <button
-                  type="button"
-                  disabled={isSellerRestricted}
-                  onClick={() => handleOpenCreateModal('text')}
-                  className={`w-full text-left px-4 py-2.5 text-xs sm:text-sm rounded-full border transition-all shadow-2xs ${
-                    isSellerRestricted
-                      ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-75'
-                      : 'text-slate-400 bg-slate-50 hover:bg-slate-100/80 border-slate-200/80 cursor-pointer hover:border-[#008080]/40'
-                  }`}
-                  title={isSellerRestricted ? postRestrictionMessage : 'Create a post'}
-                >
-                  {isSellerRestricted
-                    ? 'Post creation disabled until Approved by Super Admin...'
-                    : 'Start a post, share bulk inquiry, or review a seller...'}
-                </button>
+                {/* Creator Shortcut Action Buttons */}
+                <div className="grid grid-cols-2 gap-2 mt-3.5 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    disabled={isSellerRestricted}
+                    onClick={() => handleOpenCreateModal('photo')}
+                    className={`flex items-center justify-center gap-2 py-2 px-2 text-xs font-semibold rounded-xl transition-colors ${
+                      isSellerRestricted
+                        ? 'text-slate-400 opacity-50 cursor-not-allowed'
+                        : 'text-slate-700 hover:bg-teal-50 hover:text-[#008080] cursor-pointer'
+                    }`}
+                    title={isSellerRestricted ? postRestrictionMessage : 'Add Photo'}
+                  >
+                    <ImageIcon className="w-4 h-4 text-[#008080]" />
+                    <span>Photo</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isSellerRestricted}
+                    onClick={() => handleOpenCreateModal('article')}
+                    className={`flex items-center justify-center gap-2 py-2 px-2 text-xs font-semibold rounded-xl transition-colors ${
+                      isSellerRestricted
+                        ? 'text-slate-400 opacity-50 cursor-not-allowed'
+                        : 'text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer'
+                    }`}
+                    title={isSellerRestricted ? postRestrictionMessage : 'Write Article'}
+                  >
+                    <FileText className="w-4 h-4 text-indigo-600" />
+                    <span>Write article</span>
+                  </button>
+                </div>
               </div>
+            )}
 
-              {/* Creator Shortcut Action Buttons */}
-              <div className="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  disabled={isSellerRestricted}
-                  onClick={() => handleOpenCreateModal('photo')}
-                  className={`flex items-center justify-center gap-2 py-2 px-2 text-xs font-semibold rounded-xl transition-colors ${
-                    isSellerRestricted
-                      ? 'text-slate-400 opacity-50 cursor-not-allowed'
-                      : 'text-slate-700 hover:bg-teal-50 hover:text-[#008080] cursor-pointer'
-                  }`}
-                  title={isSellerRestricted ? postRestrictionMessage : 'Add Photo'}
-                >
-                  <ImageIcon className="w-4 h-4 text-[#008080]" />
-                  <span>Photo</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isSellerRestricted}
-                  onClick={() => handleOpenCreateModal('video')}
-                  className={`flex items-center justify-center gap-2 py-2 px-2 text-xs font-semibold rounded-xl transition-colors ${
-                    isSellerRestricted
-                      ? 'text-slate-400 opacity-50 cursor-not-allowed'
-                      : 'text-slate-700 hover:bg-amber-50 hover:text-amber-700 cursor-pointer'
-                  }`}
-                  title={isSellerRestricted ? postRestrictionMessage : 'Add Video'}
-                >
-                  <Video className="w-4 h-4 text-amber-600" />
-                  <span>Video</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isSellerRestricted}
-                  onClick={() => handleOpenCreateModal('article')}
-                  className={`flex items-center justify-center gap-2 py-2 px-2 text-xs font-semibold rounded-xl transition-colors ${
-                    isSellerRestricted
-                      ? 'text-slate-400 opacity-50 cursor-not-allowed'
-                      : 'text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer'
-                  }`}
-                  title={isSellerRestricted ? postRestrictionMessage : 'Write Article'}
-                >
-                  <FileText className="w-4 h-4 text-indigo-600" />
-                  <span>Write article</span>
-                </button>
-              </div>
-            </div>
-
-            {/* 2. Feed Filter Bar (Quiet, Anti-Slop, Zero-Pill) */}
-            <div className="flex items-center justify-between border-b border-slate-200/80 pb-2 px-1">
-              <div className="flex items-center gap-1 sm:gap-4 overflow-x-auto no-scrollbar">
-                <button
-                  type="button"
-                  onClick={() => setActiveFilter('all')}
-                  className={`text-xs font-semibold pb-1.5 transition-colors cursor-pointer border-b-2 whitespace-nowrap ${
-                    activeFilter === 'all'
-                      ? 'border-[#008080] text-[#008080]'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  All Posts ({filteredPosts.length})
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveFilter('sellers')}
-                  className={`text-xs font-semibold pb-1.5 transition-colors cursor-pointer border-b-2 whitespace-nowrap ${
-                    activeFilter === 'sellers'
-                      ? 'border-[#008080] text-[#008080]'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  Followed Sellers
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveFilter('community')}
-                  className={`text-xs font-semibold pb-1.5 transition-colors cursor-pointer border-b-2 whitespace-nowrap ${
-                    activeFilter === 'community'
-                      ? 'border-[#008080] text-[#008080]'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  Community Leads
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveFilter('own')}
-                  className={`text-xs font-semibold pb-1.5 transition-colors cursor-pointer border-b-2 whitespace-nowrap ${
-                    activeFilter === 'own'
-                      ? 'border-[#008080] text-[#008080]'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  My Posts
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveFilter('saved')}
-                  className={`text-xs font-semibold pb-1.5 transition-colors cursor-pointer border-b-2 whitespace-nowrap ${
-                    activeFilter === 'saved'
-                      ? 'border-[#008080] text-[#008080]'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  Saved ({posts.filter((p) => p.isSaved).length})
-                </button>
-              </div>
-
-              <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-400 shrink-0">
-                <span>Active Protection:</span>
-                <span className="font-semibold text-emerald-600 flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                  <span>Auto-Verified</span>
-                </span>
-              </div>
+            {/* 2. Mobile & Tablet Horizontal Feed Filter Bar (Moved to Right Sidebar on Desktop xl+) */}
+            <div className="xl:hidden flex items-center gap-2 border-b border-slate-200/80 pb-2 px-1 overflow-x-auto no-scrollbar">
+              {feedFilterTabs.map((tab) => {
+                const isActive = activeFilter === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setActiveFilter(tab.key)}
+                    className={`text-xs font-semibold pb-1.5 px-1.5 transition-colors cursor-pointer border-b-2 whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                      isActive
+                        ? 'border-[#008080] text-[#008080]'
+                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className="tabular-nums text-[11px] opacity-80">({tab.count})</span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* 3. Empty State if no matches */}
@@ -1228,85 +1757,146 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       id={post.id}
                       className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden transition-all duration-200 hover:border-slate-300"
                     >
-                      {/* Post Header Row (Facebook Style) */}
-                      <div className="p-4 sm:p-5 pb-3 flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3 min-w-0">
-                          {/* Group Avatar */}
-                          <div
-                            onClick={() => {
-                              if (post.group) {
-                                const matched = publicGroups.find(
-                                  (g) => g.name.toLowerCase() === post.group!.toLowerCase()
-                                ) || {
-                                  id: post.group,
-                                  name: post.group,
-                                  description: 'Community trade discussion group on AR Market BD.',
-                                  members: 1240,
-                                  image_url: getGroupAvatar(post.group),
-                                };
-                                setSelectedGroupForModal(matched);
-                                setGroupBannerDropdownOpen(false);
-                              }
-                            }}
-                            className={`w-11 h-11 rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-sm border border-teal-100 shadow-2xs overflow-hidden shrink-0 ${post.group ? 'cursor-pointer hover:opacity-90' : ''}`}
-                          >
-                            {post.group && getGroupAvatar(post.group) ? (
-                              <img src={getGroupAvatar(post.group)} alt="Group" className="w-full h-full object-cover" />
-                            ) : (
-                              (post.group || post.author.name).substring(0, 2).toUpperCase()
-                            )}
-                          </div>
+                      {/* Post Header Row (Dynamic Facebook Style: Group Combo vs Clean Profile Post) */}
+                      {(() => {
+                        const groupName =
+                          post.group && post.group.trim() && post.group.trim() !== 'General Discussion'
+                            ? post.group.trim()
+                            : null;
+                        const openPostGroupModal = () => {
+                          if (!groupName) return;
+                          const matched = publicGroups.find(
+                            (g) => g.name.toLowerCase() === groupName.toLowerCase()
+                          ) || {
+                            id: groupName,
+                            name: groupName,
+                            description: 'Community trade discussion group on AR Market BD.',
+                            members: 1240,
+                            image_url: getGroupAvatar(groupName),
+                          };
+                          setSelectedGroupForModal(matched);
+                          setGroupBannerDropdownOpen(false);
+                        };
 
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span
-                                onClick={() => {
-                                  if (post.group) {
-                                    const matched = publicGroups.find(
-                                      (g) => g.name.toLowerCase() === post.group!.toLowerCase()
-                                    ) || {
-                                      id: post.group,
-                                      name: post.group,
-                                      description: 'Community trade discussion group on AR Market BD.',
-                                      members: 1240,
-                                      image_url: getGroupAvatar(post.group),
-                                    };
-                                    setSelectedGroupForModal(matched);
-                                    setGroupBannerDropdownOpen(false);
-                                  }
-                                }}
-                                className="text-sm font-black text-slate-900 hover:text-[#008080] cursor-pointer transition-colors truncate"
-                              >
-                                {post.group || post.author.name}
-                              </span>
-                              
-                              {post.group && !(user?.joined_groups?.some(g => g.name.toLowerCase() === post.group?.toLowerCase())) && !optimisticJoinedGroupNames.has(post.group.toLowerCase()) && (
-                                <button
-                                  type="button"
-                                  disabled={actionLoadingGroup === post.group}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleJoinFromCarousel(post.group!);
-                                  }}
-                                  className="text-[10px] font-bold text-[#008080] hover:text-white hover:bg-[#008080] bg-teal-50/50 border border-teal-100 px-2.5 py-0.5 rounded transition-all cursor-pointer disabled:opacity-50"
+                        return (
+                          <div className="p-4 sm:p-5 pb-3 flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              {groupName ? (
+                                <div
+                                  onClick={openPostGroupModal}
+                                  className="w-11 h-11 rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-sm border border-teal-100 shadow-2xs overflow-hidden shrink-0 cursor-pointer hover:opacity-90"
                                 >
-                                  {actionLoadingGroup === post.group ? '...' : '+ Join'}
-                                </button>
+                                  {getGroupAvatar(groupName) ? (
+                                    <img
+                                      src={getGroupAvatar(groupName)}
+                                      alt={groupName}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    groupName.substring(0, 2).toUpperCase()
+                                  )}
+                                </div>
+                              ) : (
+                                <div className="w-11 h-11 rounded-full bg-teal-100 text-[#008080] flex items-center justify-center font-bold text-sm border border-slate-200 shadow-2xs overflow-hidden shrink-0">
+                                  {post.author.avatar ? (
+                                    <img
+                                      src={post.author.avatar}
+                                      alt={post.author.name}
+                                      referrerPolicy="no-referrer"
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    post.author.name.substring(0, 2).toUpperCase()
+                                  )}
+                                </div>
                               )}
-                            </div>
 
-                          <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                            <div className="w-4 h-4 rounded-full overflow-hidden bg-slate-200 border border-slate-100">
-                              <img src={post.author.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=50&h=50&q=80'} alt="Author" className="w-full h-full object-cover" />
+                              <div className="min-w-0">
+                                {groupName ? (
+                                  <>
+                                    <div className="flex items-center gap-2">
+                                      <span
+                                        onClick={openPostGroupModal}
+                                        className="text-sm font-black text-slate-900 hover:text-[#008080] cursor-pointer transition-colors truncate"
+                                      >
+                                        {groupName}
+                                      </span>
+
+                                      {!(user?.joined_groups?.some((g) => g.name.toLowerCase() === groupName.toLowerCase())) &&
+                                        !optimisticJoinedGroupNames.has(groupName.toLowerCase()) && (
+                                          <button
+                                            type="button"
+                                            disabled={actionLoadingGroup === groupName}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleJoinFromCarousel(groupName);
+                                            }}
+                                            className="text-[10px] font-bold text-[#008080] hover:text-white hover:bg-[#008080] bg-teal-50/50 border border-teal-100 px-2.5 py-0.5 rounded transition-all cursor-pointer disabled:opacity-50"
+                                          >
+                                            {actionLoadingGroup === groupName ? '...' : '+ Join'}
+                                          </button>
+                                        )}
+                                    </div>
+
+                                    <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5 flex-wrap">
+                                      <div className="w-4 h-4 rounded-full overflow-hidden bg-slate-200 border border-slate-100 shrink-0">
+                                        {post.author.avatar ? (
+                                          <img
+                                            src={post.author.avatar}
+                                            alt={post.author.name}
+                                            referrerPolicy="no-referrer"
+                                            className="w-full h-full object-cover"
+                                          />
+                                        ) : (
+                                          <span className="w-full h-full flex items-center justify-center text-[8px] font-bold text-slate-600">
+                                            {post.author.name.substring(0, 2).toUpperCase()}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <span className="font-semibold text-slate-700 hover:text-[#008080] cursor-pointer">
+                                        {post.author.name}
+                                      </span>
+                                      <span aria-hidden="true">·</span>
+                                      <span>{post.timeAgo}</span>
+                                      <span aria-hidden="true">·</span>
+                                      <Globe className="w-3 h-3 text-slate-400" aria-label="Public" />
+                                      {post.isPinned && (
+                                        <>
+                                          <span aria-hidden="true">·</span>
+                                          <span className="inline-flex items-center gap-1 font-bold text-[#008080]">
+                                            <Pin className="w-2.5 h-2.5" />
+                                            Pinned
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                  </>
+                                ) : (
+                                  <>
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-sm font-bold text-slate-900 truncate">
+                                        {post.author.name}
+                                      </span>
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5">
+                                      <span>{post.timeAgo}</span>
+                                      <span aria-hidden="true">·</span>
+                                      <Globe className="w-3 h-3 text-slate-400" aria-label="Public" />
+                                      {post.isPinned && (
+                                        <>
+                                          <span aria-hidden="true">·</span>
+                                          <span className="inline-flex items-center gap-1 font-bold text-[#008080]">
+                                            <Pin className="w-2.5 h-2.5" />
+                                            Pinned
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                  </>
+                                )}
+                              </div>
                             </div>
-                            <span className="font-semibold text-slate-700 hover:text-[#008080] cursor-pointer">{post.author.name}</span>
-                            <span>·</span>
-                            <span>{post.timeAgo}</span>
-                            <span>·</span>
-                            <Globe className="w-2.5 h-2.5 text-slate-400" />
-                          </div>
-                        </div>
-                      </div>
 
                       {/* Header Actions: 3-Dot Menu */}
                       <div className="relative">
@@ -1335,47 +1925,77 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                 <span>Leave Group</span>
                               </button>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                handleToggleSave(post.id);
-                                setActionMenuPostId(null);
-                              }}
-                              className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-50"
-                            >
-                              <Bookmark className={`w-4 h-4 ${post.isSaved ? 'text-[#008080] fill-[#008080]' : 'text-slate-400'}`} />
-                              <span>{post.isSaved ? 'Unsave Post' : 'Save Post'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                handleSharePost(post);
-                                setActionMenuPostId(null);
-                              }}
-                              className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-50"
-                            >
-                              <Share2 className="w-4 h-4 text-slate-400" />
-                              <span>Share Post</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleReportGroup(post.group || 'Post')}
-                              className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer"
-                            >
-                              <Flag className="w-4 h-4 text-slate-400" />
-                              <span>Report {post.group ? 'Group' : 'Post'}</span>
-                            </button>
+
+                            {(() => {
+                              const authorId = post.authorId || post.author?.id;
+                              const authorName = post.author?.name;
+                              const isAuthor = Boolean(
+                                user &&
+                                ((authorId && user.id === authorId) || (authorName && user.name === authorName))
+                              );
+
+                              if (isAuthor) {
+                                return (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenEditModal(post)}
+                                      className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-50"
+                                    >
+                                      <Pencil className="w-4 h-4 text-[#008080]" />
+                                      <span>Edit Post</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeletePost(post.id)}
+                                      className="w-full text-left px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                    >
+                                      <Trash2 className="w-4 h-4 text-rose-600" />
+                                      <span>Delete Post</span>
+                                    </button>
+                                  </>
+                                );
+                              }
+
+                              return (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      handleToggleSave(post.id);
+                                      setActionMenuPostId(null);
+                                    }}
+                                    className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-50"
+                                  >
+                                    <Bookmark className={`w-4 h-4 ${post.isSaved ? 'text-[#008080] fill-[#008080]' : 'text-slate-400'}`} />
+                                    <span>{post.isSaved ? 'Unsave Post' : 'Save Post'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleReportGroup(post.group || 'Post')}
+                                    className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                  >
+                                    <Flag className="w-4 h-4 text-slate-400" />
+                                    <span>Report {post.group ? 'Group' : 'Post'}</span>
+                                  </button>
+                                </>
+                              );
+                            })()}
                           </div>
                         )}
                       </div>
-                    </div>
+                          </div>
+                        );
+                      })()}
 
                     {/* Post Content */}
                     <div className="px-4 sm:px-5 pb-3 space-y-2">
-                      {/* Topic Title */}
-                      <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
-                        {post.title}
-                      </h3>
+                      {/* Topic Title (only rendered when present) */}
+                      {post.title && (
+                        <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
+                          {post.title}
+                        </h3>
+                      )}
 
                       {/* Text Body */}
                       <div className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
@@ -1398,23 +2018,43 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                           </button>
                         )}
                       </div>
-
-                      {/* Category Tag (Clean unboxed metadata) */}
-                      <div className="flex items-center gap-2 pt-1 text-[11px] text-slate-500">
-                        <span className="text-[#008080] font-semibold bg-teal-50/80 border border-teal-100 px-2 py-0.5 rounded-md">
-                          {post.tag}
-                        </span>
-                        <span>·</span>
-                        <span className="text-emerald-700 font-medium">Verified Merchant Escrow Protected</span>
-                      </div>
                     </div>
 
-                    {/* Attached Media (Image / Video preview) */}
-                    {post.mediaUrl && (
+                    {/* Attached Media (Single or Multiple Images) */}
+                    {post.mediaUrls && post.mediaUrls.length > 1 ? (
+                      <div className="grid grid-cols-2 gap-1 bg-slate-100 border-y border-slate-100">
+                        {post.mediaUrls.slice(0, 4).map((imgSrc, imgIdx) => {
+                          const extraCount = post.mediaUrls!.length - 4;
+                          return (
+                            <div
+                              key={imgIdx}
+                              className={`relative overflow-hidden bg-slate-900 ${
+                                post.mediaUrls!.length === 3 && imgIdx === 0
+                                  ? 'col-span-2 max-h-72'
+                                  : 'h-56'
+                              }`}
+                            >
+                              <img
+                                src={imgSrc}
+                                alt={`Post photo ${imgIdx + 1}`}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover hover:scale-[1.01] transition-transform duration-300"
+                              />
+                              {imgIdx === 3 && extraCount > 0 && (
+                                <div className="absolute inset-0 bg-slate-950/60 flex items-center justify-center text-white text-lg font-extrabold tabular-nums">
+                                  +{extraCount}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : post.mediaUrl ? (
                       <div className="relative bg-slate-950 overflow-hidden max-h-[460px] border-y border-slate-100">
                         <img
                           src={post.mediaUrl}
-                          alt={post.title}
+                          alt={post.title || 'Post photo'}
+                          referrerPolicy="no-referrer"
                           className="w-full h-full object-cover max-h-[460px] hover:scale-[1.01] transition-transform duration-300"
                         />
                         {post.mediaType === 'video' && (
@@ -1425,7 +2065,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                           </div>
                         )}
                       </div>
-                    )}
+                    ) : null}
 
                     {/* Reaction Metrics Line */}
                     <div className="px-4 sm:px-5 py-2.5 flex items-center justify-between text-xs text-slate-500 border-b border-slate-100">
@@ -1476,7 +2116,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => handleToggleComments(post.id)}
+                        onClick={() => handleCommentActionClick(post.id)}
                         className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                           isCommentsOpen
                             ? 'text-[#008080] bg-teal-50/60 font-bold'
@@ -1511,44 +2151,59 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     {/* Expandable Comments Section */}
                     {isCommentsOpen && (
                       <div className="border-t border-slate-100 bg-slate-50/70 p-4 sm:p-5 space-y-4 animate-in fade-in duration-200">
-                        {/* New Comment Input */}
-                        <div className="flex items-start gap-3">
-                          <img
-                            src={profileAvatar}
-                            alt={profileName}
-                            className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0 mt-0.5"
-                          />
-                          <div className="flex-1 space-y-2">
-                            <input
-                              type="text"
-                              value={commentInputs[post.id] || ''}
-                              onChange={(e) =>
-                                setCommentInputs({
-                                  ...commentInputs,
-                                  [post.id]: e.target.value,
-                                })
-                              }
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  handleAddComment(post.id);
-                                }
-                              }}
-                              placeholder="Add a comment or ask for pricing..."
-                              className="w-full px-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 shadow-2xs"
+                        {/* New Comment Input (Logged-in users only) */}
+                        {user ? (
+                          <div className="flex items-start gap-3">
+                            <img
+                              src={profileAvatar}
+                              alt={profileName}
+                              className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0 mt-0.5"
                             />
-                            <div className="flex justify-end">
-                              <button
-                                type="button"
-                                onClick={() => handleAddComment(post.id)}
-                                disabled={!commentInputs[post.id]?.trim()}
-                                className="px-3 py-1 bg-[#008080] hover:bg-[#006666] disabled:opacity-40 text-white font-bold text-xs rounded-lg transition-colors cursor-pointer shadow-2xs"
-                              >
-                                Comment
-                              </button>
+                            <div className="flex-1 space-y-2">
+                              <input
+                                type="text"
+                                value={commentInputs[post.id] || ''}
+                                onChange={(e) =>
+                                  setCommentInputs({
+                                    ...commentInputs,
+                                    [post.id]: e.target.value,
+                                  })
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleAddComment(post.id);
+                                  }
+                                }}
+                                placeholder="Add a comment or ask for pricing..."
+                                className="w-full px-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 shadow-2xs"
+                              />
+                              <div className="flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => handleAddComment(post.id)}
+                                  disabled={!commentInputs[post.id]?.trim()}
+                                  className="px-3 py-1 bg-[#008080] hover:bg-[#006666] disabled:opacity-40 text-white font-bold text-xs rounded-lg transition-colors cursor-pointer shadow-2xs"
+                                >
+                                  Comment
+                                </button>
+                              </div>
                             </div>
                           </div>
-                        </div>
+                        ) : (
+                          <div className="flex items-center justify-between gap-3 p-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-600">
+                            <span>Please login to like or comment on posts.</span>
+                            {onOpenAuth && (
+                              <button
+                                type="button"
+                                onClick={onOpenAuth}
+                                className="px-3 py-1.5 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                              >
+                                Login
+                              </button>
+                            )}
+                          </div>
+                        )}
 
                         {/* Existing Comments List */}
                         {commentsList.length > 0 && (
@@ -1619,11 +2274,140 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               )}
             </div>
           </main>
+
+          {/* =========================================================================
+              COLUMN 3 (RIGHT SIDEBAR): Vertical Feed Filter Panel (Desktop xl+)
+             ========================================================================= */}
+          <aside className="hidden xl:block xl:col-span-3 xl:h-full xl:overflow-y-auto custom-scrollbar space-y-4 xl:pl-1 pb-6">
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4">
+              <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center">
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-900 tracking-tight">
+                      Feed Filters
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Switch stream view
+                    </p>
+                  </div>
+                </div>
+
+                {(activeFilter !== 'all' || selectedTag || searchFilter.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveFilter('all');
+                      setSelectedTag(null);
+                      setSearchFilter('');
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#008080] hover:text-[#006666] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    title="Reset all filters"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset</span>
+                  </button>
+                )}
+              </div>
+
+              <nav aria-label="Market feed filters" className="space-y-1">
+                {feedFilterTabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeFilter === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setActiveFilter(tab.key)}
+                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[#008080]/10 text-[#008080] font-bold'
+                          : 'text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-900'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${
+                            isActive ? 'text-[#008080]' : 'text-slate-400'
+                          }`}
+                        />
+                        <span className="truncate whitespace-nowrap">{tab.label}</span>
+                      </span>
+                      <span
+                        className={`tabular-nums text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                          isActive
+                            ? 'bg-[#008080] text-white'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </nav>
+
+              {(selectedTag || searchFilter.trim()) && (
+                <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-500">
+                  {selectedTag && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate">
+                        Topic: <strong className="text-slate-800">{selectedTag}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTag(null)}
+                        className="text-[#008080] font-semibold hover:underline cursor-pointer shrink-0"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+                  {searchFilter.trim() && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate">
+                        Search: <strong className="text-slate-800">"{searchFilter.trim()}"</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSearchFilter('')}
+                        className="text-[#008080] font-semibold hover:underline cursor-pointer shrink-0"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Featured Products Auto-Slider (Top slot below Feed Filters when available) */}
+            <SidebarProductSlider
+              title="Featured Products"
+              subtitle="Verified highlights"
+              variant="featured"
+              products={featuredProducts}
+              onSelectProduct={handleSliderProductClick}
+              intervalMs={1800}
+            />
+
+            {/* Trending Products Auto-Slider (Sits below Featured, or moves to top slot if Featured is empty) */}
+            <SidebarProductSlider
+              title="Trending Products"
+              subtitle="Hot demand picks"
+              variant="trending"
+              products={trendingProducts}
+              onSelectProduct={handleSliderProductClick}
+              intervalMs={1800}
+            />
+          </aside>
         </div>
       </div>
 
       {/* =========================================================================
-          CREATE POST MODAL (Interactive Market Composer)
+          CREATE POST MODAL (Simplified Text Area + Multiple Images Upload)
          ========================================================================= */}
       {isCreateModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -1661,72 +2445,93 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
             {/* Form */}
             <form onSubmit={handleCreatePostSubmit} className="space-y-4 pt-4">
-              <div>
-                <input
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Topic Headline (e.g. In Search of Bamboo Baskets, 500 units)"
-                  className="w-full text-sm font-bold text-slate-900 placeholder-slate-400 border-b border-slate-200 pb-2 focus:outline-none focus:border-[#008080]"
-                />
-              </div>
-
+              {/* Top: Clean Text Area */}
               <div>
                 <textarea
-                  required
-                  rows={4}
+                  rows={5}
                   value={newContent}
-                  onChange={(e) => setNewContent(e.target.value)}
-                  placeholder="What do you want to talk about? Share trade leads, wholesale clearance, or customs updates..."
-                  className="w-full text-xs text-slate-800 placeholder-slate-400 border border-slate-200 rounded-xl p-3 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/20"
+                  onChange={(e) => {
+                    setNewContent(e.target.value);
+                    if (postValidationError) setPostValidationError(null);
+                  }}
+                  placeholder="What do you want to talk about? Share trade updates or sourcing requests..."
+                  className="w-full text-sm text-slate-800 placeholder-slate-400 border border-slate-200 rounded-xl p-3.5 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/15 resize-y"
                 />
               </div>
 
-              {/* Tag & Media Type Selectors */}
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Category Tag
-                  </label>
-                  <select
-                    value={newTag}
-                    onChange={(e) => setNewTag(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg focus:outline-none focus:border-[#008080]"
-                  >
-                    <option value="Wholesale Sourcing">Wholesale Sourcing</option>
-                    <option value="Group Buy & Logistics">Group Buy & Logistics</option>
-                    <option value="Vendor Reviews">Vendor Reviews</option>
-                    <option value="Customs & Trade">Customs & Trade</option>
-                    <option value="Direct Imports">Direct Imports</option>
-                  </select>
+              {/* Validation Error Banner (Phone Numbers & External Links Blocked) */}
+              {postValidationError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-start gap-2"
+                >
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{postValidationError}</span>
+                </div>
+              )}
+
+              {/* Bottom: Multiple Images Upload (Images Only - Zero Video/Other Media) */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                    <ImageIcon className="w-4 h-4 text-[#008080]" />
+                    <span>Upload Photos ({newImageUrls.length}/8)</span>
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    PNG, JPG, WEBP only · Max 5MB each
+                  </span>
                 </div>
 
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Media Attachment
-                  </label>
-                  <select
-                    value={newMediaType}
-                    onChange={(e) => setNewMediaType(e.target.value as 'image' | 'video')}
-                    className="w-full bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg focus:outline-none focus:border-[#008080]"
-                  >
-                    <option value="image">Photo / Product Image</option>
-                    <option value="video">Product Video Preview</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Optional Image/Media URL
+                <label
+                  className={`flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl border border-dashed transition-colors text-xs font-semibold ${
+                    newImageUrls.length >= 8 || isUploadingFeedImages
+                      ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
+                      : 'border-teal-300 bg-teal-50/40 hover:bg-teal-50 text-[#008080] cursor-pointer'
+                  }`}
+                >
+                  <Upload className="w-4 h-4" />
+                  <span>
+                    {isUploadingFeedImages
+                      ? 'Uploading images...'
+                      : newImageUrls.length >= 8
+                      ? 'Maximum 8 images reached'
+                      : 'Select Multiple Images'}
+                  </span>
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/png,image/jpeg,image/jpg,image/webp"
+                    disabled={newImageUrls.length >= 8 || isUploadingFeedImages}
+                    onChange={handleFeedImagesSelect}
+                    className="hidden"
+                  />
                 </label>
-                <input
-                  type="url"
-                  value={newMediaUrl}
-                  onChange={(e) => setNewMediaUrl(e.target.value)}
-                  placeholder="https://images.unsplash.com/... or paste image link"
-                  className="w-full text-xs bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg focus:outline-none focus:border-[#008080]"
-                />
+
+                {newImageUrls.length > 0 && (
+                  <div className="grid grid-cols-4 gap-2 pt-1">
+                    {newImageUrls.map((url, idx) => (
+                      <div
+                        key={`${url}-${idx}`}
+                        className="relative group h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-100"
+                      >
+                        <img
+                          src={url}
+                          alt={`Selected upload ${idx + 1}`}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveUploadedImage(idx)}
+                          aria-label={`Remove image ${idx + 1}`}
+                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/75 hover:bg-rose-600 text-white flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Submit Row */}
@@ -1746,10 +2551,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   </button>
                   <button
                     type="submit"
-                    disabled={isSellerRestricted}
+                    disabled={isSellerRestricted || isUploadingFeedImages || isSubmittingFeedPost}
                     className="px-5 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] disabled:opacity-40 disabled:cursor-not-allowed rounded-xl shadow-md shadow-[#008080]/20 transition-all cursor-pointer"
                   >
-                    Post to Feed
+                    {isSubmittingFeedPost ? 'Posting...' : 'Post to Feed'}
                   </button>
                 </div>
               </div>
@@ -2022,40 +2827,42 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 </p>
               </div>
 
-              {/* In-Group Post Composer */}
-              <div className="p-4 bg-white border border-slate-200 rounded-2xl shadow-2xs space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                  <Send className="w-3.5 h-3.5 text-[#008080]" />
-                  <span>Post in {selectedGroupForModal.name}</span>
-                </div>
-
-                <form onSubmit={handleInGroupPostSubmit} className="space-y-2.5">
-                  <input
-                    type="text"
-                    value={inGroupPostTitle}
-                    onChange={(e) => setInGroupPostTitle(e.target.value)}
-                    placeholder="Headline / Topic (optional)"
-                    className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
-                  />
-                  <textarea
-                    rows={2}
-                    required
-                    value={inGroupPostContent}
-                    onChange={(e) => setInGroupPostContent(e.target.value)}
-                    placeholder={`Share an update or sourcing inquiry with ${selectedGroupForModal.name}...`}
-                    className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
-                  />
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={isSubmittingInGroupPost || !inGroupPostContent.trim()}
-                      className="px-4 py-1.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-40"
-                    >
-                      {isSubmittingInGroupPost ? 'Publishing...' : 'Publish to Group'}
-                    </button>
+              {/* In-Group Post Composer (Logged-in users only) */}
+              {user && (
+                <div className="p-4 bg-white border border-slate-200 rounded-2xl shadow-2xs space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                    <Send className="w-3.5 h-3.5 text-[#008080]" />
+                    <span>Post in {selectedGroupForModal.name}</span>
                   </div>
-                </form>
-              </div>
+
+                  <form onSubmit={handleInGroupPostSubmit} className="space-y-2.5">
+                    <input
+                      type="text"
+                      value={inGroupPostTitle}
+                      onChange={(e) => setInGroupPostTitle(e.target.value)}
+                      placeholder="Headline / Topic (optional)"
+                      className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
+                    />
+                    <textarea
+                      rows={2}
+                      required
+                      value={inGroupPostContent}
+                      onChange={(e) => setInGroupPostContent(e.target.value)}
+                      placeholder={`Share an update or sourcing inquiry with ${selectedGroupForModal.name}...`}
+                      className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
+                    />
+                    <div className="flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={isSubmittingInGroupPost || !inGroupPostContent.trim()}
+                        className="px-4 py-1.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-40"
+                      >
+                        {isSubmittingInGroupPost ? 'Publishing...' : 'Publish to Group'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
 
               {/* Group Posts Stream */}
               <div>
@@ -2240,6 +3047,64 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Yes, Delete Group</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          GUEST LOGIN PROMPT MODAL (Shown when unauthenticated visitor likes/comments)
+         ========================================================================= */}
+      {isGuestLoginPromptOpen && !user && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
+            onClick={() => setIsGuestLoginPromptOpen(false)}
+          />
+          <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden z-10 p-6 animate-in zoom-in-95 duration-200 border border-slate-200">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center shrink-0">
+                  <Lock className="w-5 h-5 text-[#008080]" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Login Required</h3>
+                  <p className="text-[11px] text-slate-500">Market Feed Interaction</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsGuestLoginPromptOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="mt-4 text-xs text-slate-600 leading-relaxed">
+              Please login to like or comment on posts.
+            </p>
+
+            <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsGuestLoginPromptOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsGuestLoginPromptOpen(false);
+                  setToastMessage(null);
+                  onOpenAuth?.();
+                }}
+                className="px-5 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md shadow-[#008080]/20 transition-colors cursor-pointer"
+              >
+                Login
               </button>
             </div>
           </div>

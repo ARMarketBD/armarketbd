@@ -10,7 +10,7 @@
     "verification_token_expires": null,
     "reset_token_hash": null,
     "reset_token_expires": null,
-    "refresh_token_hash": null,
+    "refresh_token_hash": "209fe40f317ac8eeaa00c428a56ece85f0ae40d204a74a10a678c13e102ee2d0",
     "two_factor_secret": null,
     "two_factor_temp_secret": null,
     "two_factor_enabled": false,
@@ -34,76 +34,28 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1791830217950_mstpu",
-        "title": "Order Status: READY_FOR_SHIPMENT",
-        "description": "Seller usr_1791740533521_52l02mq updated order #AR91686074 status to: READY_FOR_SHIPMENT",
-        "message": "Seller usr_1791740533521_52l02mq updated order #AR91686074 status to: READY_FOR_SHIPMENT",
-        "category": "order",
-        "targetView": "orders",
+        "id": "notif_1794668424596_zkpqm",
+        "title": "New Order Awaiting Confirmation Call",
+        "description": "Retail Order ##AR98972536 for customer Alex Merchant (01711223344) queued for IVR verification call.",
+        "message": "Retail Order ##AR98972536 for customer Alex Merchant (01711223344) queued for IVR verification call.",
+        "time": "Just now",
         "unread": true,
         "read": false,
-        "time": "Just now",
-        "created_at": "2026-10-12T18:36:57.950Z"
+        "category": "alert",
+        "targetView": "confirmation-calls",
+        "created_at": "2026-11-14T15:00:24.596Z"
       },
       {
-        "id": "notif_1791829587134_dva8t",
-        "title": "Order Status: PACKING",
-        "description": "Seller usr_1791740533521_52l02mq updated order #AR91686074 status to: PACKING",
-        "message": "Seller usr_1791740533521_52l02mq updated order #AR91686074 status to: PACKING",
-        "category": "order",
-        "targetView": "orders",
+        "id": "notif_1794668424558_yk9ie",
+        "title": "New Order Awaiting Confirmation Call",
+        "description": "Retail Order ##AR76717519 for customer Alex Merchant (01711223344) queued for IVR verification call.",
+        "message": "Retail Order ##AR76717519 for customer Alex Merchant (01711223344) queued for IVR verification call.",
+        "time": "Just now",
         "unread": true,
         "read": false,
-        "time": "Just now",
-        "created_at": "2026-10-12T18:26:27.134Z"
-      },
-      {
-        "id": "notif_1791744076460_0gwby",
-        "title": "Order Status: PACKING",
-        "description": "Seller usr_1791740533521_52l02mq updated order #AR35737144 status to: PACKING",
-        "message": "Seller usr_1791740533521_52l02mq updated order #AR35737144 status to: PACKING",
-        "category": "order",
-        "targetView": "orders",
-        "unread": false,
-        "read": true,
-        "time": "Just now",
-        "created_at": "2026-10-11T18:41:16.460Z"
-      },
-      {
-        "id": "notif_1791744005904_6qijw",
-        "title": "Order Status: SHIPPED",
-        "description": "Seller usr_demo_seller updated order #AR88190102 status to: SHIPPED",
-        "message": "Seller usr_demo_seller updated order #AR88190102 status to: SHIPPED",
-        "category": "order",
-        "targetView": "orders",
-        "unread": false,
-        "read": true,
-        "time": "Just now",
-        "created_at": "2026-10-11T18:40:05.904Z"
-      },
-      {
-        "id": "notif_1791743997998_i3en7",
-        "title": "Order Status: READY_FOR_SHIPMENT",
-        "description": "Seller usr_demo_seller updated order #AR88190102 status to: READY_FOR_SHIPMENT",
-        "message": "Seller usr_demo_seller updated order #AR88190102 status to: READY_FOR_SHIPMENT",
-        "category": "order",
-        "targetView": "orders",
-        "unread": false,
-        "read": true,
-        "time": "Just now",
-        "created_at": "2026-10-11T18:39:57.998Z"
-      },
-      {
-        "id": "notif_1791743989096_uofxk",
-        "title": "Order Status: PACKING",
-        "description": "Seller usr_demo_seller updated order #AR88190102 status to: PACKING",
-        "message": "Seller usr_demo_seller updated order #AR88190102 status to: PACKING",
-        "category": "order",
-        "targetView": "orders",
-        "unread": false,
-        "read": true,
-        "time": "Just now",
-        "created_at": "2026-10-11T18:39:49.096Z"
+        "category": "alert",
+        "targetView": "confirmation-calls",
+        "created_at": "2026-11-14T15:00:24.558Z"
       }
     ],
     "addresses": [],
@@ -117,8 +69,9 @@
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
+    "withdrawn_amount": 0,
     "created_at": "2026-09-24T14:40:00.000Z",
-    "updated_at": "2026-10-21T19:21:44.987Z"
+    "updated_at": "2026-11-16T14:05:07.843Z"
   },
   {
     "id": "usr_demo_buyer",
@@ -153,7 +106,18 @@
     "seller_commission_percent": null,
     "seller_commission_active": false,
     "kyc_data": null,
-    "notifications": [],
+    "notifications": [
+      {
+        "id": "notif_1794668424631_40rdz",
+        "title": "Order Status: CANCELLED",
+        "message": "Your order #AR98972536 status has been updated to: CANCELLED",
+        "msg": "Your order #AR98972536 status has been updated to: CANCELLED",
+        "type": "warning",
+        "read": false,
+        "created_at": "2026-11-14T15:00:24.631Z",
+        "unread": true
+      }
+    ],
     "addresses": [],
     "payment_methods": [],
     "tickets": [],
@@ -165,6 +129,7 @@
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
+    "withdrawn_amount": 0,
     "created_at": "2026-09-24T14:16:45.855Z",
     "updated_at": "2026-10-24T16:15:45.618Z"
   },
@@ -201,7 +166,18 @@
     "seller_commission_percent": null,
     "seller_commission_active": false,
     "kyc_data": null,
-    "notifications": [],
+    "notifications": [
+      {
+        "id": "notif_1794668424635_ecc0j",
+        "title": "Order Status: CANCELLED",
+        "message": "Order #AR98972536 status has been updated to: CANCELLED",
+        "msg": "Order #AR98972536 status has been updated to: CANCELLED",
+        "type": "warning",
+        "read": false,
+        "created_at": "2026-11-14T15:00:24.635Z",
+        "unread": true
+      }
+    ],
     "addresses": [],
     "payment_methods": [],
     "tickets": [],
@@ -213,6 +189,7 @@
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
+    "withdrawn_amount": 0,
     "created_at": "2026-09-24T14:17:15.908Z",
     "updated_at": "2026-09-24T14:39:46.671Z"
   },
@@ -251,6 +228,30 @@
     "kyc_data": null,
     "notifications": [
       {
+        "id": "notif_1794668424596_fo55h",
+        "title": "New Order Awaiting Confirmation Call",
+        "description": "Retail Order ##AR98972536 for customer Alex Merchant (01711223344) queued for IVR verification call.",
+        "message": "Retail Order ##AR98972536 for customer Alex Merchant (01711223344) queued for IVR verification call.",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "alert",
+        "targetView": "confirmation-calls",
+        "created_at": "2026-11-14T15:00:24.596Z"
+      },
+      {
+        "id": "notif_1794668424558_aclvu",
+        "title": "New Order Awaiting Confirmation Call",
+        "description": "Retail Order ##AR76717519 for customer Alex Merchant (01711223344) queued for IVR verification call.",
+        "message": "Retail Order ##AR76717519 for customer Alex Merchant (01711223344) queued for IVR verification call.",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "alert",
+        "targetView": "confirmation-calls",
+        "created_at": "2026-11-14T15:00:24.558Z"
+      },
+      {
         "id": "notif_1791959658537_ccbuq",
         "title": "New Customer Account Created: Md Mehedi Hasab",
         "description": "New customer account registered: Md Mehedi Hasab (mehedi@gmail.com). Customer ID: CUST-10002.",
@@ -261,186 +262,6 @@
         "category": "alert",
         "targetView": "manage-customers",
         "created_at": "2026-10-14T06:34:18.537Z"
-      },
-      {
-        "id": "notif_1791834025939_derqp",
-        "title": "Order Manually Confirmed",
-        "description": "Order ##AR42918230 was manually confirmed by Super Admin in Confirmation Calls Monitor.",
-        "message": "Order ##AR42918230 was manually confirmed by Super Admin in Confirmation Calls Monitor.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "order",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-10-12T19:40:25.939Z"
-      },
-      {
-        "id": "notif_1791834024994_8bqqb",
-        "title": "Order Manually Confirmed",
-        "description": "Order ##AR31876540 was manually confirmed by Super Admin in Confirmation Calls Monitor.",
-        "message": "Order ##AR31876540 was manually confirmed by Super Admin in Confirmation Calls Monitor.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "order",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-10-12T19:40:24.994Z"
-      },
-      {
-        "id": "notif_1791834021326_65dl7",
-        "title": "Order Manually Confirmed",
-        "description": "Order ##AR20489112 was manually confirmed by Super Admin in Confirmation Calls Monitor.",
-        "message": "Order ##AR20489112 was manually confirmed by Super Admin in Confirmation Calls Monitor.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "order",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-10-12T19:40:21.326Z"
-      },
-      {
-        "id": "notif_1791834016433_kml6j",
-        "title": "Order Manually Confirmed",
-        "description": "Order ##AR10094231 was manually confirmed by Super Admin in Confirmation Calls Monitor.",
-        "message": "Order ##AR10094231 was manually confirmed by Super Admin in Confirmation Calls Monitor.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "order",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-10-12T19:40:16.433Z"
-      },
-      {
-        "id": "notif_1791833648191_fijw6",
-        "title": "Order Manually Cancelled",
-        "description": "Order ##AR42918230 was manually cancelled by Super Admin in Confirmation Calls Monitor.",
-        "message": "Order ##AR42918230 was manually cancelled by Super Admin in Confirmation Calls Monitor.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-10-12T19:34:08.191Z"
-      },
-      {
-        "id": "notif_1791833648187_auqbb",
-        "title": "Order Manually Confirmed",
-        "description": "Order ##AR31876540 was manually confirmed by Super Admin in Confirmation Calls Monitor.",
-        "message": "Order ##AR31876540 was manually confirmed by Super Admin in Confirmation Calls Monitor.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "order",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-10-12T19:34:08.187Z"
-      },
-      {
-        "id": "notif_1791833628517_04uxa",
-        "title": "Order Manually Confirmed",
-        "description": "Order ##AR10094231 was manually confirmed by Super Admin in Confirmation Calls Monitor.",
-        "message": "Order ##AR10094231 was manually confirmed by Super Admin in Confirmation Calls Monitor.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "order",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-10-12T19:33:48.517Z"
-      },
-      {
-        "id": "notif_1791830217950_k3dx0",
-        "title": "Order Status: READY_FOR_SHIPMENT",
-        "description": "Seller usr_1791740533521_52l02mq updated order #AR91686074 status to: READY_FOR_SHIPMENT",
-        "message": "Seller usr_1791740533521_52l02mq updated order #AR91686074 status to: READY_FOR_SHIPMENT",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "order",
-        "targetView": "orders",
-        "created_at": "2026-10-12T18:36:57.950Z"
-      },
-      {
-        "id": "notif_1791829587134_0h3nw",
-        "title": "Order Status: PACKING",
-        "description": "Seller usr_1791740533521_52l02mq updated order #AR91686074 status to: PACKING",
-        "message": "Seller usr_1791740533521_52l02mq updated order #AR91686074 status to: PACKING",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "order",
-        "targetView": "orders",
-        "created_at": "2026-10-12T18:26:27.134Z"
-      },
-      {
-        "id": "notif_1791829381662_d47hb",
-        "title": "Order Manually Confirmed",
-        "description": "Order ##AR91686074 was manually confirmed by Super Admin in Confirmation Calls Monitor.",
-        "message": "Order ##AR91686074 was manually confirmed by Super Admin in Confirmation Calls Monitor.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "order",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-10-12T18:23:01.662Z"
-      },
-      {
-        "id": "notif_1791829257862_80vwy",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR91686074 for customer Merchant (01755525560) queued for IVR verification call.",
-        "message": "Retail Order ##AR91686074 for customer Merchant (01755525560) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-10-12T18:20:57.862Z"
-      },
-      {
-        "id": "notif_1791744076461_zmopu",
-        "title": "Order Status: PACKING",
-        "description": "Seller usr_1791740533521_52l02mq updated order #AR35737144 status to: PACKING",
-        "message": "Seller usr_1791740533521_52l02mq updated order #AR35737144 status to: PACKING",
-        "category": "order",
-        "targetView": "orders",
-        "unread": true,
-        "read": false,
-        "time": "Just now",
-        "created_at": "2026-10-11T18:41:16.461Z"
-      },
-      {
-        "id": "notif_1791744005906_py377",
-        "title": "Order Status: SHIPPED",
-        "description": "Seller usr_demo_seller updated order #AR88190102 status to: SHIPPED",
-        "message": "Seller usr_demo_seller updated order #AR88190102 status to: SHIPPED",
-        "category": "order",
-        "targetView": "orders",
-        "unread": true,
-        "read": false,
-        "time": "Just now",
-        "created_at": "2026-10-11T18:40:05.906Z"
-      },
-      {
-        "id": "notif_1791743997999_iwveh",
-        "title": "Order Status: READY_FOR_SHIPMENT",
-        "description": "Seller usr_demo_seller updated order #AR88190102 status to: READY_FOR_SHIPMENT",
-        "message": "Seller usr_demo_seller updated order #AR88190102 status to: READY_FOR_SHIPMENT",
-        "category": "order",
-        "targetView": "orders",
-        "unread": true,
-        "read": false,
-        "time": "Just now",
-        "created_at": "2026-10-11T18:39:57.999Z"
-      },
-      {
-        "id": "notif_1791743989098_e0ool",
-        "title": "Order Status: PACKING",
-        "description": "Seller usr_demo_seller updated order #AR88190102 status to: PACKING",
-        "message": "Seller usr_demo_seller updated order #AR88190102 status to: PACKING",
-        "category": "order",
-        "targetView": "orders",
-        "unread": true,
-        "read": false,
-        "time": "Just now",
-        "created_at": "2026-10-11T18:39:49.098Z"
       }
     ],
     "addresses": [],
@@ -454,6 +275,7 @@
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
+    "withdrawn_amount": 0,
     "created_at": "2026-09-24T14:39:35.894Z",
     "updated_at": "2026-09-24T14:39:46.658Z"
   },
@@ -502,6 +324,7 @@
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
+    "withdrawn_amount": 0,
     "created_at": "2026-09-24T14:39:35.894Z",
     "updated_at": "2026-09-25T15:43:56.477Z"
   },
@@ -550,6 +373,7 @@
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
+    "withdrawn_amount": 0,
     "created_at": "2026-09-22T14:39:35.895Z",
     "updated_at": "2026-09-24T15:19:38.287Z"
   },
@@ -596,27 +420,12 @@
     },
     "notifications": [
       {
-        "id": "notif_1791829381663_iwvgf",
-        "title": "New Retail Order Confirmed!",
-        "message": "New Retail Order Confirmed! Order ##AR91686074 is now active. Buyer: Merchant. Please prepare for packing.",
-        "type": "success",
-        "read": false,
-        "created_at": "2026-10-12T18:23:01.663Z"
-      },
-      {
-        "id": "notif_1791743342476_0ugez",
-        "title": "New Retail Order Confirmed!",
-        "message": "New Retail Order Confirmed! Order ##AR35737144 is now active. Buyer: fg er  f. Please prepare for packing.",
-        "type": "success",
-        "read": false,
-        "created_at": "2026-10-11T18:29:02.476Z"
-      },
-      {
         "id": "notif_1791740710462_k7jdt",
         "message": "Congratulations! Your KYC has been verified successfully. Your seller account is now approved and ready to use.",
         "type": "success",
         "read": false,
-        "created_at": "2026-10-11T17:45:10.462Z"
+        "created_at": "2026-10-11T17:45:10.462Z",
+        "unread": true
       }
     ],
     "addresses": [],
@@ -630,6 +439,7 @@
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
+    "withdrawn_amount": 0,
     "created_at": "2026-10-11T17:42:13.521Z",
     "updated_at": "2026-10-14T05:49:51.421Z"
   },
@@ -678,6 +488,7 @@
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
+    "withdrawn_amount": 0,
     "created_at": "2026-10-14T06:34:18.535Z",
     "updated_at": "2026-10-14T06:35:00.743Z"
   },
@@ -726,6 +537,7 @@
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
+    "withdrawn_amount": 0,
     "created_at": "2026-10-23T04:18:12.290Z",
     "updated_at": "2026-10-23T04:18:12.290Z"
   },
@@ -774,6 +586,7 @@
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
+    "withdrawn_amount": 0,
     "created_at": "2026-10-23T04:18:12.296Z",
     "updated_at": "2026-10-23T04:18:12.296Z"
   },
@@ -822,6 +635,7 @@
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
+    "withdrawn_amount": 0,
     "created_at": "2026-10-23T04:46:25.224Z",
     "updated_at": "2026-10-23T04:46:25.224Z"
   },
@@ -870,6 +684,7 @@
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
+    "withdrawn_amount": 0,
     "created_at": "2026-10-23T04:46:25.230Z",
     "updated_at": "2026-10-23T04:46:25.230Z"
   },
@@ -918,6 +733,7 @@
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
+    "withdrawn_amount": 0,
     "created_at": "2026-10-23T04:49:31.911Z",
     "updated_at": "2026-10-23T04:49:31.911Z"
   },
@@ -966,6 +782,7 @@
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
+    "withdrawn_amount": 0,
     "created_at": "2026-10-23T04:49:31.938Z",
     "updated_at": "2026-10-23T04:49:31.938Z"
   }

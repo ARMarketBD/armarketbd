@@ -357,6 +357,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
         const res = await adminApi.updateProduct(editingProductId, payload);
         if (res.success) {
           onShowToast('Product updated successfully!');
+          window.dispatchEvent(new CustomEvent('products-updated'));
           setIsModalOpen(false);
           loadData();
         } else {
@@ -366,6 +367,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
         const res = await adminApi.createProduct(payload);
         if (res.success) {
           onShowToast('New Product created and published successfully!');
+          window.dispatchEvent(new CustomEvent('products-updated'));
           setIsModalOpen(false);
           loadData();
         } else {

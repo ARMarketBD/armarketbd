@@ -32,9 +32,42 @@ if (typeof process !== 'undefined') {
   });
 }
 
-export const sqlite = new DatabaseSync(dbPath);
-sqlite.exec('PRAGMA journal_mode = WAL;');
-sqlite.exec('PRAGMA foreign_keys = ON;');
+function removeCorruptSqliteFiles() {
+  for (const suffix of ['', '-wal', '-shm']) {
+    const file = `${dbPath}${suffix}`;
+    try {
+      if (fs.existsSync(file)) {
+        fs.unlinkSync(file);
+      }
+    } catch (unlinkErr) {
+      console.warn(`Could not remove corrupted SQLite file ${file}:`, unlinkErr);
+    }
+  }
+}
+
+function openHealthySqlite(): DatabaseSync {
+  let instance: DatabaseSync | null = null;
+  try {
+    instance = new DatabaseSync(dbPath);
+    instance.exec('PRAGMA journal_mode = WAL;');
+    instance.exec('PRAGMA foreign_keys = ON;');
+    instance.prepare('PRAGMA quick_check(1)').get();
+    instance.prepare('SELECT count(*) AS cnt FROM sqlite_master').get();
+    return instance;
+  } catch (err: any) {
+    console.warn('⚠️ Detected corrupted or malformed SQLite database, reinitializing clean database file:', err?.message || err);
+    try {
+      instance?.close();
+    } catch (_) {}
+    removeCorruptSqliteFiles();
+    const fresh = new DatabaseSync(dbPath);
+    fresh.exec('PRAGMA journal_mode = WAL;');
+    fresh.exec('PRAGMA foreign_keys = ON;');
+    return fresh;
+  }
+}
+
+export const sqlite = openHealthySqlite();
 
 // Drizzle ORM instance wrapping SQLite
 export const drizzleDb =
@@ -66,7 +99,7 @@ export function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
-      email TEXT NOT NULL UNIQUE,
+      email TEXT NOT NULL,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL,
       is_verified INTEGER NOT NULL DEFAULT 0,
@@ -110,7 +143,8 @@ export function initializeDatabase() {
       reward_points INTEGER DEFAULT 0,
       withdrawn_amount REAL DEFAULT 0,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      UNIQUE(email, role)
     );
 
     CREATE TABLE IF NOT EXISTS products (
@@ -197,6 +231,7 @@ export function initializeDatabase() {
       estimated_delivery TEXT,
       shipping_cost REAL,
       shipping_address TEXT,
+      idempotency_key TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -382,13 +417,16 @@ export function initializeDatabase() {
 
   // Ensure users table allows buyer and seller with same email without crashing
   try {
+    sqlite.exec('DROP TABLE IF EXISTS users_migration;');
     const userIndexes = sqlite.prepare("PRAGMA index_list('users')").all();
     const hasStrictEmailUnique = userIndexes.some((idx: any) => idx.name === 'sqlite_autoindex_users_2');
     if (hasStrictEmailUnique) {
+      const existingUserCols = sqlite.prepare("PRAGMA table_info('users')").all().map((c: any) => c.name);
+      const hasWithdrawnCol = existingUserCols.includes('withdrawn_amount');
       // Migrate users table to remove strict global unique on email alone, replacing with unique per (email, role)
       sqlite.exec(`
         PRAGMA foreign_keys = OFF;
-        CREATE TABLE IF NOT EXISTS users_migration (
+        CREATE TABLE users_migration (
           id TEXT PRIMARY KEY,
           name TEXT NOT NULL,
           email TEXT NOT NULL,
@@ -433,11 +471,31 @@ export function initializeDatabase() {
           wishlist TEXT,
           cashback_balance REAL DEFAULT 0,
           reward_points INTEGER DEFAULT 0,
+          withdrawn_amount REAL DEFAULT 0,
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL,
           UNIQUE(email, role)
         );
-        INSERT OR IGNORE INTO users_migration SELECT * FROM users;
+        INSERT OR IGNORE INTO users_migration (
+          id, name, email, password_hash, role, is_verified,
+          verification_token, verification_token_expires, reset_token_hash, reset_token_expires,
+          refresh_token_hash, two_factor_secret, two_factor_temp_secret, two_factor_enabled,
+          seller_status, business_type, shop_id, customer_id, store_name, store_description,
+          phone, avatar, cover_photo, address, bio, is_locked, lock_reason, admin_type, permissions,
+          seller_commission_percent, seller_commission_active, kyc_data, notifications, addresses,
+          payment_methods, tickets, following_sellers, reviews, joined_groups, posts, cart, wishlist,
+          cashback_balance, reward_points, withdrawn_amount, created_at, updated_at
+        )
+        SELECT
+          id, name, email, password_hash, role, is_verified,
+          verification_token, verification_token_expires, reset_token_hash, reset_token_expires,
+          refresh_token_hash, two_factor_secret, two_factor_temp_secret, two_factor_enabled,
+          seller_status, business_type, shop_id, customer_id, store_name, store_description,
+          phone, avatar, cover_photo, address, bio, is_locked, lock_reason, admin_type, permissions,
+          seller_commission_percent, seller_commission_active, kyc_data, notifications, addresses,
+          payment_methods, tickets, following_sellers, reviews, joined_groups, posts, cart, wishlist,
+          cashback_balance, reward_points, ${hasWithdrawnCol ? 'withdrawn_amount' : '0'}, created_at, updated_at
+        FROM users;
         DROP TABLE users;
         ALTER TABLE users_migration RENAME TO users;
         PRAGMA foreign_keys = ON;
@@ -468,6 +526,19 @@ export function initializeDatabase() {
     }
   } catch (wdColErr) {
     console.warn('Seller withdrawals column migration notice:', wdColErr);
+  }
+
+  // Ensure orders table has idempotency_key column and unique partial index for 1-to-1 checkout integrity
+  try {
+    const orderCols = sqlite.prepare("PRAGMA table_info('orders')").all().map((c: any) => c.name);
+    if (!orderCols.includes('idempotency_key')) {
+      sqlite.exec('ALTER TABLE orders ADD COLUMN idempotency_key TEXT;');
+    }
+    sqlite.exec(
+      "CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key ON orders(idempotency_key) WHERE idempotency_key IS NOT NULL AND idempotency_key != '';"
+    );
+  } catch (ordIdemErr) {
+    console.warn('Orders idempotency_key migration notice:', ordIdemErr);
   }
 }
 
@@ -538,6 +609,7 @@ export function parseOrderRow(row: any): any {
     commission_rate: row.commission_rate ? Number(row.commission_rate) : undefined,
     commission_amount: row.commission_amount ? Number(row.commission_amount) : undefined,
     shipping_cost: row.shipping_cost ? Number(row.shipping_cost) : undefined,
+    idempotency_key: row.idempotency_key || undefined,
   };
 }
 

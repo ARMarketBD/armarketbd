@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ShieldCheck,
   RefreshCw,
+  Lock,
 } from 'lucide-react';
 import { secureFetch } from '../../services/authApi';
 import { SellerPayoutMethod } from './SellerPaymentMethodsView';
@@ -44,6 +45,8 @@ interface SellerWithdrawalModalProps {
   currentAmount: number;
   netRevenue: number;
   withdrawnAmount: number;
+  escrowLockedAmount?: number;
+  escrowOrdersCount?: number;
   paymentMethods: SellerPayoutMethod[];
   userId?: string;
   onNavigateToPaymentMethods: () => void;
@@ -53,6 +56,8 @@ interface SellerWithdrawalModalProps {
     currentAmount: number;
     netRevenue: number;
     withdrawnAmount: number;
+    escrowLockedAmount?: number;
+    escrowOrdersCount?: number;
     pendingAmount?: number;
     pendingCount?: number;
     paidAmount?: number;
@@ -65,6 +70,8 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
   isOpen,
   onClose,
   currentAmount,
+  escrowLockedAmount = 0,
+  escrowOrdersCount = 0,
   paymentMethods,
   userId,
   onNavigateToPaymentMethods,
@@ -202,6 +209,8 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
         currentAmount: Number(data.currentAmount ?? Math.max(0, currentAmount - parsedAmount)),
         netRevenue: Number(data.netRevenue ?? 0),
         withdrawnAmount: Number(data.withdrawnAmount ?? parsedAmount),
+        escrowLockedAmount: data.escrowLockedAmount !== undefined ? Number(data.escrowLockedAmount) : undefined,
+        escrowOrdersCount: data.escrowOrdersCount !== undefined ? Number(data.escrowOrdersCount) : undefined,
         pendingAmount: data.pendingAmount !== undefined ? Number(data.pendingAmount) : undefined,
         pendingCount: data.pendingCount !== undefined ? Number(data.pendingCount) : undefined,
         paidAmount: data.paidAmount !== undefined ? Number(data.paidAmount) : undefined,
@@ -251,21 +260,41 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           {/* Available Balance Banner */}
-          <div className="p-4 rounded-2xl bg-teal-50/80 border border-teal-200/80 flex items-center justify-between">
-            <div>
-              <span className="text-[11px] font-bold text-teal-700 uppercase tracking-wider">
-                Available Balance
-              </span>
-              <p className="text-2xl font-extrabold text-[#008080] font-mono mt-0.5">
-                ৳ {currentAmount.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
-              </p>
+          <div className="p-4 rounded-2xl bg-teal-50/80 border border-teal-200/80 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-[11px] font-bold text-teal-700 uppercase tracking-wider">
+                  Available Balance
+                </span>
+                <p className="text-2xl font-extrabold text-[#008080] font-mono tabular-nums mt-0.5">
+                  ৳ {currentAmount.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                </p>
+              </div>
+              <div className="text-right">
+                {currentAmount > 0 ? (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-white text-[#008080] border border-teal-200 shadow-2xs">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Verified Payout
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs">
+                    <Lock className="w-3.5 h-3.5 text-amber-600" />
+                    Escrow Locked
+                  </span>
+                )}
+              </div>
             </div>
-            <div className="text-right">
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-white text-[#008080] border border-teal-200 shadow-2xs">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Verified Payout
-              </span>
-            </div>
+            {escrowLockedAmount > 0 && (
+              <div className="pt-2 border-t border-teal-200/60 flex items-center justify-between text-[11px] text-amber-800">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <Lock className="w-3 h-3 text-amber-600 shrink-0" />
+                  <span>{escrowOrdersCount} pre-delivery order(s) held until Delivered</span>
+                </span>
+                <span className="font-mono font-bold tabular-nums">
+                  ৳ {escrowLockedAmount.toLocaleString('en-BD')}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Saved Payment Methods Selection */}

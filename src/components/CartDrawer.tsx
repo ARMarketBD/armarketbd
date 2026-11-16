@@ -203,10 +203,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         </span>
                         <button
                           type="button"
+                          disabled={typeof item.product.stock === 'number' && item.product.stock > 0 && item.quantity >= item.product.stock}
                           onClick={() =>
                             onUpdateQuantity(item.product.id, item.quantity + 1)
                           }
-                          className="p-1 text-slate-500 hover:bg-slate-100 rounded-r-md cursor-pointer"
+                          className="p-1 text-slate-500 hover:bg-slate-100 rounded-r-md cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <Plus className="w-3 h-3" />
                         </button>

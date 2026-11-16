@@ -23,6 +23,12 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
 
   if (!product) return null;
 
+  const isOutOfStock =
+    !product.inStock ||
+    product.status === 'out_of_stock' ||
+    (typeof product.stock === 'number' && product.stock <= 0);
+  const maxStock = typeof product.stock === 'number' && product.stock > 0 ? product.stock : Infinity;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
@@ -143,18 +149,20 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                 <div className="flex items-center border border-slate-200 rounded-lg">
                   <button
                     type="button"
+                    disabled={isOutOfStock || quantity <= 1}
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    className="px-3 py-1.5 text-sm font-semibold hover:bg-slate-100"
+                    className="px-3 py-1.5 text-sm font-semibold hover:bg-slate-100 disabled:opacity-40"
                   >
                     -
                   </button>
                   <span className="px-3 py-1.5 text-xs font-bold tabular-nums">
-                    {quantity}
+                    {isOutOfStock ? 0 : quantity}
                   </span>
                   <button
                     type="button"
-                    onClick={() => setQuantity((q) => q + 1)}
-                    className="px-3 py-1.5 text-sm font-semibold hover:bg-slate-100"
+                    disabled={isOutOfStock || quantity >= maxStock}
+                    onClick={() => setQuantity((q) => Math.min(maxStock, q + 1))}
+                    className="px-3 py-1.5 text-sm font-semibold hover:bg-slate-100 disabled:opacity-40"
                   >
                     +
                   </button>
@@ -175,7 +183,15 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                {product.segment === 'wholesale' ||
+                {isOutOfStock ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="col-span-2 flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl cursor-not-allowed"
+                  >
+                    <span>Out of Stock · Currently Unavailable</span>
+                  </button>
+                ) : product.segment === 'wholesale' ||
                 product.segment === 'import' ||
                 (product as any).vendor_type?.toLowerCase() === 'wholesaler' ||
                 (product as any).vendor_type?.toLowerCase() === 'importer' ||

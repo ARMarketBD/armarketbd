@@ -151,20 +151,36 @@ async function startServer() {
     }
   });
 
-  // Public endpoint for all products in the database (For multi-vendor dynamic section display)
+  // Public endpoint for all in-stock active products in the database (For multi-vendor dynamic section display)
   app.get('/api/products/public', (_req, res) => {
     try {
-      const allDbProducts = db.getAllProducts();
-      res.json({ success: true, products: allDbProducts });
+      const visibleProducts = db
+        .getAllProducts()
+        .filter(
+          (p) =>
+            Number(p.stock || 0) > 0 &&
+            p.status !== 'out_of_stock' &&
+            p.status !== 'draft' &&
+            p.status !== 'archived'
+        );
+      res.json({ success: true, products: visibleProducts });
     } catch (err) {
       res.status(500).json({ error: 'Failed to retrieve products' });
     }
   });
 
-  // Public endpoint for categories sync (Real-time category filter sync)
+  // Public endpoint for categories sync (Real-time category filter sync for in-stock products)
   app.get('/api/categories', (_req, res) => {
     try {
-      const products = db.getAllProducts();
+      const products = db
+        .getAllProducts()
+        .filter(
+          (p) =>
+            Number(p.stock || 0) > 0 &&
+            p.status !== 'out_of_stock' &&
+            p.status !== 'draft' &&
+            p.status !== 'archived'
+        );
       const dbCategories = Array.from(new Set(products.map((p) => p.category))).filter(Boolean);
       res.json({ success: true, categories: dbCategories });
     } catch (err) {
@@ -172,10 +188,18 @@ async function startServer() {
     }
   });
 
-  // Public endpoint for brands sync (Real-time brand filter sync)
+  // Public endpoint for brands sync (Real-time brand filter sync for in-stock products)
   app.get('/api/brands', (_req, res) => {
     try {
-      const products = db.getAllProducts();
+      const products = db
+        .getAllProducts()
+        .filter(
+          (p) =>
+            Number(p.stock || 0) > 0 &&
+            p.status !== 'out_of_stock' &&
+            p.status !== 'draft' &&
+            p.status !== 'archived'
+        );
       const dbBrands = Array.from(new Set(products.map((p) => p.brand))).filter(Boolean);
       res.json({ success: true, brands: dbBrands });
     } catch (err) {
@@ -275,6 +299,9 @@ async function startServer() {
     }
   });
 
+  // Strict In-Flight Checkout Lock Map (prevents concurrent double-click race conditions)
+  const inFlightCheckouts = new Map<string, Promise<{ status: number; body: any }>>();
+
   // Strict Mixed Cart & Advance Payment Checkout Endpoint with Rate Limiting & Strict Validation
   app.post('/api/checkout', checkoutRateLimiter, async (req, res) => {
     try {
@@ -295,6 +322,16 @@ async function startServer() {
           code: 'AUTH_REQUIRED',
         });
       }
+
+      const idempotencyKey = (
+        req.headers['x-idempotency-key'] ||
+        req.body.idempotency_key ||
+        req.body.idempotencyKey ||
+        ''
+      )
+        .toString()
+        .trim()
+        .slice(0, 128);
 
       const {
         cart = [],
@@ -362,6 +399,26 @@ async function startServer() {
       const orderItems = cart.length > 0 ? cart : items;
       if (!Array.isArray(orderItems) || orderItems.length === 0) {
         return res.status(400).json({ success: false, error: 'কার্ট খালি, কোনো পণ্য নির্বাচন করা হয়নি।' });
+      }
+
+      for (const rawItem of orderItems) {
+        const prod = rawItem.product || rawItem;
+        const pid = String(prod?.id || rawItem?.product_id || '').trim();
+        const qty = Number(rawItem?.quantity || 0);
+        if (!pid || !Number.isFinite(qty) || qty < 1) {
+          return res.status(400).json({
+            success: false,
+            error: 'অর্ডারের পণ্যের তথ্য বা পরিমাণ সঠিক নয় (Invalid product item or quantity).',
+          });
+        }
+      }
+
+      const rawReqIdCheck = req.body.id ? String(req.body.id).trim() : '';
+      if (rawReqIdCheck && db.isSyntheticOrderId(rawReqIdCheck)) {
+        return res.status(400).json({
+          success: false,
+          error: 'সিন্থেটিক বা ডামি অর্ডার আইডি গ্রহণযোগ্য নয় (Dummy/test orders are strictly forbidden).',
+        });
       }
 
       // Strict Coupon Validation on Server (First Order Only & Validity Window)
@@ -550,7 +607,21 @@ async function startServer() {
         }
       }
 
-      const calculatedTotal = Number(grandTotal) || Number(subtotal) || 1000;
+      const computedItemsSum = orderItems.reduce((sum: number, raw: any) => {
+        const prod = raw.product || raw;
+        const unitPrice = Number(prod?.price ?? raw?.price ?? 0);
+        const qty = Math.max(1, Math.floor(Number(raw?.quantity || 1)));
+        return sum + (Number.isFinite(unitPrice) && unitPrice > 0 ? unitPrice * qty : 0);
+      }, 0);
+
+      const calculatedTotal = Number(grandTotal) || Number(subtotal) || computedItemsSum;
+      if (!Number.isFinite(calculatedTotal) || calculatedTotal <= 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'অর্ডারের মোট মূল্য সঠিক নয় (Order total must be greater than zero).',
+        });
+      }
+
       const activeAdvancePercent = requiresAdvance ? (minAdvancePercent || 20) : 0;
       const calculatedAdvanceAmount = requiresAdvance ? Math.round((calculatedTotal * activeAdvancePercent) / 100) : 0;
 
@@ -587,7 +658,7 @@ async function startServer() {
         return {
           product_id: prod.id || raw.product_id || `prod_${Date.now()}`,
           title: prod.title || raw.title || 'Product Item',
-          quantity: Number(raw.quantity) || 1,
+          quantity: Math.max(1, Math.floor(Number(raw.quantity) || 1)),
           price: Number(prod.price || raw.price) || 0,
           seller_id: prod.seller?.id || prod.seller_id || raw.seller_id || 'usr_demo_seller',
           shop_id: prod.shop_id || raw.shop_id,
@@ -610,86 +681,129 @@ async function startServer() {
         ? `Wholesale/Import order placed (${resolvedGatewayName}). Advance payment (৳${finalPaidAmount.toLocaleString()}) recorded with TrxID: ${resolvedTransactionId}. Sender: ${resolvedSenderNumber}. Awaiting Admin verification.`
         : 'Retail Cash on Delivery order placed by verified customer. Ready for manual confirmation.';
 
-      const createdOrder = db.createOrder({
-        id: orderId,
-        buyer_id: authUser.id,
-        buyer_name: buyerName,
-        buyer_customer_id: authUser.customer_id || req.body.buyer_customer_id || 'CUST-10001',
-        buyer_phone: buyerPhone,
-        buyer_address: deliveryAddress,
-        buyer_district: selectedDistrict,
-        items: formattedItems,
-        total_amount: calculatedTotal,
-        payment_method: paymentMethodCalculated,
-        paymentMethod: paymentMethodCalculated,
-        payment_gateway: paymentMethodCalculated,
-        paymentGateway: paymentMethodCalculated,
-        payment_choice: isFullPaymentChosen ? 'full' : requiresAdvance ? 'advance' : 'cod',
-        sender_number: requiresAdvance ? resolvedSenderNumber : undefined,
-        senderNumber: requiresAdvance ? resolvedSenderNumber : undefined,
-        payment_sender_account: requiresAdvance ? resolvedSenderNumber : undefined,
-        paymentSenderAccount: requiresAdvance ? resolvedSenderNumber : undefined,
-        sender_phone: requiresAdvance ? resolvedSenderNumber : undefined,
-        senderPhone: requiresAdvance ? resolvedSenderNumber : undefined,
-        transaction_id: requiresAdvance ? resolvedTransactionId : undefined,
-        transactionId: requiresAdvance ? resolvedTransactionId : undefined,
-        trx_id: requiresAdvance ? resolvedTransactionId : undefined,
-        trxId: requiresAdvance ? resolvedTransactionId : undefined,
-        payment_status: paymentStatus,
-        is_advance_paid: requiresAdvance,
-        requires_advance: requiresAdvance,
-        advance_percent: activeAdvancePercent,
-        advance_amount: calculatedAdvanceAmount,
-        paid_amount: finalPaidAmount,
-        due_amount: finalDueAmount,
-        order_segment: orderSegment,
-        coupon_code: (coupon_code || couponCode || req.body.coupon_code || req.body.couponCode || '').toString().trim() || undefined,
-        couponCode: (coupon_code || couponCode || req.body.coupon_code || req.body.couponCode || '').toString().trim() || undefined,
-        coupon_discount: Number(coupon_discount || couponDiscount || req.body.coupon_discount || req.body.couponDiscount || 0),
-        applied_discount: Number(coupon_discount || couponDiscount || req.body.applied_discount || 0),
-        is_free_shipping: Boolean(is_free_shipping || isFreeShipping || req.body.is_free_shipping),
-        coupon_funded_by: (coupon_funded_by || couponFundedBy || req.body.coupon_funded_by || '').toString().trim() || undefined,
-        ivr_status: initialIvrStatus,
-        ivr_notes: initialIvrNotes,
-        status: initialStatus,
-      });
+      // Build deterministic concurrency & idempotency lock keys for 1-to-1 checkout integrity
+      const normalizedItemSig = formattedItems
+        .map((i: any) => `${String(i.product_id).trim()}:${i.quantity}`)
+        .sort()
+        .join('|');
+      const keyLockId = idempotencyKey ? `key:${authUser.id}:${idempotencyKey}` : null;
+      const fpLockId = `fp:${authUser.id}:${buyerPhone}:${Math.round(calculatedTotal)}:${normalizedItemSig}`;
 
-      // Increment coupon usage counter in SQLite if coupon code was applied
-      const finalAppliedCode = (coupon_code || couponCode || req.body.coupon_code || req.body.couponCode || '').toString().trim().toUpperCase();
-      if (finalAppliedCode) {
-        db.recordCouponUsage(finalAppliedCode);
-      }
-
-      // Automatically enqueue retail order directly into Confirmation Call (IVR Queue)
-      if (!requiresAdvance || orderSegment === 'retail') {
-        enqueueOrderForIvr(createdOrder.id, buyerPhone).catch((err) => {
-          console.error('Auto IVR enqueue error for retail order:', err);
+      const existingFlight = (keyLockId && inFlightCheckouts.get(keyLockId)) || inFlightCheckouts.get(fpLockId);
+      if (existingFlight) {
+        const inFlightResult = await existingFlight;
+        return res.status(inFlightResult.status).json({
+          ...inFlightResult.body,
+          duplicatePrevented: true,
         });
-        db.notifyAdmins(
-          'New Order Awaiting Confirmation Call',
-          `Retail Order #${createdOrder.id} for customer ${buyerName} (${buyerPhone}) queued for IVR verification call.`,
-          'alert',
-          'confirmation-calls'
-        );
-      } else if (requiresAdvance) {
-        db.notifyAdmins(
-          'New Advance Payment Order Placed',
-          `Order #${createdOrder.id} (${resolvedGatewayName}) awaiting advance payment verification (৳${finalPaidAmount.toLocaleString()}). TrxID: ${resolvedTransactionId}`,
-          'payment',
-          'advance-payment-orders'
-        );
       }
 
-      res.status(200).json({
-        success: true,
-        order: createdOrder,
-        message: !requiresAdvance
-          ? 'অর্ডারটি সফলভাবে সম্পন্ন হয়েছে! আমাদের টিম আপনার সাথে দ্রুত যোগাযোগ করবে।'
-          : isFullPaymentChosen
-          ? '১০০% ফুল পেমেন্ট অর্ডার সফলভাবে সাবমিট হয়েছে। অ্যাডমিন ভেরিফিকেশনের পর প্রসেস করা হবে।'
-          : `অ্যাডভান্স পেমেন্ট (৳${finalPaidAmount.toLocaleString()}) সহ অর্ডার সাবমিট হয়েছে (TrxID: ${resolvedTransactionId})। অ্যাডমিন ভেরিফিকেশনের পর দ্রুত ডেলিভারি প্রক্রিয়া শুরু হবে।`,
-      });
+      const executionPromise = (async (): Promise<{ status: number; body: any }> => {
+        const { order: createdOrder, duplicatePrevented } = db.createOrderWithInventoryStrict({
+          id: orderId,
+          idempotency_key: idempotencyKey || undefined,
+          buyer_id: authUser.id,
+          buyer_name: buyerName,
+          buyer_customer_id: authUser.customer_id || req.body.buyer_customer_id || 'CUST-10001',
+          buyer_phone: buyerPhone,
+          buyer_address: deliveryAddress,
+          buyer_district: selectedDistrict,
+          items: formattedItems,
+          total_amount: calculatedTotal,
+          payment_method: paymentMethodCalculated,
+          paymentMethod: paymentMethodCalculated,
+          payment_gateway: paymentMethodCalculated,
+          paymentGateway: paymentMethodCalculated,
+          payment_choice: isFullPaymentChosen ? 'full' : requiresAdvance ? 'advance' : 'cod',
+          sender_number: requiresAdvance ? resolvedSenderNumber : undefined,
+          senderNumber: requiresAdvance ? resolvedSenderNumber : undefined,
+          payment_sender_account: requiresAdvance ? resolvedSenderNumber : undefined,
+          paymentSenderAccount: requiresAdvance ? resolvedSenderNumber : undefined,
+          sender_phone: requiresAdvance ? resolvedSenderNumber : undefined,
+          senderPhone: requiresAdvance ? resolvedSenderNumber : undefined,
+          transaction_id: requiresAdvance ? resolvedTransactionId : undefined,
+          transactionId: requiresAdvance ? resolvedTransactionId : undefined,
+          trx_id: requiresAdvance ? resolvedTransactionId : undefined,
+          trxId: requiresAdvance ? resolvedTransactionId : undefined,
+          payment_status: paymentStatus,
+          is_advance_paid: requiresAdvance,
+          requires_advance: requiresAdvance,
+          advance_percent: activeAdvancePercent,
+          advance_amount: calculatedAdvanceAmount,
+          paid_amount: finalPaidAmount,
+          due_amount: finalDueAmount,
+          order_segment: orderSegment,
+          coupon_code: (coupon_code || couponCode || req.body.coupon_code || req.body.couponCode || '').toString().trim() || undefined,
+          couponCode: (coupon_code || couponCode || req.body.coupon_code || req.body.couponCode || '').toString().trim() || undefined,
+          coupon_discount: Number(coupon_discount || couponDiscount || req.body.coupon_discount || req.body.couponDiscount || 0),
+          applied_discount: Number(coupon_discount || couponDiscount || req.body.applied_discount || 0),
+          is_free_shipping: Boolean(is_free_shipping || isFreeShipping || req.body.is_free_shipping),
+          coupon_funded_by: (coupon_funded_by || couponFundedBy || req.body.coupon_funded_by || '').toString().trim() || undefined,
+          ivr_status: initialIvrStatus,
+          ivr_notes: initialIvrNotes,
+          status: initialStatus,
+        });
+
+        // Only run post-order side effects (coupon usage, IVR enqueue, admin alerts) once for a genuinely new order
+        if (!duplicatePrevented) {
+          const finalAppliedCode = (coupon_code || couponCode || req.body.coupon_code || req.body.couponCode || '').toString().trim().toUpperCase();
+          if (finalAppliedCode) {
+            db.recordCouponUsage(finalAppliedCode);
+          }
+
+          if (!requiresAdvance || orderSegment === 'retail') {
+            enqueueOrderForIvr(createdOrder.id, buyerPhone).catch((err) => {
+              console.error('Auto IVR enqueue error for retail order:', err);
+            });
+            db.notifyAdmins(
+              'New Order Awaiting Confirmation Call',
+              `Retail Order #${createdOrder.id} for customer ${buyerName} (${buyerPhone}) queued for IVR verification call.`,
+              'alert',
+              'confirmation-calls'
+            );
+          } else if (requiresAdvance) {
+            db.notifyAdmins(
+              'New Advance Payment Order Placed',
+              `Order #${createdOrder.id} (${resolvedGatewayName}) awaiting advance payment verification (৳${finalPaidAmount.toLocaleString()}). TrxID: ${resolvedTransactionId}`,
+              'payment',
+              'advance-payment-orders'
+            );
+          }
+        }
+
+        return {
+          status: 200,
+          body: {
+            success: true,
+            order: createdOrder,
+            duplicatePrevented,
+            message: !requiresAdvance
+              ? 'অর্ডারটি সফলভাবে সম্পন্ন হয়েছে! আমাদের টিম আপনার সাথে দ্রুত যোগাযোগ করবে।'
+              : isFullPaymentChosen
+              ? '১০০% ফুল পেমেন্ট অর্ডার সফলভাবে সাবমিট হয়েছে। অ্যাডমিন ভেরিফিকেশনের পর প্রসেস করা হবে।'
+              : `অ্যাডভান্স পেমেন্ট (৳${finalPaidAmount.toLocaleString()}) সহ অর্ডার সাবমিট হয়েছে (TrxID: ${resolvedTransactionId})। অ্যাডমিন ভেরিফিকেশনের পর দ্রুত ডেলিভারি প্রক্রিয়া শুরু হবে।`,
+          },
+        };
+      })();
+
+      if (keyLockId) inFlightCheckouts.set(keyLockId, executionPromise);
+      inFlightCheckouts.set(fpLockId, executionPromise);
+
+      try {
+        const result = await executionPromise;
+        return res.status(result.status).json(result.body);
+      } finally {
+        if (keyLockId) inFlightCheckouts.delete(keyLockId);
+        inFlightCheckouts.delete(fpLockId);
+      }
     } catch (err: any) {
+      if (err?.name === 'InventoryError' || err?.statusCode === 400) {
+        return res.status(400).json({
+          success: false,
+          error: err.message,
+          code: err.code || 'OUT_OF_STOCK',
+        });
+      }
       console.error('Checkout processing error:', err);
       res.status(500).json({ success: false, error: 'Internal server error during checkout processing.' });
     }
@@ -725,15 +839,27 @@ async function startServer() {
   });
 
   const isProduction = process.env.NODE_ENV === 'production';
+  let viteInstance: any = null;
 
   if (!isProduction) {
-    // Development mode: Vite middleware
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
+    // Development mode: Initialize Vite middleware concurrently so HTTP port 3000 binds immediately
+    const vitePromise = import('vite').then(async ({ createServer: createViteServer }) => {
+      const vite = await createViteServer({
+        server: { middlewareMode: true, hmr: false, ws: false },
+        appType: 'spa',
+      });
+      viteInstance = vite;
+      return vite;
     });
-    app.use(vite.middlewares);
+
+    app.use(async (req, res, next) => {
+      try {
+        const vite = await vitePromise;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
   } else {
     // Production mode: Serve built static files
     const distPath = path.resolve(__dirname, 'dist');
@@ -752,18 +878,29 @@ async function startServer() {
   });
 
   // Graceful shutdown handler for process signals
-  const shutdown = (signal: string) => {
+  const shutdown = async (signal: string) => {
     console.log(`\n[AR Market BD Server] ${signal} received. Closing HTTP server...`);
+    const forceTimer = setTimeout(() => {
+      console.error('[AR Market BD Server] Forced shutdown due to timeout.');
+      process.exit(1);
+    }, 2000);
+    forceTimer.unref();
+
+    try {
+      if (viteInstance && typeof viteInstance.close === 'function') {
+        await viteInstance.close().catch(() => {});
+      }
+    } catch {}
+
+    if (typeof (server as any).closeAllConnections === 'function') {
+      (server as any).closeAllConnections();
+    }
+
     server.close(() => {
+      clearTimeout(forceTimer);
       console.log('[AR Market BD Server] HTTP server closed.');
       process.exit(0);
     });
-
-    // Force exit if server doesn't close in 5 seconds
-    setTimeout(() => {
-      console.error('[AR Market BD Server] Forced shutdown due to timeout.');
-      process.exit(1);
-    }, 5000);
   };
 
   process.on('SIGTERM', () => shutdown('SIGTERM'));

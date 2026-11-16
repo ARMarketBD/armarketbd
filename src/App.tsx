@@ -147,6 +147,23 @@ export default function App() {
               segment = 'import';
             }
 
+            const numericStock = Math.max(0, Number(p.stock ?? 0));
+            const normalizedStatus = p.status || (numericStock > 0 ? 'active' : 'out_of_stock');
+
+            const uploadedGallery: string[] = [];
+            const pushImg = (val: unknown) => {
+              if (typeof val === 'string') {
+                const trimmed = val.trim();
+                if (trimmed && !uploadedGallery.includes(trimmed)) {
+                  uploadedGallery.push(trimmed);
+                }
+              }
+            };
+            pushImg(p.image_url);
+            if (Array.isArray(p.images)) p.images.forEach(pushImg);
+            if (Array.isArray(p.gallery_images)) p.gallery_images.forEach(pushImg);
+            if (Array.isArray(p.image_urls)) p.image_urls.forEach(pushImg);
+
             return {
               id: p.id,
               title: p.title,
@@ -156,7 +173,8 @@ export default function App() {
               originalPrice: p.old_price ? Number(p.old_price) : undefined,
               rating: 5.0,
               reviewsCount: 0,
-              image: p.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80',
+              image: uploadedGallery[0] || '',
+              images: uploadedGallery,
               seller: {
                 id: p.seller_id,
                 name: p.seller_name || 'Verified Merchant',
@@ -166,8 +184,15 @@ export default function App() {
               moq: p.moq ? Number(p.moq) : (segment === 'wholesale' ? 10 : 1),
               originCountry: p.country_source || undefined,
               shippingTime: segment === 'import' ? '4-7 Business Days (Air Express)' : '1-3 Days (Standard)',
-              inStock: p.stock > 0,
-              isTrending: false,
+              inStock: numericStock > 0 && normalizedStatus !== 'out_of_stock' && normalizedStatus !== 'draft' && normalizedStatus !== 'archived',
+              stock: numericStock,
+              status: normalizedStatus,
+              isTrending: Boolean(
+                p.is_trending ||
+                  ['hot', 'bestseller', 'trending'].includes(
+                    String(p.badge || '').trim().toLowerCase()
+                  )
+              ),
               isBestProduct: true,
               isFeatured: Boolean(p.is_featured),
               specialOfferId: p.special_offer_id || undefined,
@@ -175,7 +200,14 @@ export default function App() {
               weight_kg: p.weight_kg ? Number(p.weight_kg) : undefined,
               bd_import_cost: p.import_cost_bdt ? Number(p.import_cost_bdt) : undefined,
             };
-          });
+          }).filter(
+            (p: Product) =>
+              p.inStock &&
+              (p.stock ?? 0) > 0 &&
+              p.status !== 'out_of_stock' &&
+              p.status !== 'draft' &&
+              p.status !== 'archived'
+          );
 
           setProductsList(mappedDb);
         }
@@ -188,6 +220,16 @@ export default function App() {
   useEffect(() => {
     fetchDynamicProducts();
   }, [activePage]);
+
+  useEffect(() => {
+    const onProductsUpdated = () => {
+      fetchDynamicProducts();
+    };
+    window.addEventListener('products-updated', onProductsUpdated);
+    return () => {
+      window.removeEventListener('products-updated', onProductsUpdated);
+    };
+  }, []);
 
   // Cart & Wishlist State (Clean empty default state, loaded strictly from local storage)
   const [cart, setCart] = useState<CartItem[]>(() => loadLocalCart());
@@ -356,22 +398,66 @@ export default function App() {
   }, []);
 
   // Cart Handlers
-  const handleAddToCart = (product: Product, quantity = 1) => {
+  const handleAddToCart = (product: Product, quantity = 1): boolean => {
+    const isOutOfStock =
+      !product.inStock ||
+      product.status === 'out_of_stock' ||
+      (typeof product.stock === 'number' && product.stock <= 0);
+
+    if (isOutOfStock) {
+      showToast(`"${product.title}" is currently Out of Stock.`);
+      return false;
+    }
+
+    let exceededStock = false;
+    let remainingAllowed = typeof product.stock === 'number' ? product.stock : Infinity;
+
     setCart((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
+      const currentQty = existing ? existing.quantity : 0;
+      const desiredQty = currentQty + quantity;
+
+      if (typeof product.stock === 'number' && desiredQty > product.stock) {
+        exceededStock = true;
+        remainingAllowed = product.stock;
+        const clampedQty = Math.max(currentQty, product.stock);
+        if (existing) {
+          return prev.map((item) =>
+            item.product.id === product.id ? { ...item, product, quantity: clampedQty } : item
+          );
+        }
+        return clampedQty > 0 ? [...prev, { product, quantity: clampedQty }] : prev;
+      }
+
       if (existing) {
         return prev.map((item) =>
           item.product.id === product.id
-            ? { ...item, quantity: item.quantity + quantity }
+            ? { ...item, product, quantity: item.quantity + quantity }
             : item
         );
       }
       return [...prev, { product, quantity }];
     });
+
+    if (exceededStock) {
+      showToast(`Only ${remainingAllowed} unit${remainingAllowed === 1 ? '' : 's'} available for "${product.title}".`);
+      return false;
+    }
+
     showToast(`Added "${product.title}" to cart`);
+    return true;
   };
 
   const handleBuyNow = (product: Product, quantity = 1) => {
+    const isOutOfStock =
+      !product.inStock ||
+      product.status === 'out_of_stock' ||
+      (typeof product.stock === 'number' && product.stock <= 0);
+
+    if (isOutOfStock) {
+      showToast(`"${product.title}" is currently Out of Stock.`);
+      return;
+    }
     if (!user) {
       localStorage.setItem('ar_return_url', '/checkout');
       showToast('⚠️ Please sign in or register to complete your order.');
@@ -379,15 +465,22 @@ export default function App() {
       setIsAuthOpen(true);
       return;
     }
-    handleAddToCart(product, quantity);
-    handleNavigatePage('checkout', '/checkout');
+    const added = handleAddToCart(product, quantity);
+    if (added) {
+      handleNavigatePage('checkout', '/checkout');
+    }
   };
 
   const handleUpdateCartQuantity = (productId: string, quantity: number) => {
     setCart((prev) =>
-      prev.map((item) =>
-        item.product.id === productId ? { ...item, quantity } : item
-      )
+      prev.map((item) => {
+        if (item.product.id !== productId) return item;
+        const maxStock = typeof item.product.stock === 'number' && item.product.stock > 0
+          ? item.product.stock
+          : Infinity;
+        const safeQty = Math.max(1, Math.min(quantity, maxStock));
+        return { ...item, quantity: safeQty };
+      })
     );
   };
 
@@ -763,6 +856,15 @@ export default function App() {
 
         {(activePage === 'market-feed' || activePage === 'group') && (
           <MarketFeedPage
+            products={productsList}
+            onSelectProduct={(product) => {
+              setSelectedProductId(product.id);
+              handleNavigatePage('product-detail', `/product/${product.id}`);
+            }}
+            onOpenAuth={() => {
+              setAuthModalMode('signin');
+              setIsAuthOpen(true);
+            }}
             onJoinDiscussion={() => {
               setSelectedDiscussionPost(null);
               setIsDiscussionOpen(true);

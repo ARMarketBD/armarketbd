@@ -101,90 +101,7 @@ sellerRouter.post('/kyc', (req: Request, res: Response): void => {
   }
 });
 
-/**
- * GET /api/seller/overview-stats
- * Returns earnings, active & total products count, and orders for the logged-in seller
- */
-sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
-  try {
-    const sellerId = req.user!.id;
-    const stats = db.getSellerOverviewStats(sellerId);
-
-    const sanitizedRecentOrders = (stats.recentOrders || []).map((o: any) => {
-      const copy = { ...o };
-      delete copy.buyer_phone;
-      delete copy.buyer_email;
-      delete copy.phone;
-      delete copy.email;
-      delete copy.sender_number;
-      delete copy.sender_phone;
-      delete copy.payment_sender_account;
-      delete copy.customer_phone;
-      delete copy.customer_email;
-      return copy;
-    });
-
-    const allOrders = db.getAllOrders();
-    const allProducts = db.getAllProducts();
-    const sellerOrders = allOrders.filter((o) => {
-      const isDirectSeller = (o as any).seller_id === sellerId;
-      const hasSellerItems = o.items.some((item) => {
-        const prod = allProducts.find((p) => p.id === item.product_id);
-        return (prod?.seller_id === sellerId) || (item.seller_id === sellerId);
-      });
-      return isDirectSeller || hasSellerItems;
-    });
-
-    const orderStatusCounts: Record<string, number> = {
-      confirmed: 0,
-      processing: 0,
-      import_processing: 0,
-      packing: 0,
-      ready_for_shipment: 0,
-      awaiting_bangladesh_shipment: 0,
-      ready_for_bangladesh_delivery: 0,
-      shipped: 0,
-      delivered: 0,
-      canceled: 0,
-    };
-
-    sellerOrders.forEach((o) => {
-      const s = String(o.status || '').toLowerCase().trim();
-      if (s === 'confirmed') orderStatusCounts.confirmed++;
-      else if (s === 'processing') orderStatusCounts.processing++;
-      else if (s === 'import_processing') orderStatusCounts.import_processing++;
-      else if (s === 'packing') orderStatusCounts.packing++;
-      else if (s === 'ready_for_shipment') orderStatusCounts.ready_for_shipment++;
-      else if (s === 'awaiting_bangladesh_shipment') orderStatusCounts.awaiting_bangladesh_shipment++;
-      else if (s === 'ready_for_bangladesh_delivery') orderStatusCounts.ready_for_bangladesh_delivery++;
-      else if (s === 'shipped') orderStatusCounts.shipped++;
-      else if (s === 'delivered' || s === 'completed') orderStatusCounts.delivered++;
-      else if (s === 'cancelled' || s === 'canceled' || (o as any).ivr_status === 'cancelled') orderStatusCounts.canceled++;
-    });
-
-    res.json({
-      success: true,
-      totalSales: stats.totalSales,
-      totalEarnings: stats.totalEarnings,
-      netRevenue: stats.netRevenue,
-      activeProducts: stats.activeProducts,
-      totalProducts: stats.totalProducts,
-      totalOrders: stats.totalOrders,
-      confirmedOrdersCount: stats.confirmedOrdersCount,
-      deliveredOrdersCount: stats.deliveredOrdersCount,
-      pendingOrders: stats.pendingOrders,
-      orderStatusCounts,
-      sellerStatus: stats.sellerStatus,
-      storeName: stats.storeName,
-      recentOrders: sanitizedRecentOrders,
-    });
-  } catch (error) {
-    console.error('Error fetching seller overview stats:', error);
-    res.status(500).json({
-      error: 'Failed to retrieve seller statistics.',
-    });
-  }
-});
+// Authoritative GET /api/seller/overview-stats route is defined below using computeSellerFinancialSnapshot.
 
 /**
  * GET /api/seller/products
@@ -368,7 +285,7 @@ sellerRouter.put('/products/:id', (req: Request, res: Response): void => {
       const s = parseInt(stock, 10);
       if (!isNaN(s) && s >= 0) updates.stock = s;
     }
-    if (status && ['active', 'draft', 'archived'].includes(status)) {
+    if (status && ['active', 'out_of_stock', 'draft', 'archived'].includes(status)) {
       updates.status = status;
     }
     if (image_url) updates.image_url = image_url;
@@ -738,9 +655,14 @@ sellerRouter.get('/notifications', (req: Request, res: Response): void => {
   try {
     const sellerId = req.user!.id;
     const user = db.findUserById(sellerId);
+    const rawNotifs = Array.isArray(user?.notifications) ? user!.notifications : [];
+    const realNotifs = db.sanitizeUserNotifications(rawNotifs);
+    if (user && rawNotifs.length !== realNotifs.length) {
+      db.updateUser(user.id, { notifications: realNotifs });
+    }
     res.json({
       success: true,
-      notifications: user?.notifications || [],
+      notifications: realNotifs,
     });
   } catch (error) {
     res.status(500).json({ success: false, error: 'Failed to retrieve notifications.' });
@@ -759,7 +681,7 @@ sellerRouter.post('/notifications/read', (req: Request, res: Response): void => 
     const user = db.findUserById(sellerId);
     res.json({
       success: true,
-      notifications: user?.notifications || [],
+      notifications: db.sanitizeUserNotifications(user?.notifications || []),
     });
   } catch (error) {
     res.status(500).json({ success: false, error: 'Failed to mark notifications as read.' });
@@ -1171,77 +1093,7 @@ sellerRouter.patch('/reviews/:id/status', (_req: Request, res: Response): void =
  * Shared server-authoritative financial snapshot helper for a seller
  */
 function computeSellerFinancialSnapshot(sellerId: string) {
-  const allOrders = db.getAllOrders();
-  const allProducts = db.getAllProducts();
-  const sellerProducts = allProducts.filter((p) => p.seller_id === sellerId);
-
-  const sellerOrders = allOrders.filter((o) => {
-    const isDirectSeller = (o as any).seller_id === sellerId;
-    const hasSellerItems = o.items.some((item) => {
-      const prod = allProducts.find((p) => p.id === item.product_id);
-      return prod?.seller_id === sellerId || item.seller_id === sellerId;
-    });
-    return isDirectSeller || hasSellerItems;
-  });
-
-  let totalSales = 0;
-  for (const order of sellerOrders) {
-    const st = (order.status || '').toLowerCase();
-    const ivr = (order as any).ivr_status ? String((order as any).ivr_status).toLowerCase() : '';
-    const isCanceled = st === 'cancelled' || st === 'canceled' || ivr === 'cancelled';
-
-    if (!isCanceled) {
-      const sellerItemTotal = order.items
-        .filter((item) => {
-          const prod = allProducts.find((p) => p.id === item.product_id);
-          return (order as any).seller_id === sellerId || prod?.seller_id === sellerId || item.seller_id === sellerId;
-        })
-        .reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1), 0);
-
-      totalSales += sellerItemTotal > 0 ? sellerItemTotal : Number(order.total_amount || 0);
-    }
-  }
-
-  const netRevenue = Math.round(totalSales * 0.95);
-  const sellerUser = db.findUserById(sellerId);
-  const withdrawnAmount = Number(sellerUser?.withdrawn_amount || 0);
-  const currentAmount = Math.max(0, netRevenue - withdrawnAmount);
-
-  const withdrawals = db.getSellerWithdrawals(sellerId);
-  let pendingAmount = 0;
-  let pendingCount = 0;
-  let paidAmount = 0;
-  let paidCount = 0;
-
-  for (const w of withdrawals) {
-    const st = String(w.status || 'pending').toLowerCase();
-    const amt = Number(w.amount || 0);
-    if (st === 'pending' || st === 'ready') {
-      pendingAmount += amt;
-      pendingCount++;
-    } else if (st === 'completed' || st === 'approved' || st === 'paid') {
-      paidAmount += amt;
-      paidCount++;
-    }
-  }
-
-  pendingAmount = Math.round(pendingAmount * 100) / 100;
-  paidAmount = Math.round(paidAmount * 100) / 100;
-
-  return {
-    allProducts,
-    sellerProducts,
-    sellerOrders,
-    totalSales,
-    netRevenue,
-    withdrawnAmount,
-    currentAmount,
-    pendingAmount,
-    pendingCount,
-    paidAmount,
-    paidCount,
-    withdrawals,
-  };
+  return db.computeSellerFinancialSnapshot(sellerId);
 }
 
 /**
@@ -1259,10 +1111,16 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
       netRevenue,
       withdrawnAmount,
       currentAmount,
+      escrowLockedAmount,
+      escrowOrdersCount,
+      totalCommissionDeducted,
+      totalCodFeeDeducted,
       pendingAmount,
       pendingCount,
       paidAmount,
       paidCount,
+      pendingOrdersCount,
+      sellerUser,
     } = computeSellerFinancialSnapshot(sellerId);
 
     const customerSet = new Set<string>();
@@ -1385,18 +1243,30 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
     res.json({
       success: true,
       totalSales,
+      totalEarnings: totalSales,
       totalOrders: sellerOrders.length,
       netRevenue,
       currentAmount,
+      escrowLockedAmount,
+      escrowOrdersCount,
+      totalCommissionDeducted,
+      totalCodFeeDeducted,
       pendingAmount,
       pendingCount,
       paidAmount,
       paidCount,
       totalLiveProducts,
+      activeProducts: totalLiveProducts,
+      totalProducts: sellerProducts.length,
       totalStockProducts,
       stockOutProducts,
       withdrawnAmount,
       totalCustomers: customerSet.size,
+      confirmedOrdersCount: confirmedCount,
+      deliveredOrdersCount: deliveredCount,
+      pendingOrders: pendingOrdersCount,
+      sellerStatus: sellerUser?.seller_status || 'pending',
+      storeName: sellerUser?.store_name || sellerUser?.name,
       orderStatusCounts: {
         confirmed: confirmedCount,
         processing: processingCount,
@@ -1712,6 +1582,10 @@ sellerRouter.get('/withdrawals', (req: Request, res: Response): void => {
       netRevenue: snapshot.netRevenue,
       withdrawnAmount: snapshot.withdrawnAmount,
       currentAmount: snapshot.currentAmount,
+      escrowLockedAmount: snapshot.escrowLockedAmount,
+      escrowOrdersCount: snapshot.escrowOrdersCount,
+      totalCommissionDeducted: snapshot.totalCommissionDeducted,
+      totalCodFeeDeducted: snapshot.totalCodFeeDeducted,
       pendingAmount: snapshot.pendingAmount,
       pendingCount: snapshot.pendingCount,
       paidAmount: snapshot.paidAmount,
@@ -1815,6 +1689,8 @@ sellerRouter.post('/withdrawals', (req: Request, res: Response): void => {
       netRevenue: updatedSnapshot.netRevenue,
       withdrawnAmount: tx.withdrawnAmount ?? updatedSnapshot.withdrawnAmount,
       currentAmount: tx.currentAmount ?? updatedSnapshot.currentAmount,
+      escrowLockedAmount: updatedSnapshot.escrowLockedAmount,
+      escrowOrdersCount: updatedSnapshot.escrowOrdersCount,
       pendingAmount: updatedSnapshot.pendingAmount,
       pendingCount: updatedSnapshot.pendingCount,
       paidAmount: updatedSnapshot.paidAmount,

@@ -134,6 +134,7 @@ export const ordersTable = sqliteTable('orders', {
   estimated_delivery: text('estimated_delivery'),
   shipping_cost: real('shipping_cost'),
   shipping_address: text('shipping_address'),
+  idempotency_key: text('idempotency_key'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
 });

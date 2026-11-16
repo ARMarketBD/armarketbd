@@ -132,7 +132,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   const [productCatalogFilter, setProductCatalogFilter] = useState<'all' | 'live' | 'stock_out'>('all');
 
   const liveProductCount = useMemo(() => {
-    return sellerProducts.filter((p) => p.status === 'active' || !p.status || p.status === 'live').length;
+    return sellerProducts.filter((p) => {
+      const s = parseInt(String(p.stock), 10) || 0;
+      return s > 0 && p.status !== 'out_of_stock' && p.status !== 'draft' && p.status !== 'archived';
+    }).length;
   }, [sellerProducts]);
 
   const totalStockCount = useMemo(() => {
@@ -140,15 +143,22 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   }, [sellerProducts]);
 
   const stockOutCount = useMemo(() => {
-    return sellerProducts.filter((p) => (parseInt(String(p.stock), 10) || 0) <= 0).length;
+    return sellerProducts.filter(
+      (p) => (parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
+    ).length;
   }, [sellerProducts]);
 
   const displayedCatalogProducts = useMemo(() => {
     if (productCatalogFilter === 'live') {
-      return sellerProducts.filter((p) => p.status === 'active' || !p.status || p.status === 'live');
+      return sellerProducts.filter((p) => {
+        const s = parseInt(String(p.stock), 10) || 0;
+        return s > 0 && p.status !== 'out_of_stock' && p.status !== 'draft' && p.status !== 'archived';
+      });
     }
     if (productCatalogFilter === 'stock_out') {
-      return sellerProducts.filter((p) => (parseInt(String(p.stock), 10) || 0) <= 0);
+      return sellerProducts.filter(
+        (p) => (parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
+      );
     }
     return sellerProducts;
   }, [sellerProducts, productCatalogFilter]);
@@ -361,6 +371,9 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           setWithdrawalHistory(data.withdrawals);
           setOverviewStats((prev) => ({
             ...prev,
+            netRevenue: data.netRevenue !== undefined ? Number(data.netRevenue) : prev.netRevenue,
+            escrowLockedAmount: data.escrowLockedAmount !== undefined ? Number(data.escrowLockedAmount) : prev.escrowLockedAmount,
+            escrowOrdersCount: data.escrowOrdersCount !== undefined ? Number(data.escrowOrdersCount) : prev.escrowOrdersCount,
             pendingAmount: data.pendingAmount !== undefined ? Number(data.pendingAmount) : prev.pendingAmount,
             pendingCount: data.pendingCount !== undefined ? Number(data.pendingCount) : prev.pendingCount,
             paidAmount: data.paidAmount !== undefined ? Number(data.paidAmount) : prev.paidAmount,
@@ -594,18 +607,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     }
   };
 
-  // Real-time Header Notifications
+  // Real-time Header Notifications (strictly database-backed; zero hardcoded dummy entries)
   const [notifications, setNotifications] = useState<
     Array<{ id: string; title: string; message: string; time: string; read: boolean }>
-  >([
-    {
-      id: '1',
-      title: 'Welcome to AR Market BD Seller Portal',
-      message: 'Please complete your KYC Verification to unlock full merchant tools.',
-      time: 'Just now',
-      read: false,
-    },
-  ]);
+  >([]);
 
   const seenNotificationIdsRef = React.useRef<Set<string>>(new Set());
   const isInitialNotifLoadRef = React.useRef<boolean>(true);
@@ -723,6 +728,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     totalOrders: number;
     netRevenue: number;
     currentAmount: number;
+    escrowLockedAmount: number;
+    escrowOrdersCount: number;
     totalLiveProducts: number;
     totalStockProducts: number;
     stockOutProducts: number;
@@ -743,6 +750,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     totalOrders: 0,
     netRevenue: 0,
     currentAmount: 0,
+    escrowLockedAmount: 0,
+    escrowOrdersCount: 0,
     totalLiveProducts: 0,
     totalStockProducts: 0,
     stockOutProducts: 0,
@@ -781,16 +790,23 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       if (res.ok && contentType.includes('application/json')) {
         const data = await res.json();
         if (data.success) {
-          const calcSales = Number(data.totalSales ?? data.totalEarnings ?? 0);
-          const calcNet = Number(data.netRevenue ?? data.totalSales ?? data.totalEarnings ?? 0);
+          // Strict Escrow Guardrail: Never fall back netRevenue/currentAmount to gross or pre-delivery sales
+          const deliveredCount = Number(data.deliveredOrdersCount ?? data.orderStatusCounts?.delivered ?? 0);
+          const calcSales = deliveredCount > 0 ? Number(data.totalSales ?? 0) : 0;
+          const calcNet = deliveredCount > 0 ? Number(data.netRevenue ?? 0) : 0;
           const calcWithdrawn = Number(data.withdrawnAmount ?? 0);
-          const calcCurrent = Number(data.currentAmount ?? Math.max(0, calcNet - calcWithdrawn));
+          const calcCurrent =
+            deliveredCount > 0
+              ? Number(data.currentAmount !== undefined ? data.currentAmount : Math.max(0, calcNet - calcWithdrawn))
+              : 0;
 
           setOverviewStats({
             totalSales: calcSales,
             totalOrders: Number(data.totalOrders ?? 0),
             netRevenue: calcNet,
             currentAmount: calcCurrent,
+            escrowLockedAmount: Number(data.escrowLockedAmount ?? 0),
+            escrowOrdersCount: Number(data.escrowOrdersCount ?? 0),
             totalLiveProducts: Number(data.totalLiveProducts ?? 0),
             totalStockProducts: Number(data.totalStockProducts ?? 0),
             stockOutProducts: Number(data.stockOutProducts ?? 0),
@@ -801,7 +817,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             paidCount: Number(data.paidCount ?? 0),
             totalCustomers: Number(data.totalCustomers ?? 0),
             confirmedOrdersCount: Number(data.orderStatusCounts?.confirmed ?? 0),
-            deliveredOrdersCount: Number(data.orderStatusCounts?.delivered ?? 0),
+            deliveredOrdersCount: deliveredCount,
             orderStatusCounts: data.orderStatusCounts || {
               confirmed: 0,
               processing: 0,
@@ -1344,18 +1360,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       if (res.ok && data.success) {
         setSellerStatus('pending');
         onShowToast('Your KYC has been submitted successfully. Our authority will review your documents and approve your seller account after verification.');
-
-        // Add real-time notification
-        setNotifications((prev) => [
-          {
-            id: Date.now().toString(),
-            title: 'KYC Application Submitted',
-            message: 'Your documents are currently undergoing verification review.',
-            time: 'Just now',
-            read: false,
-          },
-          ...prev,
-        ]);
+        await fetchSellerNotifications();
       } else {
         onShowToast(data.error || 'Failed to submit KYC application.');
       }
@@ -1960,23 +1965,29 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         </div>
                       </div>
                       <div className="py-2 space-y-2 max-h-64 overflow-y-auto">
-                        {notifications.map((n) => (
-                          <div
-                            key={n.id}
-                            onClick={() => {
-                              if (!n.read) handleMarkSellerNotificationsRead(n.id);
-                            }}
-                            className={`p-2.5 rounded-xl border text-xs space-y-1 cursor-pointer transition-colors ${
-                              n.read ? 'bg-slate-50 border-slate-100' : 'bg-teal-50/60 border-teal-200/80'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2 font-bold text-slate-800">
-                              <span className="truncate">{n.title}</span>
-                              <span className="text-[9px] font-normal text-slate-400 shrink-0">{n.time}</span>
-                            </div>
-                            <p className="text-[11px] text-slate-600 leading-snug">{n.message}</p>
+                        {notifications.length === 0 ? (
+                          <div className="py-6 text-center text-xs text-slate-400">
+                            No notifications at this time.
                           </div>
-                        ))}
+                        ) : (
+                          notifications.map((n) => (
+                            <div
+                              key={n.id}
+                              onClick={() => {
+                                if (!n.read) handleMarkSellerNotificationsRead(n.id);
+                              }}
+                              className={`p-2.5 rounded-xl border text-xs space-y-1 cursor-pointer transition-colors ${
+                                n.read ? 'bg-slate-50 border-slate-100' : 'bg-teal-50/60 border-teal-200/80'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2 font-bold text-slate-800">
+                                <span className="truncate">{n.title}</span>
+                                <span className="text-[9px] font-normal text-slate-400 shrink-0">{n.time}</span>
+                              </div>
+                              <p className="text-[11px] text-slate-600 leading-snug">{n.message}</p>
+                            </div>
+                          ))
+                        )}
                       </div>
                     </div>
                   </>
@@ -2930,12 +2941,35 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         Withdraw
                       </button>
                     </div>
-                    <span className="text-xs font-semibold text-slate-500 block">Current Amount</span>
-                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight">
-                      ৳ {(overviewStats.currentAmount ?? Math.max(0, overviewStats.netRevenue - (overviewStats.withdrawnAmount || 0))).toLocaleString('en-BD')}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-500">Current Amount</span>
+                      {overviewStats.escrowLockedAmount > 0 && (
+                        <span
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md font-mono tabular-nums whitespace-nowrap shrink-0"
+                          title="Pre-delivery order funds are securely locked in escrow until marked Delivered"
+                        >
+                          <Lock className="w-2.5 h-2.5 shrink-0" />
+                          <span>Escrow ৳ {overviewStats.escrowLockedAmount.toLocaleString('en-BD')}</span>
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight tabular-nums">
+                      ৳ {overviewStats.currentAmount.toLocaleString('en-BD')}
                     </p>
                     <div className="flex items-center justify-between text-[11px] mt-2">
-                      <span className="font-bold text-[#008080]">Net ready for payout</span>
+                      {overviewStats.currentAmount > 0 ? (
+                        <span className="font-bold text-[#008080]">Net ready for payout</span>
+                      ) : overviewStats.escrowOrdersCount > 0 ? (
+                        <span className="font-semibold text-amber-700 inline-flex items-center gap-1">
+                          <Lock className="w-3 h-3 shrink-0" />
+                          <span>{overviewStats.escrowOrdersCount} awaiting delivery</span>
+                        </span>
+                      ) : (
+                        <span className="font-semibold text-slate-500 inline-flex items-center gap-1">
+                          <Lock className="w-3 h-3 text-slate-400 shrink-0" />
+                          <span>Unlocks on delivery</span>
+                        </span>
+                      )}
                       <button
                         type="button"
                         onClick={(e) => {
@@ -3018,11 +3052,15 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       </span>
                     </div>
                     <span className="text-xs font-semibold text-slate-500 block">Net Revenue</span>
-                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight">
+                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight tabular-nums">
                       ৳ {overviewStats.netRevenue.toLocaleString('en-BD')}
                     </p>
                     <div className="flex items-center justify-between text-[11px] mt-2">
-                      <span className="font-bold text-emerald-600">After COD & commission</span>
+                      <span className="font-bold text-emerald-600">
+                        {overviewStats.deliveredOrdersCount > 0
+                          ? 'Delivered net (after commission & COD)'
+                          : 'Unlocks on delivery'}
+                      </span>
                       <span className="text-slate-400 group-hover:text-emerald-600 transition-colors">Ledger &rarr;</span>
                     </div>
                   </div>
@@ -3709,7 +3747,15 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                 <h4 className="font-bold text-slate-900 truncate max-w-[200px]" title={p.title}>
                                   {p.title}
                                 </h4>
-                                <span className="text-[10px] text-slate-400 capitalize">{p.status || 'active'}</span>
+                                <span className={`text-[10px] font-semibold ${
+                                  (parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
+                                    ? 'text-rose-600'
+                                    : 'text-slate-400 capitalize'
+                                }`}>
+                                  {(parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
+                                    ? 'Out of Stock'
+                                    : p.status || 'active'}
+                                </span>
                               </div>
                             </td>
                             <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500">
@@ -4523,7 +4569,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     Earnings & Payout Overview
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Real-time database financial balance based on confirmed and delivered customer orders.
+                    Delivery-gated financial balance — unlocks after commission &amp; COD fee deduction only when orders are marked Delivered.
                   </p>
                 </div>
                 <button
@@ -4554,12 +4600,22 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       </button>
                     </div>
                     <p className="text-2xl font-extrabold text-[#008080] mt-2 font-mono tabular-nums">
-                      ৳ {(overviewStats.currentAmount ?? overviewStats.netRevenue).toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                      ৳ {overviewStats.currentAmount.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                     </p>
+                    {overviewStats.escrowLockedAmount > 0 && (
+                      <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 rounded-md font-mono tabular-nums">
+                        <Lock className="w-3 h-3 text-amber-600 shrink-0" />
+                        <span>
+                          Escrow Locked: ৳ {overviewStats.escrowLockedAmount.toLocaleString('en-BD')} ({overviewStats.escrowOrdersCount})
+                        </span>
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center justify-between mt-3 pt-2 border-t border-teal-200/60">
                     <span className="text-[11px] text-teal-700/90 font-medium">
-                      Available withdrawable balance
+                      {overviewStats.currentAmount > 0
+                        ? 'Available withdrawable balance'
+                        : 'Escrow protected until Delivered'}
                     </span>
                     <button
                       type="button"
@@ -4645,7 +4701,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   <h3 className="text-sm font-bold text-slate-900">Withdrawal Request</h3>
                   <div className="flex items-center gap-3">
                     <span className="text-xs font-semibold text-[#008080] font-mono tabular-nums">
-                      Available: ৳ {(overviewStats.currentAmount ?? overviewStats.netRevenue).toLocaleString('en-BD')}
+                      Available: ৳ {overviewStats.currentAmount.toLocaleString('en-BD')}
                     </span>
                     <button
                       type="button"
@@ -4699,14 +4755,19 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   </button>
                 </div>
 
-                {(overviewStats.currentAmount ?? 0) <= 0 ? (
-                  <p className="text-xs text-slate-500 italic">
-                    No available order balance for withdrawal right now. Once orders are confirmed/delivered, your withdrawable balance will unlock for payout.
+                {overviewStats.currentAmount <= 0 ? (
+                  <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>
+                      {overviewStats.escrowLockedAmount > 0
+                        ? `৳ ${overviewStats.escrowLockedAmount.toLocaleString('en-BD')} across ${overviewStats.escrowOrdersCount} pre-delivery order(s) is locked in escrow. Balance unlocks after commission & COD fee deduction only once marked Delivered.`
+                        : 'No available balance for withdrawal right now. Once customer orders reach Delivered status, your net payout (after commission & COD fee) unlocks automatically.'}
+                    </span>
                   </p>
                 ) : (
                   <div className="space-y-3">
                     <p className="text-xs text-slate-600">
-                      Your store has an available balance of <span className="font-bold text-[#008080] font-mono tabular-nums">৳ {(overviewStats.currentAmount ?? 0).toLocaleString('en-BD')}</span>. Click <span className="font-bold text-slate-900">Withdraw Funds</span> above to submit a payout request directly to your saved account.
+                      Your store has an available balance of <span className="font-bold text-[#008080] font-mono tabular-nums">৳ {overviewStats.currentAmount.toLocaleString('en-BD')}</span>. Click <span className="font-bold text-slate-900">Withdraw Funds</span> above to submit a payout request directly to your saved account.
                     </p>
                     <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs flex items-center justify-between">
                       <span className="text-slate-600 font-medium">Payout Eligibility:</span>
@@ -5272,6 +5333,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 setSellerProducts((prev) =>
                   prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p))
                 );
+                window.dispatchEvent(new CustomEvent('products-updated'));
                 setIsEditModalOpen(false);
                 setEditingProduct(null);
               }}
@@ -5352,12 +5414,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       <SellerWithdrawalModal
         isOpen={isWithdrawModalOpen}
         onClose={() => setIsWithdrawModalOpen(false)}
-        currentAmount={
-          overviewStats.currentAmount ??
-          Math.max(0, overviewStats.netRevenue - (overviewStats.withdrawnAmount || 0))
-        }
+        currentAmount={overviewStats.currentAmount}
         netRevenue={overviewStats.netRevenue}
         withdrawnAmount={overviewStats.withdrawnAmount || 0}
+        escrowLockedAmount={overviewStats.escrowLockedAmount}
+        escrowOrdersCount={overviewStats.escrowOrdersCount}
         paymentMethods={sellerPaymentMethods}
         userId={user?.id}
         onNavigateToPaymentMethods={() => setActiveTab('payment_methods')}
@@ -5366,7 +5427,9 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             ...prev,
             currentAmount: payload.currentAmount,
             withdrawnAmount: payload.withdrawnAmount,
-            netRevenue: payload.netRevenue || prev.netRevenue,
+            netRevenue: payload.netRevenue !== undefined ? payload.netRevenue : prev.netRevenue,
+            escrowLockedAmount: payload.escrowLockedAmount !== undefined ? payload.escrowLockedAmount : prev.escrowLockedAmount,
+            escrowOrdersCount: payload.escrowOrdersCount !== undefined ? payload.escrowOrdersCount : prev.escrowOrdersCount,
             pendingAmount: payload.pendingAmount !== undefined ? payload.pendingAmount : prev.pendingAmount,
             pendingCount: payload.pendingCount !== undefined ? payload.pendingCount : prev.pendingCount,
             paidAmount: payload.paidAmount !== undefined ? payload.paidAmount : prev.paidAmount,

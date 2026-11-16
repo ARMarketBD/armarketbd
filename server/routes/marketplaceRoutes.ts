@@ -31,14 +31,35 @@ marketplaceRouter.get('/reviews', (req: Request, res: Response): void => {
   }
 });
 
-// GET /api/posts - Returns all public community and seller posts for the Market Feed
+// GET /api/posts - Returns strictly published public community and seller posts for the Market Feed
 marketplaceRouter.get('/posts', (_req: Request, res: Response): void => {
   try {
-    const allPosts = db.getAllPosts();
-    res.json({ success: true, posts: allPosts });
+    const publishedPosts = db.getAllPosts({ status: 'published' });
+    res.json({ success: true, posts: publishedPosts });
   } catch (error) {
     console.error('Error fetching all posts:', error);
     res.status(500).json({ success: false, error: 'Failed to fetch community posts.' });
+  }
+});
+
+// DELETE /api/posts/:id - Deletes a market feed post
+marketplaceRouter.delete('/posts/:id', (req: Request, res: Response): void => {
+  try {
+    const postId = req.params.id;
+    const found = db.findPostById(postId);
+    if (!found) {
+      res.status(404).json({ success: false, error: 'Post not found.' });
+      return;
+    }
+    const deleted = db.deleteFeedPost(postId);
+    if (deleted) {
+      res.json({ success: true, message: 'Post deleted successfully.' });
+    } else {
+      res.status(400).json({ success: false, error: 'Failed to delete post.' });
+    }
+  } catch (error) {
+    console.error('Error deleting post:', error);
+    res.status(500).json({ success: false, error: 'Failed to delete post.' });
   }
 });
 
