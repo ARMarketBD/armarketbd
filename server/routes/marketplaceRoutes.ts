@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { db } from '../db';
+import { blogService } from '../services/blogService';
 
 export const marketplaceRouter = Router();
 
@@ -158,4 +159,41 @@ marketplaceRouter.get('/groups/public', (_req: Request, res: Response): void => 
     res.status(500).json({ success: false, error: 'Failed to fetch public groups.' });
   }
 });
+
+// GET /api/blogs/public - Paginated & category-filtered list of strictly published blog posts
+marketplaceRouter.get('/blogs/public', (req: Request, res: Response): void => {
+  try {
+    const category = typeof req.query.category === 'string' ? req.query.category : undefined;
+    const page = typeof req.query.page === 'string' ? Number.parseInt(req.query.page, 10) : 1;
+    const limit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 9;
+    const result = blogService.listPublicBlogs({ category, page, limit });
+    res.json({
+      success: true,
+      ...result,
+    });
+  } catch (error) {
+    console.error('Error fetching public blogs:', error);
+    res.status(500).json({ success: false, error: 'Failed to fetch published blog posts.' });
+  }
+});
+
+// GET /api/blogs/public/:slug - Single published blog post by slug + up to 3 related published blogs
+marketplaceRouter.get('/blogs/public/:slug', (req: Request, res: Response): void => {
+  try {
+    const data = blogService.getPublicBlogBySlug(req.params.slug);
+    if (!data) {
+      res.status(404).json({ success: false, error: 'Blog post not found.' });
+      return;
+    }
+    res.json({
+      success: true,
+      blog: data.blog,
+      relatedBlogs: data.relatedBlogs,
+    });
+  } catch (error) {
+    console.error('Error fetching public blog detail:', error);
+    res.status(500).json({ success: false, error: 'Failed to fetch blog article.' });
+  }
+});
+
 

@@ -21,6 +21,7 @@ import {
   SideBannerItem,
   SLIDERS_UPDATED_EVENT,
 } from '../services/sliderService';
+import { OptimizedImage } from './OptimizedImage';
 
 interface HeroSliderProps {
   onShopNow: () => void;
@@ -198,9 +199,11 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
             className="w-full text-white rounded-xl sm:rounded-2xl relative overflow-hidden shadow-xs border border-slate-200/80 hover:border-teal-400/80 transition-all aspect-[1200/380] flex flex-col justify-between cursor-pointer group"
           >
             {/* Full Banner Image (Full Frame - Clean Aspect Display) */}
-            <img
+            <OptimizedImage
               src={slide.imageUrl || heroMobileModelImg}
               alt={slide.title || 'Hero Banner'}
+              priority
+              sizes="(max-width: 1024px) 100vw, 75vw"
               className="absolute inset-0 w-full h-full object-cover sm:object-fill object-center rounded-xl sm:rounded-2xl group-hover:scale-[1.01] transition-transform duration-500 z-0"
             />
 
@@ -257,9 +260,11 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
             className="lg:col-span-9 w-full h-[235px] lg:h-[245px] min-h-[220px] max-h-[250px] rounded-2xl relative overflow-hidden shadow-xs border border-slate-200/90 hover:border-teal-400/80 transition-all flex flex-col justify-between cursor-pointer group bg-slate-900"
           >
             {/* Full Banner Image (Full Frame - Clean Aspect Display) */}
-            <img
+            <OptimizedImage
               src={slide.imageUrl || heroMarketplaceImg}
               alt={slide.desktopTitle || slide.title || 'Main Slider'}
+              priority
+              sizes="(max-width: 1024px) 100vw, 75vw"
               className="absolute inset-0 w-full h-full object-cover sm:object-fill object-center rounded-2xl group-hover:scale-[1.01] transition-transform duration-700 z-0"
             />
 
@@ -359,19 +364,23 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
             {/* Dynamic Background Carousel Images (Auto-play Carousel behind static overlay) */}
             {sideBanners.length > 0 ? (
               sideBanners.map((card, idx) => (
-                <img
+                <OptimizedImage
                   key={card.id || idx}
                   src={card.imageUrl || sobaiAvatarImg}
                   alt="Side Banner Background"
+                  priority={idx === currentSideIndex}
+                  sizes="(max-width: 1024px) 100vw, 25vw"
                   className={`absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-all duration-700 ${
                     idx === currentSideIndex ? 'opacity-100 z-0' : 'opacity-0 -z-10'
                   }`}
                 />
               ))
             ) : (
-              <img
+              <OptimizedImage
                 src={sobaiAvatarImg}
                 alt="Side Banner Background"
+                priority
+                sizes="(max-width: 1024px) 100vw, 25vw"
                 className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
               />
             )}

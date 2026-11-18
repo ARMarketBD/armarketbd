@@ -1,6 +1,7 @@
 import React from 'react';
 import { Star, Store, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { Review } from '../types/marketplace';
+import { OptimizedImage } from './OptimizedImage';
 
 interface ProductReviewsProps {
   reviews: Review[];
@@ -61,7 +62,7 @@ export const ProductReviews: React.FC<ProductReviewsProps> = ({ reviews }) => {
                       rel="noreferrer"
                       className="w-14 h-14 rounded-xl overflow-hidden border border-gray-200 bg-gray-50"
                     >
-                      <img src={imgUrl} alt={`Review ${i + 1}`} className="w-full h-full object-cover" />
+                      <OptimizedImage src={imgUrl} alt={`Review ${i + 1}`} sizes="56px" className="w-full h-full object-cover" />
                     </a>
                   ))}
                 </div>

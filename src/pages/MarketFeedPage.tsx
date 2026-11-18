@@ -59,6 +59,7 @@ import {
   validateFeedPostText,
   POST_RESTRICTION_ERROR,
 } from '../utils/feedPostValidation';
+import { OptimizedImage } from '../components/OptimizedImage';
 
 interface MarketFeedPageProps {
   products?: Product[];
@@ -883,12 +884,12 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
       return;
     }
 
-    const allowedImageTypes = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
+    const allowedImageTypes = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/avif', 'image/gif']);
     const validFiles: File[] = [];
 
     for (const file of selectedFiles.slice(0, remainingSlots)) {
-      if (!allowedImageTypes.has(file.type.toLowerCase())) {
-        const msg = 'Only image files (PNG, JPG, JPEG, WEBP) are allowed. Videos and other files are not permitted.';
+      if (!allowedImageTypes.has(file.type.toLowerCase()) && !/\.(png|jpe?g|webp|avif|gif)$/i.test(file.name)) {
+        const msg = 'Only image files (PNG, JPG, JPEG, WEBP, AVIF, GIF) are allowed. Videos and other files are not permitted.';
         setPostValidationError(msg);
         showToast(msg);
         return;
@@ -1361,9 +1362,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
               {/* Cover Banner */}
               <div className="h-20 sm:h-22 w-full relative bg-gradient-to-r from-[#008080] to-[#005a5a] overflow-hidden">
-                <img
+                <OptimizedImage
                   src={profileCover}
                   alt="Cover Banner"
+                  sizes="360px"
                   className="w-full h-full object-cover opacity-60"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
@@ -1374,9 +1376,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 {/* Overlapping Avatar */}
                 <div className="relative -mt-10 mb-2 inline-block">
                   <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full border-3 border-white bg-white shadow-md overflow-hidden mx-auto">
-                    <img
+                    <OptimizedImage
                       src={profileAvatar}
                       alt={profileName}
+                      sizes="80px"
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -1639,9 +1642,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 )}
 
                 <div className="flex items-center gap-3">
-                  <img
+                  <OptimizedImage
                     src={profileAvatar}
                     alt={profileName}
+                    sizes="44px"
                     className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover border border-slate-200 shrink-0"
                   />
                   <button
@@ -1787,9 +1791,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                   className="w-11 h-11 rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-sm border border-teal-100 shadow-2xs overflow-hidden shrink-0 cursor-pointer hover:opacity-90"
                                 >
                                   {getGroupAvatar(groupName) ? (
-                                    <img
+                                    <OptimizedImage
                                       src={getGroupAvatar(groupName)}
                                       alt={groupName}
+                                      sizes="44px"
                                       className="w-full h-full object-cover"
                                     />
                                   ) : (
@@ -1799,9 +1804,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                               ) : (
                                 <div className="w-11 h-11 rounded-full bg-teal-100 text-[#008080] flex items-center justify-center font-bold text-sm border border-slate-200 shadow-2xs overflow-hidden shrink-0">
                                   {post.author.avatar ? (
-                                    <img
+                                    <OptimizedImage
                                       src={post.author.avatar}
                                       alt={post.author.name}
+                                      sizes="44px"
                                       referrerPolicy="no-referrer"
                                       className="w-full h-full object-cover"
                                     />
@@ -1841,9 +1847,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                     <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5 flex-wrap">
                                       <div className="w-4 h-4 rounded-full overflow-hidden bg-slate-200 border border-slate-100 shrink-0">
                                         {post.author.avatar ? (
-                                          <img
+                                          <OptimizedImage
                                             src={post.author.avatar}
                                             alt={post.author.name}
+                                            sizes="24px"
                                             referrerPolicy="no-referrer"
                                             className="w-full h-full object-cover"
                                           />
@@ -2034,9 +2041,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                   : 'h-56'
                               }`}
                             >
-                              <img
+                              <OptimizedImage
                                 src={imgSrc}
                                 alt={`Post photo ${imgIdx + 1}`}
+                                sizes="(max-width: 1024px) 50vw, 350px"
                                 referrerPolicy="no-referrer"
                                 className="w-full h-full object-cover hover:scale-[1.01] transition-transform duration-300"
                               />
@@ -2051,9 +2059,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       </div>
                     ) : post.mediaUrl ? (
                       <div className="relative bg-slate-950 overflow-hidden max-h-[460px] border-y border-slate-100">
-                        <img
+                        <OptimizedImage
                           src={post.mediaUrl}
                           alt={post.title || 'Post photo'}
+                          sizes="(max-width: 1024px) 100vw, 700px"
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-cover max-h-[460px] hover:scale-[1.01] transition-transform duration-300"
                         />
@@ -2154,9 +2163,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                         {/* New Comment Input (Logged-in users only) */}
                         {user ? (
                           <div className="flex items-start gap-3">
-                            <img
+                            <OptimizedImage
                               src={profileAvatar}
                               alt={profileName}
+                              sizes="32px"
                               className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0 mt-0.5"
                             />
                             <div className="flex-1 space-y-2">
@@ -2210,12 +2220,13 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                           <div className="space-y-3 pt-2">
                             {commentsList.map((comm) => (
                               <div key={comm.id} className="flex items-start gap-2.5">
-                                <img
+                                <OptimizedImage
                                   src={
                                     comm.author.avatar ||
                                     'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&h=200&q=80'
                                   }
                                   alt={comm.author.name}
+                                  sizes="28px"
                                   className="w-7 h-7 rounded-full object-cover border border-slate-200 shrink-0 mt-0.5"
                                 />
                                 <div className="flex-1 bg-white p-3 rounded-2xl border border-slate-200/80 shadow-2xs text-xs">
@@ -2420,9 +2431,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-3">
-                <img
+                <OptimizedImage
                   src={profileAvatar}
                   alt={profileName}
+                  sizes="40px"
                   className="w-10 h-10 rounded-full object-cover border border-slate-200"
                 />
                 <div>
@@ -2500,7 +2512,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   <input
                     type="file"
                     multiple
-                    accept="image/png,image/jpeg,image/jpg,image/webp"
+                    accept="image/png,image/jpeg,image/jpg,image/webp,image/avif,image/gif"
                     disabled={newImageUrls.length >= 8 || isUploadingFeedImages}
                     onChange={handleFeedImagesSelect}
                     className="hidden"
@@ -2514,9 +2526,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                         key={`${url}-${idx}`}
                         className="relative group h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-100"
                       >
-                        <img
+                        <OptimizedImage
                           src={url}
                           alt={`Selected upload ${idx + 1}`}
+                          sizes="120px"
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-cover"
                         />
@@ -2657,9 +2670,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
             {/* 1. Cover Photo & Banner with overflow-visible to prevent 3-dot dropdown clipping */}
             <div className="relative h-36 sm:h-44 w-full bg-gradient-to-r from-[#008080] via-[#006666] to-slate-900 rounded-t-3xl overflow-visible shrink-0">
               {selectedGroupForModal.image_url && (
-                <img
+                <OptimizedImage
                   src={selectedGroupForModal.image_url}
                   alt="Group Cover"
+                  sizes="(max-width: 768px) 100vw, 672px"
                   className="w-full h-full object-cover opacity-40 rounded-t-3xl"
                 />
               )}
@@ -2684,9 +2698,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-white p-1 border-2 border-white shadow-lg shrink-0 overflow-hidden">
                     <div className="w-full h-full rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-xl overflow-hidden">
                       {selectedGroupForModal.image_url ? (
-                        <img
+                        <OptimizedImage
                           src={selectedGroupForModal.image_url}
                           alt={selectedGroupForModal.name}
+                          sizes="72px"
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -2895,9 +2910,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                           className="p-3.5 bg-slate-50/70 border border-slate-200/90 rounded-2xl space-y-1.5 hover:border-slate-300 transition-colors"
                         >
                           <div className="flex items-center gap-2">
-                            <img
+                            <OptimizedImage
                               src={grpPost.author.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=50&h=50&q=80'}
                               alt={grpPost.author.name}
+                              sizes="24px"
                               className="w-5 h-5 rounded-full object-cover border border-slate-200"
                             />
                             <span className="text-xs font-bold text-slate-800">{grpPost.author.name}</span>

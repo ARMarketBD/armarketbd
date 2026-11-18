@@ -356,6 +356,75 @@ export function initializeDatabase() {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS image_assets (
+      id TEXT PRIMARY KEY,
+      public_url TEXT NOT NULL UNIQUE,
+      sha256 TEXT NOT NULL,
+      original_path TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      width INTEGER,
+      height INTEGER,
+      has_alpha INTEGER DEFAULT 0,
+      is_animated INTEGER DEFAULT 0,
+      is_svg INTEGER DEFAULT 0,
+      skip_optimization INTEGER DEFAULT 0,
+      quality_version INTEGER DEFAULT 1,
+      status TEXT NOT NULL DEFAULT 'pending',
+      variants_json TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_image_assets_sha256 ON image_assets(sha256);
+    CREATE INDEX IF NOT EXISTS idx_image_assets_status ON image_assets(status);
+
+    CREATE TABLE IF NOT EXISTS image_jobs (
+      id TEXT PRIMARY KEY,
+      asset_id TEXT NOT NULL,
+      sha256 TEXT NOT NULL,
+      quality_version INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      error_message TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_image_jobs_status ON image_jobs(status, created_at);
+    CREATE INDEX IF NOT EXISTS idx_image_jobs_dedup ON image_jobs(sha256, quality_version, status);
+
+    CREATE TABLE IF NOT EXISTS blog_categories (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      slug TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_blog_categories_slug ON blog_categories(slug);
+
+    CREATE TABLE IF NOT EXISTS blogs (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      slug TEXT NOT NULL UNIQUE,
+      short_description TEXT NOT NULL,
+      content_html TEXT NOT NULL,
+      featured_image TEXT,
+      category_id TEXT REFERENCES blog_categories(id) ON DELETE SET NULL,
+      category_name TEXT NOT NULL,
+      author_name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'unpublished',
+      seo_title TEXT,
+      meta_description TEXT,
+      published_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_blogs_slug ON blogs(slug);
+    CREATE INDEX IF NOT EXISTS idx_blogs_status_published ON blogs(status, published_at DESC, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_blogs_category_status ON blogs(category_id, status);
   `);
 
   // Migrate reviews table if columns are missing

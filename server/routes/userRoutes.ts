@@ -10,9 +10,17 @@ import {
   POST_RESTRICTION_ERROR,
 } from '../../src/utils/feedPostValidation';
 
+import {
+  ensureScopeDir,
+  registerAndEnqueueImage,
+  ALLOWED_IMAGE_MIME_TYPES,
+} from '../services/imageOptimizationService';
+
+const ticketsUploadDir = ensureScopeDir('tickets');
+
 const ticketUploadStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
-    cb(null, 'uploads/');
+    cb(null, ticketsUploadDir);
   },
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname) || '.png';
@@ -514,7 +522,7 @@ userRouter.get('/support-tickets', (req: Request, res: Response): void => {
 });
 
 // POST /api/user/support-tickets - Files a new support ticket in database with 100% persistence
-userRouter.post('/support-tickets', uploadTicket.single('attachment'), (req: Request, res: Response): void => {
+userRouter.post('/support-tickets', uploadTicket.single('attachment'), async (req: Request, res: Response): Promise<void> => {
   try {
     const user = db.findUserById(req.user!.id);
     if (!user) {
@@ -533,7 +541,19 @@ userRouter.post('/support-tickets', uploadTicket.single('attachment'), (req: Req
     const rawMessage = req.body.message !== undefined ? req.body.message : req.body.description;
     const finalMessage = String(rawMessage || '').trim();
     const category = req.body.category || 'General Inquiry & Support';
-    const attachmentUrl = req.file ? `/uploads/${req.file.filename}` : (req.body.attachment_url || undefined);
+    const attachmentUrl = req.file ? `/uploads/tickets/${req.file.filename}` : (req.body.attachment_url || undefined);
+
+    if (req.file && ALLOWED_IMAGE_MIME_TYPES.has(req.file.mimetype.toLowerCase())) {
+      try {
+        await registerAndEnqueueImage({
+          publicUrl: `/uploads/tickets/${req.file.filename}`,
+          absolutePath: req.file.path,
+          mimeType: req.file.mimetype,
+        });
+      } catch (optErr) {
+        console.warn('[UserRoutes] Ticket attachment enqueue warning:', optErr);
+      }
+    }
 
     // 1. Strictly persist in central SQLite database & disk storage for Super Admin visibility
     const created = db.createTicket({

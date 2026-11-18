@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { CouponItem, couponService, COUPONS_UPDATED_EVENT } from '../../../services/couponService';
 import { categoryService, CategoryItem } from '../../../services/categoryService';
+import { uploadOptimizedImage, isSupportedImageFile } from '../../../services/imageUploadService';
 
 interface CouponManagementViewProps {
   onShowToast: (message: string) => void;
@@ -1165,17 +1166,19 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                             <input
                               type="file"
                               accept="image/*"
-                              onChange={(e) => {
+                              onChange={async (e) => {
                                 const file = e.target.files?.[0];
-                                if (file) {
-                                  const reader = new FileReader();
-                                  reader.onloadend = () => {
-                                    if (typeof reader.result === 'string') {
-                                      setFormBannerImage(reader.result);
-                                      onShowToast('🎉 Banner image selected successfully!');
-                                    }
-                                  };
-                                  reader.readAsDataURL(file);
+                                if (!file) return;
+                                if (!isSupportedImageFile(file)) {
+                                  onShowToast('Please select a valid image file (PNG, JPG, WebP, AVIF, SVG).');
+                                  return;
+                                }
+                                try {
+                                  const res = await uploadOptimizedImage(file, 'coupons');
+                                  setFormBannerImage(res.url);
+                                  onShowToast('🎉 Banner image selected successfully!');
+                                } catch (err: any) {
+                                  onShowToast(err?.message || 'Failed to upload banner image.');
                                 }
                               }}
                               className="hidden"

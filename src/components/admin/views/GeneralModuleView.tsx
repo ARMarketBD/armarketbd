@@ -40,6 +40,7 @@ import {
   SideBannerItem,
   CategoryBannerItem,
 } from '../../../services/sliderService';
+import { uploadOptimizedImage, isSupportedImageFile } from '../../../services/imageUploadService';
 
 interface GeneralModuleViewProps {
   viewKey: AdminViewKey;
@@ -551,21 +552,23 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
     }
   };
 
-  // Image File upload handler helper
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, setUrl: (url: string) => void) => {
+  // Image File upload handler helper (Server Sharp Queue)
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, setUrl: (url: string) => void) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        onShowToast('Image size must be under 5MB');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          setUrl(event.target.result as string);
-        }
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (!isSupportedImageFile(file)) {
+      onShowToast('Invalid image format. Please choose JPG, PNG, WebP, AVIF, or SVG.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      onShowToast('Image size must be under 10MB');
+      return;
+    }
+    try {
+      const res = await uploadOptimizedImage(file, 'banners');
+      setUrl(res.url);
+    } catch (err: any) {
+      onShowToast(err?.message || 'Image upload failed.');
     }
   };
 

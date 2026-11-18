@@ -22,6 +22,8 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { secureFetch } from '../../services/authApi';
+import { uploadOptimizedImage, isSupportedImageFile } from '../../services/imageUploadService';
+import { OptimizedImage } from '../OptimizedImage';
 
 interface CustomerGroupsViewProps {
   userId?: string;
@@ -275,16 +277,22 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
     }
   };
 
-  const handleGroupImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleGroupImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        onShowToast('⚠️ Image size must be less than 2MB.');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => setNewGroupImage(reader.result as string);
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (!isSupportedImageFile(file)) {
+      onShowToast('⚠️ Please select a valid image file.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      onShowToast('⚠️ Image size must be less than 5MB.');
+      return;
+    }
+    try {
+      const res = await uploadOptimizedImage(file, 'groups');
+      setNewGroupImage(res.url);
+    } catch (err: any) {
+      onShowToast(err?.message || 'Failed to upload group image.');
     }
   };
 
@@ -359,7 +367,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
               <div className="flex items-end gap-4 min-w-0">
                 <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white text-[#008080] font-black text-2xl sm:text-3xl flex items-center justify-center shadow-2xl border-4 border-white shrink-0 overflow-hidden">
                   {activeGroup.image_url ? (
-                    <img src={activeGroup.image_url} alt="Group" className="w-full h-full object-cover" />
+                    <OptimizedImage src={activeGroup.image_url} alt="Group" sizes="96px" className="w-full h-full object-cover" />
                   ) : (
                     activeGroup.name.substring(0, 2).toUpperCase()
                   )}
@@ -507,7 +515,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-[#008080] text-white flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden shadow-xs">
               {userAvatar ? (
-                <img src={userAvatar} alt="User" className="w-full h-full object-cover" />
+                <OptimizedImage src={userAvatar} alt="User" sizes="40px" className="w-full h-full object-cover" />
               ) : (
                 (userName || 'U').charAt(0).toUpperCase()
               )}
@@ -595,7 +603,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
 
                   {post.image_url && (
                     <div className="rounded-xl overflow-hidden max-h-72 bg-slate-100 border border-slate-200">
-                      <img src={post.image_url} alt="Post attachment" className="w-full h-full object-cover" />
+                      <OptimizedImage src={post.image_url} alt="Post attachment" sizes="(max-width: 768px) 100vw, 700px" className="w-full h-full object-cover" />
                     </div>
                   )}
                 </div>
@@ -851,7 +859,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                   {/* Group Card Header with Image */}
                   <div className="h-28 w-full bg-slate-100 relative overflow-hidden">
                     {group.image_url ? (
-                      <img src={group.image_url} alt={group.name} className="w-full h-full object-cover transition-transform group-hover:scale-105 duration-500" />
+                      <OptimizedImage src={group.image_url} alt={group.name} sizes="(max-width: 768px) 100vw, 400px" className="w-full h-full object-cover transition-transform group-hover:scale-105 duration-500" />
                     ) : (
                       <div className="w-full h-full bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center text-white font-black text-2xl">
                         {group.name.substring(0, 2).toUpperCase()}
@@ -918,7 +926,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                   {/* Group Card Header with Image */}
                   <div className="h-28 w-full bg-slate-100 relative overflow-hidden">
                     {group.image_url ? (
-                      <img src={group.image_url} alt={group.name} className="w-full h-full object-cover transition-transform group-hover:scale-105 duration-500" />
+                      <OptimizedImage src={group.image_url} alt={group.name} sizes="(max-width: 768px) 100vw, 400px" className="w-full h-full object-cover transition-transform group-hover:scale-105 duration-500" />
                     ) : (
                       <div className="w-full h-full bg-gradient-to-br from-slate-400 to-slate-600 flex items-center justify-center text-white font-black text-2xl">
                         {group.name.substring(0, 2).toUpperCase()}
@@ -1042,7 +1050,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                     <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-100 border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs relative group">
                       {newGroupImage ? (
                         <>
-                          <img src={newGroupImage} alt="Preview" className="w-full h-full object-cover" />
+                          <OptimizedImage src={newGroupImage} alt="Preview" sizes="80px" className="w-full h-full object-cover" />
                           <button
                             type="button"
                             onClick={(e) => {
@@ -1137,7 +1145,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                     <div className="flex items-start gap-3.5">
                       <div className="w-14 h-14 rounded-2xl bg-[#008080] text-white flex items-center justify-center font-black text-xl overflow-hidden shadow-md shrink-0 border-2 border-white -mt-10 relative z-10">
                         {newGroupImage ? (
-                          <img src={newGroupImage} alt="Avatar" className="w-full h-full object-cover" />
+                          <OptimizedImage src={newGroupImage} alt="Avatar" sizes="56px" className="w-full h-full object-cover" />
                         ) : (
                           <span>{(newGroupName?.[0] || 'G').toUpperCase()}</span>
                         )}

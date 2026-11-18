@@ -22,6 +22,7 @@ import {
   getTimeRemaining,
   TimeRemaining,
 } from '../services/specialOfferService';
+import { OptimizedImage } from './OptimizedImage';
 
 export interface OfferBannerItem {
   id: string;
@@ -354,10 +355,11 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
             className="w-full bg-transparent rounded-2xl relative overflow-hidden shadow-md border border-slate-200/80 cursor-pointer active:scale-[0.99] transition-transform aspect-[3.5/1] sm:aspect-[4/1] min-h-[85px] max-h-[140px] flex flex-col justify-between p-2 sm:p-2.5 select-none"
           >
             {/* Pure Original Banner Creative Image (Full Aspect Scaling, No Crop / No Clipping) */}
-            <img
+            <OptimizedImage
               key={activeBanner.id}
               src={activeBanner.image}
               alt={activeBanner.title}
+              sizes="(max-width: 768px) 100vw, 42vw"
               className="absolute inset-0 w-full h-full object-contain object-center transition-all duration-500"
             />
 
@@ -434,10 +436,11 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
             }`}
           >
             {/* Pure Original Banner Creative Image (No dark gradient overlay, 100% natural colors) */}
-            <img
+            <OptimizedImage
               key={activeBanner.id}
               src={activeBanner.image}
               alt={activeBanner.title}
+              sizes="(max-width: 768px) 100vw, 42vw"
               className="absolute inset-0 w-full h-full object-cover object-center transition-all duration-500"
             />
 
@@ -573,9 +576,10 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
                     onClick={() => onQuickView(prod)}
                     className="h-16 sm:h-18 w-full my-0.5 flex items-center justify-center cursor-pointer overflow-hidden rounded-lg bg-slate-50/20"
                   >
-                    <img
+                    <OptimizedImage
                       src={prod.image}
                       alt={prod.title}
+                      sizes="(max-width: 768px) 45vw, 180px"
                       className="w-full h-full object-contain object-center group-hover:scale-105 transition-transform duration-300"
                     />
                   </div>

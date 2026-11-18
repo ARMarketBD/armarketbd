@@ -3,6 +3,7 @@ import { HeroSlider } from '../components/HeroSlider';
 import { PopularCategories } from '../components/PopularCategories';
 import { SpecialOfferSection } from '../components/SpecialOfferSection';
 import { TrendingProducts } from '../components/TrendingProducts';
+import { HomeBlogSection } from '../components/HomeBlogSection';
 import { BestProducts } from '../components/BestProducts';
 import { FeaturedProducts } from '../components/FeaturedProducts';
 import { PopularBrands } from '../components/PopularBrands';
@@ -91,6 +92,9 @@ export const HomePage: React.FC<HomePageProps> = ({
         wishlistIds={wishlistIds}
         onQuickView={onQuickView}
       />
+
+      {/* FROM THE AR MARKET BLOG (Latest 3 Published Posts) */}
+      <HomeBlogSection onNavigatePage={onNavigatePage} />
 
       {/* FEATURED PRODUCTS SECTION (Dynamically visible only if featured products exist) */}
       <FeaturedProducts

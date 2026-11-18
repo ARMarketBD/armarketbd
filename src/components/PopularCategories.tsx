@@ -20,6 +20,7 @@ import {
   SLIDERS_UPDATED_EVENT,
   CategoryBannerItem,
 } from '../services/sliderService';
+import { OptimizedImage } from './OptimizedImage';
 
 interface PopularCategoriesProps {
   onSelectCategory: (categoryName: string) => void;
@@ -229,19 +230,21 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
             {/* Full Card Area Background Picture (Full Image Display - No Filters) */}
             {categoryBanners.length > 0 ? (
               categoryBanners.map((banner, idx) => (
-                <img
+                <OptimizedImage
                   key={banner.id || idx}
                   src={banner.imageUrl}
                   alt="Shop by Category Banner"
+                  sizes="(max-width: 768px) 100vw, 33vw"
                   className={`absolute inset-0 w-full h-full object-cover object-center rounded-2xl transition-all duration-700 group-hover:scale-105 ${
                     idx === currentCatIndex ? 'opacity-100 z-0' : 'opacity-0 -z-10'
                   }`}
                 />
               ))
             ) : (
-              <img
+              <OptimizedImage
                 src={categoryBannerImg}
                 alt="Shop by Category Banner"
+                sizes="(max-width: 768px) 100vw, 33vw"
                 className="absolute inset-0 w-full h-full object-cover object-center rounded-2xl transition-transform duration-700 group-hover:scale-105 z-0"
               />
             )}

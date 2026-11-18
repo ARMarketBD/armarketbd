@@ -261,3 +261,29 @@ export const sellerWithdrawalsTable = sqliteTable('seller_withdrawals', {
   updated_at: text('updated_at').notNull(),
 });
 
+export const blogCategoriesTable = sqliteTable('blog_categories', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  slug: text('slug').notNull().unique(),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const blogsTable = sqliteTable('blogs', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  slug: text('slug').notNull().unique(),
+  short_description: text('short_description').notNull(),
+  content_html: text('content_html').notNull(),
+  featured_image: text('featured_image'),
+  category_id: text('category_id'),
+  category_name: text('category_name').notNull(),
+  author_name: text('author_name').notNull(),
+  status: text('status').notNull().default('unpublished'), // 'published' | 'unpublished'
+  seo_title: text('seo_title'),
+  meta_description: text('meta_description'),
+  published_at: text('published_at'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+

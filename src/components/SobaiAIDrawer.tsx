@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Send, Sparkles, Bot, ShoppingBag, Truck, ShieldCheck, ArrowRight } from 'lucide-react';
 import sobaiAvatarImg from '../assets/images/sobai_ai_robot_avatar_1790625723414.jpg';
+import { OptimizedImage } from './OptimizedImage';
 
 interface SobaiAIDrawerProps {
   isOpen: boolean;
@@ -87,9 +88,10 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose, o
         <div className="bg-gradient-to-r from-[#0f766e] via-[#115e59] to-[#064e3b] p-4 sm:p-5 text-white flex items-center justify-between shadow-md">
           <div className="flex items-center gap-3">
             <div className="relative">
-              <img
+              <OptimizedImage
                 src={sobaiAvatarImg}
                 alt="Sobai AI"
+                sizes="44px"
                 className="w-11 h-11 rounded-2xl object-cover ring-2 ring-emerald-300 shadow-md"
               />
               <span className="w-3.5 h-3.5 bg-emerald-400 border-2 border-white rounded-full absolute -bottom-0.5 -right-0.5" />

@@ -65,6 +65,8 @@ import { useAuth } from '../context/AuthContext';
 import { secureFetch } from '../services/authApi';
 import { KycFileUpload } from '../components/KycFileUpload';
 import { adminApi } from '../services/adminApi';
+import { uploadOptimizedImage, isSupportedImageFile } from '../services/imageUploadService';
+import { OptimizedImage } from '../components/OptimizedImage';
 import { InvoiceView } from '../components/InvoiceView';
 import { SellerReviewsView } from '../components/seller/SellerReviewsView';
 import {
@@ -523,39 +525,43 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     }
   }, [user]);
 
-  // Handle Shop Logo File Upload Preview
-  const handleLogoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle Shop Logo File Upload (Server Sharp Queue)
+  const handleLogoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        onShowToast('Logo image size must be less than 5MB.');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          setShopLogo(event.target.result as string);
-        }
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (!isSupportedImageFile(file)) {
+      onShowToast('Please select a valid image file (PNG, JPG, WebP, AVIF, SVG).');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      onShowToast('Logo image size must be less than 5MB.');
+      return;
+    }
+    try {
+      const res = await uploadOptimizedImage(file, 'profiles');
+      setShopLogo(res.url);
+    } catch (err: any) {
+      onShowToast(err?.message || 'Failed to upload shop logo.');
     }
   };
 
-  // Handle Shop Cover Banner File Upload Preview
-  const handleCoverFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle Shop Cover Banner File Upload (Server Sharp Queue)
+  const handleCoverFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 10 * 1024 * 1024) {
-        onShowToast('Cover photo image size must be less than 10MB.');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          setShopCover(event.target.result as string);
-        }
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (!isSupportedImageFile(file)) {
+      onShowToast('Please select a valid image file (PNG, JPG, WebP, AVIF, SVG).');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      onShowToast('Cover photo image size must be less than 10MB.');
+      return;
+    }
+    try {
+      const res = await uploadOptimizedImage(file, 'profiles');
+      setShopCover(res.url);
+    } catch (err: any) {
+      onShowToast(err?.message || 'Failed to upload cover photo.');
     }
   };
 
@@ -1626,7 +1632,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 <div className="flex items-start gap-2.5 min-w-0">
                   <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#005B5B] to-[#008080] flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-[#008080]/20 shrink-0 mt-0.5 overflow-hidden">
                     {user?.avatar && user.avatar.trim() ? (
-                      <img src={user.avatar} alt={user?.store_name || 'Logo'} className="w-full h-full object-cover" />
+                      <OptimizedImage src={user.avatar} alt={user?.store_name || 'Logo'} className="w-full h-full object-cover" />
                     ) : (
                       <span className="italic font-serif font-black text-base tracking-tighter">
                         {(user?.store_name || 'AR').slice(0, 2).toUpperCase()}
@@ -1758,7 +1764,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           <div className="flex items-start gap-3 px-2 py-2 mb-3 shrink-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#005B5B] to-[#008080] flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-[#008080]/20 shrink-0 mt-0.5 overflow-hidden">
               {user?.avatar && user.avatar.trim() ? (
-                <img src={user.avatar} alt={user?.store_name || 'Logo'} className="w-full h-full object-cover" />
+                <OptimizedImage src={user.avatar} alt={user?.store_name || 'Logo'} className="w-full h-full object-cover" />
               ) : (
                 <span className="italic font-serif font-black text-base tracking-tighter">
                   {(user?.store_name || 'AR').slice(0, 2).toUpperCase()}
@@ -1898,7 +1904,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <div className="w-8 h-8 rounded-lg bg-[#008080] flex items-center justify-center text-white font-extrabold text-xs shrink-0 overflow-hidden">
                   {user?.avatar && user.avatar.trim() ? (
-                    <img src={user.avatar} alt="Logo" className="w-full h-full object-cover" />
+                    <OptimizedImage src={user.avatar} alt="Logo" className="w-full h-full object-cover" />
                   ) : (
                     (user?.store_name || 'AR').slice(0, 2).toUpperCase()
                   )}
@@ -2003,7 +2009,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 >
                   <div className="w-7 h-7 rounded-full bg-[#008080] text-white flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-teal-600/30">
                     {user?.avatar && user.avatar.trim() ? (
-                      <img src={user.avatar} alt={user?.store_name || user?.name || 'Avatar'} className="w-full h-full object-cover" />
+                      <OptimizedImage src={user.avatar} alt={user?.store_name || user?.name || 'Avatar'} className="w-full h-full object-cover" />
                     ) : (
                       (user?.store_name || user?.name || 'S').charAt(0).toUpperCase()
                     )}
@@ -2027,7 +2033,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       <div className="px-4 py-2.5 border-b border-slate-100 flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-full bg-[#008080] text-white flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-teal-600/30">
                           {user?.avatar && user.avatar.trim() ? (
-                            <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                            <OptimizedImage src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
                           ) : (
                             (user?.store_name || user?.name || 'S').charAt(0).toUpperCase()
                           )}
@@ -2395,7 +2401,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 {/* 1. Cover Photo Banner */}
                 <div className="h-44 sm:h-56 w-full bg-linear-to-r from-[#008080] via-teal-700 to-slate-900 relative overflow-hidden">
                   {user?.cover_photo && user.cover_photo.trim() ? (
-                    <img
+                    <OptimizedImage
                       src={user.cover_photo}
                       alt="Shop Cover Banner"
                       className="w-full h-full object-cover"
@@ -2424,7 +2430,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     <div className="relative shrink-0">
                       <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-3xl border-4 border-white bg-slate-100 shadow-xl overflow-hidden flex items-center justify-center text-[#008080] font-black text-3xl">
                         {user?.avatar && user.avatar.trim() ? (
-                          <img
+                          <OptimizedImage
                             src={user.avatar}
                             alt={user.store_name || user.name}
                             className="w-full h-full object-cover"
@@ -2568,7 +2574,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       {/* Logo Preview */}
                       <div className="w-20 h-20 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs relative group">
                         {shopLogo && shopLogo.trim() ? (
-                          <img
+                          <OptimizedImage
                             src={shopLogo}
                             alt="Shop Logo"
                             className="w-full h-full object-cover"
@@ -2626,7 +2632,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       {/* Banner Preview */}
                       <div className="w-full h-32 sm:h-40 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden shadow-2xs relative group">
                         {shopCover && shopCover.trim() ? (
-                          <img
+                          <OptimizedImage
                             src={shopCover}
                             alt="Shop Cover Banner"
                             className="w-full h-full object-cover"
@@ -2908,7 +2914,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
                 {/* 3D Illustration Right Side */}
                 <div className="absolute right-0 bottom-0 top-0 w-40 sm:w-64 pointer-events-none flex items-center justify-end overflow-hidden opacity-90 sm:opacity-100">
-                  <img
+                  <OptimizedImage
                     src={welcomeBannerImg}
                     alt="Welcome Illustration"
                     className="h-full w-full object-contain object-right drop-shadow-2xl"
@@ -3451,7 +3457,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div className="w-10 h-10 rounded-xl bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center border border-slate-100">
                               {prod.image_url || prod.image ? (
-                                <img
+                                <OptimizedImage
                                   src={prod.image_url || prod.image}
                                   alt={prod.name || prod.title}
                                   className="w-full h-full object-cover"
@@ -3576,7 +3582,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 <div className="lg:col-span-3 rounded-3xl bg-gradient-to-b from-[#E7F6F3] via-[#DCF1ED] to-[#C9ECE5] border border-teal-100/70 p-5 shadow-xs flex flex-col justify-between overflow-hidden relative min-h-[220px]">
                   {/* 3D Parcel Box Center */}
                   <div className="w-full h-32 flex items-center justify-center relative">
-                    <img
+                    <OptimizedImage
                       src={promoBoxImg}
                       alt="Better Sales Promotional Parcel"
                       className="h-28 w-28 object-contain drop-shadow-xl hover:scale-105 transition-transform"
@@ -3738,7 +3744,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         ) : displayedCatalogProducts.map((p) => (
                             <tr key={p.id} className="hover:bg-slate-50/50 transition-colors">
                             <td className="py-3.5 px-4 flex items-center gap-3">
-                              <img
+                              <OptimizedImage
                                 src={p.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=80&q=80'}
                                 alt={p.title}
                                 className="w-10 h-10 rounded-lg object-cover bg-slate-100 border border-slate-200 shrink-0"
@@ -4299,7 +4305,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                     >
                                       <Package className="w-5 h-5 text-slate-300 absolute inset-auto" />
                                       {itemImg ? (
-                                        <img
+                                        <OptimizedImage
                                           src={itemImg}
                                           alt={item.title || 'Product'}
                                           className="w-full h-full object-cover relative z-1"
@@ -5058,7 +5064,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     />
                     {ticketPreviewUrl && (
                       <div className="mt-3 relative inline-block">
-                        <img src={ticketPreviewUrl} alt="Preview" className="w-20 h-20 object-cover rounded-lg border border-slate-200" />
+                        <OptimizedImage src={ticketPreviewUrl} alt="Preview" className="w-20 h-20 object-cover rounded-lg border border-slate-200" />
                         <button
                           type="button"
                           onClick={removeTicketAttachment}
@@ -5360,7 +5366,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             </div>
 
             <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-2xl flex items-center gap-3 text-left">
-              <img
+              <OptimizedImage
                 src={productToDelete.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=80&q=80'}
                 alt={productToDelete.title}
                 className="w-12 h-12 rounded-xl object-cover bg-white border border-slate-200 shrink-0"

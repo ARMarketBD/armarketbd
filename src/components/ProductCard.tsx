@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Star, Heart, ShieldCheck, Globe, Package } from 'lucide-react';
 import { Product } from '../types/marketplace';
+import { OptimizedImage } from './OptimizedImage';
 
 interface ProductCardProps {
   product: Product;
@@ -57,12 +58,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <Package className="w-8 h-8 sm:w-10 sm:h-10 text-slate-400" />
             </div>
           ) : (
-            <img
+            <OptimizedImage
               src={
                 product.image ||
                 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
               }
               alt={product.title}
+              sizes="(max-width: 640px) 100vw, 288px"
               referrerPolicy="no-referrer"
               onError={() => setImageError(true)}
               className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
@@ -228,12 +230,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <Package className="w-7 h-7 sm:w-10 sm:h-10 text-slate-400" />
           </div>
         ) : (
-          <img
+          <OptimizedImage
             src={
               product.image ||
               'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
             }
             alt={product.title}
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             referrerPolicy="no-referrer"
             onError={() => setImageError(true)}
             className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"

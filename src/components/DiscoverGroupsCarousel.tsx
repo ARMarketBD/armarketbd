@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { Users, ChevronLeft, ChevronRight, UserPlus, Sparkles, Globe, ArrowRight } from 'lucide-react';
+import { OptimizedImage } from './OptimizedImage';
 
 export interface UnjoinedGroupItem {
   id: string;
@@ -224,9 +225,10 @@ export const DiscoverGroupsCarousel: React.FC<DiscoverGroupsCarouselProps> = ({
                 <div className="flex items-start gap-3 mb-2.5">
                   <div className="w-12 h-12 rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-sm shrink-0 overflow-hidden border border-teal-200/60 shadow-2xs group-hover:scale-105 transition-transform">
                     {group.image_url ? (
-                      <img
+                      <OptimizedImage
                         src={group.image_url}
                         alt={group.name}
+                        sizes="48px"
                         className="w-full h-full object-cover"
                         draggable={false}
                       />

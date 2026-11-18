@@ -238,13 +238,13 @@ export const categoryService = {
     mimeType: string;
   }> {
     // 1. Client-side MIME validation
-    const allowedMimes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/svg+xml'];
+    const allowedMimes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/avif', 'image/gif', 'image/svg+xml'];
     const fileMime = file.type.toLowerCase();
     const fileName = file.name.toLowerCase();
-    const hasValidExt = /\.(png|jpe?g|webp|svg)$/i.test(fileName);
+    const hasValidExt = /\.(png|jpe?g|webp|avif|gif|svg)$/i.test(fileName);
 
     if (!allowedMimes.includes(fileMime) && !hasValidExt) {
-      throw new Error('Invalid file format. Only PNG, JPG, JPEG, WEBP, and SVG formats are permitted.');
+      throw new Error('Invalid file format. Only PNG, JPG, JPEG, WEBP, AVIF, and SVG formats are permitted.');
     }
 
     // 2. Client-side Size validation

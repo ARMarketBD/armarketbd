@@ -23,6 +23,7 @@ import {
   getTimeRemaining,
   TimeRemaining,
 } from '../services/specialOfferService';
+import { OptimizedImage } from '../components/OptimizedImage';
 
 interface SpecialOfferPageProps {
   offerId: string;
@@ -188,9 +189,11 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
           className="w-full bg-[#042f24] text-white rounded-2xl sm:rounded-3xl relative shadow-lg border border-teal-600/30 aspect-[3.8/1] sm:aspect-[4/1] md:aspect-[4.5/1] min-h-[120px] sm:min-h-[160px] md:min-h-[190px] max-h-[280px] flex flex-col justify-between p-4 sm:p-6 md:p-7 select-none overflow-hidden"
         >
           {/* Pure Original Banner Creative Image (Full Width, object-cover, No Blank Space) */}
-          <img
+          <OptimizedImage
             src={offer.bannerImage}
             alt={offer.campaignName}
+            priority
+            sizes="100vw"
             className="absolute inset-0 w-full h-full object-cover object-center transition-all duration-500"
           />
 
@@ -362,9 +365,10 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
 
                   {/* Product Image */}
                   <div className="relative w-full h-32 sm:h-40 my-1.5 sm:my-2 flex items-center justify-center overflow-hidden rounded-lg sm:rounded-xl bg-white p-1.5 sm:p-2">
-                    <img
+                    <OptimizedImage
                       src={product.image}
                       alt={product.title}
+                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
                       className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
                     />
 

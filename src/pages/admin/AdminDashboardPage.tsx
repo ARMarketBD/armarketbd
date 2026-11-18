@@ -27,6 +27,7 @@ import { SupportTicketsView } from '../../components/admin/views/SupportTicketsV
 import { ReviewManagementView } from '../../components/admin/views/ReviewManagementView';
 import { SellerWithdrawalsView } from '../../components/admin/views/SellerWithdrawalsView';
 import { FeedPostManagementView } from '../../components/admin/views/FeedPostManagementView';
+import { BlogManagementView } from '../../components/admin/views/BlogManagementView';
 import { GeneralModuleView } from '../../components/admin/views/GeneralModuleView';
 import { useAuth } from '../../context/AuthContext';
 import { adminApi } from '../../services/adminApi';
@@ -50,6 +51,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       if (p.includes('/admin/category')) return 'category';
       if (p.includes('/admin/brand')) return 'brand';
       if (p.includes('/admin/commission')) return 'commission-settings';
+      if (p.includes('/admin/blog')) return 'blog-management';
     }
     return 'overview';
   });
@@ -484,6 +486,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 <FeedPostManagementView onShowToast={onShowToast} />
               )}
 
+              {activeView === 'blog-management' && (
+                <BlogManagementView onShowToast={onShowToast} />
+              )}
+
               {(activeView === 'payment-requests' || activeView === 'seller-withdrawals') && (
                 <SellerWithdrawalsView onShowToast={onShowToast} />
               )}
@@ -519,6 +525,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 'support-tickets',
                 'review-rating',
                 'manage-feed-post',
+                'blog-management',
               ].includes(activeView) && (
                 <GeneralModuleView
                   viewKey={activeView}

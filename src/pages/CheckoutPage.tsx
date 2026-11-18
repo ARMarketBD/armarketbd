@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { CartItem, Product } from '../types/marketplace';
 import { deliverySettingsService, INITIAL_DISTRICTS, getThanasForDistrict } from '../services/deliverySettings';
+import { OptimizedImage } from '../components/OptimizedImage';
 import {
   analyzeCartComposition,
   calculateAdvanceBreakdown,
@@ -1428,12 +1429,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 space-y-2 pr-1">
                 {cart.map((item) => (
                   <div key={item.product.id} className="pt-2 first:pt-0 flex items-center gap-3">
-                    <img
+                    <OptimizedImage
                       src={
                         item.product.image ||
                         'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
                       }
                       alt={item.product.title}
+                      sizes="48px"
                       className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
                     />
                     <div className="flex-1 min-w-0 text-xs">

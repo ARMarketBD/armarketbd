@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Star, ShieldCheck, ShoppingBag, Globe, Package, Truck, ArrowRight, Heart } from 'lucide-react';
 import { Product } from '../types/marketplace';
+import { OptimizedImage } from './OptimizedImage';
 
 interface QuickViewModalProps {
   product: Product | null;
@@ -50,12 +51,13 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2">
           {/* Image Column */}
           <div className="relative bg-white aspect-square md:aspect-auto">
-            <img
+            <OptimizedImage
               src={
                 product.image ||
                 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
               }
               alt={product.title}
+              sizes="(max-width: 768px) 100vw, 400px"
               className="w-full h-full object-cover"
             />
             {/* Top Badges */}

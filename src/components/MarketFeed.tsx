@@ -4,6 +4,7 @@ import { MARKET_FEED_POSTS } from '../data/mockData';
 import { MarketFeedPost } from '../types/marketplace';
 import { useAuth } from '../context/AuthContext';
 import { secureFetch } from '../services/authApi';
+import { OptimizedImage } from './OptimizedImage';
 
 interface MarketFeedProps {
   onJoinDiscussion: () => void;
@@ -137,7 +138,7 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
                   <div className="flex items-start gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-xs border border-teal-100 shrink-0 overflow-hidden">
                       {post.group && getGroupAvatar(post.group) ? (
-                        <img src={getGroupAvatar(post.group)} alt="Group" className="w-full h-full object-cover" />
+                        <OptimizedImage src={getGroupAvatar(post.group)} alt="Group" sizes="40px" className="w-full h-full object-cover" />
                       ) : (
                         (post.group || post.author.name).substring(0, 2).toUpperCase()
                       )}
@@ -155,7 +156,7 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
                       </div>
                       <div className="flex items-center gap-1 text-[10px] text-slate-400 mt-0.5">
                         <div className="w-3.5 h-3.5 rounded-full overflow-hidden bg-slate-200 border border-slate-100 shrink-0">
-                          <img src={post.author.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=50&h=50&q=80'} alt="Author" className="w-full h-full object-cover" />
+                          <OptimizedImage src={post.author.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=50&h=50&q=80'} alt="Author" sizes="24px" className="w-full h-full object-cover" />
                         </div>
                         <span className="font-semibold text-slate-600 truncate max-w-[80px]">{post.author.name}</span>
                         <span>·</span>

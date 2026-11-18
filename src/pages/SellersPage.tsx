@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck, Star, Store, MapPin, CheckCircle2, ArrowRight } from 'lucide-react';
 import { Seller } from '../types/marketplace';
+import { OptimizedImage } from '../components/OptimizedImage';
 
 interface SellersPageProps {
   onVisitSeller: (seller: Seller) => void;
@@ -94,7 +95,7 @@ export const SellersPage: React.FC<SellersPageProps> = ({
                   <div className="flex items-start gap-4 mb-4">
                     <div className="relative w-16 h-16 rounded-full bg-teal-100 flex items-center justify-center shrink-0 border-2 border-[#008080]/30 shadow-xs">
                       {seller.avatar ? (
-                        <img src={seller.avatar} alt={seller.name} className="w-full h-full object-cover" />
+                        <OptimizedImage src={seller.avatar} alt={seller.name} sizes="64px" className="w-full h-full object-cover" />
                       ) : (
                         <span className="text-xl font-bold text-[#008080]">
                           {seller.name.slice(0, 2).toUpperCase()}

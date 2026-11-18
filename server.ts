@@ -22,6 +22,8 @@ import {
   dispatchOutboundIvrCall,
   enqueueOrderForIvr,
 } from './server/services/ivrService';
+import { imageDeliveryMiddleware } from './server/middleware/imageDeliveryMiddleware';
+import { startImageQueueWorker } from './server/services/imageOptimizationService';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -86,6 +88,7 @@ async function startServer() {
   if (!fs.existsSync(offersUploadDir)) {
     fs.mkdirSync(offersUploadDir, { recursive: true });
   }
+  app.use('/uploads', imageDeliveryMiddleware);
   app.use(
     '/uploads',
     express.static(uploadsDir, {
@@ -875,6 +878,8 @@ async function startServer() {
     console.log(`[AR Market BD Server] Listening on http://0.0.0.0:${PORT}`);
     // Start automated background scheduler for IVR call retries & cron tasks
     startIvrScheduler();
+    // Start persistent SQLite background Sharp image optimization worker
+    startImageQueueWorker();
   });
 
   // Graceful shutdown handler for process signals

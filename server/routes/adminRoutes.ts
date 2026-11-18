@@ -18,6 +18,12 @@ import {
   manualRetryCall,
   simulateBulkOrders,
 } from '../services/ivrService';
+import { getImageSettings, updateImageSettings } from '../services/imageSettingsService';
+import {
+  enqueueReprocessAllAssets,
+  getImageQueueStats,
+} from '../services/imageOptimizationService';
+import { blogService } from '../services/blogService';
 
 export const adminRouter = Router();
 
@@ -2094,5 +2100,227 @@ adminRouter.delete('/posts/:id', (req: Request, res: Response): void => {
     res.status(500).json({ success: false, error: 'Failed to delete feed post.' });
   }
 });
+
+/**
+ * GET /api/admin/image-settings
+ * Returns current backend image optimization quality settings and conversion queue statistics
+ */
+adminRouter.get('/image-settings', (_req: Request, res: Response): void => {
+  try {
+    const settings = getImageSettings();
+    const stats = getImageQueueStats();
+    res.json({
+      success: true,
+      settings,
+      stats,
+    });
+  } catch (error) {
+    console.error('Error fetching image optimization settings:', error);
+    res.status(500).json({ success: false, error: 'Failed to retrieve image optimization settings.' });
+  }
+});
+
+const handleUpdateImageSettings = (req: Request, res: Response): void => {
+  try {
+    const body = req.body || {};
+    const updated = updateImageSettings({
+      avifQuality: body.avifQuality,
+      avifEffort: body.avifEffort,
+      webpQuality: body.webpQuality,
+      webpAlphaQuality: body.webpAlphaQuality,
+      webpEffort: body.webpEffort,
+      responsiveWidths: body.responsiveWidths,
+      maxDimension: body.maxDimension,
+    });
+
+    let reprocessResult: { queuedCount: number; qualityVersion: number } | undefined;
+    if (body.reprocessExisting === true) {
+      reprocessResult = enqueueReprocessAllAssets();
+    }
+
+    res.json({
+      success: true,
+      settings: updated,
+      reprocess: reprocessResult,
+      stats: getImageQueueStats(),
+    });
+  } catch (error) {
+    console.error('Error updating image optimization settings:', error);
+    res.status(500).json({ success: false, error: 'Failed to update image optimization settings.' });
+  }
+};
+
+adminRouter.put('/image-settings', handleUpdateImageSettings);
+adminRouter.post('/image-settings', handleUpdateImageSettings);
+
+/**
+ * POST /api/admin/image-settings/reprocess
+ * Re-queues existing non-KYC raster assets for conversion from preserved originals using current quality settings
+ */
+adminRouter.post('/image-settings/reprocess', (_req: Request, res: Response): void => {
+  try {
+    const result = enqueueReprocessAllAssets();
+    res.json({
+      success: true,
+      ...result,
+      stats: getImageQueueStats(),
+    });
+  } catch (error) {
+    console.error('Error triggering image reprocessing:', error);
+    res.status(500).json({ success: false, error: 'Failed to queue image reprocessing.' });
+  }
+});
+
+// ==========================================
+// BLOG MANAGEMENT ENDPOINTS (ADMIN ONLY)
+// ==========================================
+
+adminRouter.get('/blogs', (req: Request, res: Response): void => {
+  try {
+    const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+    const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+    const blogs = blogService.listAdminBlogs({ status, search });
+    const categories = blogService.listCategories(false);
+    res.json({
+      success: true,
+      blogs,
+      categories,
+    });
+  } catch (error) {
+    console.error('Error listing admin blogs:', error);
+    res.status(500).json({ success: false, error: 'Failed to load blog posts.' });
+  }
+});
+
+adminRouter.get('/blogs/:id', (req: Request, res: Response): void => {
+  try {
+    const blog = blogService.getAdminBlogById(req.params.id);
+    if (!blog) {
+      res.status(404).json({ success: false, error: 'Blog post not found.' });
+      return;
+    }
+    res.json({ success: true, blog });
+  } catch (error) {
+    console.error('Error fetching admin blog detail:', error);
+    res.status(500).json({ success: false, error: 'Failed to fetch blog post.' });
+  }
+});
+
+adminRouter.post('/blogs', (req: Request, res: Response): void => {
+  try {
+    const body = req.body || {};
+    const blog = blogService.createBlog({
+      title: body.title,
+      slug: body.slug,
+      short_description: body.short_description,
+      content_html: body.content_html,
+      featured_image: body.featured_image,
+      category_id: body.category_id,
+      category_name: body.category_name,
+      author_name: body.author_name,
+      status: body.status === 'published' ? 'published' : 'unpublished',
+      seo_title: body.seo_title,
+      meta_description: body.meta_description,
+    });
+
+    res.status(201).json({
+      success: true,
+      blog,
+      categories: blogService.listCategories(false),
+    });
+  } catch (error: any) {
+    const message = error?.message || 'Failed to create blog post.';
+    const statusCode = /required|empty|minimum|exceed/i.test(message) ? 400 : 500;
+    res.status(statusCode).json({ success: false, error: message });
+  }
+});
+
+adminRouter.put('/blogs/:id', (req: Request, res: Response): void => {
+  try {
+    const body = req.body || {};
+    const blog = blogService.updateBlog(req.params.id, {
+      title: body.title,
+      slug: body.slug,
+      short_description: body.short_description,
+      content_html: body.content_html,
+      featured_image: body.featured_image,
+      category_id: body.category_id,
+      category_name: body.category_name,
+      author_name: body.author_name,
+      status: body.status,
+      seo_title: body.seo_title,
+      meta_description: body.meta_description,
+    });
+
+    res.json({
+      success: true,
+      blog,
+      categories: blogService.listCategories(false),
+    });
+  } catch (error: any) {
+    const message = error?.message || 'Failed to update blog post.';
+    const statusCode = /not found/i.test(message)
+      ? 404
+      : /required|empty|minimum|exceed/i.test(message)
+      ? 400
+      : 500;
+    res.status(statusCode).json({ success: false, error: message });
+  }
+});
+
+adminRouter.patch('/blogs/:id/status', (req: Request, res: Response): void => {
+  try {
+    const requestedStatus = req.body?.status === 'published' ? 'published' : 'unpublished';
+    const blog = blogService.updateBlogStatus(req.params.id, requestedStatus);
+    res.json({ success: true, blog });
+  } catch (error: any) {
+    const message = error?.message || 'Failed to update blog publish status.';
+    const statusCode = /not found/i.test(message) ? 404 : 500;
+    res.status(statusCode).json({ success: false, error: message });
+  }
+});
+
+adminRouter.delete('/blogs/:id', (req: Request, res: Response): void => {
+  try {
+    const deleted = blogService.deleteBlog(req.params.id);
+    if (!deleted) {
+      res.status(404).json({ success: false, error: 'Blog post not found.' });
+      return;
+    }
+    res.json({ success: true, message: 'Blog post deleted successfully.' });
+  } catch (error) {
+    console.error('Error deleting blog post:', error);
+    res.status(500).json({ success: false, error: 'Failed to delete blog post.' });
+  }
+});
+
+adminRouter.get('/blog-categories', (_req: Request, res: Response): void => {
+  try {
+    const categories = blogService.listCategories(false);
+    res.json({ success: true, categories });
+  } catch (error) {
+    console.error('Error listing blog categories:', error);
+    res.status(500).json({ success: false, error: 'Failed to load blog categories.' });
+  }
+});
+
+adminRouter.post('/blog-categories', (req: Request, res: Response): void => {
+  try {
+    const name = String(req.body?.name || '');
+    const result = blogService.createCategory(name);
+    res.status(result.created ? 201 : 200).json({
+      success: true,
+      category: result.category,
+      created: result.created,
+      categories: blogService.listCategories(false),
+    });
+  } catch (error: any) {
+    const message = error?.message || 'Failed to create blog category.';
+    const statusCode = /character|required/i.test(message) ? 400 : 500;
+    res.status(statusCode).json({ success: false, error: message });
+  }
+});
+
+
 
 

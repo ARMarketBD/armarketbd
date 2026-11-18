@@ -13,6 +13,7 @@ import {
   Store,
   Filter,
 } from 'lucide-react';
+import { OptimizedImage } from '../OptimizedImage';
 
 interface SellerReviewItem {
   id: string;
@@ -343,12 +344,13 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
                 {/* Product & Customer Details Row */}
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-slate-100">
                   <div className="flex items-start gap-3">
-                    <img
+                    <OptimizedImage
                       src={
                         rev.product_image ||
                         'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=100&q=80'
                       }
                       alt={rev.product_title || 'Product'}
+                      sizes="48px"
                       className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-100"
                     />
                     <div>
@@ -400,7 +402,7 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
                           rel="noreferrer"
                           className="rounded-lg overflow-hidden border border-slate-200 w-12 h-12 bg-slate-100 shrink-0"
                         >
-                          <img src={imgUrl} alt={`Photo ${imgIdx + 1}`} className="w-full h-full object-cover" />
+                          <OptimizedImage src={imgUrl} alt={`Photo ${imgIdx + 1}`} sizes="48px" className="w-full h-full object-cover" />
                         </a>
                       ))}
                     </div>

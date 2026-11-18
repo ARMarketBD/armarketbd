@@ -24,6 +24,8 @@ import { AddProductPage } from './pages/AddProductPage';
 import { ProductDetailsPage } from './pages/ProductDetailsPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { OrderTrackingPage } from './pages/OrderTrackingPage';
+import { BlogListPage } from './pages/BlogListPage';
+import { BlogDetailPage } from './pages/BlogDetailPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 // Drawers & Modals
@@ -53,7 +55,13 @@ import { CheckCircle2, X, Mail, Home, ShoppingBag, Heart, ShoppingCart, User, Lo
 export default function App() {
   // Routing Helper to parse initial path
   const getPageFromPath = (path: string): string => {
-    const clean = path.toLowerCase().replace(/^\//, '');
+    const clean = path.toLowerCase().replace(/^\/+|\/+$/g, '');
+    if (clean.startsWith('blog/')) {
+      return 'blog-detail';
+    }
+    if (clean === 'blog') {
+      return 'blog';
+    }
     if (clean.startsWith('product/') || clean.startsWith('products/')) {
       return 'product-detail';
     }
@@ -122,6 +130,14 @@ export default function App() {
       if (match) return match[2];
     }
     return 'offer-summer-deal';
+  });
+
+  const [selectedBlogSlug, setSelectedBlogSlug] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const match = window.location.pathname.match(/^\/blog\/([^/?#]+)/i);
+      if (match) return decodeURIComponent(match[1]);
+    }
+    return '';
   });
 
   // Search & Category Filter State
@@ -347,11 +363,19 @@ export default function App() {
       if (trackMatch) {
         setTrackingOrderId(decodeURIComponent(trackMatch[2]));
       }
+      const blogMatch = urlPath.match(/^\/blog\/([^/?#]+)/i);
+      if (blogMatch) {
+        setSelectedBlogSlug(decodeURIComponent(blogMatch[1]));
+      }
     }
     const targetUrl =
       urlPath ||
       (pageId === 'home'
         ? '/'
+        : pageId === 'blog'
+        ? '/blog'
+        : pageId === 'blog-detail'
+        ? `/blog/${encodeURIComponent(selectedBlogSlug || '')}`
         : pageId === 'shop'
         ? '/shop'
         : pageId === 'retail'
@@ -390,6 +414,10 @@ export default function App() {
       const trackMatch = path.match(/\/(track|order-tracking)\/(.+)/);
       if (trackMatch) {
         setTrackingOrderId(decodeURIComponent(trackMatch[2]));
+      }
+      const blogMatch = path.match(/^\/blog\/([^/?#]+)/i);
+      if (blogMatch) {
+        setSelectedBlogSlug(decodeURIComponent(blogMatch[1]));
       }
       setActivePage(page);
     };
@@ -853,6 +881,17 @@ export default function App() {
         {activePage === 'about' && <AboutPage />}
 
         {activePage === 'contact' && <ContactPage />}
+
+        {activePage === 'blog' && (
+          <BlogListPage onNavigatePage={handleNavigatePage} />
+        )}
+
+        {activePage === 'blog-detail' && (
+          <BlogDetailPage
+            slug={selectedBlogSlug}
+            onNavigatePage={handleNavigatePage}
+          />
+        )}
 
         {(activePage === 'market-feed' || activePage === 'group') && (
           <MarketFeedPage

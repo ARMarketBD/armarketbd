@@ -40,6 +40,7 @@ import { Product, CartItem } from '../types/marketplace';
 import { ProductCard } from '../components/ProductCard';
 import { ProductReviews } from '../components/ProductReviews';
 import { authApi, AuthUser, secureFetch } from '../services/authApi';
+import { OptimizedImage } from '../components/OptimizedImage';
 
 interface ProductDetailsPageProps {
   productId: string;
@@ -591,9 +592,11 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   }}
                 >
                   {activeGalleryItem?.url ? (
-                    <img
+                    <OptimizedImage
                       src={activeGalleryItem.url}
                       alt={product.title}
+                      priority
+                      sizes="(max-width: 1024px) 100vw, 50vw"
                       className="max-w-full max-h-full object-contain filter drop-shadow-[0_20px_35px_rgba(0,128,128,0.18)] transition-all duration-300"
                     />
                   ) : (
@@ -693,9 +696,10 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                       >
                         {/* Inner image wrapper */}
                         <div className="w-full h-full rounded-xl bg-white overflow-hidden flex items-center justify-center p-1 relative">
-                          <img
+                          <OptimizedImage
                             src={img.url}
                             alt={img.label}
+                            sizes="80px"
                             className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-110"
                           />
                           {isSelected && (
@@ -1494,12 +1498,13 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
         <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-2xl p-3 sm:p-4 animate-in slide-in-from-bottom duration-300">
           <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
-              <img
+              <OptimizedImage
                 src={
                   product.image ||
                   'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
                 }
                 alt={product.title}
+                sizes="48px"
                 className="w-12 h-12 rounded-xl object-contain bg-slate-100 border border-slate-200 shrink-0"
               />
               <div className="min-w-0 hidden sm:block">
@@ -1559,9 +1564,10 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             <X className="w-6 h-6" />
           </button>
           {activeGalleryItem?.url && (
-            <img
+            <OptimizedImage
               src={activeGalleryItem.url}
               alt={product.title}
+              sizes="90vw"
               className="max-w-[90vw] max-h-[85vh] object-contain filter drop-shadow-2xl"
             />
           )}

@@ -52,6 +52,7 @@ import {
   Sliders,
   Ticket,
   Wallet,
+  BookOpen,
 } from 'lucide-react';
 
 export type AdminViewKey =
@@ -80,6 +81,7 @@ export type AdminViewKey =
   | 'subscription-settings'
   | 'membership-settings'
   | 'manage-product'
+  | 'blog-management'
   | 'marketplace-settings'
   // User & Admin Management
   | 'manage-sellers'
@@ -217,6 +219,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         { key: 'subscription-settings', label: 'Subscription Settings', icon: Sparkles },
         { key: 'membership-settings', label: 'Membership Settings', icon: Crown },
         { key: 'manage-product', label: 'Manage Product', icon: Package },
+        { key: 'blog-management', label: 'Blog Management', icon: BookOpen },
         { key: 'marketplace-settings', label: 'Marketplace Settings', icon: Store },
       ],
     },

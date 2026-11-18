@@ -7,6 +7,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Product } from '../types/marketplace';
+import { OptimizedImage } from './OptimizedImage';
 
 export interface SidebarProductSliderProps {
   title: string;
@@ -135,9 +136,10 @@ export const SidebarProductSlider: React.FC<SidebarProductSliderProps> = ({
                   {/* Product Preview Image */}
                   <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-slate-100 border border-slate-100">
                     {hasImage ? (
-                      <img
+                      <OptimizedImage
                         src={product.image}
                         alt={product.title}
+                        sizes="300px"
                         referrerPolicy="no-referrer"
                         onError={() =>
                           setFailedImages((prev) => ({

@@ -186,6 +186,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         return { category: 'Marketplace & E-commerce', page: 'Membership Settings' };
       case 'manage-product':
         return { category: 'Marketplace & E-commerce', page: 'Manage Product' };
+      case 'blog-management':
+        return { category: 'Marketplace & E-commerce', page: 'Blog Management' };
       case 'marketplace-settings':
         return { category: 'Marketplace & E-commerce', page: 'Marketplace Settings' };
 

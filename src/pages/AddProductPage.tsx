@@ -17,7 +17,9 @@ import {
 import { categoryService } from '../services/categoryService';
 import { brandService } from '../services/brandService';
 import { specialOfferService } from '../services/specialOfferService';
+import { uploadOptimizedImage, isSupportedImageFile } from '../services/imageUploadService';
 import { useAuth } from '../context/AuthContext';
+import { OptimizedImage } from '../components/OptimizedImage';
 
 export interface AddProductPageProps {
   onBackToDashboard: () => void;
@@ -138,32 +140,29 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
   // Fetch Campaign details for the currently selected campaign
   const activeCampaignObj = specialOffers.find(o => o.id === selectedOfferId);
 
-  // 5. Native Image Upload Helper (simulated / file-to-URL)
+  // 5. Automatic Server Image Upload & Sharp Optimization Queue
   const [isUploadingImage, setIsUploadingImage] = useState(false);
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        onShowToast('Product image must be less than 5MB.');
-        return;
-      }
-      setIsUploadingImage(true);
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          const dataUrl = event.target.result as string;
-          setImageUrl(dataUrl);
-          onShowToast('Product image uploaded successfully!');
-          // Trigger AI automatically on image selection as well
-          triggerAiGenerator(productName, selectedCategory, dataUrl);
-        }
-        setIsUploadingImage(false);
-      };
-      reader.onerror = () => {
-        setIsUploadingImage(false);
-        onShowToast('Failed to load image file.');
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (!isSupportedImageFile(file)) {
+      onShowToast('Please select a valid image file (JPG, PNG, WebP, AVIF, GIF, or SVG).');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      onShowToast('Product image must be less than 10MB.');
+      return;
+    }
+    setIsUploadingImage(true);
+    try {
+      const res = await uploadOptimizedImage(file, 'products');
+      setImageUrl(res.url);
+      onShowToast('Product image uploaded successfully!');
+      triggerAiGenerator(productName, selectedCategory, res.url);
+    } catch (err: any) {
+      onShowToast(err?.message || 'Failed to load image file.');
+    } finally {
+      setIsUploadingImage(false);
     }
   };
 
@@ -447,9 +446,10 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                     className="w-full px-4 py-2 bg-white rounded-xl border border-slate-200 text-xs flex items-center justify-between text-slate-700 hover:border-teal-400 transition-all cursor-pointer relative z-30 min-h-[42px]"
                   >
                     <div className="flex items-center gap-2">
-                      <img
+                      <OptimizedImage
                         src={activeCategoryObj?.logo_url || activeCategoryObj?.banner_url || 'https://images.unsplash.com/photo-1550009158-9ebf69173e03?auto=format&fit=crop&q=80&w=200'}
                         alt={selectedCategory}
+                        sizes="24px"
                         className="w-6 h-6 object-cover rounded-md border border-slate-100 shrink-0"
                       />
                       <span className="font-bold text-slate-900">{selectedCategory}</span>
@@ -471,9 +471,10 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                           }}
                           className="w-full flex items-center gap-3 px-4 py-2 hover:bg-slate-50 transition-all text-left"
                         >
-                          <img
+                          <OptimizedImage
                             src={cat.logo_url || cat.banner_url}
                             alt={cat.name}
+                            sizes="28px"
                             className="w-7 h-7 object-cover rounded-lg bg-slate-100 border border-slate-200 shrink-0"
                           />
                           <div className="min-w-0">
@@ -502,9 +503,10 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                     className="w-full px-4 py-2 bg-white rounded-xl border border-slate-200 text-xs flex items-center justify-between text-slate-700 hover:border-teal-400 transition-all cursor-pointer relative z-30 min-h-[42px]"
                   >
                     <div className="flex items-center gap-2">
-                      <img
+                      <OptimizedImage
                         src={activeBrandObj?.logo_url || 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&q=80&w=200'}
                         alt={selectedBrand || 'Generic'}
+                        sizes="24px"
                         className="w-6 h-6 object-cover rounded-md border border-slate-100 shrink-0"
                       />
                       <span className="font-bold text-slate-900">{selectedBrand || 'No Brand (Generic)'}</span>
@@ -541,9 +543,10 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                           }}
                           className="w-full flex items-center gap-3 px-4 py-2 hover:bg-slate-50 transition-all text-left"
                         >
-                          <img
+                          <OptimizedImage
                             src={brand.logo_url}
                             alt={brand.name}
+                            sizes="28px"
                             className="w-7 h-7 object-cover rounded-lg bg-slate-100 border border-slate-200 shrink-0"
                           />
                           <div className="min-w-0">
@@ -856,7 +859,7 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                 
                 {imageUrl ? (
                   <div className="relative group rounded-xl overflow-hidden border border-slate-200 aspect-[4/3] bg-slate-50">
-                    <img src={imageUrl} alt="Product Preview" className="w-full h-full object-cover" />
+                    <OptimizedImage src={imageUrl} alt="Product Preview" sizes="(max-width: 1024px) 100vw, 400px" className="w-full h-full object-cover" />
                     <button
                       type="button"
                       onClick={() => setImageUrl('')}
@@ -956,9 +959,10 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                   className="w-full px-4 py-2 bg-white rounded-xl border border-slate-200 text-xs flex items-center justify-between text-slate-700 hover:border-teal-400 transition-all cursor-pointer relative z-30 min-h-[46px]"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <img
+                    <OptimizedImage
                       src={activeCampaignObj?.bannerImage || 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&q=80&w=200'}
                       alt={activeCampaignObj?.campaignName || 'No Campaign'}
+                      sizes="40px"
                       className="w-10 h-6 object-cover rounded-md border border-slate-100 shrink-0"
                     />
                     <div className="text-left min-w-0">
@@ -1000,9 +1004,10 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                         }}
                         className="w-full flex items-center gap-3.5 px-4 py-2.5 hover:bg-slate-50 transition-all text-left"
                       >
-                        <img
+                        <OptimizedImage
                           src={o.bannerImage}
                           alt={o.campaignName}
+                          sizes="48px"
                           className="w-12 h-7 object-cover rounded-md bg-slate-100 border border-slate-200 shrink-0"
                         />
                         <div className="min-w-0">

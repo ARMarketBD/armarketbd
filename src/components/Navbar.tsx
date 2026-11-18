@@ -17,6 +17,7 @@ import {
   Lock
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { OptimizedImage } from './OptimizedImage';
 
 interface NavbarProps {
   cartCount: number;
@@ -64,6 +65,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'sellers', label: 'Sellers', path: '/sellers' },
     { id: 'about', label: 'About Us', path: '/about' },
     { id: 'contact', label: 'Contact Us', path: '/contact' },
+    { id: 'blog', label: 'Blog', path: '/blog' },
     { id: 'market-feed', label: 'Market Feed', path: '/market-feed', isSpecial: true },
   ];
 
@@ -236,7 +238,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <div className="w-7 h-7 rounded-full bg-[#008080]/10 text-[#008080] flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-slate-200">
                   {user.avatar && user.avatar.trim() ? (
-                    <img src={user.avatar} alt={user.role === 'seller' ? (user.store_name || user.name) : user.name} className="w-full h-full object-cover" />
+                    <OptimizedImage src={user.avatar} alt={user.role === 'seller' ? (user.store_name || user.name) : user.name} sizes="32px" className="w-full h-full object-cover" />
                   ) : (
                     (user.role === 'seller' ? (user.store_name || user.name) : user.name).charAt(0).toUpperCase()
                   )}
@@ -323,7 +325,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-1 lg:space-x-1.5 py-2">
               {navLinks.map((link) => {
-                const isActive = activePage === link.id;
+                const isActive =
+                  activePage === link.id ||
+                  (link.id === 'blog' && activePage === 'blog-detail');
                 return (
                   <button
                     key={link.id}
@@ -373,7 +377,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setMobileMenuOpen(false);
                 }}
                 className={`text-left px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 ${
-                  activePage === link.id
+                  activePage === link.id || (link.id === 'blog' && activePage === 'blog-detail')
                     ? 'bg-[#008080] text-white'
                     : 'bg-slate-50 text-slate-800 hover:bg-slate-100'
                 }`}
@@ -406,7 +410,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <div className="w-6 h-6 rounded-full bg-[#008080]/15 text-[#008080] flex items-center justify-center font-bold text-[11px] overflow-hidden">
                     {user.avatar && user.avatar.trim() ? (
-                      <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                      <OptimizedImage src={user.avatar} alt="Avatar" sizes="24px" className="w-full h-full object-cover" />
                     ) : (
                       (user.role === 'seller' ? (user.store_name || user.name) : user.name).charAt(0).toUpperCase()
                     )}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, Heart, ShoppingBag, Trash2, ArrowRight } from 'lucide-react';
 import { Product } from '../types/marketplace';
+import { OptimizedImage } from './OptimizedImage';
 
 interface WishlistDrawerProps {
   isOpen: boolean;
@@ -75,12 +76,13 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                 className="flex gap-3 p-3 bg-slate-50/60 rounded-xl border border-slate-100"
               >
                 <div className="w-16 h-16 rounded-lg bg-slate-200 overflow-hidden shrink-0 border border-slate-200">
-                  <img
+                  <OptimizedImage
                     src={
                       product.image ||
                       'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
                     }
                     alt={product.title}
+                    sizes="64px"
                     className="w-full h-full object-cover"
                   />
                 </div>

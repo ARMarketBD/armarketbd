@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { adminApi } from '../../../services/adminApi';
 import { categoryService } from '../../../services/categoryService';
+import { uploadOptimizedImage, isSupportedImageFile } from '../../../services/imageUploadService';
 import { CategorySelectDropdown } from '../CategorySelectDropdown';
 import { BrandSelectDropdown } from '../BrandSelectDropdown';
 import {
@@ -287,21 +288,23 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
     }
   };
 
-  // Image Upload Preview Handler
-  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Image Upload Preview Handler (Server Sharp Queue)
+  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        onShowToast('Image size must be under 5MB');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          setImageUrl(event.target.result as string);
-        }
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (!isSupportedImageFile(file)) {
+      onShowToast('Invalid image format. Please choose JPG, PNG, WebP, AVIF, or SVG.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      onShowToast('Image size must be under 10MB');
+      return;
+    }
+    try {
+      const res = await uploadOptimizedImage(file, 'products');
+      setImageUrl(res.url);
+    } catch (err: any) {
+      onShowToast(err?.message || 'Failed to upload image.');
     }
   };
 

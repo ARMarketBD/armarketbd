@@ -49,6 +49,8 @@ import { couponService, COUPONS_UPDATED_EVENT } from '../services/couponService'
 import { INITIAL_DISTRICTS, getThanasForDistrict } from '../services/deliverySettings';
 import { secureFetch } from '../services/authApi';
 import { CustomerGroupsView } from '../components/customer/CustomerGroupsView';
+import { uploadOptimizedImage, isSupportedImageFile } from '../services/imageUploadService';
+import { OptimizedImage } from '../components/OptimizedImage';
 
 interface CustomerDashboardPageProps {
   onNavigateHome: () => void;
@@ -788,10 +790,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     }
   };
 
-  const handlePostImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePostImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
+    if (!isSupportedImageFile(file, false)) {
       onShowToast('⚠️ Please select a valid image file.');
       return;
     }
@@ -799,13 +801,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       onShowToast('⚠️ Image must be smaller than 8MB.');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setPostAttachmentImage(reader.result as string);
+    try {
+      const res = await uploadOptimizedImage(file, 'feed');
+      setPostAttachmentImage(res.url);
       setIsComposerExpanded(true);
       onShowToast('Photo attached to post!');
-    };
-    reader.readAsDataURL(file);
+    } catch (err: any) {
+      onShowToast(err?.message || 'Failed to upload image.');
+    }
     e.target.value = '';
   };
 
@@ -1049,31 +1052,29 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     }
   };
 
-  const handleProfileImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleProfileImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
+    if (!isSupportedImageFile(file)) {
       onShowToast('⚠️ Please select a valid image file.');
       e.target.value = '';
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      onShowToast('Image size must be less than 2MB. Please choose a smaller image.');
+    if (file.size > 5 * 1024 * 1024) {
+      onShowToast('Image size must be less than 5MB. Please choose a smaller image.');
       e.target.value = '';
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = reader.result as string;
-      // Default Full Original Picture Fit (No mandatory automatic edge cutting)
-      setProfilePhoto(dataUrl);
-      setCropRawImage(dataUrl);
+    try {
+      const uploadRes = await uploadOptimizedImage(file, 'profiles');
+      const hostedUrl = uploadRes.url;
+      setProfilePhoto(hostedUrl);
+      setCropRawImage(hostedUrl);
       setCropType('profile');
       setCropZoom(1);
       setCropPan({ x: 0, y: 0 });
 
-      // Automatically persist full original picture to database
       try {
         const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
         if (user?.id) authHeaders['x-user-id'] = user.id;
@@ -1082,7 +1083,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
           method: 'PUT',
           headers: authHeaders,
           body: JSON.stringify({
-            avatar: dataUrl,
+            avatar: hostedUrl,
             name: profileName || user?.name || '',
             email: profileEmail || user?.email || '',
             phone: profilePhone || user?.phone || '',
@@ -1094,8 +1095,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       } catch {
         onShowToast('Profile picture loaded in full fit.');
       }
-    };
-    reader.readAsDataURL(file);
+    } catch (err: any) {
+      onShowToast(err?.message || 'Failed to upload profile picture.');
+    }
     e.target.value = '';
   };
 
@@ -1137,30 +1139,30 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     setIsCropModalOpen(false);
   };
 
-  const handleCoverImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCoverImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
+    if (!isSupportedImageFile(file)) {
       onShowToast('⚠️ Please select a valid image file.');
       e.target.value = '';
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      onShowToast('Image size must be less than 2MB. Please choose a smaller image.');
+    if (file.size > 5 * 1024 * 1024) {
+      onShowToast('Image size must be less than 5MB. Please choose a smaller image.');
       e.target.value = '';
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = reader.result as string;
-      setCropRawImage(dataUrl);
+    try {
+      const uploadRes = await uploadOptimizedImage(file, 'profiles');
+      setCropRawImage(uploadRes.url);
       setCropType('cover');
       setCropZoom(1);
       setCropPan({ x: 0, y: 0 });
       setIsCropModalOpen(true);
-    };
-    reader.readAsDataURL(file);
+    } catch (err: any) {
+      onShowToast(err?.message || 'Failed to upload cover photo.');
+    }
     e.target.value = '';
   };
 
@@ -1261,15 +1263,21 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
       ctx.drawImage(img, drawX, drawY, drawWidth, drawHeight);
 
-      const croppedBase64 = canvas.toDataURL('image/jpeg', 0.92);
-
-      if (cropType === 'profile') {
-        setProfilePhoto(croppedBase64);
-      } else {
-        setCoverPhoto(croppedBase64);
-      }
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/png')
+      );
+      if (!blob) return;
 
       try {
+        const uploaded = await uploadOptimizedImage(blob, 'profiles', `${cropType}-cropped-${Date.now()}.png`);
+        const finalUrl = uploaded.url;
+
+        if (cropType === 'profile') {
+          setProfilePhoto(finalUrl);
+        } else {
+          setCoverPhoto(finalUrl);
+        }
+
         const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
         if (user?.id) authHeaders['x-user-id'] = user.id;
 
@@ -1277,7 +1285,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
           method: 'PUT',
           headers: authHeaders,
           body: JSON.stringify({
-            [cropType === 'profile' ? 'avatar' : 'cover_photo']: croppedBase64,
+            [cropType === 'profile' ? 'avatar' : 'cover_photo']: finalUrl,
             name: profileName || user?.name || '',
             email: profileEmail || user?.email || '',
             phone: profilePhone || user?.phone || '',
@@ -1668,7 +1676,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
             >
               <div className="w-10 h-10 rounded-full overflow-hidden ring-4 ring-teal-500/20 flex items-center justify-center shrink-0 bg-[#008080] text-white shadow-sm">
                 {profilePhoto && profilePhoto.trim() ? (
-                  <img
+                  <OptimizedImage
                     src={profilePhoto}
                     alt={profileName || 'Customer'}
                     className="w-full h-full object-cover"
@@ -2024,7 +2032,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               <div className="relative">
                 <div className="w-full h-44 sm:h-56 rounded-3xl overflow-hidden border border-slate-200 relative group bg-gradient-to-r from-teal-900 via-[#008080] to-teal-800 shadow-md">
                   {coverPhoto && coverPhoto.trim() ? (
-                    <img src={coverPhoto} alt="Cover" className="w-full h-full object-cover" />
+                    <OptimizedImage src={coverPhoto} alt="Cover" className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center text-white/80 p-4 text-center">
                       <div className="text-xl sm:text-2xl font-black font-display tracking-tight text-white">AR Market BD</div>
@@ -2038,7 +2046,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   <div className="flex items-end gap-4">
                     <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border-4 border-white shadow-xl relative bg-[#008080] overflow-hidden shrink-0 flex items-center justify-center">
                       {profilePhoto && profilePhoto.trim() ? (
-                        <img src={profilePhoto} alt="Avatar" className="w-full h-full object-cover" />
+                        <OptimizedImage src={profilePhoto} alt="Avatar" className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full bg-[#008080] text-white font-black text-2xl flex items-center justify-center">
                           {(profileName || user?.name || 'U').charAt(0).toUpperCase()}
@@ -2359,7 +2367,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           className="p-3 sm:p-4 rounded-2xl bg-slate-50/60 hover:bg-teal-50/30 border border-slate-200/80 hover:border-[#008080]/30 flex items-center justify-between gap-3 transition-all cursor-pointer group"
                         >
                           <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                            <img
+                            <OptimizedImage
                               src={firstItem.image || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=150&auto=format&fit=crop&q=80'}
                               alt={firstItem.name}
                               className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-slate-200 shrink-0 bg-white"
@@ -2547,7 +2555,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                                 className="flex items-center justify-between gap-3 sm:gap-4 p-2.5 sm:p-3 rounded-xl bg-slate-50/50 border border-slate-100 hover:border-slate-200 hover:bg-slate-50 transition-colors"
                               >
                                 <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                                  <img
+                                  <OptimizedImage
                                     src={
                                       item.image ||
                                       'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
@@ -2666,7 +2674,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {wishlistProducts.map((prod) => (
                     <div key={prod.id} className="p-4 border border-slate-200 rounded-2xl bg-white flex gap-3.5">
-                      <img
+                      <OptimizedImage
                         src={
                           prod.image ||
                           'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
@@ -2723,7 +2731,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     {cart.map((item) => (
                       <div key={item.product.id} className="py-3.5 flex justify-between items-center gap-4">
                         <div className="flex gap-3">
-                          <img
+                          <OptimizedImage
                             src={
                               item.product.image ||
                               'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
@@ -3279,7 +3287,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               <div className="relative">
                 <div className="w-full h-32 rounded-2xl overflow-hidden border border-slate-200 relative group bg-slate-100">
                   {coverPhoto && coverPhoto.trim() ? (
-                    <img src={coverPhoto} alt="Cover" className="w-full h-full object-cover" />
+                    <OptimizedImage src={coverPhoto} alt="Cover" className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full bg-gradient-to-r from-teal-800 to-teal-900 flex items-center justify-center text-white/50 text-xs font-bold">AR Market Cover</div>
                   )}
@@ -3309,7 +3317,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <div className="absolute -bottom-8 left-6 flex items-center gap-3">
                   <div className="w-20 h-20 rounded-2xl overflow-hidden border-4 border-white shadow-md relative bg-slate-900 shrink-0 flex items-center justify-center group">
                     {profilePhoto && profilePhoto.trim() ? (
-                      <img src={profilePhoto} alt="Avatar" className="w-full h-full object-cover" />
+                      <OptimizedImage src={profilePhoto} alt="Avatar" className="w-full h-full object-cover" />
                     ) : (
                       <div className="w-full h-full bg-[#008080] text-white font-black text-lg flex items-center justify-center">
                         {(profileName || 'U').charAt(0).toUpperCase()}
@@ -3496,7 +3504,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     />
                     {ticketPreviewUrl && (
                       <div className="mt-3 relative inline-block">
-                        <img src={ticketPreviewUrl} alt="Preview" className="w-20 h-20 object-cover rounded-lg border border-slate-200" />
+                        <OptimizedImage src={ticketPreviewUrl} alt="Preview" className="w-20 h-20 object-cover rounded-lg border border-slate-200" />
                         <button
                           type="button"
                           onClick={removeTicketAttachment}
@@ -3656,7 +3664,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
             {bannerPopupCoupon.bannerImage && bannerPopupCoupon.bannerImage.trim() ? (
               <div className="w-full h-44 overflow-hidden border-b border-teal-100 bg-slate-900/5 relative">
-                <img
+                <OptimizedImage
                   src={bannerPopupCoupon.bannerImage}
                   alt={bannerPopupCoupon.code}
                   className="w-full h-full object-cover"
@@ -3965,7 +3973,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   </button>
                   {postAttachmentImage && (
                     <div className="relative inline-block">
-                      <img src={postAttachmentImage} alt="Article Attachment" className="w-12 h-12 object-cover rounded-xl border border-slate-200" />
+                      <OptimizedImage src={postAttachmentImage} alt="Article Attachment" className="w-12 h-12 object-cover rounded-xl border border-slate-200" />
                       <button
                         type="button"
                         onClick={() => setPostAttachmentImage(null)}

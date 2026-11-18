@@ -307,7 +307,7 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
             type="file"
             ref={fileInputRef}
             onChange={handleFileChange}
-            accept="image/png, image/jpeg, image/jpg, image/webp, image/svg+xml"
+            accept="image/png, image/jpeg, image/jpg, image/webp, image/avif, image/gif, image/svg+xml"
             className="hidden"
           />
 

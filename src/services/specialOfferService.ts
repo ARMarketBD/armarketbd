@@ -300,13 +300,13 @@ class SpecialOfferService {
     size: number;
   }> {
     // 1. Client-side MIME validation
-    const allowedMimes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/svg+xml'];
+    const allowedMimes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/avif', 'image/gif', 'image/svg+xml'];
     const fileMime = file.type.toLowerCase();
     const fileName = file.name.toLowerCase();
-    const hasValidExt = /\.(png|jpe?g|webp|svg)$/i.test(fileName);
+    const hasValidExt = /\.(png|jpe?g|webp|avif|gif|svg)$/i.test(fileName);
 
     if (!allowedMimes.includes(fileMime) && !hasValidExt) {
-      throw new Error('Only PNG, JPG, JPEG, WEBP, and SVG formats are permitted for creative banner.');
+      throw new Error('Only PNG, JPG, JPEG, WEBP, AVIF, and SVG formats are permitted for creative banner.');
     }
 
     // 2. Client-side Size validation (Max 5MB)
