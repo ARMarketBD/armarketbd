@@ -14,13 +14,29 @@ export const SUPPORTED_RASTER_AND_VECTOR_MIME_TYPES = new Set([
   'image/png',
   'image/jpeg',
   'image/jpg',
+  'image/pjpeg',
+  'image/jfif',
   'image/webp',
   'image/avif',
   'image/gif',
+  'image/bmp',
+  'image/x-ms-bmp',
+  'image/tiff',
+  'image/x-tiff',
+  'image/heic',
+  'image/heif',
+  'image/heic-sequence',
+  'image/heif-sequence',
+  'image/x-icon',
+  'image/vnd.microsoft.icon',
   'image/svg+xml',
 ]);
 
-export const SUPPORTED_IMAGE_EXT_REGEX = /\.(png|jpe?g|webp|avif|gif|svg)$/i;
+export const SUPPORTED_IMAGE_EXT_REGEX =
+  /\.(png|jpe?g|jfif|webp|avif|gif|bmp|tiff?|heic|heif|ico|svg|raw|cr2|nef|arw|dng)$/i;
+
+const EXPLICIT_NON_IMAGE_EXT_REGEX =
+  /\.(mp4|mov|avi|mkv|webm|wmv|flv|m4v|3gp|mp3|wav|ogg|m4a|pdf|zip|rar|7z|exe|sh|js|html?|css|txt|csv|json)$/i;
 
 export function isSupportedImageFile(file: File, allowSvg = true): boolean {
   const mime = (file.type || '').toLowerCase();
@@ -28,10 +44,20 @@ export function isSupportedImageFile(file: File, allowSvg = true): boolean {
   if (!allowSvg && (mime === 'image/svg+xml' || /\.svg$/i.test(name))) {
     return false;
   }
+  if (mime.startsWith('video/') || mime.startsWith('audio/') || EXPLICIT_NON_IMAGE_EXT_REGEX.test(name)) {
+    return false;
+  }
+  if (mime.startsWith('image/')) {
+    return true;
+  }
   if (mime && SUPPORTED_RASTER_AND_VECTOR_MIME_TYPES.has(mime)) {
     return true;
   }
-  return SUPPORTED_IMAGE_EXT_REGEX.test(name);
+  if (SUPPORTED_IMAGE_EXT_REGEX.test(name)) {
+    return true;
+  }
+  // Allow browsers that report empty or generic octet-stream MIME for unusual image formats; server Sharp validates signature
+  return !mime || mime === 'application/octet-stream';
 }
 
 export interface UploadOptimizedImageResult {
@@ -44,7 +70,7 @@ export interface UploadOptimizedImageResult {
 }
 
 /**
- * Automatically uploads any non-KYC image (JPG, JPEG, PNG, WebP, AVIF, GIF, SVG)
+ * Automatically uploads any non-KYC image (all image formats & sizes)
  * to the Express Sharp optimization queue endpoint and returns the hosted URL immediately.
  */
 export async function uploadOptimizedImage(

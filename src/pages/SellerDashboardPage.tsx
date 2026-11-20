@@ -113,14 +113,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   const isApproved = sellerStatus === 'approved';
 
   // Account Locked by Authority State
-  const isAccountLocked = Boolean(user?.is_locked);
-  const [isLockModalOpen, setIsLockModalOpen] = useState<boolean>(Boolean(user?.is_locked));
+  const isAccountLocked = Boolean(user?.is_locked && !user?.is_banned);
+  const [isLockModalOpen, setIsLockModalOpen] = useState<boolean>(isAccountLocked);
 
   useEffect(() => {
-    if (user?.is_locked) {
-      setIsLockModalOpen(true);
-    }
-  }, [user?.is_locked]);
+    setIsLockModalOpen(Boolean(user?.is_locked && !user?.is_banned));
+  }, [user?.is_locked, user?.is_banned]);
 
   // Active Tab State (Default to 'kyc' if locked, or 'dashboard' if approved)
   const [activeTab, setActiveTab] = useState<string>(

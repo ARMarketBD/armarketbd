@@ -384,4 +384,92 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     expect(putJson.settings.webpQuality).toBe(86);
     expect(putJson.settings.qualityVersion).toBe(prevVersion + 1);
   });
+
+  it('6. Accepts >5MB images and extended formats (TIFF, BMP, safe SVG) on /api/upload/feed-assets and generates Sharp AVIF + WebP', async () => {
+    // 1. Construct a >6MB uncompressed 24-bit BMP (1500x1500 -> ~6.75 MB)
+    const width = 1500;
+    const height = 1500;
+    const rowStride = Math.floor((24 * width + 31) / 32) * 4;
+    const pixelBytes = rowStride * height;
+    const largeBmp = Buffer.alloc(54 + pixelBytes);
+    largeBmp.write('BM', 0, 'ascii');
+    largeBmp.writeUInt32LE(54 + pixelBytes, 2);
+    largeBmp.writeUInt32LE(54, 10);
+    largeBmp.writeUInt32LE(40, 14);
+    largeBmp.writeInt32LE(width, 18);
+    largeBmp.writeInt32LE(height, 22);
+    largeBmp.writeUInt16LE(1, 26);
+    largeBmp.writeUInt16LE(24, 28);
+    largeBmp.fill(0x55, 54);
+    expect(largeBmp.length).toBeGreaterThan(5 * 1024 * 1024);
+
+    // 2. Construct a valid TIFF buffer via Sharp
+    const tiffBuf = await sharp({
+      create: { width: 600, height: 400, channels: 3, background: { r: 10, g: 140, b: 120 } },
+    })
+      .tiff()
+      .toBuffer();
+
+    // 3. Construct a safe SVG buffer (allowed on feed and rasterized into AVIF/WebP)
+    const safeSvg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#008080"/></svg>',
+      'utf-8'
+    );
+
+    const form = new FormData();
+    form.append('files', new Blob([new Uint8Array(largeBmp)], { type: 'image/bmp' }), 'huge-photo.bmp');
+    form.append('files', new Blob([new Uint8Array(tiffBuf)], { type: 'image/tiff' }), 'camera-scan.tiff');
+    form.append('files', new Blob([new Uint8Array(safeSvg)], { type: 'image/svg+xml' }), 'badge.svg');
+
+    const res = await fetch(`${baseUrl}/api/upload/feed-assets`, {
+      method: 'POST',
+      body: form,
+    });
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(Array.isArray(json.urls)).toBe(true);
+    expect(json.urls.length).toBe(3);
+
+    for (const hostedUrl of json.urls as string[]) {
+      expect(hostedUrl).toMatch(/^\/uploads\/feed\/feed-img-.*\.png$/);
+      createdPublicUrls.push(hostedUrl);
+      createdFiles.push(path.join(UPLOADS_BASE_DIR, hostedUrl.replace(/^\/uploads\//, '')));
+
+      const asset = await waitForAssetCompleted(hostedUrl, 20000);
+      expect(asset?.status).toBe('completed');
+      if (asset?.sha256) createdSha256s.push(asset.sha256);
+
+      const manifest = JSON.parse(asset!.variants_json!);
+      expect(manifest.avif?.orig).toBeTruthy();
+      expect(manifest.webp?.orig).toBeTruthy();
+
+      const avifFetch = await fetch(`${baseUrl}${hostedUrl}`, {
+        headers: { Accept: 'image/avif,image/webp,*/*' },
+      });
+      expect(avifFetch.status).toBe(200);
+      expect(avifFetch.headers.get('content-type')).toBe('image/avif');
+    }
+
+    // 4. Still reject non-image video uploads and XSS SVGs cleanly
+    const badVideoForm = new FormData();
+    badVideoForm.append('files', new Blob([Buffer.from('fake-mp4-data')], { type: 'video/mp4' }), 'clip.mp4');
+    const badVideoRes = await fetch(`${baseUrl}/api/upload/feed-assets`, {
+      method: 'POST',
+      body: badVideoForm,
+    });
+    expect(badVideoRes.status).toBe(400);
+
+    const badSvgForm = new FormData();
+    badSvgForm.append(
+      'files',
+      new Blob([Buffer.from('<svg><script>alert(1)</script></svg>')], { type: 'image/svg+xml' }),
+      'bad.svg'
+    );
+    const badSvgRes = await fetch(`${baseUrl}/api/upload/feed-assets`, {
+      method: 'POST',
+      body: badSvgForm,
+    });
+    expect(badSvgRes.status).toBe(400);
+  }, 25000);
 });

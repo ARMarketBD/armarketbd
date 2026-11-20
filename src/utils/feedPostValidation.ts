@@ -105,6 +105,6 @@ export function isSafeFeedImageSrc(src: string): boolean {
   const trimmed = String(src || '').trim();
   if (!trimmed) return false;
   if (trimmed.startsWith('/uploads/')) return true;
-  if (/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(trimmed)) return true;
+  if (/^data:image\/(?!svg\+xml\b)[a-z0-9.+-]+;base64,/i.test(trimmed)) return true;
   return false;
 }

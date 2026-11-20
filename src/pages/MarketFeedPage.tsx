@@ -48,6 +48,7 @@ import {
   UserCheck,
   RotateCcw,
   Pencil,
+  MoreVertical,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { secureFetch } from '../services/authApi';
@@ -60,6 +61,11 @@ import {
   POST_RESTRICTION_ERROR,
 } from '../utils/feedPostValidation';
 import { OptimizedImage } from '../components/OptimizedImage';
+import {
+  marketFeedReportApi,
+  MARKET_FEED_REPORT_REASONS,
+  PublicFeedModerationState,
+} from '../services/marketFeedReportService';
 
 interface MarketFeedPageProps {
   products?: Product[];
@@ -210,12 +216,26 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   const isSellerLocked = Boolean(user?.is_locked);
   const sellerStatus = (user?.seller_status || 'pending').toLowerCase();
   const isSellerApproved = sellerStatus === 'approved';
+  const isFeedRestricted = Boolean(user?.feed_restricted || user?.is_banned || user?.is_suspended);
 
   const isSellerRestricted = isSeller && (!isSellerApproved || isSellerLocked);
-  const canCreatePost = !isSellerRestricted;
+  const isPostingRestricted = isSellerRestricted || isFeedRestricted;
+  const canCreatePost = !isPostingRestricted;
 
   let postRestrictionMessage = '';
-  if (isSellerLocked) {
+  if (user?.is_banned) {
+    postRestrictionMessage = user.ban_reason
+      ? `Your account has been banned: ${user.ban_reason}`
+      : 'Your account has been banned by Admin.';
+  } else if (user?.is_suspended) {
+    postRestrictionMessage = user.suspension_reason
+      ? `Your Market Feed access is suspended (posts & comments disabled): ${user.suspension_reason}`
+      : 'Your account is temporarily suspended from creating Market Feed posts and comments. Shopping and orders remain available.';
+  } else if (user?.feed_restricted) {
+    postRestrictionMessage = user.feed_restriction_reason
+      ? `Your account is restricted from creating Market Feed posts and comments: ${user.feed_restriction_reason}`
+      : 'Your account is restricted from creating Market Feed posts and comments.';
+  } else if (isSellerLocked) {
     postRestrictionMessage = 'Your seller account is currently locked by Super Admin. Post creation is disabled.';
   } else if (isSeller && !isSellerApproved) {
     postRestrictionMessage = 'Your account must be Approved by Super Admin to create posts.';
@@ -223,6 +243,8 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
   // Feed State
   const [posts, setPosts] = useState<MarketFeedPost[]>(() => MARKET_FEED_POSTS);
+  const [hiddenPostIds, setHiddenPostIds] = useState<string[]>([]);
+  const [hiddenCommentIds, setHiddenCommentIds] = useState<string[]>([]);
   const [activeFilter, setActiveFilter] = useState<FeedFilterType>('all');
   const [searchFilter, setSearchFilter] = useState<string>('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -232,6 +254,8 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     'post-own-1': true,
   });
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
+  const [isSubmittingCommentPostId, setIsSubmittingCommentPostId] = useState<string | null>(null);
+  const [actionMenuCommentId, setActionMenuCommentId] = useState<string | null>(null);
 
   // Expanded Post content (see more)
   const [expandedContent, setExpandedContent] = useState<Record<string, boolean>>({});
@@ -260,10 +284,11 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   const [reportingGroupName, setReportingGroupName] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState('Spam or Scam Content');
 
-  // Post Report Modal State
+  // Post & Comment Report Modal State
   const [isReportPostModalOpen, setIsReportPostModalOpen] = useState(false);
   const [reportingPost, setReportingPost] = useState<MarketFeedPost | null>(null);
-  const [postReportReason, setPostReportReason] = useState('Spam or Misleading');
+  const [reportingComment, setReportingComment] = useState<MarketFeedComment | null>(null);
+  const [postReportReason, setPostReportReason] = useState<string>(MARKET_FEED_REPORT_REASONS[0]);
   const [postReportDetails, setPostReportDetails] = useState('');
   const [isSubmittingPostReport, setIsSubmittingPostReport] = useState(false);
 
@@ -401,6 +426,23 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
           ? p.group.trim()
           : undefined;
       const rawContent = String(p.content || '');
+      const serverComments: MarketFeedComment[] = Array.isArray(p.comments)
+        ? p.comments.map((c: any) => ({
+            id: String(c.id),
+            userId: c.user_id || undefined,
+            authorPhone: c.author_phone || undefined,
+            authorEmail: c.author_email || undefined,
+            status: c.status || 'published',
+            author: {
+              id: c.user_id || undefined,
+              name: c.author_name || 'Member',
+              role: c.author_role || 'Community Member',
+              avatar: c.author_avatar || '',
+            },
+            content: c.content || '',
+            timeAgo: formatPostTimeAgo(c.created_at),
+          }))
+        : [];
       return {
         id: String(p.id),
         authorId: resolvedAuthorId,
@@ -418,7 +460,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
         title: p.article_title ? String(p.article_title).trim() : '',
         preview: rawContent.slice(0, 150) + (rawContent.length > 150 ? '...' : ''),
         content: rawContent,
-        repliesCount: 0,
+        repliesCount: serverComments.length,
         likesCount: 0,
         timeAgo: formatPostTimeAgo(p.created_at),
         tag: p.tag || cleanGroup || 'Community Feed',
@@ -435,36 +477,89 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
         status: 'published',
         isPinned: Boolean(p.is_pinned),
         createdAt: p.created_at || new Date().toISOString(),
+        comments: serverComments,
       };
     },
     [formatPostTimeAgo]
   );
 
   const mergeAndSortPosts = useCallback(
-    (realPosts: MarketFeedPost[], prevPosts: MarketFeedPost[]): MarketFeedPost[] => {
+    (
+      realPosts: MarketFeedPost[],
+      prevPosts: MarketFeedPost[],
+      moderationState?: PublicFeedModerationState | null
+    ): MarketFeedPost[] => {
       const prevMap = new Map<string, MarketFeedPost>();
       for (const item of prevPosts) {
         prevMap.set(item.id, item);
       }
+      const hiddenCommentSet = new Set(moderationState?.hiddenCommentIds || []);
+      const commentsByPost = moderationState?.commentsByPost || {};
+
+      const mapPersistedComment = (c: any): MarketFeedComment => ({
+        id: String(c.id),
+        userId: c.user_id || undefined,
+        authorPhone: c.author_phone || undefined,
+        authorEmail: c.author_email || undefined,
+        status: c.status || 'published',
+        author: {
+          id: c.user_id || undefined,
+          name: c.author_name || 'Member',
+          role: c.author_role || 'Community Member',
+          avatar: c.author_avatar || '',
+        },
+        content: c.content || '',
+        timeAgo: formatPostTimeAgo(c.created_at),
+      });
 
       const hydratedReal = realPosts.map((rp) => {
         const existing = prevMap.get(rp.id);
-        if (!existing) return rp;
+        const persistedComments = (commentsByPost[rp.id] || [])
+          .map(mapPersistedComment)
+          .filter((c) => !hiddenCommentSet.has(c.id));
+        const finalComments =
+          persistedComments.length > 0
+            ? persistedComments
+            : (rp.comments || []).filter((c) => !hiddenCommentSet.has(c.id));
+        if (!existing) {
+          return {
+            ...rp,
+            comments: finalComments,
+            repliesCount: finalComments.length,
+          };
+        }
         return {
           ...rp,
           isLiked: existing.isLiked,
           isFollowing: existing.isFollowing,
           isSaved: existing.isSaved,
           likesCount: existing.likesCount ?? rp.likesCount,
-          repliesCount: existing.repliesCount ?? rp.repliesCount,
-          comments: existing.comments ?? rp.comments,
+          repliesCount: finalComments.length > 0 ? finalComments.length : existing.repliesCount ?? rp.repliesCount,
+          comments: finalComments.length > 0 ? finalComments : (existing.comments || []).filter((c) => !hiddenCommentSet.has(c.id)),
         };
       });
 
       const realIds = new Set(hydratedReal.map((r) => r.id));
       const mockOnly = MARKET_FEED_POSTS.filter((m) => !realIds.has(m.id)).map((m) => {
         const existing = prevMap.get(m.id);
-        return existing ? { ...m, ...existing, createdAt: undefined } : m;
+        const baseComments = (m.comments || []).filter((c) => !hiddenCommentSet.has(c.id));
+        const persistedForMock = (commentsByPost[m.id] || [])
+          .map(mapPersistedComment)
+          .filter((c) => !hiddenCommentSet.has(c.id));
+        const seenIds = new Set<string>();
+        const mergedComments: MarketFeedComment[] = [];
+        for (const c of [...baseComments, ...persistedForMock]) {
+          if (!seenIds.has(c.id)) {
+            seenIds.add(c.id);
+            mergedComments.push(c);
+          }
+        }
+        const basePost = existing ? { ...m, ...existing, createdAt: undefined } : m;
+        return {
+          ...basePost,
+          comments: mergedComments,
+          repliesCount: Math.max(basePost.repliesCount || 0, mergedComments.length),
+        };
       });
 
       const mockOrder = new Map<string, number>(
@@ -488,10 +583,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
         return (mockOrder.get(a.id) ?? 0) - (mockOrder.get(b.id) ?? 0);
       });
     },
-    []
+    [formatPostTimeAgo]
   );
 
-  // Fetch real posts from backend (including those from community groups)
+  // Fetch real posts from backend (including those from community groups & moderation state)
   const fetchRealPosts = useCallback(async () => {
     try {
       const res = await fetch('/api/posts', {
@@ -501,11 +596,16 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
       if (res.ok) {
         const data = await res.json();
         if (data.success && Array.isArray(data.posts)) {
+          const modState: PublicFeedModerationState | null = data.moderationState || null;
+          if (modState) {
+            setHiddenPostIds(Array.isArray(modState.hiddenPostIds) ? modState.hiddenPostIds : []);
+            setHiddenCommentIds(Array.isArray(modState.hiddenCommentIds) ? modState.hiddenCommentIds : []);
+          }
           const mappedPosts: MarketFeedPost[] = data.posts
             .filter((p: any) => String(p?.status || 'published').toLowerCase() !== 'unpublished')
             .map((p: any) => mapBackendPostToFeedPost(p, user?.id));
 
-          setPosts((prev) => mergeAndSortPosts(mappedPosts, prev));
+          setPosts((prev) => mergeAndSortPosts(mappedPosts, prev, modState));
         }
       }
     } catch (err) {
@@ -540,7 +640,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   // If a seller is SUSPENDED or LOCKED by Admin, their posts are automatically filtered out (hidden) from public feed.
   // When UNSUSPENDED/UNLOCKED/APPROVED, their posts automatically restore (unhide) in real time.
   const filteredPosts = useMemo(() => {
+    const hiddenPostSet = new Set(hiddenPostIds);
     return posts.filter((post) => {
+      if (hiddenPostSet.has(post.id)) return false;
+
       // 1. Check Seller Status Restriction (Auto-Hide on Suspend/Lock)
       const authorId = post.authorId || post.author.id;
       const authorNameLower = post.author.name?.toLowerCase();
@@ -583,7 +686,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
       return true;
     });
-  }, [posts, activeFilter, selectedTag, searchFilter, sellerStatusMap, user]);
+  }, [posts, hiddenPostIds, activeFilter, selectedTag, searchFilter, sellerStatusMap, user]);
 
   const tabCounts = useMemo(() => {
     const counts: Record<FeedFilterType, number> = {
@@ -594,8 +697,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
       saved: 0,
     };
     const q = searchFilter.trim().toLowerCase();
+    const hiddenPostSet = new Set(hiddenPostIds);
 
     for (const post of posts) {
+      if (hiddenPostSet.has(post.id)) continue;
       const authorId = post.authorId || post.author.id;
       const authorNameLower = post.author.name?.toLowerCase();
       const sellerInfo =
@@ -637,7 +742,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     }
 
     return counts;
-  }, [posts, selectedTag, searchFilter, sellerStatusMap, user]);
+  }, [posts, hiddenPostIds, selectedTag, searchFilter, sellerStatusMap, user]);
 
   const feedFilterTabs: {
     key: FeedFilterType;
@@ -737,46 +842,90 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     handleToggleComments(postId);
   };
 
-  const handleAddComment = (postId: string) => {
+  const handleAddComment = async (postId: string) => {
     if (!user) {
       promptGuestLogin('Please login to like or comment on posts.');
       return;
     }
 
+    if (isFeedRestricted) {
+      showToast(postRestrictionMessage || 'Your account is restricted from creating Market Feed posts and comments.');
+      return;
+    }
+
     const text = commentInputs[postId]?.trim();
-    if (!text) return;
+    if (!text || isSubmittingCommentPostId === postId) return;
 
-    const newComment: MarketFeedComment = {
-      id: `c-${Date.now()}`,
-      author: {
-        name: profileName,
-        role: profileTitle,
-        avatar: profileAvatar,
-      },
-      content: text,
-      timeAgo: 'Just now',
-    };
+    setIsSubmittingCommentPostId(postId);
+    try {
+      const res = await marketFeedReportApi.createComment(postId, text, user.id);
+      if (!res.success || !res.comment) {
+        showToast(res.error || 'Failed to post comment.');
+        return;
+      }
 
-    setPosts((prev) =>
-      prev.map((p) => {
-        if (p.id === postId) {
-          const existingComments = p.comments || [];
+      const saved = res.comment;
+      const newComment: MarketFeedComment = {
+        id: saved.id,
+        userId: saved.user_id || user.id,
+        authorPhone: saved.author_phone || user.phone,
+        authorEmail: saved.author_email || user.email,
+        status: 'published',
+        author: {
+          id: user.id,
+          name: saved.author_name || profileName,
+          role: saved.author_role || profileTitle,
+          avatar: saved.author_avatar || profileAvatar,
+        },
+        content: saved.content,
+        timeAgo: 'Just now',
+      };
+
+      setPosts((prev) =>
+        prev.map((p) => {
+          if (p.id === postId) {
+            const existingComments = p.comments || [];
+            return {
+              ...p,
+              repliesCount: p.repliesCount + 1,
+              comments: [...existingComments, newComment],
+            };
+          }
+          return p;
+        })
+      );
+
+      setCommentInputs((prev) => ({
+        ...prev,
+        [postId]: '',
+      }));
+
+      showToast('Comment posted successfully!');
+    } finally {
+      setIsSubmittingCommentPostId(null);
+    }
+  };
+
+  const handleDeleteComment = async (postId: string, commentId: string) => {
+    setActionMenuCommentId(null);
+    if (!user) return;
+    const res = await marketFeedReportApi.deleteComment(postId, commentId, user.id);
+    if (res.success) {
+      setPosts((prev) =>
+        prev.map((p) => {
+          if (p.id !== postId) return p;
+          const nextComments = (p.comments || []).filter((c) => c.id !== commentId);
           return {
             ...p,
-            repliesCount: p.repliesCount + 1,
-            comments: [...existingComments, newComment],
+            comments: nextComments,
+            repliesCount: Math.max(0, p.repliesCount - 1),
           };
-        }
-        return p;
-      })
-    );
-
-    setCommentInputs((prev) => ({
-      ...prev,
-      [postId]: '',
-    }));
-
-    showToast('Comment posted successfully!');
+        })
+      );
+      showToast('Comment deleted.');
+    } else {
+      showToast(res.error || 'Failed to delete comment.');
+    }
   };
 
   const handleOpenCreateModal = (_mode: 'text' | 'photo' | 'article') => {
@@ -784,7 +933,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
       promptGuestLogin('Please login to create a post.');
       return;
     }
-    if (isSellerRestricted) {
+    if (isPostingRestricted) {
       showToast(postRestrictionMessage || 'Your account must be Approved by Super Admin to create posts.');
       return;
     }
@@ -832,40 +981,79 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   };
 
   const handleOpenReportPostModal = (post: MarketFeedPost) => {
+    if (!user) {
+      promptGuestLogin('Please login to report posts.');
+      setActionMenuPostId(null);
+      return;
+    }
     setReportingPost(post);
-    setPostReportReason('Spam or Misleading');
+    setReportingComment(null);
+    setPostReportReason(MARKET_FEED_REPORT_REASONS[0]);
     setPostReportDetails('');
     setIsReportPostModalOpen(true);
     setActionMenuPostId(null);
   };
 
+  const handleOpenReportCommentModal = (post: MarketFeedPost, comment: MarketFeedComment) => {
+    setActionMenuCommentId(null);
+    if (!user) {
+      promptGuestLogin('Please login to report comments.');
+      return;
+    }
+    setReportingPost(post);
+    setReportingComment(comment);
+    setPostReportReason(MARKET_FEED_REPORT_REASONS[0]);
+    setPostReportDetails('');
+    setIsReportPostModalOpen(true);
+  };
+
   const handleSubmitPostReport = async () => {
     if (!reportingPost) return;
     if (!user) {
-      promptGuestLogin('Please login to report posts.');
+      promptGuestLogin('Please login to submit a report.');
       setIsReportPostModalOpen(false);
       return;
     }
 
     setIsSubmittingPostReport(true);
     try {
-      await secureFetch('/api/tickets', {
-        method: 'POST',
-        headers: user?.id ? { 'x-user-id': user.id } : undefined,
-        body: JSON.stringify({
-          title: `Report Post: [${postReportReason}] - ID ${reportingPost.id}`,
-          category: 'Market Feed Post Report',
-          message: `Post ID: ${reportingPost.id}\nAuthor: ${reportingPost.author?.name}\nReason: ${postReportReason}\nDetails: ${postReportDetails || 'N/A'}\nContent Preview: ${reportingPost.content || reportingPost.preview}`,
-          attachment_url: reportingPost.mediaUrl || reportingPost.mediaUrls?.[0],
-        }),
-      });
-      showToast('Report submitted successfully. Admin will review this post.');
-    } catch {
-      showToast('Report submitted successfully. Admin will review this post.');
+      const isComment = Boolean(reportingComment);
+      const res = await marketFeedReportApi.submitReport(
+        {
+          report_type: isComment ? 'comment' : 'post',
+          post_id: reportingPost.id,
+          comment_id: reportingComment ? reportingComment.id : null,
+          reason: postReportReason,
+          details: postReportDetails.trim(),
+          reported_user_id: isComment
+            ? reportingComment!.userId || reportingComment!.author?.id
+            : reportingPost.authorId || reportingPost.author?.id,
+          reported_name: isComment
+            ? reportingComment!.author?.name
+            : reportingPost.author?.name,
+          reported_phone: isComment ? reportingComment!.authorPhone : undefined,
+          reported_email: isComment ? reportingComment!.authorEmail : undefined,
+          content_title: isComment ? '' : reportingPost.title || '',
+          content_snapshot: isComment
+            ? reportingComment!.content
+            : reportingPost.content || reportingPost.preview || '',
+          content_media: isComment
+            ? []
+            : reportingPost.mediaUrls || (reportingPost.mediaUrl ? [reportingPost.mediaUrl] : []),
+        },
+        user.id
+      );
+
+      if (res.success) {
+        showToast(res.message || 'Report submitted successfully. Admin will review this shortly.');
+        setIsReportPostModalOpen(false);
+        setReportingPost(null);
+        setReportingComment(null);
+      } else {
+        showToast(res.error || 'Failed to submit report. Please try again.');
+      }
     } finally {
       setIsSubmittingPostReport(false);
-      setIsReportPostModalOpen(false);
-      setReportingPost(null);
     }
   };
 
@@ -884,18 +1072,15 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
       return;
     }
 
-    const allowedImageTypes = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/avif', 'image/gif']);
+    const blockedMediaRegex = /\.(mp4|mov|avi|mkv|webm|wmv|flv|m4v|3gp|mp3|wav|ogg|m4a|pdf|zip|rar|7z|exe|sh|js|html?|css|txt|csv|json)$/i;
     const validFiles: File[] = [];
 
     for (const file of selectedFiles.slice(0, remainingSlots)) {
-      if (!allowedImageTypes.has(file.type.toLowerCase()) && !/\.(png|jpe?g|webp|avif|gif)$/i.test(file.name)) {
-        const msg = 'Only image files (PNG, JPG, JPEG, WEBP, AVIF, GIF) are allowed. Videos and other files are not permitted.';
-        setPostValidationError(msg);
-        showToast(msg);
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        const msg = `Image "${file.name}" exceeds the 5MB size limit.`;
+      const mime = (file.type || '').toLowerCase();
+      const name = (file.name || '').toLowerCase();
+      const isNonImageMime = mime.startsWith('video/') || mime.startsWith('audio/') || (mime !== '' && !mime.startsWith('image/') && mime !== 'application/octet-stream');
+      if (isNonImageMime || blockedMediaRegex.test(name)) {
+        const msg = 'Only image files are allowed. Videos and other files are not permitted.';
         setPostValidationError(msg);
         showToast(msg);
         return;
@@ -1619,24 +1804,32 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
             {/* 1. Post Creator Box (Visible only when user is logged in) */}
             {user && (
               <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5">
-                {/* Seller Status Restriction Warning Alert Box */}
-                {isSellerRestricted && (
+                {/* Status / Feed Restriction Warning Alert Box */}
+                {isPostingRestricted && (
                   <div className="mb-3.5 p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-xs text-amber-900">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <div className="flex-1">
                       <p className="font-bold text-amber-950">
-                        {isSellerLocked
+                        {user?.is_banned
+                          ? 'Account Banned'
+                          : user?.is_suspended
+                          ? 'Market Feed Suspended — Posts & Comments Disabled'
+                          : user?.feed_restricted
+                          ? 'Market Feed Posting & Commenting Restricted'
+                          : isSellerLocked
                           ? 'Seller Account Locked'
                           : 'Merchant Approval Required'}
                       </p>
                       <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
                         {postRestrictionMessage}
                       </p>
-                      <div className="flex items-center gap-2 mt-1.5 text-[10px] text-amber-700">
-                        <span>Status: <strong className="uppercase font-extrabold">{sellerStatus}</strong></span>
-                        <span>·</span>
-                        <span>Posts & media publishing will unlock once KYC is verified by Super Admin.</span>
-                      </div>
+                      {!user?.feed_restricted && !user?.is_suspended && !user?.is_banned && (
+                        <div className="flex items-center gap-2 mt-1.5 text-[10px] text-amber-700">
+                          <span>Status: <strong className="uppercase font-extrabold">{sellerStatus}</strong></span>
+                          <span>·</span>
+                          <span>Posts &amp; media publishing will unlock once KYC is verified by Super Admin.</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1650,17 +1843,17 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   />
                   <button
                     type="button"
-                    disabled={isSellerRestricted}
+                    disabled={isPostingRestricted}
                     onClick={() => handleOpenCreateModal('text')}
                     className={`w-full text-left px-4 py-2.5 text-xs sm:text-sm rounded-full border transition-all shadow-2xs ${
-                      isSellerRestricted
+                      isPostingRestricted
                         ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-75'
                         : 'text-slate-400 bg-slate-50 hover:bg-slate-100/80 border-slate-200/80 cursor-pointer hover:border-[#008080]/40'
                     }`}
-                    title={isSellerRestricted ? postRestrictionMessage : 'Create a post'}
+                    title={isPostingRestricted ? postRestrictionMessage : 'Create a post'}
                   >
-                    {isSellerRestricted
-                      ? 'Post creation disabled until Approved by Super Admin...'
+                    {isPostingRestricted
+                      ? postRestrictionMessage || 'Post creation disabled...'
                       : 'Start a post, share bulk inquiry, or review a seller...'}
                   </button>
                 </div>
@@ -1669,14 +1862,14 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 <div className="grid grid-cols-2 gap-2 mt-3.5 pt-3 border-t border-slate-100">
                   <button
                     type="button"
-                    disabled={isSellerRestricted}
+                    disabled={isPostingRestricted}
                     onClick={() => handleOpenCreateModal('photo')}
                     className={`flex items-center justify-center gap-2 py-2 px-2 text-xs font-semibold rounded-xl transition-colors ${
-                      isSellerRestricted
+                      isPostingRestricted
                         ? 'text-slate-400 opacity-50 cursor-not-allowed'
                         : 'text-slate-700 hover:bg-teal-50 hover:text-[#008080] cursor-pointer'
                     }`}
-                    title={isSellerRestricted ? postRestrictionMessage : 'Add Photo'}
+                    title={isPostingRestricted ? postRestrictionMessage : 'Add Photo'}
                   >
                     <ImageIcon className="w-4 h-4 text-[#008080]" />
                     <span>Photo</span>
@@ -1684,14 +1877,14 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
                   <button
                     type="button"
-                    disabled={isSellerRestricted}
+                    disabled={isPostingRestricted}
                     onClick={() => handleOpenCreateModal('article')}
                     className={`flex items-center justify-center gap-2 py-2 px-2 text-xs font-semibold rounded-xl transition-colors ${
-                      isSellerRestricted
+                      isPostingRestricted
                         ? 'text-slate-400 opacity-50 cursor-not-allowed'
                         : 'text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer'
                     }`}
-                    title={isSellerRestricted ? postRestrictionMessage : 'Write Article'}
+                    title={isPostingRestricted ? postRestrictionMessage : 'Write Article'}
                   >
                     <FileText className="w-4 h-4 text-indigo-600" />
                     <span>Write article</span>
@@ -1979,12 +2172,22 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => handleReportGroup(post.group || 'Post')}
+                                    onClick={() => handleOpenReportPostModal(post)}
                                     className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer"
                                   >
-                                    <Flag className="w-4 h-4 text-slate-400" />
-                                    <span>Report {post.group ? 'Group' : 'Post'}</span>
+                                    <Flag className="w-4 h-4 text-rose-500" />
+                                    <span>Report Post</span>
                                   </button>
+                                  {post.group && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleReportGroup(post.group!)}
+                                      className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer border-t border-slate-50"
+                                    >
+                                      <Flag className="w-4 h-4 text-slate-400" />
+                                      <span>Report Group</span>
+                                    </button>
+                                  )}
                                 </>
                               );
                             })()}
@@ -2162,44 +2365,59 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       <div className="border-t border-slate-100 bg-slate-50/70 p-4 sm:p-5 space-y-4 animate-in fade-in duration-200">
                         {/* New Comment Input (Logged-in users only) */}
                         {user ? (
-                          <div className="flex items-start gap-3">
-                            <OptimizedImage
-                              src={profileAvatar}
-                              alt={profileName}
-                              sizes="32px"
-                              className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0 mt-0.5"
-                            />
-                            <div className="flex-1 space-y-2">
-                              <input
-                                type="text"
-                                value={commentInputs[post.id] || ''}
-                                onChange={(e) =>
-                                  setCommentInputs({
-                                    ...commentInputs,
-                                    [post.id]: e.target.value,
-                                  })
-                                }
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    handleAddComment(post.id);
-                                  }
-                                }}
-                                placeholder="Add a comment or ask for pricing..."
-                                className="w-full px-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 shadow-2xs"
+                          isFeedRestricted ? (
+                            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-center gap-2">
+                              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                              <span>
+                                {postRestrictionMessage ||
+                                  'Your account is restricted from creating Market Feed posts and comments.'}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex items-start gap-3">
+                              <OptimizedImage
+                                src={profileAvatar}
+                                alt={profileName}
+                                sizes="32px"
+                                className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0 mt-0.5"
                               />
-                              <div className="flex justify-end">
-                                <button
-                                  type="button"
-                                  onClick={() => handleAddComment(post.id)}
-                                  disabled={!commentInputs[post.id]?.trim()}
-                                  className="px-3 py-1 bg-[#008080] hover:bg-[#006666] disabled:opacity-40 text-white font-bold text-xs rounded-lg transition-colors cursor-pointer shadow-2xs"
-                                >
-                                  Comment
-                                </button>
+                              <div className="flex-1 space-y-2">
+                                <input
+                                  type="text"
+                                  value={commentInputs[post.id] || ''}
+                                  onChange={(e) =>
+                                    setCommentInputs({
+                                      ...commentInputs,
+                                      [post.id]: e.target.value,
+                                    })
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      handleAddComment(post.id);
+                                    }
+                                  }}
+                                  placeholder="Add a comment or ask for pricing..."
+                                  className="w-full px-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 shadow-2xs"
+                                />
+                                <div className="flex justify-end">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAddComment(post.id)}
+                                    disabled={
+                                      !commentInputs[post.id]?.trim() ||
+                                      isSubmittingCommentPostId === post.id
+                                    }
+                                    className="px-3 py-1 bg-[#008080] hover:bg-[#006666] disabled:opacity-40 text-white font-bold text-xs rounded-lg transition-colors cursor-pointer shadow-2xs"
+                                  >
+                                    {isSubmittingCommentPostId === post.id
+                                      ? 'Posting...'
+                                      : 'Comment'}
+                                  </button>
+                                </div>
                               </div>
                             </div>
-                          </div>
+                          )
                         ) : (
                           <div className="flex items-center justify-between gap-3 p-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-600">
                             <span>Please login to like or comment on posts.</span>
@@ -2216,37 +2434,89 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                         )}
 
                         {/* Existing Comments List */}
-                        {commentsList.length > 0 && (
+                        {commentsList.filter((c) => !hiddenCommentIds.includes(c.id)).length > 0 && (
                           <div className="space-y-3 pt-2">
-                            {commentsList.map((comm) => (
-                              <div key={comm.id} className="flex items-start gap-2.5">
-                                <OptimizedImage
-                                  src={
-                                    comm.author.avatar ||
-                                    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&h=200&q=80'
-                                  }
-                                  alt={comm.author.name}
-                                  sizes="28px"
-                                  className="w-7 h-7 rounded-full object-cover border border-slate-200 shrink-0 mt-0.5"
-                                />
-                                <div className="flex-1 bg-white p-3 rounded-2xl border border-slate-200/80 shadow-2xs text-xs">
-                                  <div className="flex items-center justify-between mb-1">
-                                    <strong className="text-slate-900 font-bold">
-                                      {comm.author.name}
-                                    </strong>
-                                    <span className="text-[10px] text-slate-400">
-                                      {comm.timeAgo}
-                                    </span>
+                            {commentsList
+                              .filter((c) => !hiddenCommentIds.includes(c.id))
+                              .map((comm) => {
+                                const isOwnComment = Boolean(
+                                  user &&
+                                    (comm.userId === user.id || comm.author?.id === user.id) &&
+                                    !comm.id.startsWith('c-')
+                                );
+                                const isCommMenuOpen = actionMenuCommentId === comm.id;
+
+                                return (
+                                  <div key={comm.id} className="flex items-start gap-2.5">
+                                    <OptimizedImage
+                                      src={
+                                        comm.author.avatar ||
+                                        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&h=200&q=80'
+                                      }
+                                      alt={comm.author.name}
+                                      sizes="28px"
+                                      className="w-7 h-7 rounded-full object-cover border border-slate-200 shrink-0 mt-0.5"
+                                    />
+                                    <div className="flex-1 bg-white p-3 rounded-2xl border border-slate-200/80 shadow-2xs text-xs relative">
+                                      <div className="flex items-center justify-between mb-1 gap-2">
+                                        <strong className="text-slate-900 font-bold">
+                                          {comm.author.name}
+                                        </strong>
+                                        <div className="flex items-center gap-1.5 shrink-0 relative">
+                                          <span className="text-[10px] text-slate-400">
+                                            {comm.timeAgo}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            aria-label={`Comment actions for ${comm.author.name}`}
+                                            onClick={() =>
+                                              setActionMenuCommentId(
+                                                isCommMenuOpen ? null : comm.id
+                                              )
+                                            }
+                                            className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
+                                          >
+                                            <MoreVertical className="w-3.5 h-3.5" />
+                                          </button>
+
+                                          {isCommMenuOpen && (
+                                            <div className="absolute right-0 top-6 z-30 w-40 bg-white rounded-xl border border-slate-200 shadow-lg py-1 overflow-hidden">
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  handleOpenReportCommentModal(post, comm)
+                                                }
+                                                className="w-full text-left px-3 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                              >
+                                                <Flag className="w-3.5 h-3.5 text-rose-500" />
+                                                <span>Report Comment</span>
+                                              </button>
+                                              {isOwnComment && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    handleDeleteComment(post.id, comm.id)
+                                                  }
+                                                  className="w-full text-left px-3 py-2 text-[11px] font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer border-t border-slate-100"
+                                                >
+                                                  <Trash2 className="w-3.5 h-3.5" />
+                                                  <span>Delete Comment</span>
+                                                </button>
+                                              )}
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                      <p className="text-[11px] text-slate-500 mb-1">
+                                        {comm.author.role}
+                                      </p>
+                                      <p className="text-slate-800 leading-relaxed">
+                                        {comm.content}
+                                      </p>
+                                    </div>
                                   </div>
-                                  <p className="text-[11px] text-slate-500 mb-1">
-                                    {comm.author.role}
-                                  </p>
-                                  <p className="text-slate-800 leading-relaxed">
-                                    {comm.content}
-                                  </p>
-                                </div>
-                              </div>
-                            ))}
+                                );
+                              })}
                           </div>
                         )}
                       </div>
@@ -2490,7 +2760,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     <span>Upload Photos ({newImageUrls.length}/8)</span>
                   </span>
                   <span className="text-[11px] text-slate-400">
-                    PNG, JPG, WEBP only · Max 5MB each
+                    All image formats · Auto AVIF/WebP
                   </span>
                 </div>
 
@@ -2512,7 +2782,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   <input
                     type="file"
                     multiple
-                    accept="image/png,image/jpeg,image/jpg,image/webp,image/avif,image/gif"
+                    accept="image/*"
                     disabled={newImageUrls.length >= 8 || isUploadingFeedImages}
                     onChange={handleFeedImagesSelect}
                     className="hidden"
@@ -3007,6 +3277,116 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 className="px-5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition-colors cursor-pointer"
               >
                 Submit Report
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          INTERACTIVE REPORT POST / COMMENT MODAL (REAL-TIME DB + SSE)
+         ========================================================================= */}
+      {isReportPostModalOpen && reportingPost && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
+            onClick={() => {
+              if (!isSubmittingPostReport) {
+                setIsReportPostModalOpen(false);
+                setReportingPost(null);
+                setReportingComment(null);
+              }
+            }}
+          />
+          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden z-10 p-6 animate-in zoom-in-95 duration-200 border border-slate-100">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                  <Flag className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {reportingComment ? 'Report Comment' : 'Report Post'}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 truncate max-w-xs">
+                    By {reportingComment ? reportingComment.author.name : reportingPost.author.name}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsReportPostModalOpen(false);
+                  setReportingPost(null);
+                  setReportingComment(null);
+                }}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
+                aria-label="Close report modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="py-4 space-y-3">
+              <label className="block text-xs font-bold text-slate-700">
+                Why are you reporting this {reportingComment ? 'comment' : 'post'}?
+              </label>
+              <div className="space-y-2">
+                {MARKET_FEED_REPORT_REASONS.map((cat) => (
+                  <label
+                    key={cat}
+                    className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer text-xs transition-colors ${
+                      postReportReason === cat
+                        ? 'bg-teal-50 border-[#008080] text-teal-950 font-semibold'
+                        : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="postReportReason"
+                      checked={postReportReason === cat}
+                      onChange={() => setPostReportReason(cat)}
+                      className="accent-[#008080]"
+                    />
+                    <span>{cat}</span>
+                  </label>
+                ))}
+              </div>
+
+              <div className="pt-1">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Additional details (optional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={postReportDetails}
+                  onChange={(e) => setPostReportDetails(e.target.value)}
+                  placeholder="Share context to help our moderation team review faster..."
+                  className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
+                />
+              </div>
+            </div>
+
+            <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={isSubmittingPostReport}
+                onClick={() => {
+                  setIsReportPostModalOpen(false);
+                  setReportingPost(null);
+                  setReportingComment(null);
+                }}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSubmittingPostReport}
+                onClick={handleSubmitPostReport}
+                className="px-5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 rounded-xl shadow-xs transition-colors cursor-pointer"
+              >
+                {isSubmittingPostReport ? 'Submitting...' : 'Submit Report'}
               </button>
             </div>
           </div>

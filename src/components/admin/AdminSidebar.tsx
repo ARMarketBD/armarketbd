@@ -145,6 +145,7 @@ interface AdminSidebarProps {
   liveCallsCount?: number;
   pendingAdvanceCount?: number;
   pendingWithdrawalsCount?: number;
+  pendingFeedReportsCount?: number;
 }
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
@@ -159,6 +160,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   liveCallsCount = 0,
   pendingAdvanceCount = 0,
   pendingWithdrawalsCount = 0,
+  pendingFeedReportsCount = 0,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [seoExpanded, setSeoExpanded] = useState(
@@ -193,7 +195,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         },
         { key: 'order-management', label: 'Order Management', icon: ShoppingBag },
         { key: 'manage-feed-post', label: 'Manage Feed Post', icon: MessageSquareShare },
-        { key: 'manage-market-feed', label: 'Manage Market Feed', icon: Rss },
+        {
+          key: 'manage-market-feed',
+          label: 'Manage Market Feed',
+          icon: Rss,
+          badge: pendingFeedReportsCount > 0 ? pendingFeedReportsCount : undefined,
+          badgeColor: 'bg-rose-500 text-white font-bold',
+        },
         { key: 'special-offers', label: 'Special Offers', icon: Flame },
         {
           key: 'seller-verification',
@@ -292,7 +300,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         { key: 'contact-support', label: 'Contact & Support', icon: HelpCircle },
       ],
     },
-  ], [pendingVerificationsCount, newSellersCount, newCustomersCount, liveCallsCount, pendingAdvanceCount, pendingWithdrawalsCount]);
+  ], [pendingVerificationsCount, newSellersCount, newCustomersCount, liveCallsCount, pendingAdvanceCount, pendingWithdrawalsCount, pendingFeedReportsCount]);
 
   // Filter items if user uses sidebar search
   const filteredCategories = useMemo(() => {

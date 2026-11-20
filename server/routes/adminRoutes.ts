@@ -24,6 +24,11 @@ import {
   getImageQueueStats,
 } from '../services/imageOptimizationService';
 import { blogService } from '../services/blogService';
+import {
+  marketFeedReportService,
+  ModerationActionName,
+  subscribeReportSseClient,
+} from '../services/marketFeedReportService';
 
 export const adminRouter = Router();
 
@@ -2320,6 +2325,129 @@ adminRouter.post('/blog-categories', (req: Request, res: Response): void => {
     res.status(statusCode).json({ success: false, error: message });
   }
 });
+
+// ==========================================
+// REAL-TIME MARKET FEED REPORT MANAGEMENT (ADMIN ONLY)
+// ==========================================
+
+/**
+ * GET /api/admin/market-feed-reports/stream
+ * Server-Sent Events (SSE) live push stream for real-time post & comment reports
+ */
+adminRouter.get('/market-feed-reports/stream', (req: Request, res: Response): void => {
+  const unsubscribe = subscribeReportSseClient(res);
+  req.on('close', () => {
+    unsubscribe();
+  });
+});
+
+/**
+ * GET /api/admin/market-feed-reports
+ * Lists all post and comment reports with filtering and aggregate counts
+ */
+adminRouter.get('/market-feed-reports', (req: Request, res: Response): void => {
+  try {
+    const rawType = String(req.query.report_type || 'all').trim().toLowerCase();
+    const rawStatus = String(req.query.status || 'all').trim().toLowerCase();
+    const search = typeof req.query.search === 'string' ? req.query.search : '';
+
+    const reportType =
+      rawType === 'post' || rawType === 'comment' ? rawType : 'all';
+    const status =
+      rawStatus === 'pending' ||
+      rawStatus === 'resolved' ||
+      rawStatus === 'dismissed' ||
+      rawStatus === 'escalated'
+        ? rawStatus
+        : 'all';
+
+    const result = marketFeedReportService.listReports({
+      reportType,
+      status,
+      search,
+    });
+
+    res.json({
+      success: true,
+      reports: result.reports,
+      counts: result.counts,
+    });
+  } catch (error) {
+    console.error('Error listing market feed reports:', error);
+    res.status(500).json({ success: false, error: 'Failed to load market feed reports.' });
+  }
+});
+
+/**
+ * GET /api/admin/market-feed-reports/:id
+ * Fetches a single report with live content and reported user moderation state
+ */
+adminRouter.get('/market-feed-reports/:id', (req: Request, res: Response): void => {
+  try {
+    const report = marketFeedReportService.getReportById(req.params.id);
+    if (!report) {
+      res.status(404).json({ success: false, error: 'Report not found.' });
+      return;
+    }
+    res.json({ success: true, report });
+  } catch (error) {
+    console.error('Error fetching market feed report detail:', error);
+    res.status(500).json({ success: false, error: 'Failed to load report details.' });
+  }
+});
+
+/**
+ * POST /api/admin/market-feed-reports/:id/action
+ * Executes one of the 12 admin moderation actions on a post or comment report
+ */
+adminRouter.post('/market-feed-reports/:id/action', (req: Request, res: Response): void => {
+  try {
+    const action = String(req.body?.action || '').trim() as ModerationActionName;
+    const validActions: ModerationActionName[] = [
+      'view_content',
+      'remove_content',
+      'restore_content',
+      'send_warning',
+      'restrict_user',
+      'suspend_user',
+      'unsuspend_user',
+      'ban_user',
+      'unban_user',
+      'suspend_content',
+      'delete_permanently',
+      'dismiss_report',
+      'mark_resolved',
+      'escalate_report',
+    ];
+
+    if (!validActions.includes(action)) {
+      res.status(400).json({ success: false, error: 'Invalid moderation action.' });
+      return;
+    }
+
+    const result = marketFeedReportService.executeAction({
+      reportId: req.params.id,
+      action,
+      adminUser: req.user!,
+      note: req.body?.note ? String(req.body.note) : '',
+      warningMessage: req.body?.warningMessage ? String(req.body.warningMessage) : '',
+    });
+
+    res.json({
+      success: true,
+      report: result.report,
+      message: result.message,
+      targetContent: result.targetContent,
+    });
+  } catch (error: any) {
+    const statusCode = Number(error?.statusCode) || 500;
+    res.status(statusCode).json({
+      success: false,
+      error: error?.message || 'Failed to execute moderation action.',
+    });
+  }
+});
+
 
 
 

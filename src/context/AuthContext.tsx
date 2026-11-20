@@ -1,5 +1,9 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { authApi, AuthUser, DevEmail, getCsrfToken } from '../services/authApi';
+
+export interface LogoutOptions {
+  redirectHome?: boolean;
+}
 
 export interface AuthContextType {
   user: AuthUser | null;
@@ -34,7 +38,7 @@ export interface AuthContextType {
     error?: string;
   }>;
   refreshUser: () => Promise<void>;
-  logout: () => Promise<void>;
+  logout: (options?: LogoutOptions) => Promise<void>;
   setUser: React.Dispatch<React.SetStateAction<AuthUser | null>>;
   updateUserSession: (updatedFields: Partial<AuthUser>) => void;
   fetchDevEmails: () => Promise<void>;
@@ -56,6 +60,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
   const [devEmails, setDevEmails] = useState<DevEmail[]>([]);
   const [isMailboxOpen, setIsMailboxOpen] = useState<boolean>(false);
+  const isLoggingOutRef = useRef<boolean>(false);
+  const authEpochRef = useRef<number>(0);
 
   const isAuthenticated = useMemo(() => !!user, [user]);
   const role = useMemo<'buyer' | 'seller' | 'admin' | null>(() => (user ? user.role : null), [user]);
@@ -73,18 +79,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
    * Automatic session check (GET /api/auth/me) with transparent refresh fallback
    */
   const refreshUser = useCallback(async () => {
+    const startEpoch = authEpochRef.current;
     try {
       let currentUser = await authApi.getMe();
-      if (!currentUser) {
+      if (!currentUser && !isLoggingOutRef.current && authEpochRef.current === startEpoch) {
         // If access token is expired or not set, try rotating with refresh cookie
         const refreshed = await authApi.refreshToken();
-        if (refreshed) {
+        if (refreshed && !isLoggingOutRef.current && authEpochRef.current === startEpoch) {
           currentUser = await authApi.getMe();
         }
       }
-      setUser(currentUser);
+      if (!isLoggingOutRef.current && authEpochRef.current === startEpoch) {
+        setUser(currentUser);
+      }
     } catch {
-      setUser(null);
+      if (!isLoggingOutRef.current && authEpochRef.current === startEpoch) {
+        setUser(null);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -135,16 +146,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [refreshUser]
   );
 
-  const logout = useCallback(async () => {
-    await authApi.logout();
-    try {
-      sessionStorage.removeItem('armarket_auth_user');
-      localStorage.removeItem('armarket_auth_user');
-    } catch {}
+  const logout = useCallback(async (options?: LogoutOptions) => {
+    const shouldRedirectHome = options?.redirectHome !== false;
+    isLoggingOutRef.current = true;
+    authEpochRef.current += 1;
+
+    if (shouldRedirectHome && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('armarket_signed_out'));
+    }
+
     setUser(null);
+
+    try {
+      await authApi.logout();
+      try {
+        sessionStorage.removeItem('armarket_auth_user');
+        localStorage.removeItem('armarket_auth_user');
+        localStorage.removeItem('ar_return_url');
+      } catch {}
+    } finally {
+      isLoggingOutRef.current = false;
+    }
   }, []);
 
   const updateUserSession = useCallback((updatedFields: Partial<AuthUser>) => {
+    if (isLoggingOutRef.current) return;
     setUser((prev) => {
       if (!prev) return null;
       const merged = { ...prev, ...updatedFields };
@@ -162,9 +188,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Listen for real-time user updates from anywhere in the app
   useEffect(() => {
     const handleSync = (e: Event) => {
+      if (isLoggingOutRef.current) return;
       const ce = e as CustomEvent<AuthUser>;
       if (ce?.detail) {
-        setUser((prev) => (prev ? { ...prev, ...ce.detail } : ce.detail));
+        setUser((prev) => (prev ? { ...prev, ...ce.detail } : null));
       }
     };
     window.addEventListener('armarket_user_updated', handleSync);
@@ -172,6 +199,52 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       window.removeEventListener('armarket_user_updated', handleSync);
     };
   }, []);
+
+  // Subscribe to real-time moderation status updates (ban/unban, suspend/unsuspend, feed restriction)
+  useEffect(() => {
+    if (!user?.id) return;
+
+    let es: EventSource | null = null;
+    if (typeof window !== 'undefined' && typeof EventSource !== 'undefined') {
+      const streamUrl = `/api/auth/status-stream?uid=${encodeURIComponent(user.id)}`;
+      es = new EventSource(streamUrl, { withCredentials: true });
+      es.addEventListener('user:status', (event: MessageEvent) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload && (!payload.id || payload.id === user.id)) {
+            updateUserSession({
+              is_locked: Boolean(payload.is_locked),
+              lock_reason: payload.lock_reason || '',
+              is_suspended: Boolean(payload.is_suspended),
+              suspension_reason: payload.suspension_reason || '',
+              is_banned: Boolean(payload.is_banned),
+              ban_reason: payload.ban_reason || '',
+              feed_restricted: Boolean(payload.feed_restricted),
+              feed_restriction_reason: payload.feed_restriction_reason || '',
+            });
+          }
+        } catch {}
+      });
+    }
+
+    const handleFocusRefresh = () => {
+      refreshUser();
+    };
+    const handleVisibilityRefresh = () => {
+      if (document.visibilityState === 'visible') {
+        refreshUser();
+      }
+    };
+
+    window.addEventListener('focus', handleFocusRefresh);
+    document.addEventListener('visibilitychange', handleVisibilityRefresh);
+
+    return () => {
+      if (es) es.close();
+      window.removeEventListener('focus', handleFocusRefresh);
+      document.removeEventListener('visibilitychange', handleVisibilityRefresh);
+    };
+  }, [user?.id, refreshUser, updateUserSession]);
 
   // On initial mount: retrieve anti-CSRF token and verify HTTP-Only cookie via GET /api/auth/me
   useEffect(() => {

@@ -284,10 +284,6 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
       onShowToast('⚠️ Please select a valid image file.');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      onShowToast('⚠️ Image size must be less than 5MB.');
-      return;
-    }
     try {
       const res = await uploadOptimizedImage(file, 'groups');
       setNewGroupImage(res.url);

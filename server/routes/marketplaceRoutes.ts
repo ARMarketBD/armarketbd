@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { db } from '../db';
 import { blogService } from '../services/blogService';
+import { marketFeedReportService } from '../services/marketFeedReportService';
 
 export const marketplaceRouter = Router();
 
@@ -35,11 +36,37 @@ marketplaceRouter.get('/reviews', (req: Request, res: Response): void => {
 // GET /api/posts - Returns strictly published public community and seller posts for the Market Feed
 marketplaceRouter.get('/posts', (_req: Request, res: Response): void => {
   try {
-    const publishedPosts = db.getAllPosts({ status: 'published' });
-    res.json({ success: true, posts: publishedPosts });
+    const moderationState = marketFeedReportService.getPublicModerationState();
+    const hiddenSet = new Set(moderationState.hiddenPostIds);
+    const publishedPosts = db
+      .getAllPosts({ status: 'published' })
+      .filter((p) => !hiddenSet.has(String(p.id)))
+      .map((p) => ({
+        ...p,
+        comments: moderationState.commentsByPost[String(p.id)] || [],
+      }));
+    res.json({
+      success: true,
+      posts: publishedPosts,
+      moderationState,
+    });
   } catch (error) {
     console.error('Error fetching all posts:', error);
     res.status(500).json({ success: false, error: 'Failed to fetch community posts.' });
+  }
+});
+
+// GET /api/market-feed/moderation-state - Returns hidden post/comment IDs and persisted published comments
+marketplaceRouter.get('/market-feed/moderation-state', (_req: Request, res: Response): void => {
+  try {
+    const moderationState = marketFeedReportService.getPublicModerationState();
+    res.json({
+      success: true,
+      ...moderationState,
+    });
+  } catch (error) {
+    console.error('Error fetching feed moderation state:', error);
+    res.status(500).json({ success: false, error: 'Failed to fetch feed moderation state.' });
   }
 });
 

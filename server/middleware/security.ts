@@ -172,6 +172,29 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction):
   next();
 };
 
+const BAN_EXEMPT_AUTH_PATHS = new Set([
+  '/api/auth/me',
+  '/api/auth/status-stream',
+  '/api/auth/logout',
+  '/api/auth/refresh',
+  '/api/auth/csrf-token',
+]);
+
+function isBannedAccessBlocked(req: Request, res: Response, targetUser: { role: string; is_banned?: boolean; ban_reason?: string | null }): boolean {
+  if (targetUser.role === 'admin' || !targetUser.is_banned) {
+    return false;
+  }
+  const cleanUrl = (req.originalUrl || `${req.baseUrl || ''}${req.path || ''}`).split('?')[0];
+  if (BAN_EXEMPT_AUTH_PATHS.has(cleanUrl)) {
+    return false;
+  }
+  res.status(403).json({
+    error: targetUser.ban_reason || 'Your account has been banned by Admin.',
+    code: 'ACCOUNT_BANNED',
+  });
+  return true;
+}
+
 export const authenticate = (req: Request, res: Response, next: NextFunction): void => {
   let token = req.cookies?.access_token;
 
@@ -200,10 +223,18 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
     }
 
     // User ID header fallback for cross-origin or iframe cookie-blocked environments
-    const userIdHeader = (req.headers['x-user-id'] || req.headers['x-customer-id']) as string;
+    // Also allow ?uid= exclusively on GET SSE stream endpoints where EventSource cannot attach custom headers
+    const sseQueryUid =
+      req.method === 'GET' &&
+      (req.path.endsWith('/stream') || req.path.endsWith('/status-stream')) &&
+      typeof req.query?.uid === 'string'
+        ? req.query.uid
+        : undefined;
+    const userIdHeader = ((req.headers['x-user-id'] || req.headers['x-customer-id']) as string) || sseQueryUid;
     if (userIdHeader && typeof userIdHeader === 'string') {
       const targetUser = db.findUserById(userIdHeader) || db.getAllUsers().find((u) => u.customer_id === userIdHeader || u.email.toLowerCase() === userIdHeader.toLowerCase());
       if (targetUser) {
+        if (isBannedAccessBlocked(req, res, targetUser)) return;
         req.user = targetUser;
         req.userPayload = { userId: targetUser.id, email: targetUser.email, role: targetUser.role } as any;
         return next();
@@ -226,6 +257,7 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
       if (refreshPayload) {
         const user = db.findUserById(refreshPayload.userId);
         if (user) {
+          if (isBannedAccessBlocked(req, res, user)) return;
           req.user = user;
           req.userPayload = { userId: user.id, email: user.email, role: user.role } as any;
           return next();
@@ -238,6 +270,7 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
     if (userIdHeader && typeof userIdHeader === 'string') {
       const targetUser = db.findUserById(userIdHeader) || db.getAllUsers().find((u) => u.customer_id === userIdHeader || u.email.toLowerCase() === userIdHeader.toLowerCase());
       if (targetUser) {
+        if (isBannedAccessBlocked(req, res, targetUser)) return;
         req.user = targetUser;
         req.userPayload = { userId: targetUser.id, email: targetUser.email, role: targetUser.role } as any;
         return next();
@@ -259,6 +292,8 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
     });
     return;
   }
+
+  if (isBannedAccessBlocked(req, res, user)) return;
 
   req.user = user;
   req.userPayload = payload;

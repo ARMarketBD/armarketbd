@@ -68,7 +68,12 @@ export interface Brand {
 
 export interface MarketFeedComment {
   id: string;
+  userId?: string;
+  authorPhone?: string;
+  authorEmail?: string;
+  status?: 'published' | 'removed' | 'suspended';
   author: {
+    id?: string;
     name: string;
     role: string;
     avatar: string;

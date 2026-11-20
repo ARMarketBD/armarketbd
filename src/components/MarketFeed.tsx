@@ -40,18 +40,28 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
     return match?.url;
   };
 
-  // Live Seller Status Registry for Auto-Hide / Restore on Homepage Section
+  // Live Seller Status Registry & Moderation Overrides for Auto-Hide / Restore on Homepage Section
   const [sellerStatusMap, setSellerStatusMap] = useState<
     Record<string, { status: string; is_locked: boolean; name: string }>
   >({});
+  const [hiddenPostIds, setHiddenPostIds] = useState<string[]>([]);
 
   const fetchSellerStatuses = useCallback(async () => {
     try {
-      const res = await fetch('/api/market-feed/sellers-status', { credentials: 'include' });
-      if (res.ok) {
-        const json = await res.json();
+      const [sellerRes, modRes] = await Promise.all([
+        fetch('/api/market-feed/sellers-status', { credentials: 'include' }),
+        fetch('/api/market-feed/moderation-state', { credentials: 'include' }),
+      ]);
+      if (sellerRes.ok) {
+        const json = await sellerRes.json();
         if (json.success && json.statusMap) {
           setSellerStatusMap(json.statusMap);
+        }
+      }
+      if (modRes.ok) {
+        const modJson = await modRes.json();
+        if (modJson.success && Array.isArray(modJson.hiddenPostIds)) {
+          setHiddenPostIds(modJson.hiddenPostIds);
         }
       }
     } catch {
@@ -65,9 +75,13 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
     return () => clearInterval(interval);
   }, [fetchSellerStatuses]);
 
-  // Filter posts based on seller status (Auto-hide suspended or locked sellers)
+  // Filter posts based on seller status and report moderation state
   const visiblePosts = useMemo(() => {
+    const hiddenSet = new Set(hiddenPostIds);
     return MARKET_FEED_POSTS.filter((post) => {
+      if (hiddenSet.has(post.id)) {
+        return false;
+      }
       const authorId = post.authorId || post.author.id;
       const authorNameLower = post.author.name?.toLowerCase();
 
@@ -84,7 +98,7 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
       }
       return true;
     });
-  }, [sellerStatusMap]);
+  }, [sellerStatusMap, hiddenPostIds]);
 
   return (
     <section id="market-feed-section" className="py-8 sm:py-10 bg-[#F8FAFA] border-b border-slate-100 scroll-mt-20">

@@ -34,6 +34,12 @@ export interface AuthUser {
   bio?: string;
   is_locked?: boolean;
   lock_reason?: string;
+  is_suspended?: boolean;
+  suspension_reason?: string;
+  is_banned?: boolean;
+  ban_reason?: string;
+  feed_restricted?: boolean;
+  feed_restriction_reason?: string;
   created_at: string;
   order_count?: number;
   cashback_balance?: number;
@@ -133,7 +139,13 @@ export async function secureFetch(
   const response = await fetch(endpoint, fetchOptions);
 
   // If unauthorized due to access token expiry, automatically attempt token refresh
-  if (response.status === 401 && !isRetry && endpoint !== '/api/auth/login' && endpoint !== '/api/auth/refresh') {
+  if (
+    response.status === 401 &&
+    !isRetry &&
+    endpoint !== '/api/auth/login' &&
+    endpoint !== '/api/auth/refresh' &&
+    endpoint !== '/api/auth/logout'
+  ) {
     if (!isRefreshing) {
       isRefreshing = true;
       const refreshSuccess = await authApi.refreshToken();
@@ -325,10 +337,31 @@ export const authApi = {
    * Log out and revoke refresh token
    */
   async logout(): Promise<void> {
+    let userId: string | undefined;
     try {
-      try { sessionStorage.removeItem('armarket_auth_user'); } catch {}
-      await secureFetch('/api/auth/logout', {
+      const stored =
+        sessionStorage.getItem('armarket_auth_user') || localStorage.getItem('armarket_auth_user');
+      if (stored) {
+        userId = JSON.parse(stored)?.id;
+      }
+    } catch {}
+
+    try {
+      sessionStorage.removeItem('armarket_auth_user');
+      localStorage.removeItem('armarket_auth_user');
+      localStorage.removeItem('ar_return_url');
+    } catch {}
+    cachedCsrfToken = null;
+
+    try {
+      await fetch('/api/auth/logout', {
         method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(userId ? { 'x-user-id': userId } : {}),
+        },
+        body: JSON.stringify(userId ? { userId } : {}),
       });
     } catch (err) {
       console.error('Logout error:', err);
@@ -359,6 +392,13 @@ export const authApi = {
         method: 'GET',
       });
       if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          try {
+            sessionStorage.removeItem('armarket_auth_user');
+            localStorage.removeItem('armarket_auth_user');
+          } catch {}
+          return null;
+        }
         const saved = sessionStorage.getItem('armarket_auth_user');
         if (saved) {
           try { return JSON.parse(saved); } catch {}
@@ -367,7 +407,13 @@ export const authApi = {
       }
       const data = await res.json();
       if (data.user) {
-        try { sessionStorage.setItem('armarket_auth_user', JSON.stringify(data.user)); } catch {}
+        try {
+          const serialized = JSON.stringify(data.user);
+          sessionStorage.setItem('armarket_auth_user', serialized);
+          if (localStorage.getItem('armarket_auth_user')) {
+            localStorage.setItem('armarket_auth_user', serialized);
+          }
+        } catch {}
       }
       return data.user || null;
     } catch {

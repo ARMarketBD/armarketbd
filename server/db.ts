@@ -98,6 +98,20 @@ export interface User {
   bio?: string;
   is_locked?: boolean;
   lock_reason?: string;
+  is_suspended?: boolean;
+  suspension_reason?: string;
+  is_banned?: boolean;
+  ban_reason?: string;
+  feed_restricted?: boolean;
+  feed_restriction_reason?: string;
+  moderation_warnings?: Array<{
+    id: string;
+    reason: string;
+    message: string;
+    report_id?: string;
+    admin_id?: string;
+    created_at: string;
+  }>;
   notifications?: NotificationItem[];
   admin_type?: 'super_admin' | 'employee' | 'general_admin';
   permissions?: string[];
@@ -469,7 +483,9 @@ function saveUsersToDisk() {
         id, name, email, password_hash, role, is_verified, verification_token, verification_token_expires,
         reset_token_hash, reset_token_expires, refresh_token_hash, two_factor_secret, two_factor_temp_secret,
         two_factor_enabled, seller_status, business_type, shop_id, customer_id, store_name, store_description,
-        phone, avatar, cover_photo, address, bio, is_locked, lock_reason, admin_type, permissions,
+        phone, avatar, cover_photo, address, bio, is_locked, lock_reason,
+        is_suspended, suspension_reason, is_banned, ban_reason, feed_restricted, feed_restriction_reason, moderation_warnings,
+        admin_type, permissions,
         seller_commission_percent, seller_commission_active, kyc_data, notifications, addresses, payment_methods,
         tickets, following_sellers, reviews, joined_groups, posts, cart, wishlist, cashback_balance, reward_points,
         withdrawn_amount, created_at, updated_at
@@ -477,7 +493,9 @@ function saveUsersToDisk() {
         ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?,
+        ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?
@@ -509,6 +527,13 @@ function saveUsersToDisk() {
         bio = excluded.bio,
         is_locked = excluded.is_locked,
         lock_reason = excluded.lock_reason,
+        is_suspended = excluded.is_suspended,
+        suspension_reason = excluded.suspension_reason,
+        is_banned = excluded.is_banned,
+        ban_reason = excluded.ban_reason,
+        feed_restricted = excluded.feed_restricted,
+        feed_restriction_reason = excluded.feed_restriction_reason,
+        moderation_warnings = excluded.moderation_warnings,
         admin_type = excluded.admin_type,
         permissions = excluded.permissions,
         seller_commission_percent = excluded.seller_commission_percent,
@@ -539,7 +564,12 @@ function saveUsersToDisk() {
         u.two_factor_enabled ? 1 : 0, u.seller_status || 'unverified', u.business_type || null,
         u.shop_id || null, u.customer_id || null, u.store_name || null, u.store_description || null,
         u.phone || null, u.avatar || null, u.cover_photo || null, u.address || null, u.bio || null,
-        u.is_locked ? 1 : 0, u.lock_reason || null, u.admin_type || null,
+        u.is_locked ? 1 : 0, u.lock_reason || null,
+        u.is_suspended ? 1 : 0, u.suspension_reason || null,
+        u.is_banned ? 1 : 0, u.ban_reason || null,
+        u.feed_restricted ? 1 : 0, u.feed_restriction_reason || null,
+        u.moderation_warnings ? JSON.stringify(u.moderation_warnings) : null,
+        u.admin_type || null,
         u.permissions ? JSON.stringify(u.permissions) : null,
         u.seller_commission_percent ?? null, u.seller_commission_active ? 1 : 0,
         u.kyc_data ? JSON.stringify(u.kyc_data) : null,
@@ -1918,6 +1948,12 @@ export const db = {
       shop_id,
       customer_id,
       seller_status: userData.role === 'seller' ? (userData.seller_status || 'pending') : undefined,
+      is_suspended: Boolean(userData.is_suspended),
+      is_banned: Boolean(userData.is_banned),
+      feed_restricted: Boolean(userData.feed_restricted),
+      moderation_warnings: Array.isArray(userData.moderation_warnings)
+        ? userData.moderation_warnings
+        : [],
       created_at: now,
       updated_at: now,
     };
@@ -3444,7 +3480,11 @@ export const db = {
 
   updatePostModeration(
     postId: string,
-    updates: { status?: 'published' | 'unpublished'; is_pinned?: boolean }
+    updates: {
+      status?: 'published' | 'unpublished';
+      moderation_status?: 'published' | 'removed' | 'suspended';
+      is_pinned?: boolean;
+    }
   ) {
     const found = this.findPostById(postId);
     if (!found) return null;
@@ -3453,12 +3493,26 @@ export const db = {
     const current = existingPosts[found.index];
     const now = new Date().toISOString();
 
+    const nextModerationStatus =
+      updates.moderation_status !== undefined
+        ? updates.moderation_status
+        : updates.status === 'published'
+        ? 'published'
+        : updates.status === 'unpublished'
+        ? current.moderation_status === 'suspended'
+          ? 'suspended'
+          : 'removed'
+        : current.moderation_status ||
+          (String(current.status || '').toLowerCase() === 'unpublished' || current.is_hidden === true
+            ? 'removed'
+            : 'published');
+
     const nextStatus: 'published' | 'unpublished' =
       updates.status !== undefined
         ? updates.status
-        : String(current.status || '').toLowerCase() === 'unpublished' || current.is_hidden === true
-        ? 'unpublished'
-        : 'published';
+        : nextModerationStatus === 'published'
+        ? 'published'
+        : 'unpublished';
 
     const nextPinned =
       updates.is_pinned !== undefined ? Boolean(updates.is_pinned) : Boolean(current.is_pinned);
@@ -3466,6 +3520,7 @@ export const db = {
     const updatedRawPost = {
       ...current,
       status: nextStatus,
+      moderation_status: nextModerationStatus,
       is_hidden: nextStatus === 'unpublished',
       is_pinned: nextPinned,
       moderated_at: now,

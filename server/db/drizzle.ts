@@ -124,6 +124,13 @@ export function initializeDatabase() {
       bio TEXT,
       is_locked INTEGER DEFAULT 0,
       lock_reason TEXT,
+      is_suspended INTEGER DEFAULT 0,
+      suspension_reason TEXT,
+      is_banned INTEGER DEFAULT 0,
+      ban_reason TEXT,
+      feed_restricted INTEGER DEFAULT 0,
+      feed_restriction_reason TEXT,
+      moderation_warnings TEXT,
       admin_type TEXT,
       permissions TEXT,
       seller_commission_percent REAL,
@@ -425,6 +432,71 @@ export function initializeDatabase() {
     CREATE UNIQUE INDEX IF NOT EXISTS idx_blogs_slug ON blogs(slug);
     CREATE INDEX IF NOT EXISTS idx_blogs_status_published ON blogs(status, published_at DESC, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_blogs_category_status ON blogs(category_id, status);
+
+    CREATE TABLE IF NOT EXISTS feed_comments (
+      id TEXT PRIMARY KEY,
+      post_id TEXT NOT NULL,
+      user_id TEXT,
+      author_name TEXT NOT NULL,
+      author_role TEXT,
+      author_avatar TEXT,
+      author_phone TEXT,
+      author_email TEXT,
+      content TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'published',
+      moderated_at TEXT,
+      moderated_by TEXT,
+      moderation_reason TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feed_comments_post ON feed_comments(post_id, created_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_feed_comments_status ON feed_comments(status);
+
+    CREATE TABLE IF NOT EXISTS feed_reports (
+      id TEXT PRIMARY KEY,
+      report_type TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      details TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      reporter_user_id TEXT,
+      reporter_name TEXT NOT NULL,
+      reporter_phone TEXT,
+      reporter_email TEXT,
+      reported_user_id TEXT,
+      reported_name TEXT NOT NULL,
+      reported_phone TEXT,
+      reported_email TEXT,
+      post_id TEXT NOT NULL,
+      comment_id TEXT,
+      content_title TEXT,
+      content_snapshot TEXT NOT NULL,
+      content_media_json TEXT,
+      content_status TEXT NOT NULL DEFAULT 'published',
+      last_action TEXT,
+      admin_notes TEXT,
+      escalation_note TEXT,
+      reviewed_by TEXT,
+      reviewed_at TEXT,
+      action_history_json TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feed_reports_type_created ON feed_reports(report_type, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_feed_reports_status_created ON feed_reports(status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_feed_reports_target ON feed_reports(post_id, comment_id);
+
+    CREATE TABLE IF NOT EXISTS feed_content_overrides (
+      target_key TEXT PRIMARY KEY,
+      target_type TEXT NOT NULL,
+      target_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'published',
+      moderated_by TEXT,
+      reason TEXT,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   // Migrate reviews table if columns are missing
@@ -574,14 +646,35 @@ export function initializeDatabase() {
     console.warn('Users table migration notice:', uMigErr);
   }
 
-  // Ensure users table has withdrawn_amount column
+  // Ensure users table has moderation and withdrawn_amount columns
   try {
     const userCols = sqlite.prepare("PRAGMA table_info('users')").all().map((c: any) => c.name);
     if (!userCols.includes('withdrawn_amount')) {
       sqlite.exec('ALTER TABLE users ADD COLUMN withdrawn_amount REAL DEFAULT 0;');
     }
+    if (!userCols.includes('is_suspended')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN is_suspended INTEGER DEFAULT 0;');
+    }
+    if (!userCols.includes('suspension_reason')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN suspension_reason TEXT;');
+    }
+    if (!userCols.includes('is_banned')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN is_banned INTEGER DEFAULT 0;');
+    }
+    if (!userCols.includes('ban_reason')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN ban_reason TEXT;');
+    }
+    if (!userCols.includes('feed_restricted')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN feed_restricted INTEGER DEFAULT 0;');
+    }
+    if (!userCols.includes('feed_restriction_reason')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN feed_restriction_reason TEXT;');
+    }
+    if (!userCols.includes('moderation_warnings')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN moderation_warnings TEXT;');
+    }
   } catch (uWithdrawColErr) {
-    console.warn('Users withdrawn_amount column migration notice:', uWithdrawColErr);
+    console.warn('Users moderation column migration notice:', uWithdrawColErr);
   }
 
   // Ensure seller_withdrawals table has request_code and paid_at columns
@@ -619,6 +712,10 @@ export function parseUserRow(row: any): any {
     is_verified: Boolean(row.is_verified),
     two_factor_enabled: Boolean(row.two_factor_enabled),
     is_locked: Boolean(row.is_locked),
+    is_suspended: Boolean(row.is_suspended),
+    is_banned: Boolean(row.is_banned),
+    feed_restricted: Boolean(row.feed_restricted),
+    moderation_warnings: typeof row.moderation_warnings === 'string' ? safeJsonParse(row.moderation_warnings, []) : row.moderation_warnings || [],
     seller_commission_active: Boolean(row.seller_commission_active),
     permissions: typeof row.permissions === 'string' ? safeJsonParse(row.permissions, []) : row.permissions || [],
     kyc_data: typeof row.kyc_data === 'string' ? safeJsonParse(row.kyc_data, undefined) : row.kyc_data,

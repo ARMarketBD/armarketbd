@@ -105,7 +105,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
             <button
               type="button"
               onClick={async () => {
-                await logout();
+                await logout({ redirectHome: false });
                 if (onOpenAuth) onOpenAuth();
               }}
               className="w-full py-2.5 px-4 bg-[#008080] hover:bg-[#006666] text-white font-medium rounded-xl text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"

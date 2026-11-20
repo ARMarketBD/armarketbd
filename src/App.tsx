@@ -36,6 +36,7 @@ import { JoinDiscussionModal } from './components/JoinDiscussionModal';
 import { AuthModal } from './components/AuthModal';
 import { DevMailboxModal } from './components/DevMailboxModal';
 import { TaxonomyModal } from './components/TaxonomyModal';
+import { AccountBannedModal } from './components/AccountBannedModal';
 import { useAuth } from './context/AuthContext';
 
 // Data & Types
@@ -251,7 +252,8 @@ export default function App() {
   const [cart, setCart] = useState<CartItem[]>(() => loadLocalCart());
   const [wishlistIds, setWishlistIds] = useState<string[]>(() => loadLocalWishlist());
 
-  const { user, isMailboxOpen, setIsMailboxOpen, devEmails } = useAuth();
+  const { user, isLoading: isAuthLoading, isMailboxOpen, setIsMailboxOpen, devEmails } = useAuth();
+  const justSignedOutRef = React.useRef(false);
 
   // Modals Visibility
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -284,9 +286,25 @@ export default function App() {
     }
   }, []);
 
+  // Navigate directly to Home Page (/) whenever a user signs out (including from Ban Popup or any protected dashboard)
+  useEffect(() => {
+    const handleSignedOutNavigation = () => {
+      justSignedOutRef.current = true;
+      setIsAuthOpen(false);
+      setIsCartOpen(false);
+      setIsWishlistOpen(false);
+      handleNavigatePage('home', '/');
+    };
+    window.addEventListener('armarket_signed_out', handleSignedOutNavigation);
+    return () => {
+      window.removeEventListener('armarket_signed_out', handleSignedOutNavigation);
+    };
+  }, []);
+
   // Global Auto-Redirect upon Login / Registration success / Session reload
   useEffect(() => {
     if (user) {
+      justSignedOutRef.current = false;
       if (user.role === 'seller') {
         // Sellers must strictly land on their Seller Dashboard and never on customer-dashboard
         if (
@@ -319,7 +337,14 @@ export default function App() {
           handleNavigatePage('customer-dashboard', '/customer-dashboard');
         }
       }
-    } else {
+    } else if (!isAuthLoading) {
+      if (justSignedOutRef.current) {
+        justSignedOutRef.current = false;
+        if (activePage !== 'home') {
+          handleNavigatePage('home', '/');
+        }
+        return;
+      }
       if (
         activePage === 'customer-dashboard' ||
         activePage === 'account' ||
@@ -329,7 +354,7 @@ export default function App() {
         handleNavigatePage('login', '/login');
       }
     }
-  }, [user, activePage]);
+  }, [user, isAuthLoading, activePage]);
 
   const handleMailboxAction = (type: 'verify' | 'reset', token: string) => {
     setAuthModalMode(type === 'verify' ? 'verify' : 'reset');
@@ -635,6 +660,7 @@ export default function App() {
         />
 
         <DevMailboxModal onSelectAction={handleMailboxAction} />
+        <AccountBannedModal />
       </div>
     );
   }
@@ -1142,6 +1168,8 @@ export default function App() {
       />
 
       <DevMailboxModal onSelectAction={handleMailboxAction} />
+
+      <AccountBannedModal />
 
       <TaxonomyModal
         type={taxonomyModalType}

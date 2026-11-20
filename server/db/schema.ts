@@ -28,6 +28,13 @@ export const usersTable = sqliteTable('users', {
   bio: text('bio'),
   is_locked: integer('is_locked').default(0),
   lock_reason: text('lock_reason'),
+  is_suspended: integer('is_suspended').default(0),
+  suspension_reason: text('suspension_reason'),
+  is_banned: integer('is_banned').default(0),
+  ban_reason: text('ban_reason'),
+  feed_restricted: integer('feed_restricted').default(0),
+  feed_restriction_reason: text('feed_restriction_reason'),
+  moderation_warnings: text('moderation_warnings'), // JSON array
   admin_type: text('admin_type'),
   permissions: text('permissions'), // JSON array
   seller_commission_percent: real('seller_commission_percent'),
@@ -286,4 +293,63 @@ export const blogsTable = sqliteTable('blogs', {
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
 });
+
+export const feedCommentsTable = sqliteTable('feed_comments', {
+  id: text('id').primaryKey(),
+  post_id: text('post_id').notNull(),
+  user_id: text('user_id'),
+  author_name: text('author_name').notNull(),
+  author_role: text('author_role'),
+  author_avatar: text('author_avatar'),
+  author_phone: text('author_phone'),
+  author_email: text('author_email'),
+  content: text('content').notNull(),
+  status: text('status').notNull().default('published'), // 'published' | 'removed' | 'suspended'
+  moderated_at: text('moderated_at'),
+  moderated_by: text('moderated_by'),
+  moderation_reason: text('moderation_reason'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const feedReportsTable = sqliteTable('feed_reports', {
+  id: text('id').primaryKey(),
+  report_type: text('report_type').notNull(), // 'post' | 'comment'
+  reason: text('reason').notNull(),
+  details: text('details'),
+  status: text('status').notNull().default('pending'), // 'pending' | 'resolved' | 'dismissed' | 'escalated'
+  reporter_user_id: text('reporter_user_id'),
+  reporter_name: text('reporter_name').notNull(),
+  reporter_phone: text('reporter_phone'),
+  reporter_email: text('reporter_email'),
+  reported_user_id: text('reported_user_id'),
+  reported_name: text('reported_name').notNull(),
+  reported_phone: text('reported_phone'),
+  reported_email: text('reported_email'),
+  post_id: text('post_id').notNull(),
+  comment_id: text('comment_id'),
+  content_title: text('content_title'),
+  content_snapshot: text('content_snapshot').notNull(),
+  content_media_json: text('content_media_json'),
+  content_status: text('content_status').notNull().default('published'), // 'published' | 'removed' | 'suspended' | 'deleted'
+  last_action: text('last_action'),
+  admin_notes: text('admin_notes'),
+  escalation_note: text('escalation_note'),
+  reviewed_by: text('reviewed_by'),
+  reviewed_at: text('reviewed_at'),
+  action_history_json: text('action_history_json'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const feedContentOverridesTable = sqliteTable('feed_content_overrides', {
+  target_key: text('target_key').primaryKey(), // '<post|comment>:<id>'
+  target_type: text('target_type').notNull(),
+  target_id: text('target_id').notNull(),
+  status: text('status').notNull().default('published'), // 'published' | 'removed' | 'suspended' | 'deleted'
+  moderated_by: text('moderated_by'),
+  reason: text('reason'),
+  updated_at: text('updated_at').notNull(),
+});
+
 

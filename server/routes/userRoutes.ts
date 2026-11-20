@@ -15,6 +15,7 @@ import {
   registerAndEnqueueImage,
   ALLOWED_IMAGE_MIME_TYPES,
 } from '../services/imageOptimizationService';
+import { marketFeedReportService } from '../services/marketFeedReportService';
 
 const ticketsUploadDir = ensureScopeDir('tickets');
 
@@ -30,7 +31,6 @@ const ticketUploadStorage = multer.diskStorage({
 });
 const uploadTicket = multer({
   storage: ticketUploadStorage,
-  limits: { fileSize: 10 * 1024 * 1024 },
 });
 
 export const userRouter = Router();
@@ -57,6 +57,14 @@ function sanitizeUserProfile(user: User) {
     cover_photo: user.cover_photo || '',
     address: user.address || '',
     bio: user.bio || '',
+    is_locked: Boolean(user.is_locked),
+    lock_reason: user.lock_reason || '',
+    is_suspended: Boolean(user.is_suspended),
+    suspension_reason: user.suspension_reason || '',
+    is_banned: Boolean(user.is_banned),
+    ban_reason: user.ban_reason || '',
+    feed_restricted: Boolean(user.feed_restricted),
+    feed_restriction_reason: user.feed_restriction_reason || '',
     cashback_balance: user.cashback_balance ?? 0,
     reward_points: user.reward_points ?? 0,
     created_at: user.created_at,
@@ -543,7 +551,11 @@ userRouter.post('/support-tickets', uploadTicket.single('attachment'), async (re
     const category = req.body.category || 'General Inquiry & Support';
     const attachmentUrl = req.file ? `/uploads/tickets/${req.file.filename}` : (req.body.attachment_url || undefined);
 
-    if (req.file && ALLOWED_IMAGE_MIME_TYPES.has(req.file.mimetype.toLowerCase())) {
+    if (
+      req.file &&
+      (req.file.mimetype.toLowerCase().startsWith('image/') ||
+        ALLOWED_IMAGE_MIME_TYPES.has(req.file.mimetype.toLowerCase()))
+    ) {
       try {
         await registerAndEnqueueImage({
           publicUrl: `/uploads/tickets/${req.file.filename}`,
@@ -1153,6 +1165,34 @@ userRouter.post('/posts', (req: Request, res: Response): void => {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
+    if (user.is_banned) {
+      res.status(403).json({
+        success: false,
+        error: user.ban_reason || 'Your account has been permanently banned.',
+        code: 'ACCOUNT_BANNED',
+      });
+      return;
+    }
+    if (user.is_suspended) {
+      res.status(403).json({
+        success: false,
+        error: user.suspension_reason
+          ? `Your Market Feed access is suspended: ${user.suspension_reason}`
+          : 'Your account is temporarily suspended from creating Market Feed posts and comments.',
+        code: 'ACCOUNT_SUSPENDED',
+      });
+      return;
+    }
+    if (user.feed_restricted) {
+      res.status(403).json({
+        success: false,
+        error: user.feed_restriction_reason
+          ? `Your account is restricted from creating Market Feed posts and comments: ${user.feed_restriction_reason}`
+          : 'Your account is restricted from creating Market Feed posts and comments.',
+        code: 'FEED_RESTRICTED',
+      });
+      return;
+    }
     const { group, tag, content, image_url, image_urls, video_url, article_title, status } = req.body;
     const cleanContent = String(content || '').trim();
     const cleanTitle = article_title ? String(article_title).trim() : '';
@@ -1382,6 +1422,115 @@ userRouter.delete('/posts/:id', (req: Request, res: Response): void => {
     res.status(500).json({ success: false, error: 'Failed to delete post.' });
   }
 });
+
+/**
+ * POST /api/user/posts/:postId/comments
+ * Persists a comment on a Market Feed post (blocks feed_restricted users)
+ */
+userRouter.post('/posts/:postId/comments', (req: Request, res: Response): void => {
+  try {
+    const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found.' });
+      return;
+    }
+
+    const content = String(req.body?.content || '').trim();
+    const comment = marketFeedReportService.createComment({
+      postId: req.params.postId,
+      user,
+      content,
+    });
+
+    res.status(201).json({
+      success: true,
+      comment,
+    });
+  } catch (error: any) {
+    const statusCode = Number(error?.statusCode) || (/required|empty|character/i.test(error?.message || '') ? 400 : 500);
+    res.status(statusCode).json({
+      success: false,
+      error: error?.message || 'Failed to add comment.',
+      code: error?.code,
+    });
+  }
+});
+
+/**
+ * DELETE /api/user/posts/:postId/comments/:commentId
+ * Deletes the authenticated user's own comment
+ */
+userRouter.delete('/posts/:postId/comments/:commentId', (req: Request, res: Response): void => {
+  try {
+    const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found.' });
+      return;
+    }
+
+    const deleted = marketFeedReportService.deleteOwnComment(req.params.commentId, user);
+    if (!deleted) {
+      res.status(404).json({ success: false, error: 'Comment not found.' });
+      return;
+    }
+
+    res.json({ success: true, message: 'Comment deleted successfully.' });
+  } catch (error: any) {
+    const statusCode = Number(error?.statusCode) || 500;
+    res.status(statusCode).json({
+      success: false,
+      error: error?.message || 'Failed to delete comment.',
+    });
+  }
+});
+
+/**
+ * POST /api/user/market-feed-reports
+ * Submits a real-time Post or Comment report to the database & broadcasts via SSE to Admin Dashboard
+ */
+userRouter.post('/market-feed-reports', (req: Request, res: Response): void => {
+  try {
+    const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ success: false, error: 'Reporter account not found.' });
+      return;
+    }
+
+    const body = req.body || {};
+    const reportType = body.report_type === 'comment' ? 'comment' : 'post';
+
+    const report = marketFeedReportService.submitReport({
+      reporterUser: user,
+      reportType,
+      postId: String(body.post_id || ''),
+      commentId: body.comment_id ? String(body.comment_id) : null,
+      reason: String(body.reason || ''),
+      details: body.details ? String(body.details) : '',
+      targetSnapshot: {
+        reported_user_id: body.reported_user_id ? String(body.reported_user_id) : undefined,
+        reported_name: body.reported_name ? String(body.reported_name) : undefined,
+        reported_phone: body.reported_phone ? String(body.reported_phone) : undefined,
+        reported_email: body.reported_email ? String(body.reported_email) : undefined,
+        content_title: body.content_title ? String(body.content_title) : undefined,
+        content_snapshot: body.content_snapshot ? String(body.content_snapshot) : undefined,
+        content_media: Array.isArray(body.content_media) ? body.content_media : undefined,
+      },
+    });
+
+    res.status(201).json({
+      success: true,
+      report,
+      message: 'Report submitted successfully. Admin will review this shortly.',
+    });
+  } catch (error: any) {
+    const statusCode = Number(error?.statusCode) || 500;
+    res.status(statusCode).json({
+      success: false,
+      error: error?.message || 'Failed to submit report.',
+    });
+  }
+});
+
 
 
 

@@ -27,10 +27,12 @@ import { SupportTicketsView } from '../../components/admin/views/SupportTicketsV
 import { ReviewManagementView } from '../../components/admin/views/ReviewManagementView';
 import { SellerWithdrawalsView } from '../../components/admin/views/SellerWithdrawalsView';
 import { FeedPostManagementView } from '../../components/admin/views/FeedPostManagementView';
+import { ManageMarketFeedView } from '../../components/admin/views/ManageMarketFeedView';
 import { BlogManagementView } from '../../components/admin/views/BlogManagementView';
 import { GeneralModuleView } from '../../components/admin/views/GeneralModuleView';
 import { useAuth } from '../../context/AuthContext';
 import { adminApi } from '../../services/adminApi';
+import { marketFeedReportApi } from '../../services/marketFeedReportService';
 
 interface AdminDashboardPageProps {
   onNavigateHome: () => void;
@@ -65,6 +67,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [liveCallsCount, setLiveCallsCount] = useState<number>(0);
   const [pendingAdvanceCount, setPendingAdvanceCount] = useState<number>(0);
   const [pendingWithdrawalsCount, setPendingWithdrawalsCount] = useState<number>(0);
+  const [pendingFeedReportsCount, setPendingFeedReportsCount] = useState<number>(0);
 
   // Tracking sets for seen/reviewed records in current browser session
   const seenVerificationsRef = React.useRef<Set<string>>(new Set());
@@ -209,6 +212,17 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       const withdrawalsRes = await adminApi.getSellerWithdrawals();
       if (withdrawalsRes.success && typeof withdrawalsRes.pendingCount === 'number') {
         setPendingWithdrawalsCount(withdrawalsRes.pendingCount);
+      }
+
+      // 6. Real-Time Pending Market Feed Reports Count
+      const reportsRes = await marketFeedReportApi.listAdminReports({
+        report_type: 'all',
+        status: 'pending',
+      });
+      if (reportsRes.success && reportsRes.counts) {
+        setPendingFeedReportsCount(
+          reportsRes.counts.postPending + reportsRes.counts.commentPending
+        );
       }
 
       if (isInitialLoadRef.current) {
@@ -365,6 +379,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           liveCallsCount={liveCallsCount}
           pendingAdvanceCount={pendingAdvanceCount}
           pendingWithdrawalsCount={pendingWithdrawalsCount}
+          pendingFeedReportsCount={pendingFeedReportsCount}
         />
 
         {/* Main Content Area */}
@@ -486,6 +501,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 <FeedPostManagementView onShowToast={onShowToast} />
               )}
 
+              {activeView === 'manage-market-feed' && (
+                <ManageMarketFeedView
+                  onShowToast={onShowToast}
+                  onPendingCountChange={setPendingFeedReportsCount}
+                />
+              )}
+
               {activeView === 'blog-management' && (
                 <BlogManagementView onShowToast={onShowToast} />
               )}
@@ -525,6 +547,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 'support-tickets',
                 'review-rating',
                 'manage-feed-post',
+                'manage-market-feed',
                 'blog-management',
               ].includes(activeView) && (
                 <GeneralModuleView

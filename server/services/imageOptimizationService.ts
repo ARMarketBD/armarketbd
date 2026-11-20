@@ -28,9 +28,21 @@ export const ALLOWED_IMAGE_MIME_TYPES = new Set([
   'image/png',
   'image/jpeg',
   'image/jpg',
+  'image/pjpeg',
+  'image/jfif',
   'image/webp',
   'image/avif',
   'image/gif',
+  'image/bmp',
+  'image/x-ms-bmp',
+  'image/tiff',
+  'image/x-tiff',
+  'image/heic',
+  'image/heif',
+  'image/heic-sequence',
+  'image/heif-sequence',
+  'image/x-icon',
+  'image/vnd.microsoft.icon',
   'image/svg+xml',
 ]);
 
@@ -38,18 +50,42 @@ export const RASTER_IMAGE_MIME_TYPES = new Set([
   'image/png',
   'image/jpeg',
   'image/jpg',
+  'image/pjpeg',
+  'image/jfif',
   'image/webp',
   'image/avif',
   'image/gif',
+  'image/bmp',
+  'image/x-ms-bmp',
+  'image/tiff',
+  'image/x-tiff',
+  'image/heic',
+  'image/heif',
+  'image/heic-sequence',
+  'image/heif-sequence',
+  'image/x-icon',
+  'image/vnd.microsoft.icon',
 ]);
 
 export const IMAGE_EXTENSION_MAP: Record<string, string> = {
   'image/png': '.png',
   'image/jpeg': '.jpg',
   'image/jpg': '.jpg',
+  'image/pjpeg': '.jpg',
+  'image/jfif': '.jpg',
   'image/webp': '.webp',
   'image/avif': '.avif',
   'image/gif': '.gif',
+  'image/bmp': '.bmp',
+  'image/x-ms-bmp': '.bmp',
+  'image/tiff': '.tiff',
+  'image/x-tiff': '.tiff',
+  'image/heic': '.heic',
+  'image/heif': '.heif',
+  'image/heic-sequence': '.heic',
+  'image/heif-sequence': '.heif',
+  'image/x-icon': '.ico',
+  'image/vnd.microsoft.icon': '.ico',
   'image/svg+xml': '.svg',
 };
 
@@ -93,9 +129,306 @@ export function ensureScopeDir(scope: UploadScope): string {
   return dir;
 }
 
+export class ImageValidationError extends Error {
+  statusCode: number;
+  constructor(message: string, statusCode = 400) {
+    super(message);
+    this.name = 'ImageValidationError';
+    this.statusCode = statusCode;
+  }
+}
+
+export function isSafeSvgBuffer(buffer: Buffer): boolean {
+  if (!buffer || buffer.length < 4) return false;
+  const svgText = buffer.toString('utf-8', 0, Math.min(buffer.length, 65536)).toLowerCase();
+  if (!svgText.includes('<svg')) return false;
+  const dangerousPatterns = [
+    '<script',
+    'javascript:',
+    'onload=',
+    'onerror=',
+    'onclick=',
+    'onmouseover=',
+    'xlink:href="javascript',
+    '<iframe',
+    '<object',
+    '<embed',
+  ];
+  for (const pattern of dangerousPatterns) {
+    if (svgText.includes(pattern)) return false;
+  }
+  return true;
+}
+
+function isAvifIsoBmff(buffer: Buffer): boolean {
+  if (buffer.length < 12) return false;
+  const boxType = buffer.subarray(4, 8).toString('ascii');
+  if (boxType !== 'ftyp') return false;
+  const brandWindow = buffer.subarray(8, Math.min(buffer.length, 32)).toString('ascii').toLowerCase();
+  return brandWindow.includes('avif') || brandWindow.includes('avis') || brandWindow.includes('mif1');
+}
+
+function isHeifIsoBmff(buffer: Buffer): boolean {
+  if (buffer.length < 12) return false;
+  const boxType = buffer.subarray(4, 8).toString('ascii');
+  if (boxType !== 'ftyp') return false;
+  const brandWindow = buffer.subarray(8, Math.min(buffer.length, 32)).toString('ascii').toLowerCase();
+  return (
+    brandWindow.includes('heic') ||
+    brandWindow.includes('heix') ||
+    brandWindow.includes('hevc') ||
+    brandWindow.includes('hevx') ||
+    brandWindow.includes('mif1') ||
+    brandWindow.includes('msf1') ||
+    brandWindow.includes('avif') ||
+    brandWindow.includes('avis')
+  );
+}
+
+/**
+ * Decodes common uncompressed 24-bit and 32-bit Windows BMP files into an RGBA buffer
+ * so Sharp can normalize them into PNG/WebP/AVIF.
+ */
+async function convertBmpBufferToPng(buffer: Buffer): Promise<Buffer> {
+  if (buffer.length < 54 || buffer.subarray(0, 2).toString('ascii') !== 'BM') {
+    throw new ImageValidationError('Invalid BMP file header.');
+  }
+  const pixelOffset = buffer.readUInt32LE(10);
+  const dibSize = buffer.readUInt32LE(14);
+  if (dibSize < 40 || buffer.length < 14 + dibSize) {
+    throw new ImageValidationError('Unsupported BMP DIB header.');
+  }
+
+  const width = buffer.readInt32LE(18);
+  const rawHeight = buffer.readInt32LE(22);
+  const bpp = buffer.readUInt16LE(28);
+  const compression = buffer.readUInt32LE(30);
+
+  const absWidth = Math.abs(width);
+  const absHeight = Math.abs(rawHeight);
+  const topDown = rawHeight < 0;
+
+  if (absWidth <= 0 || absHeight <= 0 || absWidth > 20000 || absHeight > 20000) {
+    throw new ImageValidationError('Invalid BMP dimensions.');
+  }
+  if (compression !== 0 && compression !== 3) {
+    throw new ImageValidationError('Compressed BMP encoding is not supported.');
+  }
+  if (bpp !== 24 && bpp !== 32) {
+    throw new ImageValidationError(`Unsupported BMP bit depth (${bpp}-bit).`);
+  }
+
+  const bytesPerPixel = bpp / 8;
+  const rowStride = Math.floor((bpp * absWidth + 31) / 32) * 4;
+  if (pixelOffset + rowStride * absHeight > buffer.length) {
+    throw new ImageValidationError('Truncated BMP pixel data.');
+  }
+
+  const rgba = Buffer.alloc(absWidth * absHeight * 4);
+  for (let y = 0; y < absHeight; y++) {
+    const srcRow = topDown ? y : absHeight - 1 - y;
+    const rowStart = pixelOffset + srcRow * rowStride;
+    for (let x = 0; x < absWidth; x++) {
+      const srcIdx = rowStart + x * bytesPerPixel;
+      const dstIdx = (y * absWidth + x) * 4;
+      rgba[dstIdx] = buffer[srcIdx + 2]; // R
+      rgba[dstIdx + 1] = buffer[srcIdx + 1]; // G
+      rgba[dstIdx + 2] = buffer[srcIdx]; // B
+      rgba[dstIdx + 3] = bpp === 32 ? buffer[srcIdx + 3] : 255; // A
+    }
+  }
+
+  return sharp(rgba, {
+    raw: { width: absWidth, height: absHeight, channels: 4 },
+    limitInputPixels: false,
+  })
+    .png()
+    .toBuffer();
+}
+
+async function convertIcoBufferToPng(buffer: Buffer): Promise<Buffer> {
+  if (buffer.length < 22) {
+    throw new ImageValidationError('Invalid ICO file.');
+  }
+  const reserved = buffer.readUInt16LE(0);
+  const type = buffer.readUInt16LE(2);
+  const count = buffer.readUInt16LE(4);
+  if (reserved !== 0 || (type !== 1 && type !== 2) || count <= 0) {
+    throw new ImageValidationError('Invalid ICO header.');
+  }
+
+  let bestOffset = 0;
+  let bestSize = 0;
+  let bestScore = -1;
+
+  for (let i = 0; i < count; i++) {
+    const entryOffset = 6 + i * 16;
+    if (entryOffset + 16 > buffer.length) break;
+    const w = buffer[entryOffset] || 256;
+    const h = buffer[entryOffset + 1] || 256;
+    const bytesInRes = buffer.readUInt32LE(entryOffset + 8);
+    const imgOffset = buffer.readUInt32LE(entryOffset + 12);
+    if (imgOffset + bytesInRes <= buffer.length && bytesInRes > 0) {
+      const score = w * h;
+      if (score > bestScore) {
+        bestScore = score;
+        bestOffset = imgOffset;
+        bestSize = bytesInRes;
+      }
+    }
+  }
+
+  if (bestSize <= 0) {
+    throw new ImageValidationError('No readable image found in ICO file.');
+  }
+
+  const slice = buffer.subarray(bestOffset, bestOffset + bestSize);
+  // Embedded PNG check
+  if (slice.subarray(0, 4).toString('hex').toLowerCase() === '89504e47') {
+    await sharp(slice, { limitInputPixels: false }).metadata();
+    return Buffer.from(slice);
+  }
+
+  throw new ImageValidationError('Only PNG-encoded ICO icons are supported.');
+}
+
+export interface PreparedUploadedImage {
+  buffer: Buffer;
+  mimeType: string;
+  ext: string;
+  isSvgPassthrough: boolean;
+}
+
+/**
+ * Validates and prepares any uploaded image buffer of any size or image format.
+ * Preserves SVG passthrough for vector scopes (brands/categories/general), rejects unsafe SVGs/non-images,
+ * normalizes BMP/ICO/TIFF/HEIC (and feed SVGs) into Sharp-ready browser-safe PNG, and keeps PNG/JPEG/WebP/AVIF/GIF intact.
+ */
+export async function prepareUploadedImage(opts: {
+  buffer: Buffer;
+  reportedMime?: string;
+  originalName?: string;
+  scope: UploadScope;
+}): Promise<PreparedUploadedImage> {
+  const { buffer, scope } = opts;
+  const reportedMime = String(opts.reportedMime || '').trim().toLowerCase();
+  const originalName = String(opts.originalName || '').trim().toLowerCase();
+
+  if (!buffer || buffer.length < 4) {
+    throw new ImageValidationError('Empty or invalid image file.');
+  }
+
+  // Block explicit non-image uploads (videos, audio, scripts, HTML) immediately
+  if (
+    reportedMime &&
+    !reportedMime.startsWith('image/') &&
+    reportedMime !== 'application/octet-stream' &&
+    reportedMime !== 'binary/octet-stream'
+  ) {
+    throw new ImageValidationError('Only image files are allowed. Videos and other files are not permitted.');
+  }
+
+  // Detect SVG via mime, extension, or XML/SVG prefix
+  const headerSnippet = buffer.toString('utf-8', 0, Math.min(buffer.length, 512)).toLowerCase();
+  const looksLikeSvg =
+    reportedMime === 'image/svg+xml' ||
+    originalName.endsWith('.svg') ||
+    headerSnippet.includes('<svg');
+
+  if (looksLikeSvg) {
+    if (!isSafeSvgBuffer(buffer)) {
+      throw new ImageValidationError(
+        'File signature verification failed or unsafe content detected in the image payload.'
+      );
+    }
+
+    if (scope === 'feed') {
+      const pngBuffer = await sharp(buffer, { limitInputPixels: false }).png().toBuffer();
+      return {
+        buffer: pngBuffer,
+        mimeType: 'image/png',
+        ext: '.png',
+        isSvgPassthrough: false,
+      };
+    }
+
+    return {
+      buffer,
+      mimeType: 'image/svg+xml',
+      ext: '.svg',
+      isSvgPassthrough: true,
+    };
+  }
+
+  // Handle BMP magic bytes
+  if (buffer.subarray(0, 2).toString('ascii') === 'BM') {
+    const pngBuffer = await convertBmpBufferToPng(buffer);
+    return {
+      buffer: pngBuffer,
+      mimeType: 'image/png',
+      ext: '.png',
+      isSvgPassthrough: false,
+    };
+  }
+
+  // Handle ICO magic bytes
+  if (
+    buffer.length >= 22 &&
+    buffer.readUInt16LE(0) === 0 &&
+    (buffer.readUInt16LE(2) === 1 || buffer.readUInt16LE(2) === 2)
+  ) {
+    const pngBuffer = await convertIcoBufferToPng(buffer);
+    return {
+      buffer: pngBuffer,
+      mimeType: 'image/png',
+      ext: '.png',
+      isSvgPassthrough: false,
+    };
+  }
+
+  // Verify any remaining raster format natively via Sharp metadata (JPEG, PNG, WebP, GIF, TIFF, AVIF, HEIC/HEIF, RAW, etc.)
+  let meta: Awaited<ReturnType<ReturnType<typeof sharp>['metadata']>>;
+  try {
+    meta = await sharp(buffer, { animated: true, limitInputPixels: false }).metadata();
+  } catch {
+    throw new ImageValidationError(
+      'Invalid or corrupted image file. Only valid image files are permitted.'
+    );
+  }
+
+  if (!meta.format || !meta.width || !meta.height) {
+    throw new ImageValidationError('Unable to decode image dimensions. Please select a valid image file.');
+  }
+
+  switch (meta.format) {
+    case 'png':
+      return { buffer, mimeType: 'image/png', ext: '.png', isSvgPassthrough: false };
+    case 'jpeg':
+      return { buffer, mimeType: 'image/jpeg', ext: '.jpg', isSvgPassthrough: false };
+    case 'webp':
+      return { buffer, mimeType: 'image/webp', ext: '.webp', isSvgPassthrough: false };
+    case 'gif':
+      return { buffer, mimeType: 'image/gif', ext: '.gif', isSvgPassthrough: false };
+    case 'heif': {
+      if (isAvifIsoBmff(buffer)) {
+        return { buffer, mimeType: 'image/avif', ext: '.avif', isSvgPassthrough: false };
+      }
+      // HEIC/HEIF photos are not universally previewable in all browsers: normalize to lossless PNG
+      // while Sharp immediately builds AVIF + WebP + responsive sizes in the background queue.
+      const normalizedPng = await sharp(buffer, { limitInputPixels: false }).rotate().png().toBuffer();
+      return { buffer: normalizedPng, mimeType: 'image/png', ext: '.png', isSvgPassthrough: false };
+    }
+    default: {
+      // TIFF, RAW, or any other Sharp-supported image format -> normalize to browser-safe PNG + Sharp AVIF/WebP queue
+      const normalizedPng = await sharp(buffer, { limitInputPixels: false }).rotate().png().toBuffer();
+      return { buffer: normalizedPng, mimeType: 'image/png', ext: '.png', isSvgPassthrough: false };
+    }
+  }
+}
+
 /**
  * Validates file buffer magic bytes to prevent disguised/malicious payloads.
- * Supports JPG, JPEG, PNG, WebP, AVIF (ISOBMFF ftyp), GIF (animated), and sanitized SVG.
+ * Supports JPG, JPEG, PNG, WebP, AVIF/HEIC (ISOBMFF ftyp), GIF (animated), TIFF, BMP, ICO, and sanitized SVG.
  */
 export function validateImageMagicBytes(buffer: Buffer, mimetype: string): boolean {
   if (!buffer || buffer.length < 4) return false;
@@ -108,6 +441,8 @@ export function validateImageMagicBytes(buffer: Buffer, mimetype: string): boole
 
     case 'image/jpeg':
     case 'image/jpg':
+    case 'image/pjpeg':
+    case 'image/jfif':
       return hexHeader.startsWith('ffd8ff');
 
     case 'image/webp':
@@ -117,14 +452,14 @@ export function validateImageMagicBytes(buffer: Buffer, mimetype: string): boole
         buffer.subarray(8, 12).toString('ascii') === 'WEBP'
       );
 
-    case 'image/avif': {
-      // ISO Base Media File Format: [4-byte box size] 'ftyp' [major brand e.g. 'avif', 'avis', 'mif1']
-      if (buffer.length < 12) return false;
-      const boxType = buffer.subarray(4, 8).toString('ascii');
-      if (boxType !== 'ftyp') return false;
-      const brandWindow = buffer.subarray(8, Math.min(buffer.length, 32)).toString('ascii');
-      return brandWindow.includes('avif') || brandWindow.includes('avis') || brandWindow.includes('mif1');
-    }
+    case 'image/avif':
+      return isAvifIsoBmff(buffer);
+
+    case 'image/heic':
+    case 'image/heif':
+    case 'image/heic-sequence':
+    case 'image/heif-sequence':
+      return isHeifIsoBmff(buffer);
 
     case 'image/gif': {
       if (buffer.length < 6) return false;
@@ -132,26 +467,24 @@ export function validateImageMagicBytes(buffer: Buffer, mimetype: string): boole
       return sig === 'GIF87a' || sig === 'GIF89a';
     }
 
-    case 'image/svg+xml': {
-      const svgText = buffer.toString('utf-8', 0, Math.min(buffer.length, 32768)).toLowerCase();
-      if (!svgText.includes('<svg')) return false;
-      const dangerousPatterns = [
-        '<script',
-        'javascript:',
-        'onload=',
-        'onerror=',
-        'onclick=',
-        'onmouseover=',
-        'xlink:href="javascript',
-        '<iframe',
-        '<object',
-        '<embed',
-      ];
-      for (const pattern of dangerousPatterns) {
-        if (svgText.includes(pattern)) return false;
-      }
-      return true;
-    }
+    case 'image/bmp':
+    case 'image/x-ms-bmp':
+      return buffer.subarray(0, 2).toString('ascii') === 'BM';
+
+    case 'image/tiff':
+    case 'image/x-tiff':
+      return hexHeader.startsWith('49492a00') || hexHeader.startsWith('4d4d002a');
+
+    case 'image/x-icon':
+    case 'image/vnd.microsoft.icon':
+      return (
+        buffer.length >= 22 &&
+        buffer.readUInt16LE(0) === 0 &&
+        (buffer.readUInt16LE(2) === 1 || buffer.readUInt16LE(2) === 2)
+      );
+
+    case 'image/svg+xml':
+      return isSafeSvgBuffer(buffer);
 
     default:
       return false;
@@ -174,6 +507,7 @@ function getMimeFromExt(filePath: string): string {
       return 'image/png';
     case '.jpg':
     case '.jpeg':
+    case '.jfif':
       return 'image/jpeg';
     case '.webp':
       return 'image/webp';
@@ -181,6 +515,17 @@ function getMimeFromExt(filePath: string): string {
       return 'image/avif';
     case '.gif':
       return 'image/gif';
+    case '.bmp':
+      return 'image/bmp';
+    case '.tif':
+    case '.tiff':
+      return 'image/tiff';
+    case '.heic':
+      return 'image/heic';
+    case '.heif':
+      return 'image/heif';
+    case '.ico':
+      return 'image/x-icon';
     case '.svg':
       return 'image/svg+xml';
     default:
@@ -733,7 +1078,25 @@ async function scanExistingUploadsForOptimization(): Promise<void> {
     const allFiles = await walk(UPLOADS_BASE_DIR);
     for (const absPath of allFiles) {
       const ext = path.extname(absPath).toLowerCase();
-      if (!['.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.svg'].includes(ext)) continue;
+      if (
+        ![
+          '.png',
+          '.jpg',
+          '.jpeg',
+          '.jfif',
+          '.webp',
+          '.avif',
+          '.gif',
+          '.bmp',
+          '.tif',
+          '.tiff',
+          '.heic',
+          '.heif',
+          '.svg',
+        ].includes(ext)
+      ) {
+        continue;
+      }
       const rel = path.relative(UPLOADS_BASE_DIR, absPath).replace(/\\/g, '/');
       const publicUrl = `/uploads/${rel}`;
       const existing = getImageAssetByPublicUrl(publicUrl);

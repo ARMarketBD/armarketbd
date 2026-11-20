@@ -6,6 +6,7 @@ import { db, User } from '../db';
 import { tokenService } from '../services/tokenService';
 import { emailService } from '../services/emailService';
 import { getCookieOptions, getCsrfCookieOptions } from '../config';
+import { subscribeUserStatusSseClient } from '../services/marketFeedReportService';
 import {
   authRateLimiter,
   passwordResetRateLimiter,
@@ -54,6 +55,14 @@ function sanitizeUser(user: User) {
     cover_photo: user.cover_photo || '',
     address: user.address || '',
     bio: user.bio || '',
+    is_locked: Boolean(user.is_locked),
+    lock_reason: user.lock_reason || '',
+    is_suspended: Boolean(user.is_suspended),
+    suspension_reason: user.suspension_reason || '',
+    is_banned: Boolean(user.is_banned),
+    ban_reason: user.ban_reason || '',
+    feed_restricted: Boolean(user.feed_restricted),
+    feed_restriction_reason: user.feed_restriction_reason || '',
     created_at: user.created_at,
     order_count: orderCount,
   };
@@ -469,15 +478,43 @@ authRouter.post('/refresh', async (req: Request, res: Response): Promise<void> =
  * Clears cookies and revokes refresh token hash in DB
  */
 authRouter.post('/logout', (req: Request, res: Response): void => {
+  const userIdsToRevoke = new Set<string>();
+
   const accessToken = req.cookies?.access_token;
   if (accessToken) {
     const payload = tokenService.verifyAccessToken(accessToken);
-    if (payload?.userId) {
-      db.updateUser(payload.userId, { refresh_token_hash: null });
-    }
+    if (payload?.userId) userIdsToRevoke.add(payload.userId);
   }
 
-  // Clear HTTP-Only authentication cookies
+  const refreshToken = req.cookies?.refresh_token;
+  if (refreshToken) {
+    const payload = tokenService.verifyRefreshToken(refreshToken);
+    if (payload?.userId) userIdsToRevoke.add(payload.userId);
+  }
+
+  const headerUserId = (req.headers['x-user-id'] || req.headers['x-customer-id'] || req.body?.userId) as
+    | string
+    | undefined;
+  if (headerUserId && typeof headerUserId === 'string') {
+    const found = db.findUserById(headerUserId);
+    if (found) userIdsToRevoke.add(found.id);
+  }
+
+  for (const uid of userIdsToRevoke) {
+    db.updateUser(uid, { refresh_token_hash: null });
+  }
+
+  const cookieOpts = getCookieOptions(req);
+  const clearOpts = {
+    httpOnly: cookieOpts.httpOnly,
+    secure: cookieOpts.secure,
+    sameSite: cookieOpts.sameSite,
+    path: '/',
+  };
+
+  // Clear HTTP-Only authentication cookies with matching SameSite/Secure attributes
+  res.clearCookie('access_token', clearOpts);
+  res.clearCookie('refresh_token', clearOpts);
   res.clearCookie('access_token', { path: '/' });
   res.clearCookie('refresh_token', { path: '/' });
 
@@ -631,6 +668,17 @@ authRouter.post(
 authRouter.get('/me', authenticate, (req: Request, res: Response): void => {
   res.json({
     user: sanitizeUser(req.user!),
+  });
+});
+
+/**
+ * GET /api/auth/status-stream
+ * Real-time SSE stream notifying active sessions immediately on ban/unban or suspension changes
+ */
+authRouter.get('/status-stream', authenticate, (req: Request, res: Response): void => {
+  const unsubscribe = subscribeUserStatusSseClient(req.user!.id, res);
+  req.on('close', () => {
+    unsubscribe();
   });
 });
 

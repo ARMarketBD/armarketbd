@@ -326,6 +326,14 @@ async function startServer() {
         });
       }
 
+      if (authUser.role !== 'admin' && authUser.is_banned) {
+        return res.status(403).json({
+          success: false,
+          error: authUser.ban_reason || 'Your account has been banned by Admin.',
+          code: 'ACCOUNT_BANNED',
+        });
+      }
+
       const idempotencyKey = (
         req.headers['x-idempotency-key'] ||
         req.body.idempotency_key ||
