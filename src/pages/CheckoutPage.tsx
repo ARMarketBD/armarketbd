@@ -40,6 +40,7 @@ import {
   calculateAdvanceBreakdown,
   submitCheckoutOrder,
 } from '../services/checkoutService';
+import { getCartItemMatchKey, resolveColorSwatchHex } from '../utils/productAttributes';
 import { adminApi, AdvancePaymentSettings } from '../services/adminApi';
 import { useAuth } from '../context/AuthContext';
 import { InvoiceView } from '../components/InvoiceView';
@@ -582,7 +583,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         Math.round(grandTotal),
         requiresAdvance ? `${selectedGateway}:${paymentChoice}:${transactionId.trim().toUpperCase()}` : 'cod',
         cart
-          .map((i) => `${i.product.id}:${i.quantity}`)
+          .map((i) => `${i.product.id}:${i.selectedColor || ''}:${i.selectedSize || ''}:${i.quantity}`)
           .sort()
           .join(','),
       ].join('|');
@@ -667,6 +668,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           seller_name: i.product.seller?.name || 'AR Market Official Store',
           weight_kg: i.product.weight_kg || (i.product.segment === 'import' ? 1.5 : 0.5),
           import_cost: i.product.segment === 'import' ? i.product.bd_import_cost || 250 : 0,
+          ...(i.selectedColor ? { selected_color: i.selectedColor, selected_color_hex: resolveColorSwatchHex(i.selectedColor, i) } : {}),
+          ...(i.selectedSize ? { selected_size: i.selectedSize } : {}),
         })),
         order_segment: composition.hasImport ? 'import' : composition.hasWholesale ? 'wholesale' : 'retail',
         status: (requiresAdvance || composition.hasImport) ? 'pending_for_advance' : 'pending',
@@ -1428,7 +1431,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               {/* Items List */}
               <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 space-y-2 pr-1">
                 {cart.map((item) => (
-                  <div key={item.product.id} className="pt-2 first:pt-0 flex items-center gap-3">
+                  <div key={getCartItemMatchKey(item)} className="pt-2 first:pt-0 flex items-center gap-3">
                     <OptimizedImage
                       src={
                         item.product.image ||
@@ -1440,6 +1443,16 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     />
                     <div className="flex-1 min-w-0 text-xs">
                       <p className="font-bold text-slate-800 truncate">{item.product.title}</p>
+                      {(item.selectedColor || item.selectedSize) && (
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {[
+                            item.selectedColor ? `Color: ${item.selectedColor}` : null,
+                            item.selectedSize ? `Size: ${item.selectedSize}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      )}
                       <p className="text-[11px] text-slate-500">
                         {item.quantity} × ৳{item.product.price.toLocaleString()}
                       </p>

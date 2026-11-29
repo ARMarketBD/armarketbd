@@ -13,6 +13,10 @@ import {
   Info,
   ChevronDown,
   X,
+  SlidersHorizontal,
+  Plus,
+  Palette,
+  Ruler,
 } from 'lucide-react';
 import { categoryService } from '../services/categoryService';
 import { brandService } from '../services/brandService';
@@ -20,6 +24,13 @@ import { specialOfferService } from '../services/specialOfferService';
 import { uploadOptimizedImage, isSupportedImageFile } from '../services/imageUploadService';
 import { useAuth } from '../context/AuthContext';
 import { OptimizedImage } from '../components/OptimizedImage';
+import { ProductColorOption } from '../types/marketplace';
+import {
+  PRESET_PRODUCT_COLORS,
+  PRESET_PRODUCT_SIZES,
+  normalizeHexColor,
+  resolveProductAttributes,
+} from '../utils/productAttributes';
 
 export interface AddProductPageProps {
   onBackToDashboard: () => void;
@@ -102,6 +113,15 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
   const [metaKeywords, setMetaKeywords] = useState(editProduct?.meta_keywords || '');
   const [metaDescription, setMetaDescription] = useState(editProduct?.meta_description || '');
   const [isAiGenerating, setIsAiGenerating] = useState(false);
+
+  // Attribute (Color & Size) States
+  const initialAttrs = resolveProductAttributes(editProduct);
+  const [attributesEnabled, setAttributesEnabled] = useState<boolean>(initialAttrs.attributesEnabled);
+  const [selectedColors, setSelectedColors] = useState<ProductColorOption[]>(initialAttrs.colors);
+  const [selectedSizes, setSelectedSizes] = useState<string[]>(initialAttrs.sizes);
+  const [customColorName, setCustomColorName] = useState('');
+  const [customColorHex, setCustomColorHex] = useState('#008080');
+  const [customSizeInput, setCustomSizeInput] = useState('');
   
   // Sync if editProduct changes
   useEffect(() => {
@@ -127,6 +147,10 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
       setMetaDescription(editProduct.meta_description || '');
       if (editProduct.country_source) setCountrySource(editProduct.country_source);
       if (editProduct.import_cost_bdt !== undefined) setImportCostBdt(String(editProduct.import_cost_bdt));
+      const attrs = resolveProductAttributes(editProduct);
+      setAttributesEnabled(attrs.attributesEnabled);
+      setSelectedColors(attrs.colors);
+      setSelectedSizes(attrs.sizes);
     }
   }, [editProduct]);
   
@@ -256,8 +280,14 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
       }
     }
 
+    if (attributesEnabled && selectedColors.length === 0 && selectedSizes.length === 0) {
+      onShowToast('Please add at least one Color or Size, or turn off the Attribute toggle.');
+      return;
+    }
+
     setIsUploading(true);
     try {
+      const hasEffectiveAttributes = attributesEnabled && (selectedColors.length > 0 || selectedSizes.length > 0);
       const payload = {
         title: productName.trim(),
         description: aiDescription.trim(),
@@ -281,6 +311,9 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
         meta_description: metaDescription.trim(),
         country_source: isImporter ? countrySource : undefined,
         import_cost_bdt: isImporter ? parseFloat(importCostBdt) : undefined,
+        attributes_enabled: hasEffectiveAttributes,
+        colors: hasEffectiveAttributes ? selectedColors : [],
+        sizes: hasEffectiveAttributes ? selectedSizes : [],
       };
 
       const endpoint = isEditMode
@@ -471,12 +504,18 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                           }}
                           className="w-full flex items-center gap-3 px-4 py-2 hover:bg-slate-50 transition-all text-left"
                         >
-                          <OptimizedImage
-                            src={cat.logo_url || cat.banner_url}
-                            alt={cat.name}
-                            sizes="28px"
-                            className="w-7 h-7 object-cover rounded-lg bg-slate-100 border border-slate-200 shrink-0"
-                          />
+                          {cat.logo_url || cat.banner_url ? (
+                            <OptimizedImage
+                              src={cat.logo_url || cat.banner_url}
+                              alt={cat.name}
+                              sizes="28px"
+                              className="w-7 h-7 object-cover rounded-lg bg-slate-100 border border-slate-200 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-7 h-7 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0 text-[#008080] text-[10px] font-bold">
+                              {cat.name.slice(0, 2).toUpperCase()}
+                            </div>
+                          )}
                           <div className="min-w-0">
                             <p className="font-bold text-slate-800 text-xs truncate">{cat.name}</p>
                             <p className="text-[10px] text-slate-400 truncate">{cat.itemCount} active products</p>
@@ -543,12 +582,18 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                           }}
                           className="w-full flex items-center gap-3 px-4 py-2 hover:bg-slate-50 transition-all text-left"
                         >
-                          <OptimizedImage
-                            src={brand.logo_url}
-                            alt={brand.name}
-                            sizes="28px"
-                            className="w-7 h-7 object-cover rounded-lg bg-slate-100 border border-slate-200 shrink-0"
-                          />
+                          {brand.logo_url ? (
+                            <OptimizedImage
+                              src={brand.logo_url}
+                              alt={brand.name}
+                              sizes="28px"
+                              className="w-7 h-7 object-cover rounded-lg bg-slate-100 border border-slate-200 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 text-slate-600 text-[10px] font-bold">
+                              {brand.name.slice(0, 2).toUpperCase()}
+                            </div>
+                          )}
                           <div className="min-w-0">
                             <p className="font-bold text-slate-800 text-xs truncate">{brand.name}</p>
                             <p className="text-[10px] text-slate-400 truncate">{brand.origin} · {brand.category}</p>
@@ -738,6 +783,299 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                   </p>
                 </div>
               </div>
+            </div>
+
+            {/* Card 2.5: Product Attribute (Color & Size Variants Toggle) */}
+            <div
+              data-testid="seller-attribute-section"
+              className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5"
+            >
+              <div className="border-b border-slate-100 pb-3 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center shrink-0">
+                    <SlidersHorizontal className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-extrabold text-slate-900 text-sm font-display">Attribute</h3>
+                    <p className="text-[11px] text-slate-500">
+                      Enable Color, Size, or both variants for buyers on the Product Details page.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={attributesEnabled}
+                  aria-label="Toggle product attributes"
+                  onClick={() => setAttributesEnabled((prev) => !prev)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#008080] ${
+                    attributesEnabled ? 'bg-[#008080]' : 'bg-slate-200'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                      attributesEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {!attributesEnabled ? (
+                <div className="p-3.5 rounded-xl bg-[#F8FCFB] border border-[#D4EFEA] text-xs text-slate-600 flex items-center justify-between gap-3">
+                  <span>
+                    Attributes are currently <strong className="text-slate-800">OFF</strong>. Buyers will not see Color or Size options on this product.
+                  </span>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Color Sub-section (Optional / Independent) */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[11px] uppercase tracking-wider font-bold text-slate-600 flex items-center gap-1.5">
+                        <Palette className="w-3.5 h-3.5 text-[#008080]" />
+                        <span>Color Options (Optional)</span>
+                      </label>
+                      <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                        {selectedColors.length} selected
+                      </span>
+                    </div>
+
+                    {/* Preset Swatch Chips */}
+                    <div className="flex flex-wrap gap-2">
+                      {PRESET_PRODUCT_COLORS.map((preset) => {
+                        const isActive = selectedColors.some(
+                          (c) => c.name.toLowerCase() === preset.name.toLowerCase()
+                        );
+                        return (
+                          <button
+                            key={preset.name}
+                            type="button"
+                            onClick={() => {
+                              setSelectedColors((prev) =>
+                                prev.some((c) => c.name.toLowerCase() === preset.name.toLowerCase())
+                                  ? prev.filter((c) => c.name.toLowerCase() !== preset.name.toLowerCase())
+                                  : [...prev, preset]
+                              );
+                            }}
+                            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                              isActive
+                                ? 'border-[#008080] bg-[#EBF9F7] text-[#006666] ring-1 ring-[#008080]/20'
+                                : 'border-slate-200 bg-white text-slate-700 hover:border-[#008080]/50'
+                            }`}
+                          >
+                            <span
+                              className="w-3.5 h-3.5 rounded-full border border-slate-300 shrink-0"
+                              style={{ backgroundColor: preset.hex }}
+                            />
+                            <span>{preset.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Custom Color Picker & Name Adder */}
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                      <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 shrink-0">
+                        <input
+                          type="color"
+                          aria-label="Custom color picker"
+                          value={customColorHex}
+                          onChange={(e) => setCustomColorHex(e.target.value)}
+                          className="w-6 h-6 rounded border-0 bg-transparent p-0 cursor-pointer"
+                        />
+                        <span className="text-[11px] font-mono text-slate-600 uppercase">
+                          {customColorHex}
+                        </span>
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="Custom color name (e.g. Navy Blue)"
+                        value={customColorName}
+                        onChange={(e) => setCustomColorName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const trimmed = customColorName.trim();
+                            if (!trimmed) return;
+                            const hex = normalizeHexColor(customColorHex);
+                            setSelectedColors((prev) =>
+                              prev.some((c) => c.name.toLowerCase() === trimmed.toLowerCase())
+                                ? prev
+                                : [...prev, { name: trimmed.slice(0, 40), hex }]
+                            );
+                            setCustomColorName('');
+                          }
+                        }}
+                        className="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const trimmed = customColorName.trim();
+                          if (!trimmed) {
+                            onShowToast('Please enter a custom color name.');
+                            return;
+                          }
+                          const hex = normalizeHexColor(customColorHex);
+                          setSelectedColors((prev) =>
+                            prev.some((c) => c.name.toLowerCase() === trimmed.toLowerCase())
+                              ? prev
+                              : [...prev, { name: trimmed.slice(0, 40), hex }]
+                          );
+                          setCustomColorName('');
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Color</span>
+                      </button>
+                    </div>
+
+                    {/* Selected Colors List */}
+                    {selectedColors.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {selectedColors.map((color) => (
+                          <span
+                            key={color.name}
+                            className="inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-lg bg-[#F0FDFA] border border-[#BDE9E2] text-xs font-bold text-[#006666]"
+                          >
+                            <span
+                              className="w-3 h-3 rounded-full border border-slate-300 shrink-0"
+                              style={{ backgroundColor: color.hex }}
+                            />
+                            <span>{color.name}</span>
+                            <button
+                              type="button"
+                              aria-label={`Remove color ${color.name}`}
+                              onClick={() =>
+                                setSelectedColors((prev) =>
+                                  prev.filter((c) => c.name.toLowerCase() !== color.name.toLowerCase())
+                                )
+                              }
+                              className="p-0.5 rounded hover:bg-[#008080]/15 text-[#008080] cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Size Sub-section (Optional / Independent) */}
+                  <div className="space-y-3 pt-4 border-t border-slate-100">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[11px] uppercase tracking-wider font-bold text-slate-600 flex items-center gap-1.5">
+                        <Ruler className="w-3.5 h-3.5 text-[#008080]" />
+                        <span>Size Options (Optional)</span>
+                      </label>
+                      <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                        {selectedSizes.length} selected
+                      </span>
+                    </div>
+
+                    {/* Preset Size Chips */}
+                    <div className="flex flex-wrap gap-2">
+                      {PRESET_PRODUCT_SIZES.map((presetSize) => {
+                        const isActive = selectedSizes.some(
+                          (s) => s.toLowerCase() === presetSize.toLowerCase()
+                        );
+                        return (
+                          <button
+                            key={presetSize}
+                            type="button"
+                            onClick={() => {
+                              setSelectedSizes((prev) =>
+                                prev.some((s) => s.toLowerCase() === presetSize.toLowerCase())
+                                  ? prev.filter((s) => s.toLowerCase() !== presetSize.toLowerCase())
+                                  : [...prev, presetSize]
+                              );
+                            }}
+                            className={`px-3.5 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                              isActive
+                                ? 'border-[#008080] bg-[#008080] text-white shadow-2xs'
+                                : 'border-slate-200 bg-white text-slate-700 hover:border-[#008080]/50'
+                            }`}
+                          >
+                            {presetSize}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Custom Size Input */}
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder="Custom size (e.g. 42, 500ml, 1kg, 128GB)"
+                        value={customSizeInput}
+                        onChange={(e) => setCustomSizeInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const trimmed = customSizeInput.trim().slice(0, 30);
+                            if (!trimmed) return;
+                            setSelectedSizes((prev) =>
+                              prev.some((s) => s.toLowerCase() === trimmed.toLowerCase())
+                                ? prev
+                                : [...prev, trimmed]
+                            );
+                            setCustomSizeInput('');
+                          }
+                        }}
+                        className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const trimmed = customSizeInput.trim().slice(0, 30);
+                          if (!trimmed) {
+                            onShowToast('Please enter a custom size.');
+                            return;
+                          }
+                          setSelectedSizes((prev) =>
+                            prev.some((s) => s.toLowerCase() === trimmed.toLowerCase())
+                              ? prev
+                              : [...prev, trimmed]
+                          );
+                          setCustomSizeInput('');
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Size</span>
+                      </button>
+                    </div>
+
+                    {/* Selected Sizes List */}
+                    {selectedSizes.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {selectedSizes.map((sz) => (
+                          <span
+                            key={sz}
+                            className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-[#F0FDFA] border border-[#BDE9E2] text-xs font-bold text-[#006666]"
+                          >
+                            <span>{sz}</span>
+                            <button
+                              type="button"
+                              aria-label={`Remove size ${sz}`}
+                              onClick={() =>
+                                setSelectedSizes((prev) =>
+                                  prev.filter((s) => s.toLowerCase() !== sz.toLowerCase())
+                                )
+                              }
+                              className="p-0.5 rounded hover:bg-[#008080]/15 text-[#008080] cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Card 3: Memory-Retention Native AI Meta Generator */}
@@ -1004,12 +1342,18 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                         }}
                         className="w-full flex items-center gap-3.5 px-4 py-2.5 hover:bg-slate-50 transition-all text-left"
                       >
-                        <OptimizedImage
-                          src={o.bannerImage}
-                          alt={o.campaignName}
-                          sizes="48px"
-                          className="w-12 h-7 object-cover rounded-md bg-slate-100 border border-slate-200 shrink-0"
-                        />
+                        {o.bannerImage ? (
+                          <OptimizedImage
+                            src={o.bannerImage}
+                            alt={o.campaignName}
+                            sizes="48px"
+                            className="w-12 h-7 object-cover rounded-md bg-slate-100 border border-slate-200 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-7 rounded-md bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0 text-[#008080] text-[9px] font-bold">
+                            OFFER
+                          </div>
+                        )}
                         <div className="min-w-0">
                           <p className="font-bold text-slate-800 text-xs truncate">{o.campaignName}</p>
                           <p className="text-[10px] text-slate-400 truncate">{o.badgeText} · {o.description}</p>

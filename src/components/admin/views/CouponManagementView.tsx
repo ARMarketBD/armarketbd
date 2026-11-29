@@ -31,6 +31,8 @@ import {
 import { CouponItem, couponService, COUPONS_UPDATED_EVENT } from '../../../services/couponService';
 import { categoryService, CategoryItem } from '../../../services/categoryService';
 import { uploadOptimizedImage, isSupportedImageFile } from '../../../services/imageUploadService';
+import { usePagination } from '../../../hooks/usePagination';
+import { PaginationControl } from '../../PaginationControl';
 
 interface CouponManagementViewProps {
   onShowToast: (message: string) => void;
@@ -325,6 +327,12 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
     return true;
   });
 
+  const couponPagination = usePagination({
+    totalItems: filteredCoupons.length,
+    resetKey: [searchQuery, filterTab],
+  });
+  const paginatedCoupons = couponPagination.paginateItems(filteredCoupons);
+
   // Top Metrics
   const activeCount = coupons.filter((c) => c.status === 'active').length;
   const totalUses = coupons.reduce((sum, c) => sum + (c.timesUsed || 0), 0);
@@ -522,7 +530,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredCoupons.map((coupon) => (
+                {paginatedCoupons.map((coupon) => (
                   <tr key={coupon.id} className="hover:bg-slate-50/70 transition-colors">
                     {/* Code & Value */}
                     <td className="py-3.5 px-4">
@@ -707,6 +715,16 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
             </table>
           </div>
         )}
+        <PaginationControl
+          page={couponPagination.page}
+          pageSize={couponPagination.pageSize}
+          totalItems={couponPagination.totalItems}
+          totalPages={couponPagination.totalPages}
+          onPageChange={couponPagination.setPage}
+          onPageSizeChange={couponPagination.setPageSize}
+          itemLabel="coupons"
+          hideWhenEmpty
+        />
       </div>
 
       {/* =========================================================================
@@ -1188,10 +1206,10 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
 
                         {/* Preview Box */}
                         <div className="sm:col-span-4 flex justify-center">
-                          {formBannerImage ? (
+                          {formBannerImage?.trim() ? (
                             <div className="relative group w-full h-24 rounded-xl overflow-hidden border border-teal-300 shadow-xs">
                               <img
-                                src={formBannerImage}
+                                src={formBannerImage.trim()}
                                 alt="Banner Preview"
                                 className="w-full h-full object-cover"
                               />

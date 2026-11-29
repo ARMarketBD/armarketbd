@@ -18,6 +18,8 @@ import {
   PhoneCall,
 } from 'lucide-react';
 import { adminApi, OrderRecord } from '../../../services/adminApi';
+import { usePagination } from '../../../hooks/usePagination';
+import { PaginationControl } from '../../PaginationControl';
 
 interface AdvancePaymentOrdersViewProps {
   onShowToast: (msg: string) => void;
@@ -241,6 +243,12 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
     return true;
   });
 
+  const advancePagination = usePagination({
+    totalItems: filteredOrders.length,
+    resetKey: [verificationFilter, searchQuery],
+  });
+  const paginatedOrders = advancePagination.paginateItems(filteredOrders);
+
   return (
     <div className="space-y-6">
       {/* 1. Header Banner */}
@@ -391,7 +399,7 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                   </td>
                 </tr>
               ) : (
-                filteredOrders.map((ord) => {
+                paginatedOrders.map((ord) => {
                   const isVerified =
                     ord.payment_status === 'advance_verified' ||
                     ord.payment_status === 'full_verified' ||
@@ -558,6 +566,17 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
             </tbody>
           </table>
         </div>
+        <PaginationControl
+          page={advancePagination.page}
+          pageSize={advancePagination.pageSize}
+          totalItems={advancePagination.totalItems}
+          totalPages={advancePagination.totalPages}
+          onPageChange={advancePagination.setPage}
+          onPageSizeChange={advancePagination.setPageSize}
+          itemLabel="advance orders"
+          loading={loadingOrders}
+          hideWhenEmpty
+        />
       </div>
 
       {/* 5. Audit Details Modal */}

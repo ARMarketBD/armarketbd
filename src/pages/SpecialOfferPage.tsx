@@ -15,6 +15,7 @@ import {
   Eye,
   Truck,
   ArrowRight,
+  Package,
 } from 'lucide-react';
 import { Product } from '../types/marketplace';
 import {
@@ -24,6 +25,7 @@ import {
   TimeRemaining,
 } from '../services/specialOfferService';
 import { OptimizedImage } from '../components/OptimizedImage';
+import { SellerLevelBadge } from '../components/SellerLevelBadge';
 
 interface SpecialOfferPageProps {
   offerId: string;
@@ -189,13 +191,15 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
           className="w-full bg-[#042f24] text-white rounded-2xl sm:rounded-3xl relative shadow-lg border border-teal-600/30 aspect-[3.8/1] sm:aspect-[4/1] md:aspect-[4.5/1] min-h-[120px] sm:min-h-[160px] md:min-h-[190px] max-h-[280px] flex flex-col justify-between p-4 sm:p-6 md:p-7 select-none overflow-hidden"
         >
           {/* Pure Original Banner Creative Image (Full Width, object-cover, No Blank Space) */}
-          <OptimizedImage
-            src={offer.bannerImage}
-            alt={offer.campaignName}
-            priority
-            sizes="100vw"
-            className="absolute inset-0 w-full h-full object-cover object-center transition-all duration-500"
-          />
+          {offer.bannerImage && offer.bannerImage.trim() ? (
+            <OptimizedImage
+              src={offer.bannerImage}
+              alt={offer.campaignName}
+              priority
+              sizes="100vw"
+              className="absolute inset-0 w-full h-full object-cover object-center transition-all duration-500"
+            />
+          ) : null}
 
           {/* Top Row: Custom Badge + Dynamic Live Countdown */}
           <div className="relative z-10 flex items-center justify-between gap-2 pb-1">
@@ -365,12 +369,16 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
 
                   {/* Product Image */}
                   <div className="relative w-full h-32 sm:h-40 my-1.5 sm:my-2 flex items-center justify-center overflow-hidden rounded-lg sm:rounded-xl bg-white p-1.5 sm:p-2">
-                    <OptimizedImage
-                      src={product.image}
-                      alt={product.title}
-                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-                      className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
-                    />
+                    {product.image && product.image.trim() ? (
+                      <OptimizedImage
+                        src={product.image}
+                        alt={product.title}
+                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+                        className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <Package className="w-8 h-8 text-slate-300" />
+                    )}
 
                     {/* Discount Pill */}
                     <span className="absolute bottom-1 left-1 sm:bottom-1.5 sm:left-1.5 px-1.5 sm:px-2 py-0.5 rounded sm:rounded-md text-[9px] sm:text-[10px] font-black bg-rose-500 text-white shadow-xs">
@@ -422,9 +430,13 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
                       <div className="pt-1.5 flex items-center gap-1 text-[10px] text-slate-500 truncate">
                         <span>Sold by:</span>
                         <span className="font-bold text-slate-700 truncate">{product.seller.name}</span>
-                        {product.seller.verified && (
-                          <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
-                        )}
+                        <SellerLevelBadge
+                          sellerId={product.seller.id}
+                          level={product.seller.level}
+                          label={product.seller.levelLabel}
+                          badgeUrl={product.seller.badgeUrl}
+                          size="xs"
+                        />
                       </div>
                     </div>
                   </div>

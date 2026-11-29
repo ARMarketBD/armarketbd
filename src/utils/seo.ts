@@ -31,6 +31,111 @@ function setCanonicalLink(href?: string) {
   link.setAttribute('href', href);
 }
 
+let activeSiteIconUrl: string | null = null;
+
+function resolveAbsoluteAssetUrl(url?: string | null): string {
+  if (!url) return '';
+  if (typeof window === 'undefined') return url;
+  return url.startsWith('/') ? `${window.location.origin}${url}` : url;
+}
+
+function setIconLink(rel: string, href: string | null) {
+  if (typeof document === 'undefined') return;
+  const selector = `link[rel="${rel}"]`;
+  const existing = document.querySelector(selector) as HTMLLinkElement | null;
+
+  if (!href) {
+    if (existing && existing.getAttribute('data-ar-managed') === 'true') {
+      existing.remove();
+    }
+    return;
+  }
+
+  const link = existing || document.createElement('link');
+  link.setAttribute('rel', rel);
+  link.setAttribute('data-ar-managed', 'true');
+  const lower = href.toLowerCase();
+  if (lower.endsWith('.svg')) {
+    link.setAttribute('type', 'image/svg+xml');
+  } else if (lower.endsWith('.png')) {
+    link.setAttribute('type', 'image/png');
+  } else if (lower.endsWith('.webp')) {
+    link.setAttribute('type', 'image/webp');
+  } else if (lower.endsWith('.ico')) {
+    link.setAttribute('type', 'image/x-icon');
+  } else {
+    link.removeAttribute('type');
+  }
+  link.setAttribute('href', href);
+  if (!existing) {
+    document.head.appendChild(link);
+  }
+}
+
+export function applyFaviconAndSiteIcon(faviconUrl: string | null | undefined): void {
+  activeSiteIconUrl = faviconUrl ? String(faviconUrl).trim() : null;
+  if (typeof document === 'undefined') return;
+
+  const normalizedHref = activeSiteIconUrl || null;
+  setIconLink('icon', normalizedHref);
+  setIconLink('shortcut icon', normalizedHref);
+  setIconLink('apple-touch-icon', normalizedHref);
+
+  const absIcon = resolveAbsoluteAssetUrl(normalizedHref);
+
+  // Sync default og:image and twitter:image only when no page-specific image is active
+  const ogImg = document.querySelector('meta[property="og:image"]') as HTMLMetaElement | null;
+  const twImg = document.querySelector('meta[name="twitter:image"]') as HTMLMetaElement | null;
+
+  if (absIcon) {
+    if (!ogImg || ogImg.getAttribute('data-ar-fallback') === 'true') {
+      const el = ogImg || document.createElement('meta');
+      el.setAttribute('property', 'og:image');
+      el.setAttribute('content', absIcon);
+      el.setAttribute('data-ar-fallback', 'true');
+      if (!ogImg) document.head.appendChild(el);
+    }
+    if (!twImg || twImg.getAttribute('data-ar-fallback') === 'true') {
+      const el = twImg || document.createElement('meta');
+      el.setAttribute('name', 'twitter:image');
+      el.setAttribute('content', absIcon);
+      el.setAttribute('data-ar-fallback', 'true');
+      if (!twImg) document.head.appendChild(el);
+    }
+  } else {
+    if (ogImg && ogImg.getAttribute('data-ar-fallback') === 'true') ogImg.remove();
+    if (twImg && twImg.getAttribute('data-ar-fallback') === 'true') twImg.remove();
+  }
+
+  // Sync Schema.org Organization + WebSite JSON-LD
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://armarketbd.com';
+  const schemaScript = document.getElementById('ar-site-schema-jsonld');
+  const payload: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        name: 'AR Market BD',
+        url: origin,
+        ...(absIcon ? { logo: absIcon } : {}),
+      },
+      {
+        '@type': 'WebSite',
+        name: 'AR Market BD',
+        url: origin,
+        description: DEFAULT_SITE_SEO.description,
+      },
+    ],
+  };
+  const el = schemaScript || document.createElement('script');
+  el.id = 'ar-site-schema-jsonld';
+  el.setAttribute('type', 'application/ld+json');
+  el.textContent = JSON.stringify(payload);
+  if (!schemaScript) {
+    document.head.appendChild(el);
+  }
+}
+
 export function updatePageSeo(options: {
   title: string;
   description: string;
@@ -57,16 +162,19 @@ export function updatePageSeo(options: {
   setMetaTag('name', 'twitter:title', ogTitle);
   setMetaTag('name', 'twitter:description', ogDescription);
 
-  const absoluteImage =
-    options.ogImage && typeof window !== 'undefined'
-      ? options.ogImage.startsWith('/')
-        ? `${window.location.origin}${options.ogImage}`
-        : options.ogImage
-      : '';
+  const absoluteImage = resolveAbsoluteAssetUrl(options.ogImage);
 
   if (absoluteImage) {
     setMetaTag('property', 'og:image', absoluteImage);
     setMetaTag('name', 'twitter:image', absoluteImage);
+    document.querySelector('meta[property="og:image"]')?.removeAttribute('data-ar-fallback');
+    document.querySelector('meta[name="twitter:image"]')?.removeAttribute('data-ar-fallback');
+  } else if (activeSiteIconUrl) {
+    const absSiteIcon = resolveAbsoluteAssetUrl(activeSiteIconUrl);
+    setMetaTag('property', 'og:image', absSiteIcon);
+    setMetaTag('name', 'twitter:image', absSiteIcon);
+    document.querySelector('meta[property="og:image"]')?.setAttribute('data-ar-fallback', 'true');
+    document.querySelector('meta[name="twitter:image"]')?.setAttribute('data-ar-fallback', 'true');
   }
 
   if (options.canonicalPath && typeof window !== 'undefined') {

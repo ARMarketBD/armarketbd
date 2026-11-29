@@ -105,9 +105,9 @@ export const BrandSelectDropdown: React.FC<BrandSelectDropdownProps> = ({
             <>
               {/* Brand Logo / Badge */}
               <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center p-1">
-                {selectedBrand.logo_url ? (
+                {selectedBrand.logo_url?.trim() ? (
                   <img
-                    src={selectedBrand.logo_url}
+                    src={selectedBrand.logo_url.trim()}
                     alt={selectedBrand.name}
                     className="w-full h-full object-contain"
                     onError={(e) => {
@@ -216,9 +216,9 @@ export const BrandSelectDropdown: React.FC<BrandSelectDropdownProps> = ({
                     <div className="flex items-center gap-2.5 min-w-0">
                       {/* Logo Box */}
                       <div className="w-9 h-9 rounded-lg border border-slate-200 bg-white overflow-hidden shrink-0 flex items-center justify-center p-1 shadow-2xs">
-                        {b.logo_url ? (
+                        {b.logo_url?.trim() ? (
                           <img
-                            src={b.logo_url}
+                            src={b.logo_url.trim()}
                             alt={b.name}
                             className="w-full h-full object-contain"
                             onError={(e) => {

@@ -22,6 +22,8 @@ import {
   AdminFeedPostItem,
   AdminFeedPostStats,
 } from '../../../services/adminApi';
+import { usePagination } from '../../../hooks/usePagination';
+import { PaginationControl } from '../../PaginationControl';
 
 type FeedStatusTab = 'all' | 'published' | 'unpublished';
 
@@ -145,6 +147,12 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
       setIsDeleting(false);
     }
   };
+
+  const postPagination = usePagination({
+    totalItems: posts.length,
+    resetKey: [activeTab, searchQuery],
+  });
+  const paginatedPosts = postPagination.paginateItems(posts);
 
   const statusTabs: { key: FeedStatusTab; label: string; count: number }[] = [
     { key: 'all', label: 'All Posts', count: stats.total },
@@ -358,7 +366,7 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                posts.map((post) => {
+                paginatedPosts.map((post) => {
                   const isUnpublished = post.status === 'unpublished';
                   const isStatusBusy = processingId === `status-${post.id}`;
                   const isPinBusy = processingId === `pin-${post.id}`;
@@ -375,29 +383,32 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
                       {/* Column 1: Post & Media */}
                       <td className="py-3.5 px-4 max-w-md">
                         <div className="flex items-start gap-3">
-                          {post.image_url || (post.image_urls && post.image_urls.length > 0) ? (
-                            <div className="relative w-11 h-11 shrink-0">
-                              <img
-                                src={post.image_urls?.[0] || post.image_url}
-                                alt={post.article_title || 'Post media'}
-                                referrerPolicy="no-referrer"
-                                className="w-11 h-11 rounded-lg object-cover border border-slate-200 bg-slate-100"
-                              />
-                              {post.image_urls && post.image_urls.length > 1 && (
-                                <span className="absolute -bottom-1 -right-1 px-1 py-0.2 rounded bg-slate-900/90 text-white text-[9px] font-bold tabular-nums">
-                                  +{post.image_urls.length - 1}
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="w-11 h-11 rounded-lg border border-slate-200 bg-slate-50 text-slate-400 flex items-center justify-center shrink-0">
-                              {post.video_url ? (
-                                <Video className="w-4 h-4 text-[#008080]" />
-                              ) : (
-                                <FileText className="w-4 h-4" />
-                              )}
-                            </div>
-                          )}
+                          {(() => {
+                            const firstImg = (post.image_urls?.find((u) => u && u.trim()) || post.image_url || '').trim();
+                            return firstImg ? (
+                              <div className="relative w-11 h-11 shrink-0">
+                                <img
+                                  src={firstImg}
+                                  alt={post.article_title || 'Post media'}
+                                  referrerPolicy="no-referrer"
+                                  className="w-11 h-11 rounded-lg object-cover border border-slate-200 bg-slate-100"
+                                />
+                                {post.image_urls && post.image_urls.filter((u) => u && u.trim()).length > 1 && (
+                                  <span className="absolute -bottom-1 -right-1 px-1 py-0.2 rounded bg-slate-900/90 text-white text-[9px] font-bold tabular-nums">
+                                    +{post.image_urls.filter((u) => u && u.trim()).length - 1}
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="w-11 h-11 rounded-lg border border-slate-200 bg-slate-50 text-slate-400 flex items-center justify-center shrink-0">
+                                {post.video_url ? (
+                                  <Video className="w-4 h-4 text-[#008080]" />
+                                ) : (
+                                  <FileText className="w-4 h-4" />
+                                )}
+                              </div>
+                            );
+                          })()}
 
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex items-center gap-1.5 flex-wrap">
@@ -431,9 +442,9 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
                       {/* Column 2: Author */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <div className="flex items-center gap-2">
-                          {post.author_avatar ? (
+                          {post.author_avatar?.trim() ? (
                             <img
-                              src={post.author_avatar}
+                              src={post.author_avatar.trim()}
                               alt={post.author_name}
                               referrerPolicy="no-referrer"
                               className="w-7 h-7 rounded-full object-cover border border-slate-200 shrink-0"
@@ -593,6 +604,17 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
             </tbody>
           </table>
         </div>
+        <PaginationControl
+          page={postPagination.page}
+          pageSize={postPagination.pageSize}
+          totalItems={postPagination.totalItems}
+          totalPages={postPagination.totalPages}
+          onPageChange={postPagination.setPage}
+          onPageSizeChange={postPagination.setPageSize}
+          itemLabel="posts"
+          loading={isLoading}
+          hideWhenEmpty
+        />
       </div>
 
       {/* Preview Modal */}
@@ -654,26 +676,28 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
                 {previewPost.content}
               </div>
 
-              {previewPost.image_urls && previewPost.image_urls.length > 1 ? (
+              {previewPost.image_urls && previewPost.image_urls.filter((u) => u && u.trim()).length > 1 ? (
                 <div className="grid grid-cols-2 gap-2">
-                  {previewPost.image_urls.map((imgUrl, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 h-40"
-                    >
-                      <img
-                        src={imgUrl}
-                        alt={`Post attachment ${idx + 1}`}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  ))}
+                  {previewPost.image_urls
+                    .filter((u) => u && u.trim())
+                    .map((imgUrl, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 h-40"
+                      >
+                        <img
+                          src={imgUrl.trim()}
+                          alt={`Post attachment ${idx + 1}`}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    ))}
                 </div>
-              ) : previewPost.image_url ? (
+              ) : previewPost.image_url?.trim() ? (
                 <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 max-h-64">
                   <img
-                    src={previewPost.image_url}
+                    src={previewPost.image_url.trim()}
                     alt={previewPost.article_title || 'Post attachment'}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-contain max-h-64"

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { RefreshCw, CheckCircle, Clock, XCircle, Trash2, ShieldAlert, AlertTriangle, ChevronDown } from 'lucide-react';
+import { usePagination } from '../../../hooks/usePagination';
+import { PaginationControl } from '../../PaginationControl';
 
 export const SupportTicketsView: React.FC = () => {
   const [tickets, setTickets] = useState<any[]>([]);
@@ -134,6 +136,12 @@ export const SupportTicketsView: React.FC = () => {
     }
     return true;
   });
+
+  const ticketPagination = usePagination({
+    totalItems: filteredTickets.length,
+    resetKey: [filterCategoryOrStatus],
+  });
+  const paginatedTickets = ticketPagination.paginateItems(filteredTickets);
 
   return (
     <div className="p-6 space-y-6">
@@ -301,7 +309,7 @@ export const SupportTicketsView: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-150">
-                {filteredTickets.map((t) => {
+                {paginatedTickets.map((t) => {
                   const status = (t.status || 'pending').toLowerCase();
                   return (
                     <tr key={t.id} className="hover:bg-slate-50/80 transition-colors">
@@ -322,15 +330,15 @@ export const SupportTicketsView: React.FC = () => {
                         <div className="line-clamp-3 whitespace-pre-wrap">{t.message || 'No description provided'}</div>
                       </td>
                       <td className="px-5 py-4 align-top whitespace-nowrap">
-                        {t.attachment_url ? (
+                        {t.attachment_url?.trim() ? (
                           <a
-                            href={t.attachment_url}
+                            href={t.attachment_url.trim()}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-50 text-[#008080] hover:bg-teal-100 font-bold text-[11px] transition-colors"
                           >
                             <img
-                              src={t.attachment_url}
+                              src={t.attachment_url.trim()}
                               alt="Screenshot"
                               className="w-6 h-6 object-cover rounded border border-teal-200"
                               onError={(e) => {
@@ -440,6 +448,18 @@ export const SupportTicketsView: React.FC = () => {
               </tbody>
             </table>
           </div>
+          <PaginationControl
+            page={ticketPagination.page}
+            pageSize={ticketPagination.pageSize}
+            totalItems={ticketPagination.totalItems}
+            totalPages={ticketPagination.totalPages}
+            onPageChange={ticketPagination.setPage}
+            onPageSizeChange={ticketPagination.setPageSize}
+            itemLabel="tickets"
+            loading={loading}
+            hideWhenEmpty
+            className="rounded-b-2xl"
+          />
         </div>
       )}
 

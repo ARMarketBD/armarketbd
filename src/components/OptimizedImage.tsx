@@ -31,15 +31,20 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = ({
   priority = false,
   ...rest
 }) => {
-  const canBuildSrcSet = !srcSet && isOptimizableServerUpload(src);
-  const resolvedSrcSet = canBuildSrcSet && src ? buildResponsiveSrcSet(src) : srcSet;
+  const normalizedSrc = typeof src === 'string' ? src.trim() : src;
+  if (!normalizedSrc) {
+    return null;
+  }
+
+  const canBuildSrcSet = !srcSet && isOptimizableServerUpload(normalizedSrc);
+  const resolvedSrcSet = canBuildSrcSet ? buildResponsiveSrcSet(normalizedSrc) : srcSet;
   const resolvedSizes = canBuildSrcSet && !sizes ? '100vw' : sizes;
   const resolvedLoading = loading ?? (priority ? 'eager' : 'lazy');
   const resolvedDecoding = decoding ?? 'async';
 
   return (
     <img
-      src={src}
+      src={normalizedSrc}
       srcSet={resolvedSrcSet}
       sizes={resolvedSizes}
       loading={resolvedLoading}

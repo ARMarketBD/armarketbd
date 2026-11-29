@@ -17,6 +17,9 @@ import {
   Calendar,
   ExternalLink,
 } from 'lucide-react';
+import { resolveColorSwatchHex } from '../utils/productAttributes';
+import { sanitizeClonedDocumentColors } from '../utils/analyticsExport';
+import { useSiteBranding } from '../hooks/useSiteBranding';
 
 interface InvoiceViewProps {
   order: any;
@@ -29,6 +32,12 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
   const [liveOrder, setLiveOrder] = useState<any>(order);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
   const [isDownloadingPdf, setIsDownloadingPdf] = useState<boolean>(false);
+  const { invoiceLogoUrl } = useSiteBranding();
+  const [invoiceLogoError, setInvoiceLogoError] = useState<boolean>(false);
+
+  useEffect(() => {
+    setInvoiceLogoError(false);
+  }, [invoiceLogoUrl]);
 
   const handlePrint = (e?: React.MouseEvent) => {
     if (e) {
@@ -61,7 +70,7 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
       const canvas = await html2canvas(element, {
         scale: 2, // 2x retina clarity
         useCORS: true, // Cross-origin image safe
-        allowTaint: true,
+        allowTaint: false,
         logging: false,
         backgroundColor: '#ffffff',
         onclone: (clonedDoc, clonedTarget) => {
@@ -71,36 +80,8 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
             (el as HTMLElement).style.display = 'none';
           });
 
-          // Canvas context helper to normalize any modern CSS color (like oklch) to standard hex/rgb
-          const tempCanvas = clonedDoc.createElement('canvas');
-          const ctx = tempCanvas.getContext('2d');
-          const convertColor = (col: string) => {
-            if (!col || col === 'transparent' || col === 'inherit' || col === 'initial') return col;
-            if (!ctx) return col;
-            try {
-              ctx.fillStyle = '#000000';
-              ctx.fillStyle = col;
-              return ctx.fillStyle;
-            } catch {
-              return col;
-            }
-          };
-
-          const allElements = clonedTarget.querySelectorAll('*');
-          allElements.forEach((node) => {
-            const el = node as HTMLElement;
-            if (!el || !el.style) return;
-            const computed = window.getComputedStyle(el);
-            if (computed.color && computed.color.includes('oklch')) {
-              el.style.color = convertColor(computed.color);
-            }
-            if (computed.backgroundColor && computed.backgroundColor.includes('oklch')) {
-              el.style.backgroundColor = convertColor(computed.backgroundColor);
-            }
-            if (computed.borderColor && computed.borderColor.includes('oklch')) {
-              el.style.borderColor = convertColor(computed.borderColor);
-            }
-          });
+          // Normalize all modern CSS colors (oklch, oklab, color-mix, etc.) to standard rgb/rgba
+          sanitizeClonedDocumentColors(clonedDoc, clonedTarget);
         },
       });
 
@@ -178,7 +159,31 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
         if (res.ok) {
           const data = await res.json();
           if (data.success && data.order) {
-            setLiveOrder((prev: any) => ({ ...prev, ...data.order }));
+            setLiveOrder((prev: any) => {
+              const prevItems = Array.isArray(prev?.items) ? prev.items : [];
+              const nextItems = Array.isArray(data.order.items)
+                ? data.order.items.map((it: any, idx: number) => {
+                    const prevMatch =
+                      prevItems.find(
+                        (p: any) =>
+                          p &&
+                          String(p.product_id || '') === String(it.product_id || '') &&
+                          String(p.selected_color || p.selectedColor || '') === String(it.selected_color || it.selectedColor || '') &&
+                          String(p.selected_size || p.selectedSize || '') === String(it.selected_size || it.selectedSize || '')
+                      ) || prevItems[idx];
+                    return {
+                      ...it,
+                      image: it.image || it.image_url || prevMatch?.image || prevMatch?.image_url,
+                      selected_color_hex:
+                        it.selected_color_hex ||
+                        it.selectedColorHex ||
+                        prevMatch?.selected_color_hex ||
+                        prevMatch?.selectedColorHex,
+                    };
+                  })
+                : prev?.items;
+              return { ...prev, ...data.order, ...(nextItems ? { items: nextItems } : {}) };
+            });
           }
         }
       } catch {
@@ -240,16 +245,31 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
     activeOrder.items && activeOrder.items.length > 0
       ? activeOrder.items
       : activeOrder.cart && activeOrder.cart.length > 0
-      ? activeOrder.cart.map((c: any) => ({
-          product_id: c.product?.id || c.product_id,
-          title: c.product?.title || c.title || 'Product Item',
-          image: c.product?.image || c.image,
-          quantity: c.quantity || c.qty || 1,
-          price: c.product?.price ?? c.price ?? 0,
-          seller_name: c.product?.seller?.name || c.seller_name,
-          segment: c.product?.segment || c.segment,
-          sku: c.sku || (c.product?.sku) || undefined,
-        }))
+      ? activeOrder.cart.map((c: any) => {
+          const selColor = c.selected_color || c.selectedColor;
+          const selSize = c.selected_size || c.selectedSize;
+          return {
+            product_id: c.product?.id || c.product_id,
+            title: c.product?.title || c.title || 'Product Item',
+            image: c.product?.image || c.image,
+            quantity: c.quantity || c.qty || 1,
+            price: c.product?.price ?? c.price ?? 0,
+            seller_name: c.product?.seller?.name || c.seller_name,
+            segment: c.product?.segment || c.segment,
+            sku: c.sku || c.product?.sku || undefined,
+            product: c.product,
+            ...(selColor
+              ? {
+                  selected_color: selColor,
+                  selected_color_hex:
+                    c.selected_color_hex ||
+                    c.selectedColorHex ||
+                    resolveColorSwatchHex(selColor, c),
+                }
+              : {}),
+            ...(selSize ? { selected_size: selSize } : {}),
+          };
+        })
       : [];
 
   // Seller Information - Only real store/shop name
@@ -258,6 +278,18 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
     itemsList[0]?.product?.seller?.name ||
     activeOrder.seller_name ||
     'AR Market Official Seller';
+
+  const firstSellerPhone =
+    activeOrder.seller_phone ||
+    itemsList[0]?.seller_phone ||
+    itemsList[0]?.product?.seller?.phone ||
+    '01711-987654';
+
+  const firstSellerEmail =
+    activeOrder.seller_email ||
+    itemsList[0]?.seller_email ||
+    itemsList[0]?.product?.seller?.email ||
+    'seller@armarketbd.com';
 
   const firstVendorType =
     activeOrder.vendor_type ||
@@ -596,32 +628,45 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
         {/* HEADER: LOGO, MARKETPLACE NAME & HANDWRITTEN TAGLINE                       */}
         {/* ========================================================================= */}
         <div className="relative p-6 sm:p-9 pb-4 sm:pb-6 flex items-start justify-between gap-4 border-b border-slate-200/80">
-          {/* Left: AR MARKET BD Logo */}
-          <div className="flex items-center gap-3 sm:gap-4.5">
-            {/* Custom sharp stylized AR Monogram SVG */}
-            <div className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 flex items-center justify-center">
-              <svg viewBox="0 0 100 100" className="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* A letter block */}
-                <path d="M10 88L42 16H58L34 88H10Z" fill="#008080" />
-                {/* Crossbar of A & connection */}
-                <path d="M26 62H68L60 76H21L26 62Z" fill="#008080" />
-                {/* R letter loop and leg */}
-                <path
-                  d="M48 16H80C89 16 95 23 95 34C95 45 88 52 79 53L94 88H76L64 56H48V16ZM64 42H75C80 42 83 39 83 34C83 29 80 26 75 26H64V42Z"
-                  fill="#008080"
-                />
-              </svg>
+          {/* Left: Custom Invoice Logo or Default AR MARKET BD Lockup */}
+          {invoiceLogoUrl && !invoiceLogoError ? (
+            <div className="flex items-center">
+              <img
+                src={invoiceLogoUrl}
+                alt="Invoice Logo"
+                crossOrigin="anonymous"
+                referrerPolicy="no-referrer"
+                onError={() => setInvoiceLogoError(true)}
+                className="max-h-16 sm:max-h-20 w-auto max-w-[260px] object-contain"
+              />
             </div>
+          ) : (
+            <div className="flex items-center gap-3 sm:gap-4.5">
+              {/* Custom sharp stylized AR Monogram SVG */}
+              <div className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 flex items-center justify-center">
+                <svg viewBox="0 0 100 100" className="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  {/* A letter block */}
+                  <path d="M10 88L42 16H58L34 88H10Z" fill="#008080" />
+                  {/* Crossbar of A & connection */}
+                  <path d="M26 62H68L60 76H21L26 62Z" fill="#008080" />
+                  {/* R letter loop and leg */}
+                  <path
+                    d="M48 16H80C89 16 95 23 95 34C95 45 88 52 79 53L94 88H76L64 56H48V16ZM64 42H75C80 42 83 39 83 34C83 29 80 26 75 26H64V42Z"
+                    fill="#008080"
+                  />
+                </svg>
+              </div>
 
-            <div>
-              <h1 className="text-2xl sm:text-3xl lg:text-[34px] font-black text-[#133240] tracking-tight font-display leading-none">
-                AR MARKET BD
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-500 font-semibold tracking-wide mt-1">
-                Bangladesh B2B & B2C Marketplace
-              </p>
+              <div>
+                <h1 className="text-2xl sm:text-3xl lg:text-[34px] font-black text-[#133240] tracking-tight font-display leading-none">
+                  AR MARKET BD
+                </h1>
+                <p className="text-[11px] sm:text-xs text-slate-500 font-semibold tracking-wide mt-1">
+                  Bangladesh B2B &amp; B2C Marketplace
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Right: Handwritten Tagline with swoop and spacing away from the corner triangle */}
           <div className="text-right pr-6 sm:pr-10 z-0">
@@ -738,9 +783,9 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
               className="w-22 h-22 sm:w-24 sm:h-24 p-1.5 bg-white border border-slate-300 hover:border-teal-400 rounded-xl shadow-xs flex items-center justify-center transition-all cursor-pointer group hover:shadow-md"
               title="Click or scan to open real-time tracking"
             >
-              {qrCodeDataUrl ? (
+              {qrCodeDataUrl && qrCodeDataUrl.trim() ? (
                 <img
-                  src={qrCodeDataUrl}
+                  src={qrCodeDataUrl.trim()}
                   alt={`QR Code for Order ${orderIdDisplay}`}
                   className="w-full h-full object-contain rounded-lg"
                   style={{ imageRendering: 'pixelated' }}
@@ -836,6 +881,20 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
                     {firstVendorType}
                   </span>
                 </div>
+                {!isSellerView && (
+                  <div className="space-y-1 text-xs text-slate-700 pt-1">
+                    <div className="flex gap-2">
+                      <span className="w-16 font-medium text-slate-600">Phone</span>
+                      <span>:</span>
+                      <span className="font-bold text-slate-900 font-mono">{firstSellerPhone}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <span className="w-16 font-medium text-slate-600">Email</span>
+                      <span>:</span>
+                      <span className="text-slate-700 font-medium">{firstSellerEmail}</span>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -878,34 +937,86 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
                       item.sku ||
                       (item.product_id ? `AR-${String(item.product_id).slice(-4).toUpperCase()}` : `AR-${(idx + 1).toString().padStart(3, '0')}`);
                     const itemTotal = itemQty * itemPrice;
+                    const selectedColor = String(item.selected_color || item.selectedColor || '').trim();
+                    const selectedSize = String(item.selected_size || item.selectedSize || '').trim();
+                    const colorSwatchHex = selectedColor ? resolveColorSwatchHex(selectedColor, item) : '';
 
                     return (
                       <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
                         <td className="py-3.5 px-4 sm:px-6">
-                          <div className="flex items-center gap-3">
-                            {itemImg ? (
-                              <img
-                                src={itemImg}
-                                alt={itemTitle}
-                                referrerPolicy="no-referrer"
-                                className="w-12 h-12 sm:w-14 sm:h-14 object-cover rounded-xl border border-slate-200 bg-slate-50 shrink-0"
-                                onError={(e) => {
-                                  (e.target as HTMLElement).style.display = 'none';
-                                }}
-                              />
-                            ) : (
-                              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl border border-teal-200 bg-teal-50/80 flex items-center justify-center text-[#008080] font-black text-xs shrink-0 uppercase">
-                                {itemTitle.slice(0, 2)}
+                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between print:flex-row print:items-center print:justify-between gap-2 sm:gap-4">
+                            <div className="flex items-center gap-3 min-w-0">
+                              {itemImg && String(itemImg).trim() ? (
+                                <img
+                                  src={String(itemImg).trim()}
+                                  alt={itemTitle}
+                                  referrerPolicy="no-referrer"
+                                  className="w-12 h-12 sm:w-14 sm:h-14 object-cover rounded-xl border border-slate-200 bg-slate-50 shrink-0"
+                                  onError={(e) => {
+                                    (e.target as HTMLElement).style.display = 'none';
+                                  }}
+                                />
+                              ) : (
+                                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl border border-teal-200 bg-teal-50/80 flex items-center justify-center text-[#008080] font-black text-xs shrink-0 uppercase">
+                                  {itemTitle.slice(0, 2)}
+                                </div>
+                              )}
+                              <div className="min-w-0" data-testid="invoice-item-info">
+                                <p className="font-bold text-slate-900 leading-snug line-clamp-2">
+                                  {itemTitle}
+                                </p>
+                                <p className="text-[11px] text-slate-400 font-mono mt-0.5 uppercase tracking-wide">
+                                  SKU: {itemSku}
+                                </p>
+                              </div>
+                            </div>
+
+                            {(selectedColor || selectedSize) && (
+                              <div
+                                className="flex flex-wrap sm:flex-col sm:items-start print:flex-col print:items-start items-center gap-1.5 pl-[60px] sm:pl-0 print:pl-0 shrink-0 sm:min-w-[140px] print:min-w-[140px]"
+                                data-testid="invoice-item-attributes"
+                              >
+                                {selectedColor && (
+                                  <span
+                                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#133240] bg-[#f0faf9] border border-[#b2e5e0] px-2.5 py-0.5 rounded-md whitespace-nowrap"
+                                    data-testid="invoice-item-color"
+                                    style={{
+                                      WebkitPrintColorAdjust: 'exact',
+                                      printColorAdjust: 'exact',
+                                    }}
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      data-testid="invoice-item-color-swatch"
+                                      className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
+                                      style={{
+                                        backgroundColor: colorSwatchHex,
+                                        border: '1px solid #94a3b8',
+                                        WebkitPrintColorAdjust: 'exact',
+                                        printColorAdjust: 'exact',
+                                      }}
+                                    />
+                                    <span>
+                                      Color: <strong className="font-bold text-[#008080]">{selectedColor}</strong>
+                                    </span>
+                                  </span>
+                                )}
+                                {selectedSize && (
+                                  <span
+                                    className="inline-flex items-center text-[11px] font-semibold text-[#133240] bg-[#f8fafc] border border-[#e2e8f0] px-2.5 py-0.5 rounded-md whitespace-nowrap"
+                                    data-testid="invoice-item-size"
+                                    style={{
+                                      WebkitPrintColorAdjust: 'exact',
+                                      printColorAdjust: 'exact',
+                                    }}
+                                  >
+                                    <span>
+                                      Size: <strong className="font-bold text-[#008080]">{selectedSize}</strong>
+                                    </span>
+                                  </span>
+                                )}
                               </div>
                             )}
-                            <div>
-                              <p className="font-bold text-slate-900 leading-snug line-clamp-2">
-                                {itemTitle}
-                              </p>
-                              <p className="text-[11px] text-slate-400 font-mono mt-0.5 uppercase tracking-wide">
-                                SKU: {itemSku}
-                              </p>
-                            </div>
                           </div>
                         </td>
                         <td className="py-3.5 px-3 text-center font-bold text-slate-900 font-mono">

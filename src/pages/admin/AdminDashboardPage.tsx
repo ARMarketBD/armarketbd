@@ -29,6 +29,8 @@ import { SellerWithdrawalsView } from '../../components/admin/views/SellerWithdr
 import { FeedPostManagementView } from '../../components/admin/views/FeedPostManagementView';
 import { ManageMarketFeedView } from '../../components/admin/views/ManageMarketFeedView';
 import { BlogManagementView } from '../../components/admin/views/BlogManagementView';
+import { LevelManagementView } from '../../components/admin/views/LevelManagementView';
+import { EmployeeAccessControlView } from '../../components/admin/views/EmployeeAccessControlView';
 import { GeneralModuleView } from '../../components/admin/views/GeneralModuleView';
 import { useAuth } from '../../context/AuthContext';
 import { adminApi } from '../../services/adminApi';
@@ -54,6 +56,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       if (p.includes('/admin/brand')) return 'brand';
       if (p.includes('/admin/commission')) return 'commission-settings';
       if (p.includes('/admin/blog')) return 'blog-management';
+      if (p.includes('/admin/levels/seller')) return 'level-management-seller';
+      if (p.includes('/admin/levels/customer')) return 'level-management-customer';
+      if (p.includes('/admin/levels/settings')) return 'level-management-settings';
+      if (p.includes('/admin/levels')) return 'level-management';
     }
     return 'overview';
   });
@@ -516,6 +522,32 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 <SellerWithdrawalsView onShowToast={onShowToast} />
               )}
 
+              {(activeView === 'level-management' ||
+                activeView === 'level-management-seller' ||
+                activeView === 'level-management-customer' ||
+                activeView === 'level-management-settings') && (
+                <LevelManagementView
+                  mode={
+                    activeView === 'level-management-seller'
+                      ? 'seller'
+                      : activeView === 'level-management-customer'
+                      ? 'customer'
+                      : activeView === 'level-management-settings'
+                      ? 'settings'
+                      : 'overview'
+                  }
+                  onNavigateView={(view) => setActiveView(view)}
+                  onShowToast={onShowToast}
+                />
+              )}
+
+              {(activeView === 'role-permission' || activeView === 'admin-management') && (
+                <EmployeeAccessControlView
+                  mode={activeView === 'admin-management' ? 'admin-management' : 'role-permission'}
+                  onShowToast={onShowToast}
+                />
+              )}
+
               {/* All other modules handled smoothly with specialized controls */}
               {![
                 'overview',
@@ -549,6 +581,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 'manage-feed-post',
                 'manage-market-feed',
                 'blog-management',
+                'level-management',
+                'level-management-seller',
+                'level-management-customer',
+                'level-management-settings',
+                'role-permission',
+                'admin-management',
               ].includes(activeView) && (
                 <GeneralModuleView
                   viewKey={activeView}

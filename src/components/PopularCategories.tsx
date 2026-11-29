@@ -228,18 +228,20 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
             className="md:col-span-4 bg-slate-900 text-white p-4 sm:p-5 relative overflow-hidden shadow-md flex flex-col justify-between min-h-[170px] sm:min-h-[185px] lg:min-h-[190px] rounded-2xl border border-teal-600/30 cursor-pointer group"
           >
             {/* Full Card Area Background Picture (Full Image Display - No Filters) */}
-            {categoryBanners.length > 0 ? (
-              categoryBanners.map((banner, idx) => (
-                <OptimizedImage
-                  key={banner.id || idx}
-                  src={banner.imageUrl}
-                  alt="Shop by Category Banner"
-                  sizes="(max-width: 768px) 100vw, 33vw"
-                  className={`absolute inset-0 w-full h-full object-cover object-center rounded-2xl transition-all duration-700 group-hover:scale-105 ${
-                    idx === currentCatIndex ? 'opacity-100 z-0' : 'opacity-0 -z-10'
-                  }`}
-                />
-              ))
+            {categoryBanners.some((b) => b.imageUrl && b.imageUrl.trim()) ? (
+              categoryBanners
+                .filter((b) => b.imageUrl && b.imageUrl.trim())
+                .map((banner, idx) => (
+                  <OptimizedImage
+                    key={banner.id || idx}
+                    src={banner.imageUrl}
+                    alt="Shop by Category Banner"
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className={`absolute inset-0 w-full h-full object-cover object-center rounded-2xl transition-all duration-700 group-hover:scale-105 ${
+                      idx === currentCatIndex ? 'opacity-100 z-0' : 'opacity-0 -z-10'
+                    }`}
+                  />
+                ))
             ) : (
               <OptimizedImage
                 src={categoryBannerImg}

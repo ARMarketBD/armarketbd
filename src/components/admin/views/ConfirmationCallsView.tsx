@@ -36,6 +36,8 @@ import {
   FailedCallItem,
   ConfirmedCallItem,
 } from '../../../services/adminApi';
+import { usePagination } from '../../../hooks/usePagination';
+import { PaginationControl } from '../../PaginationControl';
 
 interface ConfirmationCallsViewProps {
   onShowToast: (msg: string) => void;
@@ -185,6 +187,24 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
   const filteredQueue = queuedCalls.filter(matchesSearch);
   const filteredFailed = failedCalls.filter(matchesSearch);
   const filteredConfirmed = confirmedCalls.filter(matchesSearch);
+
+  const queuePagination = usePagination({
+    totalItems: filteredQueue.length,
+    resetKey: [activeTab, searchQuery],
+  });
+  const paginatedQueue = queuePagination.paginateItems(filteredQueue);
+
+  const failedPagination = usePagination({
+    totalItems: filteredFailed.length,
+    resetKey: [activeTab, searchQuery],
+  });
+  const paginatedFailed = failedPagination.paginateItems(filteredFailed);
+
+  const confirmedPagination = usePagination({
+    totalItems: filteredConfirmed.length,
+    resetKey: [activeTab, searchQuery],
+  });
+  const paginatedConfirmed = confirmedPagination.paginateItems(filteredConfirmed);
 
   // Compute live duration formatted mm:ss
   const formatDuration = (baseSeconds: number, startedAt: number) => {
@@ -582,7 +602,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredQueue.map((item) => (
+                    {paginatedQueue.map((item) => (
                       <tr key={item.orderId} className="hover:bg-amber-50/40 transition-colors">
                         <td className="py-3 px-3">
                           <span className="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-amber-100 text-amber-900 font-mono font-black text-xs border border-amber-300">
@@ -640,6 +660,16 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
               </div>
             )}
           </div>
+          <PaginationControl
+            page={queuePagination.page}
+            pageSize={queuePagination.pageSize}
+            totalItems={queuePagination.totalItems}
+            totalPages={queuePagination.totalPages}
+            onPageChange={queuePagination.setPage}
+            onPageSizeChange={queuePagination.setPageSize}
+            itemLabel="queued calls"
+            hideWhenEmpty
+          />
         </div>
       )}
 
@@ -681,7 +711,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredFailed.map((item) => (
+                    {paginatedFailed.map((item) => (
                       <tr key={item.orderId} className="hover:bg-rose-50/40 transition-colors">
                         <td className="py-3 px-3 font-mono font-bold">
                           <div className="text-slate-900">{item.orderId}</div>
@@ -759,6 +789,16 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
               </div>
             )}
           </div>
+          <PaginationControl
+            page={failedPagination.page}
+            pageSize={failedPagination.pageSize}
+            totalItems={failedPagination.totalItems}
+            totalPages={failedPagination.totalPages}
+            onPageChange={failedPagination.setPage}
+            onPageSizeChange={failedPagination.setPageSize}
+            itemLabel="failed calls"
+            hideWhenEmpty
+          />
         </div>
       )}
 
@@ -787,7 +827,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredConfirmed.map((item) => (
+                {paginatedConfirmed.map((item) => (
                   <tr key={item.orderId} className="hover:bg-slate-50 transition-colors">
                     <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
                       {item.orderId}
@@ -813,6 +853,16 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
               </tbody>
             </table>
           </div>
+          <PaginationControl
+            page={confirmedPagination.page}
+            pageSize={confirmedPagination.pageSize}
+            totalItems={confirmedPagination.totalItems}
+            totalPages={confirmedPagination.totalPages}
+            onPageChange={confirmedPagination.setPage}
+            onPageSizeChange={confirmedPagination.setPageSize}
+            itemLabel="confirmed calls"
+            hideWhenEmpty
+          />
         </div>
       )}
     </div>

@@ -45,10 +45,18 @@ import {
   CategoryCommissionRule,
   SellerCommissionRule,
   CommissionReportSummary,
+  CommissionAuditLogItem,
   DEFAULT_COMMISSION_CONFIG,
 } from '../../../services/commissionService';
+import {
+  CommissionFreeDurationUnit,
+  computeCommissionFreeWindow,
+  getCommissionFreeStatus,
+} from '../../../utils/commissionFree';
 import { categoryService, CategoryItem } from '../../../services/categoryService';
 import { adminApi, SellerRecord } from '../../../services/adminApi';
+import { usePagination } from '../../../hooks/usePagination';
+import { PaginationControl } from '../../PaginationControl';
 
 const FALLBACK_SELLERS: SellerRecord[] = [
   {
@@ -212,49 +220,41 @@ const SearchableSellerDropdown: React.FC<SearchableSellerDropdownProps> = ({
           setIsOpen((prev) => !prev);
           setSearchQuery('');
         }}
-        className={`w-full text-left px-3 py-2.5 text-xs font-bold rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 shadow-2xs ${
-          isAmber
-            ? isOpen
-              ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-400/20 text-black'
-              : 'bg-white border-amber-300/90 hover:border-amber-500 text-black'
-            : isOpen
-              ? 'bg-teal-50 border-[#008080] ring-2 ring-[#008080]/20 text-black'
-              : 'bg-white border-slate-300 hover:border-[#008080] text-black'
+        className={`w-full text-left px-3.5 py-2.5 text-sm font-semibold rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+          isOpen
+            ? 'bg-teal-50/70 border-[#008080] ring-2 ring-[#008080]/15 text-slate-900'
+            : 'bg-white border-slate-200 hover:border-[#008080] text-slate-900'
         }`}
       >
-        <div className="flex items-center gap-2 min-w-0 overflow-hidden">
-          <div
-            className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 text-[11px] font-black ${
-              isAmber ? 'bg-amber-400 text-slate-950' : 'bg-[#0f766e] text-white'
-            }`}
-          >
+        <div className="flex items-center gap-2.5 min-w-0 overflow-hidden">
+          <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-[#008080] text-white">
             <Store className="w-3.5 h-3.5" />
           </div>
           {selectedSeller ? (
-            <div className="truncate flex items-center gap-1.5 min-w-0">
-              <span className="font-black text-black truncate text-xs sm:text-sm">
+            <div className="truncate flex items-center gap-2 min-w-0">
+              <span className="font-bold text-slate-900 truncate text-sm">
                 {selectedSeller.name}
               </span>
-              <span className="shrink-0 px-1.5 py-0.2 text-[10px] font-mono font-black bg-slate-900 text-white rounded shadow-2xs">
+              <span className="shrink-0 px-1.5 py-0.5 text-[11px] font-mono font-semibold bg-slate-100 text-slate-700 rounded border border-slate-200">
                 {selectedSeller.shop_id || 'Shop'}
               </span>
               {selectedSeller.store_name && (
-                <span className="hidden sm:inline text-black font-black truncate text-xs">
-                  • {selectedSeller.store_name}
+                <span className="hidden sm:inline text-slate-600 font-medium truncate text-xs">
+                  · {selectedSeller.store_name}
                 </span>
               )}
-              <span className="hidden md:inline px-1.5 py-0.2 text-[9px] font-black bg-teal-100 text-[#064e3b] rounded border border-teal-300">
+              <span className="hidden md:inline px-2 py-0.5 text-[11px] font-semibold bg-teal-50 text-[#008080] rounded border border-[#008080]/20">
                 {selectedSeller.business_type || 'Retailer'}
               </span>
             </div>
           ) : (
-            <span className="text-slate-500 font-bold">{placeholder}</span>
+            <span className="text-slate-500 font-medium">{placeholder}</span>
           )}
         </div>
 
         <ChevronDown
-          className={`w-4 h-4 text-black shrink-0 transition-transform duration-200 ${
-            isOpen ? 'rotate-180 text-black' : ''
+          className={`w-4 h-4 text-slate-600 shrink-0 transition-transform duration-200 ${
+            isOpen ? 'rotate-180 text-[#008080]' : ''
           }`}
         />
       </button>
@@ -311,13 +311,13 @@ const SearchableSellerDropdown: React.FC<SearchableSellerDropdownProps> = ({
                 </button>
               </div>
             ) : (
-              filteredSellers.map((seller) => {
+              filteredSellers.map((seller, idx) => {
                 const isSelected = seller.id === selectedId;
                 const customRule = sellerCommissionRules.find((r) => r.seller_id === seller.id && r.seller_commission_active);
 
                 return (
                   <button
-                    key={seller.id}
+                    key={`comm-seller-${seller.id || 'sel'}-${idx}`}
                     type="button"
                     onClick={() => {
                       onSelect(seller.id, seller);
@@ -326,61 +326,44 @@ const SearchableSellerDropdown: React.FC<SearchableSellerDropdownProps> = ({
                     }}
                     className={`w-full text-left p-3.5 transition-colors flex items-start justify-between gap-3 cursor-pointer border-b border-slate-100 last:border-b-0 ${
                       isSelected
-                        ? isAmber
-                          ? 'bg-amber-100/90 hover:bg-amber-200/80 ring-1 ring-amber-400'
-                          : 'bg-teal-100/90 hover:bg-teal-200/80 ring-1 ring-teal-500'
-                        : 'hover:bg-slate-100/90 bg-white'
+                        ? 'bg-teal-50 hover:bg-teal-100/70'
+                        : 'hover:bg-slate-50 bg-white'
                     }`}
                   >
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-black text-sm text-black tracking-tight">
+                        <span className="font-bold text-sm text-slate-900 tracking-tight">
                           {seller.name}
                         </span>
-                        <span className="px-2 py-0.5 text-[10px] font-mono font-black bg-slate-900 text-white rounded shadow-2xs">
+                        <span className="px-2 py-0.5 text-[11px] font-mono font-semibold bg-slate-100 text-slate-700 rounded border border-slate-200">
                           {seller.shop_id || 'ID'}
                         </span>
-                        <span className="px-2 py-0.5 text-[10px] font-black bg-teal-100 text-[#064e3b] rounded border border-teal-300">
+                        <span className="px-2 py-0.5 text-[11px] font-semibold bg-teal-50 text-[#008080] rounded border border-[#008080]/20">
                           {seller.business_type || 'Retailer'}
                         </span>
                         {customRule && (
-                          <span className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wide bg-amber-400 text-slate-950 rounded-full border border-amber-500 shadow-2xs">
-                            ⭐ {customRule.seller_commission_percent}% Custom
+                          <span className="px-2 py-0.5 text-[11px] font-bold bg-[#008080] text-white rounded">
+                            {customRule.seller_commission_percent}% Custom
                           </span>
                         )}
                       </div>
 
                       {seller.store_name && (
-                        <div className="text-xs font-black text-black flex items-center gap-1">
-                          <span>🏪 Store:</span>
-                          <span className="text-black font-extrabold">{seller.store_name}</span>
+                        <div className="text-xs font-semibold text-slate-700">
+                          {seller.store_name}
                         </div>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-black font-mono font-black">
-                        {seller.phone && (
-                          <span className="bg-slate-100 px-1.5 py-0.5 rounded border border-slate-300 text-black">
-                            📞 {seller.phone}
-                          </span>
-                        )}
-                        {seller.email && (
-                          <span className="bg-slate-100 px-1.5 py-0.5 rounded border border-slate-300 text-black">
-                            ✉️ {seller.email}
-                          </span>
-                        )}
-                        <span className="bg-slate-100 px-1.5 py-0.5 rounded border border-slate-300 text-black font-bold">
-                          ID: {seller.id}
-                        </span>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 font-mono">
+                        {seller.phone && <span>{seller.phone}</span>}
+                        {seller.email && <span>{seller.email}</span>}
+                        <span>ID: {seller.id}</span>
                       </div>
                     </div>
 
                     {isSelected && (
-                      <div
-                        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 shadow-xs ${
-                          isAmber ? 'bg-amber-500 text-slate-950 ring-2 ring-amber-600' : 'bg-[#0f766e] text-white ring-2 ring-teal-600'
-                        }`}
-                      >
-                        <Check className="w-4 h-4 stroke-[3]" />
+                      <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-[#008080] text-white">
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
                       </div>
                     )}
                   </button>
@@ -468,33 +451,33 @@ const SearchableCategoryDropdown: React.FC<SearchableCategoryDropdownProps> = ({
           setIsOpen((prev) => !prev);
           setSearchQuery('');
         }}
-        className={`w-full text-left px-3 py-2.5 text-xs font-bold rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 shadow-2xs ${
+        className={`w-full text-left px-3.5 py-2.5 text-sm font-semibold rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
           isOpen
-            ? 'bg-teal-50 border-[#008080] ring-2 ring-[#008080]/20 text-black'
-            : 'bg-white border-slate-300 hover:border-[#008080] text-black'
+            ? 'bg-teal-50/70 border-[#008080] ring-2 ring-[#008080]/15 text-slate-900'
+            : 'bg-white border-slate-200 hover:border-[#008080] text-slate-900'
         }`}
       >
-        <div className="flex items-center gap-2 min-w-0 overflow-hidden">
-          <div className="w-6 h-6 rounded-lg bg-[#0f766e] text-white flex items-center justify-center shrink-0 text-[11px] font-black">
+        <div className="flex items-center gap-2.5 min-w-0 overflow-hidden">
+          <div className="w-7 h-7 rounded-lg bg-[#008080] text-white flex items-center justify-center shrink-0">
             <FolderTree className="w-3.5 h-3.5" />
           </div>
           {selectedCategory ? (
-            <div className="truncate flex items-center gap-1.5 min-w-0">
-              <span className="font-black text-black truncate text-xs sm:text-sm">
+            <div className="truncate flex items-center gap-2 min-w-0">
+              <span className="font-bold text-slate-900 truncate text-sm">
                 {selectedCategory.name}
               </span>
-              <span className="shrink-0 px-1.5 py-0.2 text-[10px] font-mono font-black bg-slate-100 text-black rounded border border-slate-300">
+              <span className="shrink-0 px-1.5 py-0.5 text-[11px] font-mono font-semibold bg-slate-100 text-slate-600 rounded border border-slate-200">
                 {selectedCategory.slug || selectedCategory.id}
               </span>
             </div>
           ) : (
-            <span className="text-slate-500 font-bold">{placeholder}</span>
+            <span className="text-slate-500 font-medium">{placeholder}</span>
           )}
         </div>
 
         <ChevronDown
-          className={`w-4 h-4 text-black shrink-0 transition-transform duration-200 ${
-            isOpen ? 'rotate-180 text-black' : ''
+          className={`w-4 h-4 text-slate-600 shrink-0 transition-transform duration-200 ${
+            isOpen ? 'rotate-180 text-[#008080]' : ''
           }`}
         />
       </button>
@@ -619,6 +602,11 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Config State
   const [config, setConfig] = useState<CommissionSettingsConfig>(() => commissionService.getSettings());
+  const [durationInput, setDurationInput] = useState<string>(() =>
+    String(commissionService.getSettings().new_seller_commission_free_duration ?? 30)
+  );
+  const [durationError, setDurationError] = useState<string>('');
+  const [auditLogs, setAuditLogs] = useState<CommissionAuditLogItem[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
   // Available Data lists
@@ -679,6 +667,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
   const [testSellerId, setTestSellerId] = useState<string>('usr_demo_seller');
   const [testCategoryId, setTestCategoryId] = useState<string>('cat-fashion');
   const [testIsCod, setTestIsCod] = useState<boolean>(true);
+  const [testSimulateCommissionFree, setTestSimulateCommissionFree] = useState<boolean>(false);
 
   // Reports Filter State
   const [reportDateFilter, setReportDateFilter] = useState<'daily' | 'weekly' | 'monthly' | 'custom'>('monthly');
@@ -728,6 +717,62 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
     return commissionService.canAccessCommissionSettings(user);
   }, [user]);
 
+  // Fetch authoritative server settings & audit logs when permitted
+  useEffect(() => {
+    if (!isPermitted) return;
+    let cancelled = false;
+    commissionService.fetchSettingsFromServer().then((res) => {
+      if (cancelled) return;
+      if (res.settings) {
+        setConfig(res.settings);
+        setDurationInput(String(res.settings.new_seller_commission_free_duration ?? 30));
+      }
+      if (Array.isArray(res.auditLogs)) {
+        setAuditLogs(res.auditLogs);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isPermitted]);
+
+  const selectedTestSeller = useMemo(() => {
+    return sellers.find((s) => s.id === testSellerId);
+  }, [sellers, testSellerId]);
+
+  const selectedTestSellerFreeStatus = useMemo(() => {
+    return getCommissionFreeStatus(selectedTestSeller);
+  }, [selectedTestSeller]);
+
+  const commissionFreePreview = useMemo(() => {
+    const parsed = Number(durationInput);
+    const validDuration = Number.isInteger(parsed) && parsed >= 1 ? parsed : config.new_seller_commission_free_duration || 30;
+    const sampleWindow = computeCommissionFreeWindow(
+      '2026-12-01T00:00:00.000Z',
+      validDuration,
+      config.new_seller_commission_free_unit
+    );
+    const endDateObj = new Date(sampleWindow.end_at);
+    const lastFreeObj = new Date(endDateObj.getTime() - 1000);
+    return {
+      duration: validDuration,
+      unit: config.new_seller_commission_free_unit,
+      startLabel: 'Dec 1, 2026',
+      lastFreeLabel: lastFreeObj.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }),
+      normalStartLabel: endDateObj.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }),
+    };
+  }, [durationInput, config.new_seller_commission_free_duration, config.new_seller_commission_free_unit]);
+
   // Compute live test calculation
   const liveCalculation = useMemo(() => {
     const targetSeller = sellers.find((s) => s.id === testSellerId);
@@ -741,10 +786,13 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
         category_id: testCategoryId,
         category_name: targetCat?.name,
         is_cod: testIsCod,
+        seller_commission_free_start_at: targetSeller?.commission_free_start_at,
+        seller_commission_free_end_at: targetSeller?.commission_free_end_at,
+        simulate_commission_free: testSimulateCommissionFree,
       },
       config
     );
-  }, [testSaleAmount, testSellerId, testCategoryId, testIsCod, sellers, categories, config]);
+  }, [testSaleAmount, testSellerId, testCategoryId, testIsCod, testSimulateCommissionFree, sellers, categories, config]);
 
   // Compute report data
   const reportData: CommissionReportSummary = useMemo(() => {
@@ -768,15 +816,52 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
     );
   }, [reportData.orders, reportSearchQuery]);
 
+  const categoryRulePagination = usePagination({
+    totalItems: config.category_commissions.length,
+    resetKey: [activeMainTab],
+  });
+  const paginatedCategoryRules = categoryRulePagination.paginateItems(config.category_commissions);
+
+  const sellerRulePagination = usePagination({
+    totalItems: config.seller_commissions.length,
+    resetKey: [activeMainTab],
+  });
+  const paginatedSellerRules = sellerRulePagination.paginateItems(config.seller_commissions);
+
+  const reportOrdersPagination = usePagination({
+    totalItems: filteredReportOrders.length,
+    resetKey: [activeMainTab, reportSubTab, reportDateFilter, customStartDate, customEndDate, reportSearchQuery],
+  });
+  const paginatedReportOrders = reportOrdersPagination.paginateItems(filteredReportOrders);
+
+  const categoryReportPagination = usePagination({
+    totalItems: reportData.category_report.length,
+    resetKey: [activeMainTab, reportSubTab, reportDateFilter, customStartDate, customEndDate],
+  });
+  const paginatedCategoryReport = categoryReportPagination.paginateItems(reportData.category_report);
+
+  const sellerReportPagination = usePagination({
+    totalItems: reportData.seller_report.length,
+    resetKey: [activeMainTab, reportSubTab, reportDateFilter, customStartDate, customEndDate],
+  });
+  const paginatedSellerReport = sellerReportPagination.paginateItems(reportData.seller_report);
+
+  const auditLogsPagination = usePagination({
+    totalItems: auditLogs.length,
+    resetKey: [activeMainTab, auditLogs.length],
+  });
+  const paginatedAuditLogs = auditLogsPagination.paginateItems(auditLogs);
+
   // Save Platform-wise Commission
   const handleSavePlatformCommission = async () => {
     setIsSaving(true);
     try {
-      const updated = await commissionService.saveSettings(config);
-      setConfig(updated);
+      const result = await commissionService.saveSettingsWithAudit(config);
+      setConfig(result.settings);
+      if (result.auditLogs.length > 0) setAuditLogs(result.auditLogs);
       onShowToast('Platform-wise global commission settings saved successfully.');
-    } catch {
-      onShowToast('Failed to save settings.');
+    } catch (err: any) {
+      onShowToast(err?.message || 'Failed to save settings.');
     } finally {
       setIsSaving(false);
     }
@@ -786,11 +871,51 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
   const handleSaveCodCommission = async () => {
     setIsSaving(true);
     try {
-      const updated = await commissionService.saveSettings(config);
-      setConfig(updated);
+      const result = await commissionService.saveSettingsWithAudit(config);
+      setConfig(result.settings);
+      if (result.auditLogs.length > 0) setAuditLogs(result.auditLogs);
       onShowToast('COD Commission rates and settings saved successfully.');
-    } catch {
-      onShowToast('Failed to save settings.');
+    } catch (err: any) {
+      onShowToast(err?.message || 'Failed to save settings.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Save New Seller Commission-Free Period Policy
+  const handleSaveCommissionFreePolicy = async () => {
+    const parsedDuration = Number(durationInput.trim());
+    if (
+      !durationInput.trim() ||
+      !Number.isFinite(parsedDuration) ||
+      !Number.isInteger(parsedDuration) ||
+      parsedDuration < 1 ||
+      parsedDuration > 3650
+    ) {
+      const msg = 'Please enter a valid positive whole number (1 - 3650) for Commission-Free duration.';
+      setDurationError(msg);
+      onShowToast(msg);
+      return;
+    }
+
+    setDurationError('');
+    setIsSaving(true);
+    try {
+      const nextConfig: CommissionSettingsConfig = {
+        ...config,
+        new_seller_commission_free_duration: parsedDuration,
+      };
+      const result = await commissionService.saveSettingsWithAudit(nextConfig);
+      setConfig(result.settings);
+      setDurationInput(String(result.settings.new_seller_commission_free_duration));
+      if (result.auditLogs.length > 0) setAuditLogs(result.auditLogs);
+      onShowToast(
+        result.settings.new_seller_commission_free_enabled
+          ? `New Seller Commission-Free Period enabled (${result.settings.new_seller_commission_free_duration} ${result.settings.new_seller_commission_free_unit}).`
+          : 'New Seller Commission-Free Period policy saved (currently OFF).'
+      );
+    } catch (err: any) {
+      onShowToast(err?.message || 'Failed to save Commission-Free Period settings.');
     } finally {
       setIsSaving(false);
     }
@@ -978,31 +1103,22 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200 pb-20">
-      {/* 1. Header Card (Brand Theme with Soft Light Teal Accent & High-Contrast Bold Text) */}
-      <div className="bg-gradient-to-r from-[#f0fdf4] via-[#f0fdfa] to-[#ccfbf1]/60 rounded-2xl border-2 border-teal-600/30 p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
-            <div className="w-9 h-9 rounded-xl bg-[#0f766e] text-white flex items-center justify-center font-bold shadow-xs">
-              <Percent className="w-5 h-5" />
-            </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-[#064e3b] tracking-tight font-display">
-              Commission Settings & Settlement Engine
-            </h1>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-100 text-[#064e3b] border border-emerald-300 shadow-2xs">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Super Admin Exclusive</span>
-            </span>
+      {/* 1. Clean Header Card (Single #008080 Teal Brand Theme) */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-[#008080] text-white flex items-center justify-center shrink-0">
+            <Percent className="w-5 h-5" />
           </div>
-          <p className="text-xs sm:text-sm font-bold text-[#115e59] max-w-3xl leading-relaxed">
-            Control multi-tier marketplace commissions (Platform, Category, Seller) with strict priority resolution and independent Cash-on-Delivery (COD) settlement logic.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 bg-white/95 px-4 py-2 rounded-xl border-2 border-teal-600/30 shadow-2xs self-start md:self-auto shrink-0">
-          <div className="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-pulse" />
-          <span className="text-xs font-extrabold text-[#064e3b]">
-            Platform Certified Active
-          </span>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-display">
+              Commission Settings &amp; Settlement Engine
+            </h1>
+            <div className="flex flex-wrap items-center gap-2 mt-1 text-xs sm:text-sm font-semibold text-[#008080]">
+              <span>Super Admin Exclusive</span>
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <span className="text-slate-600">Platform Certified Active</span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1010,7 +1126,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
       <div className="flex border-b border-slate-200 gap-2">
         <button
           onClick={() => setActiveMainTab('settings')}
-          className={`flex items-center gap-2 pb-3 px-4 text-xs font-black transition-all cursor-pointer border-b-2 ${
+          className={`flex items-center gap-2 pb-3 px-4 text-sm font-bold transition-colors cursor-pointer border-b-2 whitespace-nowrap shrink-0 ${
             activeMainTab === 'settings'
               ? 'border-[#008080] text-[#008080]'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -1022,16 +1138,16 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
         <button
           onClick={() => setActiveMainTab('reports')}
-          className={`flex items-center gap-2 pb-3 px-4 text-xs font-black transition-all cursor-pointer border-b-2 ${
+          className={`flex items-center gap-2 pb-3 px-4 text-sm font-bold transition-colors cursor-pointer border-b-2 whitespace-nowrap shrink-0 ${
             activeMainTab === 'reports'
               ? 'border-[#008080] text-[#008080]'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
           <Receipt className="w-4 h-4" />
-          <span>Commission Reports & Audits</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-teal-50 text-[#008080] font-bold">
-            {reportData.total_orders_count} Orders
+          <span>Commission Reports &amp; Audits</span>
+          <span className="text-xs font-semibold text-[#008080] tabular-nums">
+            · {reportData.total_orders_count} Orders
           </span>
         </button>
       </div>
@@ -1041,43 +1157,32 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
       {/* ======================================================== */}
       {activeMainTab === 'settings' && (
         <div className="space-y-6">
-          {/* 2. Priority Rules Visual Explainer Bar (Brand Theme with High-Contrast Bold Text) */}
-          <div className="bg-gradient-to-r from-[#f0fdf4] via-[#f0fdfa] to-[#ccfbf1]/70 rounded-2xl p-5 border-2 border-teal-600/30 shadow-xs">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 mb-1.5">
-                  <div className="w-7 h-7 rounded-lg bg-[#0f766e] text-white flex items-center justify-center shadow-2xs">
-                    <Sparkles className="w-4 h-4 text-emerald-200" />
-                  </div>
-                  <span className="text-xs font-extrabold tracking-wider uppercase text-[#064e3b] font-display">
-                    Commission Priority Engine Architecture
-                  </span>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#0f766e] text-white shadow-2xs">
-                    Active Hierarchy
-                  </span>
+          {/* 2. Priority Rules Bar (Clean Single-Line Hierarchy, Unified #008080 Theme) */}
+          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-teal-50 text-[#008080] border border-[#008080]/20 flex items-center justify-center shrink-0">
+                  <Layers className="w-4 h-4" />
                 </div>
-                <h3 className="text-sm sm:text-base font-extrabold text-[#064e3b] tracking-tight">
-                  Marketplace Priority Order: Seller-wise (1st) → Category-wise (2nd) → Platform-wise (3rd)
-                </h3>
-                <p className="text-xs font-bold text-[#115e59] mt-1 leading-relaxed max-w-3xl">
-                  Only ONE marketplace commission tier is applied per order based on this strict hierarchy. Cash on Delivery (COD) Commission is always calculated separately as an independent additional deduction.
-                </p>
+                <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                  Commission Priority Engine Architecture
+                </h2>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0 bg-white/95 p-3 rounded-xl border border-teal-600/30 shadow-xs text-xs font-mono">
-                <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-amber-100 text-amber-950 border border-amber-300 font-extrabold">
+              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold">
+                <span className="px-3 py-1.5 rounded-lg bg-[#008080] text-white">
                   1. Seller (Highest)
                 </span>
-                <span className="text-[#0f766e] font-black">›</span>
-                <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-teal-100 text-teal-950 border border-teal-300 font-extrabold">
+                <span className="text-[#008080] font-bold" aria-hidden="true">›</span>
+                <span className="px-3 py-1.5 rounded-lg bg-teal-50 text-[#008080] border border-[#008080]/25">
                   2. Category
                 </span>
-                <span className="text-[#0f766e] font-black">›</span>
-                <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-sky-100 text-sky-950 border border-sky-300 font-extrabold">
+                <span className="text-[#008080] font-bold" aria-hidden="true">›</span>
+                <span className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-800 border border-slate-200">
                   3. Platform
                 </span>
-                <span className="text-slate-400 font-black">|</span>
-                <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-950 border border-emerald-300 font-extrabold">
+                <span className="text-slate-300 font-bold" aria-hidden="true">|</span>
+                <span className="px-3 py-1.5 rounded-lg bg-teal-50/70 text-[#008080] border border-[#008080]/20">
                   + COD (Independent)
                 </span>
               </div>
@@ -1085,46 +1190,40 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
           </div>
 
           {/* Interactive Live Calculation Sandbox */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
-                  <Zap className="w-3.5 h-3.5" />
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-teal-50 text-[#008080] border border-[#008080]/20 flex items-center justify-center shrink-0">
+                  <Zap className="w-4 h-4" />
                 </div>
-                <div>
-                  <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider">
-                    Interactive Priority Simulator & Live Settlement Calculator
-                  </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Test how the priority logic resolves commission rates and seller payouts for any hypothetical order in real-time.
-                  </p>
-                </div>
+                <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                  Interactive Priority Simulator &amp; Live Settlement Calculator
+                </h2>
               </div>
-              <span className="text-[11px] font-bold text-[#008080] bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200">
-                Live Preview
-              </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
                   Gross Sale Amount (BDT)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">BDT</span>
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">
+                    BDT
+                  </span>
                   <input
                     type="number"
                     min="0"
                     value={testSaleAmount}
                     onChange={(e) => setTestSaleAmount(Math.max(0, Number(e.target.value)))}
-                    className="w-full pl-12 pr-3 py-1.5 text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#008080] outline-hidden font-mono"
+                    className="w-full pl-12 pr-3.5 py-2.5 text-sm sm:text-base font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#008080] outline-hidden font-mono tabular-nums"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Select Seller (Searchable)
+                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                  Select Seller
                 </label>
                 <SearchableSellerDropdown
                   sellers={sellers}
@@ -1137,8 +1236,8 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Product Category (Searchable)
+                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                  Product Category
                 </label>
                 <SearchableCategoryDropdown
                   categories={categories}
@@ -1150,76 +1249,307 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 />
               </div>
 
-              <div className="flex flex-col justify-end">
-                <label className="flex items-center gap-2 p-2 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 cursor-pointer transition-all">
+              <div className="flex flex-col justify-end gap-2">
+                <label className="flex items-center gap-2.5 px-3 py-2 bg-slate-50 hover:bg-slate-100/80 rounded-xl border border-slate-200 cursor-pointer transition-colors">
                   <input
                     type="checkbox"
                     checked={testIsCod}
                     onChange={(e) => setTestIsCod(e.target.checked)}
                     className="w-4 h-4 text-[#008080] rounded border-slate-300 focus:ring-[#008080]"
                   />
-                  <div>
-                    <span className="text-xs font-bold text-slate-800">Cash on Delivery (COD)</span>
-                    <p className="text-[10px] text-slate-500">Apply {config.cod_commission_percent}% COD fee</p>
-                  </div>
+                  <span className="text-xs sm:text-sm font-semibold text-slate-800">
+                    Cash on Delivery ({config.cod_commission_percent}%)
+                  </span>
+                </label>
+
+                <label className="flex items-center gap-2.5 px-3 py-2 bg-teal-50/60 hover:bg-teal-50 rounded-xl border border-[#008080]/25 cursor-pointer transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={testSimulateCommissionFree || selectedTestSellerFreeStatus.isActive}
+                    disabled={selectedTestSellerFreeStatus.isActive}
+                    onChange={(e) => setTestSimulateCommissionFree(e.target.checked)}
+                    className="w-4 h-4 text-[#008080] rounded border-[#008080]/40 focus:ring-[#008080]"
+                  />
+                  <span className="text-xs sm:text-sm font-semibold text-[#008080] truncate">
+                    {selectedTestSellerFreeStatus.isActive
+                      ? `Active Seller Comm-Free (${selectedTestSellerFreeStatus.remainingDays}d left)`
+                      : 'Simulate New Seller Comm-Free (0%)'}
+                  </span>
                 </label>
               </div>
             </div>
 
-            {/* 3. Live Priority Result Box (Brand Theme with High-Contrast Bold Text) */}
-            <div className="p-4 sm:p-5 bg-gradient-to-r from-[#f0fdf4] via-[#f0fdfa] to-[#ccfbf1]/80 rounded-2xl border-2 border-teal-600/40 shadow-xs flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
-              <div className="space-y-2 text-left w-full lg:w-auto">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-black uppercase tracking-wide bg-[#0f766e] text-white shadow-2xs">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-200" />
+            {/* 3. Live Priority Result Box (Clean Unified #008080 Teal & Neutral Surfaces) */}
+            <div className="p-5 bg-teal-50/40 rounded-2xl border border-[#008080]/25 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
+              <div className="space-y-2.5 w-full lg:w-auto">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-[#008080] text-white">
+                    <CheckCircle2 className="w-4 h-4" />
                     <span>Priority Resolved: {liveCalculation.priority_level}</span>
                   </span>
-                  <span className="text-xs font-bold text-[#064e3b] font-mono bg-white px-3 py-1 rounded-lg border border-teal-300 shadow-2xs">
+                  <span className="text-xs sm:text-sm font-semibold text-slate-800 bg-white px-3 py-1.5 rounded-lg border border-slate-200">
                     Rule: {liveCalculation.applied_rule_description}
                   </span>
                 </div>
-                <div className="text-xs sm:text-sm font-bold text-[#064e3b] bg-white p-3 rounded-xl border border-teal-300 font-mono leading-relaxed shadow-2xs">
-                  Formula: BDT {liveCalculation.sale_amount.toLocaleString()} (Gross Sale) - BDT {liveCalculation.marketplace_commission_amount.toLocaleString()} (Marketplace Comm) - {liveCalculation.cod_commission_amount > 0 ? `BDT ${liveCalculation.cod_commission_amount.toLocaleString()} (COD Comm)` : 'BDT 0 (Prepaid Order)'}
+                <div className="text-sm font-semibold text-slate-800 font-mono tabular-nums">
+                  Formula: BDT {liveCalculation.sale_amount.toLocaleString()} (Gross Sale) - BDT{' '}
+                  {liveCalculation.marketplace_commission_amount.toLocaleString()} (Marketplace Comm) -{' '}
+                  {liveCalculation.cod_commission_amount > 0
+                    ? `BDT ${liveCalculation.cod_commission_amount.toLocaleString()} (COD Comm)`
+                    : 'BDT 0 (Prepaid Order)'}
                 </div>
               </div>
 
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full lg:w-auto shrink-0 justify-between sm:justify-end">
-                <div className="bg-white p-3.5 rounded-xl border-2 border-amber-300 shadow-2xs min-w-[130px] flex-1 sm:flex-initial text-center">
-                  <span className="text-[10px] font-black uppercase text-amber-900 tracking-wider block">
+              <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-3 w-full lg:w-auto shrink-0">
+                <div className="bg-white px-4 py-3 rounded-xl border border-slate-200 min-w-[140px] flex-1 sm:flex-initial text-center">
+                  <span className="text-xs font-bold text-slate-500 block">
                     Marketplace Comm.
                   </span>
-                  <div className="text-sm sm:text-base font-black text-amber-800 font-mono mt-0.5">
+                  <div className="text-base sm:text-lg font-bold text-slate-900 font-mono tabular-nums mt-0.5">
                     BDT {liveCalculation.marketplace_commission_amount.toLocaleString()}
                   </div>
-                  <span className="text-[10px] font-extrabold text-amber-950 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-300 mt-1 inline-block">
+                  <span className="text-xs font-semibold text-[#008080] mt-1 inline-block tabular-nums">
                     {liveCalculation.marketplace_commission_percent}% Applied
                   </span>
                 </div>
 
-                <div className="bg-white p-3.5 rounded-xl border-2 border-rose-300 shadow-2xs min-w-[130px] flex-1 sm:flex-initial text-center">
-                  <span className="text-[10px] font-black uppercase text-rose-900 tracking-wider block">
+                <div className="bg-white px-4 py-3 rounded-xl border border-slate-200 min-w-[140px] flex-1 sm:flex-initial text-center">
+                  <span className="text-xs font-bold text-slate-500 block">
                     COD Deduction
                   </span>
-                  <div className="text-sm sm:text-base font-black text-rose-800 font-mono mt-0.5">
+                  <div className="text-base sm:text-lg font-bold text-slate-900 font-mono tabular-nums mt-0.5">
                     BDT {liveCalculation.cod_commission_amount.toLocaleString()}
                   </div>
-                  <span className="text-[10px] font-extrabold text-rose-950 bg-rose-100 px-2 py-0.5 rounded-md border border-rose-300 mt-1 inline-block">
+                  <span className="text-xs font-semibold text-slate-600 mt-1 inline-block tabular-nums">
                     {liveCalculation.cod_commission_percent}% Extra
                   </span>
                 </div>
 
-                <div className="bg-emerald-100 p-3.5 rounded-xl border-2 border-emerald-600 shadow-2xs min-w-[150px] flex-1 sm:flex-initial text-center">
-                  <span className="text-[10px] font-black uppercase text-[#064e3b] tracking-wider block">
+                <div className="bg-white px-4 py-3 rounded-xl border-2 border-[#008080] min-w-[160px] flex-1 sm:flex-initial text-center">
+                  <span className="text-xs font-bold text-[#008080] block">
                     Net Seller Earnings
                   </span>
-                  <div className="text-base sm:text-lg font-black text-[#064e3b] font-mono mt-0.5">
+                  <div className="text-lg sm:text-xl font-extrabold text-[#008080] font-mono tabular-nums mt-0.5">
                     BDT {liveCalculation.seller_earnings.toLocaleString()}
                   </div>
-                  <span className="text-[10px] font-extrabold text-emerald-900 bg-emerald-200/80 px-2 py-0.5 rounded-md border border-emerald-400 block mt-1">
+                  <span className="text-xs font-semibold text-slate-600 block mt-1">
                     Verified Net Payout
                   </span>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* ======================================================== */}
+          {/* NEW SELLER COMMISSION-FREE PERIOD SETTINGS CARD          */}
+          {/* ======================================================== */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-teal-50 text-[#008080] border border-[#008080]/20 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                    New Seller Commission-Free Period
+                  </h2>
+                  <span
+                    className={`text-xs font-bold ${
+                      config.new_seller_commission_free_enabled ? 'text-[#008080]' : 'text-slate-500'
+                    }`}
+                  >
+                    · {config.new_seller_commission_free_enabled ? 'Enabled' : 'Disabled (OFF)'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Accessible Toggle Switch */}
+              <div className="flex items-center gap-3 self-start sm:self-auto shrink-0 bg-slate-50 px-4 py-2 rounded-xl border border-slate-200">
+                <span className="text-xs sm:text-sm font-semibold text-slate-800">
+                  Enable New Seller Commission-Free Period
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={config.new_seller_commission_free_enabled}
+                  aria-label="Enable New Seller Commission-Free Period"
+                  onClick={() =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      new_seller_commission_free_enabled: !prev.new_seller_commission_free_enabled,
+                    }))
+                  }
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                    config.new_seller_commission_free_enabled ? 'bg-[#008080]' : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                      config.new_seller_commission_free_enabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* Duration & Unit Configuration + Clean Window Preview */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="lg:col-span-7 space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="commission-free-duration-input"
+                      className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5"
+                    >
+                      Duration Length
+                    </label>
+                    <input
+                      id="commission-free-duration-input"
+                      type="number"
+                      min={1}
+                      max={3650}
+                      step={1}
+                      value={durationInput}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setDurationInput(raw);
+                        const num = Number(raw);
+                        if (raw.trim() && Number.isInteger(num) && num >= 1 && num <= 3650) {
+                          setDurationError('');
+                          setConfig((prev) => ({
+                            ...prev,
+                            new_seller_commission_free_duration: num,
+                          }));
+                        } else if (raw.trim()) {
+                          setDurationError('Enter a whole number between 1 and 3650.');
+                        }
+                      }}
+                      className={`w-full px-3.5 py-2.5 text-base font-bold text-slate-900 bg-slate-50 border rounded-xl focus:bg-white outline-hidden tabular-nums font-mono ${
+                        durationError
+                          ? 'border-rose-400 focus:border-rose-500'
+                          : 'border-slate-200 focus:border-[#008080]'
+                      }`}
+                    />
+                    {durationError && (
+                      <p className="text-xs font-semibold text-rose-600 mt-1.5">{durationError}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="commission-free-unit-select"
+                      className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5"
+                    >
+                      Duration Unit
+                    </label>
+                    <select
+                      id="commission-free-unit-select"
+                      value={config.new_seller_commission_free_unit}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          new_seller_commission_free_unit: e.target.value as CommissionFreeDurationUnit,
+                        }))
+                      }
+                      className="w-full px-3.5 py-2.5 text-sm sm:text-base font-semibold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#008080] outline-hidden cursor-pointer"
+                    >
+                      <option value="days">Days</option>
+                      <option value="months">Months</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Quick Presets */}
+                <div>
+                  <span className="block text-xs sm:text-sm font-semibold text-slate-700 mb-2">
+                    Quick Duration Presets
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { label: '7 Days', value: 7, unit: 'days' as const },
+                      { label: '15 Days', value: 15, unit: 'days' as const },
+                      { label: '30 Days', value: 30, unit: 'days' as const },
+                      { label: '1 Month', value: 1, unit: 'months' as const },
+                      { label: '2 Months', value: 2, unit: 'months' as const },
+                      { label: '3 Months', value: 3, unit: 'months' as const },
+                      { label: '6 Months', value: 6, unit: 'months' as const },
+                    ].map((preset) => {
+                      const isSelected =
+                        Number(durationInput) === preset.value &&
+                        config.new_seller_commission_free_unit === preset.unit;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => {
+                            setDurationInput(String(preset.value));
+                            setDurationError('');
+                            setConfig((prev) => ({
+                              ...prev,
+                              new_seller_commission_free_duration: preset.value,
+                              new_seller_commission_free_unit: preset.unit,
+                            }));
+                          }}
+                          className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                            isSelected
+                              ? 'bg-[#008080] text-white border-[#008080]'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#008080] hover:text-[#008080]'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column: Clean Compact Window Preview */}
+              <div className="lg:col-span-5 bg-slate-50/70 rounded-xl border border-slate-200 p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between pb-2.5 border-b border-slate-200/80">
+                  <span className="text-xs sm:text-sm font-bold text-[#008080] flex items-center gap-2">
+                    <Clock className="w-4 h-4" />
+                    <span>Window Preview</span>
+                  </span>
+                  <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums">
+                    {commissionFreePreview.duration}{' '}
+                    {commissionFreePreview.unit === 'months'
+                      ? commissionFreePreview.duration === 1
+                        ? 'Month'
+                        : 'Months'
+                      : commissionFreePreview.duration === 1
+                      ? 'Day'
+                      : 'Days'}
+                  </span>
+                </div>
+
+                <div className="space-y-2.5 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600 font-medium">Signup Start</span>
+                    <span className="font-bold text-slate-900 tabular-nums">{commissionFreePreview.startLabel}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600 font-medium">0% Free Until</span>
+                    <span className="font-bold text-[#008080] tabular-nums">{commissionFreePreview.lastFreeLabel}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600 font-medium">Normal Priority Starts</span>
+                    <span className="font-bold text-slate-900 tabular-nums">{commissionFreePreview.normalStartLabel}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-100 flex justify-end">
+              <button
+                type="button"
+                onClick={handleSaveCommissionFreePolicy}
+                disabled={isSaving}
+                className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-2"
+              >
+                <Save className="w-4 h-4" />
+                <span>{isSaving ? 'Saving...' : 'Save Commission-Free Settings'}</span>
+              </button>
             </div>
           </div>
 
@@ -1228,22 +1558,21 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
             {/* ---------------------------------------------------- */}
             {/* SECTION 1: Platform-wise Commission (Global)         */}
             {/* ---------------------------------------------------- */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-4 flex flex-col justify-between">
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5 flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 mb-4">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center font-bold">
                       <Store className="w-4 h-4" />
                     </div>
                     <div>
-                      <h2 className="text-sm font-black text-slate-900">1. Platform-wise Commission (Global)</h2>
-                      <p className="text-[11px] text-slate-400">Global fallbacks by Seller Vendor Type (3rd Priority)</p>
+                      <h2 className="text-base font-bold text-slate-900">1. Platform-wise Commission (Global)</h2>
                     </div>
                   </div>
 
                   {/* Toggle */}
                   <label className="flex items-center gap-2 cursor-pointer">
-                    <span className="text-xs font-bold text-slate-600">
+                    <span className="text-xs sm:text-sm font-semibold text-slate-600">
                       {config.platform_commission_enabled ? 'Active' : 'Disabled'}
                     </span>
                     <button
@@ -1267,90 +1596,80 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                   </label>
                 </div>
 
-                <p className="text-xs text-slate-500 mb-4 leading-relaxed">
-                  Applies globally to all sellers of the respective Seller Type when neither Seller-wise nor Category-wise commission rules exist for the item.
-                </p>
-
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {/* Retailer Rate */}
-                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase">Retailer (%)</span>
-                    <div className="relative">
-                      <input
-                        type="number"
-                        step="0.1"
-                        min="0"
-                        max="100"
-                        value={config.retailer_commission_percent}
-                        onChange={(e) =>
-                          setConfig((prev) => ({
-                            ...prev,
-                            retailer_commission_percent: Math.max(0, parseFloat(e.target.value) || 0),
-                          }))
-                        }
-                        className="w-full text-base font-black text-slate-900 bg-white border border-slate-200 rounded-lg px-2.5 py-1 focus:border-[#008080] outline-hidden"
-                      />
-                    </div>
-                    <span className="text-[10px] text-slate-400 block">Default: 3.0%</span>
+                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+                    <span className="text-xs font-bold text-slate-700 block">Retailer (%)</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="100"
+                      value={config.retailer_commission_percent}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          retailer_commission_percent: Math.max(0, parseFloat(e.target.value) || 0),
+                        }))
+                      }
+                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums"
+                    />
+                    <span className="text-xs text-slate-500 block">Default: 3.0%</span>
                   </div>
 
                   {/* Wholesaler Rate */}
-                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase">Wholesaler (%)</span>
-                    <div className="relative">
-                      <input
-                        type="number"
-                        step="0.1"
-                        min="0"
-                        max="100"
-                        value={config.wholesaler_commission_percent}
-                        onChange={(e) =>
-                          setConfig((prev) => ({
-                            ...prev,
-                            wholesaler_commission_percent: Math.max(0, parseFloat(e.target.value) || 0),
-                          }))
-                        }
-                        className="w-full text-base font-black text-slate-900 bg-white border border-slate-200 rounded-lg px-2.5 py-1 focus:border-[#008080] outline-hidden"
-                      />
-                    </div>
-                    <span className="text-[10px] text-slate-400 block">Default: 2.0%</span>
+                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+                    <span className="text-xs font-bold text-slate-700 block">Wholesaler (%)</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="100"
+                      value={config.wholesaler_commission_percent}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          wholesaler_commission_percent: Math.max(0, parseFloat(e.target.value) || 0),
+                        }))
+                      }
+                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums"
+                    />
+                    <span className="text-xs text-slate-500 block">Default: 2.0%</span>
                   </div>
 
                   {/* Importer Rate */}
-                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase">Importer (%)</span>
-                    <div className="relative">
-                      <input
-                        type="number"
-                        step="0.1"
-                        min="0"
-                        max="100"
-                        value={config.importer_commission_percent}
-                        onChange={(e) =>
-                          setConfig((prev) => ({
-                            ...prev,
-                            importer_commission_percent: Math.max(0, parseFloat(e.target.value) || 0),
-                          }))
-                        }
-                        className="w-full text-base font-black text-slate-900 bg-white border border-slate-200 rounded-lg px-2.5 py-1 focus:border-[#008080] outline-hidden"
-                      />
-                    </div>
-                    <span className="text-[10px] text-slate-400 block">Default: 1.5%</span>
+                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+                    <span className="text-xs font-bold text-slate-700 block">Importer (%)</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="100"
+                      value={config.importer_commission_percent}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          importer_commission_percent: Math.max(0, parseFloat(e.target.value) || 0),
+                        }))
+                      }
+                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums"
+                    />
+                    <span className="text-xs text-slate-500 block">Default: 1.5%</span>
                   </div>
                 </div>
               </div>
 
               <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-[11px] text-slate-400">
-                  Last updated: {new Date(config.updated_at).toLocaleDateString('en-GB')}
+                <span className="text-xs text-slate-500 tabular-nums">
+                  Updated: {new Date(config.updated_at).toLocaleDateString('en-GB')}
                 </span>
                 <button
                   type="button"
                   onClick={handleSavePlatformCommission}
                   disabled={isSaving}
-                  className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                  className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
                 >
-                  <Save className="w-3.5 h-3.5" />
+                  <Save className="w-4 h-4" />
                   <span>Save Platform Commission</span>
                 </button>
               </div>
@@ -1359,32 +1678,25 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
             {/* ---------------------------------------------------- */}
             {/* SECTION 4: COD Commission (Universal & Independent)  */}
             {/* ---------------------------------------------------- */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-4 flex flex-col justify-between">
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5 flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 mb-4">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center font-bold">
                       <Truck className="w-4 h-4" />
                     </div>
-                    <div>
-                      <h2 className="text-sm font-black text-slate-900">4. Cash on Delivery (COD) Commission</h2>
-                      <p className="text-[11px] text-slate-400">Independent universal cash handling deduction</p>
-                    </div>
+                    <h2 className="text-base font-bold text-slate-900">4. Cash on Delivery (COD) Commission</h2>
                   </div>
 
-                  <span className="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-black uppercase rounded-lg">
-                    Always Extra Deduction
+                  <span className="text-xs font-bold text-[#008080]">
+                    Independent Charge
                   </span>
-                </div>
-
-                <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-200/70 text-xs text-amber-900 mb-4 leading-relaxed">
-                  <strong>COD Settlement Rule:</strong> Cash on Delivery (COD) Commission is strictly independent and separate from Marketplace Commission. Regardless of whether Seller-wise, Category-wise, or Platform-wise commission applies, this COD percentage is additionally deducted for all payment-on-delivery orders.
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                   {/* COD Percent */}
-                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                    <label className="text-[11px] font-bold text-slate-700 block uppercase">
+                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 block">
                       COD Commission Rate (%)
                     </label>
                     <input
@@ -1399,15 +1711,15 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                           cod_commission_percent: Math.max(0, parseFloat(e.target.value) || 0),
                         }))
                       }
-                      className="w-full text-base font-black text-slate-900 bg-white border border-slate-200 rounded-lg px-2.5 py-1 focus:border-[#008080] outline-hidden"
+                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums"
                     />
-                    <span className="text-[10px] text-slate-400 block">Default: 2.0%</span>
+                    <span className="text-xs text-slate-500 block">Default: 2.0%</span>
                   </div>
 
                   {/* COD Fixed Fee */}
-                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                    <label className="text-[11px] font-bold text-slate-700 block uppercase">
-                      COD Base Fee (BDT Fixed Optional)
+                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      COD Base Fee (BDT)
                     </label>
                     <input
                       type="number"
@@ -1420,27 +1732,26 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                           cod_fee: Math.max(0, parseFloat(e.target.value) || 0),
                         }))
                       }
-                      className="w-full text-base font-black text-slate-900 bg-white border border-slate-200 rounded-lg px-2.5 py-1 focus:border-[#008080] outline-hidden"
+                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums"
                     />
-                    <span className="text-[10px] text-slate-400 block">Default: BDT 0 (Percent only)</span>
+                    <span className="text-xs text-slate-500 block">Default: BDT 0</span>
                   </div>
                 </div>
 
-                <div className="p-2.5 bg-slate-100 rounded-xl font-mono text-[11px] text-slate-700 space-y-0.5">
-                  <div>• COD Deduction = Sale Amount × {config.cod_commission_percent}% {config.cod_fee > 0 ? `+ BDT ${config.cod_fee}` : ''}</div>
-                  <div>• Seller Net Earnings = Sale Amount - Marketplace Comm - COD Comm</div>
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 font-mono text-xs text-slate-700 space-y-1 tabular-nums">
+                  <div>COD Deduction = Sale Amount × {config.cod_commission_percent}% {config.cod_fee > 0 ? `+ BDT ${config.cod_fee}` : ''}</div>
+                  <div>Seller Net Earnings = Sale Amount - Marketplace Comm - COD Comm</div>
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-[11px] text-slate-400">Universal for all payment-on-delivery shipments</span>
+              <div className="pt-4 border-t border-slate-100 flex justify-end">
                 <button
                   type="button"
                   onClick={handleSaveCodCommission}
                   disabled={isSaving}
-                  className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                  className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
                 >
-                  <Save className="w-3.5 h-3.5" />
+                  <Save className="w-4 h-4" />
                   <span>Save COD Settings</span>
                 </button>
               </div>
@@ -1450,28 +1761,23 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
           {/* ---------------------------------------------------- */}
           {/* SECTION 2: Category-wise Commission                  */}
           {/* ---------------------------------------------------- */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center font-bold">
                   <FolderTree className="w-4 h-4" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-black text-slate-900">2. Category-wise Commission (2nd Priority)</h2>
-                    <span className="px-2 py-0.5 bg-teal-50 text-[#008080] text-[10px] font-bold rounded-md">
-                      {config.category_commissions.length} Configured
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-400">
-                    Overrides Platform-wise Global rate if no custom Seller-wise commission exists.
-                  </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-bold text-slate-900">2. Category-wise Commission (2nd Priority)</h2>
+                  <span className="text-xs font-semibold text-[#008080] tabular-nums">
+                    · {config.category_commissions.length} Configured
+                  </span>
                 </div>
               </div>
 
               {/* Master Toggle */}
               <label className="flex items-center gap-2 cursor-pointer self-start sm:self-auto">
-                <span className="text-xs font-bold text-slate-600">
+                <span className="text-xs sm:text-sm font-semibold text-slate-600">
                   {config.category_commission_enabled ? 'Active' : 'Disabled'}
                 </span>
                 <button
@@ -1498,8 +1804,8 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
             {/* Category Add / Edit Controls Form */}
             <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-center gap-3">
               <div className="flex-1 w-full sm:w-auto">
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Select Category to Assign / Edit (Searchable)
+                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                  Select Category
                 </label>
                 <SearchableCategoryDropdown
                   categories={categories}
@@ -1517,8 +1823,8 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 />
               </div>
 
-              <div className="w-full sm:w-36">
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              <div className="w-full sm:w-40">
+                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
                   Commission %
                 </label>
                 <div className="relative">
@@ -1529,9 +1835,9 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                     max="100"
                     value={catPercentInput}
                     onChange={(e) => setCatPercentInput(e.target.value)}
-                    className="w-full pr-7 pl-3 py-2 text-xs font-bold text-slate-900 bg-white border border-slate-200 rounded-xl focus:border-[#008080] outline-hidden"
+                    className="w-full pr-8 pl-3.5 py-2.5 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-xl focus:border-[#008080] outline-hidden tabular-nums"
                   />
-                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
                 </div>
               </div>
 
@@ -1539,9 +1845,9 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 <button
                   type="button"
                   onClick={handleSaveCategoryRule}
-                  className="w-full sm:w-auto px-5 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                  className="w-full sm:w-auto px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-4 h-4" />
                   <span>Set Category Rate</span>
                 </button>
               </div>
@@ -1549,24 +1855,24 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
             {/* Category Commission Rules Table */}
             <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-black text-[10px] tracking-wider">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold text-xs">
                   <tr>
-                    <th className="py-2.5 px-4">Category Name</th>
-                    <th className="py-2.5 px-4">Commission %</th>
-                    <th className="py-2.5 px-4">Rule Status</th>
-                    <th className="py-2.5 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4">Category Name</th>
+                    <th className="py-3 px-4">Commission %</th>
+                    <th className="py-3 px-4">Rule Status</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {config.category_commissions.map((rule) => (
+                  {paginatedCategoryRules.map((rule) => (
                     <tr key={rule.category_id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3 px-4 font-bold text-slate-900 flex items-center gap-2">
-                        <FolderTree className="w-3.5 h-3.5 text-[#008080]" />
+                        <FolderTree className="w-4 h-4 text-[#008080]" />
                         <span>{rule.category_name}</span>
                       </td>
                       <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded-md font-mono font-bold bg-teal-50 text-[#008080] border border-teal-200">
+                        <span className="px-2.5 py-1 rounded-md font-mono font-bold text-xs bg-teal-50 text-[#008080] border border-[#008080]/20 tabular-nums">
                           {rule.category_commission_percent}%
                         </span>
                       </td>
@@ -1581,9 +1887,9 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                             setConfig({ ...updated });
                             onShowToast(`Category ${rule.category_name} is now ${!rule.is_active ? 'Active' : 'Disabled'}.`);
                           }}
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition-colors ${
+                          className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
                             rule.is_active
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              ? 'bg-teal-50 text-[#008080] border border-[#008080]/25'
                               : 'bg-slate-100 text-slate-500'
                           }`}
                         >
@@ -1595,10 +1901,10 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                           <button
                             type="button"
                             onClick={() => handleOpenCategoryEditModal(rule)}
-                            className="p-1.5 text-teal-600 hover:text-teal-800 hover:bg-teal-50 rounded-lg cursor-pointer transition-all border border-transparent hover:border-teal-200"
+                            className="p-1.5 text-[#008080] hover:bg-teal-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-[#008080]/20"
                             title="Edit Category Commission"
                           >
-                            <Edit2 className="w-3.5 h-3.5" />
+                            <Edit2 className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
@@ -1610,10 +1916,10 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                                 `${rule.category_commission_percent}% Category Commission Rule`
                               )
                             }
-                            className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition-all border border-transparent hover:border-rose-200"
+                            className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-rose-200"
                             title="Delete Category Rule"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </td>
@@ -1621,41 +1927,46 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                   ))}
                   {config.category_commissions.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="text-center py-6 text-slate-400 text-xs">
+                      <td colSpan={4} className="text-center py-6 text-slate-400 text-sm">
                         No specific category commission rules set. Platform global rates will apply.
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
+              <PaginationControl
+                page={categoryRulePagination.page}
+                pageSize={categoryRulePagination.pageSize}
+                totalItems={categoryRulePagination.totalItems}
+                totalPages={categoryRulePagination.totalPages}
+                onPageChange={categoryRulePagination.setPage}
+                onPageSizeChange={categoryRulePagination.setPageSize}
+                itemLabel="category rules"
+                hideWhenEmpty
+              />
             </div>
           </div>
 
           {/* ---------------------------------------------------- */}
           {/* SECTION 3: Seller-wise Commission (Highest Priority) */}
           {/* ---------------------------------------------------- */}
-          <div className="bg-white rounded-2xl border-2 border-amber-300/80 p-5 sm:p-6 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-amber-100">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center font-bold">
+                <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center font-bold">
                   <Zap className="w-4 h-4" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-black text-slate-900">3. Seller-wise Commission</h2>
-                    <span className="px-2.5 py-0.5 bg-amber-400 text-slate-900 text-[10px] font-black uppercase rounded-full shadow-2xs">
-                      ⭐ 1st Priority (Highest)
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500">
-                    Highest Priority: Overrides Category-wise and Platform-wise rates completely.
-                  </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-bold text-slate-900">3. Seller-wise Commission</h2>
+                  <span className="text-xs font-bold text-[#008080]">
+                    · 1st Priority (Highest)
+                  </span>
                 </div>
               </div>
 
               {/* Master Toggle */}
               <label className="flex items-center gap-2 cursor-pointer self-start sm:self-auto">
-                <span className="text-xs font-bold text-slate-600">
+                <span className="text-xs sm:text-sm font-semibold text-slate-600">
                   {config.seller_commission_enabled ? 'Active' : 'Disabled'}
                 </span>
                 <button
@@ -1667,7 +1978,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                     }))
                   }
                   className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                    config.seller_commission_enabled ? 'bg-amber-500' : 'bg-slate-300'
+                    config.seller_commission_enabled ? 'bg-[#008080]' : 'bg-slate-300'
                   }`}
                 >
                   <span
@@ -1680,10 +1991,10 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
             </div>
 
             {/* Seller Add / Edit Form */}
-            <div className="p-4 bg-amber-50/50 rounded-xl border border-amber-200 flex flex-col sm:flex-row items-center gap-3">
+            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-center gap-3">
               <div className="flex-1 w-full sm:w-auto">
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Select Registered Seller (Searchable)
+                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                  Select Registered Seller
                 </label>
                 <SearchableSellerDropdown
                   sellers={sellers}
@@ -1696,13 +2007,13 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                     }
                   }}
                   sellerCommissionRules={config.seller_commissions}
-                  theme="amber"
+                  theme="teal"
                   placeholder="Search and select seller by Shop ID, Name, Phone, Email..."
                 />
               </div>
 
-              <div className="w-full sm:w-36">
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <div className="w-full sm:w-40">
+                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
                   Seller Commission %
                 </label>
                 <div className="relative">
@@ -1713,9 +2024,9 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                     max="100"
                     value={sellerPercentInput}
                     onChange={(e) => setSellerPercentInput(e.target.value)}
-                    className="w-full pr-7 pl-3 py-2 text-xs font-bold text-slate-900 bg-white border border-slate-200 rounded-xl focus:border-amber-500 outline-hidden"
+                    className="w-full pr-8 pl-3.5 py-2.5 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-xl focus:border-[#008080] outline-hidden tabular-nums"
                   />
-                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
                 </div>
               </div>
 
@@ -1723,9 +2034,9 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 <button
                   type="button"
                   onClick={handleSaveSellerRule}
-                  className="w-full sm:w-auto px-5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                  className="w-full sm:w-auto px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-4 h-4" />
                   <span>Assign Custom Seller %</span>
                 </button>
               </div>
@@ -1733,32 +2044,32 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
             {/* Seller Commission Rules Table */}
             <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-black text-[10px] tracking-wider">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold text-xs">
                   <tr>
-                    <th className="py-2.5 px-4">Seller & Shop Info</th>
-                    <th className="py-2.5 px-4">Vendor Type</th>
-                    <th className="py-2.5 px-4">Custom Commission %</th>
-                    <th className="py-2.5 px-4">Priority Status</th>
-                    <th className="py-2.5 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4">Seller &amp; Shop Info</th>
+                    <th className="py-3 px-4">Vendor Type</th>
+                    <th className="py-3 px-4">Custom Commission %</th>
+                    <th className="py-3 px-4">Priority Status</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {config.seller_commissions.map((rule) => (
-                    <tr key={rule.seller_id} className="hover:bg-slate-50/70 transition-colors">
+                  {paginatedSellerRules.map((rule, idx) => (
+                    <tr key={`comm-rule-${rule.seller_id || 'rule'}-${idx}`} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3 px-4">
                         <div className="font-bold text-slate-900">{rule.seller_name}</div>
-                        <div className="text-[11px] font-mono text-slate-400">
+                        <div className="text-xs font-mono text-slate-500">
                           {rule.store_name} ({rule.shop_id})
                         </div>
                       </td>
                       <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">
+                        <span className="text-xs font-semibold text-slate-700">
                           {rule.business_type || 'Retailer'}
                         </span>
                       </td>
                       <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded-md font-mono font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                        <span className="px-2.5 py-1 rounded-md font-mono font-bold text-xs bg-teal-50 text-[#008080] border border-[#008080]/20 tabular-nums">
                           {rule.seller_commission_percent}%
                         </span>
                       </td>
@@ -1773,9 +2084,9 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                             setConfig({ ...updated });
                             onShowToast(`Custom commission for ${rule.seller_name} is now ${!rule.seller_commission_active ? 'Active' : 'Inactive'}.`);
                           }}
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition-colors ${
+                          className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
                             rule.seller_commission_active
-                              ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                              ? 'bg-teal-50 text-[#008080] border border-[#008080]/25'
                               : 'bg-slate-100 text-slate-500'
                           }`}
                         >
@@ -1787,10 +2098,10 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                           <button
                             type="button"
                             onClick={() => handleOpenSellerEditModal(rule)}
-                            className="p-1.5 text-amber-700 hover:text-amber-900 hover:bg-amber-50 rounded-lg cursor-pointer transition-all border border-transparent hover:border-amber-200"
+                            className="p-1.5 text-[#008080] hover:bg-teal-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-[#008080]/20"
                             title="Edit Custom Seller Commission"
                           >
-                            <Edit2 className="w-3.5 h-3.5" />
+                            <Edit2 className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
@@ -1802,10 +2113,10 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                                 `${rule.seller_commission_percent}% Custom Seller Commission for ${rule.store_name || rule.seller_name} (${rule.shop_id || 'Shop'})`
                               )
                             }
-                            className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition-all border border-transparent hover:border-rose-200"
+                            className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-rose-200"
                             title="Delete Seller Rule"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </td>
@@ -1813,13 +2124,89 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                   ))}
                   {config.seller_commissions.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="text-center py-6 text-slate-400 text-xs">
+                      <td colSpan={5} className="text-center py-6 text-slate-400 text-sm">
                         No custom seller rules configured. System will evaluate Category-wise (2nd) or Platform-wise (3rd) priority.
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
+              <PaginationControl
+                page={sellerRulePagination.page}
+                pageSize={sellerRulePagination.pageSize}
+                totalItems={sellerRulePagination.totalItems}
+                totalPages={sellerRulePagination.totalPages}
+                onPageChange={sellerRulePagination.setPage}
+                onPageSizeChange={sellerRulePagination.setPageSize}
+                itemLabel="seller rules"
+                hideWhenEmpty
+              />
+            </div>
+          </div>
+
+          {/* ---------------------------------------------------- */}
+          {/* COMMISSION SETTINGS AUDIT LOG                        */}
+          {/* ---------------------------------------------------- */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center font-bold">
+                  <ShieldCheck className="w-4 h-4" />
+                </div>
+                <h2 className="text-base font-bold text-slate-900">Commission Settings Audit Log</h2>
+              </div>
+              <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                {auditLogs.length} Entries
+              </span>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold text-xs">
+                  <tr>
+                    <th className="py-3 px-4">Timestamp</th>
+                    <th className="py-3 px-4">Actor</th>
+                    <th className="py-3 px-4">Action</th>
+                    <th className="py-3 px-4">Change Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {paginatedAuditLogs.map((log) => (
+                    <tr key={log.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="py-3 px-4 text-xs font-mono text-slate-600 whitespace-nowrap tabular-nums">
+                        {new Date(log.created_at).toLocaleString('en-GB')}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-slate-900 text-sm">{log.actor_name || 'Super Admin'}</div>
+                        <div className="text-xs font-mono text-slate-500">{log.actor_email || log.ip || ''}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="px-2.5 py-1 rounded-md bg-teal-50 text-[#008080] border border-[#008080]/20 text-xs font-semibold">
+                          {log.action}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-slate-700 font-medium text-sm">{log.details}</td>
+                    </tr>
+                  ))}
+                  {auditLogs.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="text-center py-6 text-slate-400 text-sm">
+                        No commission policy changes recorded yet. Updates saved above will appear here immediately.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+              <PaginationControl
+                page={auditLogsPagination.page}
+                pageSize={auditLogsPagination.pageSize}
+                totalItems={auditLogsPagination.totalItems}
+                totalPages={auditLogsPagination.totalPages}
+                onPageChange={auditLogsPagination.setPage}
+                onPageSizeChange={auditLogsPagination.setPageSize}
+                itemLabel="audit logs"
+                hideWhenEmpty
+              />
             </div>
           </div>
         </div>
@@ -2021,7 +2408,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredReportOrders.map((ord) => (
+                    {paginatedReportOrders.map((ord) => (
                       <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-2.5 px-3">
                           <div className="font-mono font-bold text-slate-900">{ord.order_number}</div>
@@ -2086,6 +2473,16 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                     )}
                   </tbody>
                 </table>
+                <PaginationControl
+                  page={reportOrdersPagination.page}
+                  pageSize={reportOrdersPagination.pageSize}
+                  totalItems={reportOrdersPagination.totalItems}
+                  totalPages={reportOrdersPagination.totalPages}
+                  onPageChange={reportOrdersPagination.setPage}
+                  onPageSizeChange={reportOrdersPagination.setPageSize}
+                  itemLabel="orders"
+                  hideWhenEmpty
+                />
               </div>
             )}
 
@@ -2153,7 +2550,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {reportData.category_report.map((c, i) => (
+                    {paginatedCategoryReport.map((c, i) => (
                       <tr key={i} className="hover:bg-slate-50/70">
                         <td className="py-3 px-4 font-bold text-slate-900">{c.category_name}</td>
                         <td className="py-3 px-4 text-slate-600">{c.orders_count} orders</td>
@@ -2177,6 +2574,16 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                     )}
                   </tbody>
                 </table>
+                <PaginationControl
+                  page={categoryReportPagination.page}
+                  pageSize={categoryReportPagination.pageSize}
+                  totalItems={categoryReportPagination.totalItems}
+                  totalPages={categoryReportPagination.totalPages}
+                  onPageChange={categoryReportPagination.setPage}
+                  onPageSizeChange={categoryReportPagination.setPageSize}
+                  itemLabel="categories"
+                  hideWhenEmpty
+                />
               </div>
             )}
 
@@ -2195,7 +2602,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {reportData.seller_report.map((s, i) => (
+                    {paginatedSellerReport.map((s, i) => (
                       <tr key={i} className="hover:bg-slate-50/70">
                         <td className="py-3 px-4">
                           <div className="font-bold text-slate-900">{s.seller_name}</div>
@@ -2227,6 +2634,16 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                     )}
                   </tbody>
                 </table>
+                <PaginationControl
+                  page={sellerReportPagination.page}
+                  pageSize={sellerReportPagination.pageSize}
+                  totalItems={sellerReportPagination.totalItems}
+                  totalPages={sellerReportPagination.totalPages}
+                  onPageChange={sellerReportPagination.setPage}
+                  onPageSizeChange={sellerReportPagination.setPageSize}
+                  itemLabel="sellers"
+                  hideWhenEmpty
+                />
               </div>
             )}
 

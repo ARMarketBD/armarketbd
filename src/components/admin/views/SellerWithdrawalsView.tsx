@@ -15,6 +15,8 @@ import {
   Store,
 } from 'lucide-react';
 import { adminApi, AdminWithdrawalRecord } from '../../../services/adminApi';
+import { usePagination } from '../../../hooks/usePagination';
+import { PaginationControl } from '../../PaginationControl';
 
 interface SellerWithdrawalsViewProps {
   onShowToast: (msg: string) => void;
@@ -155,6 +157,12 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
       );
     });
   }, [withdrawals, filter, searchQuery]);
+
+  const withdrawalPagination = usePagination({
+    totalItems: filteredWithdrawals.length,
+    resetKey: [filter, searchQuery],
+  });
+  const paginatedWithdrawals = withdrawalPagination.paginateItems(filteredWithdrawals);
 
   const handleStatusChange = async (
     item: AdminWithdrawalRecord,
@@ -455,13 +463,13 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {filteredWithdrawals.map((wd, idx) => {
+                {paginatedWithdrawals.map((wd, idx) => {
                   const actionValue = normalizeActionStatus(wd.status);
                   const isPaid = actionValue === 'completed';
                   const isReady = actionValue === 'ready';
                   const isRejected = actionValue === 'rejected';
                   const requestIdDisplay =
-                    wd.request_code || `WR-${10000 + filteredWithdrawals.length - idx}`;
+                    wd.request_code || `WR-${10000 + filteredWithdrawals.length - (withdrawalPagination.startIndex + idx)}`;
                   const paidTimestamp = isPaid ? wd.paid_at || wd.processed_at || wd.updated_at : null;
                   const isBusy = processingId === wd.id;
 
@@ -620,6 +628,17 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
             </table>
           </div>
         )}
+        <PaginationControl
+          page={withdrawalPagination.page}
+          pageSize={withdrawalPagination.pageSize}
+          totalItems={withdrawalPagination.totalItems}
+          totalPages={withdrawalPagination.totalPages}
+          onPageChange={withdrawalPagination.setPage}
+          onPageSizeChange={withdrawalPagination.setPageSize}
+          itemLabel="requests"
+          loading={loading}
+          hideWhenEmpty
+        />
       </div>
 
       {/* Reject Reason Modal */}

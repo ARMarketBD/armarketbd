@@ -63,6 +63,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { secureFetch } from '../services/authApi';
+import { CommissionFreeStatus, getCommissionFreeStatus } from '../utils/commissionFree';
 import { KycFileUpload } from '../components/KycFileUpload';
 import { adminApi } from '../services/adminApi';
 import { uploadOptimizedImage, isSupportedImageFile } from '../services/imageUploadService';
@@ -83,6 +84,21 @@ import { brandService } from '../services/brandService';
 import { specialOfferService } from '../services/specialOfferService';
 import { AddProductPage } from './AddProductPage';
 import welcomeBannerImg from '../assets/images/seller_welcome_3d_1793354534831.jpg';
+import { HelpSupportPortal, SupportCategoryOption } from '../components/HelpSupportPortal';
+import { levelApi, SellerLevelProgress } from '../services/levelApi';
+import { SellerLevelBadge } from '../components/SellerLevelBadge';
+import { usePagination } from '../hooks/usePagination';
+import PaginationControl from '../components/PaginationControl';
+import { useSiteBranding } from '../hooks/useSiteBranding';
+
+const SELLER_SUPPORT_CATEGORIES: SupportCategoryOption[] = [
+  { value: 'Logistics', label: 'Logistics & Delivery Delay' },
+  { value: 'Damaged', label: 'Damaged / Defective Product Dispute' },
+  { value: 'Payout', label: 'Seller Payout & Earnings Settlement' },
+  { value: 'Account', label: 'Merchant Account & KYC Inquiries' },
+  { value: 'Inventory', label: 'Inventory & Product Catalog Verification' },
+  { value: 'General', label: 'General Merchant Support' },
+];
 import promoBoxImg from '../assets/images/seller_promo_box_1793354552593.jpg';
 
 export interface SellerDashboardPageProps {
@@ -97,6 +113,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   onNavigatePage,
 }) => {
   const { user, setUser, updateUserSession, logout, setIsMailboxOpen } = useAuth();
+  const { dashboardLogoUrl } = useSiteBranding();
+  const [dashboardLogoError, setDashboardLogoError] = useState(false);
+  useEffect(() => {
+    setDashboardLogoError(false);
+  }, [dashboardLogoUrl]);
 
   // Determine Seller Status: 'unverified' | 'pending' | 'approved' | 'rejected' | 'suspended' | 'need_docs'
   const [sellerStatus, setSellerStatus] = useState<
@@ -120,13 +141,19 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     setIsLockModalOpen(Boolean(user?.is_locked && !user?.is_banned));
   }, [user?.is_locked, user?.is_banned]);
 
-  // Active Tab State (Default to 'kyc' if locked, or 'dashboard' if approved)
-  const [activeTab, setActiveTab] = useState<string>(
-    isApproved ? 'dashboard' : 'kyc'
-  );
+  // Active Tab State (Supports ?tab=profile navigation from View Profile, defaults to 'dashboard' if approved or 'kyc' otherwise)
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const urlTab = new URLSearchParams(window.location.search).get('tab');
+      if (urlTab === 'profile') return 'profile';
+      if (urlTab && isApproved) return urlTab;
+    }
+    return isApproved ? 'dashboard' : 'kyc';
+  });
 
   const [sellerProducts, setSellerProducts] = useState<any[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState<boolean>(false);
+  const [sellerLevelProgress, setSellerLevelProgress] = useState<SellerLevelProgress | null>(null);
 
   // Product Catalog Table Filter & Dynamic Stock Metrics
   const [productCatalogFilter, setProductCatalogFilter] = useState<'all' | 'live' | 'stock_out'>('all');
@@ -162,6 +189,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     }
     return sellerProducts;
   }, [sellerProducts, productCatalogFilter]);
+
+  const productsPagination = usePagination({
+    totalItems: displayedCatalogProducts.length,
+    resetKey: [productCatalogFilter],
+  });
+  const paginatedCatalogProducts = productsPagination.paginateItems(displayedCatalogProducts);
 
   // Edit & Delete Product Management Modal States
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
@@ -292,7 +325,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   const [groupsPosts, setGroupsPosts] = useState<any[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
   const [newTicketTitle, setNewTicketTitle] = useState('');
-  const [newTicketCategory, setNewTicketCategory] = useState('Logistics');
+  const [newTicketCategory, setNewTicketCategory] = useState('');
   const [newTicketDesc, setNewTicketDesc] = useState('');
   const [ticketAttachment, setTicketAttachment] = useState<File | null>(null);
   const [ticketPreviewUrl, setTicketPreviewUrl] = useState<string | null>(null);
@@ -432,6 +465,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     return withdrawalHistory;
   }, [withdrawalHistory, withdrawalHistoryFilter]);
 
+  const withdrawalPagination = usePagination({
+    totalItems: filteredWithdrawalHistory.length,
+    resetKey: [withdrawalHistoryFilter],
+  });
+  const paginatedWithdrawalHistory = withdrawalPagination.paginateItems(filteredWithdrawalHistory);
+
   const handleToggleWithdrawalFilter = (target: 'pending' | 'paid') => {
     setWithdrawalHistoryFilter((prev) => (prev === target ? 'all' : target));
     setTimeout(() => {
@@ -445,13 +484,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     fetchSellerWithdrawals(false);
   }, [user?.id]);
 
-  const handleTicketFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (ticketPreviewUrl) URL.revokeObjectURL(ticketPreviewUrl);
-      setTicketAttachment(file);
-      setTicketPreviewUrl(URL.createObjectURL(file));
-    }
+  const handleTicketFileSelect = (file: File) => {
+    if (ticketPreviewUrl) URL.revokeObjectURL(ticketPreviewUrl);
+    setTicketAttachment(file);
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    setTicketPreviewUrl(isPdf ? null : URL.createObjectURL(file));
   };
 
   const removeTicketAttachment = () => {
@@ -467,6 +504,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     const ticketTitle = newTicketTitle.trim();
     const ticketMessage = newTicketDesc.trim();
 
+    if (!newTicketCategory) {
+      onShowToast('⚠️ Please select an issue category.');
+      return;
+    }
     if (!ticketTitle) {
       onShowToast('⚠️ Ticket title is required.');
       return;
@@ -488,15 +529,15 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
     setIsSubmittingTicket(true);
     try {
-      const res = await fetch('/api/user/support-tickets', {
+      const res = await secureFetch('/api/user/support-tickets', {
         method: 'POST',
         headers: { 'x-user-id': user?.id || '' },
-        credentials: 'include',
         body: formData,
       });
       const data = await res.json();
       if (res.ok && data.success) {
         setTickets(data.tickets || [data.ticket, ...tickets]);
+        setNewTicketCategory('');
         setNewTicketTitle('');
         setNewTicketDesc('');
         removeTicketAttachment();
@@ -748,6 +789,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     orderStatusCounts: Record<string, number>;
     topProducts: any[];
     recentOrders: any[];
+    commissionFreeStatus?: CommissionFreeStatus | null;
     isLoading: boolean;
   }>({
     totalSales: 0,
@@ -778,6 +820,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     },
     topProducts: [],
     recentOrders: [],
+    commissionFreeStatus: null,
     isLoading: true,
   });
 
@@ -836,6 +879,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             },
             topProducts: Array.isArray(data.topProducts) ? data.topProducts : [],
             recentOrders: Array.isArray(data.recentOrders) ? data.recentOrders : [],
+            commissionFreeStatus: data.commissionFreeStatus || null,
             isLoading: false,
           });
         }
@@ -848,6 +892,13 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       }
     }
   };
+
+  const activeCommissionFreeStatus = useMemo(() => {
+    if (overviewStats.commissionFreeStatus) return overviewStats.commissionFreeStatus;
+    if (user?.commission_free_status) return user.commission_free_status;
+    if (user) return getCommissionFreeStatus(user);
+    return null;
+  }, [overviewStats.commissionFreeStatus, user]);
 
   // Seller Orders State & Handlers
   const [sellerOrders, setSellerOrders] = useState<any[]>([]);
@@ -881,6 +932,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     }
     return sellerOrders;
   }, [sellerOrders, orderFilterTab]);
+
+  const ordersPagination = usePagination({
+    totalItems: displayedOrders.length,
+    resetKey: [orderFilterTab],
+  });
+  const paginatedDisplayedOrders = ordersPagination.paginateItems(displayedOrders);
 
   // Role-Based Order Status List for the Seller Dashboard Breakdown
   const isImporterRole = useMemo(() => {
@@ -1002,7 +1059,19 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   useEffect(() => {
     if (!isApproved) return;
 
+    const fetchSellerLevel = async () => {
+      try {
+        const res = await levelApi.getSellerProgress();
+        if (res.success && res.progress) {
+          setSellerLevelProgress(res.progress);
+        }
+      } catch {
+        // Non-blocking background load
+      }
+    };
+
     fetchOverviewStats(true);
+    fetchSellerLevel();
     fetchSellerOrders(activeTab === 'orders');
     if (activeTab === 'earnings') {
       fetchSellerWithdrawals(false);
@@ -1019,6 +1088,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
     const handleSync = () => {
       fetchOverviewStats(false);
+      fetchSellerLevel();
       fetchSellerOrders(false);
       fetchSellerWithdrawals(false);
     };
@@ -1102,11 +1172,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
   const handleSelectAllOrders = () => {
     const isAllCurrentlySelected =
-      displayedOrders.length > 0 && displayedOrders.every((o) => selectedOrderIds.includes(o.id));
+      paginatedDisplayedOrders.length > 0 &&
+      paginatedDisplayedOrders.every((o) => selectedOrderIds.includes(o.id));
     if (isAllCurrentlySelected) {
       setSelectedOrderIds([]);
     } else {
-      setSelectedOrderIds(displayedOrders.map((o) => o.id));
+      setSelectedOrderIds(paginatedDisplayedOrders.map((o) => o.id));
     }
   };
 
@@ -1196,6 +1267,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       : 'RTL-10024')
   );
   const [isSubmittingKyc, setIsSubmittingKyc] = useState(false);
+  const [kycUploadingCount, setKycUploadingCount] = useState(0);
+
+  const handleKycUploadingChange = (uploading: boolean) => {
+    setKycUploadingCount((prev) => Math.max(0, prev + (uploading ? 1 : -1)));
+  };
 
   // Security Settings Form States
   const [securityEmail, setSecurityEmail] = useState<string>(user?.email || '');
@@ -1320,6 +1396,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   const handleKycSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (kycUploadingCount > 0) {
+      onShowToast('Please wait until all KYC images finish converting to AVIF.');
+      return;
+    }
+
     if (!nidFront.trim() || !nidBack.trim()) {
       onShowToast('NID Front Image & NID Back Image are mandatory.');
       return;
@@ -1350,6 +1431,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       const res = await fetch('/api/seller/kyc', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           nid_front_url: nidFront,
           nid_back_url: nidBack,
@@ -1626,6 +1708,24 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           <div className="relative w-72 max-w-[85vw] bg-white h-full shadow-2xl flex flex-col justify-between z-50 animate-in slide-in-from-left duration-200 overflow-y-auto p-4">
             <div>
               {/* Drawer Brand Header */}
+              {dashboardLogoUrl && !dashboardLogoError && (
+                <div className="pb-3 mb-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                  <img
+                    src={dashboardLogoUrl}
+                    alt="Platform Dashboard Logo"
+                    referrerPolicy="no-referrer"
+                    onError={() => setDashboardLogoError(true)}
+                    className="h-8 w-auto max-w-[175px] object-contain"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileDrawerOpen(false)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div className="flex items-start gap-2.5 min-w-0">
                   <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#005B5B] to-[#008080] flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-[#008080]/20 shrink-0 mt-0.5 overflow-hidden">
@@ -1655,13 +1755,15 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     </div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsMobileDrawerOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                {!(dashboardLogoUrl && !dashboardLogoError) && (
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileDrawerOpen(false)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
               </div>
 
               {/* 12 Navigation Items */}
@@ -1758,6 +1860,19 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         {/* ================= LEFT SIDEBAR (12 Items) Desktop ================= */}
         <aside className="hidden lg:flex w-72 shrink-0 bg-white border border-slate-200/90 rounded-3xl shadow-xs overflow-hidden flex-col h-full p-4">
           
+          {/* Top Platform Brand Logo (when custom Dashboard Logo is configured) */}
+          {dashboardLogoUrl && !dashboardLogoError && (
+            <div className="px-2 pb-3 mb-2 border-b border-slate-100 flex items-center shrink-0">
+              <img
+                src={dashboardLogoUrl}
+                alt="Platform Dashboard Logo"
+                referrerPolicy="no-referrer"
+                onError={() => setDashboardLogoError(true)}
+                className="h-9 w-auto max-w-[195px] object-contain"
+              />
+            </div>
+          )}
+
           {/* Top Brand Monogram & Name */}
           <div className="flex items-start gap-3 px-2 py-2 mb-3 shrink-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#005B5B] to-[#008080] flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-[#008080]/20 shrink-0 mt-0.5 overflow-hidden">
@@ -1770,13 +1885,22 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               )}
             </div>
             <div className="min-w-0 flex-1 flex flex-col">
-              <h1 className="font-extrabold text-sm text-slate-900 tracking-tight leading-tight truncate">
-                {user?.store_name || 'AR Market BD'}
-              </h1>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h1 className="font-extrabold text-sm text-slate-900 tracking-tight leading-tight truncate">
+                  {user?.store_name || 'AR Market BD'}
+                </h1>
+                <SellerLevelBadge
+                  sellerId={user?.id}
+                  level={sellerLevelProgress?.current_level}
+                  label={sellerLevelProgress?.current_level_label}
+                  badgeUrl={sellerLevelProgress?.badge_url}
+                  size="sm"
+                />
+              </div>
               <span className="text-[10px] text-teal-800 font-semibold mt-0.5 leading-tight">
                 {portalTitle}
               </span>
-              <div className="mt-1">
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleCopyShopId}
@@ -1786,6 +1910,16 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   <span className="text-black font-bold tracking-tight">{effectiveShopId}</span>
                   <Copy className="w-2.5 h-2.5 text-slate-700 group-hover:text-black shrink-0" />
                 </button>
+                {(user?.is_verified || sellerLevelProgress?.kyc_verified) && (
+                  <span
+                    data-testid="seller-private-kyc-badge"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                    title="KYC Verification is strictly private to your Seller Dashboard and Admin Panel"
+                  >
+                    <BadgeCheck className="w-3 h-3 text-emerald-600 shrink-0" />
+                    <span>KYC Verified</span>
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -1863,8 +1997,20 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             <h4 className="font-serif italic font-bold text-base text-slate-800">
               Grow Together”
             </h4>
-            <p className="text-xs font-bold text-slate-700 mt-1">AR Market BD</p>
-            <p className="text-[10px] text-slate-500 leading-tight">Your Success, Our Priority</p>
+            {dashboardLogoUrl && !dashboardLogoError ? (
+              <div className="mt-1.5">
+                <img
+                  src={dashboardLogoUrl}
+                  alt="Platform Dashboard Logo"
+                  referrerPolicy="no-referrer"
+                  onError={() => setDashboardLogoError(true)}
+                  className="h-6 w-auto max-w-[140px] object-contain"
+                />
+              </div>
+            ) : (
+              <p className="text-xs font-bold text-slate-700 mt-1">AR Market BD</p>
+            )}
+            <p className="text-[10px] text-slate-500 leading-tight mt-0.5">Your Success, Our Priority</p>
 
             {/* Organic Teal Waves Graphic */}
             <div className="mt-2 -mx-4 -mb-4">
@@ -1900,6 +2046,15 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 <Menu className="w-5 h-5 text-slate-800" />
               </button>
               <div className="flex items-center gap-2 min-w-0">
+                {dashboardLogoUrl && !dashboardLogoError && (
+                  <img
+                    src={dashboardLogoUrl}
+                    alt="Platform Dashboard Logo"
+                    referrerPolicy="no-referrer"
+                    onError={() => setDashboardLogoError(true)}
+                    className="h-7 w-auto max-w-[115px] object-contain shrink-0"
+                  />
+                )}
                 <div className="w-8 h-8 rounded-lg bg-[#008080] flex items-center justify-center text-white font-extrabold text-xs shrink-0 overflow-hidden">
                   {user?.avatar && user.avatar.trim() ? (
                     <OptimizedImage src={user.avatar} alt="Logo" className="w-full h-full object-cover" />
@@ -2002,6 +2157,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               <div className="relative">
                 <button
                   type="button"
+                  aria-label="Open profile menu"
                   onClick={() => setIsProfileDropdownOpen((prev) => !prev)}
                   className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-slate-200 hover:border-[#008080]/40 bg-slate-50/80 hover:bg-slate-100 transition-all cursor-pointer"
                 >
@@ -2041,6 +2197,23 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           <p className="text-[10px] text-slate-400 truncate">{user?.email || 'elena.rostova@armarketbd.com'}</p>
                         </div>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsProfileDropdownOpen(false);
+                          const targetPath = `/profile/${user?.id || 'me'}`;
+                          if (onNavigatePage) {
+                            onNavigatePage('user-profile', targetPath);
+                          } else {
+                            window.history.pushState({ pageId: 'user-profile' }, '', targetPath);
+                            window.dispatchEvent(new PopStateEvent('popstate'));
+                          }
+                        }}
+                        className="w-full text-left px-4 py-2 text-xs font-semibold text-[#008080] hover:bg-teal-50/70 flex items-center gap-2 cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-[#008080]" />
+                        <span>View Profile</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -2247,18 +2420,22 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     <KycFileUpload
                       label="NID Front Image"
                       required
+                      fieldType="nid_front"
                       value={nidFront}
                       onChange={setNidFront}
+                      onUploadingChange={handleKycUploadingChange}
                       helperText="Clear photo or scan of NID front side"
-                      aspectHint="JPG, PNG, JPEG (Max 5MB)"
+                      aspectHint="JPG, PNG, WebP, AVIF · Max 15MB"
                     />
                     <KycFileUpload
                       label="NID Back Image"
                       required
+                      fieldType="nid_back"
                       value={nidBack}
                       onChange={setNidBack}
+                      onUploadingChange={handleKycUploadingChange}
                       helperText="Clear photo or scan of NID back side"
-                      aspectHint="JPG, PNG, JPEG (Max 5MB)"
+                      aspectHint="JPG, PNG, WebP, AVIF · Max 15MB"
                     />
                   </div>
                 </div>
@@ -2280,10 +2457,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       <KycFileUpload
                         label="Government Trade License Document"
                         required
+                        fieldType="trade_license"
                         value={tradeLicense}
                         onChange={setTradeLicense}
+                        onUploadingChange={handleKycUploadingChange}
                         helperText="Official Trade License or Incorporation Certificate"
-                        aspectHint="JPG, PNG, JPEG (Max 5MB)"
+                        aspectHint="JPG, PNG, WebP, AVIF · Max 15MB"
                       />
                     </div>
                   </div>
@@ -2300,10 +2479,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     <KycFileUpload
                       label="Applicant Photograph (Selfie / Passport Size Photo)"
                       required
+                      fieldType="photo"
                       value={ownPhoto}
                       onChange={setOwnPhoto}
+                      onUploadingChange={handleKycUploadingChange}
                       helperText="Recent clear front-facing photograph of the merchant"
-                      aspectHint="JPG, PNG, JPEG (Max 5MB)"
+                      aspectHint="JPG, PNG, WebP, AVIF · Max 15MB"
                     />
                   </div>
                 </div>
@@ -2919,6 +3100,155 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   />
                 </div>
               </div>
+
+              {/* ================= SELLER LEVEL PROGRESS CARD ================= */}
+              {sellerLevelProgress && (
+                <div
+                  data-testid="seller-level-progress-card"
+                  className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5">
+                      {sellerLevelProgress.badge_url ? (
+                        <div className="w-14 h-14 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center p-2 shrink-0">
+                          <img
+                            src={sellerLevelProgress.badge_url}
+                            alt={sellerLevelProgress.current_level_label}
+                            className="w-10 h-10 object-contain"
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-14 h-14 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500 shrink-0">
+                          <Crown className="w-6 h-6" />
+                        </div>
+                      )}
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#008080]">
+                            Seller Level Status
+                          </span>
+                          {(user?.is_verified || sellerLevelProgress.kyc_verified) && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <BadgeCheck className="w-3 h-3" />
+                              <span>KYC Verified (Private)</span>
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="text-lg font-extrabold text-slate-900 mt-0.5">
+                          {sellerLevelProgress.current_level_label}
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          {sellerLevelProgress.next_level
+                            ? `Next Tier: ${sellerLevelProgress.next_level_label}`
+                            : 'Maximum Gold Seller Tier Achieved'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="sm:text-right min-w-[160px]">
+                      <div className="flex items-center sm:justify-end justify-between gap-2 text-xs font-bold text-slate-700 mb-1">
+                        <span>Overall Progress</span>
+                        <span className="text-[#008080] tabular-nums">{sellerLevelProgress.overall_progress}%</span>
+                      </div>
+                      <div className="w-full sm:w-44 h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#008080] transition-all duration-500"
+                          style={{ width: `${sellerLevelProgress.overall_progress}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {sellerLevelProgress.in_grace_period && sellerLevelProgress.grace_expires_at && (
+                    <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>
+                        <strong>Downgrade Grace Period Active:</strong> Maintain required metrics by{' '}
+                        <strong>{new Date(sellerLevelProgress.grace_expires_at).toLocaleDateString()}</strong> to retain your{' '}
+                        {sellerLevelProgress.current_level_label} badge.
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {([
+                      { key: 'completedOrders', item: sellerLevelProgress.requirements.completedOrders, suffix: ' orders' },
+                      { key: 'completionRate', item: sellerLevelProgress.requirements.completionRate, suffix: '%' },
+                      { key: 'averageRating', item: sellerLevelProgress.requirements.averageRating, suffix: ' ★' },
+                      { key: 'accountAgeDays', item: sellerLevelProgress.requirements.accountAgeDays, suffix: ' days' },
+                    ] as const).map(({ key, item, suffix }) => (
+                      <div key={key} className="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-slate-700">{item.label}</span>
+                          {item.completed ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          ) : (
+                            <span className="text-[10px] font-bold text-[#008080] tabular-nums">{item.percent}%</span>
+                          )}
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${
+                              item.completed ? 'bg-emerald-500' : 'bg-[#008080]'
+                            }`}
+                            style={{ width: `${item.percent}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-600 tabular-nums">
+                          <span>
+                            <strong>{item.current}</strong> / {item.target}
+                            {suffix}
+                          </span>
+                          {!item.completed && (
+                            <span className="text-[10px] font-semibold text-amber-700">
+                              Need {item.remaining}
+                              {suffix}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {activeCommissionFreeStatus?.isActive && activeCommissionFreeStatus.endAt && (
+                <div className="bg-white rounded-2xl border border-teal-200/90 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start sm:items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#008080] border border-teal-200 flex items-center justify-center shrink-0">
+                      <Sparkles className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-extrabold text-slate-900">
+                          New Seller Commission-Free Period Active
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-md bg-teal-50 text-[#008080] border border-teal-200 text-[11px] font-black tabular-nums">
+                          0% Platform Commission
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        Orders placed during this window incur 0% Category, Seller, and Platform commission. COD &amp; Delivery charges still apply normally.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-col sm:items-end shrink-0 bg-teal-50/70 px-3.5 py-2 rounded-xl border border-teal-200/80">
+                    <span className="text-xs font-black text-[#008080] tabular-nums">
+                      {activeCommissionFreeStatus.remainingDays > 0
+                        ? `${activeCommissionFreeStatus.remainingDays} ${activeCommissionFreeStatus.remainingDays === 1 ? 'Day' : 'Days'} Remaining`
+                        : `${activeCommissionFreeStatus.remainingHours} ${activeCommissionFreeStatus.remainingHours === 1 ? 'Hour' : 'Hours'} Remaining`}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-600">
+                      Ends on{' '}
+                      {new Date(activeCommissionFreeStatus.endAt).toLocaleDateString('en-GB', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               {/* ================= 6 STAT CARDS (RESPONSIVE 3x2 GRID) ================= */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
@@ -3739,7 +4069,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                               </button>
                             </td>
                           </tr>
-                        ) : displayedCatalogProducts.map((p) => (
+                        ) : paginatedCatalogProducts.map((p) => (
                             <tr key={p.id} className="hover:bg-slate-50/50 transition-colors">
                             <td className="py-3.5 px-4 flex items-center gap-3">
                               <OptimizedImage
@@ -3878,6 +4208,16 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   <div className="p-3 bg-slate-50 border-t border-slate-100 text-[10px] text-slate-400 font-bold text-center">
                     Displaying {displayedCatalogProducts.length} of {sellerProducts.length} premium products listed in your seller account.
                   </div>
+                  <PaginationControl
+                    page={productsPagination.page}
+                    totalPages={productsPagination.totalPages}
+                    totalItems={productsPagination.totalItems}
+                    pageSize={productsPagination.pageSize}
+                    onPageChange={productsPagination.setPage}
+                    onPageSizeChange={productsPagination.setPageSize}
+                    itemLabel="products"
+                    hideWhenEmpty
+                  />
                 </div>
               )}
             </div>
@@ -4102,7 +4442,9 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       }
                     }
 
-                    const allSelected = displayedOrders.length > 0 && displayedOrders.every((o) => selectedOrderIds.includes(o.id));
+                    const allSelected =
+                      paginatedDisplayedOrders.length > 0 &&
+                      paginatedDisplayedOrders.every((o) => selectedOrderIds.includes(o.id));
 
                     return (
                       <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between flex-wrap gap-3">
@@ -4119,10 +4461,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             )}
                             <span>
                               {selectedOrderIds.length === 0
-                                ? `Select All (${displayedOrders.length})`
+                                ? `Select All (${paginatedDisplayedOrders.length})`
                                 : allSelected
                                 ? 'Deselect All'
-                                : `Selected ${selectedOrderIds.length} of ${displayedOrders.length}`}
+                                : `Selected ${selectedOrderIds.length} of ${paginatedDisplayedOrders.length}`}
                             </span>
                           </button>
                           {selectedOrderIds.length > 0 && (
@@ -4178,7 +4520,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     );
                   })()}
 
-                  {displayedOrders.map((order) => {
+                  {paginatedDisplayedOrders.map((order) => {
                     const status = order.status;
                     const isImportOrder =
                       order.order_segment === 'import' ||
@@ -4287,6 +4629,21 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             <p className="text-slate-400 font-semibold mb-0.5">Customer Details</p>
                             <p className="font-bold text-slate-800 text-sm">{order.buyer_name}</p>
                             <p className="text-slate-500 mt-1">{order.buyer_address}, {order.buyer_district}</p>
+                            {order.customer_level_summary && (
+                              <div className="mt-2 inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-xl bg-teal-50/80 border border-teal-200/80 text-[11px]">
+                                <span className="font-bold text-[#008080]">
+                                  Customer Level: {order.customer_level_summary.level_label}
+                                </span>
+                                <span className="text-slate-400">·</span>
+                                <span className="text-slate-600">
+                                  Orders: <strong>{order.customer_level_summary.completed_orders}</strong>
+                                </span>
+                                <span className="text-slate-400">·</span>
+                                <span className="text-slate-700">
+                                  Purchase: <strong>৳{Math.round(order.customer_level_summary.total_purchase).toLocaleString()}</strong>
+                                </span>
+                              </div>
+                            )}
                           </div>
                           <div>
                             <p className="text-slate-400 font-semibold mb-0.5">Order Items & Total</p>
@@ -4330,9 +4687,31 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                               <div className="min-w-0 flex-1">
                                 <p className="font-bold text-slate-900 text-sm">৳{Number(order.total_amount).toLocaleString()}</p>
                                 <p className="text-slate-500 mt-0.5">{order.payment_method}</p>
-                                <p className="text-xs font-semibold text-slate-600 mt-1 line-clamp-1" title={(order.items || []).map((i: any) => i.title).filter(Boolean).join(', ')}>
+                                <p
+                                  className="text-xs font-semibold text-slate-600 mt-1 line-clamp-2"
+                                  title={(order.items || [])
+                                    .map((i: any) => {
+                                      const parts = [
+                                        i.selected_color ? `Color: ${i.selected_color}` : '',
+                                        i.selected_size ? `Size: ${i.selected_size}` : '',
+                                      ].filter(Boolean);
+                                      return parts.length > 0 ? `${i.title} [${parts.join(', ')}]` : i.title;
+                                    })
+                                    .filter(Boolean)
+                                    .join(', ')}
+                                >
                                   Items: {order.items?.length || 0} product(s)
-                                  {(order.items || []).length > 0 && ` (${(order.items || []).map((i: any) => i.title).filter(Boolean).join(', ')})`}
+                                  {(order.items || []).length > 0 &&
+                                    ` (${(order.items || [])
+                                      .map((i: any) => {
+                                        const parts = [
+                                          i.selected_color ? `Color: ${i.selected_color}` : '',
+                                          i.selected_size ? `Size: ${i.selected_size}` : '',
+                                        ].filter(Boolean);
+                                        return parts.length > 0 ? `${i.title} [${parts.join(', ')}]` : i.title;
+                                      })
+                                      .filter(Boolean)
+                                      .join(', ')})`}
                                 </p>
                               </div>
                             </div>
@@ -4469,6 +4848,19 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       </div>
                     );
                   })}
+                  <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                    <PaginationControl
+                      page={ordersPagination.page}
+                      totalPages={ordersPagination.totalPages}
+                      totalItems={ordersPagination.totalItems}
+                      pageSize={ordersPagination.pageSize}
+                      onPageChange={ordersPagination.setPage}
+                      onPageSizeChange={ordersPagination.setPageSize}
+                      itemLabel="orders"
+                      hideWhenEmpty
+                      className="border-t-0"
+                    />
+                  </div>
                 </div>
               )}
             </div>
@@ -4589,6 +4981,28 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 </button>
               </div>
 
+              {activeCommissionFreeStatus?.isActive && activeCommissionFreeStatus.endAt && (
+                <div className="p-4 rounded-2xl bg-teal-50/70 border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 font-bold text-[#006666]">
+                    <Clock className="w-4 h-4 text-[#008080] shrink-0" />
+                    <span>
+                      Commission-Free Period Active: 0% Platform / Category / Seller Commission (COD &amp; Delivery charges apply normally)
+                    </span>
+                  </div>
+                  <span className="font-black text-[#008080] tabular-nums shrink-0">
+                    {activeCommissionFreeStatus.remainingDays > 0
+                      ? `${activeCommissionFreeStatus.remainingDays}d left`
+                      : `${activeCommissionFreeStatus.remainingHours}h left`}{' '}
+                    • Ends{' '}
+                    {new Date(activeCommissionFreeStatus.endAt).toLocaleDateString('en-GB', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </span>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {/* Card 1: Current Amount */}
                 <div className="p-5 rounded-2xl bg-teal-50 border border-teal-200/80 flex flex-col justify-between">
@@ -4606,14 +5020,6 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     <p className="text-2xl font-extrabold text-[#008080] mt-2 font-mono tabular-nums">
                       ৳ {overviewStats.currentAmount.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                     </p>
-                    {overviewStats.escrowLockedAmount > 0 && (
-                      <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 rounded-md font-mono tabular-nums">
-                        <Lock className="w-3 h-3 text-amber-600 shrink-0" />
-                        <span>
-                          Escrow Locked: ৳ {overviewStats.escrowLockedAmount.toLocaleString('en-BD')} ({overviewStats.escrowOrdersCount})
-                        </span>
-                      </div>
-                    )}
                   </div>
                   <div className="flex items-center justify-between mt-3 pt-2 border-t border-teal-200/60">
                     <span className="text-[11px] text-teal-700/90 font-medium">
@@ -4760,14 +5166,14 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 </div>
 
                 {overviewStats.currentAmount <= 0 ? (
-                  <p className="text-xs text-slate-500 flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span>
-                      {overviewStats.escrowLockedAmount > 0
-                        ? `৳ ${overviewStats.escrowLockedAmount.toLocaleString('en-BD')} across ${overviewStats.escrowOrdersCount} pre-delivery order(s) is locked in escrow. Balance unlocks after commission & COD fee deduction only once marked Delivered.`
-                        : 'No available balance for withdrawal right now. Once customer orders reach Delivered status, your net payout (after commission & COD fee) unlocks automatically.'}
-                    </span>
-                  </p>
+                  overviewStats.escrowLockedAmount <= 0 ? (
+                    <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <span>
+                        No available balance for withdrawal right now. Once customer orders reach Delivered status, your net payout (after commission &amp; COD fee) unlocks automatically.
+                      </span>
+                    </p>
+                  ) : null
                 ) : (
                   <div className="space-y-3">
                     <p className="text-xs text-slate-600">
@@ -4864,6 +5270,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     )}
                   </div>
                 ) : (
+                  <>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
@@ -4877,7 +5284,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-xs">
-                        {filteredWithdrawalHistory.map((wd, idx) => {
+                        {paginatedWithdrawalHistory.map((wd, idx) => {
                           const statusLower = (wd.status || 'pending').toLowerCase();
                           const isPaid =
                             statusLower === 'completed' ||
@@ -4887,7 +5294,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           const isRejected = statusLower === 'rejected';
                           const paidTimestamp = isPaid ? wd.paid_at || wd.processed_at || wd.updated_at : null;
                           const requestIdDisplay =
-                            wd.request_code || `WR-${10000 + filteredWithdrawalHistory.length - idx}`;
+                            wd.request_code || `WR-${10000 + filteredWithdrawalHistory.length - (withdrawalPagination.startIndex + idx)}`;
                           const statusClass = isPaid
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : isReady
@@ -4984,6 +5391,18 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       </tbody>
                     </table>
                   </div>
+                  <PaginationControl
+                    page={withdrawalPagination.page}
+                    totalPages={withdrawalPagination.totalPages}
+                    totalItems={withdrawalPagination.totalItems}
+                    pageSize={withdrawalPagination.pageSize}
+                    onPageChange={withdrawalPagination.setPage}
+                    onPageSizeChange={withdrawalPagination.setPageSize}
+                    itemLabel="withdrawals"
+                    hideWhenEmpty
+                    className="-mx-5 -mb-5 rounded-b-2xl"
+                  />
+                </>
                 )}
               </div>
             </div>
@@ -5013,150 +5432,24 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
           {/* HELP & SUPPORT TAB (Identical to Customer Dashboard) */}
           {activeTab === 'support' && (
-            <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-                <div>
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-                    <LifeBuoy className="w-5 h-5 text-[#008080]" />
-                    <span>Help & Escrow Support Ticket Portal</span>
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Open a technical support ticket or dispute directly with AR Market BD administration.
-                  </p>
-                </div>
-                {tickets.length > 0 && (
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-[#008080] border border-teal-200">
-                    <span>Active Tickets:</span>
-                    <strong className="font-bold">{tickets.length}</strong>
-                  </div>
-                )}
-              </div>
-
-              {/* Ticket Creation Form */}
-              <form onSubmit={handleCreateTicket} className="p-4 sm:p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-4 text-xs">
-                <h3 className="font-bold text-slate-800 text-sm">Open Technical Support Ticket</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-slate-700 font-semibold mb-1">Issue Category</label>
-                    <select
-                      value={newTicketCategory}
-                      onChange={(e) => setNewTicketCategory(e.target.value)}
-                      className="w-full bg-white border border-slate-200 px-3.5 py-2 rounded-xl text-xs focus:outline-none focus:border-[#008080] transition-colors"
-                    >
-                      <option value="Logistics">Logistics & Delivery Delay</option>
-                      <option value="Damaged">Damaged / Defective Product Dispute</option>
-                      <option value="Payout">Seller Payout & Earnings Settlement</option>
-                      <option value="Account">Merchant Account & KYC Inquiries</option>
-                      <option value="Inventory">Inventory & Product Catalog Verification</option>
-                      <option value="General">General Merchant Support</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-slate-700 font-semibold mb-1">Attach Screenshot / Document</label>
-                    <input
-                      id="seller-ticket-attachment"
-                      type="file"
-                      accept="image/*"
-                      onChange={handleTicketFileChange}
-                      className="w-full bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl text-xs file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-teal-50 file:text-[#008080] hover:file:bg-teal-100 cursor-pointer"
-                    />
-                    {ticketPreviewUrl && (
-                      <div className="mt-3 relative inline-block">
-                        <OptimizedImage src={ticketPreviewUrl} alt="Preview" className="w-20 h-20 object-cover rounded-lg border border-slate-200" />
-                        <button
-                          type="button"
-                          onClick={removeTicketAttachment}
-                          className="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full p-1 shadow-md hover:bg-rose-600 cursor-pointer"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="block text-slate-700 font-semibold mb-1">Brief Issue Title</label>
-                    <input
-                      type="text"
-                      required
-                      value={newTicketTitle}
-                      onChange={(e) => setNewTicketTitle(e.target.value)}
-                      placeholder="e.g. Inquire about weekly payout disbursement"
-                      className="w-full bg-white border border-slate-200 px-3.5 py-2 rounded-xl text-xs focus:outline-none focus:border-[#008080] transition-colors"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">Full Explanatory Description</label>
-                  <textarea
-                    required
-                    value={newTicketDesc}
-                    onChange={(e) => setNewTicketDesc(e.target.value)}
-                    placeholder="Provide full details, order IDs, or questions for administrative intervention..."
-                    rows={3}
-                    className="w-full bg-white border border-slate-200 px-3.5 py-2 rounded-xl text-xs focus:outline-none focus:border-[#008080] transition-colors"
-                  />
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={isSubmittingTicket}
-                    className="px-5 py-2 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl cursor-pointer shadow-sm transition-colors disabled:opacity-50"
-                  >
-                    {isSubmittingTicket ? 'Submitting...' : 'File Ticket'}
-                  </button>
-                </div>
-              </form>
-
-              {/* Past Tickets List */}
-              <div className="space-y-3.5">
-                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">My Support Tickets</h3>
-                {tickets.length === 0 ? (
-                  <div className="p-8 border border-slate-200 rounded-2xl text-center bg-slate-50 text-xs text-slate-400">
-                    No support tickets found. If you have an inquiry or payout question, file a ticket above.
-                  </div>
-                ) : (
-                  tickets.map((t) => (
-                    <div key={t.id} className="p-4 border border-slate-200 rounded-2xl bg-white flex flex-col sm:flex-row justify-between sm:items-center gap-3 text-xs shadow-2xs">
-                      <div>
-                        <strong className="text-slate-800 font-bold text-sm">{t.title || t.subject}</strong>
-                        {t.description && (
-                          <p className="text-xs text-slate-600 mt-1 line-clamp-2">{t.description}</p>
-                        )}
-                        <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400 mt-2">
-                          <span>ID: {t.id}</span>
-                          <span>•</span>
-                          <span>Cat: {t.category || 'General'}</span>
-                          <span>•</span>
-                          <span>Date: {t.date || (t.created_at ? t.created_at.split('T')[0] : '')}</span>
-                          {t.attachment_url && (
-                            <>
-                              <span>•</span>
-                              <a
-                                href={t.attachment_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[#008080] hover:underline font-semibold"
-                              >
-                                View Attachment
-                              </a>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border self-start sm:self-center shrink-0 ${
-                        (t.status || '').toLowerCase() === 'resolved'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : (t.status || '').toLowerCase() === 'rejected'
-                          ? 'bg-rose-50 text-rose-700 border-rose-200'
-                          : 'bg-amber-50 text-amber-700 border-amber-200'
-                      }`}>
-                        {(t.status || 'Pending').toUpperCase()}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
+            <HelpSupportPortal
+              tickets={tickets}
+              categories={SELLER_SUPPORT_CATEGORIES}
+              category={newTicketCategory}
+              onCategoryChange={setNewTicketCategory}
+              title={newTicketTitle}
+              onTitleChange={setNewTicketTitle}
+              description={newTicketDesc}
+              onDescriptionChange={setNewTicketDesc}
+              attachment={ticketAttachment}
+              previewUrl={ticketPreviewUrl}
+              onFileSelect={handleTicketFileSelect}
+              onRemoveAttachment={removeTicketAttachment}
+              onSubmit={handleCreateTicket}
+              isSubmitting={isSubmittingTicket}
+              fileInputId="seller-ticket-attachment"
+              onShowToast={onShowToast}
+            />
           )}
 
           {/* Fallback view for other unlocked tabs */}
@@ -5301,6 +5594,9 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   price: it.price || 0,
                   product_id: it.product_id || it.id,
                   image: it.image || it.image_url || getProductImage(it.product_id),
+                  selected_color: it.selected_color || it.selectedColor,
+                  selected_color_hex: it.selected_color_hex || it.selectedColorHex,
+                  selected_size: it.selected_size || it.selectedSize,
                 })),
                 status: selectedInvoiceOrder.status,
                 payment_status:

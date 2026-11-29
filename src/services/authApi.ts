@@ -5,11 +5,15 @@
  * - Includes anti-CSRF token verification
  */
 
+import type { CommissionFreeDurationUnit, CommissionFreeStatus } from '../utils/commissionFree';
+
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
   role: 'buyer' | 'seller' | 'admin';
+  admin_type?: 'super_admin' | 'general_admin' | 'employee';
+  permissions?: string[];
   is_verified: boolean;
   two_factor_enabled: boolean;
   seller_status?: string;
@@ -45,6 +49,11 @@ export interface AuthUser {
   cashback_balance?: number;
   reward_points?: number;
   joined_groups?: any[];
+  commission_free_start_at?: string | null;
+  commission_free_end_at?: string | null;
+  commission_free_duration_value?: number | null;
+  commission_free_duration_unit?: CommissionFreeDurationUnit | null;
+  commission_free_status?: CommissionFreeStatus;
 }
 
 export interface DevEmail {

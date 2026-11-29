@@ -26,6 +26,7 @@ import { CheckoutPage } from './pages/CheckoutPage';
 import { OrderTrackingPage } from './pages/OrderTrackingPage';
 import { BlogListPage } from './pages/BlogListPage';
 import { BlogDetailPage } from './pages/BlogDetailPage';
+import { UserProfilePage } from './pages/UserProfilePage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 // Drawers & Modals
@@ -42,6 +43,11 @@ import { useAuth } from './context/AuthContext';
 // Data & Types
 import { Product, CartItem, Seller, MarketFeedPost } from './types/marketplace';
 import {
+  resolveProductAttributes,
+  getCartVariantKey,
+  getCartItemMatchKey,
+} from './utils/productAttributes';
+import {
   loadLocalCart,
   saveLocalCart,
   loadLocalWishlist,
@@ -51,6 +57,9 @@ import {
   fetchServerWishlist,
   syncServerWishlist,
 } from './services/cartWishlistService';
+import { trackAnalyticsEvent } from './services/analyticsApi';
+import { useSiteBranding } from './hooks/useSiteBranding';
+import { applyFaviconAndSiteIcon } from './utils/seo';
 import { CheckCircle2, X, Mail, Home, ShoppingBag, Heart, ShoppingCart, User, Lock } from 'lucide-react';
 
 export default function App() {
@@ -96,7 +105,10 @@ export default function App() {
       return 'order-tracking';
     }
     if (clean.includes('customer-dashboard')) return 'customer-dashboard';
-    if (clean.includes('account') || clean.includes('profile') || clean.includes('my-account')) {
+    if (clean === 'profile' || clean.startsWith('profile/')) {
+      return 'user-profile';
+    }
+    if (clean.includes('account') || clean.includes('my-account')) {
       return 'account';
     }
     return 'home';
@@ -136,6 +148,14 @@ export default function App() {
   const [selectedBlogSlug, setSelectedBlogSlug] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       const match = window.location.pathname.match(/^\/blog\/([^/?#]+)/i);
+      if (match) return decodeURIComponent(match[1]);
+    }
+    return '';
+  });
+
+  const [selectedProfileId, setSelectedProfileId] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const match = window.location.pathname.match(/^\/profile\/([^/?#]+)/i);
       if (match) return decodeURIComponent(match[1]);
     }
     return '';
@@ -196,7 +216,10 @@ export default function App() {
                 id: p.seller_id,
                 name: p.seller_name || 'Verified Merchant',
                 badge: p.badge || (segment === 'wholesale' ? 'Verified Wholesaler' : segment === 'import' ? 'Certified Importer' : 'Verified Retailer'),
-                verified: true
+                verified: false,
+                level: p.seller_level || undefined,
+                levelLabel: p.seller_level_label || undefined,
+                badgeUrl: p.seller_badge_url || undefined,
               },
               moq: p.moq ? Number(p.moq) : (segment === 'wholesale' ? 10 : 1),
               originCountry: p.country_source || undefined,
@@ -216,6 +239,7 @@ export default function App() {
               description: p.description || '',
               weight_kg: p.weight_kg ? Number(p.weight_kg) : undefined,
               bd_import_cost: p.import_cost_bdt ? Number(p.import_cost_bdt) : undefined,
+              ...resolveProductAttributes(p),
             };
           }).filter(
             (p: Product) =>
@@ -392,6 +416,13 @@ export default function App() {
       if (blogMatch) {
         setSelectedBlogSlug(decodeURIComponent(blogMatch[1]));
       }
+      const cleanUrlPath = urlPath.split('?')[0];
+      const profileMatch = cleanUrlPath.match(/^\/profile\/([^/?#]+)/i);
+      if (profileMatch) {
+        setSelectedProfileId(decodeURIComponent(profileMatch[1]));
+      } else if (cleanUrlPath === '/profile') {
+        setSelectedProfileId('');
+      }
     }
     const targetUrl =
       urlPath ||
@@ -401,6 +432,10 @@ export default function App() {
         ? '/blog'
         : pageId === 'blog-detail'
         ? `/blog/${encodeURIComponent(selectedBlogSlug || '')}`
+        : pageId === 'user-profile'
+        ? selectedProfileId
+          ? `/profile/${encodeURIComponent(selectedProfileId)}`
+          : '/profile'
         : pageId === 'shop'
         ? '/shop'
         : pageId === 'retail'
@@ -444,14 +479,43 @@ export default function App() {
       if (blogMatch) {
         setSelectedBlogSlug(decodeURIComponent(blogMatch[1]));
       }
+      const profileMatch = path.match(/^\/profile\/([^/?#]+)/i);
+      if (profileMatch) {
+        setSelectedProfileId(decodeURIComponent(profileMatch[1]));
+      } else if (path === '/profile') {
+        setSelectedProfileId('');
+      }
       setActivePage(page);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  useEffect(() => {
+    if (['admin', 'login', 'register', 'verify'].includes(activePage)) return;
+    trackAnalyticsEvent({
+      event_type: 'page_view',
+      page_path: typeof window !== 'undefined' ? window.location.pathname : `/${activePage}`,
+    });
+    if (activePage === 'checkout') {
+      trackAnalyticsEvent({
+        event_type: 'checkout_start',
+        page_path: '/checkout',
+      });
+    }
+  }, [activePage]);
+
+  const siteBranding = useSiteBranding();
+  useEffect(() => {
+    applyFaviconAndSiteIcon(siteBranding.faviconUrl);
+  }, [siteBranding.faviconUrl]);
+
   // Cart Handlers
-  const handleAddToCart = (product: Product, quantity = 1): boolean => {
+  const handleAddToCart = (
+    product: Product,
+    quantity = 1,
+    attributes?: { selectedColor?: string; selectedSize?: string }
+  ): boolean => {
     const isOutOfStock =
       !product.inStock ||
       product.status === 'out_of_stock' ||
@@ -462,46 +526,108 @@ export default function App() {
       return false;
     }
 
+    const prodAttrs = resolveProductAttributes(product);
+    const chosenColor = attributes?.selectedColor?.trim() || undefined;
+    const chosenSize = attributes?.selectedSize?.trim() || undefined;
+
+    if (
+      (prodAttrs.colors.length > 0 && !chosenColor) ||
+      (prodAttrs.sizes.length > 0 && !chosenSize)
+    ) {
+      showToast(`Please select required options for "${product.title}".`);
+      handleNavigatePage('product-detail', `/product/${product.id}`);
+      return false;
+    }
+
+    const targetVariantKey = getCartVariantKey(product.id, chosenColor, chosenSize);
     let exceededStock = false;
     let remainingAllowed = typeof product.stock === 'number' ? product.stock : Infinity;
 
     setCart((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
-      const currentQty = existing ? existing.quantity : 0;
-      const desiredQty = currentQty + quantity;
+      const existing = prev.find((item) => getCartItemMatchKey(item) === targetVariantKey);
+      const totalExistingProductQty = prev
+        .filter((item) => item.product.id === product.id)
+        .reduce((sum, item) => sum + item.quantity, 0);
+      const otherVariantsQty = totalExistingProductQty - (existing ? existing.quantity : 0);
+      const desiredTotalProductQty = totalExistingProductQty + quantity;
 
-      if (typeof product.stock === 'number' && desiredQty > product.stock) {
+      if (typeof product.stock === 'number' && desiredTotalProductQty > product.stock) {
         exceededStock = true;
-        remainingAllowed = product.stock;
-        const clampedQty = Math.max(currentQty, product.stock);
+        remainingAllowed = Math.max(0, product.stock - otherVariantsQty);
         if (existing) {
+          const clampedVariantQty = Math.max(existing.quantity, remainingAllowed);
           return prev.map((item) =>
-            item.product.id === product.id ? { ...item, product, quantity: clampedQty } : item
+            getCartItemMatchKey(item) === targetVariantKey
+              ? {
+                  ...item,
+                  product,
+                  quantity: clampedVariantQty,
+                  selectedColor: chosenColor,
+                  selectedSize: chosenSize,
+                  variantKey: targetVariantKey,
+                }
+              : item
           );
         }
-        return clampedQty > 0 ? [...prev, { product, quantity: clampedQty }] : prev;
+        return remainingAllowed > 0
+          ? [
+              ...prev,
+              {
+                product,
+                quantity: remainingAllowed,
+                selectedColor: chosenColor,
+                selectedSize: chosenSize,
+                variantKey: targetVariantKey,
+              },
+            ]
+          : prev;
       }
 
       if (existing) {
         return prev.map((item) =>
-          item.product.id === product.id
-            ? { ...item, product, quantity: item.quantity + quantity }
+          getCartItemMatchKey(item) === targetVariantKey
+            ? {
+                ...item,
+                product,
+                quantity: item.quantity + quantity,
+                selectedColor: chosenColor,
+                selectedSize: chosenSize,
+                variantKey: targetVariantKey,
+              }
             : item
         );
       }
-      return [...prev, { product, quantity }];
+      return [
+        ...prev,
+        {
+          product,
+          quantity,
+          selectedColor: chosenColor,
+          selectedSize: chosenSize,
+          variantKey: targetVariantKey,
+        },
+      ];
     });
 
     if (exceededStock) {
-      showToast(`Only ${remainingAllowed} unit${remainingAllowed === 1 ? '' : 's'} available for "${product.title}".`);
+      showToast(`Only ${typeof product.stock === 'number' ? product.stock : remainingAllowed} unit${product.stock === 1 ? '' : 's'} available for "${product.title}".`);
       return false;
     }
 
-    showToast(`Added "${product.title}" to cart`);
+    const attrSummary = [chosenColor, chosenSize].filter(Boolean).join(' · ');
+    showToast(
+      attrSummary
+        ? `Added "${product.title}" (${attrSummary}) to cart`
+        : `Added "${product.title}" to cart`
+    );
     return true;
   };
 
-  const handleBuyNow = (product: Product, quantity = 1) => {
+  const handleBuyNow = (
+    product: Product,
+    quantity = 1,
+    attributes?: { selectedColor?: string; selectedSize?: string }
+  ) => {
     const isOutOfStock =
       !product.inStock ||
       product.status === 'out_of_stock' ||
@@ -518,27 +644,41 @@ export default function App() {
       setIsAuthOpen(true);
       return;
     }
-    const added = handleAddToCart(product, quantity);
+    const added = handleAddToCart(product, quantity, attributes);
     if (added) {
       handleNavigatePage('checkout', '/checkout');
     }
   };
 
-  const handleUpdateCartQuantity = (productId: string, quantity: number) => {
-    setCart((prev) =>
-      prev.map((item) => {
-        if (item.product.id !== productId) return item;
-        const maxStock = typeof item.product.stock === 'number' && item.product.stock > 0
-          ? item.product.stock
-          : Infinity;
+  const handleUpdateCartQuantity = (targetKey: string, quantity: number) => {
+    setCart((prev) => {
+      const hasExactVariant = prev.some((item) => getCartItemMatchKey(item) === targetKey);
+      return prev.map((item) => {
+        const itemKey = getCartItemMatchKey(item);
+        const matches = hasExactVariant ? itemKey === targetKey : item.product.id === targetKey;
+        if (!matches) return item;
+
+        const otherVariantsQty = prev
+          .filter((other) => other.product.id === item.product.id && getCartItemMatchKey(other) !== itemKey)
+          .reduce((sum, other) => sum + other.quantity, 0);
+        const maxStock =
+          typeof item.product.stock === 'number' && item.product.stock > 0
+            ? Math.max(1, item.product.stock - otherVariantsQty)
+            : Infinity;
         const safeQty = Math.max(1, Math.min(quantity, maxStock));
         return { ...item, quantity: safeQty };
-      })
-    );
+      });
+    });
   };
 
-  const handleRemoveFromCart = (productId: string) => {
-    setCart((prev) => prev.filter((item) => item.product.id !== productId));
+  const handleRemoveFromCart = (targetKey: string) => {
+    setCart((prev) => {
+      const hasExactVariant = prev.some((item) => getCartItemMatchKey(item) === targetKey);
+      return prev.filter((item) => {
+        const itemKey = getCartItemMatchKey(item);
+        return hasExactVariant ? itemKey !== targetKey : item.product.id !== targetKey;
+      });
+    });
     showToast('Removed item from cart');
   };
 
@@ -938,6 +1078,24 @@ export default function App() {
               setSelectedDiscussionPost(post);
               setIsDiscussionOpen(true);
             }}
+          />
+        )}
+
+        {activePage === 'user-profile' && (
+          <UserProfilePage
+            profileId={selectedProfileId}
+            onNavigatePage={handleNavigatePage}
+            onSelectProduct={(product) => {
+              setSelectedProductId(product.id);
+              handleNavigatePage('product-detail', `/product/${product.id}`);
+            }}
+            onToggleWishlist={handleToggleWishlist}
+            wishlistIds={wishlistIds}
+            onOpenAuth={(mode = 'signin') => {
+              setAuthModalMode(mode);
+              setIsAuthOpen(true);
+            }}
+            onShowToast={showToast}
           />
         )}
 

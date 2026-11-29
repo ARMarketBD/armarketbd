@@ -53,7 +53,10 @@ import {
   Ticket,
   Wallet,
   BookOpen,
+  Trophy,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useSiteBranding } from '../../hooks/useSiteBranding';
 
 export type AdminViewKey =
   // Core Analytics
@@ -83,6 +86,10 @@ export type AdminViewKey =
   | 'manage-product'
   | 'blog-management'
   | 'marketplace-settings'
+  | 'level-management'
+  | 'level-management-seller'
+  | 'level-management-customer'
+  | 'level-management-settings'
   // User & Admin Management
   | 'manage-sellers'
   | 'manage-customers'
@@ -171,6 +178,99 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       activeView === 'slider-settings' ||
       activeView === 'social-footer-links'
   );
+  const [levelExpanded, setLevelExpanded] = useState(
+    activeView.startsWith('level-management')
+  );
+
+  const { user } = useAuth();
+  const normalizedPerms = useMemo(() => {
+    return Array.isArray(user?.permissions)
+      ? user.permissions.map((p: string) => String(p).toLowerCase().trim())
+      : [];
+  }, [user?.permissions]);
+
+  const isSuperAdminOrGeneral = useMemo(() => {
+    if (!user || user.role !== 'admin') return false;
+    return !user.admin_type || user.admin_type === 'super_admin' || user.admin_type === 'general_admin';
+  }, [user]);
+
+  const canSeeAnalyticsMenu = useMemo(() => {
+    if (!user || user.role !== 'admin') return false;
+    if (isSuperAdminOrGeneral) return true;
+    return (
+      normalizedPerms.includes('all') ||
+      normalizedPerms.includes('super_admin_access') ||
+      normalizedPerms.includes('analytics-reports') ||
+      normalizedPerms.includes('analytics-financial')
+    );
+  }, [user, isSuperAdminOrGeneral, normalizedPerms]);
+
+  const canSeeCommissionSettings = useMemo(() => {
+    if (!user || user.role !== 'admin') return false;
+    if (
+      normalizedPerms.includes('all') ||
+      normalizedPerms.includes('super_admin_access') ||
+      normalizedPerms.includes('commission-settings')
+    ) {
+      return true;
+    }
+    return !user.admin_type || user.admin_type === 'super_admin';
+  }, [user, normalizedPerms]);
+
+  const levelPermissions = useMemo(() => {
+    if (!user || user.role !== 'admin') {
+      return {
+        canSeeMenu: false,
+        canSeeOverview: false,
+        canSeeSeller: false,
+        canSeeCustomer: false,
+        canSeeSettings: false,
+      };
+    }
+    if (
+      isSuperAdminOrGeneral ||
+      normalizedPerms.includes('all') ||
+      normalizedPerms.includes('super_admin_access')
+    ) {
+      return {
+        canSeeMenu: true,
+        canSeeOverview: true,
+        canSeeSeller: true,
+        canSeeCustomer: true,
+        canSeeSettings: true,
+      };
+    }
+    const hasOverview =
+      normalizedPerms.includes('level:view_dashboard') ||
+      normalizedPerms.includes('level:view_reports');
+    const hasSeller = normalizedPerms.some((p) =>
+      [
+        'level:view_seller',
+        'level:manage_seller_requirements',
+        'level:manage_badges',
+        'level:manual_seller_change',
+      ].includes(p)
+    );
+    const hasCustomer = normalizedPerms.some((p) =>
+      ['level:manage_customer_requirements', 'level:manual_customer_change'].includes(p)
+    );
+    const hasSettings = normalizedPerms.some((p) =>
+      [
+        'level:manage_seller_requirements',
+        'level:manage_customer_requirements',
+        'level:manage_badges',
+        'level:manage_grace_period',
+      ].includes(p)
+    );
+    const hasAnyLevel = normalizedPerms.some((p) => p.startsWith('level:'));
+    return {
+      canSeeMenu: hasAnyLevel,
+      canSeeOverview: hasOverview,
+      canSeeSeller: hasSeller || hasOverview || normalizedPerms.includes('level:manage_grace_period'),
+      canSeeCustomer: hasCustomer || hasOverview || normalizedPerms.includes('level:manage_grace_period'),
+      canSeeSettings: hasSettings || hasOverview,
+    };
+  }, [user, isSuperAdminOrGeneral, normalizedPerms]);
 
   // Define sidebar menu categories matching the user prompt exactly
   const categories: SidebarCategory[] = useMemo(() => [
@@ -178,7 +278,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       title: 'Core Analytics',
       items: [
         { key: 'overview', label: 'Dashboard Overview', icon: LayoutDashboard },
-        { key: 'analytics-reports', label: 'Analytics & Reports', icon: BarChart3 },
+        ...(canSeeAnalyticsMenu
+          ? [{ key: 'analytics-reports' as AdminViewKey, label: 'Analytics & Reports', icon: BarChart3 }]
+          : []),
         { key: 'activity-logs', label: 'Activity Logs', icon: ScrollText },
       ],
     },
@@ -210,7 +312,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           badge: pendingVerificationsCount > 0 ? pendingVerificationsCount : undefined,
           badgeColor: 'bg-amber-400 text-slate-900 font-bold',
         },
-        { key: 'commission-settings', label: 'Commission Settings', icon: Percent },
+        ...(canSeeCommissionSettings
+          ? [{ key: 'commission-settings' as AdminViewKey, label: 'Commission Settings', icon: Percent }]
+          : []),
         { key: 'delivery-settings', label: 'Delivery Settings', icon: Truck },
         { key: 'manage-courier', label: 'Manage Courier', icon: Send },
         {
@@ -229,6 +333,29 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         { key: 'manage-product', label: 'Manage Product', icon: Package },
         { key: 'blog-management', label: 'Blog Management', icon: BookOpen },
         { key: 'marketplace-settings', label: 'Marketplace Settings', icon: Store },
+        ...(levelPermissions.canSeeMenu
+          ? [
+              {
+                key: 'level-management' as AdminViewKey,
+                label: 'Level Management',
+                icon: Trophy,
+                subItems: [
+                  ...(levelPermissions.canSeeOverview
+                    ? [{ key: 'level-management' as AdminViewKey, label: 'Overview', icon: LayoutDashboard }]
+                    : []),
+                  ...(levelPermissions.canSeeSeller
+                    ? [{ key: 'level-management-seller' as AdminViewKey, label: 'Seller Level', icon: Store }]
+                    : []),
+                  ...(levelPermissions.canSeeCustomer
+                    ? [{ key: 'level-management-customer' as AdminViewKey, label: 'Customer Level', icon: Users }]
+                    : []),
+                  ...(levelPermissions.canSeeSettings
+                    ? [{ key: 'level-management-settings' as AdminViewKey, label: 'Level Setting', icon: Sliders }]
+                    : []),
+                ],
+              },
+            ]
+          : []),
       ],
     },
     {
@@ -300,7 +427,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         { key: 'contact-support', label: 'Contact & Support', icon: HelpCircle },
       ],
     },
-  ], [pendingVerificationsCount, newSellersCount, newCustomersCount, liveCallsCount, pendingAdvanceCount, pendingWithdrawalsCount, pendingFeedReportsCount]);
+  ], [canSeeAnalyticsMenu, canSeeCommissionSettings, levelPermissions, pendingVerificationsCount, newSellersCount, newCustomersCount, liveCallsCount, pendingAdvanceCount, pendingWithdrawalsCount, pendingFeedReportsCount]);
 
   // Filter items if user uses sidebar search
   const filteredCategories = useMemo(() => {
@@ -320,8 +447,17 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   }, [categories, searchQuery]);
 
   const handleItemClick = (item: SidebarMenuItem) => {
-    if (item.subItems) {
-      if (item.key === 'website-seo') {
+    if (item.subItems && item.subItems.length > 0) {
+      if (item.key === 'level-management') {
+        const defaultTarget = levelPermissions.canSeeOverview
+          ? 'level-management'
+          : item.subItems[0]?.key || 'level-management';
+        setLevelExpanded((prev) => (activeView === defaultTarget ? !prev : true));
+        onSelectView(defaultTarget);
+        if (window.innerWidth < 1024) {
+          onCloseMobile();
+        }
+      } else if (item.key === 'website-seo') {
         const next = !seoExpanded;
         setSeoExpanded(next);
         if (next && !activeView.startsWith('seo-')) {
@@ -366,29 +502,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         }`}
       >
         {/* Brand Header: 1. Teal Accent Header */}
-        <div className="p-4 bg-[#008080] text-white flex items-center justify-between shadow-xs">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-white text-[#008080] flex items-center justify-center font-black text-sm shadow-md">
-              AR
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-white text-sm tracking-tight font-display">AR Market BD</span>
-                <span className="text-[10px] px-1.5 py-0.5 font-bold bg-white/20 text-white rounded">
-                  Admin
-                </span>
-              </div>
-              <p className="text-[11px] text-teal-100 font-medium">Super Admin Control Hub</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onCloseMobile}
-            className="p-1 rounded-lg text-teal-100 hover:text-white hover:bg-white/10 lg:hidden cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+        <AdminSidebarBrandHeader onCloseMobile={onCloseMobile} />
 
         {/* Quick Menu Search */}
         <div className="px-3 pt-3 pb-2 bg-white border-b border-slate-100">
@@ -425,7 +539,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 {category.items.map((item) => {
                   const Icon = item.icon;
                   const isExpanded =
-                    item.key === 'website-seo'
+                    item.key === 'level-management'
+                      ? levelExpanded || activeView.startsWith('level-management')
+                      : item.key === 'website-seo'
                       ? seoExpanded
                       : item.key === 'social-footer'
                       ? socialFooterExpanded
@@ -534,3 +650,67 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     </>
   );
 };
+
+const AdminSidebarBrandHeader: React.FC<{ onCloseMobile: () => void }> = ({ onCloseMobile }) => {
+  const { dashboardLogoUrl } = useSiteBranding();
+  const [logoError, setLogoError] = React.useState(false);
+
+  React.useEffect(() => {
+    setLogoError(false);
+  }, [dashboardLogoUrl]);
+
+  return (
+    <div className="p-4 bg-[#008080] text-white flex items-center justify-between gap-2 shadow-xs">
+      <div className="flex-1 min-w-0">
+        {dashboardLogoUrl && !logoError ? (
+          <div className="flex flex-col gap-1.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="bg-white/95 rounded-xl px-2.5 py-1 shadow-sm max-w-[162px] lg:max-w-[185px] min-w-0 flex items-center overflow-hidden">
+                <img
+                  src={dashboardLogoUrl}
+                  alt="Admin Dashboard Logo"
+                  referrerPolicy="no-referrer"
+                  onError={() => setLogoError(true)}
+                  className="max-h-7 w-auto max-w-full object-contain"
+                />
+              </div>
+              <span className="text-[10px] px-1.5 py-0.5 font-bold bg-white/20 text-white rounded shrink-0 whitespace-nowrap">
+                Admin
+              </span>
+            </div>
+            <p className="text-[11px] text-teal-100 font-medium truncate">
+              Super Admin Control Hub
+            </p>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-white text-[#008080] flex items-center justify-center font-black text-sm shadow-md shrink-0">
+              AR
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="font-extrabold text-white text-sm tracking-tight font-display truncate">
+                  AR Market BD
+                </span>
+                <span className="text-[10px] px-1.5 py-0.5 font-bold bg-white/20 text-white rounded shrink-0 whitespace-nowrap">
+                  Admin
+                </span>
+              </div>
+              <p className="text-[11px] text-teal-100 font-medium truncate">
+                Super Admin Control Hub
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={onCloseMobile}
+        className="p-1 rounded-lg text-teal-100 hover:text-white hover:bg-white/10 lg:hidden cursor-pointer shrink-0"
+      >
+        <X className="w-5 h-5" />
+      </button>
+    </div>
+  );
+};
+

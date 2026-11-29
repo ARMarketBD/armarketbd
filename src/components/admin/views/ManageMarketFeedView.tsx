@@ -36,6 +36,8 @@ import {
 } from '../../../services/marketFeedReportService';
 import { useAuth } from '../../../context/AuthContext';
 import { OptimizedImage } from '../../OptimizedImage';
+import { usePagination } from '../../../hooks/usePagination';
+import { PaginationControl } from '../../PaginationControl';
 
 interface ManageMarketFeedViewProps {
   onShowToast: (msg: string) => void;
@@ -313,6 +315,12 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
         .includes(q);
     });
   }, [reports, activeTab, statusFilter, searchQuery]);
+
+  const reportPagination = usePagination({
+    totalItems: filteredReports.length,
+    resetKey: [activeTab, statusFilter, searchQuery],
+  });
+  const paginatedReports = reportPagination.paginateItems(filteredReports);
 
   const runAction = async (
     report: FeedReportRecord,
@@ -945,7 +953,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {filteredReports.map((report) => {
+                {paginatedReports.map((report) => {
                   const isHighlighted = highlightedId === report.id;
                   const isBusy = actionBusyId === report.id;
                   const isMenuOpen = openMenuReportId === report.id;
@@ -1110,6 +1118,18 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
             </table>
           )}
         </div>
+        <PaginationControl
+          page={reportPagination.page}
+          pageSize={reportPagination.pageSize}
+          totalItems={reportPagination.totalItems}
+          totalPages={reportPagination.totalPages}
+          onPageChange={reportPagination.setPage}
+          onPageSizeChange={reportPagination.setPageSize}
+          itemLabel="reports"
+          loading={isLoading}
+          hideWhenEmpty
+          className="rounded-b-2xl"
+        />
       </div>
 
       {/* Portaled Complete 12-action dropdown menu (always above table/scroll containers with upward-aware placement) */}

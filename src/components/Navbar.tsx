@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { OptimizedImage } from './OptimizedImage';
+import { SellerLevelBadge } from './SellerLevelBadge';
+import { useSiteBranding } from '../hooks/useSiteBranding';
 
 interface NavbarProps {
   cartCount: number;
@@ -47,8 +49,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   setSearchQuery,
 }) => {
   const { user, devEmails, setIsMailboxOpen, logout } = useAuth();
+  const { storefrontLogoUrl } = useSiteBranding();
+  const [logoError, setLogoError] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  React.useEffect(() => {
+    setLogoError(false);
+  }, [storefrontLogoUrl]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,26 +118,38 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Main Navbar Row */}
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
         <div className="flex items-center justify-between gap-4 lg:gap-8">
-          {/* Logo on Left: AR Market BD */}
-          <div className="flex items-center gap-3">
+          {/* Logo on Left: AR Market BD or Custom Storefront Logo */}
+          <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={() => onNavigatePage('home', '/')}
               className="flex items-center gap-2.5 group text-left cursor-pointer"
             >
-              <div className="w-10 h-10 rounded-xl bg-[#008080] text-white flex items-center justify-center font-bold text-xl shadow-md group-hover:bg-[#006666] transition-colors">
-                <Store className="w-5 h-5 text-white" />
-              </div>
-              <div className="flex flex-col">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xl font-black tracking-tight text-slate-900 group-hover:text-[#008080] transition-colors leading-none font-display">
-                    AR <span className="text-[#008080]">Market BD</span>
-                  </span>
-                </div>
-                <span className="text-[10px] uppercase font-semibold text-slate-400 tracking-wider mt-0.5">
-                  Multi-Vendor Marketplace
-                </span>
-              </div>
+              {storefrontLogoUrl && !logoError ? (
+                <img
+                  src={storefrontLogoUrl}
+                  alt="Storefront Logo"
+                  referrerPolicy="no-referrer"
+                  onError={() => setLogoError(true)}
+                  className="h-10 sm:h-11 w-auto max-w-[200px] object-contain"
+                />
+              ) : (
+                <>
+                  <div className="w-10 h-10 rounded-xl bg-[#008080] text-white flex items-center justify-center font-bold text-xl shadow-md group-hover:bg-[#006666] transition-colors">
+                    <Store className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="flex flex-col">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xl font-black tracking-tight text-slate-900 group-hover:text-[#008080] transition-colors leading-none font-display">
+                        AR <span className="text-[#008080]">Market BD</span>
+                      </span>
+                    </div>
+                    <span className="text-[10px] uppercase font-semibold text-slate-400 tracking-wider mt-0.5">
+                      Multi-Vendor Marketplace
+                    </span>
+                  </div>
+                </>
+              )}
             </button>
           </div>
 
@@ -246,7 +266,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="hidden lg:flex flex-col text-left">
                   <span className="text-xs font-semibold text-slate-800 leading-tight flex items-center gap-1">
                     {user.role === 'seller' ? (user.store_name || user.name) : user.name.split(' ')[0]}
-                    {user.is_verified && <ShieldCheck className="w-3 h-3 text-emerald-600" />}
+                    {user.role === 'seller' && <SellerLevelBadge sellerId={user.id} size="xs" />}
                     {user.two_factor_enabled && <Lock className="w-2.5 h-2.5 text-[#008080]" />}
                   </span>
                   <span className="text-[10px] text-slate-500 leading-tight font-mono">

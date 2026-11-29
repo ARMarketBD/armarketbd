@@ -8,6 +8,7 @@ import { getImageSettings } from './imageSettingsService';
 export const UPLOADS_BASE_DIR = path.resolve(process.cwd(), 'uploads');
 export const OPTIMIZED_SUBDIR = '_optimized';
 export const OPTIMIZED_BASE_DIR = path.join(UPLOADS_BASE_DIR, OPTIMIZED_SUBDIR);
+export const TEMP_UPLOADS_DIR = path.resolve(process.cwd(), 'private_storage', 'tmp-uploads');
 
 export type UploadScope =
   | 'categories'
@@ -22,6 +23,7 @@ export type UploadScope =
   | 'tickets'
   | 'reviews'
   | 'blog'
+  | 'kyc'
   | 'general';
 
 export const ALLOWED_IMAGE_MIME_TYPES = new Set([
@@ -113,12 +115,15 @@ export interface ImageAssetRecord {
   updated_at: string;
 }
 
-if (!fs.existsSync(UPLOADS_BASE_DIR)) {
-  fs.mkdirSync(UPLOADS_BASE_DIR, { recursive: true });
+function ensureStorageDirs(): void {
+  for (const dir of [UPLOADS_BASE_DIR, OPTIMIZED_BASE_DIR, TEMP_UPLOADS_DIR]) {
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+  }
 }
-if (!fs.existsSync(OPTIMIZED_BASE_DIR)) {
-  fs.mkdirSync(OPTIMIZED_BASE_DIR, { recursive: true });
-}
+
+ensureStorageDirs();
 
 export function ensureScopeDir(scope: UploadScope): string {
   const safeScope = scope.replace(/[^a-z0-9_-]/gi, '').toLowerCase() || 'general';
@@ -297,12 +302,13 @@ export interface PreparedUploadedImage {
   mimeType: string;
   ext: string;
   isSvgPassthrough: boolean;
+  isAnimated: boolean;
 }
 
 /**
  * Validates and prepares any uploaded image buffer of any size or image format.
  * Preserves SVG passthrough for vector scopes (brands/categories/general), rejects unsafe SVGs/non-images,
- * normalizes BMP/ICO/TIFF/HEIC (and feed SVGs) into Sharp-ready browser-safe PNG, and keeps PNG/JPEG/WebP/AVIF/GIF intact.
+ * normalizes BMP/ICO/TIFF/HEIC (and feed SVGs) into Sharp-ready PNG in memory, and tracks animation frames.
  */
 export async function prepareUploadedImage(opts: {
   buffer: Buffer;
@@ -349,6 +355,7 @@ export async function prepareUploadedImage(opts: {
         mimeType: 'image/png',
         ext: '.png',
         isSvgPassthrough: false,
+        isAnimated: false,
       };
     }
 
@@ -357,6 +364,7 @@ export async function prepareUploadedImage(opts: {
       mimeType: 'image/svg+xml',
       ext: '.svg',
       isSvgPassthrough: true,
+      isAnimated: false,
     };
   }
 
@@ -368,6 +376,7 @@ export async function prepareUploadedImage(opts: {
       mimeType: 'image/png',
       ext: '.png',
       isSvgPassthrough: false,
+      isAnimated: false,
     };
   }
 
@@ -383,6 +392,7 @@ export async function prepareUploadedImage(opts: {
       mimeType: 'image/png',
       ext: '.png',
       isSvgPassthrough: false,
+      isAnimated: false,
     };
   }
 
@@ -400,28 +410,29 @@ export async function prepareUploadedImage(opts: {
     throw new ImageValidationError('Unable to decode image dimensions. Please select a valid image file.');
   }
 
+  const isAnimated = Boolean(meta.pages && meta.pages > 1);
+
   switch (meta.format) {
     case 'png':
-      return { buffer, mimeType: 'image/png', ext: '.png', isSvgPassthrough: false };
+      return { buffer, mimeType: 'image/png', ext: '.png', isSvgPassthrough: false, isAnimated };
     case 'jpeg':
-      return { buffer, mimeType: 'image/jpeg', ext: '.jpg', isSvgPassthrough: false };
+      return { buffer, mimeType: 'image/jpeg', ext: '.jpg', isSvgPassthrough: false, isAnimated: false };
     case 'webp':
-      return { buffer, mimeType: 'image/webp', ext: '.webp', isSvgPassthrough: false };
+      return { buffer, mimeType: 'image/webp', ext: '.webp', isSvgPassthrough: false, isAnimated };
     case 'gif':
-      return { buffer, mimeType: 'image/gif', ext: '.gif', isSvgPassthrough: false };
+      return { buffer, mimeType: 'image/gif', ext: '.gif', isSvgPassthrough: false, isAnimated };
     case 'heif': {
       if (isAvifIsoBmff(buffer)) {
-        return { buffer, mimeType: 'image/avif', ext: '.avif', isSvgPassthrough: false };
+        return { buffer, mimeType: 'image/avif', ext: '.avif', isSvgPassthrough: false, isAnimated };
       }
-      // HEIC/HEIF photos are not universally previewable in all browsers: normalize to lossless PNG
-      // while Sharp immediately builds AVIF + WebP + responsive sizes in the background queue.
+      // HEIC/HEIF photos -> normalize in memory to PNG ready for AVIF+WebP encoding
       const normalizedPng = await sharp(buffer, { limitInputPixels: false }).rotate().png().toBuffer();
-      return { buffer: normalizedPng, mimeType: 'image/png', ext: '.png', isSvgPassthrough: false };
+      return { buffer: normalizedPng, mimeType: 'image/png', ext: '.png', isSvgPassthrough: false, isAnimated: false };
     }
     default: {
-      // TIFF, RAW, or any other Sharp-supported image format -> normalize to browser-safe PNG + Sharp AVIF/WebP queue
+      // TIFF, RAW, or any other Sharp-supported image format -> normalize in memory to PNG ready for AVIF+WebP encoding
       const normalizedPng = await sharp(buffer, { limitInputPixels: false }).rotate().png().toBuffer();
-      return { buffer: normalizedPng, mimeType: 'image/png', ext: '.png', isSvgPassthrough: false };
+      return { buffer: normalizedPng, mimeType: 'image/png', ext: '.png', isSvgPassthrough: false, isAnimated: false };
     }
   }
 }
@@ -500,6 +511,92 @@ export function isKycUploadPath(publicUrl: string): boolean {
   return lower.includes('/kyc/') || lower.startsWith('/uploads/kyc');
 }
 
+export const KYC_AVIF_QUALITY = 82; // Strictly within 80-85% for crystal-clear readable NID/Trade License text
+export const KYC_MAX_DIMENSION = 3200;
+
+export interface ConvertedKycImage {
+  hostedUrl: string;
+  absolutePath: string;
+  filename: string;
+  mimeType: 'image/avif';
+  quality: number;
+  size: number;
+  width: number | null;
+  height: number | null;
+}
+
+/**
+ * Validates any KYC image format of any size and automatically encodes it to high-clarity AVIF (82% quality, 4:4:4)
+ * stored safely under /uploads/kyc/. Preserves readable text on NID, Trade License, and photographs.
+ */
+export async function convertKycImageToAvif(opts: {
+  buffer: Buffer;
+  reportedMime?: string;
+  originalName?: string;
+}): Promise<ConvertedKycImage> {
+  const prepared = await prepareUploadedImage({
+    buffer: opts.buffer,
+    reportedMime: opts.reportedMime,
+    originalName: opts.originalName,
+    scope: 'kyc',
+  });
+
+  const kycDir = ensureScopeDir('kyc');
+  const avifBuffer = await sharp(prepared.buffer, { limitInputPixels: false })
+    .rotate()
+    .resize({
+      width: KYC_MAX_DIMENSION,
+      height: KYC_MAX_DIMENSION,
+      fit: 'inside',
+      withoutEnlargement: true,
+    })
+    .avif({
+      quality: KYC_AVIF_QUALITY,
+      effort: 4,
+      chromaSubsampling: '4:4:4',
+    })
+    .toBuffer();
+
+  const outMeta = await sharp(avifBuffer, { limitInputPixels: false }).metadata();
+  const safeFilename = `kyc-${Date.now()}-${crypto.randomBytes(6).toString('hex')}.avif`;
+  const targetPath = path.join(kycDir, safeFilename);
+  await writeFileAtomic(targetPath, avifBuffer);
+
+  return {
+    hostedUrl: `/uploads/kyc/${safeFilename}`,
+    absolutePath: targetPath,
+    filename: safeFilename,
+    mimeType: 'image/avif',
+    quality: KYC_AVIF_QUALITY,
+    size: avifBuffer.length,
+    width: outMeta.width ?? null,
+    height: outMeta.height ?? null,
+  };
+}
+
+/**
+ * If a KYC field arrives as an inline base64 data:image/... payload, automatically converts
+ * it into a hosted AVIF file (82% quality) and returns its /uploads/kyc/*.avif path.
+ */
+export async function normalizeKycFieldValueToAvif(value: string | undefined): Promise<string | undefined> {
+  if (!value || typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  if (!trimmed) return trimmed;
+
+  const match = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(trimmed);
+  if (!match) {
+    return trimmed;
+  }
+
+  const reportedMime = match[1].toLowerCase();
+  const decodedBuffer = Buffer.from(match[2], 'base64');
+  const converted = await convertKycImageToAvif({
+    buffer: decodedBuffer,
+    reportedMime,
+  });
+  return converted.hostedUrl;
+}
+
 function getMimeFromExt(filePath: string): string {
   const ext = path.extname(filePath).toLowerCase();
   switch (ext) {
@@ -544,26 +641,104 @@ export function getImageAssetByPublicUrl(publicUrl: string): ImageAssetRecord | 
   }
 }
 
+const LEGACY_RASTER_EXT_REGEX = /\.(png|jpe?g|jfif|bmp|tiff?|heic|heif|gif|ico)$/i;
+
+/**
+ * Resolves an incoming /uploads/* URL to its asset record, including transparent lookup
+ * from any legacy raster filename (e.g. .png/.jpg) to its migrated .avif/.webp URL.
+ */
+export function resolveImageAssetForRequestUrl(publicUrl: string): ImageAssetRecord | null {
+  const direct = getImageAssetByPublicUrl(publicUrl);
+  if (direct) return direct;
+
+  if (LEGACY_RASTER_EXT_REGEX.test(publicUrl)) {
+    const base = publicUrl.replace(LEGACY_RASTER_EXT_REGEX, '');
+    const avifMatch = getImageAssetByPublicUrl(`${base}.avif`);
+    if (avifMatch) return avifMatch;
+    const webpMatch = getImageAssetByPublicUrl(`${base}.webp`);
+    if (webpMatch) return webpMatch;
+  }
+  return null;
+}
+
+export function buildConvertedPublicUrl(
+  scope: UploadScope,
+  prefix: string,
+  isAnimated: boolean,
+  isSvgPassthrough = false
+): string {
+  const safeScope = scope.replace(/[^a-z0-9_-]/gi, '').toLowerCase() || 'general';
+  const safePrefix = prefix.replace(/[^a-z0-9_-]/gi, '').toLowerCase() || safeScope;
+  const randomToken = crypto.randomBytes(8).toString('hex');
+  const ext = isSvgPassthrough ? '.svg' : isAnimated ? '.webp' : '.avif';
+  return `/uploads/${safeScope}/${safePrefix}-${Date.now()}-${randomToken}${ext}`;
+}
+
+export function verifyVariantsOnDisk(variantsJson: string | null | undefined, isAnimated = false): boolean {
+  if (!variantsJson) return false;
+  try {
+    const manifest = JSON.parse(variantsJson) as VariantManifest;
+    const avifEntries = Object.values(manifest.avif || {});
+    const webpEntries = Object.values(manifest.webp || {});
+
+    if (isAnimated) {
+      if (!manifest.webp?.orig || webpEntries.length === 0) return false;
+    } else {
+      if (!manifest.avif?.orig || !manifest.webp?.orig) return false;
+      if (avifEntries.length === 0 || webpEntries.length === 0) return false;
+    }
+
+    for (const rel of [...avifEntries, ...webpEntries]) {
+      const abs = path.resolve(UPLOADS_BASE_DIR, rel);
+      if (!abs.startsWith(UPLOADS_BASE_DIR + path.sep) || !fs.existsSync(abs)) {
+        return false;
+      }
+      const st = fs.statSync(abs);
+      if (st.size <= 0) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function verifyGeneratedOutputFiles(manifest: VariantManifest): Promise<void> {
+  for (const [key, rel] of Object.entries(manifest.avif || {})) {
+    const abs = path.resolve(UPLOADS_BASE_DIR, rel);
+    if (!fs.existsSync(abs) || fs.statSync(abs).size <= 0) {
+      throw new Error(`AVIF output file missing or empty for key "${key}"`);
+    }
+    const meta = await sharp(abs, { limitInputPixels: false }).metadata();
+    if (!meta.width || !meta.height || meta.format !== 'heif') {
+      throw new Error(`Invalid AVIF output metadata for key "${key}"`);
+    }
+  }
+  for (const [key, rel] of Object.entries(manifest.webp || {})) {
+    const abs = path.resolve(UPLOADS_BASE_DIR, rel);
+    if (!fs.existsSync(abs) || fs.statSync(abs).size <= 0) {
+      throw new Error(`WebP output file missing or empty for key "${key}"`);
+    }
+    const meta = await sharp(abs, { animated: true, limitInputPixels: false }).metadata();
+    if (!meta.width || !meta.height || meta.format !== 'webp') {
+      throw new Error(`Invalid WebP output metadata for key "${key}"`);
+    }
+  }
+}
+
 function findCompletedByHashAndVersion(sha256: string, qualityVersion: number): ImageAssetRecord | null {
   try {
-    const row = sqlite
+    const rows = sqlite
       .prepare(
         `SELECT * FROM image_assets
          WHERE sha256 = ? AND quality_version = ? AND status = 'completed' AND variants_json IS NOT NULL
-         LIMIT 1`
+         ORDER BY updated_at DESC`
       )
-      .get(sha256, qualityVersion) as ImageAssetRecord | undefined;
-    if (!row || !row.variants_json) return null;
+      .all(sha256, qualityVersion) as unknown as ImageAssetRecord[];
 
-    // Verify at least one variant file still exists on disk before reusing
-    const manifest = JSON.parse(row.variants_json) as VariantManifest;
-    const firstFile =
-      manifest.avif?.orig ||
-      manifest.webp?.orig ||
-      Object.values(manifest.avif || {})[0] ||
-      Object.values(manifest.webp || {})[0];
-    if (firstFile && fs.existsSync(path.join(UPLOADS_BASE_DIR, firstFile))) {
-      return row;
+    for (const row of rows) {
+      if (verifyVariantsOnDisk(row.variants_json, Boolean(row.is_animated))) {
+        return row;
+      }
     }
     return null;
   } catch {
@@ -571,84 +746,116 @@ function findCompletedByHashAndVersion(sha256: string, qualityVersion: number): 
   }
 }
 
+async function safeUnlink(filePath: string | undefined | null): Promise<void> {
+  if (!filePath) return;
+  try {
+    if (fs.existsSync(filePath)) {
+      await fs.promises.unlink(filePath);
+    }
+  } catch {
+    // ignore unlink failure
+  }
+}
+
 export interface RegisterAssetOptions {
   publicUrl: string;
-  absolutePath: string;
+  absolutePath?: string;
   buffer?: Buffer;
   mimeType?: string;
   skipOptimization?: boolean;
+  isSvgPassthrough?: boolean;
+  isAnimated?: boolean;
 }
 
 /**
- * Registers an original uploaded file and enqueues background Sharp AVIF+WebP conversion
- * with SHA-256 deduplication. Never blocks the HTTP upload response.
+ * Registers an image upload and enqueues background Sharp AVIF+WebP conversion
+ * using only an ephemeral temp staging file that is guaranteed to be deleted immediately
+ * after conversion verification (or on failure). Zero original backups are stored on disk or in DB.
  */
 export async function registerAndEnqueueImage(opts: RegisterAssetOptions): Promise<ImageAssetRecord> {
-  const now = new Date().toISOString();
-  const settings = getImageSettings();
-  const relOriginal = path.relative(UPLOADS_BASE_DIR, opts.absolutePath).replace(/\\/g, '/');
-  const mimeType = (opts.mimeType || getMimeFromExt(opts.absolutePath)).toLowerCase();
-  const isSvg = mimeType === 'image/svg+xml' || opts.publicUrl.toLowerCase().endsWith('.svg');
-  const skipOptimization = Boolean(opts.skipOptimization) || isSvg || isKycUploadPath(opts.publicUrl);
-
-  const existing = getImageAssetByPublicUrl(opts.publicUrl);
-  if (existing && existing.quality_version === settings.qualityVersion && existing.status === 'completed') {
-    return existing;
+  if (isKycUploadPath(opts.publicUrl)) {
+    throw new ImageValidationError('KYC documents must use private KYC storage.', 400);
   }
 
-  const fileBuffer = opts.buffer ?? (await fs.promises.readFile(opts.absolutePath));
+  ensureStorageDirs();
+  const now = new Date().toISOString();
+  const settings = getImageSettings();
+  const mimeType = (opts.mimeType || (opts.absolutePath ? getMimeFromExt(opts.absolutePath) : 'image/avif')).toLowerCase();
+  const isSvg =
+    Boolean(opts.isSvgPassthrough) ||
+    mimeType === 'image/svg+xml' ||
+    opts.publicUrl.toLowerCase().endsWith('.svg');
+  const skipOptimization = Boolean(opts.skipOptimization) || isSvg;
+
+  const existing = getImageAssetByPublicUrl(opts.publicUrl);
+  if (
+    existing &&
+    existing.quality_version === settings.qualityVersion &&
+    existing.status === 'completed' &&
+    verifyVariantsOnDisk(existing.variants_json, Boolean(existing.is_animated))
+  ) {
+    if (existing.original_path !== '') {
+      sqlite.prepare(`UPDATE image_assets SET original_path = '', updated_at = ? WHERE id = ?`).run(now, existing.id);
+    }
+    return getImageAssetByPublicUrl(opts.publicUrl)!;
+  }
+
+  const fileBuffer =
+    opts.buffer ??
+    (opts.absolutePath && fs.existsSync(opts.absolutePath)
+      ? await fs.promises.readFile(opts.absolutePath)
+      : undefined);
+
+  if (!fileBuffer || fileBuffer.length === 0) {
+    throw new ImageValidationError('Image payload is empty or unreadable.');
+  }
+
   const sha256 = computeSha256(fileBuffer);
   const assetId = existing?.id || `img_${crypto.randomBytes(10).toString('hex')}`;
 
   if (skipOptimization) {
+    if (isSvg && opts.absolutePath && !fs.existsSync(opts.absolutePath)) {
+      await writeFileAtomic(opts.absolutePath, fileBuffer);
+    }
     if (existing) {
       sqlite
         .prepare(
           `UPDATE image_assets
-           SET sha256 = ?, original_path = ?, mime_type = ?, is_svg = ?, skip_optimization = 1,
+           SET sha256 = ?, original_path = '', mime_type = ?, is_svg = ?, skip_optimization = 1,
                status = 'skipped', quality_version = ?, updated_at = ?
            WHERE id = ?`
         )
-        .run(sha256, relOriginal, mimeType, isSvg ? 1 : 0, settings.qualityVersion, now, assetId);
+        .run(sha256, mimeType, isSvg ? 1 : 0, settings.qualityVersion, now, assetId);
     } else {
       sqlite
         .prepare(
           `INSERT INTO image_assets (
             id, public_url, sha256, original_path, mime_type, is_svg, skip_optimization,
             quality_version, status, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, 'skipped', ?, ?)`
+          ) VALUES (?, ?, ?, '', ?, ?, 1, ?, 'skipped', ?, ?)`
         )
-        .run(
-          assetId,
-          opts.publicUrl,
-          sha256,
-          relOriginal,
-          mimeType,
-          isSvg ? 1 : 0,
-          settings.qualityVersion,
-          now,
-          now
-        );
+        .run(assetId, opts.publicUrl, sha256, mimeType, isSvg ? 1 : 0, settings.qualityVersion, now, now);
     }
     return getImageAssetByPublicUrl(opts.publicUrl)!;
   }
 
-  // Deduplication check: if identical SHA-256 + qualityVersion already converted, reuse variants immediately!
+  const targetMime = opts.isAnimated ? 'image/webp' : 'image/avif';
+
+  // Deduplication check: if identical SHA-256 + qualityVersion already converted & verified on disk, reuse immediately
   const reusable = findCompletedByHashAndVersion(sha256, settings.qualityVersion);
   if (reusable) {
     if (existing) {
       sqlite
         .prepare(
           `UPDATE image_assets
-           SET sha256 = ?, original_path = ?, mime_type = ?, width = ?, height = ?,
+           SET sha256 = ?, original_path = '', mime_type = ?, width = ?, height = ?,
                has_alpha = ?, is_animated = ?, is_svg = 0, skip_optimization = 0,
                quality_version = ?, status = 'completed', variants_json = ?, updated_at = ?
            WHERE id = ?`
         )
         .run(
           sha256,
-          relOriginal,
-          mimeType,
+          reusable.is_animated ? 'image/webp' : 'image/avif',
           reusable.width,
           reusable.height,
           reusable.has_alpha,
@@ -665,14 +872,13 @@ export async function registerAndEnqueueImage(opts: RegisterAssetOptions): Promi
             id, public_url, sha256, original_path, mime_type, width, height,
             has_alpha, is_animated, is_svg, skip_optimization, quality_version,
             status, variants_json, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 'completed', ?, ?, ?)`
+          ) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, 0, 0, ?, 'completed', ?, ?, ?)`
         )
         .run(
           assetId,
           opts.publicUrl,
           sha256,
-          relOriginal,
-          mimeType,
+          reusable.is_animated ? 'image/webp' : 'image/avif',
           reusable.width,
           reusable.height,
           reusable.has_alpha,
@@ -686,53 +892,195 @@ export async function registerAndEnqueueImage(opts: RegisterAssetOptions): Promi
     return getImageAssetByPublicUrl(opts.publicUrl)!;
   }
 
-  // Register pending asset
-  if (existing) {
-    sqlite
-      .prepare(
-        `UPDATE image_assets
-         SET sha256 = ?, original_path = ?, mime_type = ?, is_svg = 0, skip_optimization = 0,
-             quality_version = ?, status = 'pending', updated_at = ?
-         WHERE id = ?`
-      )
-      .run(sha256, relOriginal, mimeType, settings.qualityVersion, now, assetId);
-  } else {
-    sqlite
-      .prepare(
-        `INSERT INTO image_assets (
-          id, public_url, sha256, original_path, mime_type, is_svg, skip_optimization,
-          quality_version, status, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, 0, 0, ?, 'pending', ?, ?)`
-      )
-      .run(assetId, opts.publicUrl, sha256, relOriginal, mimeType, settings.qualityVersion, now, now);
+  // Write ephemeral temp staging file OUTSIDE public uploads/ strictly for the active job duration
+  const tempPath = path.join(TEMP_UPLOADS_DIR, `up-${assetId}-${crypto.randomBytes(4).toString('hex')}.upload.tmp`);
+  await fs.promises.writeFile(tempPath, fileBuffer);
+
+  try {
+    if (existing) {
+      sqlite
+        .prepare(
+          `UPDATE image_assets
+           SET sha256 = ?, original_path = '', mime_type = ?, is_svg = 0, skip_optimization = 0,
+               quality_version = ?, status = 'pending', variants_json = NULL, updated_at = ?
+           WHERE id = ?`
+        )
+        .run(sha256, targetMime, settings.qualityVersion, now, assetId);
+    } else {
+      sqlite
+        .prepare(
+          `INSERT INTO image_assets (
+            id, public_url, sha256, original_path, mime_type, is_svg, skip_optimization,
+            quality_version, status, created_at, updated_at
+          ) VALUES (?, ?, ?, '', ?, 0, 0, ?, 'pending', ?, ?)`
+        )
+        .run(assetId, opts.publicUrl, sha256, targetMime, settings.qualityVersion, now, now);
+    }
+
+    enqueueConversionJob(assetId, sha256, settings.qualityVersion, tempPath);
+  } catch (err) {
+    await safeUnlink(tempPath);
+    throw err;
   }
 
-  // Enqueue deduplicated background conversion job
-  enqueueConversionJob(assetId, sha256, settings.qualityVersion);
   return getImageAssetByPublicUrl(opts.publicUrl)!;
 }
 
-function enqueueConversionJob(assetId: string, sha256: string, qualityVersion: number): void {
+/**
+ * Unified upload persistence helper for all non-KYC routes.
+ * Never writes original raster images to /uploads/; returns converted .avif/.webp URL immediately.
+ */
+export async function persistPreparedUpload(opts: {
+  prepared: PreparedUploadedImage;
+  scope: UploadScope;
+  prefix: string;
+}): Promise<{
+  hostedUrl: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+  asset: ImageAssetRecord;
+}> {
+  const hostedUrl = buildConvertedPublicUrl(
+    opts.scope,
+    opts.prefix,
+    opts.prepared.isAnimated,
+    opts.prepared.isSvgPassthrough
+  );
+  const filename = path.posix.basename(hostedUrl);
+
+  if (opts.prepared.isSvgPassthrough) {
+    const scopeDir = ensureScopeDir(opts.scope);
+    const targetPath = path.join(scopeDir, filename);
+    await writeFileAtomic(targetPath, opts.prepared.buffer);
+    const asset = await registerAndEnqueueImage({
+      publicUrl: hostedUrl,
+      absolutePath: targetPath,
+      buffer: opts.prepared.buffer,
+      mimeType: 'image/svg+xml',
+      isSvgPassthrough: true,
+      isAnimated: false,
+    });
+    return {
+      hostedUrl,
+      filename,
+      mimeType: 'image/svg+xml',
+      size: opts.prepared.buffer.length,
+      asset,
+    };
+  }
+
+  const asset = await registerAndEnqueueImage({
+    publicUrl: hostedUrl,
+    buffer: opts.prepared.buffer,
+    mimeType: opts.prepared.mimeType,
+    isAnimated: opts.prepared.isAnimated,
+  });
+
+  return {
+    hostedUrl,
+    filename,
+    mimeType: opts.prepared.isAnimated ? 'image/webp' : 'image/avif',
+    size: opts.prepared.buffer.length,
+    asset,
+  };
+}
+
+function enqueueConversionJob(
+  assetId: string,
+  sha256: string,
+  qualityVersion: number,
+  tempPath: string
+): boolean {
   const existingJob = sqlite
     .prepare(
-      `SELECT id FROM image_jobs
+      `SELECT id, temp_path FROM image_jobs
        WHERE sha256 = ? AND quality_version = ? AND status IN ('pending', 'processing')
        LIMIT 1`
     )
-    .get(sha256, qualityVersion) as { id: string } | undefined;
+    .get(sha256, qualityVersion) as { id: string; temp_path?: string } | undefined;
 
-  if (!existingJob) {
-    const now = new Date().toISOString();
-    const jobId = `job_${crypto.randomBytes(10).toString('hex')}`;
-    sqlite
-      .prepare(
-        `INSERT INTO image_jobs (id, asset_id, sha256, quality_version, status, attempts, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 'pending', 0, ?, ?)`
-      )
-      .run(jobId, assetId, sha256, qualityVersion, now, now);
+  if (existingJob) {
+    // Another active job is already converting identical SHA-256 + version; remove duplicate temp file immediately
+    if (existingJob.temp_path && path.resolve(existingJob.temp_path) !== path.resolve(tempPath)) {
+      void safeUnlink(tempPath);
+    }
+    scheduleQueueDrain();
+    return false;
   }
 
+  const now = new Date().toISOString();
+  const jobId = `job_${crypto.randomBytes(10).toString('hex')}`;
+  sqlite
+    .prepare(
+      `INSERT INTO image_jobs (id, asset_id, sha256, quality_version, temp_path, status, attempts, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?)`
+    )
+    .run(jobId, assetId, sha256, qualityVersion, tempPath, now, now);
+
   scheduleQueueDrain();
+  return true;
+}
+
+const assetWaiters = new Map<string, Array<(asset: ImageAssetRecord | null) => void>>();
+
+function notifyAssetWaiters(publicUrl: string): void {
+  const callbacks = assetWaiters.get(publicUrl);
+  if (!callbacks || callbacks.length === 0) return;
+  assetWaiters.delete(publicUrl);
+  const record = getImageAssetByPublicUrl(publicUrl);
+  for (const cb of callbacks) {
+    try {
+      cb(record);
+    } catch {
+      // ignore waiter callback failure
+    }
+  }
+}
+
+function notifyAssetWaitersForSha(sha256: string): void {
+  try {
+    const rows = sqlite
+      .prepare('SELECT public_url FROM image_assets WHERE sha256 = ?')
+      .all(sha256) as Array<{ public_url: string }>;
+    for (const row of rows) {
+      notifyAssetWaiters(row.public_url);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export async function waitForImageAssetReady(
+  publicUrl: string,
+  timeoutMs = 15000
+): Promise<ImageAssetRecord | null> {
+  const current = resolveImageAssetForRequestUrl(publicUrl);
+  if (!current || (current.status !== 'pending' && current.status !== 'processing')) {
+    return current;
+  }
+
+  const targetUrl = current.public_url;
+  return new Promise<ImageAssetRecord | null>((resolve) => {
+    const timer = setTimeout(() => {
+      const list = assetWaiters.get(targetUrl);
+      if (list) {
+        const filtered = list.filter((fn) => fn !== onDone);
+        if (filtered.length > 0) assetWaiters.set(targetUrl, filtered);
+        else assetWaiters.delete(targetUrl);
+      }
+      resolve(getImageAssetByPublicUrl(targetUrl));
+    }, timeoutMs);
+
+    const onDone = (asset: ImageAssetRecord | null) => {
+      clearTimeout(timer);
+      resolve(asset);
+    };
+
+    const existing = assetWaiters.get(targetUrl) || [];
+    existing.push(onDone);
+    assetWaiters.set(targetUrl, existing);
+  });
 }
 
 let isWorkerRunning = false;
@@ -752,7 +1100,7 @@ async function writeFileAtomic(targetPath: string, data: Buffer): Promise<void> 
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
-  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`;
   await fs.promises.writeFile(tmpPath, data);
   await fs.promises.rename(tmpPath, targetPath);
 }
@@ -796,39 +1144,18 @@ export async function generateContainedBuffer(
     .toBuffer();
 }
 
-async function processSingleAsset(asset: ImageAssetRecord, qualityVersion: number): Promise<void> {
+async function convertBufferToOptimizedVariants(
+  inputBuffer: Buffer,
+  sha256: string,
+  qualityVersion: number
+): Promise<{
+  manifest: VariantManifest;
+  origWidth: number;
+  origHeight: number;
+  hasAlpha: boolean;
+  isAnimated: boolean;
+}> {
   const settings = getImageSettings();
-  const originalAbsPath = path.resolve(UPLOADS_BASE_DIR, asset.original_path);
-
-  if (!fs.existsSync(originalAbsPath)) {
-    throw new Error(`Original file missing on disk: ${asset.original_path}`);
-  }
-
-  // If another asset with identical sha256+version just finished, reuse immediately (dedup)
-  const completedDup = findCompletedByHashAndVersion(asset.sha256, qualityVersion);
-  if (completedDup && completedDup.variants_json) {
-    const now = new Date().toISOString();
-    sqlite
-      .prepare(
-        `UPDATE image_assets
-         SET width = ?, height = ?, has_alpha = ?, is_animated = ?,
-             quality_version = ?, status = 'completed', variants_json = ?, updated_at = ?
-         WHERE sha256 = ? AND status IN ('pending', 'processing')`
-      )
-      .run(
-        completedDup.width,
-        completedDup.height,
-        completedDup.has_alpha,
-        completedDup.is_animated,
-        qualityVersion,
-        completedDup.variants_json,
-        now,
-        asset.sha256
-      );
-    return;
-  }
-
-  const inputBuffer = await fs.promises.readFile(originalAbsPath);
   const metadata = await sharp(inputBuffer, { animated: true, limitInputPixels: false }).metadata();
 
   // Compute EXIF-corrected orientation dimensions
@@ -841,7 +1168,7 @@ async function processSingleAsset(asset: ImageAssetRecord, qualityVersion: numbe
   const hasAlpha = Boolean(metadata.hasAlpha);
   const isAnimated = Boolean(metadata.pages && metadata.pages > 1);
 
-  const variantDirRel = path.posix.join(OPTIMIZED_SUBDIR, asset.sha256, `v${qualityVersion}`);
+  const variantDirRel = path.posix.join(OPTIMIZED_SUBDIR, sha256, `v${qualityVersion}`);
   const variantDirAbs = path.join(UPLOADS_BASE_DIR, variantDirRel);
   if (!fs.existsSync(variantDirAbs)) {
     fs.mkdirSync(variantDirAbs, { recursive: true });
@@ -852,9 +1179,8 @@ async function processSingleAsset(asset: ImageAssetRecord, qualityVersion: numbe
     webp: {},
   };
 
-  if (isAnimated) {
-    // Preserve animation frames completely (never flatten animated GIF/WebP into a still image)
-    try {
+  try {
+    if (isAnimated) {
       const animatedWebpBuf = await sharp(inputBuffer, { animated: true, limitInputPixels: false })
         .webp({
           quality: settings.webpQuality,
@@ -866,81 +1192,128 @@ async function processSingleAsset(asset: ImageAssetRecord, qualityVersion: numbe
       const webpRel = path.posix.join(variantDirRel, 'orig.webp');
       await writeFileAtomic(path.join(UPLOADS_BASE_DIR, webpRel), animatedWebpBuf);
       manifest.webp!.orig = webpRel;
-    } catch (animErr) {
-      console.warn('[ImageOptimization] Animated WebP conversion fallback to original:', animErr);
-    }
-  } else {
-    // Static image: build full proportional (no crop, no upscale) AVIF + WebP + responsive widths
-    const targetWidths: Array<{ key: string; width: number | null }> = [{ key: 'orig', width: null }];
+    } else {
+      const targetWidths: Array<{ key: string; width: number | null }> = [{ key: 'orig', width: null }];
 
-    if (origWidth > 0) {
-      for (const w of settings.responsiveWidths) {
-        if (w < origWidth && w < settings.maxDimension) {
-          targetWidths.push({ key: String(w), width: w });
+      if (origWidth > 0) {
+        for (const w of settings.responsiveWidths) {
+          if (w < origWidth && w < settings.maxDimension) {
+            targetWidths.push({ key: String(w), width: w });
+          }
         }
+      }
+
+      const use444 = hasAlpha || settings.avifQuality >= 85;
+
+      for (const target of targetWidths) {
+        const makeResizedPipeline = () => {
+          const p = sharp(inputBuffer, { limitInputPixels: false }).rotate();
+          if (target.width !== null) {
+            p.resize({
+              width: target.width,
+              fit: 'inside',
+              withoutEnlargement: true,
+            });
+          } else if (origWidth > settings.maxDimension || origHeight > settings.maxDimension) {
+            p.resize({
+              width: settings.maxDimension,
+              height: settings.maxDimension,
+              fit: 'inside',
+              withoutEnlargement: true,
+            });
+          }
+          return p;
+        };
+
+        const avifBuf = await makeResizedPipeline()
+          .avif({
+            quality: settings.avifQuality,
+            effort: settings.avifEffort,
+            chromaSubsampling: use444 ? '4:4:4' : '4:2:0',
+          })
+          .toBuffer();
+        const avifRel = path.posix.join(variantDirRel, `${target.key}.avif`);
+        await writeFileAtomic(path.join(UPLOADS_BASE_DIR, avifRel), avifBuf);
+        manifest.avif![target.key] = avifRel;
+
+        const webpBuf = await makeResizedPipeline()
+          .webp({
+            quality: settings.webpQuality,
+            alphaQuality: settings.webpAlphaQuality,
+            effort: settings.webpEffort,
+          })
+          .toBuffer();
+        const webpRel = path.posix.join(variantDirRel, `${target.key}.webp`);
+        await writeFileAtomic(path.join(UPLOADS_BASE_DIR, webpRel), webpBuf);
+        manifest.webp![target.key] = webpRel;
       }
     }
 
-    const use444 = hasAlpha || settings.avifQuality >= 85;
-
-    for (const target of targetWidths) {
-      const makeResizedPipeline = () => {
-        const p = sharp(inputBuffer, { limitInputPixels: false }).rotate();
-        if (target.width !== null) {
-          p.resize({
-            width: target.width,
-            fit: 'inside',
-            withoutEnlargement: true,
-          });
-        } else if (origWidth > settings.maxDimension || origHeight > settings.maxDimension) {
-          p.resize({
-            width: settings.maxDimension,
-            height: settings.maxDimension,
-            fit: 'inside',
-            withoutEnlargement: true,
-          });
-        }
-        return p;
-      };
-
-      // 1. Primary AVIF encoding (preserves alpha automatically)
-      const avifBuf = await makeResizedPipeline()
-        .avif({
-          quality: settings.avifQuality,
-          effort: settings.avifEffort,
-          chromaSubsampling: use444 ? '4:4:4' : '4:2:0',
-        })
-        .toBuffer();
-      const avifRel = path.posix.join(variantDirRel, `${target.key}.avif`);
-      await writeFileAtomic(path.join(UPLOADS_BASE_DIR, avifRel), avifBuf);
-      manifest.avif![target.key] = avifRel;
-
-      // 2. Fallback WebP encoding (preserves alpha with dedicated alphaQuality)
-      const webpBuf = await makeResizedPipeline()
-        .webp({
-          quality: settings.webpQuality,
-          alphaQuality: settings.webpAlphaQuality,
-          effort: settings.webpEffort,
-        })
-        .toBuffer();
-      const webpRel = path.posix.join(variantDirRel, `${target.key}.webp`);
-      await writeFileAtomic(path.join(UPLOADS_BASE_DIR, webpRel), webpBuf);
-      manifest.webp![target.key] = webpRel;
+    await verifyGeneratedOutputFiles(manifest);
+    return { manifest, origWidth, origHeight, hasAlpha, isAnimated };
+  } catch (err) {
+    // Clean up any partial variant files on failure
+    for (const rel of [...Object.values(manifest.avif || {}), ...Object.values(manifest.webp || {})]) {
+      await safeUnlink(path.join(UPLOADS_BASE_DIR, rel));
     }
+    throw err;
   }
+}
+
+async function processSingleAsset(
+  asset: ImageAssetRecord,
+  qualityVersion: number,
+  sourceTempPath: string | undefined
+): Promise<void> {
+  // If another asset with identical sha256+version just finished, reuse immediately
+  const completedDup = findCompletedByHashAndVersion(asset.sha256, qualityVersion);
+  if (completedDup && completedDup.variants_json) {
+    const now = new Date().toISOString();
+    sqlite
+      .prepare(
+        `UPDATE image_assets
+         SET original_path = '', mime_type = ?, width = ?, height = ?, has_alpha = ?, is_animated = ?,
+             quality_version = ?, status = 'completed', variants_json = ?, updated_at = ?
+         WHERE sha256 = ? AND (id = ? OR status IN ('pending', 'processing'))`
+      )
+      .run(
+        completedDup.is_animated ? 'image/webp' : 'image/avif',
+        completedDup.width,
+        completedDup.height,
+        completedDup.has_alpha,
+        completedDup.is_animated,
+        qualityVersion,
+        completedDup.variants_json,
+        now,
+        asset.sha256,
+        asset.id
+      );
+    return;
+  }
+
+  if (!sourceTempPath || !fs.existsSync(sourceTempPath)) {
+    throw new Error('Temporary staging image missing for conversion.');
+  }
+
+  const inputBuffer = await fs.promises.readFile(sourceTempPath);
+  const { manifest, origWidth, origHeight, hasAlpha, isAnimated } = await convertBufferToOptimizedVariants(
+    inputBuffer,
+    asset.sha256,
+    qualityVersion
+  );
 
   const now = new Date().toISOString();
   const variantsJson = JSON.stringify(manifest);
 
-  // Update all assets sharing this sha256 & pending/processing status
   sqlite
     .prepare(
       `UPDATE image_assets
-       SET width = ?, height = ?, has_alpha = ?, is_animated = ?,
+       SET original_path = '', mime_type = ?, width = ?, height = ?, has_alpha = ?, is_animated = ?,
            quality_version = ?, status = 'completed', variants_json = ?, updated_at = ?
        WHERE sha256 = ? AND (id = ? OR status IN ('pending', 'processing'))`
     )
     .run(
+      isAnimated ? 'image/webp' : 'image/avif',
       origWidth || null,
       origHeight || null,
       hasAlpha ? 1 : 0,
@@ -961,7 +1334,8 @@ async function drainQueue(): Promise<void> {
     while (true) {
       const nextJob = sqlite
         .prepare(
-          `SELECT * FROM image_jobs
+          `SELECT id, asset_id, sha256, quality_version, temp_path, attempts
+           FROM image_jobs
            WHERE status = 'pending'
            ORDER BY created_at ASC
            LIMIT 1`
@@ -972,6 +1346,7 @@ async function drainQueue(): Promise<void> {
             asset_id: string;
             sha256: string;
             quality_version: number;
+            temp_path?: string;
             attempts: number;
           }
         | undefined;
@@ -988,22 +1363,25 @@ async function drainQueue(): Promise<void> {
         .get(nextJob.asset_id) as ImageAssetRecord | undefined;
 
       if (!asset) {
+        await safeUnlink(nextJob.temp_path);
         sqlite
-          .prepare(`UPDATE image_jobs SET status = 'failed', error_message = 'Asset record not found', updated_at = ? WHERE id = ?`)
+          .prepare(
+            `UPDATE image_jobs SET status = 'failed', temp_path = '', error_message = 'Asset record not found', updated_at = ? WHERE id = ?`
+          )
           .run(new Date().toISOString(), nextJob.id);
         continue;
       }
 
       sqlite
-        .prepare(`UPDATE image_assets SET status = 'processing', updated_at = ? WHERE id = ?`)
+        .prepare(`UPDATE image_assets SET status = 'processing', original_path = '', updated_at = ? WHERE id = ?`)
         .run(now, asset.id);
 
       try {
-        await processSingleAsset(asset, nextJob.quality_version);
+        await processSingleAsset(asset, nextJob.quality_version, nextJob.temp_path);
         const doneAt = new Date().toISOString();
         sqlite
           .prepare(
-            `UPDATE image_jobs SET status = 'completed', updated_at = ?
+            `UPDATE image_jobs SET status = 'completed', temp_path = '', error_message = NULL, updated_at = ?
              WHERE sha256 = ? AND quality_version = ? AND status IN ('pending', 'processing')`
           )
           .run(doneAt, nextJob.sha256, nextJob.quality_version);
@@ -1012,19 +1390,22 @@ async function drainQueue(): Promise<void> {
         const message = err?.message || 'Sharp conversion error';
         console.error(`[ImageQueueWorker] Failed job ${nextJob.id} for ${asset.public_url}:`, message);
 
-        const shouldRetry = nextJob.attempts < 2;
         sqlite
-          .prepare(`UPDATE image_jobs SET status = ?, error_message = ?, updated_at = ? WHERE id = ?`)
-          .run(shouldRetry ? 'pending' : 'failed', message, errAt, nextJob.id);
+          .prepare(
+            `UPDATE image_jobs SET status = 'failed', temp_path = '', error_message = ?, updated_at = ? WHERE id = ?`
+          )
+          .run(message, errAt, nextJob.id);
 
-        if (!shouldRetry) {
-          sqlite
-            .prepare(`UPDATE image_assets SET status = 'failed', updated_at = ? WHERE id = ?`)
-            .run(errAt, asset.id);
-        }
+        sqlite
+          .prepare(`UPDATE image_assets SET status = 'failed', original_path = '', updated_at = ? WHERE id = ?`)
+          .run(errAt, asset.id);
+      } finally {
+        // Temporary source/original file MUST ALWAYS be deleted immediately upon completion or failure
+        await safeUnlink(nextJob.temp_path);
+        sqlite.prepare(`UPDATE image_jobs SET temp_path = '' WHERE id = ?`).run(nextJob.id);
+        notifyAssetWaitersForSha(asset.sha256);
       }
 
-      // Yield back to event loop between jobs so normal API/checkout traffic is never starved
       await new Promise<void>((resolve) => setImmediate(resolve));
     }
   } finally {
@@ -1032,40 +1413,156 @@ async function drainQueue(): Promise<void> {
   }
 }
 
-/**
- * Recovers interrupted jobs on startup and scans existing local uploads (non-KYC)
- * so pre-existing images are also optimized automatically without duplicate work.
- */
-export function startImageQueueWorker(): void {
-  try {
-    const now = new Date().toISOString();
-    // Recover any interrupted 'processing' jobs back to 'pending'
-    sqlite
-      .prepare(`UPDATE image_jobs SET status = 'pending', updated_at = ? WHERE status = 'processing'`)
-      .run(now);
-    sqlite
-      .prepare(`UPDATE image_assets SET status = 'pending', updated_at = ? WHERE status = 'processing'`)
-      .run(now);
+function replaceUrlAcrossString(input: string, oldUrl: string, newUrl: string): string {
+  if (!input || !input.includes(oldUrl)) return input;
+  return input.split(oldUrl).join(newUrl);
+}
 
-    // Background scan of existing uploads folder (skip _optimized & kyc)
-    setImmediate(() => {
-      void scanExistingUploadsForOptimization();
-      scheduleQueueDrain();
-    });
-  } catch (err) {
-    console.error('[ImageQueueWorker] Startup initialization failed:', err);
+function rewriteLegacyUrlReferences(oldUrl: string, newUrl: string): void {
+  if (!oldUrl || !newUrl || oldUrl === newUrl) return;
+
+  const textColumnsByTable: Array<{ table: string; idCol: string; cols: string[] }> = [
+    { table: 'products', idCol: 'id', cols: ['image_url'] },
+    { table: 'users', idCol: 'id', cols: ['avatar', 'cover_photo', 'posts', 'joined_groups', 'reviews', 'tickets'] },
+    { table: 'categories', idCol: 'id', cols: ['icon', 'image_url', 'banner_url'] },
+    { table: 'brands', idCol: 'id', cols: ['logo_url'] },
+    { table: 'coupons', idCol: 'id', cols: ['banner_image'] },
+    { table: 'blogs', idCol: 'id', cols: ['featured_image', 'content_html'] },
+    { table: 'tickets', idCol: 'id', cols: ['attachment_url'] },
+    { table: 'reviews', idCol: 'id', cols: ['image_urls'] },
+    { table: 'feed_reports', idCol: 'id', cols: ['content_media_json'] },
+    { table: 'orders', idCol: 'id', cols: ['items'] },
+  ];
+
+  for (const spec of textColumnsByTable) {
+    try {
+      const rows = sqlite
+        .prepare(`SELECT ${spec.idCol}, ${spec.cols.join(', ')} FROM ${spec.table}`)
+        .all() as Array<Record<string, any>>;
+
+      for (const row of rows) {
+        const setParts: string[] = [];
+        const params: any[] = [];
+        for (const col of spec.cols) {
+          const val = row[col];
+          if (typeof val === 'string' && val.includes(oldUrl)) {
+            setParts.push(`${col} = ?`);
+            params.push(replaceUrlAcrossString(val, oldUrl, newUrl));
+          }
+        }
+        if (setParts.length > 0) {
+          params.push(row[spec.idCol]);
+          sqlite.prepare(`UPDATE ${spec.table} SET ${setParts.join(', ')} WHERE ${spec.idCol} = ?`).run(...params);
+        }
+      }
+    } catch {
+      // ignore missing/uninitialized optional tables
+    }
+  }
+
+  // Also keep JSON snapshot files under data/ synchronized
+  const dataDir = path.resolve(process.cwd(), 'data');
+  for (const jsonName of [
+    'products.json',
+    'users.json',
+    'tickets.json',
+    'coupons.json',
+    'orders.json',
+    'platform_settings.json',
+  ]) {
+    const jsonPath = path.join(dataDir, jsonName);
+    try {
+      if (!fs.existsSync(jsonPath)) continue;
+      const content = fs.readFileSync(jsonPath, 'utf-8');
+      if (!content.includes(oldUrl)) continue;
+      const updated = replaceUrlAcrossString(content, oldUrl, newUrl);
+      const tmp = `${jsonPath}.${process.pid}.${Date.now()}.tmp`;
+      fs.writeFileSync(tmp, updated, 'utf-8');
+      fs.renameSync(tmp, jsonPath);
+    } catch {
+      // ignore JSON sync warning
+    }
   }
 }
 
-async function scanExistingUploadsForOptimization(): Promise<void> {
-  const walk = async (dir: string): Promise<string[]> => {
+function isUrlReferencedAnywhereInDb(url: string): boolean {
+  const checks: Array<{ table: string; cols: string[] }> = [
+    { table: 'products', cols: ['image_url'] },
+    { table: 'users', cols: ['avatar', 'cover_photo', 'posts', 'joined_groups', 'reviews', 'tickets'] },
+    { table: 'categories', cols: ['icon', 'image_url', 'banner_url'] },
+    { table: 'brands', cols: ['logo_url'] },
+    { table: 'coupons', cols: ['banner_image'] },
+    { table: 'blogs', cols: ['featured_image', 'content_html'] },
+    { table: 'tickets', cols: ['attachment_url'] },
+    { table: 'reviews', cols: ['image_urls'] },
+    { table: 'feed_reports', cols: ['content_media_json'] },
+    { table: 'orders', cols: ['items'] },
+  ];
+
+  for (const spec of checks) {
+    try {
+      const rows = sqlite.prepare(`SELECT ${spec.cols.join(', ')} FROM ${spec.table}`).all() as Array<Record<string, any>>;
+      for (const row of rows) {
+        for (const col of spec.cols) {
+          if (typeof row[col] === 'string' && row[col].includes(url)) {
+            return true;
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return false;
+}
+
+/**
+ * Safely migrates pre-existing legacy original images under /uploads/* to converted AVIF/WebP,
+ * updates DB references, removes stale temp files, clears original_path/temp_path in DB,
+ * and deletes redundant original backup files ONLY after converted outputs are verified on disk.
+ */
+export async function cleanupAndMigrateLegacyUploadsOnStartup(): Promise<{
+  migratedFiles: number;
+  deletedOriginals: number;
+  deletedTempFiles: number;
+  clearedDbPaths: number;
+}> {
+  ensureStorageDirs();
+  let migratedFiles = 0;
+  let deletedOriginals = 0;
+  let deletedTempFiles = 0;
+  let clearedDbPaths = 0;
+
+  // 1. Sweep orphaned temp files in TEMP_UPLOADS_DIR not tied to active pending/processing jobs
+  const activeTempPaths = new Set(
+    (
+      sqlite
+        .prepare(`SELECT temp_path FROM image_jobs WHERE status IN ('pending', 'processing') AND temp_path != ''`)
+        .all() as Array<{ temp_path: string }>
+    ).map((r) => path.resolve(r.temp_path))
+  );
+
+  if (fs.existsSync(TEMP_UPLOADS_DIR)) {
+    for (const entry of fs.readdirSync(TEMP_UPLOADS_DIR, { withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const absTemp = path.resolve(TEMP_UPLOADS_DIR, entry.name);
+      if (!activeTempPaths.has(absTemp)) {
+        await safeUnlink(absTemp);
+        deletedTempFiles++;
+      }
+    }
+  }
+
+  // 2. Sweep any stray *.tmp files left in uploads/ or _optimized/
+  const walkAllFiles = async (dir: string, skipDirs: Set<string>): Promise<string[]> => {
+    if (!fs.existsSync(dir)) return [];
     const entries = await fs.promises.readdir(dir, { withFileTypes: true });
     const files: string[] = [];
     for (const entry of entries) {
-      if (entry.name === OPTIMIZED_SUBDIR || entry.name.toLowerCase() === 'kyc') continue;
+      if (skipDirs.has(entry.name.toLowerCase())) continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        files.push(...(await walk(full)));
+        files.push(...(await walkAllFiles(full, skipDirs)));
       } else if (entry.isFile()) {
         files.push(full);
       }
@@ -1073,47 +1570,268 @@ async function scanExistingUploadsForOptimization(): Promise<void> {
     return files;
   };
 
+  for (const f of await walkAllFiles(UPLOADS_BASE_DIR, new Set(['kyc']))) {
+    if (f.endsWith('.tmp')) {
+      await safeUnlink(f);
+      deletedTempFiles++;
+    }
+  }
+
+  // 3. Clear any leftover temp_path values on finished/failed jobs
   try {
-    if (!fs.existsSync(UPLOADS_BASE_DIR)) return;
-    const allFiles = await walk(UPLOADS_BASE_DIR);
-    for (const absPath of allFiles) {
-      const ext = path.extname(absPath).toLowerCase();
-      if (
-        ![
-          '.png',
-          '.jpg',
-          '.jpeg',
-          '.jfif',
-          '.webp',
-          '.avif',
-          '.gif',
-          '.bmp',
-          '.tif',
-          '.tiff',
-          '.heic',
-          '.heif',
-          '.svg',
-        ].includes(ext)
-      ) {
+    const clearedJobs = sqlite
+      .prepare(`UPDATE image_jobs SET temp_path = '' WHERE status IN ('completed', 'failed') AND temp_path != ''`)
+      .run();
+    clearedDbPaths += Number(clearedJobs.changes || 0);
+  } catch {
+    // ignore
+  }
+
+  // 4. Scan existing files under /uploads/<scope>/ (skip _optimized & kyc)
+  const settings = getImageSettings();
+  const legacyFiles = await walkAllFiles(UPLOADS_BASE_DIR, new Set([OPTIMIZED_SUBDIR.toLowerCase(), 'kyc']));
+
+  for (const absPath of legacyFiles) {
+    const rel = path.relative(UPLOADS_BASE_DIR, absPath).replace(/\\/g, '/');
+    const scopeSegment = (rel.split('/')[0] || 'general').toLowerCase() as UploadScope;
+    const ext = path.extname(absPath).toLowerCase();
+    const legacyUrl = `/uploads/${rel}`;
+    const now = new Date().toISOString();
+
+    // Non-feed vector SVGs remain valid SVGs; ensure original_path = ''
+    if (ext === '.svg' && scopeSegment !== 'feed') {
+      const rawSvg = await fs.promises.readFile(absPath);
+      if (isSafeSvgBuffer(rawSvg)) {
+        const existingSvg = getImageAssetByPublicUrl(legacyUrl);
+        if (!existingSvg) {
+          await registerAndEnqueueImage({
+            publicUrl: legacyUrl,
+            absolutePath: absPath,
+            buffer: rawSvg,
+            mimeType: 'image/svg+xml',
+            isSvgPassthrough: true,
+          });
+        } else if (existingSvg.original_path !== '') {
+          sqlite.prepare(`UPDATE image_assets SET original_path = '', updated_at = ? WHERE id = ?`).run(now, existingSvg.id);
+          clearedDbPaths++;
+        }
         continue;
       }
-      const rel = path.relative(UPLOADS_BASE_DIR, absPath).replace(/\\/g, '/');
-      const publicUrl = `/uploads/${rel}`;
-      const existing = getImageAssetByPublicUrl(publicUrl);
-      if (existing && (existing.status === 'completed' || existing.status === 'skipped')) continue;
-
-      await registerAndEnqueueImage({
-        publicUrl,
-        absolutePath: absPath,
-        mimeType: getMimeFromExt(absPath),
-      });
     }
+
+    if (
+      ![
+        '.png',
+        '.jpg',
+        '.jpeg',
+        '.jfif',
+        '.webp',
+        '.avif',
+        '.gif',
+        '.bmp',
+        '.tif',
+        '.tiff',
+        '.heic',
+        '.heif',
+        '.ico',
+        '.svg',
+      ].includes(ext)
+    ) {
+      continue;
+    }
+
+    const existing = resolveImageAssetForRequestUrl(legacyUrl);
+
+    try {
+      // Case A: Already converted & verified variants exist on disk -> rewrite DB refs & delete original copy
+      if (existing && existing.status === 'completed' && verifyVariantsOnDisk(existing.variants_json, Boolean(existing.is_animated))) {
+        const targetExt = existing.is_animated ? '.webp' : '.avif';
+        const targetUrl = LEGACY_RASTER_EXT_REGEX.test(existing.public_url)
+          ? existing.public_url.replace(LEGACY_RASTER_EXT_REGEX, targetExt)
+          : existing.public_url;
+
+        if (targetUrl !== existing.public_url && !getImageAssetByPublicUrl(targetUrl)) {
+          sqlite
+            .prepare(`UPDATE image_assets SET public_url = ?, original_path = '', updated_at = ? WHERE id = ?`)
+            .run(targetUrl, now, existing.id);
+        } else if (existing.original_path !== '') {
+          sqlite
+            .prepare(`UPDATE image_assets SET original_path = '', updated_at = ? WHERE id = ?`)
+            .run(now, existing.id);
+        }
+
+        if (legacyUrl !== targetUrl) {
+          rewriteLegacyUrlReferences(legacyUrl, targetUrl);
+        }
+
+        // Only delete original copy after verifying variants exist on disk
+        if (verifyVariantsOnDisk(existing.variants_json, Boolean(existing.is_animated))) {
+          await safeUnlink(absPath);
+          deletedOriginals++;
+          clearedDbPaths++;
+        }
+        continue;
+      }
+
+      // Case B: Convert legacy original synchronously into AVIF + WebP, verify outputs, update DB, then unlink original
+      const rawBuf = await fs.promises.readFile(absPath);
+      const prepared = await prepareUploadedImage({
+        buffer: rawBuf,
+        originalName: path.basename(absPath),
+        scope: ALLOWED_SCOPE_SET.has(scopeSegment) ? scopeSegment : 'general',
+      });
+
+      const sha256 = computeSha256(prepared.buffer);
+      let reusable = findCompletedByHashAndVersion(sha256, settings.qualityVersion);
+
+      let manifestJson: string;
+      let width: number | null;
+      let height: number | null;
+      let hasAlpha: number;
+      let isAnimated: number;
+
+      if (reusable && reusable.variants_json) {
+        manifestJson = reusable.variants_json;
+        width = reusable.width;
+        height = reusable.height;
+        hasAlpha = reusable.has_alpha;
+        isAnimated = reusable.is_animated;
+      } else {
+        const converted = await convertBufferToOptimizedVariants(prepared.buffer, sha256, settings.qualityVersion);
+        manifestJson = JSON.stringify(converted.manifest);
+        width = converted.origWidth || null;
+        height = converted.origHeight || null;
+        hasAlpha = converted.hasAlpha ? 1 : 0;
+        isAnimated = converted.isAnimated ? 1 : 0;
+      }
+
+      if (!verifyVariantsOnDisk(manifestJson, Boolean(isAnimated))) {
+        throw new Error(`Converted outputs verification failed for ${legacyUrl}`);
+      }
+
+      const targetExt = isAnimated ? '.webp' : '.avif';
+      const targetUrl = legacyUrl.replace(/\.[a-z0-9]+$/i, targetExt);
+      const assetId = existing?.id || `img_${crypto.randomBytes(10).toString('hex')}`;
+      const targetMime = isAnimated ? 'image/webp' : 'image/avif';
+
+      if (existing) {
+        const collision = targetUrl !== existing.public_url ? getImageAssetByPublicUrl(targetUrl) : null;
+        if (!collision) {
+          sqlite
+            .prepare(
+              `UPDATE image_assets
+               SET public_url = ?, sha256 = ?, original_path = '', mime_type = ?,
+                   width = ?, height = ?, has_alpha = ?, is_animated = ?, is_svg = 0, skip_optimization = 0,
+                   quality_version = ?, status = 'completed', variants_json = ?, updated_at = ?
+               WHERE id = ?`
+            )
+            .run(targetUrl, sha256, targetMime, width, height, hasAlpha, isAnimated, settings.qualityVersion, manifestJson, now, assetId);
+        }
+      } else {
+        const collision = getImageAssetByPublicUrl(targetUrl);
+        if (!collision) {
+          sqlite
+            .prepare(
+              `INSERT INTO image_assets (
+                id, public_url, sha256, original_path, mime_type, width, height,
+                has_alpha, is_animated, is_svg, skip_optimization, quality_version,
+                status, variants_json, created_at, updated_at
+              ) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, 0, 0, ?, 'completed', ?, ?, ?)`
+            )
+            .run(assetId, targetUrl, sha256, targetMime, width, height, hasAlpha, isAnimated, settings.qualityVersion, manifestJson, now, now);
+        }
+      }
+
+      if (legacyUrl !== targetUrl) {
+        rewriteLegacyUrlReferences(legacyUrl, targetUrl);
+      }
+
+      // Delete original file ONLY after converted AVIF+WebP outputs are verified on disk and DB updated
+      await safeUnlink(absPath);
+      migratedFiles++;
+      deletedOriginals++;
+    } catch (err) {
+      console.warn(`[ImageCleanup] Could not migrate ${legacyUrl}:`, err);
+      // If file is unreadable/unused anywhere in DB, clean it up so stale copies do not accumulate
+      if (!existing && !isUrlReferencedAnywhereInDb(legacyUrl)) {
+        await safeUnlink(absPath);
+        deletedOriginals++;
+      }
+    }
+  }
+
+  // 5. Ensure zero original_path entries remain in image_assets
+  try {
+    const res = sqlite
+      .prepare(`UPDATE image_assets SET original_path = '' WHERE original_path != ''`)
+      .run();
+    clearedDbPaths += Number(res.changes || 0);
+  } catch {
+    // ignore
+  }
+
+  return { migratedFiles, deletedOriginals, deletedTempFiles, clearedDbPaths };
+}
+
+const ALLOWED_SCOPE_SET = new Set<UploadScope>([
+  'categories',
+  'brands',
+  'offers',
+  'feed',
+  'products',
+  'profiles',
+  'banners',
+  'groups',
+  'coupons',
+  'tickets',
+  'reviews',
+  'blog',
+  'general',
+]);
+
+/**
+ * Recovers interrupted jobs on startup, cleans up any leftover original backups,
+ * and ensures all pre-existing images are converted to AVIF/WebP without keeping originals.
+ */
+export function startImageQueueWorker(): void {
+  try {
+    ensureStorageDirs();
+    const now = new Date().toISOString();
+
+    const stuckJobs = sqlite
+      .prepare(`SELECT id, asset_id, temp_path FROM image_jobs WHERE status = 'processing'`)
+      .all() as Array<{ id: string; asset_id: string; temp_path?: string }>;
+
+    for (const job of stuckJobs) {
+      if (job.temp_path && fs.existsSync(job.temp_path)) {
+        sqlite.prepare(`UPDATE image_jobs SET status = 'pending', updated_at = ? WHERE id = ?`).run(now, job.id);
+        sqlite.prepare(`UPDATE image_assets SET status = 'pending', original_path = '', updated_at = ? WHERE id = ?`).run(now, job.asset_id);
+      } else {
+        sqlite
+          .prepare(`UPDATE image_jobs SET status = 'failed', temp_path = '', error_message = 'Interrupted before completion', updated_at = ? WHERE id = ?`)
+          .run(now, job.id);
+        sqlite
+          .prepare(`UPDATE image_assets SET status = 'failed', original_path = '', updated_at = ? WHERE id = ?`)
+          .run(now, job.asset_id);
+      }
+    }
+
+    setImmediate(() => {
+      void cleanupAndMigrateLegacyUploadsOnStartup()
+        .catch((err) => {
+          console.warn('[ImageQueueWorker] Startup cleanup/migration warning:', err);
+        })
+        .finally(() => {
+          scheduleQueueDrain();
+        });
+    });
   } catch (err) {
-    console.warn('[ImageQueueWorker] Background upload scan warning:', err);
+    console.error('[ImageQueueWorker] Startup initialization failed:', err);
   }
 }
 
 export function enqueueReprocessAllAssets(): { queuedCount: number; qualityVersion: number } {
+  ensureStorageDirs();
   const settings = getImageSettings();
   const now = new Date().toISOString();
 
@@ -1126,14 +1844,52 @@ export function enqueueReprocessAllAssets(): { queuedCount: number; qualityVersi
 
   let queuedCount = 0;
   for (const asset of assets) {
-    if (asset.quality_version === settings.qualityVersion && asset.status === 'completed') {
+    if (
+      asset.quality_version === settings.qualityVersion &&
+      asset.status === 'completed' &&
+      verifyVariantsOnDisk(asset.variants_json, Boolean(asset.is_animated))
+    ) {
       continue;
     }
-    sqlite
-      .prepare(`UPDATE image_assets SET status = 'pending', quality_version = ?, updated_at = ? WHERE id = ?`)
-      .run(settings.qualityVersion, now, asset.id);
-    enqueueConversionJob(asset.id, asset.sha256, settings.qualityVersion);
-    queuedCount++;
+
+    // Reprocess from the highest-resolution existing converted variant (no original backup retained)
+    let sourcePath: string | null = null;
+    if (asset.variants_json) {
+      try {
+        const manifest = JSON.parse(asset.variants_json) as VariantManifest;
+        const candidateRel =
+          manifest.webp?.orig ||
+          manifest.avif?.orig ||
+          Object.values(manifest.webp || {})[0] ||
+          Object.values(manifest.avif || {})[0];
+        if (candidateRel) {
+          const abs = path.resolve(UPLOADS_BASE_DIR, candidateRel);
+          if (abs.startsWith(UPLOADS_BASE_DIR + path.sep) && fs.existsSync(abs)) {
+            sourcePath = abs;
+          }
+        }
+      } catch {
+        // ignore invalid manifest
+      }
+    }
+
+    if (!sourcePath) continue;
+
+    const tempPath = path.join(TEMP_UPLOADS_DIR, `reproc-${asset.id}-${crypto.randomBytes(4).toString('hex')}.tmp`);
+    try {
+      fs.copyFileSync(sourcePath, tempPath);
+      sqlite
+        .prepare(`UPDATE image_assets SET status = 'pending', original_path = '', quality_version = ?, updated_at = ? WHERE id = ?`)
+        .run(settings.qualityVersion, now, asset.id);
+      enqueueConversionJob(asset.id, asset.sha256, settings.qualityVersion, tempPath);
+      queuedCount++;
+    } catch {
+      try {
+        if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
+      } catch {
+        // ignore
+      }
+    }
   }
 
   return { queuedCount, qualityVersion: settings.qualityVersion };

@@ -22,6 +22,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { BrandItem, brandService } from '../../../services/brandService';
+import { PaginationControl } from '../../PaginationControl';
+import { usePagination } from '../../../hooks/usePagination';
 
 interface BrandListViewProps {
   onNavigateToAdd: () => void;
@@ -98,6 +100,12 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
   const activeCount = brands.filter((b) => b.is_active).length;
   const featuredCount = brands.filter((b) => b.is_featured).length;
   const totalProducts = brands.reduce((sum, b) => sum + (b.productsCount || 0), 0);
+
+  const brandsPagination = usePagination({
+    totalItems: filteredBrands.length,
+    resetKey: [searchQuery, statusFilter],
+  });
+  const paginatedBrands = brandsPagination.paginateItems(filteredBrands);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200 pb-16">
@@ -265,6 +273,7 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
             )}
           </div>
         ) : (
+          <>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600 border-collapse">
               <thead>
@@ -279,15 +288,15 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredBrands.map((brand) => (
+                {paginatedBrands.map((brand) => (
                   <tr key={brand.id} className="hover:bg-slate-50/60 transition-colors group">
                     {/* Brand Identity: Logo + Name */}
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
                         <div className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200/80 overflow-hidden flex items-center justify-center shrink-0 p-0.5 shadow-2xs group-hover:border-[#008080]/30 transition-all">
-                          {brand.logo_url ? (
+                          {brand.logo_url?.trim() ? (
                             <img
-                              src={brand.logo_url}
+                              src={brand.logo_url.trim()}
                               alt={brand.name}
                               className="w-full h-full object-cover rounded-lg"
                               onError={(e) => {
@@ -412,6 +421,16 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
               </tbody>
             </table>
           </div>
+          <PaginationControl
+            page={brandsPagination.page}
+            pageSize={brandsPagination.pageSize}
+            totalItems={filteredBrands.length}
+            totalPages={brandsPagination.totalPages}
+            itemLabel="brands"
+            onPageChange={brandsPagination.setPage}
+            onPageSizeChange={brandsPagination.setPageSize}
+          />
+          </>
         )}
       </div>
 

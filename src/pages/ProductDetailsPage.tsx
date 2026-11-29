@@ -30,25 +30,26 @@ import { Product } from '../types/marketplace';
 import { ProductReviews } from '../components/ProductReviews';
 import { authApi, AuthUser, secureFetch } from '../services/authApi';
 import { OptimizedImage } from '../components/OptimizedImage';
+import { resolveProductAttributes } from '../utils/productAttributes';
+import { trackAnalyticsEvent } from '../services/analyticsApi';
+import { SellerLevelBadge } from '../components/SellerLevelBadge';
 import promoModelImg from '../assets/images/hero_mobile_shopping_model_1790628376818.jpg';
+
+export interface SelectedProductAttributes {
+  selectedColor?: string;
+  selectedSize?: string;
+}
 
 interface ProductDetailsPageProps {
   productId: string;
   allProducts: Product[];
-  onAddToCart: (product: Product, quantity?: number) => void;
-  onBuyNow: (product: Product, quantity?: number) => void;
+  onAddToCart: (product: Product, quantity?: number, attributes?: SelectedProductAttributes) => void;
+  onBuyNow: (product: Product, quantity?: number, attributes?: SelectedProductAttributes) => void;
   onToggleWishlist: (product: Product) => void;
   wishlistIds: string[];
   onNavigatePage: (page: string, urlPath?: string) => void;
   onShowToast: (message: string) => void;
 }
-
-const COLOR_OPTIONS = [
-  { name: 'Pearl White', hex: '#F8FAFC', ring: 'border-slate-300' },
-  { name: 'Midnight Black', hex: '#0F172A', ring: 'border-slate-900' },
-  { name: 'Rose Blush', hex: '#F472B6', ring: 'border-pink-400' },
-  { name: 'Emerald Teal', hex: '#008080', ring: 'border-[#008080]' },
-];
 
 export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
   productId,
@@ -65,6 +66,20 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
     if (!Array.isArray(allProducts) || allProducts.length === 0) return undefined;
     return allProducts.find((p) => p.id === productId) || allProducts[0];
   }, [productId, allProducts]);
+
+  const lastTrackedProductIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (product?.id && lastTrackedProductIdRef.current !== product.id) {
+      lastTrackedProductIdRef.current = product.id;
+      trackAnalyticsEvent({
+        event_type: 'product_view',
+        product_id: product.id,
+        seller_id: product.seller?.id,
+        category: product.category,
+        page_path: `/product/${product.id}`,
+      });
+    }
+  }, [product?.id, product?.seller?.id, product?.category]);
 
   // Gallery Images List (strictly uploaded product images only)
   const galleryImages = useMemo(() => {
@@ -124,14 +139,89 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
   const maxStock = product && typeof product.stock === 'number' && product.stock > 0 ? product.stock : Infinity;
   const minMoq = product && isWholesale ? product.moq || 10 : 1;
 
+  const { colors: availableColors, sizes: availableSizes } = useMemo(
+    () => resolveProductAttributes(product),
+    [product]
+  );
+  const hasColors = availableColors.length > 0;
+  const hasSizes = availableSizes.length > 0;
+  const hasAttributes = hasColors || hasSizes;
+
   const [quantity, setQuantity] = useState<number>(minMoq);
-  const [selectedColor, setSelectedColor] = useState<string>(COLOR_OPTIONS[0].name);
+  const [selectedColor, setSelectedColor] = useState<string>('');
+  const [selectedSize, setSelectedSize] = useState<string>('');
+  const [attributeError, setAttributeError] = useState<{ color?: boolean; size?: boolean }>({});
   const [activeTab, setActiveTab] = useState<'details' | 'specs' | 'reviews' | 'faqs'>('details');
   const [openFaqIdx, setOpenFaqIdx] = useState<number>(0);
 
-  // Sticky bar on scroll
-  const [showStickyBar, setShowStickyBar] = useState(false);
   const tabsSectionRef = useRef<HTMLDivElement>(null);
+  const colorScrollRef = useRef<HTMLDivElement>(null);
+  const sizeScrollRef = useRef<HTMLDivElement>(null);
+  const colorDraggedRef = useRef<boolean>(false);
+  const sizeDraggedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    const attachHorizontalWheel = (el: HTMLDivElement | null) => {
+      if (!el) return () => {};
+      const handleWheel = (e: WheelEvent) => {
+        if (el.scrollWidth <= el.clientWidth) return;
+        const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+        if (delta !== 0) {
+          e.preventDefault();
+          el.scrollLeft += delta;
+        }
+      };
+      el.addEventListener('wheel', handleWheel, { passive: false });
+      return () => el.removeEventListener('wheel', handleWheel);
+    };
+
+    const detachColor = attachHorizontalWheel(colorScrollRef.current);
+    const detachSize = attachHorizontalWheel(sizeScrollRef.current);
+    return () => {
+      detachColor();
+      detachSize();
+    };
+  }, [availableColors.length, availableSizes.length, productId]);
+
+  const startHorizontalDrag = (
+    e: React.MouseEvent<HTMLDivElement>,
+    scrollRef: React.RefObject<HTMLDivElement | null>,
+    draggedRef: React.MutableRefObject<boolean>
+  ) => {
+    if (e.button !== 0) return;
+    const el = scrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+
+    const startX = e.clientX;
+    const startScrollLeft = el.scrollLeft;
+    let moved = false;
+
+    const onMouseMove = (moveEvt: MouseEvent) => {
+      const dx = moveEvt.clientX - startX;
+      if (!moved && Math.abs(dx) > 4) {
+        moved = true;
+        draggedRef.current = true;
+      }
+      if (moved) {
+        el.scrollLeft = startScrollLeft - dx;
+      }
+    };
+
+    const onMouseUp = () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      if (moved) {
+        window.setTimeout(() => {
+          draggedRef.current = false;
+        }, 0);
+      } else {
+        draggedRef.current = false;
+      }
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  };
 
   // Write/Edit verified review modal states
   const [isWriteReviewOpen, setIsWriteReviewOpen] = useState(false);
@@ -160,16 +250,11 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setActiveImageIndex(0);
     setQuantity(minMoq);
+    setSelectedColor('');
+    setSelectedSize('');
+    setAttributeError({});
     setActiveTab('details');
   }, [productId, minMoq]);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      setShowStickyBar(window.scrollY > 560);
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
 
   useEffect(() => {
     if (!isFullscreenModalOpen) return;
@@ -416,7 +501,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
     }
     customFeatures.push(`Category: ${product.category}`);
     customFeatures.push(
-      product.seller?.verified ? `Verified Merchant (${product.seller.name})` : 'AR Market Buyer Protection'
+      product.seller?.name ? `Sold by ${product.seller.name}` : 'AR Market Buyer Protection'
     );
     return customFeatures;
   }, [product, isWholesale, isImport, minMoq]);
@@ -519,8 +604,47 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
 
   const primaryCtaLabel = isWholesaleOrImport ? 'Pay Advance' : 'Buy Now';
 
+  const handleAttributeAction = (actionType: 'cart' | 'buy') => {
+    const missingColor = hasColors && !selectedColor;
+    const missingSize = hasSizes && !selectedSize;
+    if (missingColor || missingSize) {
+      setAttributeError({ color: missingColor, size: missingSize });
+      if (missingColor && missingSize) {
+        onShowToast('Please select a Color and Size first.');
+      } else if (missingColor) {
+        onShowToast('Please select a Color first.');
+      } else {
+        onShowToast('Please select a Size first.');
+      }
+      return;
+    }
+
+    setAttributeError({});
+    const chosenAttributes: SelectedProductAttributes | undefined =
+      selectedColor || selectedSize
+        ? {
+            ...(selectedColor ? { selectedColor } : {}),
+            ...(selectedSize ? { selectedSize } : {}),
+          }
+        : undefined;
+
+    if (actionType === 'cart') {
+      if (chosenAttributes) {
+        onAddToCart(product, quantity, chosenAttributes);
+      } else {
+        onAddToCart(product, quantity);
+      }
+    } else {
+      if (chosenAttributes) {
+        onBuyNow(product, quantity, chosenAttributes);
+      } else {
+        onBuyNow(product, quantity);
+      }
+    }
+  };
+
   return (
-    <div className="relative min-h-screen bg-gradient-to-b from-[#E3F7F4] via-[#F6FCFB] to-[#E8F8F5] text-slate-900 pb-24 sm:pb-32 overflow-x-clip selection:bg-[#008080]/20 selection:text-[#008080]">
+    <div className="relative min-h-screen bg-gradient-to-b from-[#E3F7F4] via-[#F6FCFB] to-[#E8F8F5] text-slate-900 pb-20 sm:pb-28 overflow-x-clip selection:bg-[#008080]/20 selection:text-[#008080]">
       {/* Soft Organic Corner & Side Ambient Mint/Teal Accents Matching Reference */}
       <div
         aria-hidden="true"
@@ -729,7 +853,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
           </div>
 
           {/* ZONE 2: MIDDLE PRODUCT DETAILS, VARIANTS & ACTION BUTTONS (4 Cols on Desktop) */}
-          <div className="lg:col-span-4 flex flex-col">
+          <div className="lg:col-span-4 flex flex-col min-w-0">
             {/* Desktop Breadcrumb right above title matching reference */}
             <nav
               aria-label="Breadcrumb"
@@ -782,12 +906,51 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 {reviewMetrics.avgScore} ({reviewMetrics.totalCount} Reviews)
               </button>
               <span className="text-slate-300">|</span>
-              <span className="text-slate-600 font-medium capitalize">
-                {isWholesale
-                  ? `Wholesale · MOQ ${minMoq}`
-                  : isImport
-                  ? `Import · ${product.originCountry || 'Global'}`
-                  : product.seller?.name || 'Verified Seller'}
+              <span className="text-slate-600 font-medium capitalize inline-flex items-center gap-1.5 flex-wrap">
+                {isWholesale ? (
+                  <>
+                    <span>Wholesale · MOQ {minMoq}</span>
+                    {product.seller?.name && (
+                      <span className="inline-flex items-center gap-1 text-slate-700 font-semibold">
+                        · {product.seller.name}
+                        <SellerLevelBadge
+                          sellerId={product.seller.id}
+                          level={product.seller.level}
+                          label={product.seller.levelLabel}
+                          badgeUrl={product.seller.badgeUrl}
+                          size="sm"
+                        />
+                      </span>
+                    )}
+                  </>
+                ) : isImport ? (
+                  <>
+                    <span>Import · {product.originCountry || 'Global'}</span>
+                    {product.seller?.name && (
+                      <span className="inline-flex items-center gap-1 text-slate-700 font-semibold">
+                        · {product.seller.name}
+                        <SellerLevelBadge
+                          sellerId={product.seller.id}
+                          level={product.seller.level}
+                          label={product.seller.levelLabel}
+                          badgeUrl={product.seller.badgeUrl}
+                          size="sm"
+                        />
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-slate-700 font-semibold">
+                    <span>{product.seller?.name || 'Marketplace Seller'}</span>
+                    <SellerLevelBadge
+                      sellerId={product.seller?.id}
+                      level={product.seller?.level}
+                      label={product.seller?.levelLabel}
+                      badgeUrl={product.seller?.badgeUrl}
+                      size="sm"
+                    />
+                  </span>
+                )}
               </span>
             </div>
 
@@ -846,36 +1009,138 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
               </div>
             )}
 
-            {/* Color Swatches Row */}
-            <div className="flex items-center gap-3 mt-4 pt-3 border-t border-teal-100/80">
-              <span className="text-xs sm:text-sm font-bold text-slate-800 w-[70px] shrink-0">Color:</span>
-              <div className="flex items-center gap-2.5 flex-wrap">
-                {COLOR_OPTIONS.map((color) => {
-                  const isSelected = selectedColor === color.name;
-                  return (
-                    <button
-                      key={color.name}
-                      type="button"
-                      onClick={() => setSelectedColor(color.name)}
-                      title={color.name}
-                      aria-label={`Select color ${color.name}`}
-                      className={`w-8 h-8 rounded-full border transition-all cursor-pointer flex items-center justify-center ${
-                        color.ring
-                      } ${
-                        isSelected
-                          ? 'ring-2 ring-[#008080] ring-offset-2 scale-105 shadow-xs'
-                          : 'hover:scale-105 opacity-90'
-                      }`}
-                      style={{ backgroundColor: color.hex }}
-                    />
-                  );
-                })}
-                <span className="text-xs font-medium text-slate-500 ml-1">{selectedColor}</span>
+            {/* Conditional Attribute Rows:
+                - Both Color & Size -> Color first, Size directly below
+                - Only Size -> Size rendered directly in Color's slot (no empty Color row)
+                - Only Color -> Color only (no Size row)
+                - Neither -> Hidden completely */}
+            {hasAttributes && (
+              <div
+                data-testid="pdp-attributes-section"
+                className="mt-4 pt-3 border-t border-teal-100/80 space-y-3.5 min-w-0"
+              >
+                {hasColors && (
+                  <div
+                    data-testid="pdp-color-row"
+                    className={`flex items-start gap-3 min-w-0 ${
+                      attributeError.color ? 'rounded-xl bg-rose-50/70 p-2 -mx-2 border border-rose-200' : ''
+                    }`}
+                  >
+                    <span className="text-xs sm:text-sm font-bold text-slate-800 w-[70px] shrink-0 pt-2">
+                      Color:
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div
+                        ref={colorScrollRef}
+                        data-testid="pdp-color-scroll"
+                        onMouseDown={(e) => startHorizontalDrag(e, colorScrollRef, colorDraggedRef)}
+                        onClickCapture={(e) => {
+                          if (colorDraggedRef.current) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }
+                        }}
+                        style={{ touchAction: 'pan-x', WebkitOverflowScrolling: 'touch' }}
+                        className="flex items-center gap-2.5 flex-nowrap overflow-x-auto custom-scrollbar py-2 px-1.5 select-none cursor-grab active:cursor-grabbing"
+                      >
+                        {availableColors.map((color) => {
+                          const isSelected = selectedColor === color.name;
+                          return (
+                            <button
+                              key={color.name}
+                              type="button"
+                              onClick={() => {
+                                setSelectedColor(color.name);
+                                setAttributeError((prev) => ({ ...prev, color: false }));
+                              }}
+                              title={color.name}
+                              aria-label={`Select color ${color.name}`}
+                              aria-pressed={isSelected}
+                              className={`w-8 h-8 rounded-full shrink-0 border border-slate-300 transition-all cursor-pointer flex items-center justify-center ${
+                                isSelected
+                                  ? 'ring-2 ring-[#008080] ring-offset-2 scale-105 shadow-xs border-[#008080]'
+                                  : 'hover:scale-105 opacity-95'
+                              }`}
+                              style={{ backgroundColor: color.hex }}
+                            />
+                          );
+                        })}
+                      </div>
+                      <span
+                        className={`block text-xs font-medium mt-0.5 pl-1 ${
+                          attributeError.color ? 'text-rose-600 font-bold' : 'text-slate-500'
+                        }`}
+                      >
+                        {selectedColor || 'Select a color'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {hasSizes && (
+                  <div
+                    data-testid="pdp-size-row"
+                    className={`flex items-start gap-3 min-w-0 ${
+                      attributeError.size ? 'rounded-xl bg-rose-50/70 p-2 -mx-2 border border-rose-200' : ''
+                    }`}
+                  >
+                    <span className="text-xs sm:text-sm font-bold text-slate-800 w-[70px] shrink-0 pt-2">
+                      Size:
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div
+                        ref={sizeScrollRef}
+                        data-testid="pdp-size-scroll"
+                        onMouseDown={(e) => startHorizontalDrag(e, sizeScrollRef, sizeDraggedRef)}
+                        onClickCapture={(e) => {
+                          if (sizeDraggedRef.current) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }
+                        }}
+                        style={{ touchAction: 'pan-x', WebkitOverflowScrolling: 'touch' }}
+                        className="flex items-center gap-2 flex-nowrap overflow-x-auto custom-scrollbar py-1.5 px-1 select-none cursor-grab active:cursor-grabbing"
+                      >
+                        {availableSizes.map((sizeLabel) => {
+                          const isSelected = selectedSize === sizeLabel;
+                          return (
+                            <button
+                              key={sizeLabel}
+                              type="button"
+                              onClick={() => {
+                                setSelectedSize(sizeLabel);
+                                setAttributeError((prev) => ({ ...prev, size: false }));
+                              }}
+                              aria-label={`Select size ${sizeLabel}`}
+                              aria-pressed={isSelected}
+                              className={`min-h-[34px] px-3 py-1 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                                isSelected
+                                  ? 'bg-[#008080] border-[#008080] text-white shadow-xs'
+                                  : 'bg-white border-slate-200 text-slate-700 hover:border-[#008080] hover:text-[#008080]'
+                              }`}
+                            >
+                              {sizeLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {!selectedSize && (
+                        <span
+                          className={`block text-xs font-medium mt-0.5 pl-1 ${
+                            attributeError.size ? 'text-rose-600 font-bold' : 'text-slate-500'
+                          }`}
+                        >
+                          Select a size
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
+            )}
 
             {/* Quantity Stepper Row */}
-            <div className="flex items-center gap-3 mt-4">
+            <div className={`flex items-center gap-3 ${hasAttributes ? 'mt-4' : 'mt-4 pt-3 border-t border-teal-100/80'}`}>
               <span className="text-xs sm:text-sm font-bold text-slate-800 w-[70px] shrink-0">Quantity:</span>
               <div className="inline-flex items-center bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
                 <button
@@ -921,7 +1186,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     {/* Top Solid Teal CTA: Add to Cart */}
                     <button
                       type="button"
-                      onClick={() => onAddToCart(product, quantity)}
+                      onClick={() => handleAttributeAction('cart')}
                       className="w-full h-11 rounded-xl bg-[#008080] hover:bg-[#006666] text-white font-bold text-sm shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
                     >
                       <ShoppingCart className="w-4 h-4" />
@@ -931,7 +1196,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     {/* Bottom Outlined Teal CTA: Buy Now (Retail) or Pay Advance (Wholesale/Import) */}
                     <button
                       type="button"
-                      onClick={() => onBuyNow(product, quantity)}
+                      onClick={() => handleAttributeAction('buy')}
                       className="w-full h-11 rounded-xl bg-white hover:bg-[#F0FDFA] text-[#008080] border-[1.5px] border-[#008080] font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
                     >
                       <Zap className="w-4 h-4 fill-current" />
@@ -1134,10 +1399,22 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     <span className="text-slate-500 font-medium">Origin Country</span>
                     <span className="font-bold text-slate-900">{product.originCountry || 'Bangladesh'}</span>
                   </div>
-                  <div className="flex justify-between py-2 border-b border-slate-100">
-                    <span className="text-slate-500 font-medium">Selected Color</span>
-                    <span className="font-bold text-slate-900">{selectedColor}</span>
-                  </div>
+                  {hasColors && (
+                    <div className="flex justify-between py-2 border-b border-slate-100">
+                      <span className="text-slate-500 font-medium">Available Colors</span>
+                      <span className="font-bold text-slate-900">
+                        {selectedColor || availableColors.map((c) => c.name).join(', ')}
+                      </span>
+                    </div>
+                  )}
+                  {hasSizes && (
+                    <div className="flex justify-between py-2 border-b border-slate-100">
+                      <span className="text-slate-500 font-medium">Available Sizes</span>
+                      <span className="font-bold text-slate-900">
+                        {selectedSize || availableSizes.join(', ')}
+                      </span>
+                    </div>
+                  )}
                   {isImport && (
                     <div className="flex justify-between py-2 border-b border-slate-100">
                       <span className="text-slate-500 font-medium">Customs &amp; Port Cost</span>
@@ -1461,71 +1738,6 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
           />
         </svg>
       </div>
-
-      {/* ========================================================================= */}
-      {/* FLOATING STICKY BUY BAR (APPEARS ON SCROLL)                               */}
-      {/* ========================================================================= */}
-      {showStickyBar && (
-        <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#CBECE7] shadow-2xl p-3 sm:p-4">
-          <div className="w-full max-w-[1660px] mx-auto flex items-center justify-between gap-3 sm:gap-4">
-            <div className="flex items-center gap-3 min-w-0">
-              {product.image ? (
-                <OptimizedImage
-                  src={product.image}
-                  alt={product.title}
-                  sizes="48px"
-                  className="w-11 h-11 rounded-xl object-contain bg-[#F8FCFB] border border-[#D4EFEA] shrink-0"
-                />
-              ) : (
-                <div className="w-11 h-11 rounded-xl bg-[#F8FCFB] border border-[#D4EFEA] flex items-center justify-center text-slate-300 shrink-0">
-                  <Package className="w-5 h-5" />
-                </div>
-              )}
-              <div className="min-w-0 hidden sm:block">
-                <h4 className="text-xs font-extrabold text-slate-900 truncate max-w-xs">{product.title}</h4>
-                <p className="text-[11px] text-slate-500 font-medium truncate">
-                  {selectedColor} · {quantity} Unit(s)
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5 sm:gap-3 ml-auto">
-              <div className="text-right">
-                <span className="block text-base sm:text-lg font-black text-[#008080] font-display tabular-nums">
-                  ৳{totalPrice.toLocaleString()}
-                </span>
-                {isWholesaleOrImport && (
-                  <span className="text-[10px] text-[#006666] font-bold">
-                    Advance: ৳{advanceAmount.toLocaleString()} (20%)
-                  </span>
-                )}
-              </div>
-
-              {!isOutOfStock && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => onAddToCart(product, quantity)}
-                    className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
-                  >
-                    <ShoppingCart className="w-3.5 h-3.5" />
-                    <span>Add to Cart</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onBuyNow(product, quantity)}
-                    className="px-4 sm:px-5 py-2.5 rounded-xl bg-white hover:bg-[#F0FDFA] text-[#008080] border-[1.5px] border-[#008080] font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5"
-                  >
-                    <Zap className="w-3.5 h-3.5 fill-current" />
-                    <span>{primaryCtaLabel}</span>
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ========================================================================= */}
       {/* FULLSCREEN IMAGE LIGHTBOX MODAL                                           */}

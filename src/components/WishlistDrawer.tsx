@@ -8,7 +8,7 @@ interface WishlistDrawerProps {
   onClose: () => void;
   items: Product[];
   onRemoveItem: (productId: string) => void;
-  onAddToCart: (product: Product) => void;
+  onAddToCart: (product: Product) => boolean | void;
 }
 
 export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
@@ -114,8 +114,12 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        onAddToCart(product);
-                        onRemoveItem(product.id);
+                        const added = onAddToCart(product);
+                        if (added !== false) {
+                          onRemoveItem(product.id);
+                        } else {
+                          onClose();
+                        }
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-lg transition-colors cursor-pointer"
                     >

@@ -66,5 +66,8 @@
       "updated_at": "2026-10-11T18:23:22.202Z"
     }
   ],
-  "updated_at": "2026-10-11T18:23:22.202Z"
+  "new_seller_commission_free_enabled": false,
+  "new_seller_commission_free_duration": 30,
+  "new_seller_commission_free_unit": "days",
+  "updated_at": "2026-11-26T13:28:28.625Z"
 }

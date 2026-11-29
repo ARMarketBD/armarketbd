@@ -28,8 +28,12 @@ import {
   MapPin,
   FileText,
   AlertCircle,
+  Clock,
 } from 'lucide-react';
 import { adminApi, SellerRecord } from '../../../services/adminApi';
+import { getCommissionFreeStatus } from '../../../utils/commissionFree';
+import { PaginationControl } from '../../PaginationControl';
+import { usePagination } from '../../../hooks/usePagination';
 
 interface ManageSellersViewProps {
   onShowToast: (msg: string) => void;
@@ -158,6 +162,15 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
       return true;
     });
   }, [sellers, activeTab, statusFilter, dateFilter, searchQuery]);
+
+  const sellersPagination = usePagination({
+    totalItems: filtered.length,
+    resetKey: [activeTab, statusFilter, dateFilter, searchQuery],
+  });
+  const paginatedSellers = useMemo(
+    () => sellersPagination.paginateItems(filtered),
+    [sellersPagination, filtered]
+  );
 
   // Export CSV Handler
   const handleExportCSV = () => {
@@ -601,7 +614,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                   </td>
                 </tr>
               ) : (
-                filtered.map((seller, index) => {
+                paginatedSellers.map((seller, index) => {
                   const bType = seller.business_type || (seller.shop_id?.startsWith('WHS') ? 'Wholesaler' : seller.shop_id?.startsWith('IMP') ? 'Importer' : 'Retailer');
                   const isMenuOpen = openMenuSellerId === seller.id;
 
@@ -707,6 +720,23 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                               <span>Active Access</span>
                             </div>
                           )}
+                          {(() => {
+                            const cfStatus = seller.commission_free_status || getCommissionFreeStatus(seller);
+                            if (!cfStatus.isActive || !cfStatus.endAt) return null;
+                            const endDateStr = new Date(cfStatus.endAt).toLocaleDateString('en-GB', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                            });
+                            return (
+                              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-[#008080] border border-teal-200 text-[10px] font-bold tabular-nums">
+                                <Clock className="w-2.5 h-2.5 shrink-0" />
+                                <span>
+                                  0% Comm-Free • {cfStatus.remainingDays > 0 ? `${cfStatus.remainingDays}d left` : `${cfStatus.remainingHours}h left`} (Ends {endDateStr})
+                                </span>
+                              </div>
+                            );
+                          })()}
                         </div>
                       </td>
 
@@ -729,7 +759,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                           {isMenuOpen && (
                             <div
                               className={`absolute right-0 w-52 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 z-50 text-left animate-in fade-in zoom-in-95 duration-100 ${
-                                index >= filtered.length - 2 && filtered.length > 2
+                                index >= paginatedSellers.length - 2 && paginatedSellers.length > 2
                                   ? 'bottom-full mb-1.5'
                                   : 'top-full mt-1.5'
                               }`}
@@ -808,6 +838,16 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
             </tbody>
           </table>
         </div>
+        <PaginationControl
+          page={sellersPagination.page}
+          pageSize={sellersPagination.pageSize}
+          totalItems={filtered.length}
+          totalPages={sellersPagination.totalPages}
+          itemLabel="sellers"
+          className="rounded-b-3xl"
+          onPageChange={sellersPagination.setPage}
+          onPageSizeChange={sellersPagination.setPageSize}
+        />
       </div>
 
       {/* ================= EDIT PROFILE MODAL (Admin Edit) ================= */}

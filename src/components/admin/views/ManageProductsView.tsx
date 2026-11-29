@@ -35,6 +35,8 @@ import {
   specialOfferService,
   SpecialOfferItem,
 } from '../../../services/specialOfferService';
+import { PaginationControl } from '../../PaginationControl';
+import { usePagination } from '../../../hooks/usePagination';
 
 interface ManageProductsViewProps {
   onShowToast: (msg: string) => void;
@@ -433,6 +435,12 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
     return matchesSearch && matchesVendor && matchesCategory;
   });
 
+  const productsPagination = usePagination({
+    totalItems: filteredProducts.length,
+    resetKey: [searchQuery, vendorFilter, categoryFilter],
+  });
+  const paginatedProducts = productsPagination.paginateItems(filteredProducts);
+
   // Calculate dynamic delivery fee estimate
   const numWeight = Number(weightKg) || 0.5;
   const numImportCost = Number(importCostBdt) || 0;
@@ -541,13 +549,13 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                   </td>
                 </tr>
               ) : (
-                filteredProducts.map((p) => (
+                paginatedProducts.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
                         <div className="w-12 h-12 rounded-xl border border-slate-200 bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
-                          {p.image_url ? (
-                            <img src={p.image_url} alt={p.title} className="w-full h-full object-cover" />
+                          {p.image_url?.trim() ? (
+                            <img src={p.image_url.trim()} alt={p.title} className="w-full h-full object-cover" />
                           ) : (
                             <Package className="w-6 h-6 text-slate-400" />
                           )}
@@ -678,6 +686,15 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
             </tbody>
           </table>
         </div>
+        <PaginationControl
+          page={productsPagination.page}
+          pageSize={productsPagination.pageSize}
+          totalItems={filteredProducts.length}
+          totalPages={productsPagination.totalPages}
+          itemLabel="products"
+          onPageChange={productsPagination.setPage}
+          onPageSizeChange={productsPagination.setPageSize}
+        />
       </div>
 
       {/* ================= ADD / EDIT PRODUCT MODAL ================= */}
@@ -1033,7 +1050,9 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                           const matched = availableOffers.find((o) => o.id === specialOfferId);
                           return matched ? (
                             <div className="flex items-center gap-2 truncate">
-                              <img src={matched.bannerImage} alt={matched.campaignName} className="w-8 h-5 object-cover rounded shadow-2xs shrink-0" />
+                              {matched.bannerImage?.trim() && (
+                                <img src={matched.bannerImage.trim()} alt={matched.campaignName} className="w-8 h-5 object-cover rounded shadow-2xs shrink-0" />
+                              )}
                               <span className="truncate text-slate-900 font-extrabold">{matched.campaignName}</span>
                               <span className="text-[9px] px-1.5 py-0.2 rounded-full text-white shrink-0" style={{ backgroundColor: matched.badgeColor || '#0f766e' }}>{matched.badgeText}</span>
                             </div>
@@ -1074,11 +1093,13 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                               }`}
                             >
                               <div className="flex items-center gap-2.5 truncate">
-                                <img
-                                  src={offer.bannerImage}
-                                  alt={offer.campaignName}
-                                  className="w-9 h-6 object-cover rounded shadow-2xs border border-slate-200 shrink-0"
-                                />
+                                {offer.bannerImage?.trim() && (
+                                  <img
+                                    src={offer.bannerImage.trim()}
+                                    alt={offer.campaignName}
+                                    className="w-9 h-6 object-cover rounded shadow-2xs border border-slate-200 shrink-0"
+                                  />
+                                )}
                                 <div className="truncate">
                                   <div className="font-extrabold text-slate-900 truncate">{offer.campaignName}</div>
                                   <div className="text-[10px] text-slate-500 truncate">{offer.description}</div>
@@ -1117,9 +1138,9 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                           className="w-full px-3 py-2 rounded-xl border border-slate-300 text-slate-800"
                         />
                       </div>
-                      {imageUrl && (
+                      {imageUrl?.trim() && (
                         <div className="w-20 h-20 rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
-                          <img src={imageUrl} alt="Preview" className="w-full h-full object-cover" />
+                          <img src={imageUrl.trim()} alt="Preview" className="w-full h-full object-cover" />
                         </div>
                       )}
                     </div>

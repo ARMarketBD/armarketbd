@@ -2,6 +2,7 @@ import React from 'react';
 import { Star, Store, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { Review } from '../types/marketplace';
 import { OptimizedImage } from './OptimizedImage';
+import { SellerLevelBadge } from './SellerLevelBadge';
 
 interface ProductReviewsProps {
   reviews: Review[];
@@ -77,12 +78,15 @@ export const ProductReviews: React.FC<ProductReviewsProps> = ({ reviews }) => {
                       <div className="flex-1">
                         <div className="flex items-center justify-between flex-wrap gap-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-bold text-[#008080] text-[11px]">
-                              Seller Response ({review.seller_store_name || review.seller_name || 'Store'})
-                            </span>
-                            <span className="bg-teal-100 text-teal-800 text-[9px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
-                              <CheckCircle2 className="w-3 h-3 text-[#008080]" />
-                              Verified Store Badge
+                            <span className="font-bold text-[#008080] text-[11px] inline-flex items-center gap-1">
+                              <span>Seller Response ({review.seller_store_name || review.seller_name || 'Store'})</span>
+                              <SellerLevelBadge
+                                sellerId={review.seller_id}
+                                level={review.seller_level}
+                                label={review.seller_level_label}
+                                badgeUrl={review.seller_badge_url}
+                                size="xs"
+                              />
                             </span>
                           </div>
                           {review.seller_reply_at && (

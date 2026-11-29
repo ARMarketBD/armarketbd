@@ -26,6 +26,16 @@ import {
   MapPin,
 } from 'lucide-react';
 import { adminApi, SellerRecord } from '../../../services/adminApi';
+import { usePagination } from '../../../hooks/usePagination';
+import { PaginationControl } from '../../PaginationControl';
+
+function getKycDocumentUrl(url: string | undefined, variant: 'thumb' | 'full'): string {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed.startsWith('/api/kyc/documents/')) return trimmed;
+  const base = trimmed.split('?')[0];
+  return variant === 'thumb' ? `${base}?variant=thumb` : `${base}?variant=full`;
+}
 
 interface SellerVerificationViewProps {
   onShowToast: (msg: string) => void;
@@ -123,6 +133,12 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
       (seller.phone && seller.phone.toLowerCase().includes(q))
     );
   });
+
+  const sellerVerificationPagination = usePagination({
+    totalItems: filteredSellers.length,
+    resetKey: [activeRoleTab, filterStatus, searchQuery],
+  });
+  const paginatedSellers = sellerVerificationPagination.paginateItems(filteredSellers);
 
   return (
     <div className="space-y-6">
@@ -319,8 +335,9 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
           )}
         </div>
       ) : (
+        <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4">
-          {filteredSellers.map((seller) => {
+          {paginatedSellers.map((seller) => {
             const isPending = seller.seller_status === 'pending';
             const isApproved = seller.seller_status === 'approved';
             const isSuspended = seller.seller_status === 'suspended';
@@ -409,66 +426,94 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                             <FileCheck2 className="w-3 h-3 text-teal-600" />
                             Documents:
                           </span>
-                          {seller.kyc_data.nid_front_url && (
+                          {seller.kyc_data.nid_front_url && getKycDocumentUrl(seller.kyc_data.nid_front_url, 'thumb') && (
                             <button
                               type="button"
                               onClick={() =>
                                 setPreviewDoc({
                                   title: 'National ID (Front)',
-                                  url: seller.kyc_data?.nid_front_url || '',
+                                  url: getKycDocumentUrl(seller.kyc_data?.nid_front_url, 'full'),
                                   sellerName: seller.name,
                                 })
                               }
                               className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#008080] hover:bg-teal-100 border border-teal-200/80 transition-colors flex items-center gap-1 cursor-pointer"
                             >
+                              <img
+                                src={getKycDocumentUrl(seller.kyc_data.nid_front_url, 'thumb')}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                className="w-3.5 h-3.5 rounded-xs object-cover shrink-0 border border-teal-200"
+                              />
                               <Eye className="w-2.5 h-2.5" />
                               NID Front
                             </button>
                           )}
-                          {seller.kyc_data.nid_back_url && (
+                          {seller.kyc_data.nid_back_url && getKycDocumentUrl(seller.kyc_data.nid_back_url, 'thumb') && (
                             <button
                               type="button"
                               onClick={() =>
                                 setPreviewDoc({
                                   title: 'National ID (Back)',
-                                  url: seller.kyc_data?.nid_back_url || '',
+                                  url: getKycDocumentUrl(seller.kyc_data?.nid_back_url, 'full'),
                                   sellerName: seller.name,
                                 })
                               }
                               className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#008080] hover:bg-teal-100 border border-teal-200/80 transition-colors flex items-center gap-1 cursor-pointer"
                             >
+                              <img
+                                src={getKycDocumentUrl(seller.kyc_data.nid_back_url, 'thumb')}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                className="w-3.5 h-3.5 rounded-xs object-cover shrink-0 border border-teal-200"
+                              />
                               <Eye className="w-2.5 h-2.5" />
                               NID Back
                             </button>
                           )}
-                          {seller.kyc_data.trade_license_url && (
+                          {seller.kyc_data.trade_license_url && getKycDocumentUrl(seller.kyc_data.trade_license_url, 'thumb') && (
                             <button
                               type="button"
                               onClick={() =>
                                 setPreviewDoc({
                                   title: 'Trade License',
-                                  url: seller.kyc_data?.trade_license_url || '',
+                                  url: getKycDocumentUrl(seller.kyc_data?.trade_license_url, 'full'),
                                   sellerName: seller.name,
                                 })
                               }
                               className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200/80 transition-colors flex items-center gap-1 cursor-pointer"
                             >
+                              <img
+                                src={getKycDocumentUrl(seller.kyc_data.trade_license_url, 'thumb')}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                className="w-3.5 h-3.5 rounded-xs object-cover shrink-0 border border-amber-200"
+                              />
                               <Eye className="w-2.5 h-2.5" />
                               Trade License
                             </button>
                           )}
-                          {seller.kyc_data.photo_url && (
+                          {seller.kyc_data.photo_url && getKycDocumentUrl(seller.kyc_data.photo_url, 'thumb') && (
                             <button
                               type="button"
                               onClick={() =>
                                 setPreviewDoc({
                                   title: 'Applicant Photo',
-                                  url: seller.kyc_data?.photo_url || '',
+                                  url: getKycDocumentUrl(seller.kyc_data?.photo_url, 'full'),
                                   sellerName: seller.name,
                                 })
                               }
                               className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200/80 transition-colors flex items-center gap-1 cursor-pointer"
                             >
+                              <img
+                                src={getKycDocumentUrl(seller.kyc_data.photo_url, 'thumb')}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                className="w-3.5 h-3.5 rounded-xs object-cover shrink-0 border border-indigo-200"
+                              />
                               <Eye className="w-2.5 h-2.5" />
                               Photo
                             </button>
@@ -681,6 +726,21 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
             );
           })}
         </div>
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+          <PaginationControl
+            page={sellerVerificationPagination.page}
+            pageSize={sellerVerificationPagination.pageSize}
+            totalItems={sellerVerificationPagination.totalItems}
+            totalPages={sellerVerificationPagination.totalPages}
+            onPageChange={sellerVerificationPagination.setPage}
+            onPageSizeChange={sellerVerificationPagination.setPageSize}
+            itemLabel="verifications"
+            loading={loading}
+            hideWhenEmpty
+            className="border-t-0"
+          />
+        </div>
+        </div>
       )}
 
       {/* KYC Document Lightbox Modal */}
@@ -701,11 +761,16 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
               </button>
             </div>
             <div className="p-4 bg-slate-50 flex items-center justify-center max-h-[70vh] overflow-auto">
-              <img
-                src={previewDoc.url}
-                alt={previewDoc.title}
-                className="max-h-[60vh] w-auto object-contain rounded-lg border border-slate-200 shadow-md"
-              />
+              {getKycDocumentUrl(previewDoc.url, 'full') ? (
+                <img
+                  src={getKycDocumentUrl(previewDoc.url, 'full')}
+                  alt={previewDoc.title}
+                  decoding="async"
+                  className="max-h-[60vh] w-auto object-contain rounded-lg border border-slate-200 shadow-md"
+                />
+              ) : (
+                <span className="text-xs text-slate-400 italic">Document preview unavailable</span>
+              )}
             </div>
             <div className="p-3 bg-white border-t border-slate-200 flex justify-end">
               <button
@@ -783,7 +848,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                           {kycModalSeller.kyc_data?.nid_front_url && (
                             <>
                               <a
-                                href={kycModalSeller.kyc_data.nid_front_url}
+                                href={getKycDocumentUrl(kycModalSeller.kyc_data.nid_front_url, 'full')}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 transition-colors"
@@ -792,7 +857,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                               </a>
                               <button
                                 type="button"
-                                onClick={() => setZoomImageUrl(kycModalSeller.kyc_data?.nid_front_url || null)}
+                                onClick={() => setZoomImageUrl(getKycDocumentUrl(kycModalSeller.kyc_data?.nid_front_url, 'full') || null)}
                                 className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-[#008080] text-white hover:bg-[#006666] transition-colors cursor-pointer flex items-center gap-1"
                               >
                                 <Eye className="w-3 h-3" />
@@ -803,12 +868,14 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                         </div>
                       </div>
                       <div className="p-3 flex items-center justify-center bg-slate-900/5 min-h-[180px]">
-                        {kycModalSeller.kyc_data?.nid_front_url ? (
+                        {getKycDocumentUrl(kycModalSeller.kyc_data?.nid_front_url, 'thumb') ? (
                           <img
-                            src={kycModalSeller.kyc_data.nid_front_url}
+                            src={getKycDocumentUrl(kycModalSeller.kyc_data?.nid_front_url, 'thumb')}
                             alt="NID Front"
+                            loading="lazy"
+                            decoding="async"
                             className="max-h-48 w-auto object-contain rounded-lg cursor-pointer shadow-sm hover:opacity-95 transition-opacity"
-                            onClick={() => setZoomImageUrl(kycModalSeller.kyc_data?.nid_front_url || null)}
+                            onClick={() => setZoomImageUrl(getKycDocumentUrl(kycModalSeller.kyc_data?.nid_front_url, 'full') || null)}
                           />
                         ) : (
                           <span className="text-xs text-slate-400 italic">Not Uploaded</span>
@@ -824,7 +891,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                           {kycModalSeller.kyc_data?.nid_back_url && (
                             <>
                               <a
-                                href={kycModalSeller.kyc_data.nid_back_url}
+                                href={getKycDocumentUrl(kycModalSeller.kyc_data.nid_back_url, 'full')}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 transition-colors"
@@ -833,7 +900,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                               </a>
                               <button
                                 type="button"
-                                onClick={() => setZoomImageUrl(kycModalSeller.kyc_data?.nid_back_url || null)}
+                                onClick={() => setZoomImageUrl(getKycDocumentUrl(kycModalSeller.kyc_data?.nid_back_url, 'full') || null)}
                                 className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-[#008080] text-white hover:bg-[#006666] transition-colors cursor-pointer flex items-center gap-1"
                               >
                                 <Eye className="w-3 h-3" />
@@ -844,12 +911,14 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                         </div>
                       </div>
                       <div className="p-3 flex items-center justify-center bg-slate-900/5 min-h-[180px]">
-                        {kycModalSeller.kyc_data?.nid_back_url ? (
+                        {getKycDocumentUrl(kycModalSeller.kyc_data?.nid_back_url, 'thumb') ? (
                           <img
-                            src={kycModalSeller.kyc_data.nid_back_url}
+                            src={getKycDocumentUrl(kycModalSeller.kyc_data?.nid_back_url, 'thumb')}
                             alt="NID Back"
+                            loading="lazy"
+                            decoding="async"
                             className="max-h-48 w-auto object-contain rounded-lg cursor-pointer shadow-sm hover:opacity-95 transition-opacity"
-                            onClick={() => setZoomImageUrl(kycModalSeller.kyc_data?.nid_back_url || null)}
+                            onClick={() => setZoomImageUrl(getKycDocumentUrl(kycModalSeller.kyc_data?.nid_back_url, 'full') || null)}
                           />
                         ) : (
                           <span className="text-xs text-slate-400 italic">Not Uploaded</span>
@@ -865,7 +934,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                           {kycModalSeller.kyc_data?.photo_url && (
                             <>
                               <a
-                                href={kycModalSeller.kyc_data.photo_url}
+                                href={getKycDocumentUrl(kycModalSeller.kyc_data.photo_url, 'full')}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 transition-colors"
@@ -874,7 +943,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                               </a>
                               <button
                                 type="button"
-                                onClick={() => setZoomImageUrl(kycModalSeller.kyc_data?.photo_url || null)}
+                                onClick={() => setZoomImageUrl(getKycDocumentUrl(kycModalSeller.kyc_data?.photo_url, 'full') || null)}
                                 className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-[#008080] text-white hover:bg-[#006666] transition-colors cursor-pointer flex items-center gap-1"
                               >
                                 <Eye className="w-3 h-3" />
@@ -885,12 +954,14 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                         </div>
                       </div>
                       <div className="p-3 flex items-center justify-center bg-slate-900/5 min-h-[180px]">
-                        {kycModalSeller.kyc_data?.photo_url ? (
+                        {getKycDocumentUrl(kycModalSeller.kyc_data?.photo_url, 'thumb') ? (
                           <img
-                            src={kycModalSeller.kyc_data.photo_url}
+                            src={getKycDocumentUrl(kycModalSeller.kyc_data?.photo_url, 'thumb')}
                             alt="Applicant Photo"
+                            loading="lazy"
+                            decoding="async"
                             className="max-h-48 w-auto object-contain rounded-lg cursor-pointer shadow-sm hover:opacity-95 transition-opacity"
-                            onClick={() => setZoomImageUrl(kycModalSeller.kyc_data?.photo_url || null)}
+                            onClick={() => setZoomImageUrl(getKycDocumentUrl(kycModalSeller.kyc_data?.photo_url, 'full') || null)}
                           />
                         ) : (
                           <span className="text-xs text-slate-400 italic">Not Uploaded</span>
@@ -907,7 +978,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                             {kycModalSeller.kyc_data?.trade_license_url && (
                               <>
                                 <a
-                                  href={kycModalSeller.kyc_data.trade_license_url}
+                                  href={getKycDocumentUrl(kycModalSeller.kyc_data.trade_license_url, 'full')}
                                   target="_blank"
                                   rel="noreferrer"
                                   className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 transition-colors"
@@ -916,7 +987,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                                 </a>
                                 <button
                                   type="button"
-                                  onClick={() => setZoomImageUrl(kycModalSeller.kyc_data?.trade_license_url || null)}
+                                  onClick={() => setZoomImageUrl(getKycDocumentUrl(kycModalSeller.kyc_data?.trade_license_url, 'full') || null)}
                                   className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-[#008080] text-white hover:bg-[#006666] transition-colors cursor-pointer flex items-center gap-1"
                                 >
                                   <Eye className="w-3 h-3" />
@@ -927,12 +998,14 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                           </div>
                         </div>
                         <div className="p-3 flex items-center justify-center bg-slate-900/5 min-h-[180px]">
-                          {kycModalSeller.kyc_data?.trade_license_url ? (
+                          {getKycDocumentUrl(kycModalSeller.kyc_data?.trade_license_url, 'thumb') ? (
                             <img
-                              src={kycModalSeller.kyc_data.trade_license_url}
+                              src={getKycDocumentUrl(kycModalSeller.kyc_data?.trade_license_url, 'thumb')}
                               alt="Trade License"
+                              loading="lazy"
+                              decoding="async"
                               className="max-h-48 w-auto object-contain rounded-lg cursor-pointer shadow-sm hover:opacity-95 transition-opacity"
-                              onClick={() => setZoomImageUrl(kycModalSeller.kyc_data?.trade_license_url || null)}
+                              onClick={() => setZoomImageUrl(getKycDocumentUrl(kycModalSeller.kyc_data?.trade_license_url, 'full') || null)}
                             />
                           ) : (
                             <span className="text-xs text-slate-400 italic">Not Uploaded</span>
@@ -1061,11 +1134,14 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
             >
               <X className="w-6 h-6" />
             </button>
-            <img
-              src={zoomImageUrl}
-              alt="Zoomed Document"
-              className="max-h-[80vh] w-auto object-contain rounded-2xl shadow-2xl border border-slate-700"
-            />
+            {getKycDocumentUrl(zoomImageUrl, 'full') && (
+              <img
+                src={getKycDocumentUrl(zoomImageUrl, 'full')}
+                alt="Zoomed Document"
+                decoding="async"
+                className="max-h-[80vh] w-auto object-contain rounded-2xl shadow-2xl border border-slate-700"
+              />
+            )}
           </div>
         </div>
       )}

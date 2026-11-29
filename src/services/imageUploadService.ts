@@ -38,6 +38,40 @@ export const SUPPORTED_IMAGE_EXT_REGEX =
 const EXPLICIT_NON_IMAGE_EXT_REGEX =
   /\.(mp4|mov|avi|mkv|webm|wmv|flv|m4v|3gp|mp3|wav|ogg|m4a|pdf|zip|rar|7z|exe|sh|js|html?|css|txt|csv|json)$/i;
 
+export const KYC_MAX_FILE_BYTES = 15 * 1024 * 1024; // 15 MB
+
+const STRICT_KYC_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/pjpeg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+]);
+
+const STRICT_KYC_EXT_REGEX = /\.(jpe?g|png|webp|avif)$/i;
+
+export function isStrictKycImageFile(file: File): boolean {
+  const mime = (file.type || '').trim().toLowerCase();
+  const name = (file.name || '').trim().toLowerCase();
+
+  if (mime.startsWith('video/') || mime.startsWith('audio/') || EXPLICIT_NON_IMAGE_EXT_REGEX.test(name)) {
+    return false;
+  }
+
+  if (mime) {
+    if (STRICT_KYC_MIME_TYPES.has(mime)) {
+      return !name || STRICT_KYC_EXT_REGEX.test(name) || !name.includes('.');
+    }
+    if (mime === 'application/octet-stream' || mime === 'binary/octet-stream') {
+      return STRICT_KYC_EXT_REGEX.test(name);
+    }
+    return false;
+  }
+
+  return STRICT_KYC_EXT_REGEX.test(name);
+}
+
 export function isSupportedImageFile(file: File, allowSvg = true): boolean {
   const mime = (file.type || '').toLowerCase();
   const name = (file.name || '').toLowerCase();

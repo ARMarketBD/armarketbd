@@ -32,6 +32,12 @@ import {
   Eye,
   Info,
   X,
+  RotateCcw,
+  Globe,
+  LayoutDashboard,
+  Store,
+  Receipt,
+  Loader2,
 } from 'lucide-react';
 import { AdminViewKey } from '../AdminSidebar';
 import {
@@ -41,6 +47,16 @@ import {
   CategoryBannerItem,
 } from '../../../services/sliderService';
 import { uploadOptimizedImage, isSupportedImageFile } from '../../../services/imageUploadService';
+import {
+  BrandingSlot,
+  SiteBranding,
+  fetchAdminMarketplaceSettings,
+  getCachedSiteBranding,
+  resetBrandingLogo,
+  saveAdminMarketplaceSettings,
+  uploadBrandingLogo,
+  validateBrandingClientFile,
+} from '../../../services/brandingService';
 
 interface GeneralModuleViewProps {
   viewKey: AdminViewKey;
@@ -321,6 +337,14 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
   const [notes, setNotes] = useState('Configuration aligned with AR Market BD production standards.');
   const [saving, setSaving] = useState(false);
 
+  // Marketplace Branding & Governance state
+  const [branding, setBranding] = useState<SiteBranding>(() => getCachedSiteBranding());
+  const [loadingMarketplaceState, setLoadingMarketplaceState] = useState(false);
+  const [uploadingSlot, setUploadingSlot] = useState<BrandingSlot | null>(null);
+  const [resettingSlot, setResettingSlot] = useState<BrandingSlot | null>(null);
+  const [slotErrors, setSlotErrors] = useState<Partial<Record<BrandingSlot, string>>>({});
+  const [marketplaceLoadError, setMarketplaceLoadError] = useState<string | null>(null);
+
   // Sub-tab for Social & Footer vs Slider Settings
   const [socialSubTab, setSocialSubTab] = useState<'social-footer' | 'slider-settings'>(() => {
     if (viewKey === 'social-footer-links') return 'social-footer';
@@ -332,6 +356,29 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
       setSocialSubTab('social-footer');
     } else if (viewKey === 'slider-settings') {
       setSocialSubTab('slider-settings');
+    }
+
+    if (viewKey === 'marketplace-settings') {
+      let active = true;
+      setLoadingMarketplaceState(true);
+      setMarketplaceLoadError(null);
+      fetchAdminMarketplaceSettings()
+        .then((state) => {
+          if (!active) return;
+          setBranding(state.branding);
+        })
+        .catch((err: any) => {
+          if (!active) return;
+          setMarketplaceLoadError(err?.message || 'Unable to load marketplace settings.');
+        })
+        .finally(() => {
+          if (active) setLoadingMarketplaceState(false);
+        });
+      return () => {
+        active = false;
+      };
+    } else {
+      setFieldVal(meta.defaultField);
     }
   }, [viewKey]);
 
@@ -430,12 +477,73 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (viewKey === 'marketplace-settings') {
+      setSaving(true);
+      try {
+        const updated = await saveAdminMarketplaceSettings();
+        setBranding(updated.branding);
+        onShowToast('Marketplace Settings saved and synchronized!');
+      } catch (err: any) {
+        onShowToast(err?.message || 'Failed to save Marketplace Settings.');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     setSaving(true);
     setTimeout(() => {
       setSaving(false);
       onShowToast(`${meta.title} updated successfully!`);
     }, 600);
+  };
+
+  const handleBrandingFileChange = async (
+    slot: BrandingSlot,
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const validation = validateBrandingClientFile(file);
+    if (!validation.valid) {
+      const msg = validation.error || 'Only PNG, SVG, WebP, and ICO files are allowed.';
+      setSlotErrors((prev) => ({ ...prev, [slot]: msg }));
+      onShowToast(msg);
+      return;
+    }
+
+    setSlotErrors((prev) => ({ ...prev, [slot]: undefined }));
+    setUploadingSlot(slot);
+    try {
+      const nextBranding = await uploadBrandingLogo(slot, file);
+      setBranding(nextBranding);
+      onShowToast('Logo uploaded and applied across all mapped surfaces.');
+    } catch (err: any) {
+      const msg = err?.message || 'Logo upload failed.';
+      setSlotErrors((prev) => ({ ...prev, [slot]: msg }));
+      onShowToast(msg);
+    } finally {
+      setUploadingSlot(null);
+    }
+  };
+
+  const handleBrandingReset = async (slot: BrandingSlot, label: string) => {
+    setSlotErrors((prev) => ({ ...prev, [slot]: undefined }));
+    setResettingSlot(slot);
+    try {
+      const nextBranding = await resetBrandingLogo(slot);
+      setBranding(nextBranding);
+      onShowToast(`${label} restored to default AR Market BD branding.`);
+    } catch (err: any) {
+      const msg = err?.message || 'Failed to reset logo.';
+      setSlotErrors((prev) => ({ ...prev, [slot]: msg }));
+      onShowToast(msg);
+    } finally {
+      setResettingSlot(null);
+    }
   };
 
   // --- Main Slider Handlers ---
@@ -658,11 +766,17 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                     >
                       {/* Image Thumbnail Preview */}
                       <div className="relative h-28 w-full rounded-xl overflow-hidden bg-slate-900 border border-slate-200/80">
-                        <img
-                          src={item.imageUrl}
-                          alt={item.title}
-                          className="w-full h-full object-cover object-center"
-                        />
+                        {item.imageUrl?.trim() ? (
+                          <img
+                            src={item.imageUrl.trim()}
+                            alt={item.title}
+                            className="w-full h-full object-cover object-center"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-slate-400">
+                            <ImageIcon className="w-6 h-6" />
+                          </div>
+                        )}
                         <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-[#0f766e] text-white shadow-xs">
                           {item.badge}
                         </span>
@@ -780,11 +894,17 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                     >
                       {/* Image Thumbnail Preview with Permanent Static Overlay */}
                       <div className="relative h-32 w-full rounded-xl overflow-hidden bg-slate-900 border border-slate-200/80">
-                        <img
-                          src={item.imageUrl}
-                          alt="Side Banner"
-                          className="w-full h-full object-cover object-center"
-                        />
+                        {item.imageUrl?.trim() ? (
+                          <img
+                            src={item.imageUrl.trim()}
+                            alt="Side Banner"
+                            className="w-full h-full object-cover object-center"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-slate-400">
+                            <ImageIcon className="w-6 h-6" />
+                          </div>
+                        )}
                         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-slate-950/20 p-2.5 flex flex-col justify-between text-white pointer-events-none">
                           <div className="flex items-center justify-between">
                             <span
@@ -911,11 +1031,13 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                       {/* Live Card Preview Thumbnail */}
                       <div className="bg-gradient-to-r from-[#042f24] via-[#064e3b] to-[#0f766e] text-white p-3.5 relative overflow-hidden shadow-xs h-28 rounded-xl border border-teal-600/30">
                         <div className="absolute right-0 top-0 bottom-0 w-1/2 pointer-events-none overflow-hidden flex items-center justify-end p-2">
-                          <img
-                            src={item.imageUrl}
-                            alt="Category Banner Preview"
-                            className="max-w-full max-h-full object-contain object-right"
-                          />
+                          {item.imageUrl?.trim() && (
+                            <img
+                              src={item.imageUrl.trim()}
+                              alt="Category Banner Preview"
+                              className="max-w-full max-h-full object-contain object-right"
+                            />
+                          )}
                         </div>
                         <div className="space-y-0.5 relative z-10 max-w-[50%]">
                           <h5 className="text-xs font-black text-white leading-tight font-display">
@@ -977,6 +1099,301 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                 </div>
               </div>
             </div>
+      ) : viewKey === 'marketplace-settings' ? (
+        <div className="space-y-6">
+          {marketplaceLoadError && (
+            <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl px-4 py-3 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+              <span>{marketplaceLoadError}</span>
+            </div>
+          )}
+
+          {/* Brand Identity & Platform Logos Section */}
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2 font-display">
+                  <ImageIcon className="w-4.5 h-4.5 text-[#008080]" />
+                  <span>Platform Logos &amp; Site Icons</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Upload independent logos for dashboards, storefront navigation &amp; footer, order invoices, and browser/search icons. Accepted formats: PNG, SVG, WebP, ICO (max 5 MB).
+                </p>
+              </div>
+              {loadingMarketplaceState && (
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#008080]">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Syncing...</span>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {(
+                [
+                  {
+                    slot: 'dashboard_logo' as BrandingSlot,
+                    title: 'Dashboard Logo',
+                    subtitle: 'Seller Dashboard · Customer Dashboard · Admin Dashboard',
+                    hint: 'Recommended: 240 × 64 px · Replaces AR Market BD lockup across all 3 dashboards',
+                    url: branding.dashboardLogoUrl,
+                    icon: LayoutDashboard,
+                    previewKind: 'light' as const,
+                  },
+                  {
+                    slot: 'storefront_logo' as BrandingSlot,
+                    title: 'Storefront Header & Footer Logo',
+                    subtitle: 'Marketplace Navbar · Marketplace Footer',
+                    hint: 'Recommended: 260 × 68 px · Shown in top navigation bar & dark footer',
+                    url: branding.storefrontLogoUrl,
+                    icon: Store,
+                    previewKind: 'dual' as const,
+                  },
+                  {
+                    slot: 'invoice_logo' as BrandingSlot,
+                    title: 'Invoice Logo',
+                    subtitle: 'Order Invoice Header · Print · PDF Download',
+                    hint: 'Recommended: 280 × 76 px · Same-origin crisp rendering for PDF export',
+                    url: branding.invoiceLogoUrl,
+                    icon: Receipt,
+                    previewKind: 'light' as const,
+                  },
+                  {
+                    slot: 'favicon' as BrandingSlot,
+                    title: 'Search Result Favicon / Site Icon',
+                    subtitle: 'Browser Tab · Social Share Meta · Schema.org',
+                    hint: 'Recommended: 64 × 64 px or 512 × 512 px · Updates tab icon & search metadata',
+                    url: branding.faviconUrl,
+                    icon: Globe,
+                    previewKind: 'favicon' as const,
+                  },
+                ] as const
+              ).map((card) => {
+                const CardIcon = card.icon;
+                const isUploading = uploadingSlot === card.slot;
+                const isResetting = resettingSlot === card.slot;
+                const errorMsg = slotErrors[card.slot];
+                const inputId = `branding-upload-${card.slot}`;
+
+                return (
+                  <div
+                    key={card.slot}
+                    className="rounded-2xl border border-slate-200/90 bg-white p-5 flex flex-col justify-between gap-4 hover:border-teal-300/80 transition-colors"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                            <CardIcon className="w-4 h-4 text-[#008080] shrink-0" />
+                            <span className="truncate">{card.title}</span>
+                          </h4>
+                          <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+                            {card.subtitle}
+                          </p>
+                        </div>
+                        <span
+                          className={`text-[11px] font-semibold shrink-0 ${
+                            card.url ? 'text-[#008080]' : 'text-slate-400'
+                          }`}
+                        >
+                          {card.url ? 'Custom Active' : 'Default'}
+                        </span>
+                      </div>
+
+                      {/* Preview Well */}
+                      {card.previewKind === 'dual' ? (
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div className="h-24 rounded-xl border border-slate-200 bg-slate-50 flex flex-col items-center justify-center p-3 overflow-hidden">
+                            <span className="text-[10px] font-medium text-slate-400 mb-1">
+                              Header (Light)
+                            </span>
+                            {card.url ? (
+                              <img
+                                src={card.url}
+                                alt={`${card.title} light preview`}
+                                referrerPolicy="no-referrer"
+                                className="max-h-11 max-w-full object-contain"
+                              />
+                            ) : (
+                              <div className="flex items-center gap-1.5">
+                                <div className="w-7 h-7 rounded-lg bg-[#008080] text-white flex items-center justify-center">
+                                  <Store className="w-4 h-4" />
+                                </div>
+                                <span className="text-xs font-bold text-slate-900">
+                                  AR Market <span className="text-[#008080]">BD</span>
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                          <div className="h-24 rounded-xl border border-slate-800 bg-[#111827] flex flex-col items-center justify-center p-3 overflow-hidden">
+                            <span className="text-[10px] font-medium text-slate-400 mb-1">
+                              Footer (Dark)
+                            </span>
+                            {card.url ? (
+                              <img
+                                src={card.url}
+                                alt={`${card.title} dark preview`}
+                                referrerPolicy="no-referrer"
+                                className="max-h-11 max-w-full object-contain"
+                              />
+                            ) : (
+                              <div className="flex items-center gap-1.5">
+                                <div className="w-7 h-7 rounded-lg bg-[#008080] text-white flex items-center justify-center">
+                                  <Store className="w-4 h-4" />
+                                </div>
+                                <span className="text-xs font-bold text-white">
+                                  AR Market <span className="text-teal-400">BD</span>
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ) : card.previewKind === 'favicon' ? (
+                        <div className="h-24 rounded-xl border border-slate-200 bg-slate-50/90 px-4 py-3 flex items-center gap-4 overflow-hidden">
+                          <div className="w-12 h-12 rounded-xl border border-slate-200 bg-white flex items-center justify-center shrink-0 overflow-hidden p-1.5">
+                            {card.url ? (
+                              <img
+                                src={card.url}
+                                alt="Site Favicon Preview"
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-contain"
+                              />
+                            ) : (
+                              <div className="w-8 h-8 rounded-lg bg-[#008080] text-white font-black text-xs flex items-center justify-center">
+                                AR
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-t-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 max-w-full">
+                              {card.url ? (
+                                <img
+                                  src={card.url}
+                                  alt=""
+                                  referrerPolicy="no-referrer"
+                                  className="w-3.5 h-3.5 object-contain shrink-0"
+                                />
+                              ) : (
+                                <span className="w-3.5 h-3.5 rounded-sm bg-[#008080] text-white text-[8px] font-black flex items-center justify-center shrink-0">
+                                  A
+                                </span>
+                              )}
+                              <span className="truncate">AR Market BD - Multi-Vendor Marketplace</span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              armarketbd.com · Search &amp; social preview icon
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <div
+                          className="h-24 rounded-xl border border-slate-200 flex items-center justify-center p-4 overflow-hidden"
+                          style={{
+                            backgroundImage:
+                              'linear-gradient(45deg, #f8fafc 25%, transparent 25%), linear-gradient(-45deg, #f8fafc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #f8fafc 75%), linear-gradient(-45deg, transparent 75%, #f8fafc 75%)',
+                            backgroundSize: '16px 16px',
+                            backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0',
+                            backgroundColor: '#ffffff',
+                          }}
+                        >
+                          {card.url ? (
+                            <img
+                              src={card.url}
+                              alt={`${card.title} preview`}
+                              referrerPolicy="no-referrer"
+                              className="max-h-14 max-w-full object-contain"
+                            />
+                          ) : card.slot === 'invoice_logo' ? (
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-9 h-9 rounded-lg bg-[#008080] text-white font-black text-sm flex items-center justify-center">
+                                AR
+                              </div>
+                              <div className="text-left">
+                                <div className="text-xs font-extrabold text-slate-900 tracking-tight">
+                                  AR MARKET <span className="text-[#008080]">BD</span>
+                                </div>
+                                <div className="text-[10px] text-slate-500">Default Invoice Header</div>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              <div className="w-8 h-8 rounded-lg bg-[#008080] text-white font-black text-xs flex items-center justify-center">
+                                AR
+                              </div>
+                              <span className="text-sm font-bold text-slate-900">
+                                AR Market <span className="text-[#008080]">BD</span>
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <p className="text-[11px] text-slate-500">{card.hint}</p>
+
+                      {errorMsg && (
+                        <p className="text-[11px] font-medium text-rose-600 flex items-center gap-1.5">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{errorMsg}</span>
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          id={inputId}
+                          type="file"
+                          accept=".png,.svg,.webp,.ico,image/png,image/svg+xml,image/webp,image/x-icon,image/vnd.microsoft.icon"
+                          onChange={(e) => handleBrandingFileChange(card.slot, e)}
+                          disabled={isUploading || isResetting}
+                          className="sr-only"
+                        />
+                        <label
+                          htmlFor={inputId}
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                            isUploading || isResetting
+                              ? 'bg-slate-200 text-slate-500 pointer-events-none'
+                              : 'bg-[#008080] hover:bg-[#006666] text-white'
+                          }`}
+                        >
+                          {isUploading ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>Uploading...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>{card.url ? 'Replace Logo' : 'Upload Logo'}</span>
+                            </>
+                          )}
+                        </label>
+
+                        {card.url && (
+                          <button
+                            type="button"
+                            onClick={() => handleBrandingReset(card.slot, card.title)}
+                            disabled={isUploading || isResetting}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            {isResetting ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <RotateCcw className="w-3.5 h-3.5" />
+                            )}
+                            <span>Remove / Reset</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <span className="text-[11px] text-slate-400">PNG · SVG · WebP · ICO</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       ) : (
         /* Standard Fallback for other general modules and Social & Footer Links */
         <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-6">
@@ -1084,9 +1501,9 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                     />
                   </div>
 
-                  {mainImageUrl && (
+                  {mainImageUrl?.trim() && (
                     <div className="relative h-28 w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
-                      <img src={mainImageUrl} alt="Preview" className="w-full h-full object-cover" />
+                      <img src={mainImageUrl.trim()} alt="Preview" className="w-full h-full object-cover" />
                     </div>
                   )}
                 </div>
@@ -1202,9 +1619,9 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                     />
                   </div>
 
-                  {sideImageUrl && (
+                  {sideImageUrl?.trim() && (
                     <div className="relative h-32 w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
-                      <img src={sideImageUrl} alt="Preview" className="w-full h-full object-cover" />
+                      <img src={sideImageUrl.trim()} alt="Preview" className="w-full h-full object-cover" />
                     </div>
                   )}
                 </div>
@@ -1279,11 +1696,11 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                     />
                   </div>
 
-                  {categoryImageUrl && (
+                  {categoryImageUrl?.trim() && (
                     <div className="bg-gradient-to-r from-[#042f24] via-[#064e3b] to-[#0f766e] text-white p-3.5 relative overflow-hidden shadow-xs h-32 rounded-2xl border border-teal-600/30">
                       <div className="absolute right-0 top-0 bottom-0 w-1/2 pointer-events-none overflow-hidden flex items-center justify-end p-2">
                         <img
-                          src={categoryImageUrl}
+                          src={categoryImageUrl.trim()}
                           alt="Preview"
                           className="max-w-full max-h-full object-contain object-right"
                         />

@@ -10,8 +10,10 @@ import { imageDeliveryMiddleware } from '../middleware/imageDeliveryMiddleware';
 import {
   UPLOADS_BASE_DIR,
   OPTIMIZED_BASE_DIR,
+  TEMP_UPLOADS_DIR,
   getImageAssetByPublicUrl,
   isKycUploadPath,
+  cleanupAndMigrateLegacyUploadsOnStartup,
 } from '../services/imageOptimizationService';
 import { sqlite } from '../db/drizzle';
 import { db } from '../db';
@@ -145,11 +147,13 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     const { status, json } = await uploadBuffer('/api/upload/image?scope=products', pngBuf, 'alpha-test.png', 'image/png');
     expect(status).toBe(200);
     expect(json.success).toBe(true);
-    expect(json.url).toMatch(/^\/uploads\/products\/.*\.png$/);
+    expect(json.url).toMatch(/^\/uploads\/products\/.*\.avif$/);
+    expect(json.mimeType).toBe('image/avif');
 
     const asset = await waitForAssetCompleted(json.url);
     expect(asset).toBeDefined();
     expect(asset?.status).toBe('completed');
+    expect(asset?.original_path).toBe('');
     expect(asset?.has_alpha).toBe(1);
     expect(asset?.width).toBe(1000);
     expect(asset?.height).toBe(800);
@@ -164,9 +168,18 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     expect(manifest.webp?.orig).toBeTruthy();
     expect(manifest.webp?.['320']).toBeTruthy();
 
-    // Verify original file still exists untouched
-    const originalAbs = path.join(UPLOADS_BASE_DIR, asset!.original_path);
-    expect(fs.existsSync(originalAbs)).toBe(true);
+    // Verify NO original file or staging file remains on disk or in job table
+    const publicRel = String(json.url).replace(/^\/uploads\//, '');
+    expect(fs.existsSync(path.join(UPLOADS_BASE_DIR, publicRel))).toBe(false);
+    const jobRow = sqlite
+      .prepare('SELECT temp_path, status FROM image_jobs WHERE asset_id = ?')
+      .get(asset!.id) as { temp_path: string; status: string } | undefined;
+    expect(jobRow?.status).toBe('completed');
+    expect(jobRow?.temp_path || '').toBe('');
+    const leftoverTemps = fs.existsSync(TEMP_UPLOADS_DIR)
+      ? fs.readdirSync(TEMP_UPLOADS_DIR).filter((n) => n.includes(asset!.id))
+      : [];
+    expect(leftoverTemps.length).toBe(0);
 
     // Content negotiation: AVIF primary when browser accepts image/avif
     const avifRes = await fetch(`${baseUrl}${json.url}`, {
@@ -215,14 +228,14 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     expect(webpMeta.format).toBe('webp');
     expect(webpMeta.hasAlpha).toBe(true);
 
-    // Original fallback when browser accepts neither AVIF nor WebP
-    const origRes = await fetch(`${baseUrl}${json.url}`, {
+    // Even when client only asks for PNG/*/*, NEVER serve an original PNG — serve converted WebP instead
+    const fallbackRes = await fetch(`${baseUrl}${json.url}`, {
       headers: { Accept: 'image/png,*/*' },
     });
-    expect(origRes.status).toBe(200);
-    expect(origRes.headers.get('content-type')).toBe('image/png');
-    const origMeta = await sharp(Buffer.from(await origRes.arrayBuffer())).metadata();
-    expect(origMeta.format).toBe('png');
+    expect(fallbackRes.status).toBe(200);
+    expect(fallbackRes.headers.get('content-type')).toBe('image/webp');
+    const fallbackMeta = await sharp(Buffer.from(await fallbackRes.arrayBuffer())).metadata();
+    expect(fallbackMeta.format).toBe('webp');
   });
 
   it('2. Supports JPEG, WebP, and AVIF uploads and avoids upscaling small images', async () => {
@@ -324,7 +337,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     const badUp = await uploadBuffer('/api/upload/image?scope=brands', badSvg, 'xss.svg', 'image/svg+xml');
     expect(badUp.status).toBe(400);
 
-    // KYC path verification: never converted, never rewritten
+    // KYC path verification: blocked from public static delivery and never registered in public image_assets
     expect(isKycUploadPath('/uploads/kyc/test-nid.png')).toBe(true);
     const kycDir = path.join(UPLOADS_BASE_DIR, 'kyc');
     if (!fs.existsSync(kycDir)) fs.mkdirSync(kycDir, { recursive: true });
@@ -341,8 +354,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     const kycRes = await fetch(`${baseUrl}${kycUrl}`, {
       headers: { Accept: 'image/avif,image/webp,image/png' },
     });
-    expect(kycRes.status).toBe(200);
-    expect(kycRes.headers.get('content-type')).toBe('image/png');
+    expect(kycRes.status).toBe(403);
     expect(getImageAssetByPublicUrl(kycUrl)).toBeNull();
   });
 
@@ -432,13 +444,18 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     expect(json.urls.length).toBe(3);
 
     for (const hostedUrl of json.urls as string[]) {
-      expect(hostedUrl).toMatch(/^\/uploads\/feed\/feed-img-.*\.png$/);
+      expect(hostedUrl).toMatch(/^\/uploads\/feed\/feed-img-.*\.avif$/);
       createdPublicUrls.push(hostedUrl);
-      createdFiles.push(path.join(UPLOADS_BASE_DIR, hostedUrl.replace(/^\/uploads\//, '')));
+      const rawFilePath = path.join(UPLOADS_BASE_DIR, hostedUrl.replace(/^\/uploads\//, ''));
+      createdFiles.push(rawFilePath);
 
       const asset = await waitForAssetCompleted(hostedUrl, 20000);
       expect(asset?.status).toBe('completed');
+      expect(asset?.original_path).toBe('');
       if (asset?.sha256) createdSha256s.push(asset.sha256);
+
+      // No original raster copy retained in uploads/feed/ or TEMP_UPLOADS_DIR
+      expect(fs.existsSync(rawFilePath)).toBe(false);
 
       const manifest = JSON.parse(asset!.variants_json!);
       expect(manifest.avif?.orig).toBeTruthy();
@@ -472,4 +489,119 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     });
     expect(badSvgRes.status).toBe(400);
   }, 25000);
+
+  it('7. Startup cleanup migrates legacy originals to AVIF/WebP, updates DB URLs, and deletes legacy copies & stale temps', async () => {
+    const prodDir = path.join(UPLOADS_BASE_DIR, 'products');
+    if (!fs.existsSync(prodDir)) fs.mkdirSync(prodDir, { recursive: true });
+
+    const token = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+    const legacyFilename = `legacy-migrate-${token}.png`;
+    const legacyAbs = path.join(prodDir, legacyFilename);
+    const legacyUrl = `/uploads/products/${legacyFilename}`;
+    const expectedAvifUrl = `/uploads/products/legacy-migrate-${token}.avif`;
+
+    const pngBuf = await sharp({
+      create: { width: 300, height: 240, channels: 3, background: { r: 25, g: 135, b: 130 } },
+    })
+      .png()
+      .toBuffer();
+    fs.writeFileSync(legacyAbs, pngBuf);
+    createdFiles.push(legacyAbs);
+
+    // Also place a stray temp file in TEMP_UPLOADS_DIR
+    if (!fs.existsSync(TEMP_UPLOADS_DIR)) fs.mkdirSync(TEMP_UPLOADS_DIR, { recursive: true });
+    const strayTemp = path.join(TEMP_UPLOADS_DIR, `stray-${token}.upload.tmp`);
+    fs.writeFileSync(strayTemp, Buffer.from('stale'));
+    createdFiles.push(strayTemp);
+
+    const testProdId = `prod-legacy-${token}`;
+    const nowIso = new Date().toISOString();
+    sqlite
+      .prepare(
+        `INSERT INTO products (id, seller_id, title, description, price, category, stock, status, image_url, created_at, updated_at)
+         VALUES (?, 'seller-test', 'Legacy Img Product', 'Legacy migration test', 100, 'Electronics', 5, 'active', ?, ?, ?)`
+      )
+      .run(testProdId, legacyUrl, nowIso, nowIso);
+
+    try {
+      const stats = await cleanupAndMigrateLegacyUploadsOnStartup();
+      expect(stats.migratedFiles).toBeGreaterThanOrEqual(1);
+      expect(stats.deletedOriginals).toBeGreaterThanOrEqual(1);
+      expect(stats.deletedTempFiles).toBeGreaterThanOrEqual(1);
+
+      // Legacy original PNG & stray temp MUST be deleted
+      expect(fs.existsSync(legacyAbs)).toBe(false);
+      expect(fs.existsSync(strayTemp)).toBe(false);
+
+      // DB product row updated to .avif and asset has original_path = ''
+      const prodRow = sqlite.prepare('SELECT image_url FROM products WHERE id = ?').get(testProdId) as { image_url: string };
+      expect(prodRow.image_url).toBe(expectedAvifUrl);
+
+      const asset = getImageAssetByPublicUrl(expectedAvifUrl);
+      expect(asset).toBeTruthy();
+      expect(asset?.status).toBe('completed');
+      expect(asset?.original_path).toBe('');
+      createdPublicUrls.push(expectedAvifUrl);
+      if (asset?.sha256) createdSha256s.push(asset.sha256);
+
+      // Converted AVIF serves cleanly
+      const res = await fetch(`${baseUrl}${expectedAvifUrl}`, {
+        headers: { Accept: 'image/avif,image/webp,*/*' },
+      });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('image/avif');
+    } finally {
+      sqlite.prepare('DELETE FROM products WHERE id = ?').run(testProdId);
+    }
+  });
+
+  it('8. Immediately cleans up temp staging file on failed conversion', async () => {
+    const badAssetId = `img_fail_${Date.now()}`;
+    const badJobId = `job_fail_${Date.now()}`;
+    const badUrl = `/uploads/products/fail-test-${Date.now()}.avif`;
+    if (!fs.existsSync(TEMP_UPLOADS_DIR)) fs.mkdirSync(TEMP_UPLOADS_DIR, { recursive: true });
+    const badTemp = path.join(TEMP_UPLOADS_DIR, `${badAssetId}.upload.tmp`);
+    fs.writeFileSync(badTemp, Buffer.from('not-a-valid-image-payload'));
+    createdFiles.push(badTemp);
+    createdPublicUrls.push(badUrl);
+
+    const now = new Date().toISOString();
+    sqlite
+      .prepare(
+        `INSERT INTO image_assets (
+          id, public_url, sha256, original_path, mime_type, is_svg, skip_optimization,
+          quality_version, status, created_at, updated_at
+        ) VALUES (?, ?, ?, '', 'image/avif', 0, 0, 1, 'pending', ?, ?)`
+      )
+      .run(badAssetId, badUrl, `failsha_${Date.now()}`, now, now);
+
+    sqlite
+      .prepare(
+        `INSERT INTO image_jobs (id, asset_id, sha256, quality_version, temp_path, status, attempts, created_at, updated_at)
+         VALUES (?, ?, ?, 1, ?, 'pending', 0, ?, ?)`
+      )
+      .run(badJobId, badAssetId, `failsha_${Date.now()}`, badTemp, now, now);
+
+    // Trigger queue drain via a valid tiny upload or startImageQueueWorker recovery
+    const tinyPng = await sharp({
+      create: { width: 16, height: 16, channels: 3, background: { r: 0, g: 128, b: 128 } },
+    })
+      .png()
+      .toBuffer();
+    const okUp = await uploadBuffer('/api/upload/image?scope=products', tinyPng, 'trigger.png', 'image/png');
+    expect(okUp.status).toBe(200);
+    const okAsset = await waitForAssetCompleted(okUp.json.url);
+    if (okAsset?.sha256) createdSha256s.push(okAsset.sha256);
+
+    const failedAsset = await waitForAssetCompleted(badUrl, 10000);
+    expect(failedAsset?.status).toBe('failed');
+    expect(fs.existsSync(badTemp)).toBe(false);
+
+    const failedJob = sqlite.prepare('SELECT status, temp_path FROM image_jobs WHERE id = ?').get(badJobId) as {
+      status: string;
+      temp_path: string;
+    };
+    expect(failedJob.status).toBe('failed');
+    expect(failedJob.temp_path || '').toBe('');
+  });
 });

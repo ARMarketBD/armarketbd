@@ -595,11 +595,11 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                     <p className="text-xs font-bold text-slate-700">Uploading to server storage...</p>
                     <span className="text-[10px] text-slate-400">Validating MIME & security headers</span>
                   </div>
-                ) : logoUrl ? (
+                ) : logoUrl?.trim() ? (
                   <div className="w-full flex flex-col items-center space-y-3">
                     <div className="relative group">
                       <img
-                        src={logoUrl}
+                        src={logoUrl.trim()}
                         alt="Category Icon Preview"
                         className="w-20 h-20 object-cover rounded-2xl shadow-xs border border-slate-200 bg-white"
                       />
@@ -711,11 +711,11 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                     <p className="text-xs font-bold text-slate-700">Uploading banner to server storage...</p>
                     <span className="text-[10px] text-slate-400">Validating format & high-res boundaries</span>
                   </div>
-                ) : bannerUrl ? (
+                ) : bannerUrl?.trim() ? (
                   <div className="w-full flex flex-col items-center space-y-3">
                     <div className="w-full relative group overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
                       <img
-                        src={bannerUrl}
+                        src={bannerUrl.trim()}
                         alt="Promo Banner Preview"
                         className="w-full h-24 sm:h-28 object-cover"
                       />

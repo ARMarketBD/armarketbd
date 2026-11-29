@@ -23,6 +23,8 @@ import { BlogCategory, BlogFormPayload, BlogPost, BlogStatus } from '../../../ty
 import { formatBlogDate, slugifyBlogTitle } from '../../../utils/seo';
 import { OptimizedImage } from '../../OptimizedImage';
 import { BlogRichTextEditor } from '../BlogRichTextEditor';
+import { usePagination } from '../../../hooks/usePagination';
+import { PaginationControl } from '../../PaginationControl';
 
 interface BlogManagementViewProps {
   onShowToast: (msg: string) => void;
@@ -115,6 +117,12 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
       return true;
     });
   }, [blogs, statusFilter, searchQuery]);
+
+  const blogPagination = usePagination({
+    totalItems: filteredBlogs.length,
+    resetKey: [statusFilter, searchQuery],
+  });
+  const paginatedBlogs = blogPagination.paginateItems(filteredBlogs);
 
   const handleOpenCreateForm = () => {
     setEditingBlogId(null);
@@ -817,7 +825,7 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {filteredBlogs.map((blog) => {
+                {paginatedBlogs.map((blog) => {
                   const isPublished = blog.status === 'published';
                   const isToggling = togglingStatusId === blog.id;
                   return (
@@ -925,6 +933,17 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
             </table>
           </div>
         )}
+        <PaginationControl
+          page={blogPagination.page}
+          pageSize={blogPagination.pageSize}
+          totalItems={blogPagination.totalItems}
+          totalPages={blogPagination.totalPages}
+          onPageChange={blogPagination.setPage}
+          onPageSizeChange={blogPagination.setPageSize}
+          itemLabel="blogs"
+          loading={loading}
+          hideWhenEmpty
+        />
       </div>
 
       {/* Delete Confirmation Modal */}

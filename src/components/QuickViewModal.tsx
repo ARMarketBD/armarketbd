@@ -1,13 +1,23 @@
-import React, { useState } from 'react';
-import { X, Star, ShieldCheck, ShoppingBag, Globe, Package, Truck, ArrowRight, Heart } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { X, Star, ShieldCheck, ShoppingBag, Truck, ArrowRight, Heart } from 'lucide-react';
 import { Product } from '../types/marketplace';
 import { OptimizedImage } from './OptimizedImage';
+import { SellerLevelBadge } from './SellerLevelBadge';
+import { resolveProductAttributes } from '../utils/productAttributes';
 
 interface QuickViewModalProps {
   product: Product | null;
   onClose: () => void;
-  onAddToCart: (product: Product, quantity: number) => void;
-  onBuyNow: (product: Product, quantity: number) => void;
+  onAddToCart: (
+    product: Product,
+    quantity: number,
+    attributes?: { selectedColor?: string; selectedSize?: string }
+  ) => void;
+  onBuyNow: (
+    product: Product,
+    quantity: number,
+    attributes?: { selectedColor?: string; selectedSize?: string }
+  ) => void;
   onToggleWishlist: (product: Product) => void;
   isWishlisted: boolean;
 }
@@ -21,8 +31,53 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
   isWishlisted,
 }) => {
   const [quantity, setQuantity] = useState(1);
+  const [selectedColor, setSelectedColor] = useState('');
+  const [selectedSize, setSelectedSize] = useState('');
+  const [attrError, setAttrError] = useState<string | null>(null);
+
+  const { colors: availableColors, sizes: availableSizes } = useMemo(
+    () => resolveProductAttributes(product),
+    [product]
+  );
+
+  useEffect(() => {
+    setQuantity(1);
+    setSelectedColor('');
+    setSelectedSize('');
+    setAttrError(null);
+  }, [product?.id]);
 
   if (!product) return null;
+
+  const hasColors = availableColors.length > 0;
+  const hasSizes = availableSizes.length > 0;
+
+  const handleAction = (mode: 'cart' | 'buy') => {
+    if (hasColors && !selectedColor) {
+      setAttrError('Please select a Color first.');
+      return;
+    }
+    if (hasSizes && !selectedSize) {
+      setAttrError('Please select a Size first.');
+      return;
+    }
+    setAttrError(null);
+    const chosen =
+      selectedColor || selectedSize
+        ? {
+            ...(selectedColor ? { selectedColor } : {}),
+            ...(selectedSize ? { selectedSize } : {}),
+          }
+        : undefined;
+    if (mode === 'cart') {
+      if (chosen) onAddToCart(product, quantity, chosen);
+      else onAddToCart(product, quantity);
+    } else {
+      if (chosen) onBuyNow(product, quantity, chosen);
+      else onBuyNow(product, quantity);
+    }
+    onClose();
+  };
 
   const isOutOfStock =
     !product.inStock ||
@@ -80,8 +135,14 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
               <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
                 <span>{product.category}</span>
                 <span className="flex items-center gap-1 font-medium text-slate-700">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#008080]" />
-                  {product.seller.name} ({product.seller.badge})
+                  <span>{product.seller.name}</span>
+                  <SellerLevelBadge
+                    sellerId={product.seller.id}
+                    level={product.seller.level}
+                    label={product.seller.levelLabel}
+                    badgeUrl={product.seller.badgeUrl}
+                    size="xs"
+                  />
                 </span>
               </div>
 
@@ -143,6 +204,70 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                   <span>100% Guaranteed Authentic & Escrow Protected</span>
                 </div>
               </div>
+              {/* Conditional Color & Size Attributes */}
+              {(hasColors || hasSizes) && (
+                <div className="mt-4 pt-3 border-t border-slate-100 space-y-2.5">
+                  {hasColors && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-bold text-slate-700 w-12 shrink-0">Color:</span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {availableColors.map((c) => {
+                          const isSelected = selectedColor === c.name;
+                          return (
+                            <button
+                              key={c.name}
+                              type="button"
+                              title={c.name}
+                              aria-label={`Select color ${c.name}`}
+                              onClick={() => {
+                                setSelectedColor(c.name);
+                                setAttrError(null);
+                              }}
+                              className={`w-6 h-6 rounded-full border border-slate-300 cursor-pointer transition-all ${
+                                isSelected ? 'ring-2 ring-[#008080] ring-offset-1 scale-105' : ''
+                              }`}
+                              style={{ backgroundColor: c.hex }}
+                            />
+                          );
+                        })}
+                        <span className="text-[11px] text-slate-500 ml-1">
+                          {selectedColor || 'Select'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {hasSizes && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-bold text-slate-700 w-12 shrink-0">Size:</span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {availableSizes.map((sz) => {
+                          const isSelected = selectedSize === sz;
+                          return (
+                            <button
+                              key={sz}
+                              type="button"
+                              onClick={() => {
+                                setSelectedSize(sz);
+                                setAttrError(null);
+                              }}
+                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                                isSelected
+                                  ? 'bg-[#008080] border-[#008080] text-white'
+                                  : 'bg-white border-slate-200 text-slate-700 hover:border-[#008080]'
+                              }`}
+                            >
+                              {sz}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                  {attrError && (
+                    <p className="text-[11px] font-bold text-rose-600">{attrError}</p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Actions */}
@@ -202,10 +327,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                   <>
                     <button
                       type="button"
-                      onClick={() => {
-                        onAddToCart(product, quantity);
-                        onClose();
-                      }}
+                      onClick={() => handleAction('cart')}
                       className="flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080] hover:text-white rounded-xl border border-[#008080]/20 transition-colors cursor-pointer"
                     >
                       <ShoppingBag className="w-4 h-4" />
@@ -214,10 +336,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => {
-                        onBuyNow(product, quantity);
-                        onClose();
-                      }}
+                      onClick={() => handleAction('buy')}
                       className="flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-white bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 rounded-xl shadow-md transition-colors cursor-pointer"
                     >
                       <span>Pay Advance</span>
@@ -228,10 +347,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                   <>
                     <button
                       type="button"
-                      onClick={() => {
-                        onBuyNow(product, quantity);
-                        onClose();
-                      }}
+                      onClick={() => handleAction('buy')}
                       className="flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md transition-colors cursor-pointer"
                     >
                       <span>Buy Now</span>
@@ -240,10 +356,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => {
-                        onAddToCart(product, quantity);
-                        onClose();
-                      }}
+                      onClick={() => handleAction('cart')}
                       className="flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080] hover:text-white rounded-xl border border-[#008080]/20 transition-colors cursor-pointer"
                     >
                       <ShoppingBag className="w-4 h-4" />

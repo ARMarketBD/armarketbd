@@ -9,6 +9,7 @@ import {
   Zap,
   Star,
   Plus,
+  Package,
 } from 'lucide-react';
 import { Product } from '../types/marketplace';
 import sneakerImg from '../assets/images/fashion_sneakers_product_1790256916173.jpg';
@@ -355,13 +356,17 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
             className="w-full bg-transparent rounded-2xl relative overflow-hidden shadow-md border border-slate-200/80 cursor-pointer active:scale-[0.99] transition-transform aspect-[3.5/1] sm:aspect-[4/1] min-h-[85px] max-h-[140px] flex flex-col justify-between p-2 sm:p-2.5 select-none"
           >
             {/* Pure Original Banner Creative Image (Full Aspect Scaling, No Crop / No Clipping) */}
-            <OptimizedImage
-              key={activeBanner.id}
-              src={activeBanner.image}
-              alt={activeBanner.title}
-              sizes="(max-width: 768px) 100vw, 42vw"
-              className="absolute inset-0 w-full h-full object-contain object-center transition-all duration-500"
-            />
+            {activeBanner.image && activeBanner.image.trim() ? (
+              <OptimizedImage
+                key={activeBanner.id}
+                src={activeBanner.image}
+                alt={activeBanner.title}
+                sizes="(max-width: 768px) 100vw, 42vw"
+                className="absolute inset-0 w-full h-full object-contain object-center transition-all duration-500"
+              />
+            ) : (
+              <div className="absolute inset-0 bg-gradient-to-br from-[#042f24] via-[#064e3b] to-[#0f766e]" />
+            )}
 
             {/* Top Row: Pill Badge (Left) + Countdown Timer (Right) */}
             <div className="flex items-center justify-between gap-1.5 pb-0.5 relative z-10">
@@ -436,13 +441,17 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
             }`}
           >
             {/* Pure Original Banner Creative Image (No dark gradient overlay, 100% natural colors) */}
-            <OptimizedImage
-              key={activeBanner.id}
-              src={activeBanner.image}
-              alt={activeBanner.title}
-              sizes="(max-width: 768px) 100vw, 42vw"
-              className="absolute inset-0 w-full h-full object-cover object-center transition-all duration-500"
-            />
+            {activeBanner.image && activeBanner.image.trim() ? (
+              <OptimizedImage
+                key={activeBanner.id}
+                src={activeBanner.image}
+                alt={activeBanner.title}
+                sizes="(max-width: 768px) 100vw, 42vw"
+                className="absolute inset-0 w-full h-full object-cover object-center transition-all duration-500"
+              />
+            ) : (
+              <div className="absolute inset-0 bg-gradient-to-br from-[#042f24] via-[#064e3b] to-[#0f766e]" />
+            )}
 
             {/* Top Row: Badge + Slide counter + Countdown Timer */}
             <div className="relative z-10 flex items-center justify-between gap-2">
@@ -576,12 +585,16 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
                     onClick={() => onQuickView(prod)}
                     className="h-16 sm:h-18 w-full my-0.5 flex items-center justify-center cursor-pointer overflow-hidden rounded-lg bg-slate-50/20"
                   >
-                    <OptimizedImage
-                      src={prod.image}
-                      alt={prod.title}
-                      sizes="(max-width: 768px) 45vw, 180px"
-                      className="w-full h-full object-contain object-center group-hover:scale-105 transition-transform duration-300"
-                    />
+                    {prod.image && prod.image.trim() ? (
+                      <OptimizedImage
+                        src={prod.image}
+                        alt={prod.title}
+                        sizes="(max-width: 768px) 45vw, 180px"
+                        className="w-full h-full object-contain object-center group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <Package className="w-6 h-6 text-slate-300" />
+                    )}
                   </div>
 
                   {/* Title & Price Info */}

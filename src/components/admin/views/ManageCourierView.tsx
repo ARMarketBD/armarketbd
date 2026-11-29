@@ -32,6 +32,8 @@ import {
 } from '../../../services/courierService';
 import { adminApi, OrderRecord } from '../../../services/adminApi';
 import { INITIAL_DISTRICTS } from '../../../services/deliverySettings';
+import { usePagination } from '../../../hooks/usePagination';
+import PaginationControl from '../../PaginationControl';
 
 interface ManageCourierViewProps {
   onShowToast: (message: string) => void;
@@ -52,6 +54,8 @@ export const ManageCourierView: React.FC<ManageCourierViewProps> = ({ onShowToas
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [selectedOrderForPayload, setSelectedOrderForPayload] = useState<OrderRecord | null>(null);
   const [processingOrderId, setProcessingOrderId] = useState<string | null>(null);
+  const courierPagination = usePagination({ totalItems: orders.length });
+  const paginatedOrders = courierPagination.paginateItems(orders);
 
   useEffect(() => {
     loadSettings();
@@ -820,7 +824,7 @@ export const ManageCourierView: React.FC<ManageCourierViewProps> = ({ onShowToas
                   </td>
                 </tr>
               ) : (
-                orders.map((ord) => {
+                paginatedOrders.map((ord) => {
                   const isImport =
                     ord.order_segment === 'import' ||
                     ord.items?.some((i: any) => i.segment === 'import' || i.originCountry);
@@ -936,6 +940,16 @@ export const ManageCourierView: React.FC<ManageCourierViewProps> = ({ onShowToas
             </tbody>
           </table>
         </div>
+        <PaginationControl
+          page={courierPagination.page}
+          totalPages={courierPagination.totalPages}
+          totalItems={courierPagination.totalItems}
+          pageSize={courierPagination.pageSize}
+          onPageChange={courierPagination.setPage}
+          onPageSizeChange={courierPagination.setPageSize}
+          itemLabel="orders"
+          hideWhenEmpty
+        />
       </div>
 
       {/* JSON Payload Inspector Modal */}

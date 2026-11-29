@@ -15,6 +15,7 @@ import {
 import { CartItem } from '../types/marketplace';
 import { analyzeCartComposition, calculateAdvanceBreakdown } from '../services/checkoutService';
 import { OptimizedImage } from './OptimizedImage';
+import { getCartItemMatchKey } from '../utils/productAttributes';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -118,6 +119,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </div>
           ) : (
             items.map((item) => {
+              const itemKey = getCartItemMatchKey(item);
               const isWholesale =
                 item.product.segment === 'wholesale' ||
                 String((item.product as any).vendor_type || '').toLowerCase().includes('wholesal');
@@ -127,7 +129,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
               return (
                 <div
-                  key={item.product.id}
+                  key={itemKey}
                   className={`flex gap-3 p-3 rounded-xl border transition-all ${
                     isWholesale
                       ? 'bg-amber-50/40 border-amber-200/80'
@@ -157,13 +159,24 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       </h4>
                       <button
                         type="button"
-                        onClick={() => onRemoveItem(item.product.id)}
+                        onClick={() => onRemoveItem(itemKey)}
                         className="text-slate-400 hover:text-rose-600 transition-colors p-0.5 cursor-pointer"
                         title="Remove item"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
+
+                    {(item.selectedColor || item.selectedSize) && (
+                      <p className="text-[11px] font-medium text-slate-600 truncate">
+                        {[
+                          item.selectedColor ? `Color: ${item.selectedColor}` : null,
+                          item.selectedSize ? `Size: ${item.selectedSize}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
 
                     <div className="flex items-center gap-2 text-[11px] text-slate-500 flex-wrap">
                       {isWholesale && (
@@ -192,7 +205,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           type="button"
                           onClick={() =>
                             onUpdateQuantity(
-                              item.product.id,
+                              itemKey,
                               Math.max(1, item.quantity - 1)
                             )
                           }
@@ -207,7 +220,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           type="button"
                           disabled={typeof item.product.stock === 'number' && item.product.stock > 0 && item.quantity >= item.product.stock}
                           onClick={() =>
-                            onUpdateQuantity(item.product.id, item.quantity + 1)
+                            onUpdateQuantity(itemKey, item.quantity + 1)
                           }
                           className="p-1 text-slate-500 hover:bg-slate-100 rounded-r-md cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         >

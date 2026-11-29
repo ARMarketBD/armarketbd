@@ -53,6 +53,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { secureFetch } from '../services/authApi';
 import { MARKET_FEED_POSTS } from '../data/mockData';
+import { SellerLevelBadge } from '../components/SellerLevelBadge';
 import { MarketFeedPost, MarketFeedComment, Product, ProductSegment } from '../types/marketplace';
 import { DiscoverGroupsCarousel, UnjoinedGroupItem } from '../components/DiscoverGroupsCarousel';
 import { SidebarProductSlider } from '../components/SidebarProductSlider';
@@ -66,6 +67,8 @@ import {
   MARKET_FEED_REPORT_REASONS,
   PublicFeedModerationState,
 } from '../services/marketFeedReportService';
+import { usePagination } from '../hooks/usePagination';
+import PaginationControl from '../components/PaginationControl';
 
 interface MarketFeedPageProps {
   products?: Product[];
@@ -120,7 +123,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 id: p.seller_id || '',
                 name: p.seller_name || 'Verified Merchant',
                 badge: p.badge || 'Verified Merchant',
-                verified: true,
+                verified: false,
+                level: p.seller_level || undefined,
+                levelLabel: p.seller_level_label || undefined,
+                badgeUrl: p.seller_badge_url || undefined,
               },
               inStock:
                 numericStock > 0 &&
@@ -438,6 +444,9 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               name: c.author_name || 'Member',
               role: c.author_role || 'Community Member',
               avatar: c.author_avatar || '',
+              sellerLevel: c.author_seller_level || undefined,
+              sellerLevelLabel: c.author_seller_level_label || undefined,
+              sellerBadgeUrl: c.author_seller_badge_url || undefined,
             },
             content: c.content || '',
             timeAgo: formatPostTimeAgo(c.created_at),
@@ -451,11 +460,14 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
           name: p.author_name || 'Community Member',
           role:
             p.author_role === 'seller'
-              ? 'Verified Seller'
+              ? 'Seller'
               : p.author_role === 'admin'
               ? 'Super Admin'
               : 'Community Member',
           avatar: p.author_avatar || '',
+          sellerLevel: p.author_seller_level || undefined,
+          sellerLevelLabel: p.author_seller_level_label || undefined,
+          sellerBadgeUrl: p.author_seller_badge_url || undefined,
         },
         title: p.article_title ? String(p.article_title).trim() : '',
         preview: rawContent.slice(0, 150) + (rawContent.length > 150 ? '...' : ''),
@@ -507,6 +519,9 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
           name: c.author_name || 'Member',
           role: c.author_role || 'Community Member',
           avatar: c.author_avatar || '',
+          sellerLevel: c.author_seller_level || undefined,
+          sellerLevelLabel: c.author_seller_level_label || undefined,
+          sellerBadgeUrl: c.author_seller_badge_url || undefined,
         },
         content: c.content || '',
         timeAgo: formatPostTimeAgo(c.created_at),
@@ -616,7 +631,11 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   useEffect(() => {
     fetchRealPosts();
     const interval = setInterval(fetchRealPosts, 10000);
-    return () => clearInterval(interval);
+    window.addEventListener('armarket_feed_updated', fetchRealPosts);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('armarket_feed_updated', fetchRealPosts);
+    };
   }, [fetchRealPosts]);
 
   // Analytics Modal
@@ -687,6 +706,12 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
       return true;
     });
   }, [posts, hiddenPostIds, activeFilter, selectedTag, searchFilter, sellerStatusMap, user]);
+
+  const feedPagination = usePagination({
+    totalItems: filteredPosts.length,
+    resetKey: [activeFilter, selectedTag ?? '', searchFilter],
+  });
+  const paginatedPosts = feedPagination.paginateItems(filteredPosts);
 
   const tabCounts = useMemo(() => {
     const counts: Record<FeedFilterType, number> = {
@@ -1581,9 +1606,9 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   <h2 className="text-base font-bold text-slate-900 leading-tight">
                     {profileName}
                   </h2>
-                  <span title="Verified Trader">
-                    <ShieldCheck className="w-4 h-4 text-[#008080] shrink-0" />
-                  </span>
+                  {isSeller && user?.id && (
+                    <SellerLevelBadge sellerId={user.id} size="sm" />
+                  )}
                 </div>
 
                 <p className="text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed font-medium">
@@ -1941,7 +1966,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
             {/* 4. Unified Posts Feed Stream */}
             <div className="space-y-4">
-              {filteredPosts.map((post, idx) => {
+              {paginatedPosts.map((post, idx) => {
                 const isCommentsOpen = openComments[post.id];
                 const commentsList = post.comments || [];
                 const isContentExpanded = expandedContent[post.id];
@@ -2053,8 +2078,15 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                           </span>
                                         )}
                                       </div>
-                                      <span className="font-semibold text-slate-700 hover:text-[#008080] cursor-pointer">
-                                        {post.author.name}
+                                      <span className="font-semibold text-slate-700 hover:text-[#008080] cursor-pointer inline-flex items-center gap-1">
+                                        <span>{post.author.name}</span>
+                                        <SellerLevelBadge
+                                          sellerId={post.authorId || post.author.id}
+                                          level={post.author.sellerLevel}
+                                          label={post.author.sellerLevelLabel}
+                                          badgeUrl={post.author.sellerBadgeUrl}
+                                          size="xs"
+                                        />
                                       </span>
                                       <span aria-hidden="true">·</span>
                                       <span>{post.timeAgo}</span>
@@ -2073,10 +2105,17 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                   </>
                                 ) : (
                                   <>
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-1.5">
                                       <span className="text-sm font-bold text-slate-900 truncate">
                                         {post.author.name}
                                       </span>
+                                      <SellerLevelBadge
+                                        sellerId={post.authorId || post.author.id}
+                                        level={post.author.sellerLevel}
+                                        label={post.author.sellerLevelLabel}
+                                        badgeUrl={post.author.sellerBadgeUrl}
+                                        size="xs"
+                                      />
                                     </div>
 
                                     <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5">
@@ -2459,8 +2498,15 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                     />
                                     <div className="flex-1 bg-white p-3 rounded-2xl border border-slate-200/80 shadow-2xs text-xs relative">
                                       <div className="flex items-center justify-between mb-1 gap-2">
-                                        <strong className="text-slate-900 font-bold">
-                                          {comm.author.name}
+                                        <strong className="text-slate-900 font-bold inline-flex items-center gap-1">
+                                          <span>{comm.author.name}</span>
+                                          <SellerLevelBadge
+                                            sellerId={comm.userId || comm.author.id}
+                                            level={comm.author.sellerLevel}
+                                            label={comm.author.sellerLevelLabel}
+                                            badgeUrl={comm.author.sellerBadgeUrl}
+                                            size="xs"
+                                          />
                                         </strong>
                                         <div className="flex items-center gap-1.5 shrink-0 relative">
                                           <span className="text-[10px] text-slate-400">
@@ -2553,6 +2599,20 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   onScrolledToEnd={handleCarouselScrolledToEnd}
                 />
               )}
+
+              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+                <PaginationControl
+                  page={feedPagination.page}
+                  totalPages={feedPagination.totalPages}
+                  totalItems={feedPagination.totalItems}
+                  pageSize={feedPagination.pageSize}
+                  onPageChange={feedPagination.setPage}
+                  onPageSizeChange={feedPagination.setPageSize}
+                  itemLabel="posts"
+                  hideWhenEmpty
+                  className="border-t-0"
+                />
+              </div>
             </div>
           </main>
 

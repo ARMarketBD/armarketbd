@@ -190,6 +190,14 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         return { category: 'Marketplace & E-commerce', page: 'Blog Management' };
       case 'marketplace-settings':
         return { category: 'Marketplace & E-commerce', page: 'Marketplace Settings' };
+      case 'level-management':
+        return { category: 'Marketplace & E-commerce', page: 'Level Management Overview' };
+      case 'level-management-seller':
+        return { category: 'Marketplace & E-commerce', page: 'Level Management / Seller Level' };
+      case 'level-management-customer':
+        return { category: 'Marketplace & E-commerce', page: 'Level Management / Customer Level' };
+      case 'level-management-settings':
+        return { category: 'Marketplace & E-commerce', page: 'Level Management / Level Setting' };
 
       case 'manage-sellers':
         return { category: 'User & Admin Management', page: 'Manage Sellers' };

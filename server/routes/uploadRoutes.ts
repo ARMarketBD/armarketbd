@@ -1,22 +1,14 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import path from 'path';
-import fs from 'fs';
-import crypto from 'crypto';
 import {
   UploadScope,
   ImageValidationError,
-  ensureScopeDir,
   prepareUploadedImage,
-  registerAndEnqueueImage,
+  persistPreparedUpload,
 } from '../services/imageOptimizationService';
 
 export const uploadRouter = Router();
-
-const categoriesUploadDir = ensureScopeDir('categories');
-const brandsUploadDir = ensureScopeDir('brands');
-const offersUploadDir = ensureScopeDir('offers');
-const feedUploadDir = ensureScopeDir('feed');
 
 const ALLOWED_UPLOAD_SCOPES = new Set<UploadScope>([
   'categories',
@@ -41,7 +33,7 @@ function isPotentiallyImageMime(mimetype: string): boolean {
   return mime === 'application/octet-stream' || mime === 'binary/octet-stream';
 }
 
-// Configure multer with memory storage (unlimited image fileSize; magic-byte & Sharp validation before writing to disk)
+// Configure multer with memory storage (unlimited image fileSize; magic-byte & Sharp validation before writing to ephemeral staging)
 const storage = multer.memoryStorage();
 const upload = multer({
   storage,
@@ -77,7 +69,7 @@ function resolveScopeFromRequest(req: Request): UploadScope {
  * POST /api/upload/image
  * Unified automatic upload endpoint for all non-KYC images of any size or image format:
  * Products, Profiles (avatar/cover), Shop logos/banners, Hero/Category/Coupon banners, Groups, Reviews, Tickets, Blog.
- * Validates via Sharp/BMP/SVG sanitizer, saves, and enqueues Sharp AVIF + WebP conversion.
+ * Converts to AVIF + WebP without keeping any original backup file.
  */
 uploadRouter.post(
   '/image',
@@ -119,30 +111,21 @@ uploadRouter.post(
         scope,
       });
 
-      const targetDir = ensureScopeDir(scope);
-      const randomToken = crypto.randomBytes(8).toString('hex');
-      const safeFilename = `${scope}-${Date.now()}-${randomToken}${prepared.ext}`;
-      const targetPath = path.join(targetDir, safeFilename);
-
-      await fs.promises.writeFile(targetPath, prepared.buffer);
-      const hostedUrl = `/uploads/${scope}/${safeFilename}`;
-
-      const asset = await registerAndEnqueueImage({
-        publicUrl: hostedUrl,
-        absolutePath: targetPath,
-        buffer: prepared.buffer,
-        mimeType: prepared.mimeType,
+      const persisted = await persistPreparedUpload({
+        prepared,
+        scope,
+        prefix: scope,
       });
 
       res.json({
         success: true,
-        url: hostedUrl,
-        filename: safeFilename,
+        url: persisted.hostedUrl,
+        filename: persisted.filename,
         originalName: path.basename(file.originalname),
-        size: prepared.buffer.length,
-        mimeType: prepared.mimeType,
+        size: persisted.size,
+        mimeType: persisted.mimeType,
         scope,
-        optimizationStatus: asset.status,
+        optimizationStatus: persisted.asset.status,
         storage: 'server_secure_storage',
         uploadedAt: new Date().toISOString(),
       });
@@ -165,7 +148,7 @@ uploadRouter.post(
 
 /**
  * POST /api/upload/category-asset
- * Validates, saves, and enqueues category icon / promo banner for Sharp optimization
+ * Validates and converts category icon / promo banner strictly to AVIF/WebP (no original kept)
  */
 uploadRouter.post(
   '/category-asset',
@@ -210,29 +193,21 @@ uploadRouter.post(
       });
 
       const safePrefix = assetType === 'banner' ? 'category-banner' : 'category-icon';
-      const randomToken = crypto.randomBytes(8).toString('hex');
-      const safeFilename = `${safePrefix}-${Date.now()}-${randomToken}${prepared.ext}`;
-      const targetPath = path.join(categoriesUploadDir, safeFilename);
-
-      await fs.promises.writeFile(targetPath, prepared.buffer);
-      const hostedUrl = `/uploads/categories/${safeFilename}`;
-
-      const asset = await registerAndEnqueueImage({
-        publicUrl: hostedUrl,
-        absolutePath: targetPath,
-        buffer: prepared.buffer,
-        mimeType: prepared.mimeType,
+      const persisted = await persistPreparedUpload({
+        prepared,
+        scope: 'categories',
+        prefix: safePrefix,
       });
 
       res.json({
         success: true,
-        url: hostedUrl,
-        filename: safeFilename,
+        url: persisted.hostedUrl,
+        filename: persisted.filename,
         originalName: path.basename(file.originalname),
-        size: prepared.buffer.length,
-        mimeType: prepared.mimeType,
+        size: persisted.size,
+        mimeType: persisted.mimeType,
         assetType,
-        optimizationStatus: asset.status,
+        optimizationStatus: persisted.asset.status,
         storage: 'server_secure_storage',
         uploadedAt: new Date().toISOString(),
       });
@@ -255,7 +230,7 @@ uploadRouter.post(
 
 /**
  * POST /api/upload/brand-asset
- * Validates, saves, and enqueues Brand Logo / Brand Banner for Sharp optimization
+ * Validates and converts Brand Logo / Brand Banner strictly to AVIF/WebP (or sanitized SVG), no original kept
  */
 uploadRouter.post(
   '/brand-asset',
@@ -300,29 +275,21 @@ uploadRouter.post(
       });
 
       const safePrefix = assetType === 'banner' ? 'brand-banner' : 'brand-logo';
-      const randomToken = crypto.randomBytes(8).toString('hex');
-      const safeFilename = `${safePrefix}-${Date.now()}-${randomToken}${prepared.ext}`;
-      const targetPath = path.join(brandsUploadDir, safeFilename);
-
-      await fs.promises.writeFile(targetPath, prepared.buffer);
-      const hostedUrl = `/uploads/brands/${safeFilename}`;
-
-      const asset = await registerAndEnqueueImage({
-        publicUrl: hostedUrl,
-        absolutePath: targetPath,
-        buffer: prepared.buffer,
-        mimeType: prepared.mimeType,
+      const persisted = await persistPreparedUpload({
+        prepared,
+        scope: 'brands',
+        prefix: safePrefix,
       });
 
       res.json({
         success: true,
-        url: hostedUrl,
-        filename: safeFilename,
+        url: persisted.hostedUrl,
+        filename: persisted.filename,
         originalName: path.basename(file.originalname),
-        size: prepared.buffer.length,
-        mimeType: prepared.mimeType,
+        size: persisted.size,
+        mimeType: persisted.mimeType,
         assetType,
-        optimizationStatus: asset.status,
+        optimizationStatus: persisted.asset.status,
         storage: 'server_secure_storage',
         uploadedAt: new Date().toISOString(),
       });
@@ -345,7 +312,7 @@ uploadRouter.post(
 
 /**
  * POST /api/upload/offer-asset
- * Validates, saves, and enqueues Special Offer Creative Banner for Sharp optimization
+ * Validates and converts Special Offer Creative Banner strictly to AVIF/WebP (no original kept)
  */
 uploadRouter.post(
   '/offer-asset',
@@ -386,28 +353,20 @@ uploadRouter.post(
         scope: 'offers',
       });
 
-      const randomToken = crypto.randomBytes(8).toString('hex');
-      const safeFilename = `offer-banner-${Date.now()}-${randomToken}${prepared.ext}`;
-      const targetPath = path.join(offersUploadDir, safeFilename);
-
-      await fs.promises.writeFile(targetPath, prepared.buffer);
-      const hostedUrl = `/uploads/offers/${safeFilename}`;
-
-      const asset = await registerAndEnqueueImage({
-        publicUrl: hostedUrl,
-        absolutePath: targetPath,
-        buffer: prepared.buffer,
-        mimeType: prepared.mimeType,
+      const persisted = await persistPreparedUpload({
+        prepared,
+        scope: 'offers',
+        prefix: 'offer-banner',
       });
 
       res.json({
         success: true,
-        url: hostedUrl,
-        filename: safeFilename,
+        url: persisted.hostedUrl,
+        filename: persisted.filename,
         originalName: path.basename(file.originalname),
-        size: prepared.buffer.length,
-        mimeType: prepared.mimeType,
-        optimizationStatus: asset.status,
+        size: persisted.size,
+        mimeType: persisted.mimeType,
+        optimizationStatus: persisted.asset.status,
         storage: 'server_secure_storage',
         uploadedAt: new Date().toISOString(),
       });
@@ -431,7 +390,7 @@ uploadRouter.post(
 /**
  * POST /api/upload/feed-assets
  * Accepts images of any file size (MB) and any valid image format for Market Feed posts,
- * routing every uploaded image cleanly through Sharp AVIF + WebP optimization.
+ * converting every uploaded image through Sharp AVIF + WebP optimization with zero original backup.
  */
 uploadRouter.post(
   '/feed-assets',
@@ -485,20 +444,12 @@ uploadRouter.post(
 
       const urls: string[] = [];
       for (const prepared of preparedFiles) {
-        const randomToken = crypto.randomBytes(8).toString('hex');
-        const safeFilename = `feed-img-${Date.now()}-${randomToken}${prepared.ext}`;
-        const targetPath = path.join(feedUploadDir, safeFilename);
-        await fs.promises.writeFile(targetPath, prepared.buffer);
-        const hostedUrl = `/uploads/feed/${safeFilename}`;
-
-        await registerAndEnqueueImage({
-          publicUrl: hostedUrl,
-          absolutePath: targetPath,
-          buffer: prepared.buffer,
-          mimeType: prepared.mimeType,
+        const persisted = await persistPreparedUpload({
+          prepared,
+          scope: 'feed',
+          prefix: 'feed-img',
         });
-
-        urls.push(hostedUrl);
+        urls.push(persisted.hostedUrl);
       }
 
       res.json({

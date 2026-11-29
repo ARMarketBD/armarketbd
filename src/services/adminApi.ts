@@ -1,4 +1,5 @@
 import { secureFetch } from './authApi';
+import type { CommissionFreeDurationUnit, CommissionFreeStatus } from '../utils/commissionFree';
 
 export interface AdminOverviewStats {
   totalSales: number;
@@ -47,6 +48,11 @@ export interface SellerRecord {
     permanent_address?: string;
     submitted_at?: string;
   };
+  commission_free_start_at?: string | null;
+  commission_free_end_at?: string | null;
+  commission_free_duration_value?: number | null;
+  commission_free_duration_unit?: CommissionFreeDurationUnit | null;
+  commission_free_status?: CommissionFreeStatus;
   created_at: string;
   updated_at: string;
 }
@@ -162,6 +168,12 @@ export interface OrderRecord {
   ivr_notes?: string;
   cancellation_reason?: string;
   courier_dispatch?: CourierDispatchRecord;
+  customer_level_summary?: {
+    level: string;
+    level_label: string;
+    completed_orders: number;
+    total_purchase: number;
+  };
   created_at: string;
   updated_at: string;
 }

@@ -10,27 +10,23 @@ import {
   POST_RESTRICTION_ERROR,
 } from '../../src/utils/feedPostValidation';
 
+import fs from 'fs';
+import crypto from 'crypto';
 import {
   ensureScopeDir,
-  registerAndEnqueueImage,
+  prepareUploadedImage,
+  persistPreparedUpload,
+  ImageValidationError,
   ALLOWED_IMAGE_MIME_TYPES,
 } from '../services/imageOptimizationService';
 import { marketFeedReportService } from '../services/marketFeedReportService';
+import { evaluateUserLevel, getCustomerLevelProgress } from '../services/levelService';
+import { parsePaginationQuery, paginateArray } from '../utils/pagination';
 
 const ticketsUploadDir = ensureScopeDir('tickets');
 
-const ticketUploadStorage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, ticketsUploadDir);
-  },
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname) || '.png';
-    const cleanBase = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
-    cb(null, `ticket-${Date.now()}-${cleanBase}${ext}`);
-  },
-});
 const uploadTicket = multer({
-  storage: ticketUploadStorage,
+  storage: multer.memoryStorage(),
 });
 
 export const userRouter = Router();
@@ -313,6 +309,17 @@ userRouter.get('/orders', async (req: Request, res: Response): Promise<void> => 
       };
     });
 
+    const pq = parsePaginationQuery(req);
+    if (pq.isPaginated) {
+      const { items, pagination } = paginateArray(enrichedUserOrders, pq);
+      res.json({
+        success: true,
+        orders: items,
+        pagination,
+      });
+      return;
+    }
+
     res.json({
       success: true,
       orders: enrichedUserOrders,
@@ -549,21 +556,43 @@ userRouter.post('/support-tickets', uploadTicket.single('attachment'), async (re
     const rawMessage = req.body.message !== undefined ? req.body.message : req.body.description;
     const finalMessage = String(rawMessage || '').trim();
     const category = req.body.category || 'General Inquiry & Support';
-    const attachmentUrl = req.file ? `/uploads/tickets/${req.file.filename}` : (req.body.attachment_url || undefined);
+    let attachmentUrl: string | undefined = req.body.attachment_url || undefined;
 
-    if (
-      req.file &&
-      (req.file.mimetype.toLowerCase().startsWith('image/') ||
-        ALLOWED_IMAGE_MIME_TYPES.has(req.file.mimetype.toLowerCase()))
-    ) {
-      try {
-        await registerAndEnqueueImage({
-          publicUrl: `/uploads/tickets/${req.file.filename}`,
-          absolutePath: req.file.path,
-          mimeType: req.file.mimetype,
-        });
-      } catch (optErr) {
-        console.warn('[UserRoutes] Ticket attachment enqueue warning:', optErr);
+    if (req.file) {
+      const mime = String(req.file.mimetype || '').toLowerCase();
+      const ext = path.extname(req.file.originalname || '').toLowerCase();
+      const looksLikeImage =
+        mime.startsWith('image/') ||
+        ALLOWED_IMAGE_MIME_TYPES.has(mime) ||
+        ['.png', '.jpg', '.jpeg', '.jfif', '.webp', '.avif', '.gif', '.bmp', '.tif', '.tiff', '.heic', '.heif', '.ico', '.svg'].includes(ext);
+
+      if (looksLikeImage) {
+        try {
+          const prepared = await prepareUploadedImage({
+            buffer: req.file.buffer,
+            reportedMime: req.file.mimetype,
+            originalName: req.file.originalname,
+            scope: 'tickets',
+          });
+          const persisted = await persistPreparedUpload({
+            prepared,
+            scope: 'tickets',
+            prefix: 'ticket',
+          });
+          attachmentUrl = persisted.hostedUrl;
+        } catch (optErr: any) {
+          if (optErr instanceof ImageValidationError) {
+            res.status(optErr.statusCode).json({ success: false, error: optErr.message });
+            return;
+          }
+          throw optErr;
+        }
+      } else {
+        const cleanExt = ext.replace(/[^a-z0-9.]/gi, '') || '.bin';
+        const safeName = `ticket-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${cleanExt}`;
+        const targetPath = path.join(ticketsUploadDir, safeName);
+        await fs.promises.writeFile(targetPath, req.file.buffer);
+        attachmentUrl = `/uploads/tickets/${safeName}`;
       }
     }
 
@@ -790,6 +819,60 @@ userRouter.get('/following', (req: Request, res: Response): void => {
   }
 });
 
+// POST /api/user/following - Follows a seller or community member
+userRouter.post('/following', (req: Request, res: Response): void => {
+  try {
+    const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found.' });
+      return;
+    }
+
+    const rawTargetId = String(req.body?.sellerId || req.body?.targetId || req.body?.id || '').trim();
+    if (!rawTargetId) {
+      res.status(400).json({ success: false, error: 'Target user or seller ID is required.' });
+      return;
+    }
+
+    const target = db.findUserById(rawTargetId) || db.getAllUsers().find((u) => u.shop_id === rawTargetId || u.customer_id === rawTargetId);
+    if (!target || target.is_banned) {
+      res.status(404).json({ success: false, error: 'Account not found.' });
+      return;
+    }
+    if (target.id === user.id) {
+      res.status(400).json({ success: false, error: 'You cannot follow your own profile.' });
+      return;
+    }
+
+    const existing = Array.isArray(user.following_sellers) ? [...user.following_sellers] : [];
+    const alreadyFollowing = existing.some((s: any) => {
+      const entryId = typeof s === 'string' ? s : String(s?.id || s?.seller_id || '');
+      return entryId === target.id || (target.shop_id && entryId === target.shop_id);
+    });
+
+    if (alreadyFollowing) {
+      res.json({ success: true, following: existing });
+      return;
+    }
+
+    const newEntry = {
+      id: target.id,
+      name: target.role === 'seller' ? (target.store_name || target.name) : target.name,
+      store_name: target.store_name || '',
+      avatar: target.avatar || '',
+      role: target.business_type || target.role,
+      shop_id: target.shop_id || '',
+      followed_at: new Date().toISOString(),
+    };
+    const updated = [newEntry, ...existing];
+    db.updateUser(user.id, { following_sellers: updated });
+    res.json({ success: true, following: updated });
+  } catch (error) {
+    console.error('Error following seller:', error);
+    res.status(500).json({ success: false, error: 'Failed to follow account.' });
+  }
+});
+
 // DELETE /api/user/following/:id - Unfollows a seller
 userRouter.delete('/following/:id', (req: Request, res: Response): void => {
   try {
@@ -799,8 +882,14 @@ userRouter.delete('/following/:id', (req: Request, res: Response): void => {
       return;
     }
     const { id } = req.params;
+    const target = db.findUserById(id);
     const existing = Array.isArray(user.following_sellers) ? user.following_sellers : [];
-    const updated = existing.filter((s: any) => String(s.id) !== String(id));
+    const updated = existing.filter((s: any) => {
+      const entryId = typeof s === 'string' ? s : String(s?.id || s?.seller_id || '');
+      if (entryId === String(id)) return false;
+      if (target && (entryId === target.id || (target.shop_id && entryId === target.shop_id))) return false;
+      return true;
+    });
     db.updateUser(user.id, { following_sellers: updated });
     res.json({ success: true, following: updated });
   } catch (error) {
@@ -973,6 +1062,9 @@ userRouter.post('/reviews', (req: Request, res: Response): void => {
       if (!existingReview.seller_id) existingReview.seller_id = sellerId;
       existingReview.updated_at = new Date().toISOString();
       db.saveReview(existingReview);
+      if (sellerId) {
+        evaluateUserLevel(sellerId);
+      }
 
       res.json({
         success: true,
@@ -1001,6 +1093,9 @@ userRouter.post('/reviews', (req: Request, res: Response): void => {
     };
 
     db.saveReview(newRev);
+    if (sellerId) {
+      evaluateUserLevel(sellerId);
+    }
 
     res.json({
       success: true,
@@ -1358,6 +1453,13 @@ userRouter.put('/posts/:id', (req: Request, res: Response): void => {
         return;
       }
     }
+    if (cleanTitle) {
+      const titleCheck = validateFeedPostText(cleanTitle);
+      if (!titleCheck.valid) {
+        res.status(400).json({ success: false, error: titleCheck.error || POST_RESTRICTION_ERROR });
+        return;
+      }
+    }
 
     const existingPosts = Array.isArray(found.user.posts) ? [...found.user.posts] : [];
     const currentPost = existingPosts[found.index];
@@ -1407,8 +1509,9 @@ userRouter.delete('/posts/:id', (req: Request, res: Response): void => {
       return;
     }
 
-    if (user && found.user.id !== user.id && user.role !== 'admin') {
-      // Allow deletion if requested by author or fallback
+    if (!user || (found.user.id !== user.id && user.role !== 'admin')) {
+      res.status(403).json({ success: false, error: 'Forbidden: You can only delete your own posts.' });
+      return;
     }
 
     const deleted = db.deleteFeedPost(postId);
@@ -1528,6 +1631,24 @@ userRouter.post('/market-feed-reports', (req: Request, res: Response): void => {
       success: false,
       error: error?.message || 'Failed to submit report.',
     });
+  }
+});
+
+/**
+ * GET /api/user/level-progress
+ * Strictly private endpoint for the authenticated customer's own Level Progress Card.
+ */
+userRouter.get('/level-progress', (req: Request, res: Response): void => {
+  try {
+    const progress = getCustomerLevelProgress(req.user!.id);
+    if (!progress) {
+      res.status(404).json({ success: false, error: 'Customer level progress is only available for buyer accounts.' });
+      return;
+    }
+    res.json({ success: true, progress });
+  } catch (error) {
+    console.error('Error fetching customer level progress:', error);
+    res.status(500).json({ success: false, error: 'Failed to fetch customer level progress.' });
   }
 });
 

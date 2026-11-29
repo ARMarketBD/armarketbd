@@ -17,6 +17,8 @@ import {
   Star,
 } from 'lucide-react';
 import { CategoryItem, categoryService } from '../../../services/categoryService';
+import { PaginationControl } from '../../PaginationControl';
+import { usePagination } from '../../../hooks/usePagination';
 
 interface CategoryListViewProps {
   onNavigateToAdd: () => void;
@@ -81,6 +83,12 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
     if (statusFilter === 'featured') return matchQuery && cat.is_featured;
     return matchQuery;
   });
+
+  const categoryPagination = usePagination({
+    totalItems: filteredCategories.length,
+    resetKey: [searchQuery, statusFilter],
+  });
+  const paginatedCategories = categoryPagination.paginateItems(filteredCategories);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200 pb-16">
@@ -181,19 +189,19 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredCategories.map((cat, idx) => (
+                paginatedCategories.map((cat, idx) => (
                   <tr key={cat.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3.5 px-4 font-mono text-slate-400 text-[11px]">
-                      {idx + 1}
+                      {categoryPagination.startIndex + idx + 1}
                     </td>
 
                     {/* Category Icon, Name & Slug */}
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
-                          {cat.logo_url ? (
+                          {cat.logo_url?.trim() ? (
                             <img
-                              src={cat.logo_url}
+                              src={cat.logo_url.trim()}
                               alt={cat.name}
                               className="w-full h-full object-cover"
                             />
@@ -214,10 +222,10 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
 
                     {/* Promo Banner Preview */}
                     <td className="py-3.5 px-4">
-                      {cat.banner_url ? (
+                      {cat.banner_url?.trim() ? (
                         <div className="w-20 h-8 rounded-lg overflow-hidden border border-slate-200">
                           <img
-                            src={cat.banner_url}
+                            src={cat.banner_url.trim()}
                             alt="Banner"
                             className="w-full h-full object-cover"
                           />
@@ -314,20 +322,15 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
           </table>
         </div>
 
-        {/* Table Summary Footer */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-          <div>
-            Showing <strong>{filteredCategories.length}</strong> of <strong>{categories.length} Categories</strong>
-          </div>
-          <button
-            type="button"
-            onClick={onNavigateToAdd}
-            className="text-xs font-bold text-[#008080] hover:underline cursor-pointer flex items-center gap-1"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add New Category</span>
-          </button>
-        </div>
+        <PaginationControl
+          page={categoryPagination.page}
+          pageSize={categoryPagination.pageSize}
+          totalItems={filteredCategories.length}
+          totalPages={categoryPagination.totalPages}
+          itemLabel="categories"
+          onPageChange={categoryPagination.setPage}
+          onPageSizeChange={categoryPagination.setPageSize}
+        />
       </div>
 
       {/* 4. Delete Confirmation Modal */}

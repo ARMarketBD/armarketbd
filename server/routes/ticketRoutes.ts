@@ -1,22 +1,26 @@
 import { Router, Request, Response } from 'express';
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
 import { db } from '../db';
 import { authMiddleware, requireRole } from '../middleware/security';
 import multer from 'multer';
+import {
+  ensureScopeDir,
+  prepareUploadedImage,
+  persistPreparedUpload,
+  ImageValidationError,
+  ALLOWED_IMAGE_MIME_TYPES,
+} from '../services/imageOptimizationService';
+import { parsePaginationQuery, paginateArray } from '../utils/pagination';
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, 'uploads/');
-  },
-  filename: (req, file, cb) => {
-    cb(null, `${Date.now()}-${file.originalname}`);
-  },
-});
-const upload = multer({ storage });
+const ticketsUploadDir = ensureScopeDir('tickets');
+const upload = multer({ storage: multer.memoryStorage() });
 
 export const ticketRouter = Router();
 
 // Endpoint for users to submit tickets
-ticketRouter.post('/', authMiddleware, upload.single('attachment'), (req: Request, res: Response): void => {
+ticketRouter.post('/', authMiddleware, upload.single('attachment'), async (req: Request, res: Response): Promise<void> => {
   try {
     const rawTitle = req.body.title !== undefined ? req.body.title : req.body.subject;
     const finalTitle = String(rawTitle || '').trim();
@@ -28,7 +32,46 @@ ticketRouter.post('/', authMiddleware, upload.single('attachment'), (req: Reques
     const rawMessage = req.body.message !== undefined ? req.body.message : req.body.description;
     const finalMessage = String(rawMessage || '').trim();
     const category = req.body.category || 'General Inquiry & Support';
-    const attachment_url = req.file ? `/uploads/${req.file.filename}` : (req.body.attachment_url || undefined);
+    let attachment_url: string | undefined = req.body.attachment_url || undefined;
+
+    if (req.file) {
+      const mime = String(req.file.mimetype || '').toLowerCase();
+      const ext = path.extname(req.file.originalname || '').toLowerCase();
+      const looksLikeImage =
+        mime.startsWith('image/') ||
+        ALLOWED_IMAGE_MIME_TYPES.has(mime) ||
+        ['.png', '.jpg', '.jpeg', '.jfif', '.webp', '.avif', '.gif', '.bmp', '.tif', '.tiff', '.heic', '.heif', '.ico', '.svg'].includes(ext);
+
+      if (looksLikeImage) {
+        try {
+          const prepared = await prepareUploadedImage({
+            buffer: req.file.buffer,
+            reportedMime: req.file.mimetype,
+            originalName: req.file.originalname,
+            scope: 'tickets',
+          });
+          const persisted = await persistPreparedUpload({
+            prepared,
+            scope: 'tickets',
+            prefix: 'ticket',
+          });
+          attachment_url = persisted.hostedUrl;
+        } catch (optErr: any) {
+          if (optErr instanceof ImageValidationError) {
+            res.status(optErr.statusCode).json({ success: false, error: optErr.message });
+            return;
+          }
+          throw optErr;
+        }
+      } else {
+        const cleanExt = ext.replace(/[^a-z0-9.]/gi, '') || '.bin';
+        const safeName = `ticket-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${cleanExt}`;
+        const targetPath = path.join(ticketsUploadDir, safeName);
+        await fs.promises.writeFile(targetPath, req.file.buffer);
+        attachment_url = `/uploads/tickets/${safeName}`;
+      }
+    }
+
     const user = req.user;
     if (!user) {
       res.status(401).json({ error: 'Unauthorized' });
@@ -81,9 +124,15 @@ ticketRouter.post('/', authMiddleware, upload.single('attachment'), (req: Reques
 // Admin routes
 ticketRouter.use(authMiddleware, requireRole('admin'));
 
-ticketRouter.get('/admin/all', (_req: Request, res: Response): void => {
+ticketRouter.get('/admin/all', (req: Request, res: Response): void => {
   try {
     const tickets = db.getAllTickets();
+    const pq = parsePaginationQuery(req);
+    if (pq.isPaginated) {
+      const { items, pagination } = paginateArray(tickets, pq);
+      res.json({ success: true, tickets: items, pagination });
+      return;
+    }
     res.json({ success: true, tickets });
   } catch (error) {
     console.error('Error fetching tickets:', error);

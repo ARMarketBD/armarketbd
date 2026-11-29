@@ -5,6 +5,7 @@ import { MarketFeedPost } from '../types/marketplace';
 import { useAuth } from '../context/AuthContext';
 import { secureFetch } from '../services/authApi';
 import { OptimizedImage } from './OptimizedImage';
+import { SellerLevelBadge } from './SellerLevelBadge';
 
 interface MarketFeedProps {
   onJoinDiscussion: () => void;
@@ -173,6 +174,13 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
                           <OptimizedImage src={post.author.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=50&h=50&q=80'} alt="Author" sizes="24px" className="w-full h-full object-cover" />
                         </div>
                         <span className="font-semibold text-slate-600 truncate max-w-[80px]">{post.author.name}</span>
+                        <SellerLevelBadge
+                          sellerId={post.authorId || post.author.id}
+                          level={post.author.sellerLevel}
+                          label={post.author.sellerLevelLabel}
+                          badgeUrl={post.author.sellerBadgeUrl}
+                          size="xs"
+                        />
                         <span>·</span>
                         <span>{post.timeAgo}</span>
                         <span>·</span>
@@ -201,8 +209,15 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
                       {post.author.name.slice(0, 2)}
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-xs font-semibold text-slate-800 leading-none">
-                        {post.author.name}
+                      <span className="text-xs font-semibold text-slate-800 leading-none inline-flex items-center gap-1">
+                        <span>{post.author.name}</span>
+                        <SellerLevelBadge
+                          sellerId={post.authorId || post.author.id}
+                          level={post.author.sellerLevel}
+                          label={post.author.sellerLevelLabel}
+                          badgeUrl={post.author.sellerBadgeUrl}
+                          size="xs"
+                        />
                       </span>
                       <span className="text-[10px] text-slate-400 leading-tight mt-0.5">
                         {post.author.role}

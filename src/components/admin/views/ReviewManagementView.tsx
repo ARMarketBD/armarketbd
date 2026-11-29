@@ -16,6 +16,8 @@ import {
   HelpCircle,
   Filter,
 } from 'lucide-react';
+import { usePagination } from '../../../hooks/usePagination';
+import { PaginationControl } from '../../PaginationControl';
 
 interface ReviewItem {
   id: string;
@@ -113,6 +115,12 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
   useEffect(() => {
     fetchReviews();
   }, [fetchReviews]);
+
+  const reviewPagination = usePagination({
+    totalItems: reviews.length,
+    resetKey: [searchQuery, statusFilter, ratingFilter],
+  });
+  const paginatedReviews = reviewPagination.paginateItems(reviews);
 
   // Handle status toggle (Published vs Unpublished)
   const handleToggleStatus = async (review: ReviewItem) => {
@@ -347,7 +355,7 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
         </div>
       ) : (
         <div className="space-y-3.5">
-          {reviews.map((rev) => {
+          {paginatedReviews.map((rev) => {
             const isUnpublished = rev.status === 'unpublished';
             const isTogglingThis = togglingId === rev.id;
 
@@ -363,7 +371,7 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                   <div className="flex items-start gap-3">
                     <img
                       src={
-                        rev.product_image ||
+                        rev.product_image?.trim() ||
                         'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=100&q=80'
                       }
                       alt={rev.product_title || 'Product'}
@@ -441,19 +449,21 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                   </p>
 
                   {/* Uploaded Customer Photos */}
-                  {Array.isArray(rev.image_urls) && rev.image_urls.length > 0 && (
+                  {Array.isArray(rev.image_urls) && rev.image_urls.filter((u) => u && u.trim()).length > 0 && (
                     <div className="flex items-center gap-2 pt-1 flex-wrap">
-                      {rev.image_urls.map((imgUrl, imgIdx) => (
-                        <a
-                          key={imgIdx}
-                          href={imgUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="relative group rounded-lg overflow-hidden border border-slate-200 w-14 h-14 bg-slate-100"
-                        >
-                          <img src={imgUrl} alt={`Review photo ${imgIdx + 1}`} className="w-full h-full object-cover" />
-                        </a>
-                      ))}
+                      {rev.image_urls
+                        .filter((u) => u && u.trim())
+                        .map((imgUrl, imgIdx) => (
+                          <a
+                            key={imgIdx}
+                            href={imgUrl.trim()}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="relative group rounded-lg overflow-hidden border border-slate-200 w-14 h-14 bg-slate-100"
+                          >
+                            <img src={imgUrl.trim()} alt={`Review photo ${imgIdx + 1}`} className="w-full h-full object-cover" />
+                          </a>
+                        ))}
                     </div>
                   )}
                 </div>
@@ -556,6 +566,20 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
               </div>
             );
           })}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <PaginationControl
+              page={reviewPagination.page}
+              pageSize={reviewPagination.pageSize}
+              totalItems={reviewPagination.totalItems}
+              totalPages={reviewPagination.totalPages}
+              onPageChange={reviewPagination.setPage}
+              onPageSizeChange={reviewPagination.setPageSize}
+              itemLabel="reviews"
+              loading={isLoading}
+              hideWhenEmpty
+              className="border-t-0"
+            />
+          </div>
         </div>
       )}
 

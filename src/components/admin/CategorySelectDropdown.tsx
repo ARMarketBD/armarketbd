@@ -94,9 +94,9 @@ export const CategorySelectDropdown: React.FC<CategorySelectDropdownProps> = ({
             <>
               {/* Category Logo/Thumbnail */}
               <div className="w-8 h-8 rounded-lg bg-teal-50 border border-teal-100 overflow-hidden shrink-0 flex items-center justify-center">
-                {selectedCategory.logo_url ? (
+                {selectedCategory.logo_url?.trim() ? (
                   <img
-                    src={selectedCategory.logo_url}
+                    src={selectedCategory.logo_url.trim()}
                     alt={selectedCategory.name}
                     className="w-full h-full object-cover"
                     onError={(e) => {
@@ -184,9 +184,9 @@ export const CategorySelectDropdown: React.FC<CategorySelectDropdownProps> = ({
                     <div className="flex items-center gap-2.5 min-w-0">
                       {/* Logo / Thumbnail Box */}
                       <div className="w-9 h-9 rounded-lg border border-slate-200 bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center shadow-2xs">
-                        {cat.logo_url ? (
+                        {cat.logo_url?.trim() ? (
                           <img
-                            src={cat.logo_url}
+                            src={cat.logo_url.trim()}
                             alt={cat.name}
                             className="w-full h-full object-cover"
                             onError={(e) => {

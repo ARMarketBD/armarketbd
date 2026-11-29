@@ -12,6 +12,7 @@ import { userRouter } from './server/routes/userRoutes';
 import { ticketRouter } from './server/routes/ticketRoutes';
 import { marketplaceRouter } from './server/routes/marketplaceRoutes';
 import { uploadRouter } from './server/routes/uploadRoutes';
+import { kycDocumentRouter } from './server/routes/kycDocumentRoutes';
 import { db } from './server/db';
 import { tokenService } from './server/services/tokenService';
 import { PORT } from './server/config';
@@ -24,6 +25,9 @@ import {
 } from './server/services/ivrService';
 import { imageDeliveryMiddleware } from './server/middleware/imageDeliveryMiddleware';
 import { startImageQueueWorker } from './server/services/imageOptimizationService';
+import { startKycBackgroundService } from './server/services/kycImageService';
+import { getPublicSellerLevelMap } from './server/services/levelService';
+import { parsePaginationQuery, paginateArray } from './server/utils/pagination';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -88,6 +92,20 @@ async function startServer() {
   if (!fs.existsSync(offersUploadDir)) {
     fs.mkdirSync(offersUploadDir, { recursive: true });
   }
+  const badgesUploadDir = path.resolve(uploadsDir, 'badges');
+  if (!fs.existsSync(badgesUploadDir)) {
+    fs.mkdirSync(badgesUploadDir, { recursive: true });
+  }
+  const brandingUploadDir = path.resolve(uploadsDir, 'branding');
+  if (!fs.existsSync(brandingUploadDir)) {
+    fs.mkdirSync(brandingUploadDir, { recursive: true });
+  }
+  app.use('/uploads/kyc', (_req, res) => {
+    res.status(403).json({
+      success: false,
+      error: 'KYC documents are stored privately and require authorized access.',
+    });
+  });
   app.use('/uploads', imageDeliveryMiddleware);
   app.use(
     '/uploads',
@@ -103,6 +121,7 @@ async function startServer() {
   app.use('/api/auth', authRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/seller', sellerRouter);
+  app.use('/api/kyc', kycDocumentRouter);
   app.use('/api/user', userRouter);
   app.use('/api/tickets', ticketRouter);
   app.use('/api', marketplaceRouter);
@@ -119,23 +138,52 @@ async function startServer() {
     }
   });
 
+  // Public endpoint for Seller Level badge assets & seller tier map (strictly non-PII, no KYC data, no Customer levels)
+  app.get('/api/levels/public-badges', (_req, res) => {
+    try {
+      const data = getPublicSellerLevelMap();
+      res.json({ success: true, ...data });
+    } catch (err) {
+      res.status(500).json({ success: false, error: 'Failed to retrieve public seller level badges.' });
+    }
+  });
+
   // Public endpoint for market feed seller statuses (For real-time auto-hide/restore of posts)
   app.get('/api/market-feed/sellers-status', (_req, res) => {
     try {
       const sellers = db.getAllSellers();
-      const statusMap: Record<string, { status: string; is_locked: boolean; name: string }> = {};
+      const { sellerLevels } = getPublicSellerLevelMap();
+      const statusMap: Record<
+        string,
+        {
+          status: string;
+          is_locked: boolean;
+          name: string;
+          seller_level?: string;
+          seller_level_label?: string;
+          seller_badge_url?: string | null;
+        }
+      > = {};
       for (const s of sellers) {
-        statusMap[s.id] = {
+        const levelInfo = sellerLevels[s.id];
+        const entry = {
           status: s.seller_status || 'pending',
           is_locked: Boolean(s.is_locked),
           name: s.name,
+          ...(levelInfo
+            ? {
+                seller_level: levelInfo.level,
+                seller_level_label: levelInfo.label,
+                seller_badge_url: levelInfo.badgeUrl,
+              }
+            : {}),
         };
+        statusMap[s.id] = entry;
         if (s.name) {
-          statusMap[s.name.toLowerCase()] = {
-            status: s.seller_status || 'pending',
-            is_locked: Boolean(s.is_locked),
-            name: s.name,
-          };
+          statusMap[s.name.toLowerCase()] = entry;
+        }
+        if (s.store_name) {
+          statusMap[s.store_name.toLowerCase()] = entry;
         }
       }
       res.json({ success: true, statusMap });
@@ -144,11 +192,128 @@ async function startServer() {
     }
   });
 
-  // Public endpoint for all approved sellers in the database
-  app.get('/api/sellers/public', (_req, res) => {
+  // Public endpoint for all approved sellers in the database with real marketplace metrics
+  app.get('/api/sellers/public', (req, res) => {
     try {
-      const sellers = db.getAllSellers().filter(s => s.seller_status === 'approved');
-      res.json({ success: true, sellers });
+      const approvedSellers = db
+        .getAllSellers()
+        .filter((s) => s.seller_status === 'approved' && !s.is_banned);
+      const { sellerLevels } = getPublicSellerLevelMap();
+      const allProducts = db.getAllProducts();
+      const allOrders = db.getAllOrders();
+      const allReviews = db.getAllReviews();
+
+      const productsById = new Map(allProducts.map((p) => [p.id, p]));
+
+      const enrichedSellers = approvedSellers.map((seller) => {
+        const activeProducts = allProducts.filter(
+          (p) =>
+            p.seller_id === seller.id &&
+            p.status !== 'draft' &&
+            p.status !== 'archived'
+        );
+
+        // Determine primary product category for clean storefront sub-label
+        const categoryCounts = new Map<string, number>();
+        for (const prod of activeProducts) {
+          const cat = String(prod.category || '').trim();
+          if (cat) {
+            categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
+          }
+        }
+        let primaryCategory = '';
+        let maxCatCount = 0;
+        for (const [cat, count] of categoryCounts.entries()) {
+          if (count > maxCatCount) {
+            maxCatCount = count;
+            primaryCategory = cat;
+          }
+        }
+
+        // Count real non-cancelled, non-returned orders involving this seller
+        let salesCount = 0;
+        for (const order of allOrders) {
+          const st = String(order.status || '').trim().toLowerCase();
+          const ivr = String((order as any).ivr_status || '').trim().toLowerCase();
+          const courierSt = String((order as any).courier_dispatch?.courier_status || '')
+            .trim()
+            .toLowerCase();
+          const isExcluded =
+            st === 'cancelled' ||
+            st === 'canceled' ||
+            st === 'rejected' ||
+            st === 'returned' ||
+            st === 'rto' ||
+            ivr === 'cancelled' ||
+            courierSt === 'cancelled';
+          if (isExcluded) continue;
+
+          const isDirectSeller = (order as any).seller_id === seller.id;
+          const hasMatchingItem =
+            Array.isArray(order.items) &&
+            order.items.some((item) => {
+              if (item.seller_id === seller.id) return true;
+              const prod = productsById.get(item.product_id);
+              return prod?.seller_id === seller.id || (isDirectSeller && !item.seller_id);
+            });
+
+          if (hasMatchingItem || isDirectSeller) {
+            salesCount += 1;
+          }
+        }
+
+        // Compute real published rating and review count for this seller's catalog
+        const sellerReviews = allReviews.filter((rev) => {
+          if (rev.status === 'unpublished') return false;
+          if (rev.seller_id === seller.id) return true;
+          const prod = productsById.get(rev.product_id);
+          return prod?.seller_id === seller.id;
+        });
+
+        const reviewsCount = sellerReviews.length;
+        const avgRating =
+          reviewsCount > 0
+            ? Number(
+                (
+                  sellerReviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) /
+                  reviewsCount
+                ).toFixed(1)
+              )
+            : 0;
+
+        const levelInfo = sellerLevels[seller.id];
+        return {
+          id: seller.id,
+          name: seller.name,
+          store_name: seller.store_name,
+          store_description: seller.store_description,
+          business_type: seller.business_type,
+          seller_status: seller.seller_status,
+          seller_level: levelInfo?.level || 'unqualified',
+          seller_level_label: levelInfo?.label || 'Bronze – Not Qualified',
+          seller_badge_url: levelInfo?.badgeUrl || null,
+          is_locked: Boolean(seller.is_locked),
+          shop_id: seller.shop_id,
+          avatar: seller.avatar,
+          address: seller.address,
+          created_at: seller.created_at,
+          productCount: activeProducts.length,
+          salesCount,
+          totalSalesAmount: seller.totalSalesAmount,
+          rating: avgRating,
+          reviewsCount,
+          primaryCategory,
+        };
+      });
+
+      const pq = parsePaginationQuery(req);
+      if (pq.isPaginated) {
+        const { items, pagination } = paginateArray(enrichedSellers, pq);
+        res.json({ success: true, sellers: items, pagination });
+        return;
+      }
+
+      res.json({ success: true, sellers: enrichedSellers });
     } catch (err) {
       res.status(500).json({ error: 'Failed to retrieve public sellers' });
     }
@@ -157,6 +322,7 @@ async function startServer() {
   // Public endpoint for all in-stock active products in the database (For multi-vendor dynamic section display)
   app.get('/api/products/public', (_req, res) => {
     try {
+      const { sellerLevels } = getPublicSellerLevelMap();
       const visibleProducts = db
         .getAllProducts()
         .filter(
@@ -165,7 +331,18 @@ async function startServer() {
             p.status !== 'out_of_stock' &&
             p.status !== 'draft' &&
             p.status !== 'archived'
-        );
+        )
+        .map((p) => {
+          const levelInfo = p.seller_id ? sellerLevels[p.seller_id] : undefined;
+          return levelInfo
+            ? {
+                ...p,
+                seller_level: levelInfo.level,
+                seller_level_label: levelInfo.label,
+                seller_badge_url: levelInfo.badgeUrl,
+              }
+            : p;
+        });
       res.json({ success: true, products: visibleProducts });
     } catch (err) {
       res.status(500).json({ error: 'Failed to retrieve products' });
@@ -289,10 +466,32 @@ async function startServer() {
         delivered_at: ['delivered', 'completed'].includes(matchedOrder.status) ? matchedOrder.updated_at || matchedOrder.created_at : undefined,
       };
 
+      const dbProducts = db.getAllProducts();
+      const enrichedItems = (matchedOrder.items || []).map((it: any) => {
+        if (!it.selected_color || it.selected_color_hex) return it;
+        const prod = dbProducts.find((p) => p.id === it.product_id);
+        let parsedColors: any[] = [];
+        if (prod && typeof (prod as any).colors_json === 'string') {
+          try {
+            const parsed = JSON.parse((prod as any).colors_json);
+            if (Array.isArray(parsed)) parsedColors = parsed;
+          } catch {
+            // ignore
+          }
+        } else if (Array.isArray((prod as any)?.colors)) {
+          parsedColors = (prod as any).colors;
+        }
+        const match = parsedColors.find(
+          (c) => c && String(c.name || '').trim().toLowerCase() === String(it.selected_color).trim().toLowerCase()
+        );
+        return match?.hex ? { ...it, selected_color_hex: String(match.hex).trim() } : it;
+      });
+
       res.json({
         success: true,
         order: {
           ...matchedOrder,
+          items: enrichedItems,
           status_history: statusHistory,
         },
       });
@@ -666,13 +865,40 @@ async function startServer() {
 
       const formattedItems = orderItems.map((raw: any) => {
         const prod = raw.product || raw;
+        const prodId = prod.id || raw.product_id || `prod_${Date.now()}`;
+        const dbProd = dbProducts.find((p) => p.id === prodId);
+        const selectedColor = String(raw.selected_color ?? raw.selectedColor ?? '').trim() || undefined;
+        const selectedSize = String(raw.selected_size ?? raw.selectedSize ?? '').trim() || undefined;
+        let selectedColorHex = String(raw.selected_color_hex ?? raw.selectedColorHex ?? '').trim() || undefined;
+        if (selectedColor && !selectedColorHex) {
+          let candidateColors: any[] = [];
+          if (Array.isArray(prod.colors)) {
+            candidateColors = prod.colors;
+          } else if (dbProd && typeof (dbProd as any).colors_json === 'string') {
+            try {
+              const parsed = JSON.parse((dbProd as any).colors_json);
+              if (Array.isArray(parsed)) candidateColors = parsed;
+            } catch {
+              // ignore
+            }
+          }
+          const matchedColor = candidateColors.find(
+            (c) => c && String(c.name || '').trim().toLowerCase() === selectedColor.toLowerCase()
+          );
+          if (matchedColor?.hex) {
+            selectedColorHex = String(matchedColor.hex).trim();
+          }
+        }
         return {
-          product_id: prod.id || raw.product_id || `prod_${Date.now()}`,
+          product_id: prodId,
           title: prod.title || raw.title || 'Product Item',
           quantity: Math.max(1, Math.floor(Number(raw.quantity) || 1)),
           price: Number(prod.price || raw.price) || 0,
           seller_id: prod.seller?.id || prod.seller_id || raw.seller_id || 'usr_demo_seller',
           shop_id: prod.shop_id || raw.shop_id,
+          ...(selectedColor ? { selected_color: selectedColor } : {}),
+          ...(selectedColor && selectedColorHex ? { selected_color_hex: selectedColorHex } : {}),
+          ...(selectedSize ? { selected_size: selectedSize } : {}),
         };
       });
 
@@ -694,7 +920,7 @@ async function startServer() {
 
       // Build deterministic concurrency & idempotency lock keys for 1-to-1 checkout integrity
       const normalizedItemSig = formattedItems
-        .map((i: any) => `${String(i.product_id).trim()}:${i.quantity}`)
+        .map((i: any) => `${String(i.product_id).trim()}:${i.selected_color || ''}:${i.selected_size || ''}:${i.quantity}`)
         .sort()
         .join('|');
       const keyLockId = idempotencyKey ? `key:${authUser.id}:${idempotencyKey}` : null;
@@ -710,6 +936,27 @@ async function startServer() {
       }
 
       const executionPromise = (async (): Promise<{ status: number; body: any }> => {
+        const orderCreatedAtIso = new Date().toISOString();
+        const rawShippingFee = Number(
+          req.body.shipping_cost ??
+            req.body.shippingCost ??
+            req.body.delivery_fee ??
+            req.body.deliveryFee ??
+            0
+        );
+        const calculatedDeliveryFee =
+          Number.isFinite(rawShippingFee) && rawShippingFee > 0
+            ? rawShippingFee
+            : Math.max(0, calculatedTotal - (Number(subtotal) || computedItemsSum));
+        const isCodOrder = !requiresAdvance;
+        const commissionBreakdown = db.calculateOrderCommissionBreakdown({
+          items: formattedItems,
+          orderCreatedAt: orderCreatedAtIso,
+          isCod: isCodOrder,
+          deliveryFee: calculatedDeliveryFee,
+          fallbackTotalAmount: calculatedTotal,
+        });
+
         const { order: createdOrder, duplicatePrevented } = db.createOrderWithInventoryStrict({
           id: orderId,
           idempotency_key: idempotencyKey || undefined,
@@ -721,6 +968,16 @@ async function startServer() {
           buyer_district: selectedDistrict,
           items: formattedItems,
           total_amount: calculatedTotal,
+          sale_amount: commissionBreakdown.sale_amount,
+          shipping_cost: calculatedDeliveryFee,
+          is_cod: isCodOrder,
+          marketplace_commission_type: commissionBreakdown.marketplace_commission_type,
+          marketplace_commission_percent: commissionBreakdown.marketplace_commission_percent,
+          marketplace_commission_amount: commissionBreakdown.marketplace_commission_amount,
+          commission_free_applied: commissionBreakdown.commission_free_applied,
+          cod_fee: commissionBreakdown.cod_fee,
+          cod_commission_amount: commissionBreakdown.cod_commission_amount,
+          seller_earnings: commissionBreakdown.seller_earnings,
           payment_method: paymentMethodCalculated,
           paymentMethod: paymentMethodCalculated,
           payment_gateway: paymentMethodCalculated,
@@ -888,6 +1145,8 @@ async function startServer() {
     startIvrScheduler();
     // Start persistent SQLite background Sharp image optimization worker
     startImageQueueWorker();
+    // Start private KYC background Sharp converter, temp sweeper & legacy migration
+    startKycBackgroundService();
   });
 
   // Graceful shutdown handler for process signals

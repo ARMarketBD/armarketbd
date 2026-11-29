@@ -1,13 +1,138 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
+import multer from 'multer';
 import { db } from '../db';
 import { authMiddleware, requireRole } from '../middleware/security';
 import { GoogleGenAI } from '@google/genai';
+import { ImageValidationError } from '../services/imageOptimizationService';
+import {
+  KYC_ALLOWED_MIME_TYPES,
+  KYC_MAX_FILE_BYTES,
+  KycFieldType,
+  enqueueKycDocumentUpload,
+  resolveSubmittedKycFieldValue,
+} from '../services/kycImageService';
+import {
+  getSellerLevelProgress,
+  getCustomerOrderSummariesMap,
+  evaluateUserLevel,
+} from '../services/levelService';
+import { parsePaginationQuery, paginateArray } from '../utils/pagination';
+import { getCommissionFreeStatus } from '../../src/utils/commissionFree';
 
 export const sellerRouter = Router();
+
+// Strict 15 MB memory upload for KYC documents (strict JPG/JPEG/PNG/WebP/AVIF validated via magic bytes + Sharp)
+const kycImageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: KYC_MAX_FILE_BYTES,
+  },
+  fileFilter: (_req, file, cb) => {
+    const mime = String(file.mimetype || '').trim().toLowerCase();
+    if (
+      !mime ||
+      KYC_ALLOWED_MIME_TYPES.has(mime) ||
+      mime === 'application/octet-stream' ||
+      mime === 'binary/octet-stream'
+    ) {
+      cb(null, true);
+      return;
+    }
+    cb(new Error('INVALID_KYC_IMAGE_TYPE'));
+  },
+});
 
 // Protect all seller endpoints with authentication and 'seller' role check
 sellerRouter.use(authMiddleware);
 sellerRouter.use(requireRole('seller'));
+
+/**
+ * POST /api/seller/kyc/upload-image
+ * Validates KYC images (<=15 MB, <=6000x6000 px, strictly JPG/JPEG/PNG/WebP/AVIF),
+ * stages transiently, and queues background Sharp conversion to private AVIF + WebP + Thumbnail.
+ */
+sellerRouter.post(
+  '/kyc/upload-image',
+  (req: Request, res: Response, next: NextFunction) => {
+    kycImageUpload.single('file')(req, res, (err: any) => {
+      if (err) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          res.status(413).json({
+            success: false,
+            error: 'File size exceeds the 15 MB limit. Please upload a smaller image.',
+          });
+          return;
+        }
+        if (err.message === 'INVALID_KYC_IMAGE_TYPE') {
+          res.status(400).json({
+            success: false,
+            error: 'Unsupported file format. Strictly JPG, JPEG, PNG, WebP, or AVIF images are allowed.',
+          });
+          return;
+        }
+        res.status(400).json({
+          success: false,
+          error: err.message || 'Failed to parse KYC image upload.',
+        });
+        return;
+      }
+      next();
+    });
+  },
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      if (!req.file || !req.file.buffer) {
+        res.status(400).json({
+          success: false,
+          error: 'No image file was provided in the KYC upload request.',
+        });
+        return;
+      }
+
+      const rawField = String(req.body?.fieldType || req.query?.fieldType || 'general').trim().toLowerCase();
+      const allowedFieldTypes: KycFieldType[] = ['nid_front', 'nid_back', 'trade_license', 'photo', 'general'];
+      const fieldType: KycFieldType = allowedFieldTypes.includes(rawField as KycFieldType)
+        ? (rawField as KycFieldType)
+        : 'general';
+
+      const queued = await enqueueKycDocumentUpload({
+        buffer: req.file.buffer,
+        reportedMime: req.file.mimetype,
+        originalName: req.file.originalname,
+        sellerId: req.user!.id,
+        fieldType,
+      });
+
+      res.status(queued.status === 'ready' ? 201 : 202).json({
+        success: true,
+        docId: queued.docId,
+        url: queued.url,
+        thumbUrl: queued.thumbUrl,
+        status: queued.status,
+        mimeType: 'image/avif',
+        format: queued.format,
+        quality: queued.quality,
+        size: queued.size,
+        width: queued.width,
+        height: queued.height,
+        uploadedAt: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      if (error instanceof ImageValidationError) {
+        res.status(error.statusCode).json({
+          success: false,
+          error: error.message,
+        });
+        return;
+      }
+      console.error('Error queuing KYC image upload:', error);
+      res.status(500).json({
+        success: false,
+        error: 'Failed to process KYC image. Please try another valid JPG, PNG, WebP, or AVIF image.',
+      });
+    }
+  }
+);
 
 /**
  * GET /api/seller/kyc
@@ -43,7 +168,7 @@ sellerRouter.get('/kyc', (req: Request, res: Response): void => {
  * POST /api/seller/kyc
  * Submits or updates KYC verification details for the authenticated seller
  */
-sellerRouter.post('/kyc', (req: Request, res: Response): void => {
+sellerRouter.post('/kyc', async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
     const {
@@ -70,11 +195,18 @@ sellerRouter.post('/kyc', (req: Request, res: Response): void => {
       return;
     }
 
+    const [normalizedNidFront, normalizedNidBack, normalizedTradeLicense, normalizedPhoto] = await Promise.all([
+      resolveSubmittedKycFieldValue({ value: nid_front_url, sellerId, fieldType: 'nid_front' }),
+      resolveSubmittedKycFieldValue({ value: nid_back_url, sellerId, fieldType: 'nid_back' }),
+      resolveSubmittedKycFieldValue({ value: trade_license_url, sellerId, fieldType: 'trade_license' }),
+      resolveSubmittedKycFieldValue({ value: photo_url, sellerId, fieldType: 'photo' }),
+    ]);
+
     const updatedUser = db.updateUserKyc(sellerId, {
-      nid_front_url,
-      nid_back_url,
-      trade_license_url,
-      photo_url,
+      nid_front_url: normalizedNidFront || nid_front_url,
+      nid_back_url: normalizedNidBack || nid_back_url,
+      trade_license_url: normalizedTradeLicense,
+      photo_url: normalizedPhoto || photo_url,
       present_address,
       permanent_address,
       submitted_at: new Date().toISOString(),
@@ -95,7 +227,11 @@ sellerRouter.post('/kyc', (req: Request, res: Response): void => {
       sellerStatus: updatedUser?.seller_status || 'pending',
       kycData: updatedUser?.kyc_data || null,
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (error instanceof ImageValidationError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error submitting seller KYC:', error);
     res.status(500).json({ error: 'Failed to submit KYC details.' });
   }
@@ -111,6 +247,18 @@ sellerRouter.get('/products', (req: Request, res: Response): void => {
   try {
     const sellerId = req.user!.id;
     const products = db.getProductsBySellerId(sellerId);
+    const pq = parsePaginationQuery(req);
+
+    if (pq.isPaginated) {
+      const { items, pagination } = paginateArray(products, pq);
+      res.json({
+        success: true,
+        count: products.length,
+        products: items,
+        pagination,
+      });
+      return;
+    }
 
     res.json({
       success: true,
@@ -124,6 +272,55 @@ sellerRouter.get('/products', (req: Request, res: Response): void => {
     });
   }
 });
+
+function sanitizeProductAttributes(body: any): {
+  attributes_enabled: boolean;
+  colors: { name: string; hex: string }[];
+  sizes: string[];
+} {
+  const rawEnabled = body?.attributes_enabled ?? body?.attributesEnabled;
+  const enabled = Boolean(rawEnabled);
+  if (!enabled) {
+    return { attributes_enabled: false, colors: [], sizes: [] };
+  }
+
+  const hexRe = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+  const rawColors = Array.isArray(body?.colors) ? body.colors : [];
+  const seenColors = new Set<string>();
+  const colors: { name: string; hex: string }[] = [];
+  for (const item of rawColors) {
+    const name =
+      typeof item === 'string'
+        ? item.trim().slice(0, 40)
+        : String(item?.name || item?.label || '').trim().slice(0, 40);
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seenColors.has(key)) continue;
+    seenColors.add(key);
+    const rawHex = typeof item === 'object' ? String(item?.hex || '').trim() : '';
+    const hex = hexRe.test(rawHex) ? rawHex.toUpperCase() : '#008080';
+    colors.push({ name, hex });
+  }
+
+  const rawSizes = Array.isArray(body?.sizes) ? body.sizes : [];
+  const seenSizes = new Set<string>();
+  const sizes: string[] = [];
+  for (const item of rawSizes) {
+    const label = String(item ?? '').trim().slice(0, 30);
+    if (!label) continue;
+    const key = label.toLowerCase();
+    if (seenSizes.has(key)) continue;
+    seenSizes.add(key);
+    sizes.push(label);
+  }
+
+  const hasAny = colors.length > 0 || sizes.length > 0;
+  return {
+    attributes_enabled: hasAny,
+    colors: hasAny ? colors : [],
+    sizes: hasAny ? sizes : [],
+  };
+}
 
 /**
  * POST /api/seller/products
@@ -187,6 +384,7 @@ sellerRouter.post('/products', (req: Request, res: Response): void => {
     }
 
     const validStatus = ['active', 'draft', 'archived'].includes(status) ? status : 'active';
+    const sanitizedAttrs = sanitizeProductAttributes(req.body);
 
     const newProduct = db.createProduct({
       seller_id: seller.id,
@@ -212,6 +410,9 @@ sellerRouter.post('/products', (req: Request, res: Response): void => {
       meta_keywords: meta_keywords ? String(meta_keywords).trim() : undefined,
       meta_description: meta_description ? String(meta_description).trim() : undefined,
       vendor_type: (seller.business_type as any) || 'Retailer', // Session-based dynamic merchant classification
+      attributes_enabled: sanitizedAttrs.attributes_enabled,
+      colors: sanitizedAttrs.colors,
+      sizes: sanitizedAttrs.sizes,
     });
 
     res.status(201).json({
@@ -311,6 +512,18 @@ sellerRouter.put('/products/:id', (req: Request, res: Response): void => {
     if (import_cost_bdt !== undefined) {
       const ic = parseFloat(import_cost_bdt);
       updates.import_cost_bdt = !isNaN(ic) ? Number(ic.toFixed(2)) : undefined;
+    }
+
+    if (
+      req.body.attributes_enabled !== undefined ||
+      req.body.attributesEnabled !== undefined ||
+      req.body.colors !== undefined ||
+      req.body.sizes !== undefined
+    ) {
+      const sanitizedAttrs = sanitizeProductAttributes(req.body);
+      updates.attributes_enabled = sanitizedAttrs.attributes_enabled;
+      updates.colors = sanitizedAttrs.colors;
+      updates.sizes = sanitizedAttrs.sizes;
     }
 
     const updated = db.updateProduct(id, updates);
@@ -605,6 +818,9 @@ sellerRouter.get('/orders', (req: Request, res: Response): void => {
     });
 
     const allProducts = db.getAllProducts();
+    const customerSummaries = getCustomerOrderSummariesMap(
+      sellerOrders.map((o) => String(o.buyer_id || '')).filter(Boolean)
+    );
     const enrichedSellerOrders = sellerOrders.map((o) => {
       const sanitized: Record<string, any> = { ...o };
       delete sanitized.buyer_phone;
@@ -617,8 +833,11 @@ sellerRouter.get('/orders', (req: Request, res: Response): void => {
       delete sanitized.customer_phone;
       delete sanitized.customer_email;
 
+      const custLevel = o.buyer_id ? customerSummaries.get(o.buyer_id) : undefined;
+
       return {
         ...sanitized,
+        ...(custLevel ? { customer_level_summary: custLevel } : {}),
         items: (sanitized.items || []).map((item: any) => {
           const prod = allProducts.find((p) => p.id === item.product_id);
           const img =
@@ -636,6 +855,17 @@ sellerRouter.get('/orders', (req: Request, res: Response): void => {
         }),
       };
     });
+
+    const pq = parsePaginationQuery(req);
+    if (pq.isPaginated) {
+      const { items, pagination } = paginateArray(enrichedSellerOrders, pq);
+      res.json({
+        success: true,
+        orders: items,
+        pagination,
+      });
+      return;
+    }
 
     res.json({
       success: true,
@@ -1267,6 +1497,7 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
       pendingOrders: pendingOrdersCount,
       sellerStatus: sellerUser?.seller_status || 'pending',
       storeName: sellerUser?.store_name || sellerUser?.name,
+      commissionFreeStatus: getCommissionFreeStatus(sellerUser),
       orderStatusCounts: {
         confirmed: confirmedCount,
         processing: processingCount,
@@ -1574,10 +1805,13 @@ sellerRouter.get('/withdrawals', (req: Request, res: Response): void => {
     }
 
     const snapshot = computeSellerFinancialSnapshot(sellerId);
+    const pq = parsePaginationQuery(req);
+    const pagedWithdrawals = pq.isPaginated ? paginateArray(snapshot.withdrawals, pq) : null;
 
     res.json({
       success: true,
-      withdrawals: snapshot.withdrawals,
+      withdrawals: pagedWithdrawals ? pagedWithdrawals.items : snapshot.withdrawals,
+      ...(pagedWithdrawals ? { pagination: pagedWithdrawals.pagination } : {}),
       totalSales: snapshot.totalSales,
       netRevenue: snapshot.netRevenue,
       withdrawnAmount: snapshot.withdrawnAmount,
@@ -1699,6 +1933,24 @@ sellerRouter.post('/withdrawals', (req: Request, res: Response): void => {
   } catch (error) {
     console.error('Error submitting seller withdrawal request:', error);
     res.status(500).json({ success: false, error: 'Failed to submit withdrawal request.' });
+  }
+});
+
+/**
+ * GET /api/seller/level-progress
+ * Returns real-time Seller Level progress, 4-metric breakdown, grace period status, and private KYC state.
+ */
+sellerRouter.get('/level-progress', (req: Request, res: Response): void => {
+  try {
+    const progress = getSellerLevelProgress(req.user!.id);
+    if (!progress) {
+      res.status(404).json({ success: false, error: 'Seller account not found.' });
+      return;
+    }
+    res.json({ success: true, progress });
+  } catch (error) {
+    console.error('Error fetching seller level progress:', error);
+    res.status(500).json({ success: false, error: 'Failed to fetch seller level progress.' });
   }
 });
 

@@ -7,6 +7,7 @@ import { tokenService } from '../services/tokenService';
 import { emailService } from '../services/emailService';
 import { getCookieOptions, getCsrfCookieOptions } from '../config';
 import { subscribeUserStatusSseClient } from '../services/marketFeedReportService';
+import { getCommissionFreeStatus } from '../../src/utils/commissionFree';
 import {
   authRateLimiter,
   passwordResetRateLimiter,
@@ -41,6 +42,8 @@ function sanitizeUser(user: User) {
     name: user.name,
     email: user.email,
     role: user.role,
+    admin_type: user.admin_type,
+    permissions: Array.isArray(user.permissions) ? user.permissions : undefined,
     customer_id: user.customer_id || undefined,
     shop_id: user.shop_id || undefined,
     is_verified: user.is_verified,
@@ -63,6 +66,11 @@ function sanitizeUser(user: User) {
     ban_reason: user.ban_reason || '',
     feed_restricted: Boolean(user.feed_restricted),
     feed_restriction_reason: user.feed_restriction_reason || '',
+    commission_free_start_at: user.commission_free_start_at || null,
+    commission_free_end_at: user.commission_free_end_at || null,
+    commission_free_duration_value: user.commission_free_duration_value ?? null,
+    commission_free_duration_unit: user.commission_free_duration_unit ?? null,
+    commission_free_status: user.role === 'seller' ? getCommissionFreeStatus(user) : undefined,
     created_at: user.created_at,
     order_count: orderCount,
   };

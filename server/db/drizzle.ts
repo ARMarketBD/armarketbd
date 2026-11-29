@@ -135,6 +135,10 @@ export function initializeDatabase() {
       permissions TEXT,
       seller_commission_percent REAL,
       seller_commission_active INTEGER DEFAULT 1,
+      commission_free_start_at TEXT,
+      commission_free_end_at TEXT,
+      commission_free_duration_value INTEGER,
+      commission_free_duration_unit TEXT,
       kyc_data TEXT,
       notifications TEXT,
       addresses TEXT,
@@ -182,6 +186,10 @@ export function initializeDatabase() {
       meta_keywords TEXT,
       meta_description TEXT,
       courier_status TEXT DEFAULT 'locked',
+      attributes_enabled INTEGER DEFAULT 0,
+      colors_json TEXT,
+      sizes_json TEXT,
+      views_count INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -200,6 +208,7 @@ export function initializeDatabase() {
       marketplace_commission_type TEXT,
       marketplace_commission_percent REAL,
       marketplace_commission_amount REAL,
+      commission_free_applied INTEGER DEFAULT 0,
       cod_fee REAL,
       cod_commission_amount REAL,
       seller_earnings REAL,
@@ -303,7 +312,25 @@ export function initializeDatabase() {
       cod_fee REAL DEFAULT 0,
       category_commissions TEXT,
       seller_commissions TEXT,
+      new_seller_commission_free_enabled INTEGER DEFAULT 0,
+      new_seller_commission_free_duration INTEGER DEFAULT 30,
+      new_seller_commission_free_unit TEXT DEFAULT 'days',
       updated_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS activity_logs (
+      id TEXT PRIMARY KEY,
+      action TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'system',
+      actor_id TEXT,
+      actor_name TEXT,
+      actor_email TEXT,
+      actor_role TEXT,
+      ip TEXT,
+      status TEXT NOT NULL DEFAULT 'success',
+      details TEXT NOT NULL,
+      metadata TEXT,
+      created_at TEXT NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS tickets (
@@ -368,7 +395,7 @@ export function initializeDatabase() {
       id TEXT PRIMARY KEY,
       public_url TEXT NOT NULL UNIQUE,
       sha256 TEXT NOT NULL,
-      original_path TEXT NOT NULL,
+      original_path TEXT NOT NULL DEFAULT '',
       mime_type TEXT NOT NULL,
       width INTEGER,
       height INTEGER,
@@ -391,6 +418,7 @@ export function initializeDatabase() {
       asset_id TEXT NOT NULL,
       sha256 TEXT NOT NULL,
       quality_version INTEGER NOT NULL DEFAULT 1,
+      temp_path TEXT DEFAULT '',
       status TEXT NOT NULL DEFAULT 'pending',
       attempts INTEGER NOT NULL DEFAULT 0,
       error_message TEXT,
@@ -497,7 +525,150 @@ export function initializeDatabase() {
       reason TEXT,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS kyc_documents (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      field_type TEXT NOT NULL DEFAULT 'general',
+      sha256 TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      avif_path TEXT,
+      webp_path TEXT,
+      thumb_avif_path TEXT,
+      thumb_webp_path TEXT,
+      width INTEGER,
+      height INTEGER,
+      quality INTEGER NOT NULL DEFAULT 85,
+      size_bytes INTEGER,
+      thumb_size_bytes INTEGER,
+      error_message TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_kyc_docs_seller ON kyc_documents(seller_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_kyc_docs_sha256 ON kyc_documents(sha256, status);
+
+    CREATE TABLE IF NOT EXISTS kyc_jobs (
+      id TEXT PRIMARY KEY,
+      doc_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      sha256 TEXT NOT NULL,
+      temp_path TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      error_message TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_kyc_jobs_status ON kyc_jobs(status, created_at ASC);
+
+    CREATE TABLE IF NOT EXISTS platform_expenses (
+      id TEXT PRIMARY KEY,
+      category TEXT NOT NULL,
+      title TEXT NOT NULL,
+      amount REAL NOT NULL,
+      expense_date TEXT NOT NULL,
+      notes TEXT,
+      created_by TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_expenses_date_cat ON platform_expenses(expense_date, category);
+
+    CREATE TABLE IF NOT EXISTS analytics_events (
+      id TEXT PRIMARY KEY,
+      event_type TEXT NOT NULL,
+      product_id TEXT,
+      seller_id TEXT,
+      category TEXT,
+      page_path TEXT,
+      referrer_source TEXT NOT NULL DEFAULT 'direct',
+      device_type TEXT NOT NULL DEFAULT 'desktop',
+      session_id TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_analytics_events_type_created ON analytics_events(event_type, created_at, product_id);
+    CREATE INDEX IF NOT EXISTS idx_orders_created_status ON orders(created_at, status, order_segment);
+    CREATE INDEX IF NOT EXISTS idx_products_seller_cat_status ON products(seller_id, category, status);
+    CREATE INDEX IF NOT EXISTS idx_users_role_created ON users(role, created_at);
+    CREATE INDEX IF NOT EXISTS idx_withdrawals_status_created ON seller_withdrawals(status, created_at);
+
+    CREATE TABLE IF NOT EXISTS level_configs (
+      id TEXT PRIMARY KEY,
+      config_json TEXT NOT NULL,
+      updated_by TEXT,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS user_level_states (
+      user_id TEXT PRIMARY KEY,
+      role_scope TEXT NOT NULL,
+      current_level TEXT NOT NULL DEFAULT 'unqualified',
+      eligible_level TEXT NOT NULL DEFAULT 'unqualified',
+      is_manual_override INTEGER NOT NULL DEFAULT 0,
+      manual_reason TEXT,
+      grace_started_at TEXT,
+      grace_expires_at TEXT,
+      metrics_json TEXT,
+      last_evaluated_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_level_states_scope_level ON user_level_states(role_scope, current_level);
+
+    CREATE TABLE IF NOT EXISTS level_history (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      user_name TEXT,
+      user_role TEXT NOT NULL,
+      previous_level TEXT NOT NULL,
+      new_level TEXT NOT NULL,
+      change_type TEXT NOT NULL,
+      reason TEXT,
+      changed_by_id TEXT,
+      changed_by_name TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_level_history_user ON level_history(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_level_history_role_created ON level_history(user_role, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS site_branding (
+      id TEXT PRIMARY KEY,
+      dashboard_logo_url TEXT,
+      storefront_logo_url TEXT,
+      invoice_logo_url TEXT,
+      favicon_url TEXT,
+      marketplace_active INTEGER NOT NULL DEFAULT 1,
+      marketplace_primary_value TEXT NOT NULL DEFAULT '16 Active Taxonomy Categories',
+      marketplace_audit_notes TEXT NOT NULL DEFAULT 'Verified multi-vendor marketplace governance & brand identity settings.',
+      updated_by TEXT,
+      updated_at TEXT NOT NULL
+    );
   `);
+
+  try {
+    const nowIso = new Date().toISOString();
+    sqlite
+      .prepare(
+        `INSERT OR IGNORE INTO site_branding (
+          id, dashboard_logo_url, storefront_logo_url, invoice_logo_url, favicon_url,
+          marketplace_active, marketplace_primary_value, marketplace_audit_notes,
+          updated_by, updated_at
+        ) VALUES ('singleton', NULL, NULL, NULL, NULL, 1, ?, ?, 'system', ?)`
+      )
+      .run(
+        'Marketplace Commission & Vendor Terms Active',
+        'Verified multi-vendor marketplace governance & brand identity settings.',
+        nowIso
+      );
+  } catch (brandingSeedErr) {
+    console.warn('site_branding seed notice:', brandingSeedErr);
+  }
 
   // Migrate reviews table if columns are missing
   try {
@@ -554,6 +725,25 @@ export function initializeDatabase() {
     }
   } catch (colErr) {
     console.warn('Coupon column migration notice:', colErr);
+  }
+
+  // Migrate products table if attribute columns are missing
+  try {
+    const productCols = sqlite.prepare("PRAGMA table_info('products')").all().map((c: any) => c.name);
+    if (!productCols.includes('attributes_enabled')) {
+      sqlite.exec('ALTER TABLE products ADD COLUMN attributes_enabled INTEGER DEFAULT 0;');
+    }
+    if (!productCols.includes('colors_json')) {
+      sqlite.exec('ALTER TABLE products ADD COLUMN colors_json TEXT;');
+    }
+    if (!productCols.includes('sizes_json')) {
+      sqlite.exec('ALTER TABLE products ADD COLUMN sizes_json TEXT;');
+    }
+    if (!productCols.includes('views_count')) {
+      sqlite.exec('ALTER TABLE products ADD COLUMN views_count INTEGER NOT NULL DEFAULT 0;');
+    }
+  } catch (prodColErr) {
+    console.warn('Products attribute column migration notice:', prodColErr);
   }
 
   // Ensure users table allows buyer and seller with same email without crashing
@@ -673,8 +863,36 @@ export function initializeDatabase() {
     if (!userCols.includes('moderation_warnings')) {
       sqlite.exec('ALTER TABLE users ADD COLUMN moderation_warnings TEXT;');
     }
+    if (!userCols.includes('commission_free_start_at')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN commission_free_start_at TEXT;');
+    }
+    if (!userCols.includes('commission_free_end_at')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN commission_free_end_at TEXT;');
+    }
+    if (!userCols.includes('commission_free_duration_value')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN commission_free_duration_value INTEGER;');
+    }
+    if (!userCols.includes('commission_free_duration_unit')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN commission_free_duration_unit TEXT;');
+    }
   } catch (uWithdrawColErr) {
     console.warn('Users moderation column migration notice:', uWithdrawColErr);
+  }
+
+  // Ensure commission_settings table has new_seller_commission_free columns
+  try {
+    const commCols = sqlite.prepare("PRAGMA table_info('commission_settings')").all().map((c: any) => c.name);
+    if (!commCols.includes('new_seller_commission_free_enabled')) {
+      sqlite.exec('ALTER TABLE commission_settings ADD COLUMN new_seller_commission_free_enabled INTEGER DEFAULT 0;');
+    }
+    if (!commCols.includes('new_seller_commission_free_duration')) {
+      sqlite.exec('ALTER TABLE commission_settings ADD COLUMN new_seller_commission_free_duration INTEGER DEFAULT 30;');
+    }
+    if (!commCols.includes('new_seller_commission_free_unit')) {
+      sqlite.exec("ALTER TABLE commission_settings ADD COLUMN new_seller_commission_free_unit TEXT DEFAULT 'days';");
+    }
+  } catch (commColErr) {
+    console.warn('Commission settings column migration notice:', commColErr);
   }
 
   // Ensure seller_withdrawals table has request_code and paid_at columns
@@ -696,11 +914,24 @@ export function initializeDatabase() {
     if (!orderCols.includes('idempotency_key')) {
       sqlite.exec('ALTER TABLE orders ADD COLUMN idempotency_key TEXT;');
     }
+    if (!orderCols.includes('commission_free_applied')) {
+      sqlite.exec('ALTER TABLE orders ADD COLUMN commission_free_applied INTEGER DEFAULT 0;');
+    }
     sqlite.exec(
       "CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key ON orders(idempotency_key) WHERE idempotency_key IS NOT NULL AND idempotency_key != '';"
     );
   } catch (ordIdemErr) {
     console.warn('Orders idempotency_key migration notice:', ordIdemErr);
+  }
+
+  // Ensure image_jobs table has ephemeral temp_path column
+  try {
+    const imgJobCols = sqlite.prepare("PRAGMA table_info('image_jobs')").all().map((c: any) => c.name);
+    if (!imgJobCols.includes('temp_path')) {
+      sqlite.exec("ALTER TABLE image_jobs ADD COLUMN temp_path TEXT DEFAULT '';");
+    }
+  } catch (imgJobColErr) {
+    console.warn('image_jobs column migration notice:', imgJobColErr);
   }
 }
 
@@ -717,6 +948,13 @@ export function parseUserRow(row: any): any {
     feed_restricted: Boolean(row.feed_restricted),
     moderation_warnings: typeof row.moderation_warnings === 'string' ? safeJsonParse(row.moderation_warnings, []) : row.moderation_warnings || [],
     seller_commission_active: Boolean(row.seller_commission_active),
+    commission_free_start_at: row.commission_free_start_at || undefined,
+    commission_free_end_at: row.commission_free_end_at || undefined,
+    commission_free_duration_value:
+      row.commission_free_duration_value !== null && row.commission_free_duration_value !== undefined
+        ? Number(row.commission_free_duration_value)
+        : undefined,
+    commission_free_duration_unit: row.commission_free_duration_unit || undefined,
     permissions: typeof row.permissions === 'string' ? safeJsonParse(row.permissions, []) : row.permissions || [],
     kyc_data: typeof row.kyc_data === 'string' ? safeJsonParse(row.kyc_data, undefined) : row.kyc_data,
     notifications: typeof row.notifications === 'string' ? safeJsonParse(row.notifications, []) : row.notifications || [],
@@ -737,15 +975,32 @@ export function parseUserRow(row: any): any {
 
 export function parseProductRow(row: any): any {
   if (!row) return undefined;
+  const parsedColors =
+    typeof row.colors_json === 'string'
+      ? safeJsonParse(row.colors_json, [])
+      : Array.isArray(row.colors)
+      ? row.colors
+      : [];
+  const parsedSizes =
+    typeof row.sizes_json === 'string'
+      ? safeJsonParse(row.sizes_json, [])
+      : Array.isArray(row.sizes)
+      ? row.sizes
+      : [];
+  const attributesEnabled = Boolean(row.attributes_enabled) && (parsedColors.length > 0 || parsedSizes.length > 0);
   return {
     ...row,
     is_featured: Boolean(row.is_featured),
     price: Number(row.price || 0),
     old_price: row.old_price ? Number(row.old_price) : undefined,
     stock: Number(row.stock || 0),
+    views_count: Number(row.views_count || 0),
     weight_kg: row.weight_kg ? Number(row.weight_kg) : undefined,
     moq: row.moq ? Number(row.moq) : undefined,
     import_cost_bdt: row.import_cost_bdt ? Number(row.import_cost_bdt) : undefined,
+    attributes_enabled: attributesEnabled,
+    colors: attributesEnabled ? parsedColors : [],
+    sizes: attributesEnabled ? parsedSizes : [],
   };
 }
 
@@ -757,8 +1012,15 @@ export function parseOrderRow(row: any): any {
     status_history: typeof row.status_history === 'string' ? safeJsonParse(row.status_history, undefined) : row.status_history,
     total_amount: Number(row.total_amount || 0),
     sale_amount: row.sale_amount ? Number(row.sale_amount) : undefined,
-    marketplace_commission_percent: row.marketplace_commission_percent ? Number(row.marketplace_commission_percent) : undefined,
-    marketplace_commission_amount: row.marketplace_commission_amount ? Number(row.marketplace_commission_amount) : undefined,
+    marketplace_commission_percent:
+      row.marketplace_commission_percent !== null && row.marketplace_commission_percent !== undefined
+        ? Number(row.marketplace_commission_percent)
+        : undefined,
+    marketplace_commission_amount:
+      row.marketplace_commission_amount !== null && row.marketplace_commission_amount !== undefined
+        ? Number(row.marketplace_commission_amount)
+        : undefined,
+    commission_free_applied: Boolean(row.commission_free_applied),
     cod_fee: row.cod_fee ? Number(row.cod_fee) : undefined,
     cod_commission_amount: row.cod_commission_amount ? Number(row.cod_commission_amount) : undefined,
     seller_earnings: row.seller_earnings ? Number(row.seller_earnings) : undefined,

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { ScrollText, RefreshCw, Search, ShieldCheck, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
 import { adminApi, ActivityLog } from '../../../services/adminApi';
+import { usePagination } from '../../../hooks/usePagination';
+import { PaginationControl } from '../../PaginationControl';
 
 interface ActivityLogsViewProps {
   onShowToast: (msg: string) => void;
@@ -35,6 +37,12 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onShowToast 
       l.user.toLowerCase().includes(searchQuery.toLowerCase()) ||
       l.details.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const logPagination = usePagination({
+    totalItems: filtered.length,
+    resetKey: [searchQuery],
+  });
+  const paginatedLogs = logPagination.paginateItems(filtered);
 
   return (
     <div className="space-y-6">
@@ -92,7 +100,7 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onShowToast 
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.map((log) => (
+              {paginatedLogs.map((log) => (
                 <tr key={log.id} className="hover:bg-slate-50/70 transition-colors">
                   <td className="py-3 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">
                     {new Date(log.timestamp).toLocaleTimeString()} · {new Date(log.timestamp).toLocaleDateString()}
@@ -119,6 +127,17 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onShowToast 
             </tbody>
           </table>
         </div>
+        <PaginationControl
+          page={logPagination.page}
+          pageSize={logPagination.pageSize}
+          totalItems={logPagination.totalItems}
+          totalPages={logPagination.totalPages}
+          onPageChange={logPagination.setPage}
+          onPageSizeChange={logPagination.setPageSize}
+          itemLabel="logs"
+          loading={loading}
+          hideWhenEmpty
+        />
       </div>
     </div>
   );

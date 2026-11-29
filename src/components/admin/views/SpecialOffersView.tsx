@@ -23,6 +23,8 @@ import {
   OFFERS_UPDATED_EVENT,
 } from '../../../services/specialOfferService';
 import { SpecialOfferFormPage } from './SpecialOfferFormPage';
+import { PaginationControl } from '../../PaginationControl';
+import { usePagination } from '../../../hooks/usePagination';
 
 interface SpecialOffersViewProps {
   onShowToast: (msg: string) => void;
@@ -159,6 +161,12 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
   const scheduledCount = offers.filter((o) => o.status === 'scheduled').length;
   const expiredCount = offers.filter((o) => o.status === 'expired').length;
 
+  const offersPagination = usePagination({
+    totalItems: filteredOffers.length,
+    resetKey: [searchQuery],
+  });
+  const paginatedOffers = offersPagination.paginateItems(filteredOffers);
+
   return (
     <div className="space-y-6">
       {/* 1. Header Banner & Dedicated Action Button */}
@@ -272,8 +280,9 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredOffers.map((offer) => {
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {paginatedOffers.map((offer) => {
             const isActive = offer.status === 'active';
             const isPaused = offer.status === 'paused';
             const isScheduled = offer.status === 'scheduled';
@@ -285,12 +294,16 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
                 className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 hover:border-teal-300 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
               >
                 {/* Banner Thumbnail (4:1 Ultra-Slim Aspect Ratio) & Badge Overlay */}
-                <div className="relative h-32 sm:h-36 w-full bg-transparent border-b border-slate-100 overflow-hidden">
-                  <img
-                    src={offer.bannerImage}
-                    alt={offer.campaignName}
-                    className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                  />
+                <div className="relative h-32 sm:h-36 w-full bg-slate-900 border-b border-slate-100 overflow-hidden">
+                  {offer.bannerImage?.trim() ? (
+                    <img
+                      src={offer.bannerImage.trim()}
+                      alt={offer.campaignName}
+                      className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-[#064e3b] via-[#0f766e] to-[#042f24]" />
+                  )}
 
                   {/* Badge Text with Custom Badge Color */}
                   <div
@@ -396,6 +409,18 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
               </div>
             );
           })}
+          </div>
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <PaginationControl
+              page={offersPagination.page}
+              pageSize={offersPagination.pageSize}
+              totalItems={filteredOffers.length}
+              totalPages={offersPagination.totalPages}
+              itemLabel="special offers"
+              onPageChange={offersPagination.setPage}
+              onPageSizeChange={offersPagination.setPageSize}
+            />
+          </div>
         </div>
       )}
     </div>

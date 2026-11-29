@@ -3,6 +3,14 @@ import path from 'path';
 import bcrypt from 'bcryptjs';
 import { drizzleDb, sqlite, initializeDatabase, parseUserRow, parseProductRow, parseOrderRow, parseCouponRow } from './db/drizzle';
 import * as schema from './db/schema';
+import {
+  CommissionFreeDurationUnit,
+  computeCommissionFreeWindow,
+  getCommissionFreeStatus,
+  isOrderInCommissionFreeWindow,
+  normalizeCommissionFreeDuration,
+  normalizeCommissionFreeUnit,
+} from '../src/utils/commissionFree';
 
 export interface Coupon {
   id: string;
@@ -117,6 +125,10 @@ export interface User {
   permissions?: string[];
   seller_commission_percent?: number;
   seller_commission_active?: boolean;
+  commission_free_start_at?: string | null;
+  commission_free_end_at?: string | null;
+  commission_free_duration_value?: number | null;
+  commission_free_duration_unit?: CommissionFreeDurationUnit | null;
   cart?: any[];
   wishlist?: string[];
   addresses?: any[];
@@ -161,8 +173,37 @@ export interface Product {
   meta_keywords?: string;
   meta_description?: string;
   courier_status?: 'locked' | 'ready_for_delivery' | 'shipped';
+  attributes_enabled?: boolean;
+  colors?: { name: string; hex: string }[];
+  sizes?: string[];
+  views_count?: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface PlatformExpense {
+  id: string;
+  category: 'operational' | 'marketing' | 'refund' | 'other';
+  title: string;
+  amount: number;
+  expense_date: string;
+  notes?: string;
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AnalyticsEventRecord {
+  id: string;
+  event_type: 'product_view' | 'page_view' | 'checkout_start';
+  product_id?: string;
+  seller_id?: string;
+  category?: string;
+  page_path?: string;
+  referrer_source: 'direct' | 'search' | 'social' | 'referral' | 'campaign';
+  device_type: 'desktop' | 'mobile' | 'tablet';
+  session_id?: string;
+  created_at: string;
 }
 
 export interface OrderItem {
@@ -172,6 +213,9 @@ export interface OrderItem {
   price: number;
   seller_id: string;
   shop_id?: string;
+  selected_color?: string;
+  selected_color_hex?: string;
+  selected_size?: string;
 }
 
 export interface Order {
@@ -188,6 +232,7 @@ export interface Order {
   marketplace_commission_type?: 'seller' | 'category' | 'platform' | 'none';
   marketplace_commission_percent?: number;
   marketplace_commission_amount?: number;
+  commission_free_applied?: boolean;
   cod_fee?: number;
   cod_commission_amount?: number;
   seller_earnings?: number;
@@ -385,8 +430,10 @@ function saveCommissionToDisk() {
         INSERT INTO commission_settings (
           id, platform_commission_enabled, category_commission_enabled, seller_commission_enabled,
           retailer_commission_percent, wholesaler_commission_percent, importer_commission_percent,
-          cod_commission_percent, cod_fee, category_commissions, seller_commissions, updated_at
-        ) VALUES ('singleton', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          cod_commission_percent, cod_fee, category_commissions, seller_commissions,
+          new_seller_commission_free_enabled, new_seller_commission_free_duration, new_seller_commission_free_unit,
+          updated_at
+        ) VALUES ('singleton', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           platform_commission_enabled = excluded.platform_commission_enabled,
           category_commission_enabled = excluded.category_commission_enabled,
@@ -398,18 +445,24 @@ function saveCommissionToDisk() {
           cod_fee = excluded.cod_fee,
           category_commissions = excluded.category_commissions,
           seller_commissions = excluded.seller_commissions,
+          new_seller_commission_free_enabled = excluded.new_seller_commission_free_enabled,
+          new_seller_commission_free_duration = excluded.new_seller_commission_free_duration,
+          new_seller_commission_free_unit = excluded.new_seller_commission_free_unit,
           updated_at = excluded.updated_at
       `).run(
         commissionSettings.platform_commission_enabled ? 1 : 0,
         commissionSettings.category_commission_enabled ? 1 : 0,
         commissionSettings.seller_commission_enabled ? 1 : 0,
-        Number(commissionSettings.retailer_commission_percent || 3.0),
-        Number(commissionSettings.wholesaler_commission_percent || 2.0),
-        Number(commissionSettings.importer_commission_percent || 1.5),
-        Number(commissionSettings.cod_commission_percent || 2.0),
-        Number(commissionSettings.cod_fee || 0),
+        Number(commissionSettings.retailer_commission_percent ?? 3.0),
+        Number(commissionSettings.wholesaler_commission_percent ?? 2.0),
+        Number(commissionSettings.importer_commission_percent ?? 1.5),
+        Number(commissionSettings.cod_commission_percent ?? 2.0),
+        Number(commissionSettings.cod_fee ?? 0),
         JSON.stringify(commissionSettings.category_commissions || []),
         JSON.stringify(commissionSettings.seller_commissions || []),
+        commissionSettings.new_seller_commission_free_enabled ? 1 : 0,
+        normalizeCommissionFreeDuration(commissionSettings.new_seller_commission_free_duration, 30),
+        normalizeCommissionFreeUnit(commissionSettings.new_seller_commission_free_unit),
         commissionSettings.updated_at || new Date().toISOString()
       );
     }
@@ -486,7 +539,9 @@ function saveUsersToDisk() {
         phone, avatar, cover_photo, address, bio, is_locked, lock_reason,
         is_suspended, suspension_reason, is_banned, ban_reason, feed_restricted, feed_restriction_reason, moderation_warnings,
         admin_type, permissions,
-        seller_commission_percent, seller_commission_active, kyc_data, notifications, addresses, payment_methods,
+        seller_commission_percent, seller_commission_active,
+        commission_free_start_at, commission_free_end_at, commission_free_duration_value, commission_free_duration_unit,
+        kyc_data, notifications, addresses, payment_methods,
         tickets, following_sellers, reviews, joined_groups, posts, cart, wishlist, cashback_balance, reward_points,
         withdrawn_amount, created_at, updated_at
       ) VALUES (
@@ -496,7 +551,9 @@ function saveUsersToDisk() {
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?,
-        ?, ?, ?, ?, ?, ?,
+        ?, ?,
+        ?, ?, ?, ?,
+        ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?
       )
@@ -538,6 +595,10 @@ function saveUsersToDisk() {
         permissions = excluded.permissions,
         seller_commission_percent = excluded.seller_commission_percent,
         seller_commission_active = excluded.seller_commission_active,
+        commission_free_start_at = excluded.commission_free_start_at,
+        commission_free_end_at = excluded.commission_free_end_at,
+        commission_free_duration_value = excluded.commission_free_duration_value,
+        commission_free_duration_unit = excluded.commission_free_duration_unit,
         kyc_data = excluded.kyc_data,
         notifications = excluded.notifications,
         addresses = excluded.addresses,
@@ -572,6 +633,10 @@ function saveUsersToDisk() {
         u.admin_type || null,
         u.permissions ? JSON.stringify(u.permissions) : null,
         u.seller_commission_percent ?? null, u.seller_commission_active ? 1 : 0,
+        u.commission_free_start_at || null,
+        u.commission_free_end_at || null,
+        u.commission_free_duration_value ?? null,
+        u.commission_free_duration_unit || null,
         u.kyc_data ? JSON.stringify(u.kyc_data) : null,
         u.notifications ? JSON.stringify(u.notifications) : null,
         u.addresses ? JSON.stringify(u.addresses) : null,
@@ -606,12 +671,14 @@ function saveProductsToDisk() {
         stock, status, image_url, video_url, vendor_type, sku, brand, badge,
         is_featured, special_offer_id, weight_kg, moq, country_source, import_cost_bdt,
         supplier_location, meta_title, meta_keywords, meta_description, courier_status,
+        attributes_enabled, colors_json, sizes_json, views_count,
         created_at, updated_at
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
+        ?, ?, ?, ?,
         ?, ?
       )
       ON CONFLICT(id) DO UPDATE SET
@@ -641,12 +708,19 @@ function saveProductsToDisk() {
         meta_keywords = excluded.meta_keywords,
         meta_description = excluded.meta_description,
         courier_status = excluded.courier_status,
+        attributes_enabled = excluded.attributes_enabled,
+        colors_json = excluded.colors_json,
+        sizes_json = excluded.sizes_json,
+        views_count = MAX(products.views_count, excluded.views_count),
         updated_at = excluded.updated_at
     `);
 
     for (const p of products) {
+      const hasColors = Array.isArray(p.colors) && p.colors.length > 0;
+      const hasSizes = Array.isArray(p.sizes) && p.sizes.length > 0;
+      const attrsEnabled = Boolean(p.attributes_enabled) && (hasColors || hasSizes);
       upsert.run(
-        p.id, p.seller_id, p.seller_name || null, p.title, p.description,
+        p.id, p.seller_id || '', p.seller_name || null, p.title || '', p.description || '',
         Number(p.price || 0), p.old_price ? Number(p.old_price) : null,
         p.category || 'General', Number(p.stock || 0), p.status || 'active',
         p.image_url || null, p.video_url || null, p.vendor_type || null,
@@ -656,6 +730,10 @@ function saveProductsToDisk() {
         p.country_source || null, p.import_cost_bdt ? Number(p.import_cost_bdt) : null,
         p.supplier_location || null, p.meta_title || null, p.meta_keywords || null,
         p.meta_description || null, p.courier_status || 'locked',
+        attrsEnabled ? 1 : 0,
+        attrsEnabled && hasColors ? JSON.stringify(p.colors) : null,
+        attrsEnabled && hasSizes ? JSON.stringify(p.sizes) : null,
+        Number(p.views_count || 0),
         p.created_at || new Date().toISOString(), p.updated_at || new Date().toISOString()
       );
     }
@@ -703,7 +781,7 @@ function saveOrdersToDisk() {
       INSERT INTO orders (
         id, buyer_id, buyer_name, buyer_customer_id, buyer_phone, buyer_address, buyer_district,
         items, total_amount, sale_amount, marketplace_commission_type, marketplace_commission_percent,
-        marketplace_commission_amount, cod_fee, cod_commission_amount, seller_earnings, is_cod,
+        marketplace_commission_amount, commission_free_applied, cod_fee, cod_commission_amount, seller_earnings, is_cod,
         payment_method, payment_gateway, is_advance_paid, requires_advance, advance_percent,
         advance_amount, paid_amount, due_amount, payment_choice, sender_number, payment_sender_account,
         sender_phone, transaction_id, trx_id, payment_status, payment_verified_at, payment_verified_by,
@@ -714,14 +792,14 @@ function saveOrdersToDisk() {
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?, ?
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, ?
       )
       ON CONFLICT(id) DO UPDATE SET
         buyer_id = excluded.buyer_id,
@@ -736,6 +814,7 @@ function saveOrdersToDisk() {
         marketplace_commission_type = excluded.marketplace_commission_type,
         marketplace_commission_percent = excluded.marketplace_commission_percent,
         marketplace_commission_amount = excluded.marketplace_commission_amount,
+        commission_free_applied = excluded.commission_free_applied,
         cod_fee = excluded.cod_fee,
         cod_commission_amount = excluded.cod_commission_amount,
         seller_earnings = excluded.seller_earnings,
@@ -783,13 +862,14 @@ function saveOrdersToDisk() {
         o.id, o.buyer_id, o.buyer_name || 'Customer', o.buyer_customer_id || null,
         o.buyer_phone || null, o.buyer_address || null, o.buyer_district || null,
         JSON.stringify(o.items || []), Number(o.total_amount || 0),
-        o.sale_amount ? Number(o.sale_amount) : null,
+        o.sale_amount !== undefined && o.sale_amount !== null ? Number(o.sale_amount) : null,
         o.marketplace_commission_type || null,
-        o.marketplace_commission_percent ? Number(o.marketplace_commission_percent) : null,
-        o.marketplace_commission_amount ? Number(o.marketplace_commission_amount) : null,
+        o.marketplace_commission_percent !== undefined && o.marketplace_commission_percent !== null ? Number(o.marketplace_commission_percent) : null,
+        o.marketplace_commission_amount !== undefined && o.marketplace_commission_amount !== null ? Number(o.marketplace_commission_amount) : null,
+        o.commission_free_applied ? 1 : 0,
         o.cod_fee ? Number(o.cod_fee) : null,
-        o.cod_commission_amount ? Number(o.cod_commission_amount) : null,
-        o.seller_earnings ? Number(o.seller_earnings) : null,
+        o.cod_commission_amount !== undefined && o.cod_commission_amount !== null ? Number(o.cod_commission_amount) : null,
+        o.seller_earnings !== undefined && o.seller_earnings !== null ? Number(o.seller_earnings) : null,
         o.is_cod ? 1 : 0, o.payment_method || 'bKash Direct',
         o.payment_gateway || 'bKash Direct', o.is_advance_paid ? 1 : 0,
         o.requires_advance ? 1 : 0,
@@ -1584,11 +1664,43 @@ function ensureStorage() {
       saveUsersToDisk();
     }
 
-    // 4. Commission Settings Initialization
-    if (fs.existsSync(COMMISSION_FILE)) {
+    // 4. Commission Settings Initialization (Dual-source: SQLite + JSON)
+    const dbCommRow = sqlite.prepare("SELECT * FROM commission_settings WHERE id = 'singleton'").get() as any;
+    if (dbCommRow) {
+      let parsedCats: any[] = [];
+      let parsedSellers: any[] = [];
+      try {
+        parsedCats = typeof dbCommRow.category_commissions === 'string' ? JSON.parse(dbCommRow.category_commissions) : [];
+      } catch {}
+      try {
+        parsedSellers = typeof dbCommRow.seller_commissions === 'string' ? JSON.parse(dbCommRow.seller_commissions) : [];
+      } catch {}
+      commissionSettings = {
+        platform_commission_enabled: Boolean(dbCommRow.platform_commission_enabled),
+        category_commission_enabled: Boolean(dbCommRow.category_commission_enabled),
+        seller_commission_enabled: Boolean(dbCommRow.seller_commission_enabled),
+        retailer_commission_percent: Number(dbCommRow.retailer_commission_percent ?? 3.0),
+        wholesaler_commission_percent: Number(dbCommRow.wholesaler_commission_percent ?? 2.0),
+        importer_commission_percent: Number(dbCommRow.importer_commission_percent ?? 1.5),
+        cod_commission_percent: Number(dbCommRow.cod_commission_percent ?? 2.0),
+        cod_fee: Number(dbCommRow.cod_fee ?? 0),
+        category_commissions: Array.isArray(parsedCats) ? parsedCats : [],
+        seller_commissions: Array.isArray(parsedSellers) ? parsedSellers : [],
+        new_seller_commission_free_enabled: Boolean(dbCommRow.new_seller_commission_free_enabled),
+        new_seller_commission_free_duration: normalizeCommissionFreeDuration(dbCommRow.new_seller_commission_free_duration, 30),
+        new_seller_commission_free_unit: normalizeCommissionFreeUnit(dbCommRow.new_seller_commission_free_unit),
+        updated_at: dbCommRow.updated_at || new Date().toISOString(),
+      };
+    } else if (fs.existsSync(COMMISSION_FILE)) {
       try {
         const commData = fs.readFileSync(COMMISSION_FILE, 'utf-8');
-        commissionSettings = JSON.parse(commData);
+        const parsedFileComm = JSON.parse(commData);
+        commissionSettings = {
+          ...parsedFileComm,
+          new_seller_commission_free_enabled: Boolean(parsedFileComm?.new_seller_commission_free_enabled),
+          new_seller_commission_free_duration: normalizeCommissionFreeDuration(parsedFileComm?.new_seller_commission_free_duration, 30),
+          new_seller_commission_free_unit: normalizeCommissionFreeUnit(parsedFileComm?.new_seller_commission_free_unit),
+        };
       } catch (_) {
         commissionSettings = null;
       }
@@ -1941,6 +2053,45 @@ export const db = {
       customer_id = generateCustomerId();
     }
 
+    // Snapshot New Seller Commission-Free Period ONLY at Seller account creation when enabled
+    let commissionFreeSnapshot: {
+      commission_free_start_at: string | null;
+      commission_free_end_at: string | null;
+      commission_free_duration_value: number | null;
+      commission_free_duration_unit: CommissionFreeDurationUnit | null;
+    } = {
+      commission_free_start_at: null,
+      commission_free_end_at: null,
+      commission_free_duration_value: null,
+      commission_free_duration_unit: null,
+    };
+
+    if (userData.role === 'seller') {
+      if (userData.commission_free_start_at && userData.commission_free_end_at) {
+        commissionFreeSnapshot = {
+          commission_free_start_at: userData.commission_free_start_at,
+          commission_free_end_at: userData.commission_free_end_at,
+          commission_free_duration_value: userData.commission_free_duration_value ?? null,
+          commission_free_duration_unit: userData.commission_free_duration_unit ?? null,
+        };
+      } else {
+        const commSettings = this.getCommissionSettings();
+        if (commSettings?.new_seller_commission_free_enabled) {
+          const window = computeCommissionFreeWindow(
+            now,
+            commSettings.new_seller_commission_free_duration ?? 30,
+            commSettings.new_seller_commission_free_unit ?? 'days'
+          );
+          commissionFreeSnapshot = {
+            commission_free_start_at: window.start_at,
+            commission_free_end_at: window.end_at,
+            commission_free_duration_value: window.duration_value,
+            commission_free_duration_unit: window.duration_unit,
+          };
+        }
+      }
+    }
+
     const newUser: User = {
       ...userData,
       email: userData.email.trim().toLowerCase(),
@@ -1954,6 +2105,7 @@ export const db = {
       moderation_warnings: Array.isArray(userData.moderation_warnings)
         ? userData.moderation_warnings
         : [],
+      ...commissionFreeSnapshot,
       created_at: now,
       updated_at: now,
     };
@@ -2073,6 +2225,7 @@ export const db = {
         seller_status: seller.seller_status || 'pending',
         productCount: sellerProducts.length,
         totalSalesAmount: Number(totalSales.toFixed(2)),
+        commission_free_status: getCommissionFreeStatus(seller),
       };
     });
   },
@@ -2311,6 +2464,24 @@ export const db = {
     return user;
   },
 
+  updateUserKycPaths(id: string, kycUpdates: Partial<KycData>): User | undefined {
+    const user = users.find((u) => u.id === id);
+    if (!user) return undefined;
+
+    user.kyc_data = {
+      ...(user.kyc_data || {}),
+      ...kycUpdates,
+      updated_at: new Date().toISOString(),
+    };
+    user.updated_at = new Date().toISOString();
+    saveUsersToDisk();
+    return user;
+  },
+
+  getAllUsersSnapshot(): User[] {
+    return users;
+  },
+
   // Admin stats
   getAdminOverviewStats() {
     const sellerCount = users.filter((u) => u.role === 'seller').length;
@@ -2546,20 +2717,35 @@ export const db = {
       deliveredOrdersCount++;
       totalDeliveredSales += orderGross;
 
-      const fullOrderGross = Number(order.total_amount || 0);
+      const allItemsSubtotal = order.items.reduce(
+        (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1),
+        0
+      );
+      const fullOrderItemsGross =
+        allItemsSubtotal > 0
+          ? allItemsSubtotal
+          : Number((order as any).sale_amount || order.total_amount || 0);
       const shareRatio =
-        fullOrderGross > 0 && orderGross < fullOrderGross
-          ? Math.min(1, orderGross / fullOrderGross)
-          : 1;
+        sellerItems.length === order.items.length || orderGross >= fullOrderItemsGross
+          ? 1
+          : fullOrderItemsGross > 0
+            ? Math.min(1, orderGross / fullOrderItemsGross)
+            : 1;
 
-      // 1. Marketplace Commission Deduction (Priority: Stored Order Amount > Seller Override > Category > Platform)
+      // 1. Marketplace Commission Deduction
+      // Priority: Commission-Free Period / Waived Order > Stored Order Amount > Seller Override > Category > Platform
+      const orderPlacedInFreeWindow = isOrderInCommissionFreeWindow(sellerUser, order.created_at);
       let orderMarketplaceCommission = 0;
-      if (
+      if (Boolean((order as any).commission_free_applied) || order.marketplace_commission_type === 'none') {
+        orderMarketplaceCommission = 0;
+      } else if (
         order.marketplace_commission_amount !== undefined &&
         order.marketplace_commission_amount !== null &&
         Number(order.marketplace_commission_amount) > 0
       ) {
         orderMarketplaceCommission = Number(order.marketplace_commission_amount) * shareRatio;
+      } else if (orderPlacedInFreeWindow) {
+        orderMarketplaceCommission = 0;
       } else if (sellerOverridePercent > 0) {
         orderMarketplaceCommission = (orderGross * sellerOverridePercent) / 100;
       } else if (sellerItems.length > 0) {
@@ -2705,7 +2891,164 @@ export const db = {
       storeName: snap.sellerUser?.store_name || snap.sellerUser?.name,
       shopId: snap.sellerUser?.shop_id,
       businessType: snap.sellerUser?.business_type,
+      commissionFreeStatus: getCommissionFreeStatus(snap.sellerUser),
       recentOrders: snap.recentOrders.slice(0, 10),
+    };
+  },
+
+  /**
+   * Authoritative server-side order commission calculator.
+   * Respects New Seller Commission-Free Period at order placement timestamp (0% platform/category/seller commission),
+   * while applying COD Commission & Delivery Charges normally, and automatically activating standard priority after expiry.
+   */
+  calculateOrderCommissionBreakdown(params: {
+    items: OrderItem[];
+    orderCreatedAt?: string;
+    isCod: boolean;
+    deliveryFee?: number;
+    fallbackTotalAmount?: number;
+  }) {
+    const commSettings = this.getCommissionSettings();
+    const createdAtIso = params.orderCreatedAt || new Date().toISOString();
+    const items = Array.isArray(params.items) ? params.items : [];
+
+    const resolveCategoryPercent = (categoryRaw?: string): { percent: number; matched: boolean } => {
+      if (!commSettings?.category_commission_enabled || !categoryRaw) {
+        return { percent: 0, matched: false };
+      }
+      const catLower = String(categoryRaw).trim().toLowerCase();
+      const matched = commSettings.category_commissions?.find((c: any) => {
+        if (!c.is_active) return false;
+        const nameLower = String(c.category_name || '').trim().toLowerCase();
+        const idLower = String(c.category_id || '').trim().toLowerCase();
+        return (
+          idLower === catLower ||
+          nameLower === catLower ||
+          nameLower.includes(catLower) ||
+          catLower.includes(nameLower.split('&')[0].trim())
+        );
+      });
+      if (matched && Number(matched.category_commission_percent || 0) > 0) {
+        return { percent: Number(matched.category_commission_percent), matched: true };
+      }
+      return { percent: 0, matched: false };
+    };
+
+    const resolveSellerPercent = (sellerId?: string, sellerUser?: User): {
+      type: 'seller' | 'category' | 'platform' | 'none';
+      percent: number;
+      commissionFree: boolean;
+    } => {
+      if (isOrderInCommissionFreeWindow(sellerUser, createdAtIso)) {
+        return { type: 'none', percent: 0, commissionFree: true };
+      }
+      if (commSettings?.seller_commission_enabled && sellerId) {
+        const customRule = commSettings.seller_commissions?.find(
+          (s: any) => s.seller_id === sellerId && s.seller_commission_active
+        );
+        if (customRule && Number(customRule.seller_commission_percent || 0) > 0) {
+          return {
+            type: 'seller',
+            percent: Number(customRule.seller_commission_percent),
+            commissionFree: false,
+          };
+        }
+        if (sellerUser?.seller_commission_active && Number(sellerUser?.seller_commission_percent || 0) > 0) {
+          return {
+            type: 'seller',
+            percent: Number(sellerUser.seller_commission_percent),
+            commissionFree: false,
+          };
+        }
+      }
+      return { type: 'platform', percent: 0, commissionFree: false };
+    };
+
+    const resolvePlatformPercent = (sellerUser?: User): number => {
+      if (!commSettings?.platform_commission_enabled) return 0;
+      const bType = String(sellerUser?.business_type || 'Retailer').toLowerCase();
+      if (bType.includes('whole')) return Number(commSettings.wholesaler_commission_percent ?? 2.0);
+      if (bType.includes('import')) return Number(commSettings.importer_commission_percent ?? 1.5);
+      return Number(commSettings.retailer_commission_percent ?? 3.0);
+    };
+
+    let saleAmount = 0;
+    let totalMarketplaceCommission = 0;
+    let anyCommissionFree = false;
+    let allCommissionFree = items.length > 0;
+    let primaryType: 'seller' | 'category' | 'platform' | 'none' = 'none';
+
+    for (const item of items) {
+      const lineAmount = Math.max(0, Number(item.price || 0) * Number(item.quantity || 1));
+      saleAmount += lineAmount;
+      const prod = products.find((p) => p.id === item.product_id);
+      const sellerId = item.seller_id || prod?.seller_id;
+      const sellerUser = sellerId ? users.find((u) => u.id === sellerId) : undefined;
+
+      const sellerCheck = resolveSellerPercent(sellerId, sellerUser);
+      if (sellerCheck.commissionFree) {
+        anyCommissionFree = true;
+        continue;
+      }
+
+      allCommissionFree = false;
+      let lineType: 'seller' | 'category' | 'platform' | 'none' = 'none';
+      let linePct = 0;
+
+      if (sellerCheck.type === 'seller' && sellerCheck.percent > 0) {
+        lineType = 'seller';
+        linePct = sellerCheck.percent;
+      } else {
+        const catCheck = resolveCategoryPercent(prod?.category || (item as any).category);
+        if (catCheck.matched && catCheck.percent > 0) {
+          lineType = 'category';
+          linePct = catCheck.percent;
+        } else if (commSettings?.platform_commission_enabled) {
+          lineType = 'platform';
+          linePct = resolvePlatformPercent(sellerUser);
+        }
+      }
+
+      if (primaryType === 'none' && lineType !== 'none') {
+        primaryType = lineType;
+      }
+      totalMarketplaceCommission += (lineAmount * linePct) / 100;
+    }
+
+    if (items.length === 0 && params.fallbackTotalAmount) {
+      saleAmount = Math.max(0, Number(params.fallbackTotalAmount) - Number(params.deliveryFee || 0));
+      allCommissionFree = false;
+    }
+
+    saleAmount = Math.round(saleAmount * 100) / 100;
+    totalMarketplaceCommission = Math.round(totalMarketplaceCommission * 100) / 100;
+
+    // COD Charge & Delivery Charge always apply normally regardless of Commission-Free Period
+    const codPercent = params.isCod ? Number(commSettings?.cod_commission_percent ?? 0) : 0;
+    const codFlatFee = params.isCod ? Number(commSettings?.cod_fee ?? 0) : 0;
+    const codCommissionAmount = params.isCod
+      ? Math.round((((saleAmount * codPercent) / 100) + codFlatFee) * 100) / 100
+      : 0;
+
+    const effectivePercent =
+      saleAmount > 0 && totalMarketplaceCommission > 0
+        ? Math.round(((totalMarketplaceCommission / saleAmount) * 100) * 100) / 100
+        : 0;
+
+    const sellerEarnings = Math.max(
+      0,
+      Math.round((saleAmount - totalMarketplaceCommission - codCommissionAmount) * 100) / 100
+    );
+
+    return {
+      sale_amount: saleAmount,
+      marketplace_commission_type: allCommissionFree ? ('none' as const) : primaryType,
+      marketplace_commission_percent: allCommissionFree ? 0 : effectivePercent,
+      marketplace_commission_amount: allCommissionFree ? 0 : totalMarketplaceCommission,
+      commission_free_applied: anyCommissionFree && totalMarketplaceCommission === 0,
+      cod_fee: codFlatFee,
+      cod_commission_amount: codCommissionAmount,
+      seller_earnings: sellerEarnings,
     };
   },
 
@@ -2769,7 +3112,7 @@ export const db = {
   findRecentDuplicateOrder(params: {
     buyer_id?: string;
     buyer_phone?: string;
-    items?: { product_id: string; quantity: number }[];
+    items?: { product_id: string; quantity: number; selected_color?: string; selected_size?: string }[];
     total_amount?: number;
     windowMs?: number;
   }): Order | undefined {
@@ -2780,9 +3123,12 @@ export const db = {
     const reqItems = Array.isArray(params.items) ? params.items : [];
     if (!buyerId || !cleanPhone || reqItems.length === 0 || targetAmount <= 0) return undefined;
 
-    const buildSig = (list: { product_id: string; quantity: number }[]) =>
+    const buildSig = (list: { product_id: string; quantity: number; selected_color?: string; selected_size?: string }[]) =>
       list
-        .map((i) => `${String(i.product_id || '').trim()}:${Math.max(1, Math.floor(Number(i.quantity || 1)))}`)
+        .map(
+          (i) =>
+            `${String(i.product_id || '').trim()}:${Math.max(1, Math.floor(Number(i.quantity || 1)))}:${String(i.selected_color || '').trim()}:${String(i.selected_size || '').trim()}`
+        )
         .sort()
         .join('|');
 
@@ -2962,7 +3308,12 @@ export const db = {
       const recentDup = this.findRecentDuplicateOrder({
         buyer_id: orderData.buyer_id,
         buyer_phone: orderData.buyer_phone,
-        items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
+        items: items.map((i) => ({
+          product_id: i.product_id,
+          quantity: i.quantity,
+          selected_color: i.selected_color,
+          selected_size: i.selected_size,
+        })),
         total_amount: Number(orderData.total_amount || 0),
         windowMs: 20000,
       });
@@ -3141,6 +3492,9 @@ export const db = {
         importer_commission_percent: 1.5,
         cod_commission_percent: 2.0,
         cod_fee: 0,
+        new_seller_commission_free_enabled: false,
+        new_seller_commission_free_duration: 30,
+        new_seller_commission_free_unit: 'days' as CommissionFreeDurationUnit,
         category_commissions: [
           { category_id: 'cat-fashion', category_name: 'Fashion & Apparel', category_commission_percent: 5.0, is_active: true, updated_at: new Date().toISOString() },
           { category_id: 'cat-electronics', category_name: 'Electronics & Tech', category_commission_percent: 3.0, is_active: true, updated_at: new Date().toISOString() },
@@ -3155,18 +3509,132 @@ export const db = {
         updated_at: new Date().toISOString(),
       };
       saveCommissionToDisk();
+    } else {
+      commissionSettings.new_seller_commission_free_enabled = Boolean(
+        commissionSettings.new_seller_commission_free_enabled
+      );
+      commissionSettings.new_seller_commission_free_duration = normalizeCommissionFreeDuration(
+        commissionSettings.new_seller_commission_free_duration,
+        30
+      );
+      commissionSettings.new_seller_commission_free_unit = normalizeCommissionFreeUnit(
+        commissionSettings.new_seller_commission_free_unit
+      );
     }
     return commissionSettings;
   },
 
   updateCommissionSettings(newSettings: any) {
-    commissionSettings = {
-      ...this.getCommissionSettings(),
+    const current = this.getCommissionSettings();
+    const merged = {
+      ...current,
       ...newSettings,
+      new_seller_commission_free_enabled:
+        newSettings?.new_seller_commission_free_enabled !== undefined
+          ? Boolean(newSettings.new_seller_commission_free_enabled)
+          : Boolean(current.new_seller_commission_free_enabled),
+      new_seller_commission_free_duration:
+        newSettings?.new_seller_commission_free_duration !== undefined
+          ? normalizeCommissionFreeDuration(newSettings.new_seller_commission_free_duration, 30)
+          : normalizeCommissionFreeDuration(current.new_seller_commission_free_duration, 30),
+      new_seller_commission_free_unit:
+        newSettings?.new_seller_commission_free_unit !== undefined
+          ? normalizeCommissionFreeUnit(newSettings.new_seller_commission_free_unit)
+          : normalizeCommissionFreeUnit(current.new_seller_commission_free_unit),
       updated_at: new Date().toISOString(),
     };
+    commissionSettings = merged;
     saveCommissionToDisk();
     return commissionSettings;
+  },
+
+  recordActivityLog(entry: {
+    action: string;
+    category?: string;
+    actor_id?: string;
+    actor_name?: string;
+    actor_email?: string;
+    actor_role?: string;
+    ip?: string;
+    status?: 'success' | 'pending' | 'failed';
+    details: string;
+    metadata?: Record<string, unknown>;
+  }) {
+    const id = `log_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const createdAt = new Date().toISOString();
+    sqlite
+      .prepare(
+        `INSERT INTO activity_logs (
+          id, action, category, actor_id, actor_name, actor_email, actor_role, ip, status, details, metadata, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        entry.action,
+        entry.category || 'system',
+        entry.actor_id || null,
+        entry.actor_name || null,
+        entry.actor_email || null,
+        entry.actor_role || null,
+        entry.ip || '127.0.0.1',
+        entry.status || 'success',
+        entry.details,
+        entry.metadata ? JSON.stringify(entry.metadata) : null,
+        createdAt
+      );
+    return {
+      id,
+      action: entry.action,
+      category: entry.category || 'system',
+      user: entry.actor_email || entry.actor_name || 'system',
+      actor_id: entry.actor_id,
+      actor_name: entry.actor_name,
+      actor_role: entry.actor_role,
+      ip: entry.ip || '127.0.0.1',
+      status: entry.status || 'success',
+      details: entry.details,
+      metadata: entry.metadata || null,
+      timestamp: createdAt,
+      created_at: createdAt,
+    };
+  },
+
+  getActivityLogs(options?: { category?: string; limit?: number }) {
+    const limit = Math.min(500, Math.max(1, Number(options?.limit || 100)));
+    const rows = options?.category
+      ? (sqlite
+          .prepare('SELECT * FROM activity_logs WHERE category = ? ORDER BY created_at DESC LIMIT ?')
+          .all(options.category, limit) as any[])
+      : (sqlite
+          .prepare('SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT ?')
+          .all(limit) as any[]);
+
+    return rows.map((r) => {
+      let parsedMeta: any = null;
+      if (typeof r.metadata === 'string' && r.metadata) {
+        try {
+          parsedMeta = JSON.parse(r.metadata);
+        } catch {
+          parsedMeta = null;
+        }
+      }
+      return {
+        id: r.id,
+        action: r.action,
+        category: r.category,
+        user: r.actor_email || r.actor_name || 'system',
+        actor_id: r.actor_id || undefined,
+        actor_name: r.actor_name || undefined,
+        actor_email: r.actor_email || undefined,
+        actor_role: r.actor_role || undefined,
+        ip: r.ip || '127.0.0.1',
+        status: r.status || 'success',
+        details: r.details,
+        metadata: parsedMeta,
+        timestamp: r.created_at,
+        created_at: r.created_at,
+      };
+    });
   },
 
   // ==========================================
@@ -3784,5 +4252,175 @@ export const db = {
     const enriched = this.getAllSellerWithdrawals().find((w) => w.id === updated.id) || updated;
     return { success: true, withdrawal: enriched };
   },
+
+  // --- Platform Expenses Ledger & Lightweight Telemetry Events ---
+  getPlatformExpenses(): PlatformExpense[] {
+    try {
+      const rows = sqlite
+        .prepare('SELECT * FROM platform_expenses ORDER BY expense_date DESC, created_at DESC')
+        .all() as any[];
+      return rows.map((r) => ({
+        id: String(r.id),
+        category: (r.category || 'operational') as PlatformExpense['category'],
+        title: String(r.title || ''),
+        amount: Number(r.amount || 0),
+        expense_date: String(r.expense_date || ''),
+        notes: r.notes || undefined,
+        created_by: r.created_by || undefined,
+        created_at: String(r.created_at || ''),
+        updated_at: String(r.updated_at || ''),
+      }));
+    } catch (err) {
+      console.error('Error reading platform_expenses:', err);
+      return [];
+    }
+  },
+
+  createPlatformExpense(input: {
+    category: 'operational' | 'marketing' | 'refund' | 'other';
+    title: string;
+    amount: number;
+    expense_date: string;
+    notes?: string;
+    created_by?: string;
+  }): PlatformExpense {
+    const id = `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const now = new Date().toISOString();
+    const record: PlatformExpense = {
+      id,
+      category: input.category,
+      title: input.title.trim(),
+      amount: Math.max(0, Number(input.amount || 0)),
+      expense_date: input.expense_date,
+      notes: input.notes?.trim() || undefined,
+      created_by: input.created_by || undefined,
+      created_at: now,
+      updated_at: now,
+    };
+    sqlite
+      .prepare(
+        `INSERT INTO platform_expenses (id, category, title, amount, expense_date, notes, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        record.id,
+        record.category,
+        record.title,
+        record.amount,
+        record.expense_date,
+        record.notes || null,
+        record.created_by || null,
+        record.created_at,
+        record.updated_at
+      );
+    return record;
+  },
+
+  deletePlatformExpense(id: string): boolean {
+    const info = sqlite.prepare('DELETE FROM platform_expenses WHERE id = ?').run(id);
+    return Number(info.changes || 0) > 0;
+  },
+
+  recordAnalyticsEvent(input: {
+    event_type: 'product_view' | 'page_view' | 'checkout_start';
+    product_id?: string;
+    seller_id?: string;
+    category?: string;
+    page_path?: string;
+    referrer_source?: 'direct' | 'search' | 'social' | 'referral' | 'campaign';
+    device_type?: 'desktop' | 'mobile' | 'tablet';
+    session_id?: string;
+  }): AnalyticsEventRecord {
+    const id = `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const now = new Date().toISOString();
+    const allowedSources = ['direct', 'search', 'social', 'referral', 'campaign'];
+    const allowedDevices = ['desktop', 'mobile', 'tablet'];
+    const refSource = allowedSources.includes(String(input.referrer_source || '').toLowerCase())
+      ? (String(input.referrer_source).toLowerCase() as AnalyticsEventRecord['referrer_source'])
+      : 'direct';
+    const devType = allowedDevices.includes(String(input.device_type || '').toLowerCase())
+      ? (String(input.device_type).toLowerCase() as AnalyticsEventRecord['device_type'])
+      : 'desktop';
+
+    let resolvedSellerId = input.seller_id;
+    let resolvedCategory = input.category;
+    if (input.event_type === 'product_view' && input.product_id) {
+      const prod = products.find((p) => p.id === input.product_id);
+      if (prod) {
+        resolvedSellerId = resolvedSellerId || prod.seller_id;
+        resolvedCategory = resolvedCategory || prod.category;
+        prod.views_count = Number(prod.views_count || 0) + 1;
+      }
+      try {
+        sqlite
+          .prepare('UPDATE products SET views_count = COALESCE(views_count, 0) + 1 WHERE id = ?')
+          .run(input.product_id);
+      } catch {}
+    }
+
+    const record: AnalyticsEventRecord = {
+      id,
+      event_type: input.event_type,
+      product_id: input.product_id || undefined,
+      seller_id: resolvedSellerId || undefined,
+      category: resolvedCategory || undefined,
+      page_path: input.page_path || undefined,
+      referrer_source: refSource,
+      device_type: devType,
+      session_id: input.session_id || undefined,
+      created_at: now,
+    };
+
+    try {
+      sqlite
+        .prepare(
+          `INSERT INTO analytics_events (id, event_type, product_id, seller_id, category, page_path, referrer_source, device_type, session_id, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          record.id,
+          record.event_type,
+          record.product_id || null,
+          record.seller_id || null,
+          record.category || null,
+          record.page_path || null,
+          record.referrer_source,
+          record.device_type,
+          record.session_id || null,
+          record.created_at
+        );
+    } catch (err) {
+      console.error('Error recording analytics_event:', err);
+    }
+    return record;
+  },
+
+  getAnalyticsEvents(sinceIso?: string): AnalyticsEventRecord[] {
+    try {
+      const rows = sinceIso
+        ? (sqlite
+            .prepare('SELECT * FROM analytics_events WHERE created_at >= ? ORDER BY created_at DESC LIMIT 50000')
+            .all(sinceIso) as any[])
+        : (sqlite
+            .prepare('SELECT * FROM analytics_events ORDER BY created_at DESC LIMIT 50000')
+            .all() as any[]);
+      return rows.map((r) => ({
+        id: String(r.id),
+        event_type: r.event_type as AnalyticsEventRecord['event_type'],
+        product_id: r.product_id || undefined,
+        seller_id: r.seller_id || undefined,
+        category: r.category || undefined,
+        page_path: r.page_path || undefined,
+        referrer_source: (r.referrer_source || 'direct') as AnalyticsEventRecord['referrer_source'],
+        device_type: (r.device_type || 'desktop') as AnalyticsEventRecord['device_type'],
+        session_id: r.session_id || undefined,
+        created_at: String(r.created_at || ''),
+      }));
+    } catch (err) {
+      console.error('Error reading analytics_events:', err);
+      return [];
+    }
+  },
 };
+
 

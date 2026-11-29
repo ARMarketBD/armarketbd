@@ -13,6 +13,8 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { adminApi, CustomerRecord } from '../../../services/adminApi';
+import { PaginationControl } from '../../PaginationControl';
+import { usePagination } from '../../../hooks/usePagination';
 
 interface ManageCustomersViewProps {
   onShowToast: (msg: string) => void;
@@ -52,6 +54,12 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
       (c.phone && c.phone.toLowerCase().includes(query))
     );
   });
+
+  const customersPagination = usePagination({
+    totalItems: filtered.length,
+    resetKey: [searchQuery],
+  });
+  const paginatedCustomers = customersPagination.paginateItems(filtered);
 
   return (
     <div className="space-y-6">
@@ -115,7 +123,7 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.map((cust) => (
+              {paginatedCustomers.map((cust) => (
                 <tr key={cust.id} className="hover:bg-slate-50/70 transition-colors">
                   <td className="py-3 px-4">
                     <span className="text-[11px] font-mono font-extrabold px-2 py-0.5 rounded-md bg-slate-900 text-teal-300 border border-teal-500/30 shadow-2xs">
@@ -171,6 +179,15 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
             </tbody>
           </table>
         </div>
+        <PaginationControl
+          page={customersPagination.page}
+          pageSize={customersPagination.pageSize}
+          totalItems={filtered.length}
+          totalPages={customersPagination.totalPages}
+          itemLabel="customers"
+          onPageChange={customersPagination.setPage}
+          onPageSizeChange={customersPagination.setPageSize}
+        />
       </div>
     </div>
   );

@@ -11,6 +11,7 @@ import {
   MapPin,
   Clock
 } from 'lucide-react';
+import { useSiteBranding } from '../hooks/useSiteBranding';
 
 interface FooterProps {
   onNavigatePage: (pageId: string, urlPath: string) => void;
@@ -19,8 +20,14 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({
   onNavigatePage,
 }) => {
+  const { storefrontLogoUrl } = useSiteBranding();
+  const [logoError, setLogoError] = useState(false);
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+
+  React.useEffect(() => {
+    setLogoError(false);
+  }, [storefrontLogoUrl]);
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,14 +88,26 @@ export const Footer: React.FC<FooterProps> = ({
           {/* Company Brand Column */}
           <div className="lg:col-span-2 space-y-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#008080] text-white flex items-center justify-center font-bold shadow-md">
-                <Store className="w-5 h-5" />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-2xl font-bold tracking-tight text-white font-display">
-                  AR <span className="text-[#008080]">Market BD</span>
-                </span>
-              </div>
+              {storefrontLogoUrl && !logoError ? (
+                <img
+                  src={storefrontLogoUrl}
+                  alt="Storefront Logo"
+                  referrerPolicy="no-referrer"
+                  onError={() => setLogoError(true)}
+                  className="h-10 sm:h-12 w-auto max-w-[220px] object-contain"
+                />
+              ) : (
+                <>
+                  <div className="w-9 h-9 rounded-xl bg-[#008080] text-white flex items-center justify-center font-bold shadow-md">
+                    <Store className="w-5 h-5" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-2xl font-bold tracking-tight text-white font-display">
+                      AR <span className="text-[#008080]">Market BD</span>
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
 
             <p className="text-xs text-slate-400 leading-relaxed max-w-sm">

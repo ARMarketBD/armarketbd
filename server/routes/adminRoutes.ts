@@ -1,8 +1,13 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
+import multer from 'multer';
+import sharp from 'sharp';
+import bcrypt from 'bcryptjs';
 import { GoogleGenAI } from '@google/genai';
 import { db } from '../db';
+import { sqlite } from '../db/drizzle';
 import { authMiddleware, requireRole } from '../middleware/security';
 import {
   getIvrSettings,
@@ -23,12 +28,55 @@ import {
   enqueueReprocessAllAssets,
   getImageQueueStats,
 } from '../services/imageOptimizationService';
+import {
+  BrandingValidationError,
+  MAX_BRANDING_FILE_BYTES,
+  getMarketplaceAdminState,
+  isValidBrandingSlot,
+  resetBrandingLogo,
+  saveMarketplaceGovernanceSettings,
+  uploadBrandingLogo,
+} from '../services/brandingService';
 import { blogService } from '../services/blogService';
 import {
   marketFeedReportService,
   ModerationActionName,
   subscribeReportSseClient,
 } from '../services/marketFeedReportService';
+import {
+  AnalyticsModuleKey,
+  getAnalyticsModuleData,
+  getAnalyticsOverview,
+  hasAnalyticsPermission,
+  hasFinancialAnalyticsPermission,
+  invalidateAnalyticsCache,
+  toBstDateStr,
+} from '../services/analyticsService';
+import {
+  LEVEL_PERMISSIONS,
+  LevelChangeType,
+  LevelRoleScope,
+  LevelTierKey,
+  QualifiedLevelTierKey,
+  canSeeLevelMenu,
+  evaluateAllLevels,
+  evaluateUserLevel,
+  getCustomerLevelAdminData,
+  getCustomerOrderSummariesMap,
+  getLevelConfigs,
+  getLevelHistory,
+  getLevelHistoryPaginated,
+  getLevelOverviewData,
+  getSellerLevelAdminData,
+  getUserLevelPermissionsMap,
+  hasLevelPermission,
+  manualChangeUserLevel,
+  updateCustomerLevelRequirements,
+  updateGracePeriodConfig,
+  updateSellerBadgeAsset,
+  updateSellerLevelRequirements,
+} from '../services/levelService';
+import { parsePaginationQuery, paginateArray } from '../utils/pagination';
 
 export const adminRouter = Router();
 
@@ -68,9 +116,20 @@ adminRouter.get('/overview-stats', (_req: Request, res: Response): void => {
  * Returns list of all registered sellers with their account status,
  * verification state, product count, and sales volume
  */
-adminRouter.get('/sellers', (_req: Request, res: Response): void => {
+adminRouter.get('/sellers', (req: Request, res: Response): void => {
   try {
     const sellers = db.getAllSellers();
+    const pq = parsePaginationQuery(req);
+    if (pq.isPaginated) {
+      const { items, pagination } = paginateArray(sellers, pq);
+      res.json({
+        success: true,
+        count: sellers.length,
+        sellers: items,
+        pagination,
+      });
+      return;
+    }
     res.json({
       success: true,
       count: sellers.length,
@@ -89,9 +148,20 @@ adminRouter.get('/sellers', (_req: Request, res: Response): void => {
  * Returns list of all registered customers with their sequential Customer ID,
  * order volume, total expenditure, and contact info
  */
-adminRouter.get('/customers', (_req: Request, res: Response): void => {
+adminRouter.get('/customers', (req: Request, res: Response): void => {
   try {
     const customers = db.getAllCustomers();
+    const pq = parsePaginationQuery(req);
+    if (pq.isPaginated) {
+      const { items, pagination } = paginateArray(customers, pq);
+      res.json({
+        success: true,
+        count: customers.length,
+        customers: items,
+        pagination,
+      });
+      return;
+    }
     res.json({
       success: true,
       count: customers.length,
@@ -351,13 +421,24 @@ adminRouter.delete('/sellers/:id', (req: Request, res: Response): void => {
  * GET /api/admin/orders
  * Returns all marketplace orders for super admin inspection
  */
-adminRouter.get('/orders', (_req: Request, res: Response): void => {
+adminRouter.get('/orders', (req: Request, res: Response): void => {
   try {
     const orders = db.getAllOrders();
+    const pq = parsePaginationQuery(req);
+    const targetOrders = pq.isPaginated ? paginateArray(orders, pq) : null;
+    const sliceToEnrich = targetOrders ? targetOrders.items : orders;
+    const customerSummaries = getCustomerOrderSummariesMap(
+      sliceToEnrich.map((o) => String(o.buyer_id || '')).filter(Boolean)
+    );
+    const enrichedOrders = sliceToEnrich.map((o) => {
+      const custLevel = o.buyer_id ? customerSummaries.get(o.buyer_id) : undefined;
+      return custLevel ? { ...o, customer_level_summary: custLevel } : o;
+    });
     res.json({
       success: true,
       count: orders.length,
-      orders,
+      orders: enrichedOrders,
+      ...(targetOrders ? { pagination: targetOrders.pagination } : {}),
     });
   } catch (error) {
     console.error('Error fetching admin orders:', error);
@@ -459,6 +540,16 @@ const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
         normalizedStatus === 'cancelled' ? 'warning' : 'info',
         `Order Status: ${statusFormatted}`
       );
+    });
+
+    invalidateAnalyticsCache();
+
+    // Real-time automated Seller & Customer Level re-evaluation on order status updates
+    if (updated.buyer_id) {
+      evaluateUserLevel(updated.buyer_id);
+    }
+    sellerIds.forEach((sId) => {
+      evaluateUserLevel(sId);
     });
 
     res.json({
@@ -841,8 +932,20 @@ adminRouter.post('/ivr/simulate-bulk', async (_req: Request, res: Response): Pro
 /**
  * GET /api/admin/activity-logs
  */
-adminRouter.get('/activity-logs', (_req: Request, res: Response): void => {
-  const logs = [
+adminRouter.get('/activity-logs', (req: Request, res: Response): void => {
+  const persistedLogs = db.getActivityLogs({ limit: 200 }).map((row) => ({
+    id: row.id,
+    action: row.action,
+    category: row.category,
+    user: row.actor_email || row.user || row.actor_name || 'System Admin',
+    ip: row.ip || '127.0.0.1',
+    timestamp: row.created_at,
+    status: row.status || 'success',
+    details: row.details || '',
+    metadata: row.metadata,
+  }));
+
+  const baselineLogs = [
     {
       id: 'log_1',
       action: 'Super Admin Login',
@@ -889,6 +992,19 @@ adminRouter.get('/activity-logs', (_req: Request, res: Response): void => {
       details: 'HTTP-Only cookies, CSRF protection, and Rate Limiting healthy',
     },
   ];
+
+  const logs = [...persistedLogs, ...baselineLogs];
+
+  const pq = parsePaginationQuery(req);
+  if (pq.isPaginated) {
+    const { items, pagination } = paginateArray(logs, pq);
+    res.json({
+      success: true,
+      logs: items,
+      pagination,
+    });
+    return;
+  }
 
   res.json({
     success: true,
@@ -1037,9 +1153,20 @@ adminRouter.patch('/notifications/mark-read', (req: Request, res: Response): voi
 /**
  * GET /api/admin/products
  */
-adminRouter.get('/products', (_req: Request, res: Response): void => {
+adminRouter.get('/products', (req: Request, res: Response): void => {
   try {
     const products = db.getAllProducts();
+    const pq = parsePaginationQuery(req);
+    if (pq.isPaginated) {
+      const { items, pagination } = paginateArray(products, pq);
+      res.json({
+        success: true,
+        count: products.length,
+        products: items,
+        pagination,
+      });
+      return;
+    }
     res.json({
       success: true,
       count: products.length,
@@ -1304,21 +1431,43 @@ ${pTitle} হল ${pBrand}-এর একটি প্রিমিয়াম ম�
   }
 });
 
+function canManageCommissionSettings(user: Express.Request['user'] | undefined): boolean {
+  if (!user || user.role !== 'admin') return false;
+  const adminType = (user as any).admin_type;
+  const perms = Array.isArray(user.permissions)
+    ? user.permissions.map((p) => String(p).toLowerCase().trim())
+    : [];
+  const hasExplicitAccess =
+    perms.includes('all') ||
+    perms.includes('super_admin_access') ||
+    perms.includes('commission-settings') ||
+    Boolean((user as any).has_super_admin_access);
+
+  if (adminType === 'general_admin' || adminType === 'employee') {
+    return hasExplicitAccess;
+  }
+  return true;
+}
+
 /**
  * GET /api/admin/commission-settings
- * Restricted to Super Admin & Employees with Super Admin Access
+ * Restricted to Super Admin & Authorized Employees
  */
 adminRouter.get('/commission-settings', (req: Request, res: Response): void => {
   try {
-    const user = req.user;
-    if (user && user.role !== 'admin') {
-      res.status(403).json({ error: 'Access Denied: Only Super Admin & Authorized Employees can access Commission Settings.' });
+    if (!canManageCommissionSettings(req.user)) {
+      res.status(403).json({
+        success: false,
+        error: 'Access Denied: Only Super Admin & Authorized Employees can access Commission Settings.',
+      });
       return;
     }
     const settings = db.getCommissionSettings();
+    const auditLogs = db.getActivityLogs({ category: 'commission_settings', limit: 50 });
     res.json({
       success: true,
       settings,
+      auditLogs,
     });
   } catch (error) {
     console.error('Error fetching commission settings:', error);
@@ -1328,19 +1477,146 @@ adminRouter.get('/commission-settings', (req: Request, res: Response): void => {
 
 /**
  * POST /api/admin/commission-settings
- * Update commission settings
+ * Update commission settings with input validation & persistent audit logging
  */
 adminRouter.post('/commission-settings', (req: Request, res: Response): void => {
   try {
-    const user = req.user;
-    if (user && user.role !== 'admin') {
-      res.status(403).json({ error: 'Access Denied: Only Super Admin & Authorized Employees can modify Commission Settings.' });
+    if (!canManageCommissionSettings(req.user)) {
+      res.status(403).json({
+        success: false,
+        error: 'Access Denied: Only Super Admin & Authorized Employees can modify Commission Settings.',
+      });
       return;
     }
-    const updated = db.updateCommissionSettings(req.body);
+
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const sanitizedUpdates: Record<string, any> = { ...body };
+
+    if (body.new_seller_commission_free_enabled !== undefined) {
+      if (typeof body.new_seller_commission_free_enabled !== 'boolean') {
+        res.status(400).json({
+          success: false,
+          error: 'Enable New Seller Commission-Free Period must be a boolean value.',
+        });
+        return;
+      }
+      sanitizedUpdates.new_seller_commission_free_enabled = body.new_seller_commission_free_enabled;
+    }
+
+    if (body.new_seller_commission_free_duration !== undefined) {
+      const parsedDuration = Number(body.new_seller_commission_free_duration);
+      if (
+        !Number.isFinite(parsedDuration) ||
+        !Number.isInteger(parsedDuration) ||
+        parsedDuration < 1 ||
+        parsedDuration > 3650
+      ) {
+        res.status(400).json({
+          success: false,
+          error: 'Commission-Free Period duration must be a positive whole number between 1 and 3650.',
+        });
+        return;
+      }
+      sanitizedUpdates.new_seller_commission_free_duration = parsedDuration;
+    }
+
+    if (body.new_seller_commission_free_unit !== undefined) {
+      const rawUnit = String(body.new_seller_commission_free_unit).trim().toLowerCase();
+      if (rawUnit !== 'days' && rawUnit !== 'months') {
+        res.status(400).json({
+          success: false,
+          error: "Commission-Free duration unit must be 'days' or 'months'.",
+        });
+        return;
+      }
+      sanitizedUpdates.new_seller_commission_free_unit = rawUnit;
+    }
+
+    const percentFields = [
+      'retailer_commission_percent',
+      'wholesaler_commission_percent',
+      'importer_commission_percent',
+      'cod_commission_percent',
+      'cod_fee',
+    ] as const;
+    for (const field of percentFields) {
+      if (body[field] !== undefined) {
+        const num = Number(body[field]);
+        if (!Number.isFinite(num) || num < 0 || num > 100000) {
+          res.status(400).json({
+            success: false,
+            error: `Invalid non-negative numeric value for ${field}.`,
+          });
+          return;
+        }
+        sanitizedUpdates[field] = num;
+      }
+    }
+
+    const previous = db.getCommissionSettings();
+    const updated = db.updateCommissionSettings(sanitizedUpdates);
+
+    const changeParts: string[] = [];
+    if (Boolean(previous.new_seller_commission_free_enabled) !== Boolean(updated.new_seller_commission_free_enabled)) {
+      changeParts.push(
+        `New Seller Commission-Free Period ${updated.new_seller_commission_free_enabled ? 'ENABLED' : 'DISABLED'}`
+      );
+    }
+    if (
+      previous.new_seller_commission_free_duration !== updated.new_seller_commission_free_duration ||
+      previous.new_seller_commission_free_unit !== updated.new_seller_commission_free_unit
+    ) {
+      changeParts.push(
+        `Duration changed from ${previous.new_seller_commission_free_duration ?? 30} ${previous.new_seller_commission_free_unit ?? 'days'} to ${updated.new_seller_commission_free_duration} ${updated.new_seller_commission_free_unit}`
+      );
+    }
+    if (
+      previous.retailer_commission_percent !== updated.retailer_commission_percent ||
+      previous.wholesaler_commission_percent !== updated.wholesaler_commission_percent ||
+      previous.importer_commission_percent !== updated.importer_commission_percent ||
+      previous.cod_commission_percent !== updated.cod_commission_percent ||
+      previous.cod_fee !== updated.cod_fee
+    ) {
+      changeParts.push(
+        `Rates: Retail ${updated.retailer_commission_percent}%, Wholesale ${updated.wholesaler_commission_percent}%, Import ${updated.importer_commission_percent}%, COD ${updated.cod_commission_percent}%`
+      );
+    }
+    if (changeParts.length === 0) {
+      changeParts.push(
+        `Saved Commission Settings (New Seller Commission-Free Period: ${updated.new_seller_commission_free_enabled ? 'ON' : 'OFF'}, ${updated.new_seller_commission_free_duration} ${updated.new_seller_commission_free_unit})`
+      );
+    }
+
+    db.recordActivityLog({
+      action: 'Commission Settings Updated',
+      category: 'commission_settings',
+      actor_id: req.user?.id,
+      actor_name: req.user?.name,
+      actor_email: req.user?.email,
+      actor_role: req.user?.admin_type || req.user?.role,
+      ip: req.ip || '127.0.0.1',
+      status: 'success',
+      details: changeParts.join(' | '),
+      metadata: {
+        previous: {
+          new_seller_commission_free_enabled: Boolean(previous.new_seller_commission_free_enabled),
+          new_seller_commission_free_duration: previous.new_seller_commission_free_duration ?? 30,
+          new_seller_commission_free_unit: previous.new_seller_commission_free_unit ?? 'days',
+        },
+        current: {
+          new_seller_commission_free_enabled: Boolean(updated.new_seller_commission_free_enabled),
+          new_seller_commission_free_duration: updated.new_seller_commission_free_duration,
+          new_seller_commission_free_unit: updated.new_seller_commission_free_unit,
+        },
+      },
+    });
+
+    const auditLogs = db.getActivityLogs({ category: 'commission_settings', limit: 50 });
+
     res.json({
       success: true,
       settings: updated,
+      auditLogs,
       message: 'Commission settings updated successfully.',
     });
   } catch (error) {
@@ -1417,6 +1693,7 @@ const handleVerifyPaymentRequest = async (req: Request, res: Response): Promise<
       }
     }
 
+    invalidateAnalyticsCache();
     res.json({
       success: true,
       message: isApprove
@@ -1704,9 +1981,13 @@ adminRouter.get('/reviews', (req: Request, res: Response): void => {
     const sumRatings = enriched.reduce((sum, r) => sum + (Number(r.rating) || 5), 0);
     const avgRating = totalCount > 0 ? Number((sumRatings / totalCount).toFixed(1)) : 5.0;
 
+    const pq = parsePaginationQuery(req);
+    const pagedReviews = pq.isPaginated ? paginateArray(filtered, pq) : null;
+
     res.json({
       success: true,
-      reviews: filtered,
+      reviews: pagedReviews ? pagedReviews.items : filtered,
+      ...(pagedReviews ? { pagination: pagedReviews.pagination } : {}),
       stats: {
         total: totalCount,
         published: publishedCount,
@@ -1743,6 +2024,10 @@ adminRouter.patch('/reviews/:id/status', (req: Request, res: Response): void => 
     if (!updated) {
       res.status(404).json({ success: false, error: 'Review not found.' });
       return;
+    }
+
+    if (updated.seller_id) {
+      evaluateUserLevel(updated.seller_id);
     }
 
     res.json({
@@ -1833,7 +2118,7 @@ adminRouter.delete('/reviews/:id', (req: Request, res: Response): void => {
  * GET /api/admin/withdrawals
  * Returns all seller withdrawal requests with pending/ready/paid summary aggregates
  */
-adminRouter.get('/withdrawals', (_req: Request, res: Response): void => {
+adminRouter.get('/withdrawals', (req: Request, res: Response): void => {
   try {
     const withdrawals = db.getAllSellerWithdrawals();
     let pendingAmount = 0;
@@ -1858,9 +2143,13 @@ adminRouter.get('/withdrawals', (_req: Request, res: Response): void => {
       }
     }
 
+    const pq = parsePaginationQuery(req);
+    const pagedWithdrawals = pq.isPaginated ? paginateArray(withdrawals, pq) : null;
+
     res.json({
       success: true,
-      withdrawals,
+      withdrawals: pagedWithdrawals ? pagedWithdrawals.items : withdrawals,
+      ...(pagedWithdrawals ? { pagination: pagedWithdrawals.pagination } : {}),
       pendingAmount: Math.round((pendingAmount + readyAmount) * 100) / 100,
       pendingCount: pendingCount + readyCount,
       awaitingReviewAmount: Math.round(pendingAmount * 100) / 100,
@@ -1935,6 +2224,7 @@ adminRouter.patch('/withdrawals/:id/status', (req: Request, res: Response): void
       rejected: `Payment Request ${reqCode} rejected, balance refunded, and seller notified.`,
     };
 
+    invalidateAnalyticsCache();
     res.json({
       success: true,
       message: statusLabelMap[normalizedStatus],
@@ -1993,9 +2283,13 @@ adminRouter.get('/posts', (req: Request, res: Response): void => {
       });
     }
 
+    const pq = parsePaginationQuery(req);
+    const pagedPosts = pq.isPaginated ? paginateArray(filtered, pq) : null;
+
     res.json({
       success: true,
-      posts: filtered,
+      posts: pagedPosts ? pagedPosts.items : filtered,
+      ...(pagedPosts ? { pagination: pagedPosts.pagination } : {}),
       stats: {
         total: totalCount,
         published: publishedCount,
@@ -2186,9 +2480,12 @@ adminRouter.get('/blogs', (req: Request, res: Response): void => {
     const search = typeof req.query.search === 'string' ? req.query.search : undefined;
     const blogs = blogService.listAdminBlogs({ status, search });
     const categories = blogService.listCategories(false);
+    const pq = parsePaginationQuery(req);
+    const pagedBlogs = pq.isPaginated ? paginateArray(blogs, pq) : null;
     res.json({
       success: true,
-      blogs,
+      blogs: pagedBlogs ? pagedBlogs.items : blogs,
+      ...(pagedBlogs ? { pagination: pagedBlogs.pagination } : {}),
       categories,
     });
   } catch (error) {
@@ -2367,9 +2664,13 @@ adminRouter.get('/market-feed-reports', (req: Request, res: Response): void => {
       search,
     });
 
+    const pq = parsePaginationQuery(req);
+    const pagedReports = pq.isPaginated ? paginateArray(result.reports, pq) : null;
+
     res.json({
       success: true,
-      reports: result.reports,
+      reports: pagedReports ? pagedReports.items : result.reports,
+      ...(pagedReports ? { pagination: pagedReports.pagination } : {}),
       counts: result.counts,
     });
   } catch (error) {
@@ -2447,6 +2748,1038 @@ adminRouter.post('/market-feed-reports/:id/action', (req: Request, res: Response
     });
   }
 });
+
+// ============================================================================
+// PREMIUM ANALYTICS & REPORTS ENDPOINTS (RBAC-Protected, BST UTC+6)
+// ============================================================================
+
+const VALID_ANALYTICS_MODULES: AnalyticsModuleKey[] = [
+  'business-overview',
+  'sales',
+  'revenue-profit',
+  'orders',
+  'sellers',
+  'customers',
+  'products-categories',
+  'payment-financial',
+  'delivery-operations',
+  'marketing-traffic',
+];
+
+adminRouter.get('/analytics/overview', (req: Request, res: Response): void => {
+  try {
+    if (!hasAnalyticsPermission(req.user)) {
+      res.status(403).json({
+        success: false,
+        code: 'ANALYTICS_PERMISSION_REQUIRED',
+        error: 'You do not have permission to view Analytics & Reports.',
+      });
+      return;
+    }
+
+    const q = req.query as Record<string, string | undefined>;
+    const payload = getAnalyticsOverview(
+      {
+        preset: q.preset,
+        startDate: q.startDate,
+        endDate: q.endDate,
+      },
+      req.user
+    );
+    res.json(payload);
+  } catch (error: any) {
+    console.error('Error computing analytics overview:', error);
+    res.status(500).json({
+      success: false,
+      error: error?.message || 'Failed to compute analytics overview.',
+    });
+  }
+});
+
+adminRouter.get('/analytics/module/:moduleKey', (req: Request, res: Response): void => {
+  try {
+    if (!hasAnalyticsPermission(req.user)) {
+      res.status(403).json({
+        success: false,
+        code: 'ANALYTICS_PERMISSION_REQUIRED',
+        error: 'You do not have permission to access Analytics & Reports.',
+      });
+      return;
+    }
+
+    const moduleKey = String(req.params.moduleKey || '').trim() as AnalyticsModuleKey;
+    if (!VALID_ANALYTICS_MODULES.includes(moduleKey)) {
+      res.status(400).json({
+        success: false,
+        error: 'Invalid analytics module key.',
+      });
+      return;
+    }
+
+    const q = req.query as Record<string, string | undefined>;
+    const payload = getAnalyticsModuleData(
+      moduleKey,
+      {
+        preset: q.preset,
+        startDate: q.startDate,
+        endDate: q.endDate,
+        orderType: q.orderType,
+        sellerType: q.sellerType,
+        paymentMethod: q.paymentMethod,
+        orderStatus: q.orderStatus,
+        category: q.category,
+        district: q.district,
+        sellerId: q.sellerId,
+      },
+      req.user
+    );
+    res.json(payload);
+  } catch (error: any) {
+    const statusCode = Number(error?.statusCode) || 500;
+    if (statusCode === 403) {
+      res.status(403).json({
+        success: false,
+        code: error?.code || 'FINANCIAL_PERMISSION_REQUIRED',
+        error: error?.message || 'Financial Analytics permission required.',
+      });
+      return;
+    }
+    console.error('Error computing module analytics:', error);
+    res.status(500).json({
+      success: false,
+      error: error?.message || 'Failed to compute module analytics.',
+    });
+  }
+});
+
+adminRouter.get('/analytics/expenses', (req: Request, res: Response): void => {
+  try {
+    if (!hasFinancialAnalyticsPermission(req.user)) {
+      res.status(403).json({
+        success: false,
+        code: 'FINANCIAL_PERMISSION_REQUIRED',
+        error: 'Financial Analytics permission required to view expenses ledger.',
+      });
+      return;
+    }
+    const expenses = db.getPlatformExpenses();
+    res.json({ success: true, expenses });
+  } catch (error) {
+    console.error('Error fetching expenses:', error);
+    res.status(500).json({ success: false, error: 'Failed to load expenses.' });
+  }
+});
+
+adminRouter.post('/analytics/expenses', (req: Request, res: Response): void => {
+  try {
+    if (!hasFinancialAnalyticsPermission(req.user)) {
+      res.status(403).json({
+        success: false,
+        code: 'FINANCIAL_PERMISSION_REQUIRED',
+        error: 'Financial Analytics permission required to record expenses.',
+      });
+      return;
+    }
+    const category = String(req.body?.category || 'operational').toLowerCase();
+    const title = String(req.body?.title || '').trim();
+    const amount = Number(req.body?.amount);
+    const expenseDate = String(req.body?.expense_date || toBstDateStr(new Date())).trim();
+    const notes = req.body?.notes ? String(req.body.notes).trim() : undefined;
+
+    if (!['operational', 'marketing', 'refund', 'other'].includes(category)) {
+      res.status(400).json({ success: false, error: 'Invalid expense category.' });
+      return;
+    }
+    if (!title || title.length < 2) {
+      res.status(400).json({ success: false, error: 'Expense title is required.' });
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      res.status(400).json({ success: false, error: 'Expense amount must be greater than 0.' });
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expenseDate)) {
+      res.status(400).json({ success: false, error: 'Expense date must be YYYY-MM-DD.' });
+      return;
+    }
+
+    const expense = db.createPlatformExpense({
+      category: category as 'operational' | 'marketing' | 'refund' | 'other',
+      title,
+      amount,
+      expense_date: expenseDate,
+      notes,
+      created_by: req.user?.email || req.user?.id,
+    });
+    invalidateAnalyticsCache();
+    res.status(201).json({ success: true, expense });
+  } catch (error) {
+    console.error('Error creating expense:', error);
+    res.status(500).json({ success: false, error: 'Failed to create expense entry.' });
+  }
+});
+
+adminRouter.delete('/analytics/expenses/:id', (req: Request, res: Response): void => {
+  try {
+    if (!hasFinancialAnalyticsPermission(req.user)) {
+      res.status(403).json({
+        success: false,
+        code: 'FINANCIAL_PERMISSION_REQUIRED',
+        error: 'Financial Analytics permission required to delete expenses.',
+      });
+      return;
+    }
+    const deleted = db.deletePlatformExpense(String(req.params.id || ''));
+    if (!deleted) {
+      res.status(404).json({ success: false, error: 'Expense entry not found.' });
+      return;
+    }
+    invalidateAnalyticsCache();
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting expense:', error);
+    res.status(500).json({ success: false, error: 'Failed to delete expense.' });
+  }
+});
+
+// ============================================================================
+// SELLER & CUSTOMER LEVEL MANAGEMENT ROUTES (Strict Server-Side RBAC)
+// ============================================================================
+
+const badgeUploadMiddleware = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024 },
+});
+
+function isSuperAdminActor(user: Express.Request['user'] | undefined): boolean {
+  if (!user || user.role !== 'admin') return false;
+  if (!user.admin_type || user.admin_type === 'super_admin' || user.admin_type === 'general_admin') {
+    return true;
+  }
+  const perms = Array.isArray(user.permissions)
+    ? user.permissions.map((p) => String(p).toLowerCase().trim())
+    : [];
+  return perms.includes('all') || perms.includes('super_admin_access');
+}
+
+function sendLevelForbidden(res: Response, permission: string) {
+  res.status(403).json({
+    success: false,
+    code: 'LEVEL_PERMISSION_REQUIRED',
+    requiredPermission: permission,
+    error: `Access denied: Missing required permission (${permission}).`,
+  });
+}
+
+adminRouter.get('/levels/permissions', (req: Request, res: Response): void => {
+  res.json({
+    success: true,
+    canSeeMenu: canSeeLevelMenu(req.user),
+    permissions: getUserLevelPermissionsMap(req.user),
+    definitions: LEVEL_PERMISSIONS,
+  });
+});
+
+adminRouter.get('/levels/overview', (req: Request, res: Response): void => {
+  try {
+    if (!hasLevelPermission(req.user, 'level:view_dashboard') && !hasLevelPermission(req.user, 'level:view_reports')) {
+      sendLevelForbidden(res, 'level:view_dashboard');
+      return;
+    }
+    const data = getLevelOverviewData();
+    res.json({
+      success: true,
+      ...data,
+      permissions: getUserLevelPermissionsMap(req.user),
+    });
+  } catch (error: any) {
+    console.error('Error loading level overview:', error);
+    res.status(500).json({ success: false, error: error?.message || 'Failed to load level overview.' });
+  }
+});
+
+adminRouter.get('/levels/seller', (req: Request, res: Response): void => {
+  try {
+    const allowed =
+      hasLevelPermission(req.user, 'level:view_seller') ||
+      hasLevelPermission(req.user, 'level:view_dashboard') ||
+      hasLevelPermission(req.user, 'level:manage_seller_requirements') ||
+      hasLevelPermission(req.user, 'level:manage_badges') ||
+      hasLevelPermission(req.user, 'level:manual_seller_change') ||
+      hasLevelPermission(req.user, 'level:manage_grace_period');
+    if (!allowed) {
+      sendLevelForbidden(res, 'level:view_seller');
+      return;
+    }
+    const data = getSellerLevelAdminData();
+    res.json({
+      success: true,
+      ...data,
+      permissions: getUserLevelPermissionsMap(req.user),
+    });
+  } catch (error: any) {
+    console.error('Error loading seller level management:', error);
+    res.status(500).json({ success: false, error: error?.message || 'Failed to load seller level data.' });
+  }
+});
+
+adminRouter.get('/levels/customer', (req: Request, res: Response): void => {
+  try {
+    const allowed =
+      hasLevelPermission(req.user, 'level:view_dashboard') ||
+      hasLevelPermission(req.user, 'level:manage_customer_requirements') ||
+      hasLevelPermission(req.user, 'level:manual_customer_change') ||
+      hasLevelPermission(req.user, 'level:view_reports') ||
+      hasLevelPermission(req.user, 'level:manage_grace_period');
+    if (!allowed) {
+      sendLevelForbidden(res, 'level:view_dashboard');
+      return;
+    }
+    const data = getCustomerLevelAdminData();
+    res.json({
+      success: true,
+      ...data,
+      permissions: getUserLevelPermissionsMap(req.user),
+    });
+  } catch (error: any) {
+    console.error('Error loading customer level management:', error);
+    res.status(500).json({ success: false, error: error?.message || 'Failed to load customer level data.' });
+  }
+});
+
+adminRouter.get('/levels/settings', (req: Request, res: Response): void => {
+  try {
+    const allowed =
+      hasLevelPermission(req.user, 'level:manage_seller_requirements') ||
+      hasLevelPermission(req.user, 'level:manage_customer_requirements') ||
+      hasLevelPermission(req.user, 'level:manage_badges') ||
+      hasLevelPermission(req.user, 'level:manage_grace_period') ||
+      hasLevelPermission(req.user, 'level:view_dashboard');
+    if (!allowed) {
+      sendLevelForbidden(res, 'level:manage_seller_requirements');
+      return;
+    }
+    const configs = getLevelConfigs();
+    res.json({
+      success: true,
+      sellerConfig: configs.seller,
+      customerConfig: configs.customer,
+      permissions: getUserLevelPermissionsMap(req.user),
+    });
+  } catch (error: any) {
+    console.error('Error loading level settings:', error);
+    res.status(500).json({ success: false, error: error?.message || 'Failed to load level settings.' });
+  }
+});
+
+adminRouter.put('/levels/seller/requirements', (req: Request, res: Response): void => {
+  try {
+    if (!hasLevelPermission(req.user, 'level:manage_seller_requirements')) {
+      sendLevelForbidden(res, 'level:manage_seller_requirements');
+      return;
+    }
+    const { bronze, silver, gold } = req.body || {};
+    const config = updateSellerLevelRequirements(
+      { bronze, silver, gold },
+      req.user?.name || req.user?.email || req.user?.id
+    );
+    res.json({ success: true, config, message: 'Seller level requirements updated and recalculated.' });
+  } catch (error: any) {
+    console.error('Error updating seller requirements:', error);
+    res.status(500).json({ success: false, error: error?.message || 'Failed to update seller requirements.' });
+  }
+});
+
+adminRouter.put('/levels/customer/requirements', (req: Request, res: Response): void => {
+  try {
+    if (!hasLevelPermission(req.user, 'level:manage_customer_requirements')) {
+      sendLevelForbidden(res, 'level:manage_customer_requirements');
+      return;
+    }
+    const { bronze, silver, gold } = req.body || {};
+    const config = updateCustomerLevelRequirements(
+      { bronze, silver, gold },
+      req.user?.name || req.user?.email || req.user?.id
+    );
+    res.json({ success: true, config, message: 'Customer level requirements updated and recalculated.' });
+  } catch (error: any) {
+    console.error('Error updating customer requirements:', error);
+    res.status(500).json({ success: false, error: error?.message || 'Failed to update customer requirements.' });
+  }
+});
+
+adminRouter.put('/levels/grace-period', (req: Request, res: Response): void => {
+  try {
+    if (!hasLevelPermission(req.user, 'level:manage_grace_period')) {
+      sendLevelForbidden(res, 'level:manage_grace_period');
+      return;
+    }
+    const roleScopeRaw = String(req.body?.roleScope || 'seller').trim().toLowerCase();
+    const roleScope: LevelRoleScope = roleScopeRaw === 'customer' ? 'customer' : 'seller';
+    const days = Number(req.body?.days);
+    if (!Number.isFinite(days) || days < 1 || days > 365) {
+      res.status(400).json({ success: false, error: 'Grace period must be between 1 and 365 days.' });
+      return;
+    }
+    const savedDays = updateGracePeriodConfig(
+      roleScope,
+      days,
+      req.user?.name || req.user?.email || req.user?.id
+    );
+    res.json({ success: true, roleScope, days: savedDays, message: `Grace period updated to ${savedDays} days.` });
+  } catch (error: any) {
+    console.error('Error updating grace period:', error);
+    res.status(500).json({ success: false, error: error?.message || 'Failed to update grace period.' });
+  }
+});
+
+adminRouter.post(
+  '/levels/badges/:tier/upload',
+  (req: Request, res: Response, next: NextFunction) => {
+    badgeUploadMiddleware.single('file')(req, res, (err: any) => {
+      if (err) {
+        res.status(400).json({ success: false, error: err.message || 'Badge upload failed.' });
+        return;
+      }
+      next();
+    });
+  },
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      if (!hasLevelPermission(req.user, 'level:manage_badges')) {
+        sendLevelForbidden(res, 'level:manage_badges');
+        return;
+      }
+      const tier = String(req.params.tier || '').trim().toLowerCase() as QualifiedLevelTierKey;
+      if (!['bronze', 'silver', 'gold'].includes(tier)) {
+        res.status(400).json({ success: false, error: 'Invalid seller badge tier. Use bronze, silver, or gold.' });
+        return;
+      }
+      if (!req.file || !req.file.buffer?.length) {
+        res.status(400).json({ success: false, error: 'Badge image file is required.' });
+        return;
+      }
+
+      // Validate authentic image via Sharp WITHOUT transforming or altering original 3D artwork
+      const metadata = await sharp(req.file.buffer).metadata();
+      const format = String(metadata.format || '').toLowerCase();
+      if (!['jpeg', 'jpg', 'png', 'webp', 'avif'].includes(format)) {
+        res.status(400).json({
+          success: false,
+          error: 'Unsupported badge image format. Upload JPEG, PNG, WebP, or AVIF.',
+        });
+        return;
+      }
+
+      const ext = format === 'jpeg' ? 'jpg' : format;
+      const badgesDir = path.resolve(process.cwd(), 'uploads', 'badges');
+      if (!fs.existsSync(badgesDir)) {
+        fs.mkdirSync(badgesDir, { recursive: true });
+      }
+      const fileName = `badge-${tier}-${crypto.randomUUID()}.${ext}`;
+      const targetPath = path.resolve(badgesDir, fileName);
+      if (!targetPath.startsWith(badgesDir + path.sep)) {
+        res.status(400).json({ success: false, error: 'Invalid badge storage path.' });
+        return;
+      }
+
+      // Write exact original uploaded bytes verbatim (0 pixel/shape/texture alteration)
+      fs.writeFileSync(targetPath, req.file.buffer);
+
+      const badgeUrl = `/uploads/badges/${fileName}`;
+      const config = updateSellerBadgeAsset(
+        tier,
+        badgeUrl,
+        req.user?.name || req.user?.email || req.user?.id
+      );
+
+      res.json({
+        success: true,
+        tier,
+        badgeUrl,
+        config,
+        message: `Original 3D badge uploaded and connected to ${tier.toUpperCase()} Seller level.`,
+      });
+    } catch (error: any) {
+      console.error('Error uploading badge asset:', error);
+      res.status(400).json({
+        success: false,
+        error: error?.message || 'Failed to validate and store badge image.',
+      });
+    }
+  }
+);
+
+adminRouter.put('/levels/badges', (req: Request, res: Response): void => {
+  try {
+    if (!hasLevelPermission(req.user, 'level:manage_badges')) {
+      sendLevelForbidden(res, 'level:manage_badges');
+      return;
+    }
+    const { tier, badgeUrl } = req.body || {};
+    const cleanTier = String(tier || '').trim().toLowerCase() as QualifiedLevelTierKey;
+    const cleanUrl = String(badgeUrl || '').trim();
+    if (!['bronze', 'silver', 'gold'].includes(cleanTier)) {
+      res.status(400).json({ success: false, error: 'Invalid seller badge tier.' });
+      return;
+    }
+    const isAllowedPath =
+      cleanUrl.startsWith('/assets/badges/') ||
+      cleanUrl.startsWith('/uploads/badges/') ||
+      cleanUrl.startsWith('https://');
+    if (!cleanUrl || !isAllowedPath) {
+      res.status(400).json({ success: false, error: 'Invalid badge asset path.' });
+      return;
+    }
+    const config = updateSellerBadgeAsset(
+      cleanTier,
+      cleanUrl,
+      req.user?.name || req.user?.email || req.user?.id
+    );
+    res.json({ success: true, config, message: 'Badge asset updated.' });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error?.message || 'Failed to update badge asset.' });
+  }
+});
+
+adminRouter.post('/levels/manual-change', (req: Request, res: Response): void => {
+  try {
+    const roleScopeRaw = String(req.body?.roleScope || '').trim().toLowerCase();
+    const roleScope: LevelRoleScope = roleScopeRaw === 'customer' ? 'customer' : 'seller';
+    const requiredPerm =
+      roleScope === 'seller' ? 'level:manual_seller_change' : 'level:manual_customer_change';
+
+    if (!hasLevelPermission(req.user, requiredPerm)) {
+      sendLevelForbidden(res, requiredPerm);
+      return;
+    }
+
+    const userId = String(req.body?.userId || '').trim();
+    const newLevel = String(req.body?.newLevel || '').trim().toLowerCase() as LevelTierKey;
+    const reason = String(req.body?.reason || '').trim();
+
+    if (!userId) {
+      res.status(400).json({ success: false, error: 'Target userId is required.' });
+      return;
+    }
+
+    const state = manualChangeUserLevel({
+      userId,
+      roleScope,
+      newLevel,
+      reason,
+      adminUser: req.user!,
+    });
+
+    res.json({
+      success: true,
+      state,
+      message: `Manually updated ${roleScope} level with audit history recorded.`,
+    });
+  } catch (error: any) {
+    const statusCode = Number(error?.statusCode) || 500;
+    res.status(statusCode).json({
+      success: false,
+      error: error?.message || 'Failed to perform manual level change.',
+    });
+  }
+});
+
+adminRouter.get('/levels/history', (req: Request, res: Response): void => {
+  try {
+    if (!hasLevelPermission(req.user, 'level:view_history')) {
+      sendLevelForbidden(res, 'level:view_history');
+      return;
+    }
+    const roleScope = String(req.query.roleScope || 'all').trim() as LevelRoleScope | 'all';
+    const changeType = String(req.query.changeType || 'all').trim() as LevelChangeType | 'all';
+    const search = typeof req.query.q === 'string'
+      ? req.query.q
+      : typeof req.query.search === 'string'
+      ? req.query.search
+      : undefined;
+    const pq = parsePaginationQuery(req, 25);
+    const { history, pagination } = getLevelHistoryPaginated({
+      roleScope,
+      changeType,
+      search,
+      page: pq.page,
+      limit: pq.pageSize,
+    });
+    res.json({ success: true, history, pagination });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error?.message || 'Failed to fetch level history.' });
+  }
+});
+
+adminRouter.post('/levels/recalculate', (req: Request, res: Response): void => {
+  try {
+    const allowed =
+      hasLevelPermission(req.user, 'level:view_dashboard') ||
+      hasLevelPermission(req.user, 'level:manage_seller_requirements') ||
+      hasLevelPermission(req.user, 'level:manage_customer_requirements');
+    if (!allowed) {
+      sendLevelForbidden(res, 'level:view_dashboard');
+      return;
+    }
+    const result = evaluateAllLevels();
+    res.json({
+      success: true,
+      ...result,
+      message: `Recalculated levels for ${result.sellersEvaluated} sellers and ${result.customersEvaluated} customers.`,
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error?.message || 'Failed to recalculate levels.' });
+  }
+});
+
+// ============================================================================
+// EMPLOYEE ADMIN & SMART ACCESS CONTROL RBAC ROUTES
+// ============================================================================
+
+const CORE_ADMIN_PERMISSIONS = [
+  { key: 'overview', label: 'Dashboard Overview', group: 'Core Admin' },
+  { key: 'analytics-reports', label: 'Analytics & Reports', group: 'Core Admin' },
+  { key: 'analytics-financial', label: 'Financial & Net Profit Analytics', group: 'Core Admin' },
+  { key: 'order-management', label: 'Order Management', group: 'Marketplace' },
+  { key: 'seller-verification', label: 'Seller Verification (KYC)', group: 'Marketplace' },
+  { key: 'manage-sellers', label: 'Manage Sellers', group: 'Marketplace' },
+  { key: 'manage-customers', label: 'Manage Customers', group: 'Marketplace' },
+  { key: 'manage-product', label: 'Manage Products', group: 'Marketplace' },
+  { key: 'manage-market-feed', label: 'Manage Market Feed', group: 'Marketplace' },
+  { key: 'payment-requests', label: 'Seller Payment Requests', group: 'Finance' },
+  { key: 'commission-settings', label: 'Commission Settings', group: 'Finance' },
+  { key: 'marketplace-settings', label: 'Marketplace Settings', group: 'Marketplace' },
+];
+
+adminRouter.get('/employees', (req: Request, res: Response): void => {
+  try {
+    if (!isSuperAdminActor(req.user)) {
+      res.status(403).json({
+        success: false,
+        error: 'Only Super Admin can view or manage Employee Smart Access Control.',
+      });
+      return;
+    }
+
+    const admins = db
+      .getAllUsersSnapshot()
+      .filter((u) => u.role === 'admin')
+      .map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        phone: u.phone || '',
+        admin_type: u.admin_type || 'super_admin',
+        permissions: Array.isArray(u.permissions) ? u.permissions : [],
+        created_at: u.created_at,
+      }));
+
+    const catalog = [
+      ...CORE_ADMIN_PERMISSIONS,
+      ...LEVEL_PERMISSIONS.map((p) => ({
+        key: p.key,
+        label: p.label,
+        group: 'Level Management',
+      })),
+    ];
+
+    res.json({
+      success: true,
+      employees: admins,
+      permissionCatalog: catalog,
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error?.message || 'Failed to load employees.' });
+  }
+});
+
+adminRouter.post('/employees', async (req: Request, res: Response): Promise<void> => {
+  try {
+    if (!isSuperAdminActor(req.user)) {
+      res.status(403).json({
+        success: false,
+        error: 'Only Super Admin can create employee admin accounts.',
+      });
+      return;
+    }
+
+    const name = String(req.body?.name || '').trim();
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    const permissions = Array.isArray(req.body?.permissions)
+      ? req.body.permissions.map((p: unknown) => String(p).trim()).filter(Boolean)
+      : [];
+
+    if (!name || !email || !email.includes('@')) {
+      res.status(400).json({ success: false, error: 'Valid employee name and email are required.' });
+      return;
+    }
+    if (password.length < 6) {
+      res.status(400).json({ success: false, error: 'Employee password must be at least 6 characters.' });
+      return;
+    }
+    const existing = db.findUserByEmailAndRole(email, 'admin');
+    if (existing) {
+      res.status(409).json({ success: false, error: 'An admin account with this email already exists.' });
+      return;
+    }
+
+    const salt = await bcrypt.genSalt(12);
+    const password_hash = await bcrypt.hash(password, salt);
+
+    const created = db.createUser({
+      name,
+      email,
+      password_hash,
+      role: 'admin',
+      admin_type: 'employee',
+      permissions,
+      is_verified: true,
+      verification_token: null,
+      verification_token_expires: null,
+      reset_token_hash: null,
+      reset_token_expires: null,
+      refresh_token_hash: null,
+      two_factor_secret: null,
+      two_factor_enabled: false,
+    });
+
+    res.status(201).json({
+      success: true,
+      employee: {
+        id: created.id,
+        name: created.name,
+        email: created.email,
+        admin_type: created.admin_type,
+        permissions: created.permissions || [],
+        created_at: created.created_at,
+      },
+      message: `Employee account "${created.name}" created with ${permissions.length} assigned permissions.`,
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error?.message || 'Failed to create employee.' });
+  }
+});
+
+adminRouter.put('/employees/:id/permissions', (req: Request, res: Response): void => {
+  try {
+    if (!isSuperAdminActor(req.user)) {
+      res.status(403).json({
+        success: false,
+        error: 'Only Super Admin can update employee permissions.',
+      });
+      return;
+    }
+
+    const target = db.findUserById(req.params.id);
+    if (!target || target.role !== 'admin') {
+      res.status(404).json({ success: false, error: 'Admin employee account not found.' });
+      return;
+    }
+
+    const permissions = Array.isArray(req.body?.permissions)
+      ? req.body.permissions.map((p: unknown) => String(p).trim()).filter(Boolean)
+      : [];
+    const nextAdminType =
+      req.body?.admin_type === 'super_admin' || req.body?.admin_type === 'employee'
+        ? req.body.admin_type
+        : target.admin_type || 'employee';
+
+    if (target.id === req.user?.id && nextAdminType !== 'super_admin') {
+      res.status(400).json({ success: false, error: 'You cannot downgrade your own Super Admin role.' });
+      return;
+    }
+
+    const updated = db.updateUser(target.id, {
+      admin_type: nextAdminType,
+      permissions,
+    });
+
+    res.json({
+      success: true,
+      employee: {
+        id: updated!.id,
+        name: updated!.name,
+        email: updated!.email,
+        admin_type: updated!.admin_type,
+        permissions: updated!.permissions || [],
+      },
+      message: 'Employee permissions updated successfully.',
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error?.message || 'Failed to update permissions.' });
+  }
+});
+
+adminRouter.delete('/employees/:id', (req: Request, res: Response): void => {
+  try {
+    if (!isSuperAdminActor(req.user)) {
+      res.status(403).json({
+        success: false,
+        error: 'Only Super Admin can delete employee admin accounts.',
+      });
+      return;
+    }
+    const target = db.findUserById(req.params.id);
+    if (!target || target.role !== 'admin') {
+      res.status(404).json({ success: false, error: 'Employee admin not found.' });
+      return;
+    }
+    if (target.id === req.user?.id || target.admin_type === 'super_admin' || !target.admin_type) {
+      res.status(400).json({ success: false, error: 'Cannot delete Super Admin account.' });
+      return;
+    }
+    sqlite.prepare('DELETE FROM users WHERE id = ?').run(target.id);
+    res.json({ success: true, message: 'Employee account removed.' });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error?.message || 'Failed to delete employee.' });
+  }
+});
+
+// ============================================================================
+// MARKETPLACE BRANDING & GOVERNANCE SETTINGS ROUTES
+// ============================================================================
+
+export function canManageMarketplaceSettings(user: Express.Request['user'] | undefined): boolean {
+  if (!user || user.role !== 'admin') return false;
+  const adminType = (user as any).admin_type;
+  const perms = Array.isArray(user.permissions)
+    ? user.permissions.map((p) => String(p).toLowerCase().trim())
+    : [];
+  const hasExplicitAccess =
+    perms.includes('all') ||
+    perms.includes('super_admin_access') ||
+    perms.includes('marketplace-settings') ||
+    Boolean((user as any).has_super_admin_access);
+
+  if (adminType === 'general_admin' || adminType === 'employee') {
+    return hasExplicitAccess;
+  }
+  return true;
+}
+
+const brandingUploadMiddleware = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: MAX_BRANDING_FILE_BYTES,
+    files: 1,
+  },
+});
+
+adminRouter.get('/marketplace-branding', (req: Request, res: Response): void => {
+  try {
+    if (!canManageMarketplaceSettings(req.user)) {
+      res.status(403).json({
+        success: false,
+        error: 'Access Denied: Only Super Admin & Authorized Staff can access Marketplace Settings.',
+      });
+      return;
+    }
+    const state = getMarketplaceAdminState();
+    res.json({
+      success: true,
+      branding: state.branding,
+      governance: state.governance,
+    });
+  } catch (error: any) {
+    console.error('Error loading marketplace branding:', error);
+    res.status(500).json({
+      success: false,
+      error: error?.message || 'Failed to load marketplace branding settings.',
+    });
+  }
+});
+
+adminRouter.post(
+  '/marketplace-branding/upload',
+  (req: Request, res: Response, next: NextFunction): void => {
+    if (!canManageMarketplaceSettings(req.user)) {
+      res.status(403).json({
+        success: false,
+        error: 'Access Denied: Only Super Admin & Authorized Staff can upload Marketplace logos.',
+      });
+      return;
+    }
+    brandingUploadMiddleware.single('file')(req, res, (err: any) => {
+      if (err) {
+        const statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+        res.status(statusCode).json({
+          success: false,
+          error:
+            err.code === 'LIMIT_FILE_SIZE'
+              ? 'Logo file size must not exceed 5 MB.'
+              : err.message || 'Invalid multipart upload payload.',
+        });
+        return;
+      }
+      next();
+    });
+  },
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const slotRaw = String(req.body?.slot || req.query?.slot || '').trim();
+      if (!isValidBrandingSlot(slotRaw)) {
+        res.status(400).json({
+          success: false,
+          error:
+            "Invalid branding slot. Must be 'dashboard_logo', 'storefront_logo', 'invoice_logo', or 'favicon'.",
+        });
+        return;
+      }
+      const file = req.file;
+      if (!file || !file.buffer) {
+        res.status(400).json({
+          success: false,
+          error: 'No logo file provided. Please select a PNG, SVG, WebP, or ICO file.',
+        });
+        return;
+      }
+
+      const result = await uploadBrandingLogo({
+        slot: slotRaw,
+        fileBuffer: file.buffer,
+        originalName: file.originalname,
+        mimeType: file.mimetype,
+        actor: {
+          id: req.user?.id,
+          name: req.user?.name,
+          email: req.user?.email,
+          role: req.user?.admin_type || req.user?.role,
+        },
+        ip: req.ip || '127.0.0.1',
+      });
+
+      res.json({
+        success: true,
+        slot: slotRaw,
+        uploadedUrl: result.uploadedUrl,
+        branding: result.branding,
+        message: 'Logo uploaded and synchronized successfully.',
+      });
+    } catch (error: any) {
+      if (error instanceof BrandingValidationError) {
+        res.status(error.statusCode).json({
+          success: false,
+          error: error.message,
+        });
+        return;
+      }
+      console.error('Error uploading branding logo:', error);
+      res.status(500).json({
+        success: false,
+        error: error?.message || 'Failed to upload branding logo.',
+      });
+    }
+  }
+);
+
+adminRouter.delete('/marketplace-branding/:slot', (req: Request, res: Response): void => {
+  try {
+    if (!canManageMarketplaceSettings(req.user)) {
+      res.status(403).json({
+        success: false,
+        error: 'Access Denied: Only Super Admin & Authorized Staff can reset Marketplace logos.',
+      });
+      return;
+    }
+    const slotRaw = String(req.params.slot || '').trim();
+    if (!isValidBrandingSlot(slotRaw)) {
+      res.status(400).json({
+        success: false,
+        error:
+          "Invalid branding slot. Must be 'dashboard_logo', 'storefront_logo', 'invoice_logo', or 'favicon'.",
+      });
+      return;
+    }
+
+    const branding = resetBrandingLogo({
+      slot: slotRaw,
+      actor: {
+        id: req.user?.id,
+        name: req.user?.name,
+        email: req.user?.email,
+        role: req.user?.admin_type || req.user?.role,
+      },
+      ip: req.ip || '127.0.0.1',
+    });
+
+    res.json({
+      success: true,
+      slot: slotRaw,
+      branding,
+      message: 'Logo reset to default AR Market BD branding.',
+    });
+  } catch (error: any) {
+    console.error('Error resetting branding logo:', error);
+    res.status(500).json({
+      success: false,
+      error: error?.message || 'Failed to reset branding logo.',
+    });
+  }
+});
+
+adminRouter.post('/marketplace-settings', (req: Request, res: Response): void => {
+  try {
+    if (!canManageMarketplaceSettings(req.user)) {
+      res.status(403).json({
+        success: false,
+        error: 'Access Denied: Only Super Admin & Authorized Staff can modify Marketplace Settings.',
+      });
+      return;
+    }
+
+    const currentState = getMarketplaceAdminState();
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const isActive =
+      typeof body.isActive === 'boolean' ? body.isActive : currentState.governance.isActive;
+    const primaryValue =
+      typeof body.primaryValue === 'string'
+        ? body.primaryValue.trim()
+        : currentState.governance.primaryValue;
+    const auditNotes =
+      typeof body.auditNotes === 'string'
+        ? body.auditNotes.trim()
+        : currentState.governance.auditNotes;
+
+    const state = saveMarketplaceGovernanceSettings({
+      isActive,
+      primaryValue: primaryValue || 'Marketplace Commission & Vendor Terms Active',
+      auditNotes,
+      actor: {
+        id: req.user?.id,
+        name: req.user?.name,
+        email: req.user?.email,
+        role: req.user?.admin_type || req.user?.role,
+      },
+      ip: req.ip || '127.0.0.1',
+    });
+
+    platformSettings.marketplace = {
+      ...platformSettings.marketplace,
+      governanceActive: state.governance.isActive,
+      primaryParameterValue: state.governance.primaryValue,
+      auditNotes: state.governance.auditNotes,
+      updatedAt: state.governance.updatedAt,
+    };
+    saveSettingsToDisk();
+
+    res.json({
+      success: true,
+      branding: state.branding,
+      governance: state.governance,
+      message: 'Marketplace Settings saved successfully.',
+    });
+  } catch (error: any) {
+    console.error('Error saving marketplace settings:', error);
+    res.status(500).json({
+      success: false,
+      error: error?.message || 'Failed to save marketplace settings.',
+    });
+  }
+});
+
+
 
 
 

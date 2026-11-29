@@ -41,6 +41,7 @@ import {
   Video,
   Newspaper,
   Send,
+  Eye,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Product, CartItem } from '../types/marketplace';
@@ -51,6 +52,22 @@ import { secureFetch } from '../services/authApi';
 import { CustomerGroupsView } from '../components/customer/CustomerGroupsView';
 import { uploadOptimizedImage, isSupportedImageFile } from '../services/imageUploadService';
 import { OptimizedImage } from '../components/OptimizedImage';
+import { getCartItemMatchKey } from '../utils/productAttributes';
+import { HelpSupportPortal, SupportCategoryOption } from '../components/HelpSupportPortal';
+import { levelApi, CustomerLevelProgress } from '../services/levelApi';
+import { usePagination } from '../hooks/usePagination';
+import PaginationControl from '../components/PaginationControl';
+import { useSiteBranding } from '../hooks/useSiteBranding';
+
+const CUSTOMER_SUPPORT_CATEGORIES: SupportCategoryOption[] = [
+  { value: 'Logistics', label: 'Logistics & Delivery Delay' },
+  { value: 'Damaged', label: 'Damaged / Defective Product Received' },
+  { value: 'WrongItem', label: 'Wrong Item Delivered' },
+  { value: 'Refund', label: 'Escrow Payment & Refund Dispute' },
+  { value: 'Account', label: 'Account Issue' },
+  { value: 'Quality', label: 'Product Quality & Description Mismatch' },
+  { value: 'General', label: 'General Inquiry & Support' },
+];
 
 interface CustomerDashboardPageProps {
   onNavigateHome: () => void;
@@ -90,7 +107,18 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   onAddToCart,
 }) => {
   const { user, logout, setIsMailboxOpen, refreshUser } = useAuth();
-  const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
+  const { dashboardLogoUrl } = useSiteBranding();
+  const [dashboardLogoError, setDashboardLogoError] = useState(false);
+  useEffect(() => {
+    setDashboardLogoError(false);
+  }, [dashboardLogoUrl]);
+  const [activeTab, setActiveTab] = useState<TabKey>(() => {
+    if (typeof window !== 'undefined') {
+      const urlTab = new URLSearchParams(window.location.search).get('tab') as TabKey | null;
+      if (urlTab) return urlTab;
+    }
+    return 'dashboard';
+  });
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [customerId, setCustomerId] = useState<string>(user?.customer_id || user?.id || '');
@@ -117,21 +145,18 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
   // --- 1. Customer Level Progress State ---
   const [orderCount, setOrderCount] = useState(0);
-  const getLevelInfo = () => {
-    if (orderCount >= 10) {
-      return { level: 'Level S (Platinum)', progress: 100, remaining: 0, nextLevel: 'Max' };
-    } else if (orderCount >= 5) {
-      return { level: 'Level A (Gold)', progress: Math.min(((orderCount - 5) / 5) * 100, 100), remaining: 10 - orderCount, nextLevel: 'Level S (Platinum)' };
-    } else {
-      return { level: 'Level B (Silver)', progress: (orderCount / 5) * 100, remaining: 5 - orderCount, nextLevel: 'Level A (Gold)' };
-    }
-  };
-  const { level, progress, remaining, nextLevel } = getLevelInfo();
+  const [customerLevelProgress, setCustomerLevelProgress] = useState<CustomerLevelProgress | null>(null);
+  const level = customerLevelProgress?.current_level_label || 'Bronze – Not Qualified';
+  const progress = customerLevelProgress?.overall_progress ?? 0;
+  const remaining = customerLevelProgress?.requirements?.completedOrders?.remaining ?? 2;
+  const nextLevel = customerLevelProgress?.next_level_label || 'Bronze Customer';
 
   // --- 2. Orders Management State & Filter ---
   const [orders, setOrders] = useState<any[]>([]);
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<any | null>(null);
   const [isLoadingOrders, setIsLoadingOrders] = useState(true);
+  const ordersPagination = usePagination({ totalItems: orders.length });
+  const paginatedOrders = ordersPagination.paginateItems(orders);
 
   // Category classification helpers for order badges
   const isOrderWholesale = (ord: any) => {
@@ -294,11 +319,26 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     }
   };
 
+  const fetchCustomerLevel = async () => {
+    try {
+      const res = await levelApi.getCustomerProgress();
+      if (res.success && res.progress) {
+        setCustomerLevelProgress(res.progress);
+      }
+    } catch {
+      // Keep existing progress state
+    }
+  };
+
   useEffect(() => {
     fetchCustomerOrders();
+    fetchCustomerLevel();
     const interval = setInterval(fetchCustomerOrders, 3000); // Poll every 3s
 
-    const handleSync = () => { fetchCustomerOrders(); };
+    const handleSync = () => {
+      fetchCustomerOrders();
+      fetchCustomerLevel();
+    };
     window.addEventListener('order-status-updated', handleSync);
     window.addEventListener('storage', handleSync);
     
@@ -601,14 +641,16 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [realFollowersCount, setRealFollowersCount] = useState<number>(0);
 
   // --- 14. Help & Support State ---
   const [tickets, setTickets] = useState<any[]>([]);
   const [newTicketTitle, setNewTicketTitle] = useState('');
-  const [newTicketCategory, setNewTicketCategory] = useState('Logistics');
+  const [newTicketCategory, setNewTicketCategory] = useState('');
   const [newTicketDesc, setNewTicketDesc] = useState('');
   const [ticketAttachment, setTicketAttachment] = useState<File | null>(null);
   const [ticketPreviewUrl, setTicketPreviewUrl] = useState<string | null>(null);
+  const [isSubmittingTicket, setIsSubmittingTicket] = useState(false);
 
   // Fetch all 100% real user data from backend database
   const fetchUserData = async () => {
@@ -616,7 +658,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       const authHeaders: Record<string, string> = {};
       if (user?.id) authHeaders['x-user-id'] = user.id;
 
-      const [notifRes, ticketRes, addrRes, payRes, followRes, revRes, groupRes, postRes] = await Promise.all([
+      const [notifRes, ticketRes, addrRes, payRes, followRes, revRes, groupRes, postRes, profileSummaryRes] = await Promise.all([
         secureFetch('/api/user/notifications', { headers: authHeaders }).catch(() => null),
         secureFetch('/api/user/support-tickets', { headers: authHeaders }).catch(() => null),
         secureFetch('/api/user/addresses', { headers: authHeaders }).catch(() => null),
@@ -625,6 +667,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
         secureFetch('/api/user/reviews', { headers: authHeaders }).catch(() => null),
         secureFetch('/api/user/groups', { headers: authHeaders }).catch(() => null),
         secureFetch('/api/user/posts', { headers: authHeaders }).catch(() => null),
+        user?.id ? fetch(`/api/profile/${encodeURIComponent(user.id)}`, { credentials: 'include', headers: authHeaders }).catch(() => null) : Promise.resolve(null),
       ]);
 
       if (notifRes && notifRes.ok) {
@@ -646,6 +689,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       if (followRes && followRes.ok) {
         const d = await followRes.json();
         if (d.success && Array.isArray(d.following)) setFollowingSellers(d.following);
+      }
+      if (profileSummaryRes && profileSummaryRes.ok) {
+        const d = await profileSummaryRes.json();
+        if (d.success && d.stats && typeof d.stats.followersCount === 'number') {
+          setRealFollowersCount(d.stats.followersCount);
+        }
       }
       if (revRes && revRes.ok) {
         const d = await revRes.json();
@@ -1374,6 +1423,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     const ticketTitle = newTicketTitle.trim();
     const ticketMessage = newTicketDesc.trim();
 
+    if (!newTicketCategory) {
+      onShowToast('⚠️ Please select an issue category.');
+      return;
+    }
     if (!ticketTitle) {
       onShowToast('⚠️ Ticket title is required.');
       return;
@@ -1394,6 +1447,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       formData.append('attachment', ticketAttachment);
     }
 
+    setIsSubmittingTicket(true);
     try {
       const res = await secureFetch('/api/user/support-tickets', {
         method: 'POST',
@@ -1403,6 +1457,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       const data = await res.json();
       if (res.ok && data.success) {
         setTickets(data.tickets || [data.ticket, ...tickets]);
+        setNewTicketCategory('');
         setNewTicketTitle('');
         setNewTicketDesc('');
         removeTicketAttachment();
@@ -1412,16 +1467,16 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       }
     } catch {
       onShowToast('Network error submitting ticket.');
+    } finally {
+      setIsSubmittingTicket(false);
     }
   };
 
-  const handleTicketFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (ticketPreviewUrl) URL.revokeObjectURL(ticketPreviewUrl);
-      setTicketAttachment(file);
-      setTicketPreviewUrl(URL.createObjectURL(file));
-    }
+  const handleTicketFileSelect = (file: File) => {
+    if (ticketPreviewUrl) URL.revokeObjectURL(ticketPreviewUrl);
+    setTicketAttachment(file);
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    setTicketPreviewUrl(isPdf ? null : URL.createObjectURL(file));
   };
 
   const removeTicketAttachment = () => {
@@ -1503,17 +1558,29 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               <Menu className="w-5 h-5 text-slate-800" />
             </button>
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#008080] to-[#005a5a] text-white flex items-center justify-center font-extrabold text-sm shadow-md shrink-0">
-                AR
-              </div>
-              <div>
-                <h1 className="font-extrabold text-xs sm:text-base text-slate-900 leading-tight font-display tracking-tight whitespace-nowrap">
-                  MARKET BD
-                </h1>
-                <p className="text-[9px] sm:text-[10px] text-slate-400 font-medium tracking-wide whitespace-nowrap">
-                  Buy · Sell · Grow Together
-                </p>
-              </div>
+              {dashboardLogoUrl && !dashboardLogoError ? (
+                <img
+                  src={dashboardLogoUrl}
+                  alt="Dashboard Logo"
+                  referrerPolicy="no-referrer"
+                  onError={() => setDashboardLogoError(true)}
+                  className="h-9 sm:h-10 w-auto max-w-[180px] object-contain"
+                />
+              ) : (
+                <>
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#008080] to-[#005a5a] text-white flex items-center justify-center font-extrabold text-sm shadow-md shrink-0">
+                    AR
+                  </div>
+                  <div>
+                    <h1 className="font-extrabold text-xs sm:text-base text-slate-900 leading-tight font-display tracking-tight whitespace-nowrap">
+                      MARKET BD
+                    </h1>
+                    <p className="text-[9px] sm:text-[10px] text-slate-400 font-medium tracking-wide whitespace-nowrap">
+                      Buy · Sell · Grow Together
+                    </p>
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
@@ -1668,6 +1735,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
           {/* User Profile Button with Dropdown */}
           <div className="relative">
             <button
+              type="button"
+              aria-label="Open profile menu"
               onClick={() => {
                 setIsProfileDropdownOpen((prev) => !prev);
                 setIsNotificationPopoverOpen(false);
@@ -1718,13 +1787,32 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   </div>
 
                   <div className="py-1 bg-white">
+                    {/* Full Facebook-style View Profile Page */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsProfileDropdownOpen(false);
+                        const targetPath = `/profile/${user?.id || 'me'}`;
+                        if (onNavigatePage) {
+                          onNavigatePage('user-profile', targetPath);
+                        } else {
+                          window.history.pushState({ pageId: 'user-profile' }, '', targetPath);
+                          window.dispatchEvent(new PopStateEvent('popstate'));
+                        }
+                      }}
+                      className="w-full text-left px-4 py-2.5 text-xs font-extrabold text-[#008080] bg-teal-50/60 hover:bg-[#008080]/15 flex items-center gap-2.5 transition-colors cursor-pointer border-b border-teal-100/60"
+                    >
+                      <Eye className="w-4 h-4 text-[#008080]" />
+                      <span>View Profile</span>
+                    </button>
+
                     {/* My Social Profile Page Option */}
                     <button
                       onClick={() => {
                         setActiveTab('profile');
                         setIsProfileDropdownOpen(false);
                       }}
-                      className="w-full text-left px-4 py-2.5 text-xs font-extrabold text-[#008080] bg-teal-50/60 hover:bg-[#008080]/15 flex items-center gap-2.5 transition-colors cursor-pointer border-b border-teal-100/60"
+                      className="w-full text-left px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-[#008080]/5 hover:text-[#008080] flex items-center gap-2.5 transition-colors cursor-pointer"
                     >
                       <User className="w-4 h-4 text-[#008080]" />
                       <span>My Social Profile</span>
@@ -1791,17 +1879,29 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
             <div>
               {/* Drawer Top Branding: 1. Teal Accent Header */}
               <div className="p-4 bg-[#008080] text-white flex items-center justify-between shadow-xs">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-white text-[#008080] flex items-center justify-center font-bold text-sm shadow-xs">
-                    AR
+                {dashboardLogoUrl && !dashboardLogoError ? (
+                  <div className="bg-white/95 rounded-xl px-2.5 py-1.5 shadow-xs max-w-[185px] flex items-center">
+                    <img
+                      src={dashboardLogoUrl}
+                      alt="Dashboard Logo"
+                      referrerPolicy="no-referrer"
+                      onError={() => setDashboardLogoError(true)}
+                      className="max-h-7 w-auto max-w-full object-contain"
+                    />
                   </div>
-                  <div>
-                    <h3 className="font-extrabold text-white text-xs leading-tight font-display">AR Market BD</h3>
-                    <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-white/20 text-white uppercase">
-                      Customer Portal
-                    </span>
+                ) : (
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-white text-[#008080] flex items-center justify-center font-bold text-sm shadow-xs">
+                      AR
+                    </div>
+                    <div>
+                      <h3 className="font-extrabold text-white text-xs leading-tight font-display">AR Market BD</h3>
+                      <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-white/20 text-white uppercase">
+                        Customer Portal
+                      </span>
+                    </div>
                   </div>
-                </div>
+                )}
                 <button
                   type="button"
                   onClick={() => setIsMobileDrawerOpen(false)}
@@ -1919,22 +2019,39 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
           
           {/* 0. AR Market BD Branding Top Bar: 1. Teal Accent Header */}
           <div className="p-4 bg-[#008080] text-white flex items-center justify-between shadow-xs shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white text-[#008080] flex items-center justify-center font-black text-base shadow-sm">
-                AR
+            {dashboardLogoUrl && !dashboardLogoError ? (
+              <div className="flex flex-col gap-2 w-full">
+                <div className="bg-white/95 rounded-xl px-2.5 py-1.5 shadow-sm max-w-[205px] self-start flex items-center">
+                  <img
+                    src={dashboardLogoUrl}
+                    alt="Dashboard Logo"
+                    referrerPolicy="no-referrer"
+                    onError={() => setDashboardLogoError(true)}
+                    className="max-h-8 w-auto max-w-full object-contain"
+                  />
+                </div>
+                <span className="inline-block self-start px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-slate-900 text-teal-300 border border-teal-500/30">
+                  {customerId}
+                </span>
               </div>
-              <div>
-                <h3 className="font-extrabold text-white text-sm leading-tight font-display">AR Market BD</h3>
-                <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                  <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20 text-white uppercase tracking-wider">
-                    Customer Portal
-                  </span>
-                  <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-slate-900 text-teal-300 border border-teal-500/30">
-                    {customerId}
-                  </span>
+            ) : (
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-white text-[#008080] flex items-center justify-center font-black text-base shadow-sm">
+                  AR
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-white text-sm leading-tight font-display">AR Market BD</h3>
+                  <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20 text-white uppercase tracking-wider">
+                      Customer Portal
+                    </span>
+                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-slate-900 text-teal-300 border border-teal-500/30">
+                      {customerId}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
           
           {/* 1. Customer Level Progress Panel (Teal Accent) */}
@@ -1944,7 +2061,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <Trophy className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-[10px] text-[#008080] font-bold uppercase tracking-wider">Verified Account Level</div>
+                <div className="text-[10px] text-[#008080] font-bold uppercase tracking-wider">Private Loyalty Level</div>
                 <h4 className="text-xs font-bold text-slate-800 leading-tight">{level}</h4>
               </div>
             </div>
@@ -1958,13 +2075,21 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
             </div>
             
             <div className="flex items-center justify-between text-[10px] text-slate-500">
-              <span>{orderCount} Orders Completed</span>
+              <span>
+                {customerLevelProgress?.requirements?.completedOrders?.current ?? orderCount} Completed Orders
+              </span>
               <span className="font-bold text-[#008080]">{Math.round(progress)}%</span>
             </div>
 
-            {remaining > 0 && (
+            {customerLevelProgress?.next_level && (
               <p className="text-[10px] bg-amber-50 text-amber-800 p-1.5 rounded-lg border border-amber-200/50 mt-2 text-center font-medium leading-tight">
-                🏆 {remaining} more {remaining === 1 ? 'order' : 'orders'} needed for {nextLevel}
+                {remaining > 0
+                  ? `🏆 ${remaining} more ${remaining === 1 ? 'order' : 'orders'} & ৳${Math.round(
+                      customerLevelProgress.requirements.totalPurchase.remaining
+                    ).toLocaleString()} needed for ${nextLevel}`
+                  : `🏆 ৳${Math.round(
+                      customerLevelProgress.requirements.totalPurchase.remaining
+                    ).toLocaleString()} more purchase needed for ${nextLevel}`}
               </p>
             )}
           </div>
@@ -2077,14 +2202,29 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('settings')}
-                    className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center gap-2 self-start sm:self-auto cursor-pointer"
-                  >
-                    <Settings className="w-4 h-4" />
-                    <span>Edit Profile / Security Settings</span>
-                  </button>
+                  <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetPath = `/profile/${user?.id || 'me'}`;
+                        if (onNavigatePage) {
+                          onNavigatePage('user-profile', targetPath);
+                        }
+                      }}
+                      className="px-4 py-2 bg-teal-50 hover:bg-teal-100 text-[#008080] border border-[#008080]/30 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer"
+                    >
+                      <Eye className="w-4 h-4" />
+                      <span>View Public Profile</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('settings')}
+                      className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center gap-2 cursor-pointer"
+                    >
+                      <Settings className="w-4 h-4" />
+                      <span>Edit Profile / Security Settings</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -2093,7 +2233,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <div className="flex items-center gap-3 sm:gap-6 flex-wrap">
                   {/* Followers */}
                   <div className="flex items-center gap-1.5">
-                    <strong className="text-sm font-black text-slate-900">{followingSellers.length * 14 + 28}</strong>
+                    <strong className="text-sm font-black text-slate-900 tabular-nums">{realFollowersCount}</strong>
                     <span className="text-slate-500 font-semibold">followers</span>
                   </div>
 
@@ -2105,7 +2245,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     onClick={() => setActiveTab('following')}
                     className="flex items-center gap-1.5 hover:text-[#008080] transition-colors cursor-pointer"
                   >
-                    <strong className="text-sm font-black text-slate-900">{followingSellers.length}</strong>
+                    <strong className="text-sm font-black text-slate-900 tabular-nums">{followingSellers.length}</strong>
                     <span className="text-slate-500 font-semibold">following</span>
                   </button>
 
@@ -2117,7 +2257,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     onClick={() => setActiveTab('groups')}
                     className="flex items-center gap-1.5 hover:text-[#008080] transition-colors cursor-pointer"
                   >
-                    <strong className="text-sm font-black text-slate-900">{joinedGroups.length || 4}</strong>
+                    <strong className="text-sm font-black text-slate-900 tabular-nums">{joinedGroups.length}</strong>
                     <span className="text-slate-500 font-semibold">joined groups</span>
                   </button>
 
@@ -2181,7 +2321,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     className="px-4 py-2 rounded-xl bg-teal-900/40 hover:bg-teal-900/60 text-white text-xs font-bold border border-teal-400/30 flex items-center gap-2 cursor-pointer transition-colors shadow-2xs"
                   >
                     <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                    <span>Level: {level.split(' ')[0] || 'Level 1'}</span>
+                    <span>Level: {level}</span>
                     <ChevronRight className="w-3.5 h-3.5 text-teal-200" />
                   </button>
                 </div>
@@ -2192,16 +2332,148 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     Shop Smart, Live Better
                   </span>
                   <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/25 shadow-xl">
-                    <div className="w-12 h-12 rounded-xl bg-white text-[#008080] flex items-center justify-center font-black text-lg shadow-md">
-                      AR
-                    </div>
-                    <div className="text-left">
-                      <h4 className="font-extrabold text-white text-xs">AR Market BD</h4>
-                      <p className="text-[10px] text-teal-100">Verified Platform Store</p>
-                    </div>
+                    {dashboardLogoUrl && !dashboardLogoError ? (
+                      <div className="bg-white/95 rounded-xl px-3 py-2 shadow-md flex items-center justify-center">
+                        <img
+                          src={dashboardLogoUrl}
+                          alt="Dashboard Logo"
+                          referrerPolicy="no-referrer"
+                          onError={() => setDashboardLogoError(true)}
+                          className="max-h-9 w-auto max-w-[170px] object-contain"
+                        />
+                      </div>
+                    ) : (
+                      <>
+                        <div className="w-12 h-12 rounded-xl bg-white text-[#008080] flex items-center justify-center font-black text-lg shadow-md">
+                          AR
+                        </div>
+                        <div className="text-left">
+                          <h4 className="font-extrabold text-white text-xs">AR Market BD</h4>
+                          <p className="text-[10px] text-teal-100">Verified Platform Store</p>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
+
+              {/* Customer Level Progress Card (Strictly Private to Customer Dashboard) */}
+              {customerLevelProgress && (
+                <div
+                  data-testid="customer-level-progress-card"
+                  className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-12 h-12 rounded-2xl bg-[#008080]/10 text-[#008080] flex items-center justify-center shrink-0">
+                        <Trophy className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#008080]">
+                          Your Private Customer Level
+                        </span>
+                        <h3 className="text-lg font-extrabold text-slate-900 mt-0.5">
+                          {customerLevelProgress.current_level_label}
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          {customerLevelProgress.next_level
+                            ? `Next Level: ${customerLevelProgress.next_level_label}`
+                            : 'Maximum Gold Customer Tier Achieved'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="sm:text-right min-w-[160px]">
+                      <div className="flex items-center sm:justify-end justify-between gap-2 text-xs font-bold text-slate-700 mb-1">
+                        <span>Overall Progress</span>
+                        <span className="text-[#008080] tabular-nums">{customerLevelProgress.overall_progress}%</span>
+                      </div>
+                      <div className="w-full sm:w-44 h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#008080] transition-all duration-500"
+                          style={{ width: `${customerLevelProgress.overall_progress}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {customerLevelProgress.in_grace_period && customerLevelProgress.grace_expires_at && (
+                    <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>
+                        <strong>Grace Period Notice:</strong> Keep qualifying orders active before{' '}
+                        <strong>{new Date(customerLevelProgress.grace_expires_at).toLocaleDateString()}</strong>.
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-700">
+                          {customerLevelProgress.requirements.completedOrders.label}
+                        </span>
+                        <span className="text-xs font-bold text-[#008080] tabular-nums">
+                          {customerLevelProgress.requirements.completedOrders.percent}%
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            customerLevelProgress.requirements.completedOrders.completed
+                              ? 'bg-emerald-500'
+                              : 'bg-[#008080]'
+                          }`}
+                          style={{ width: `${customerLevelProgress.requirements.completedOrders.percent}%` }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-slate-600 tabular-nums">
+                        <span>
+                          <strong>{customerLevelProgress.requirements.completedOrders.current}</strong> /{' '}
+                          {customerLevelProgress.requirements.completedOrders.target} orders
+                        </span>
+                        {customerLevelProgress.requirements.completedOrders.remaining > 0 && (
+                          <span className="text-[11px] font-semibold text-amber-700">
+                            Need {customerLevelProgress.requirements.completedOrders.remaining} more
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-700">
+                          {customerLevelProgress.requirements.totalPurchase.label}
+                        </span>
+                        <span className="text-xs font-bold text-[#008080] tabular-nums">
+                          {customerLevelProgress.requirements.totalPurchase.percent}%
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            customerLevelProgress.requirements.totalPurchase.completed
+                              ? 'bg-emerald-500'
+                              : 'bg-[#008080]'
+                          }`}
+                          style={{ width: `${customerLevelProgress.requirements.totalPurchase.percent}%` }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-slate-600 tabular-nums">
+                        <span>
+                          <strong>৳{Math.round(customerLevelProgress.requirements.totalPurchase.current).toLocaleString()}</strong> / ৳
+                          {Math.round(customerLevelProgress.requirements.totalPurchase.target).toLocaleString()}
+                        </span>
+                        {customerLevelProgress.requirements.totalPurchase.remaining > 0 && (
+                          <span className="text-[11px] font-semibold text-amber-700">
+                            Need ৳{Math.round(customerLevelProgress.requirements.totalPurchase.remaining).toLocaleString()} more
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Grid Metrics (4 Cards) */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -2447,11 +2719,11 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 </div>
               ) : orders.length > 0 ? (
                 <div className="space-y-4">
-                  {orders.map((ord, index) => {
+                  {paginatedOrders.map((ord, index) => {
                     const statusBadge = getOrderStatusBadge(ord.status);
                     const isImport = isOrderImport(ord);
                     const isWholesale = isOrderWholesale(ord);
-                    const serialNumber = String(index + 1).padStart(2, '0');
+                    const serialNumber = String(ordersPagination.startIndex + index + 1).padStart(2, '0');
                     const customerName =
                       ord.customerName ||
                       ord.buyer_name ||
@@ -2571,6 +2843,16 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                                     <h4 className="font-bold text-slate-800 text-xs sm:text-sm line-clamp-1 hover:text-[#008080] transition-colors">
                                       {item.name}
                                     </h4>
+                                    {(item.selected_color || item.selected_size) && (
+                                      <p className="text-[11px] font-medium text-[#008080] mt-0.5 truncate">
+                                        {[
+                                          item.selected_color ? `Color: ${item.selected_color}` : '',
+                                          item.selected_size ? `Size: ${item.selected_size}` : '',
+                                        ]
+                                          .filter(Boolean)
+                                          .join(' · ')}
+                                      </p>
+                                    )}
                                     <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] sm:text-xs text-slate-500 font-medium">
                                       <span className="bg-white border border-slate-200 px-2 py-0.5 rounded-md font-semibold text-slate-700">
                                         Qty: {itemQty}
@@ -2637,6 +2919,19 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       </div>
                     );
                   })}
+                  <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                    <PaginationControl
+                      page={ordersPagination.page}
+                      totalPages={ordersPagination.totalPages}
+                      totalItems={ordersPagination.totalItems}
+                      pageSize={ordersPagination.pageSize}
+                      onPageChange={ordersPagination.setPage}
+                      onPageSizeChange={ordersPagination.setPageSize}
+                      itemLabel="orders"
+                      hideWhenEmpty
+                      className="border-t-0"
+                    />
+                  </div>
                 </div>
               ) : (
                 <div className="text-center py-14 border border-dashed border-slate-300 rounded-2xl bg-white">
@@ -2728,49 +3023,62 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               ) : (
                 <div className="space-y-4">
                   <div className="divide-y divide-slate-150">
-                    {cart.map((item) => (
-                      <div key={item.product.id} className="py-3.5 flex justify-between items-center gap-4">
-                        <div className="flex gap-3">
-                          <OptimizedImage
-                            src={
-                              item.product.image ||
-                              'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
-                            }
-                            alt={item.product.title}
-                            className="w-12 h-12 object-cover rounded-xl shrink-0"
-                          />
-                          <div>
-                            <h4 className="text-xs font-bold text-slate-800 line-clamp-1">{item.product.title}</h4>
-                            <p className="text-[10px] text-slate-400">৳{item.product.price} each</p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                          <div className="flex items-center border border-slate-200 rounded-lg overflow-hidden bg-white">
-                            <button
-                              onClick={() => onUpdateCartQuantity(item.product.id, Math.max(item.quantity - 1, 1))}
-                              className="px-2 py-0.5 text-xs text-slate-500 hover:bg-slate-50"
-                            >
-                              -
-                            </button>
-                            <span className="px-2.5 text-xs font-semibold text-slate-800">{item.quantity}</span>
-                            <button
-                              onClick={() => onUpdateCartQuantity(item.product.id, item.quantity + 1)}
-                              className="px-2 py-0.5 text-xs text-slate-500 hover:bg-slate-50"
-                            >
-                              +
-                            </button>
+                    {cart.map((item) => {
+                      const itemKey = getCartItemMatchKey(item);
+                      return (
+                        <div key={itemKey} className="py-3.5 flex justify-between items-center gap-4">
+                          <div className="flex gap-3">
+                            <OptimizedImage
+                              src={
+                                item.product.image ||
+                                'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
+                              }
+                              alt={item.product.title}
+                              className="w-12 h-12 object-cover rounded-xl shrink-0"
+                            />
+                            <div>
+                              <h4 className="text-xs font-bold text-slate-800 line-clamp-1">{item.product.title}</h4>
+                              {(item.selectedColor || item.selectedSize) && (
+                                <p className="text-[11px] text-[#008080] font-medium mt-0.5">
+                                  {[
+                                    item.selectedColor ? `Color: ${item.selectedColor}` : '',
+                                    item.selectedSize ? `Size: ${item.selectedSize}` : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                </p>
+                              )}
+                              <p className="text-[10px] text-slate-400">৳{item.product.price} each</p>
+                            </div>
                           </div>
 
-                          <button
-                            onClick={() => onRemoveFromCart(item.product.id)}
-                            className="text-rose-500 hover:text-rose-700 cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <div className="flex items-center gap-3">
+                            <div className="flex items-center border border-slate-200 rounded-lg overflow-hidden bg-white">
+                              <button
+                                onClick={() => onUpdateCartQuantity(itemKey, Math.max(item.quantity - 1, 1))}
+                                className="px-2 py-0.5 text-xs text-slate-500 hover:bg-slate-50"
+                              >
+                                -
+                              </button>
+                              <span className="px-2.5 text-xs font-semibold text-slate-800">{item.quantity}</span>
+                              <button
+                                onClick={() => onUpdateCartQuantity(itemKey, item.quantity + 1)}
+                                className="px-2 py-0.5 text-xs text-slate-500 hover:bg-slate-50"
+                              >
+                                +
+                              </button>
+                            </div>
+
+                            <button
+                              onClick={() => onRemoveFromCart(itemKey)}
+                              className="text-rose-500 hover:text-rose-700 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   {/* Apply coupon */}
@@ -3467,132 +3775,24 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
           {/* 14. HELP & SUPPORT TAB */}
           {activeTab === 'support' && (
-            <div className="space-y-6">
-              <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-                <LifeBuoy className="w-5 h-5 text-[#008080]" />
-                <span>Help & Escrow Support Ticket portal</span>
-              </h2>
-
-              {/* Ticket creation */}
-              <form onSubmit={handleCreateTicket} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3.5 text-xs">
-                <h3 className="font-bold text-slate-700">Open Technical Support Ticket</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-slate-600 mb-1">Issue Category</label>
-                    <select
-                      value={newTicketCategory}
-                      onChange={(e) => setNewTicketCategory(e.target.value)}
-                      className="w-full bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl"
-                    >
-                      <option value="Logistics">Logistics & Delivery Delay</option>
-                      <option value="Damaged">Damaged / Defective Product Received</option>
-                      <option value="WrongItem">Wrong Item Delivered</option>
-                      <option value="Refund">Escrow Payment & Refund Dispute</option>
-                      <option value="Account">Account Issue</option>
-                      <option value="Quality">Product Quality & Description Mismatch</option>
-                      <option value="General">General Inquiry & Support</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-slate-600 mb-1">Attach Screenshot / Product Image</label>
-                    <input
-                      id="ticket-attachment"
-                      type="file"
-                      accept="image/*"
-                      onChange={handleTicketFileChange}
-                      className="w-full bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl"
-                    />
-                    {ticketPreviewUrl && (
-                      <div className="mt-3 relative inline-block">
-                        <OptimizedImage src={ticketPreviewUrl} alt="Preview" className="w-20 h-20 object-cover rounded-lg border border-slate-200" />
-                        <button
-                          type="button"
-                          onClick={removeTicketAttachment}
-                          className="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full p-1 shadow-md hover:bg-rose-600 cursor-pointer"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block text-slate-600 mb-1">Brief Issue Title</label>
-                    <input
-                      type="text"
-                      required
-                      value={newTicketTitle}
-                      onChange={(e) => setNewTicketTitle(e.target.value)}
-                      placeholder="e.g. Courier didn't deliver organic interlock"
-                      className="w-full bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-slate-600 mb-1">Full Explanatory Description</label>
-                  <textarea
-                    required
-                    value={newTicketDesc}
-                    onChange={(e) => setNewTicketDesc(e.target.value)}
-                    placeholder="Enter order ID, product name, and details of issue for administrative intervention..."
-                    rows={2}
-                    className="w-full bg-white border border-slate-200 px-3.5 py-2 rounded-xl"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl cursor-pointer"
-                >
-                  File Ticket
-                </button>
-              </form>
-
-              {/* Past Tickets List */}
-              <div className="space-y-3.5">
-                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">My Support Tickets</h3>
-                {tickets.length === 0 ? (
-                  <div className="p-8 border border-slate-200 rounded-2xl text-center bg-slate-50 text-xs text-slate-400">
-                    No support tickets found. If you have an inquiry or escrow dispute, file a ticket above.
-                  </div>
-                ) : (
-                  tickets.map((t) => (
-                    <div key={t.id} className="p-4 border border-slate-150 rounded-2xl bg-white flex justify-between items-center text-xs">
-                      <div>
-                        <strong className="text-slate-800 font-bold">{t.title || t.subject}</strong>
-                        <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400 mt-1">
-                          <span>ID: {t.id}</span>
-                          <span>•</span>
-                          <span>Cat: {t.category || 'General'}</span>
-                          <span>•</span>
-                          <span>Date: {t.date || (t.created_at ? t.created_at.split('T')[0] : '')}</span>
-                          {t.attachment_url && (
-                            <>
-                              <span>•</span>
-                              <a
-                                href={t.attachment_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[#008080] hover:underline font-semibold"
-                              >
-                                View Attachment
-                              </a>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                        (t.status || '').toLowerCase() === 'resolved'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : (t.status || '').toLowerCase() === 'rejected'
-                          ? 'bg-rose-50 text-rose-700 border-rose-200'
-                          : 'bg-amber-50 text-amber-700 border-amber-200'
-                      }`}>
-                        {(t.status || 'Pending').toUpperCase()}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
+            <HelpSupportPortal
+              tickets={tickets}
+              categories={CUSTOMER_SUPPORT_CATEGORIES}
+              category={newTicketCategory}
+              onCategoryChange={setNewTicketCategory}
+              title={newTicketTitle}
+              onTitleChange={setNewTicketTitle}
+              description={newTicketDesc}
+              onDescriptionChange={setNewTicketDesc}
+              attachment={ticketAttachment}
+              previewUrl={ticketPreviewUrl}
+              onFileSelect={handleTicketFileSelect}
+              onRemoveAttachment={removeTicketAttachment}
+              onSubmit={handleCreateTicket}
+              isSubmitting={isSubmittingTicket}
+              fileInputId="ticket-attachment"
+              onShowToast={onShowToast}
+            />
           )}
         </section>
       </div>
@@ -3631,6 +3831,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   quantity: it.quantity || it.qty || 1,
                   price: it.price || 0,
                   product_id: it.product_id || it.id,
+                  selected_color: it.selected_color || it.selectedColor,
+                  selected_color_hex: it.selected_color_hex || it.selectedColorHex,
+                  selected_size: it.selected_size || it.selectedSize,
                 })),
                 status: selectedInvoiceOrder.status,
                 payment_status: selectedInvoiceOrder.payment_status || (selectedInvoiceOrder.status === 'Processing' || selectedInvoiceOrder.status === 'Completed' || selectedInvoiceOrder.status === 'paid_advance' ? 'paid' : 'pending'),
@@ -3811,14 +4014,16 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 }}
                 onTouchEnd={() => setIsDraggingCrop(false)}
               >
-                <img
-                  src={cropRawImage}
-                  alt="Cropper Raw"
-                  className="max-w-none pointer-events-none transition-transform duration-75"
-                  style={{
-                    transform: `translate(${cropPan.x}px, ${cropPan.y}px) scale(${cropZoom})`,
-                  }}
-                />
+                {cropRawImage && cropRawImage.trim() ? (
+                  <img
+                    src={cropRawImage}
+                    alt="Cropper Raw"
+                    className="max-w-none pointer-events-none transition-transform duration-75"
+                    style={{
+                      transform: `translate(${cropPan.x}px, ${cropPan.y}px) scale(${cropZoom})`,
+                    }}
+                  />
+                ) : null}
 
                 {/* Overlay Aspect Grid Lines */}
                 <div className="absolute inset-0 border border-white/40 pointer-events-none grid grid-cols-3 grid-rows-3">

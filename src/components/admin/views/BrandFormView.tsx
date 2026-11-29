@@ -498,11 +498,11 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                     : 'border-slate-200 hover:border-[#008080]/50 bg-slate-50/50'
                 }`}
               >
-                {logoUrl ? (
+                {logoUrl?.trim() ? (
                   <div className="flex items-center gap-4">
                     <div className="w-20 h-20 rounded-xl bg-white border border-slate-200 p-1 flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
                       <img
-                        src={logoUrl}
+                        src={logoUrl.trim()}
                         alt="Logo Preview"
                         className="w-full h-full object-contain"
                         onError={(e) => {
@@ -606,11 +606,11 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                     : 'border-slate-200 hover:border-[#008080]/50 bg-slate-50/50'
                 }`}
               >
-                {bannerUrl ? (
+                {bannerUrl?.trim() ? (
                   <div className="space-y-2">
                     <div className="w-full h-24 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden relative shadow-2xs">
                       <img
-                        src={bannerUrl}
+                        src={bannerUrl.trim()}
                         alt="Banner Preview"
                         className="w-full h-full object-cover"
                         onError={(e) => {

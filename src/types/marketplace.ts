@@ -1,5 +1,12 @@
 export type ProductSegment = 'retail' | 'wholesale' | 'import';
 
+export interface ProductColorOption {
+  name: string;
+  hex: string;
+}
+
+export type LevelTierKey = 'unqualified' | 'bronze' | 'silver' | 'gold';
+
 export interface Product {
   id: string;
   title: string;
@@ -15,8 +22,11 @@ export interface Product {
     id: string;
     name: string;
     badge: string;
-    verified: boolean;
+    verified?: boolean;
     location?: string;
+    level?: LevelTierKey;
+    levelLabel?: string;
+    badgeUrl?: string | null;
   };
   moq?: number; // Minimum Order Quantity for wholesale
   originCountry?: string; // For import items
@@ -33,21 +43,31 @@ export interface Product {
   description: string;
   weight_kg?: number;
   bd_import_cost?: number;
+  attributesEnabled?: boolean;
+  colors?: ProductColorOption[];
+  sizes?: string[];
 }
 
 export interface Seller {
   id: string;
   name: string;
   role: string;
-  avatar: string;
+  avatar?: string;
   badge: string;
   rating: number;
   totalSales: string;
   responseRate: string;
-  joinedYear: number;
+  joinedYear?: number;
   location: string;
-  segment: ProductSegment;
+  segment?: ProductSegment;
   productsCount: number;
+  salesCount?: number;
+  reviewsCount?: number;
+  verified?: boolean;
+  sellerLevel?: LevelTierKey;
+  sellerLevelLabel?: string;
+  sellerBadgeUrl?: string | null;
+  primaryCategory?: string;
 }
 
 export interface Category {
@@ -77,6 +97,9 @@ export interface MarketFeedComment {
     name: string;
     role: string;
     avatar: string;
+    sellerLevel?: LevelTierKey;
+    sellerLevelLabel?: string;
+    sellerBadgeUrl?: string | null;
   };
   content: string;
   timeAgo: string;
@@ -95,6 +118,9 @@ export interface MarketFeedPost {
     avatar: string;
     company?: string;
     location?: string;
+    sellerLevel?: LevelTierKey;
+    sellerLevelLabel?: string;
+    sellerBadgeUrl?: string | null;
   };
   title: string;
   preview: string;
@@ -122,6 +148,9 @@ export type GroupPost = MarketFeedPost;
 export interface CartItem {
   product: Product;
   quantity: number;
+  selectedColor?: string;
+  selectedSize?: string;
+  variantKey?: string;
 }
 
 export interface Review {
@@ -133,6 +162,9 @@ export interface Review {
   seller_id?: string;
   seller_name?: string;
   seller_store_name?: string;
+  seller_level?: LevelTierKey;
+  seller_level_label?: string;
+  seller_badge_url?: string | null;
   order_id: string;
   rating: number;
   comment?: string;

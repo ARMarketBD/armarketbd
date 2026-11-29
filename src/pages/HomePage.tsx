@@ -143,6 +143,9 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* 8. FEATURED SELLERS */}
       <FeaturedSellers
         onVisitSeller={onVisitSeller}
+        onViewProfile={(seller) =>
+          onNavigatePage('user-profile', `/profile/${encodeURIComponent(seller.id)}`)
+        }
         onBrowseAllSellers={() => onNavigatePage('sellers')}
       />
 

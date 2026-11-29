@@ -18,8 +18,29 @@
  * - General Admin, Seller, and Customer CANNOT access.
  */
 
-import { AuthUser } from './authApi';
+import { AuthUser, secureFetch } from './authApi';
 import { categoryService, CategoryItem } from './categoryService';
+import {
+  CommissionFreeDurationUnit,
+  isOrderInCommissionFreeWindow,
+  normalizeCommissionFreeDuration,
+  normalizeCommissionFreeUnit,
+} from '../utils/commissionFree';
+
+export interface CommissionAuditLogItem {
+  id: string;
+  action: string;
+  category?: string;
+  actor_id?: string | null;
+  actor_name?: string | null;
+  actor_email?: string | null;
+  actor_role?: string | null;
+  ip?: string;
+  status?: string;
+  details?: string;
+  metadata?: Record<string, any> | null;
+  created_at: string;
+}
 
 export interface CategoryCommissionRule {
   category_id: string;
@@ -55,6 +76,11 @@ export interface CommissionSettingsConfig {
   cod_commission_percent: number; // e.g. 2%
   cod_fee: number; // optional fixed fee (BDT)
 
+  // New Seller Commission-Free Period
+  new_seller_commission_free_enabled: boolean;
+  new_seller_commission_free_duration: number;
+  new_seller_commission_free_unit: CommissionFreeDurationUnit;
+
   // Rules list
   category_commissions: CategoryCommissionRule[];
   seller_commissions: SellerCommissionRule[];
@@ -69,6 +95,10 @@ export interface CommissionCalculationInput {
   category_id?: string;
   category_name?: string;
   is_cod?: boolean;
+  seller_commission_free_start_at?: string | null;
+  seller_commission_free_end_at?: string | null;
+  order_date?: string;
+  simulate_commission_free?: boolean;
 }
 
 export interface CommissionCalculationResult {
@@ -76,13 +106,19 @@ export interface CommissionCalculationResult {
   marketplace_commission_type: 'seller' | 'category' | 'platform' | 'none';
   marketplace_commission_percent: number;
   marketplace_commission_amount: number;
+  commission_free_applied?: boolean;
   cod_fee: number;
   cod_commission_percent: number;
   cod_commission_amount: number;
   total_commission_deduction: number;
   seller_earnings: number;
   applied_rule_description: string;
-  priority_level: 'Highest (Seller)' | '2nd (Category)' | '3rd (Platform)' | 'None (0%)';
+  priority_level:
+    | 'Highest (Seller)'
+    | '2nd (Category)'
+    | '3rd (Platform)'
+    | '0% (New Seller Commission-Free)'
+    | 'None (0%)';
 }
 
 export interface CommissionOrderItem {
@@ -177,6 +213,11 @@ export const DEFAULT_COMMISSION_CONFIG: CommissionSettingsConfig = {
   // COD Commission (%)
   cod_commission_percent: 2.0,
   cod_fee: 0,
+
+  // New Seller Commission-Free Period (OFF by default, 30 Days preset)
+  new_seller_commission_free_enabled: false,
+  new_seller_commission_free_duration: 30,
+  new_seller_commission_free_unit: 'days',
 
   category_commissions: [
     {
@@ -422,13 +463,16 @@ export const commissionService = {
 
     if (user.role === 'admin') {
       const adminType = (user as any).admin_type || (user as any).admin_role;
-      const permissions: string[] = (user as any).permissions || [];
+      const permissions: string[] = Array.isArray((user as any).permissions)
+        ? (user as any).permissions.map((p: string) => String(p).toLowerCase().trim())
+        : [];
       const hasSuperAccess =
         permissions.includes('super_admin_access') ||
         permissions.includes('all') ||
+        permissions.includes('commission-settings') ||
         (user as any).has_super_admin_access === true;
 
-      // General admin specifically blocked unless granted super_admin_access
+      // General admin specifically blocked unless granted super_admin_access or commission-settings
       if (adminType === 'general_admin' && !hasSuperAccess) {
         return false;
       }
@@ -444,8 +488,30 @@ export const commissionService = {
     return false;
   },
 
+  normalizeSettings(raw: Partial<CommissionSettingsConfig>): CommissionSettingsConfig {
+    return {
+      ...DEFAULT_COMMISSION_CONFIG,
+      ...raw,
+      new_seller_commission_free_enabled: Boolean(
+        raw.new_seller_commission_free_enabled ?? DEFAULT_COMMISSION_CONFIG.new_seller_commission_free_enabled
+      ),
+      new_seller_commission_free_duration: normalizeCommissionFreeDuration(
+        raw.new_seller_commission_free_duration ?? DEFAULT_COMMISSION_CONFIG.new_seller_commission_free_duration
+      ),
+      new_seller_commission_free_unit: normalizeCommissionFreeUnit(
+        raw.new_seller_commission_free_unit ?? DEFAULT_COMMISSION_CONFIG.new_seller_commission_free_unit
+      ),
+      category_commissions: Array.isArray(raw.category_commissions)
+        ? raw.category_commissions
+        : DEFAULT_COMMISSION_CONFIG.category_commissions,
+      seller_commissions: Array.isArray(raw.seller_commissions)
+        ? raw.seller_commissions
+        : DEFAULT_COMMISSION_CONFIG.seller_commissions,
+    };
+  },
+
   /**
-   * Load Commission Settings from server or local cache
+   * Load Commission Settings from local cache merged with authoritative defaults
    */
   getSettings(): CommissionSettingsConfig {
     try {
@@ -453,44 +519,103 @@ export const commissionService = {
       if (stored) {
         const parsed = JSON.parse(stored);
         if (parsed && typeof parsed.platform_commission_enabled === 'boolean') {
-          return parsed;
+          return this.normalizeSettings(parsed);
         }
       }
     } catch (e) {
       console.warn('Error reading commission settings:', e);
     }
-    this.saveSettings(DEFAULT_COMMISSION_CONFIG);
-    return DEFAULT_COMMISSION_CONFIG;
+    return this.normalizeSettings(DEFAULT_COMMISSION_CONFIG);
+  },
+
+  /**
+   * Fetch authoritative Commission Settings & Audit Logs from backend SQLite storage
+   */
+  async fetchSettingsFromServer(): Promise<{
+    settings: CommissionSettingsConfig;
+    auditLogs: CommissionAuditLogItem[];
+    status?: number;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/commission-settings', {
+        method: 'GET',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          settings: this.getSettings(),
+          auditLogs: [],
+          status: res.status,
+          error: data?.error || 'Failed to load commission settings from server.',
+        };
+      }
+      const normalized = this.normalizeSettings(data?.settings || {});
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+      } catch (_) {}
+      return {
+        settings: normalized,
+        auditLogs: Array.isArray(data?.auditLogs) ? data.auditLogs : [],
+        status: res.status,
+      };
+    } catch {
+      return {
+        settings: this.getSettings(),
+        auditLogs: [],
+      };
+    }
+  },
+
+  /**
+   * Save Commission Settings to backend SQLite storage & return updated settings + audit logs
+   */
+  async saveSettingsWithAudit(config: CommissionSettingsConfig): Promise<{
+    settings: CommissionSettingsConfig;
+    auditLogs: CommissionAuditLogItem[];
+    message?: string;
+  }> {
+    const updated = this.normalizeSettings({
+      ...config,
+      updated_at: new Date().toISOString(),
+    });
+
+    try {
+      const res = await secureFetch('/api/admin/commission-settings', {
+        method: 'POST',
+        body: JSON.stringify(updated),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || 'Failed to save commission settings.');
+      }
+      const serverSettings = this.normalizeSettings(data?.settings || updated);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(serverSettings));
+      } catch (_) {}
+      return {
+        settings: serverSettings,
+        auditLogs: Array.isArray(data?.auditLogs) ? data.auditLogs : [],
+        message: data?.message,
+      };
+    } catch (err: any) {
+      if (err instanceof TypeError) {
+        // Offline / preview fallback when no server is reachable
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+        } catch (_) {}
+        return { settings: updated, auditLogs: [] };
+      }
+      throw err;
+    }
   },
 
   /**
    * Save Commission Settings (to localStorage and sync with backend API)
    */
   async saveSettings(config: CommissionSettingsConfig): Promise<CommissionSettingsConfig> {
-    const updated = {
-      ...config,
-      updated_at: new Date().toISOString(),
-    };
-
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch (e) {
-      console.error('Failed to save commission settings to local storage:', e);
-    }
-
-    // Background sync to backend server if available
-    try {
-      fetch('/api/admin/commission-settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(updated),
-      }).catch(() => {
-        // Silently handle if server offline or standalone preview
-      });
-    } catch (_) {}
-
-    return updated;
+    const result = await this.saveSettingsWithAudit(config);
+    return result.settings;
   },
 
   /**
@@ -514,60 +639,82 @@ export const commissionService = {
     let commissionType: 'seller' | 'category' | 'platform' | 'none' = 'none';
     let commissionPercent = 0;
     let ruleDesc = 'No commission applied (0%)';
-    let priorityLevel: 'Highest (Seller)' | '2nd (Category)' | '3rd (Platform)' | 'None (0%)' = 'None (0%)';
+    let priorityLevel:
+      | 'Highest (Seller)'
+      | '2nd (Category)'
+      | '3rd (Platform)'
+      | '0% (New Seller Commission-Free)'
+      | 'None (0%)' = 'None (0%)';
 
-    // 1. Priority 1: Check Seller-wise Commission (Highest Priority)
-    let sellerRule: SellerCommissionRule | undefined;
-    if (config.seller_commission_enabled && input.seller_id) {
-      sellerRule = config.seller_commissions.find(
-        (s) => s.seller_id === input.seller_id && s.seller_commission_active
+    const inCommissionFreePeriod =
+      Boolean(input.simulate_commission_free) ||
+      isOrderInCommissionFreeWindow(
+        {
+          commission_free_start_at: input.seller_commission_free_start_at,
+          commission_free_end_at: input.seller_commission_free_end_at,
+        },
+        input.order_date
       );
-    }
 
-    if (sellerRule && sellerRule.seller_commission_percent > 0) {
-      commissionType = 'seller';
-      commissionPercent = sellerRule.seller_commission_percent;
-      ruleDesc = `Seller-wise Commission: ${sellerRule.seller_name} (${sellerRule.seller_commission_percent}%)`;
-      priorityLevel = 'Highest (Seller)';
+    if (inCommissionFreePeriod) {
+      commissionType = 'none';
+      commissionPercent = 0;
+      ruleDesc = 'New Seller Commission-Free Period Active (0% Seller, Category & Platform Commission)';
+      priorityLevel = '0% (New Seller Commission-Free)';
     } else {
-      // 2. Priority 2: Check Category-wise Commission (2nd Priority)
-      let categoryRule: CategoryCommissionRule | undefined;
-      if (config.category_commission_enabled && (input.category_id || input.category_name)) {
-        categoryRule = config.category_commissions.find((c) => {
-          if (!c.is_active) return false;
-          if (input.category_id && c.category_id === input.category_id) return true;
-          if (input.category_name && c.category_name.toLowerCase() === input.category_name.toLowerCase()) return true;
-          return false;
-        });
+      // 1. Priority 1: Check Seller-wise Commission (Highest Priority)
+      let sellerRule: SellerCommissionRule | undefined;
+      if (config.seller_commission_enabled && input.seller_id) {
+        sellerRule = config.seller_commissions.find(
+          (s) => s.seller_id === input.seller_id && s.seller_commission_active
+        );
       }
 
-      if (categoryRule && categoryRule.category_commission_percent > 0) {
-        commissionType = 'category';
-        commissionPercent = categoryRule.category_commission_percent;
-        ruleDesc = `Category-wise Commission: ${categoryRule.category_name} (${categoryRule.category_commission_percent}%)`;
-        priorityLevel = '2nd (Category)';
+      if (sellerRule && sellerRule.seller_commission_percent > 0) {
+        commissionType = 'seller';
+        commissionPercent = sellerRule.seller_commission_percent;
+        ruleDesc = `Seller-wise Commission: ${sellerRule.seller_name} (${sellerRule.seller_commission_percent}%)`;
+        priorityLevel = 'Highest (Seller)';
       } else {
-        // 3. Priority 3: Check Platform-wise Commission (3rd Priority)
-        if (config.platform_commission_enabled) {
-          const vType = (input.seller_type || 'Retailer').toLowerCase();
-          commissionType = 'platform';
-          priorityLevel = '3rd (Platform)';
+        // 2. Priority 2: Check Category-wise Commission (2nd Priority)
+        let categoryRule: CategoryCommissionRule | undefined;
+        if (config.category_commission_enabled && (input.category_id || input.category_name)) {
+          categoryRule = config.category_commissions.find((c) => {
+            if (!c.is_active) return false;
+            if (input.category_id && c.category_id === input.category_id) return true;
+            if (input.category_name && c.category_name.toLowerCase() === input.category_name.toLowerCase()) return true;
+            return false;
+          });
+        }
 
-          if (vType.includes('wholesal')) {
-            commissionPercent = config.wholesaler_commission_percent;
-            ruleDesc = `Platform Global Commission (Wholesaler: ${commissionPercent}%)`;
-          } else if (vType.includes('import')) {
-            commissionPercent = config.importer_commission_percent;
-            ruleDesc = `Platform Global Commission (Importer: ${commissionPercent}%)`;
-          } else {
-            commissionPercent = config.retailer_commission_percent;
-            ruleDesc = `Platform Global Commission (Retailer: ${commissionPercent}%)`;
-          }
+        if (categoryRule && categoryRule.category_commission_percent > 0) {
+          commissionType = 'category';
+          commissionPercent = categoryRule.category_commission_percent;
+          ruleDesc = `Category-wise Commission: ${categoryRule.category_name} (${categoryRule.category_commission_percent}%)`;
+          priorityLevel = '2nd (Category)';
         } else {
-          commissionType = 'none';
-          commissionPercent = 0;
-          ruleDesc = 'All Commission Modes Disabled / 0% Applied';
-          priorityLevel = 'None (0%)';
+          // 3. Priority 3: Check Platform-wise Commission (3rd Priority)
+          if (config.platform_commission_enabled) {
+            const vType = (input.seller_type || 'Retailer').toLowerCase();
+            commissionType = 'platform';
+            priorityLevel = '3rd (Platform)';
+
+            if (vType.includes('wholesal')) {
+              commissionPercent = config.wholesaler_commission_percent;
+              ruleDesc = `Platform Global Commission (Wholesaler: ${commissionPercent}%)`;
+            } else if (vType.includes('import')) {
+              commissionPercent = config.importer_commission_percent;
+              ruleDesc = `Platform Global Commission (Importer: ${commissionPercent}%)`;
+            } else {
+              commissionPercent = config.retailer_commission_percent;
+              ruleDesc = `Platform Global Commission (Retailer: ${commissionPercent}%)`;
+            }
+          } else {
+            commissionType = 'none';
+            commissionPercent = 0;
+            ruleDesc = 'All Commission Modes Disabled / 0% Applied';
+            priorityLevel = 'None (0%)';
+          }
         }
       }
     }
@@ -576,7 +723,7 @@ export const commissionService = {
     const marketplaceCommissionAmount =
       Math.round(((saleAmount * commissionPercent) / 100) * 100) / 100;
 
-    // Independent COD Commission
+    // Independent COD Commission (always applies normally even during Commission-Free Period)
     let codPercent = 0;
     let codCommissionAmount = 0;
     let codFee = 0;
@@ -602,6 +749,7 @@ export const commissionService = {
       marketplace_commission_type: commissionType,
       marketplace_commission_percent: commissionPercent,
       marketplace_commission_amount: marketplaceCommissionAmount,
+      commission_free_applied: inCommissionFreePeriod,
       cod_fee: codFee,
       cod_commission_percent: codPercent,
       cod_commission_amount: codCommissionAmount,

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Star, Heart, ShieldCheck, Globe, Package } from 'lucide-react';
 import { Product } from '../types/marketplace';
 import { OptimizedImage } from './OptimizedImage';
+import { SellerLevelBadge } from './SellerLevelBadge';
 
 interface ProductCardProps {
   product: Product;
@@ -128,8 +129,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 {product.category}
               </span>
               <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-medium text-slate-600 truncate">
-                <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#008080] shrink-0" />
                 <span>Seller: <strong className="text-slate-800">{product.seller.name}</strong></span>
+                <SellerLevelBadge
+                  sellerId={product.seller.id}
+                  level={product.seller.level}
+                  label={product.seller.levelLabel}
+                  badgeUrl={product.seller.badgeUrl}
+                  size="xs"
+                />
               </span>
             </div>
 
@@ -303,9 +310,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <span className="uppercase text-[9px] sm:text-[11px] font-bold text-slate-400 group-hover:text-[#008080] transition-colors truncate">
               {product.category}
             </span>
-            <span className="inline-flex items-center gap-0.5 sm:gap-1 text-[9px] sm:text-[11px] font-medium text-slate-600 truncate max-w-[75px] sm:max-w-[125px]">
-              <ShieldCheck className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#008080] shrink-0" />
+            <span className="inline-flex items-center gap-0.5 sm:gap-1 text-[9px] sm:text-[11px] font-medium text-slate-600 truncate max-w-[95px] sm:max-w-[140px]">
               <span className="truncate">{product.seller.name}</span>
+              <SellerLevelBadge
+                sellerId={product.seller.id}
+                level={product.seller.level}
+                label={product.seller.levelLabel}
+                badgeUrl={product.seller.badgeUrl}
+                size="xs"
+              />
             </span>
           </div>
 

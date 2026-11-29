@@ -327,12 +327,12 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
                 : 'border-slate-200 bg-slate-50/80 hover:bg-slate-100/50 hover:border-slate-300'
             }`}
           >
-            {bannerImage ? (
+            {bannerImage?.trim() ? (
               <div className="space-y-3">
                 {/* 4:1 Extra Slim Preview Box */}
                 <div className="relative w-full h-32 sm:h-36 md:h-40 rounded-xl overflow-hidden shadow-xs bg-transparent border border-slate-200 flex items-center justify-center">
                   <img
-                    src={bannerImage}
+                    src={bannerImage.trim()}
                     alt="Ultra-Slim Banner Preview"
                     className="w-full h-full object-cover object-center"
                   />

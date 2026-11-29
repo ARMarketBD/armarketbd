@@ -5,7 +5,8 @@ import {
   UPLOADS_BASE_DIR,
   OPTIMIZED_SUBDIR,
   VariantManifest,
-  getImageAssetByPublicUrl,
+  resolveImageAssetForRequestUrl,
+  waitForImageAssetReady,
   isKycUploadPath,
 } from '../services/imageOptimizationService';
 
@@ -38,7 +39,8 @@ function pickVariantKey(availableMap: Record<string, string> | undefined, reques
 
 /**
  * Express Content-Negotiation & CDN Caching Middleware for /uploads/*
- * Delivers strictly ONE best format per browser request: AVIF -> WebP -> Original fallback.
+ * Delivers strictly converted formats (AVIF primary -> WebP fallback).
+ * Never stores or serves unoptimized raster originals.
  */
 export function imageDeliveryMiddleware(req: Request, res: Response, next: NextFunction): void {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -46,23 +48,41 @@ export function imageDeliveryMiddleware(req: Request, res: Response, next: NextF
     return;
   }
 
+  void handleImageDelivery(req, res, next).catch((err) => {
+    if (!res.headersSent) {
+      next(err);
+    }
+  });
+}
+
+async function handleImageDelivery(req: Request, res: Response, next: NextFunction): Promise<void> {
   const cleanRelPath = decodeURIComponent(req.path).replace(/^\/+/, '');
   const publicUrl = `/uploads/${cleanRelPath}`;
 
-  // Never intercept KYC docs, internal _optimized variant paths, or SVG vector assets
-  if (
-    isKycUploadPath(publicUrl) ||
-    cleanRelPath.startsWith(`${OPTIMIZED_SUBDIR}/`) ||
-    cleanRelPath.toLowerCase().endsWith('.svg')
-  ) {
+  // Strictly block any public static access to KYC documents (Private Storage only)
+  if (isKycUploadPath(publicUrl)) {
+    res.status(403).json({
+      success: false,
+      error: 'KYC documents are stored privately and cannot be accessed via public URLs.',
+    });
+    return;
+  }
+
+  // Never intercept internal _optimized variant paths or non-feed SVG vector assets
+  if (cleanRelPath.startsWith(`${OPTIMIZED_SUBDIR}/`) || cleanRelPath.toLowerCase().endsWith('.svg')) {
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     next();
     return;
   }
 
-  const asset = getImageAssetByPublicUrl(publicUrl);
-  if (!asset || asset.skip_optimization || asset.is_svg) {
+  let asset = resolveImageAssetForRequestUrl(publicUrl);
+  if (!asset) {
+    next();
+    return;
+  }
+
+  if (asset.skip_optimization || asset.is_svg) {
     res.setHeader('Vary', 'Accept');
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
@@ -74,10 +94,19 @@ export function imageDeliveryMiddleware(req: Request, res: Response, next: NextF
   res.setHeader('Vary', 'Accept');
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
 
+  // Since no original file is retained, wait briefly if background conversion just started
+  if (asset.status === 'pending' || asset.status === 'processing') {
+    const readyAsset = await waitForImageAssetReady(asset.public_url, 15000);
+    if (readyAsset) {
+      asset = readyAsset;
+    }
+  }
+
   if (asset.status !== 'completed' || !asset.variants_json) {
-    // Background conversion still in progress: serve original immediately with short revalidation TTL
-    res.setHeader('Cache-Control', 'public, max-age=30, must-revalidate');
-    next();
+    res.status(404).json({
+      success: false,
+      error: 'Converted AVIF/WebP image is not available.',
+    });
     return;
   }
 
@@ -85,20 +114,28 @@ export function imageDeliveryMiddleware(req: Request, res: Response, next: NextF
   try {
     manifest = JSON.parse(asset.variants_json) as VariantManifest;
   } catch {
-    next();
+    res.status(404).json({
+      success: false,
+      error: 'Invalid image variant manifest.',
+    });
     return;
   }
 
   const rawW = req.query.w ? Number(req.query.w) : undefined;
+  const explicitFormat = String(req.query.format || '').toLowerCase();
   const acceptHeader = String(req.headers.accept || '').toLowerCase();
-  const supportsAvif = acceptHeader.includes('image/avif');
-  const supportsWebp = acceptHeader.includes('image/webp');
+
+  const hasAvif = Boolean(manifest.avif && Object.keys(manifest.avif).length > 0);
+  const hasWebp = Boolean(manifest.webp && Object.keys(manifest.webp).length > 0);
+  const prefersAvif =
+    explicitFormat === 'avif' ||
+    (explicitFormat !== 'webp' && acceptHeader.includes('image/avif'));
 
   let chosenRel: string | null = null;
-  let chosenContentType = asset.mime_type;
+  let chosenContentType: 'image/avif' | 'image/webp' = 'image/webp';
 
-  // Browser gets ONLY the single highest-priority supported format (AVIF -> WebP -> Original)
-  if (supportsAvif && manifest.avif && Object.keys(manifest.avif).length > 0) {
+  // Strictly deliver ONLY AVIF or WebP (never fall back to any original PNG/JPG)
+  if (prefersAvif && hasAvif) {
     const candidate = pickVariantKey(manifest.avif, rawW);
     if (candidate) {
       chosenRel = candidate;
@@ -106,7 +143,7 @@ export function imageDeliveryMiddleware(req: Request, res: Response, next: NextF
     }
   }
 
-  if (!chosenRel && supportsWebp && manifest.webp && Object.keys(manifest.webp).length > 0) {
+  if (!chosenRel && hasWebp) {
     const candidate = pickVariantKey(manifest.webp, rawW);
     if (candidate) {
       chosenRel = candidate;
@@ -114,44 +151,54 @@ export function imageDeliveryMiddleware(req: Request, res: Response, next: NextF
     }
   }
 
+  if (!chosenRel && hasAvif) {
+    const candidate = pickVariantKey(manifest.avif, rawW);
+    if (candidate) {
+      chosenRel = candidate;
+      chosenContentType = 'image/avif';
+    }
+  }
+
   if (!chosenRel) {
-    // Fallback to original file if browser supports neither AVIF nor WebP
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    next();
+    res.status(404).json({
+      success: false,
+      error: 'Converted AVIF/WebP image variant not found.',
+    });
     return;
   }
 
   const absVariantPath = path.resolve(UPLOADS_BASE_DIR, chosenRel);
-  if (!absVariantPath.startsWith(UPLOADS_BASE_DIR) || !fs.existsSync(absVariantPath)) {
-    next();
+  if (!absVariantPath.startsWith(UPLOADS_BASE_DIR + path.sep) || !fs.existsSync(absVariantPath)) {
+    res.status(404).json({
+      success: false,
+      error: 'Converted image file missing on storage.',
+    });
     return;
   }
 
-  try {
-    const stat = fs.statSync(absVariantPath);
-    const etag = `W/"${asset.sha256.slice(0, 16)}-v${asset.quality_version}-${chosenContentType === 'image/avif' ? 'a' : 'w'}-${rawW || 'orig'}-${stat.size}"`;
+  const stat = fs.statSync(absVariantPath);
+  const etag = `W/"${asset.sha256.slice(0, 16)}-v${asset.quality_version}-${chosenContentType === 'image/avif' ? 'a' : 'w'}-${rawW || 'orig'}-${stat.size}"`;
 
-    res.setHeader('Content-Type', chosenContentType);
-    res.setHeader('ETag', etag);
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    res.setHeader('Content-Length', String(stat.size));
+  res.setHeader('Content-Type', chosenContentType);
+  res.setHeader('ETag', etag);
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.setHeader('Content-Length', String(stat.size));
 
-    if (req.headers['if-none-match'] === etag) {
-      res.status(304).end();
-      return;
-    }
-
-    if (req.method === 'HEAD') {
-      res.status(200).end();
-      return;
-    }
-
-    const stream = fs.createReadStream(absVariantPath);
-    stream.on('error', () => {
-      if (!res.headersSent) next();
-    });
-    stream.pipe(res);
-  } catch {
-    next();
+  if (req.headers['if-none-match'] === etag) {
+    res.status(304).end();
+    return;
   }
+
+  if (req.method === 'HEAD') {
+    res.status(200).end();
+    return;
+  }
+
+  const stream = fs.createReadStream(absVariantPath);
+  stream.on('error', () => {
+    if (!res.headersSent) {
+      res.status(500).json({ success: false, error: 'Failed to stream converted image.' });
+    }
+  });
+  stream.pipe(res);
 }

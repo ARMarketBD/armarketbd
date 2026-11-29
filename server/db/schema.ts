@@ -39,6 +39,10 @@ export const usersTable = sqliteTable('users', {
   permissions: text('permissions'), // JSON array
   seller_commission_percent: real('seller_commission_percent'),
   seller_commission_active: integer('seller_commission_active').default(1),
+  commission_free_start_at: text('commission_free_start_at'),
+  commission_free_end_at: text('commission_free_end_at'),
+  commission_free_duration_value: integer('commission_free_duration_value'),
+  commission_free_duration_unit: text('commission_free_duration_unit'),
   kyc_data: text('kyc_data'), // JSON object
   notifications: text('notifications'), // JSON array
   addresses: text('addresses'), // JSON array
@@ -85,6 +89,10 @@ export const productsTable = sqliteTable('products', {
   meta_keywords: text('meta_keywords'),
   meta_description: text('meta_description'),
   courier_status: text('courier_status').default('locked'),
+  attributes_enabled: integer('attributes_enabled').default(0),
+  colors_json: text('colors_json'),
+  sizes_json: text('sizes_json'),
+  views_count: integer('views_count').notNull().default(0),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
 });
@@ -103,6 +111,7 @@ export const ordersTable = sqliteTable('orders', {
   marketplace_commission_type: text('marketplace_commission_type'),
   marketplace_commission_percent: real('marketplace_commission_percent'),
   marketplace_commission_amount: real('marketplace_commission_amount'),
+  commission_free_applied: integer('commission_free_applied').default(0),
   cod_fee: real('cod_fee'),
   cod_commission_amount: real('cod_commission_amount'),
   seller_earnings: real('seller_earnings'),
@@ -207,7 +216,25 @@ export const commissionSettingsTable = sqliteTable('commission_settings', {
   cod_fee: real('cod_fee').default(0),
   category_commissions: text('category_commissions'), // JSON array
   seller_commissions: text('seller_commissions'), // JSON array
+  new_seller_commission_free_enabled: integer('new_seller_commission_free_enabled').default(0),
+  new_seller_commission_free_duration: integer('new_seller_commission_free_duration').default(30),
+  new_seller_commission_free_unit: text('new_seller_commission_free_unit').default('days'),
   updated_at: text('updated_at'),
+});
+
+export const activityLogsTable = sqliteTable('activity_logs', {
+  id: text('id').primaryKey(),
+  action: text('action').notNull(),
+  category: text('category').notNull(),
+  actor_id: text('actor_id'),
+  actor_name: text('actor_name'),
+  actor_email: text('actor_email'),
+  actor_role: text('actor_role'),
+  ip: text('ip'),
+  status: text('status').notNull().default('success'),
+  details: text('details').notNull(),
+  metadata: text('metadata'),
+  created_at: text('created_at').notNull(),
 });
 
 export const reviewsTable = sqliteTable('reviews', {
@@ -352,4 +379,96 @@ export const feedContentOverridesTable = sqliteTable('feed_content_overrides', {
   updated_at: text('updated_at').notNull(),
 });
 
+export const kycDocumentsTable = sqliteTable('kyc_documents', {
+  id: text('id').primaryKey(),
+  seller_id: text('seller_id').notNull(),
+  field_type: text('field_type').notNull().default('general'), // 'nid_front' | 'nid_back' | 'trade_license' | 'photo' | 'general'
+  sha256: text('sha256').notNull(),
+  status: text('status').notNull().default('pending'), // 'pending' | 'processing' | 'ready' | 'failed'
+  avif_path: text('avif_path'),
+  webp_path: text('webp_path'),
+  thumb_avif_path: text('thumb_avif_path'),
+  thumb_webp_path: text('thumb_webp_path'),
+  width: integer('width'),
+  height: integer('height'),
+  quality: integer('quality').notNull().default(85),
+  size_bytes: integer('size_bytes'),
+  thumb_size_bytes: integer('thumb_size_bytes'),
+  error_message: text('error_message'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const kycJobsTable = sqliteTable('kyc_jobs', {
+  id: text('id').primaryKey(),
+  doc_id: text('doc_id').notNull(),
+  seller_id: text('seller_id').notNull(),
+  sha256: text('sha256').notNull(),
+  temp_path: text('temp_path').notNull(),
+  status: text('status').notNull().default('pending'), // 'pending' | 'processing' | 'completed' | 'failed'
+  attempts: integer('attempts').notNull().default(0),
+  error_message: text('error_message'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const platformExpensesTable = sqliteTable('platform_expenses', {
+  id: text('id').primaryKey(),
+  category: text('category').notNull(), // 'operational' | 'marketing' | 'refund' | 'other'
+  title: text('title').notNull(),
+  amount: real('amount').notNull(),
+  expense_date: text('expense_date').notNull(), // YYYY-MM-DD (BST UTC+6)
+  notes: text('notes'),
+  created_by: text('created_by'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const analyticsEventsTable = sqliteTable('analytics_events', {
+  id: text('id').primaryKey(),
+  event_type: text('event_type').notNull(), // 'product_view' | 'page_view' | 'checkout_start'
+  product_id: text('product_id'),
+  seller_id: text('seller_id'),
+  category: text('category'),
+  page_path: text('page_path'),
+  referrer_source: text('referrer_source').notNull().default('direct'), // 'direct' | 'search' | 'social' | 'referral' | 'campaign'
+  device_type: text('device_type').notNull().default('desktop'), // 'desktop' | 'mobile' | 'tablet'
+  session_id: text('session_id'),
+  created_at: text('created_at').notNull(),
+});
+
+export const levelConfigsTable = sqliteTable('level_configs', {
+  id: text('id').primaryKey(), // 'seller' | 'customer'
+  config_json: text('config_json').notNull(),
+  updated_by: text('updated_by'),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const userLevelStatesTable = sqliteTable('user_level_states', {
+  user_id: text('user_id').primaryKey(),
+  role_scope: text('role_scope').notNull(), // 'seller' | 'customer'
+  current_level: text('current_level').notNull().default('unqualified'), // 'unqualified' | 'bronze' | 'silver' | 'gold'
+  eligible_level: text('eligible_level').notNull().default('unqualified'),
+  is_manual_override: integer('is_manual_override').notNull().default(0),
+  manual_reason: text('manual_reason'),
+  grace_started_at: text('grace_started_at'),
+  grace_expires_at: text('grace_expires_at'),
+  metrics_json: text('metrics_json'),
+  last_evaluated_at: text('last_evaluated_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const levelHistoryTable = sqliteTable('level_history', {
+  id: text('id').primaryKey(),
+  user_id: text('user_id').notNull(),
+  user_name: text('user_name'),
+  user_role: text('user_role').notNull(), // 'seller' | 'customer'
+  previous_level: text('previous_level').notNull(),
+  new_level: text('new_level').notNull(),
+  change_type: text('change_type').notNull(), // 'auto_upgrade' | 'auto_downgrade' | 'manual_change'
+  reason: text('reason'),
+  changed_by_id: text('changed_by_id'),
+  changed_by_name: text('changed_by_name'),
+  created_at: text('created_at').notNull(),
+});
 
