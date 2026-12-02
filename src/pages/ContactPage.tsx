@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
-import { Mail, Phone, MapPin, Send, CheckCircle2, MessageSquare, Clock } from 'lucide-react';
+import { Mail, Phone, Send, CheckCircle2, Clock } from 'lucide-react';
+import { FooterLegalLinkItem } from '../services/brandingService';
+import { RichContentRenderer } from '../components/RichContentRenderer';
 
-export const ContactPage: React.FC = () => {
+interface ContactPageProps {
+  customLink?: FooterLegalLinkItem | null;
+  onNavigatePage?: (pageId: string, urlPath: string) => void;
+}
+
+export const ContactPage: React.FC<ContactPageProps> = ({ customLink, onNavigatePage }) => {
   const [submitted, setSubmitted] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -13,6 +20,9 @@ export const ContactPage: React.FC = () => {
     setSubmitted(true);
   };
 
+  const customTitle = customLink?.label?.trim();
+  const customContent = customLink?.content?.trim();
+
   return (
     <div className="py-8 bg-[#F8FAFA] min-h-[calc(100vh-200px)]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -22,12 +32,23 @@ export const ContactPage: React.FC = () => {
               Merchant & Customer Support
             </span>
             <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 font-display mt-3">
-              Contact AR Market BD
+              {customTitle || 'Contact AR Market BD'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
               Have questions about bulk orders, customs clearance, or vendor onboarding? We are available 24/7.
             </p>
           </div>
+
+          {customContent && (
+            <div className="mb-8 p-6 rounded-2xl bg-slate-50/80 border border-slate-200/80">
+              <RichContentRenderer
+                html={customContent}
+                onNavigateInternal={(path) =>
+                  onNavigatePage?.(path === '/' ? 'home' : 'footer-page', path)
+                }
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-center">

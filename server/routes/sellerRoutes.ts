@@ -18,6 +18,8 @@ import {
 } from '../services/levelService';
 import { parsePaginationQuery, paginateArray } from '../utils/pagination';
 import { getCommissionFreeStatus } from '../../src/utils/commissionFree';
+import { validateImporterProductConfig } from '../../src/utils/importShipping';
+import { isProductLowStock } from '../../src/utils/inventory';
 
 export const sellerRouter = Router();
 
@@ -375,12 +377,32 @@ sellerRouter.post('/products', (req: Request, res: Response): void => {
       return;
     }
 
-    const parsedWeight = parseFloat(weight_kg);
-    if (isNaN(parsedWeight) || parsedWeight <= 0) {
-      res.status(400).json({
-        error: 'Product weight is required and must be a valid positive number in kg.',
+    const isImporterSeller = String(seller.business_type || '').trim().toLowerCase() === 'importer';
+
+    let parsedWeight = parseFloat(weight_kg);
+    let importerNormalized: Record<string, any> = {};
+
+    if (isImporterSeller) {
+      const impValidation = validateImporterProductConfig(req.body, {
+        requireAtLeastOneShippingMode: true,
       });
-      return;
+      if (!impValidation.valid) {
+        res.status(400).json({
+          error: impValidation.errors[0] || 'Invalid importer shipping configuration.',
+          errors: impValidation.errors,
+          fieldErrors: impValidation.fieldErrors,
+        });
+        return;
+      }
+      importerNormalized = impValidation.normalized;
+      parsedWeight = impValidation.normalized.weight_kg;
+    } else {
+      if (isNaN(parsedWeight) || parsedWeight <= 0) {
+        res.status(400).json({
+          error: 'Product weight is required and must be a valid positive number in kg.',
+        });
+        return;
+      }
     }
 
     const validStatus = ['active', 'draft', 'archived'].includes(status) ? status : 'active';
@@ -401,7 +423,7 @@ sellerRouter.post('/products', (req: Request, res: Response): void => {
       brand: brand ? String(brand).trim() : undefined,
       badge: badge ? String(badge).trim() : undefined,
       weight_kg: parsedWeight,
-      moq: moq ? parseInt(moq, 10) : 1,
+      moq: isImporterSeller ? importerNormalized.minimum_order_quantity : (moq ? parseInt(moq, 10) : 1),
       video_url: video_url ? String(video_url).trim() : undefined,
       supplier_location: supplier_location ? String(supplier_location).trim() : undefined,
       is_featured: Boolean(is_featured),
@@ -413,6 +435,7 @@ sellerRouter.post('/products', (req: Request, res: Response): void => {
       attributes_enabled: sanitizedAttrs.attributes_enabled,
       colors: sanitizedAttrs.colors,
       sizes: sanitizedAttrs.sizes,
+      ...(isImporterSeller ? importerNormalized : {}),
     });
 
     res.status(201).json({
@@ -483,8 +506,12 @@ sellerRouter.put('/products/:id', (req: Request, res: Response): void => {
     }
     if (category) updates.category = String(category).trim();
     if (stock !== undefined) {
-      const s = parseInt(stock, 10);
-      if (!isNaN(s) && s >= 0) updates.stock = s;
+      const s = Number(stock);
+      if (!Number.isFinite(s) || s < 0) {
+        res.status(400).json({ error: 'Stock must be a valid non-negative integer.' });
+        return;
+      }
+      updates.stock = Math.floor(s);
     }
     if (status && ['active', 'out_of_stock', 'draft', 'archived'].includes(status)) {
       updates.status = status;
@@ -524,6 +551,60 @@ sellerRouter.put('/products/:id', (req: Request, res: Response): void => {
       updates.attributes_enabled = sanitizedAttrs.attributes_enabled;
       updates.colors = sanitizedAttrs.colors;
       updates.sizes = sanitizedAttrs.sizes;
+    }
+
+    const isImporterProduct =
+      String(existingProduct.vendor_type || req.user?.business_type || '').trim().toLowerCase() === 'importer';
+    const importConfigKeys = [
+      'origin_country',
+      'packaging_type',
+      'unit_weight',
+      'carton_weight',
+      'pieces_per_carton',
+      'unit_cbm',
+      'carton_cbm',
+      'cbm_input_mode',
+      'dim_length_cm',
+      'dim_width_cm',
+      'dim_height_cm',
+      'minimum_order_quantity',
+      'air_shipping_enabled',
+      'air_calculation_method',
+      'air_rate_per_kg',
+      'air_rate_per_cbm',
+      'air_fixed_cost',
+      'sea_shipping_enabled',
+      'sea_calculation_method',
+      'sea_rate_per_kg',
+      'sea_rate_per_cbm',
+      'sea_fixed_cost',
+    ];
+    const touchesImportConfig = importConfigKeys.some((k) => req.body[k] !== undefined);
+    if (isImporterProduct && touchesImportConfig) {
+      const mergedForValidation = {
+        ...existingProduct,
+        ...req.body,
+      };
+      const requireModes = Boolean(
+        req.body.air_shipping_enabled !== undefined ||
+          req.body.sea_shipping_enabled !== undefined ||
+          existingProduct.air_shipping_enabled ||
+          existingProduct.sea_shipping_enabled ||
+          mergedForValidation.air_shipping_enabled ||
+          mergedForValidation.sea_shipping_enabled
+      );
+      const impValidation = validateImporterProductConfig(mergedForValidation, {
+        requireAtLeastOneShippingMode: requireModes,
+      });
+      if (!impValidation.valid) {
+        res.status(400).json({
+          error: impValidation.errors[0] || 'Invalid importer shipping configuration.',
+          errors: impValidation.errors,
+          fieldErrors: impValidation.fieldErrors,
+        });
+        return;
+      }
+      Object.assign(updates, impValidation.normalized);
     }
 
     const updated = db.updateProduct(id, updates);
@@ -1413,6 +1494,8 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
       (p) => (parseInt(String(p.stock), 10) || 0) <= 0
     ).length;
 
+    const lowStockProducts = sellerProducts.filter((p) => isProductLowStock(p)).length;
+
     // Top selling products based on real order item occurrences
     const productSalesMap = new Map<string, { count: number; revenue: number; product: any }>();
     for (const prod of sellerProducts) {
@@ -1490,6 +1573,7 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
       totalProducts: sellerProducts.length,
       totalStockProducts,
       stockOutProducts,
+      lowStockProducts,
       withdrawnAmount,
       totalCustomers: customerSet.size,
       confirmedOrdersCount: confirmedCount,

@@ -1,4 +1,17 @@
 import { CartItem } from '../types/marketplace';
+import {
+  calculateImportLineMetrics,
+  isImporterProductRecord,
+  roundMoney,
+  roundWeight,
+  roundCbm,
+  ImportShippingQuote,
+  OrderItemImportSnapshot,
+  PackagingType,
+  ShippingMethod,
+  CalculationMethod,
+} from '../utils/importShipping';
+import { getCartItemMatchKey } from '../utils/productAttributes';
 
 export interface DistrictDeliveryRate {
   id: string;
@@ -211,11 +224,13 @@ const STORAGE_KEY = 'armarket_delivery_settings';
 export const deliverySettingsService = {
   getSettings(): DeliverySettingsConfig {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed && Array.isArray(parsed.district_base_rates) && parsed.district_base_rates.length === 64) {
-          return parsed;
+      if (typeof localStorage !== 'undefined') {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed && Array.isArray(parsed.district_base_rates) && parsed.district_base_rates.length === 64) {
+            return parsed;
+          }
         }
       }
     } catch (e) {
@@ -228,7 +243,9 @@ export const deliverySettingsService = {
       updated_at: new Date().toISOString(),
     };
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultConfig));
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultConfig));
+      }
     } catch (_) {}
     return defaultConfig;
   },
@@ -236,58 +253,132 @@ export const deliverySettingsService = {
   saveSettings(config: DeliverySettingsConfig): void {
     config.updated_at = new Date().toISOString();
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      }
     } catch (e) {
       console.error('Failed to save delivery settings:', e);
     }
   },
 
-  getDistrictRate(districtNameOrId: string): DistrictDeliveryRate {
-    const settings = this.getSettings();
+  getDistrictRate(districtNameOrId: string, overrideSettings?: DeliverySettingsConfig): DistrictDeliveryRate {
+    const settings = overrideSettings || this.getSettings();
     const query = (districtNameOrId || 'Dhaka').trim().toLowerCase();
-    const found = settings.district_base_rates.find(
+    const rates = Array.isArray(settings.district_base_rates) && settings.district_base_rates.length > 0
+      ? settings.district_base_rates
+      : INITIAL_DISTRICTS;
+    const found = rates.find(
       (d) => d.id.toLowerCase() === query || d.name.toLowerCase() === query || d.bn_name.toLowerCase() === query
     );
-    return found || settings.district_base_rates[0]; // Fallback to Dhaka
+    return found || rates[0] || INITIAL_DISTRICTS[0]; // Fallback to Dhaka
   },
 
-  // Smart Order Grouping & Delivery Calculation Engine
-  calculateCheckoutDelivery(items: CartItem[], selectedDistrict: string) {
-    const settings = this.getSettings();
-    const districtRate = this.getDistrictRate(selectedDistrict);
-    const baseRate = districtRate.base_charge;
-    const extraPerKgRate = settings.global_extra_per_kg;
+  // Smart Order Grouping & Delivery Calculation Engine (Authoritative shared logic)
+  calculateCheckoutDelivery(
+    items: CartItem[],
+    selectedDistrict: string,
+    overrideSettings?: DeliverySettingsConfig
+  ) {
+    const settings = overrideSettings || this.getSettings();
+    const districtRate = this.getDistrictRate(selectedDistrict, settings);
+    const baseRate = Number(districtRate?.base_charge ?? 60);
+    const extraPerKgRate = Number(settings?.global_extra_per_kg ?? 30);
 
     // Group Cart Items by Seller (Case C: Different Sellers = Separate Shipments)
     const sellerGroupsMap = new Map<string, {
       sellerId: string;
       sellerName: string;
       items: {
+        cartItemKey: string;
+        productId: string;
         productTitle: string;
         segment: string;
+        vendorType?: string;
         quantity: number;
         unitWeightKg: number;
         totalWeightKg: number;
+        unitOrCartonCbm: number;
+        totalCbm: number;
+        packagingType: PackagingType;
+        piecesPerCarton: number;
+        totalPieces: number;
+        isImporter: boolean;
+        isSmartImport: boolean;
+        selectedShippingMethod?: ShippingMethod | 'legacy';
+        selectedCalculationMethod?: CalculationMethod | 'legacy';
+        shippingRateSnapshot: number;
+        shippingFixedCostSnapshot: number;
+        availableQuotes: ImportShippingQuote[];
         importCostUnit: number;
         importCostTotal: number;
+        importShippingCost: number;
         originCountry?: string;
         price: number;
+        lineSubtotal: number;
+        snapshot: OrderItemImportSnapshot;
       }[];
     }>();
 
     items.forEach((item) => {
-      const p = item.product;
-      const sellerId = p.seller?.id || 'admin_store';
-      const sellerName = p.seller?.name || 'AR Market Official Store';
+      const p: any = item.product;
+      const sellerId = p?.seller?.id || p?.seller_id || 'admin_store';
+      const sellerName = p?.seller?.name || p?.seller_name || 'AR Market Official Store';
+      const isImporter = isImporterProductRecord(p) || p?.segment === 'import';
 
-      // Determine product weight (default 0.5kg if not set)
-      const unitWeight = p.weight_kg ?? (p.segment === 'import' ? 1.5 : p.segment === 'wholesale' ? 1.0 : 0.5);
-      const totalWeight = unitWeight * item.quantity;
+      if (isImporter) {
+        const metrics = calculateImportLineMetrics(p, item.quantity, item.selectedShippingMethod);
+        const unitWeight = metrics.effectiveUnitOrCartonWeightKg;
+        const totalWeight = metrics.totalWeightKg;
+        const importCostTotal = metrics.importShippingCost;
+        const importCostUnit =
+          metrics.orderedQuantity > 0
+            ? roundMoney(importCostTotal / metrics.orderedQuantity)
+            : importCostTotal;
 
-      // Determine import cost (default 0 if retail/wholesale)
-      const importCostUnit = p.segment === 'import' ? (p.bd_import_cost ?? 250) : 0;
-      const importCostTotal = importCostUnit * item.quantity;
-      const country = p.originCountry || (p.segment === 'import' ? 'China' : 'Bangladesh');
+        if (!sellerGroupsMap.has(sellerId)) {
+          sellerGroupsMap.set(sellerId, {
+            sellerId,
+            sellerName,
+            items: [],
+          });
+        }
+
+        sellerGroupsMap.get(sellerId)!.items.push({
+          cartItemKey: getCartItemMatchKey(item),
+          productId: p.id,
+          productTitle: p.title,
+          segment: p.segment || 'import',
+          vendorType: p.vendor_type,
+          quantity: metrics.orderedQuantity,
+          unitWeightKg: unitWeight,
+          totalWeightKg: totalWeight,
+          unitOrCartonCbm: metrics.effectiveUnitOrCartonCbm,
+          totalCbm: metrics.totalCbm,
+          packagingType: metrics.packagingType,
+          piecesPerCarton: metrics.piecesPerCarton,
+          totalPieces: metrics.totalPieces,
+          isImporter: true,
+          isSmartImport: metrics.isSmartConfigured,
+          selectedShippingMethod: metrics.selectedShippingMethod,
+          selectedCalculationMethod: metrics.selectedCalculationMethod,
+          shippingRateSnapshot: metrics.shippingRateSnapshot,
+          shippingFixedCostSnapshot: metrics.shippingFixedCostSnapshot,
+          availableQuotes: metrics.quotes,
+          importCostUnit,
+          importCostTotal,
+          importShippingCost: importCostTotal,
+          originCountry: metrics.originCountry,
+          price: Number(p.price || 0),
+          lineSubtotal: roundMoney(Number(p.price || 0) * metrics.orderedQuantity),
+          snapshot: metrics.snapshot,
+        });
+        return;
+      }
+
+      // Existing Retailer & Wholesaler weight logic (100% preserved)
+      const unitWeight = p.weight_kg ?? (p.segment === 'wholesale' ? 1.0 : 0.5);
+      const totalWeight = roundWeight(unitWeight * item.quantity);
+      const country = p.originCountry || p.origin_country || 'Bangladesh';
 
       if (!sellerGroupsMap.has(sellerId)) {
         sellerGroupsMap.set(sellerId, {
@@ -298,38 +389,58 @@ export const deliverySettingsService = {
       }
 
       sellerGroupsMap.get(sellerId)!.items.push({
+        cartItemKey: getCartItemMatchKey(item),
+        productId: p.id,
         productTitle: p.title,
         segment: p.segment,
+        vendorType: p.vendor_type,
         quantity: item.quantity,
         unitWeightKg: unitWeight,
         totalWeightKg: totalWeight,
-        importCostUnit,
-        importCostTotal,
+        unitOrCartonCbm: 0,
+        totalCbm: 0,
+        packagingType: 'per_piece',
+        piecesPerCarton: 1,
+        totalPieces: item.quantity,
+        isImporter: false,
+        isSmartImport: false,
+        shippingRateSnapshot: 0,
+        shippingFixedCostSnapshot: 0,
+        availableQuotes: [],
+        importCostUnit: 0,
+        importCostTotal: 0,
+        importShippingCost: 0,
         originCountry: country,
-        price: p.price,
+        price: Number(p.price || 0),
+        lineSubtotal: roundMoney(Number(p.price || 0) * item.quantity),
+        snapshot: {
+          ordered_quantity: item.quantity,
+          total_pieces: item.quantity,
+          import_shipping_cost: 0,
+        },
       });
     });
 
     // Process each Seller Shipment Group
     const shipmentGroups = Array.from(sellerGroupsMap.values()).map((group) => {
-      // Combined Weight for this seller's products (Case B / Case A)
-      const groupCombinedWeightKg = group.items.reduce((sum, i) => sum + i.totalWeightKg, 0);
+      const groupCombinedWeightKg = roundWeight(group.items.reduce((sum, i) => sum + i.totalWeightKg, 0));
+      const groupTotalCbm = roundCbm(group.items.reduce((sum, i) => sum + i.totalCbm, 0));
 
       // Base Charge applied ONCE per seller group
       const groupBaseCharge = baseRate;
 
-      // Weight Charge: First 1.0 KG included in Base Charge. Extra weight charge = (Combined Weight - 1) * Extra Per KG
-      const extraWeightKg = Math.max(0, groupCombinedWeightKg - 1.0);
+      // Weight Charge: First 1.0 KG included in Base Charge. Extra weight charge = ceil(max(0, Combined Weight - 1) * Extra Per KG)
+      const extraWeightKg = Math.max(0, roundWeight(groupCombinedWeightKg - 1.0));
       const groupWeightCharge = Math.ceil(extraWeightKg * extraPerKgRate);
 
-      // Total BD Delivery Charge = Base Charge + Weight Charge
+      // Total BD Delivery Charge = Base Charge + Weight Charge (Never double counted)
       const groupBdDeliveryCharge = groupBaseCharge + groupWeightCharge;
 
-      // Import Costs total for items in this seller group
-      const groupImportCost = group.items.reduce((sum, i) => sum + i.importCostTotal, 0);
+      // Import Shipping Cost total for items in this seller group
+      const groupImportCost = roundMoney(group.items.reduce((sum, i) => sum + i.importCostTotal, 0));
 
-      // Total Delivery Charge for this seller = BD Delivery Charge + Import Cost
-      const groupTotalDeliveryCharge = groupBdDeliveryCharge + groupImportCost;
+      // Total Delivery + Import Shipping for this seller
+      const groupTotalDeliveryCharge = roundMoney(groupBdDeliveryCharge + groupImportCost);
 
       // Origin countries list for display
       const originCountries = Array.from(new Set(group.items.map((i) => i.originCountry).filter(Boolean)));
@@ -339,6 +450,7 @@ export const deliverySettingsService = {
         sellerName: group.sellerName,
         items: group.items,
         combinedWeightKg: Number(groupCombinedWeightKg.toFixed(2)),
+        totalCbm: groupTotalCbm,
         extraWeightKg: Number(extraWeightKg.toFixed(2)),
         baseCharge: groupBaseCharge,
         weightCharge: groupWeightCharge,
@@ -353,9 +465,10 @@ export const deliverySettingsService = {
     const totalBaseCharge = shipmentGroups.reduce((sum, g) => sum + g.baseCharge, 0);
     const totalWeightCharge = shipmentGroups.reduce((sum, g) => sum + g.weightCharge, 0);
     const totalBdDeliveryCharge = shipmentGroups.reduce((sum, g) => sum + g.bdDeliveryCharge, 0);
-    const totalImportCost = shipmentGroups.reduce((sum, g) => sum + g.importCost, 0);
-    const finalTotalDeliveryCharge = shipmentGroups.reduce((sum, g) => sum + g.totalDeliveryCharge, 0);
-    const totalWeightKg = shipmentGroups.reduce((sum, g) => sum + g.combinedWeightKg, 0);
+    const totalImportCost = roundMoney(shipmentGroups.reduce((sum, g) => sum + g.importCost, 0));
+    const finalTotalDeliveryCharge = roundMoney(shipmentGroups.reduce((sum, g) => sum + g.totalDeliveryCharge, 0));
+    const totalWeightKg = Number(shipmentGroups.reduce((sum, g) => sum + g.combinedWeightKg, 0).toFixed(2));
+    const totalCbm = roundCbm(shipmentGroups.reduce((sum, g) => sum + g.totalCbm, 0));
 
     return {
       selectedDistrict: districtRate.name,
@@ -364,11 +477,13 @@ export const deliverySettingsService = {
       isInsideDhaka: Boolean(districtRate.is_inside_dhaka),
       extraPerKgRate,
       shipmentGroups,
-      totalWeightKg: Number(totalWeightKg.toFixed(2)),
+      totalWeightKg,
+      totalCbm,
       totalBaseCharge,
       totalWeightCharge,
       totalBdDeliveryCharge,
       totalImportCost,
+      totalImportShippingCost: totalImportCost,
       finalTotalDeliveryCharge,
     };
   },

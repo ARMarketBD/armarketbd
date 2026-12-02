@@ -826,18 +826,32 @@ function evaluateSingleUserWithContext(
     }
   }
 
-  upsertStoredStateRow({
-    user_id: user.id,
-    role_scope: roleScope,
-    current_level: currentLevel,
-    eligible_level: eligibleLevel,
-    is_manual_override: isManualOverride,
-    manual_reason: manualReason,
-    grace_started_at: graceStartedAt,
-    grace_expires_at: graceExpiresAt,
-    metrics,
-    nowIso,
-  });
+  const serializedMetrics = JSON.stringify(metrics);
+  const needsPersist =
+    !existing ||
+    existing.role_scope !== roleScope ||
+    existing.current_level !== currentLevel ||
+    existing.eligible_level !== eligibleLevel ||
+    Boolean(existing.is_manual_override) !== isManualOverride ||
+    (existing.manual_reason || null) !== (manualReason || null) ||
+    (existing.grace_started_at || null) !== (graceStartedAt || null) ||
+    (existing.grace_expires_at || null) !== (graceExpiresAt || null) ||
+    (existing.metrics_json || null) !== serializedMetrics;
+
+  if (needsPersist) {
+    upsertStoredStateRow({
+      user_id: user.id,
+      role_scope: roleScope,
+      current_level: currentLevel,
+      eligible_level: eligibleLevel,
+      is_manual_override: isManualOverride,
+      manual_reason: manualReason,
+      grace_started_at: graceStartedAt,
+      grace_expires_at: graceExpiresAt,
+      metrics,
+      nowIso,
+    });
+  }
 
   return {
     user_id: user.id,
@@ -849,8 +863,8 @@ function evaluateSingleUserWithContext(
     grace_started_at: graceStartedAt,
     grace_expires_at: graceExpiresAt,
     metrics,
-    last_evaluated_at: nowIso,
-    updated_at: nowIso,
+    last_evaluated_at: needsPersist ? nowIso : existing?.last_evaluated_at || nowIso,
+    updated_at: needsPersist ? nowIso : existing?.updated_at || nowIso,
   };
 }
 
@@ -890,30 +904,48 @@ export function evaluateAllLevels(nowMs = Date.now()): {
   let sellersEvaluated = 0;
   let customersEvaluated = 0;
 
-  for (const user of allUsers) {
-    if (user.role === 'seller') {
-      evaluateSingleUserWithContext(
-        user,
-        'seller',
-        configs,
-        allOrders,
-        productsById,
-        allReviews,
-        nowMs
-      );
-      sellersEvaluated += 1;
-    } else if (user.role === 'buyer') {
-      evaluateSingleUserWithContext(
-        user,
-        'customer',
-        configs,
-        allOrders,
-        productsById,
-        allReviews,
-        nowMs
-      );
-      customersEvaluated += 1;
+  let startedTx = false;
+  if (!sqlite.isTransaction) {
+    sqlite.exec('BEGIN IMMEDIATE;');
+    startedTx = true;
+  }
+
+  try {
+    for (const user of allUsers) {
+      if (user.role === 'seller') {
+        evaluateSingleUserWithContext(
+          user,
+          'seller',
+          configs,
+          allOrders,
+          productsById,
+          allReviews,
+          nowMs
+        );
+        sellersEvaluated += 1;
+      } else if (user.role === 'buyer') {
+        evaluateSingleUserWithContext(
+          user,
+          'customer',
+          configs,
+          allOrders,
+          productsById,
+          allReviews,
+          nowMs
+        );
+        customersEvaluated += 1;
+      }
     }
+    if (startedTx && sqlite.isTransaction) {
+      sqlite.exec('COMMIT;');
+    }
+  } catch (err) {
+    if (startedTx && sqlite.isTransaction) {
+      try {
+        sqlite.exec('ROLLBACK;');
+      } catch {}
+    }
+    throw err;
   }
 
   return { sellersEvaluated, customersEvaluated };

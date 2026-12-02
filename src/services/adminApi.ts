@@ -1197,7 +1197,83 @@ export const adminApi = {
       return { success: false, error: err?.message || 'Failed to delete feed post' };
     }
   },
+
+  async getLowStockProducts(): Promise<{
+    success: boolean;
+    threshold?: number;
+    products?: LowStockProductRecord[];
+    summary?: {
+      lowStockCount: number;
+      criticalCount: number;
+      outOfStockCount: number;
+    };
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/products/low-stock');
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to load low stock products' };
+    }
+  },
+
+  async sendLowStockNotification(productId: string): Promise<{
+    success: boolean;
+    message?: string;
+    product?: any;
+    meta?: {
+      product_id: string;
+      seller_id: string;
+      last_notified_stock: number;
+      last_notified_at: string;
+      last_notified_by: string | null;
+      last_source: string;
+      notification_count: number;
+      updated_at: string;
+    } | null;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch(
+        `/api/admin/products/${encodeURIComponent(productId)}/low-stock-notify`,
+        {
+          method: 'POST',
+        }
+      );
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to send low stock notification' };
+    }
+  },
 };
+
+export interface LowStockProductRecord {
+  id: string;
+  title: string;
+  sku: string;
+  category: string;
+  brand: string;
+  vendor_type: string;
+  price: number;
+  stock: number;
+  status: string;
+  image_url: string;
+  updated_at: string;
+  created_at: string;
+  seller_id: string;
+  seller_name: string;
+  store_name: string;
+  business_type: string;
+  shop_id: string;
+  seller_phone: string;
+  seller_email: string;
+  seller_status: string;
+  last_notified_at: string | null;
+  last_notified_by: string | null;
+  last_source: string | null;
+  notification_count: number;
+  seller_notification_unread: boolean;
+}
 
 export interface AdminFeedPostItem {
   id: string;

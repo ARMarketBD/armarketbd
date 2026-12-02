@@ -1,15 +1,19 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { DatabaseSync } from 'node:sqlite';
 import { drizzle } from 'drizzle-orm/sqlite-proxy';
 import * as schema from '@/server/db/schema';
 
+const isVitestWorker = process.env.VITEST === 'true' && process.env.AR_TEST_USE_MAIN_DB !== 'true';
 const dataDir = path.resolve(process.cwd(), 'data');
-if (!fs.existsSync(dataDir)) {
+if (!isVitestWorker && !fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
 
-const dbPath = path.join(dataDir, 'sqlite.db');
+const dbPath = isVitestWorker
+  ? path.join(os.tmpdir(), `armarket-vitest-${process.pid}-${process.env.VITEST_POOL_ID || '0'}.db`)
+  : path.join(dataDir, 'sqlite.db');
 
 // Suppress Node.js experimental SQLite warning
 if (typeof process !== 'undefined') {
@@ -32,26 +36,48 @@ if (typeof process !== 'undefined') {
   });
 }
 
-function removeCorruptSqliteFiles() {
+function removeSqliteFiles(targetPath: string) {
   for (const suffix of ['', '-wal', '-shm']) {
-    const file = `${dbPath}${suffix}`;
+    const file = `${targetPath}${suffix}`;
     try {
       if (fs.existsSync(file)) {
         fs.unlinkSync(file);
       }
     } catch (unlinkErr) {
-      console.warn(`Could not remove corrupted SQLite file ${file}:`, unlinkErr);
+      console.warn(`Could not remove SQLite file ${file}:`, unlinkErr);
     }
   }
+}
+
+function configureSqlitePragmas(instance: DatabaseSync) {
+  instance.exec('PRAGMA busy_timeout = 5000;');
+  instance.exec('PRAGMA journal_mode = WAL;');
+  instance.exec('PRAGMA foreign_keys = ON;');
 }
 
 function openHealthySqlite(): DatabaseSync {
   let instance: DatabaseSync | null = null;
   try {
     instance = new DatabaseSync(dbPath);
-    instance.exec('PRAGMA journal_mode = WAL;');
-    instance.exec('PRAGMA foreign_keys = ON;');
-    instance.prepare('PRAGMA quick_check(1)').get();
+    configureSqlitePragmas(instance);
+
+    const integrityRow = instance.prepare('PRAGMA integrity_check(1)').get() as
+      | { integrity_check?: string }
+      | undefined;
+    if (integrityRow?.integrity_check !== 'ok') {
+      console.warn(
+        '⚠️ SQLite integrity issue detected, attempting REINDEX recovery:',
+        integrityRow?.integrity_check
+      );
+      instance.exec('REINDEX;');
+      const recheckRow = instance.prepare('PRAGMA integrity_check(1)').get() as
+        | { integrity_check?: string }
+        | undefined;
+      if (recheckRow?.integrity_check !== 'ok') {
+        throw new Error(`SQLite integrity check failed after REINDEX: ${recheckRow?.integrity_check}`);
+      }
+    }
+
     instance.prepare('SELECT count(*) AS cnt FROM sqlite_master').get();
     return instance;
   } catch (err: any) {
@@ -59,15 +85,23 @@ function openHealthySqlite(): DatabaseSync {
     try {
       instance?.close();
     } catch (_) {}
-    removeCorruptSqliteFiles();
+    removeSqliteFiles(dbPath);
     const fresh = new DatabaseSync(dbPath);
-    fresh.exec('PRAGMA journal_mode = WAL;');
-    fresh.exec('PRAGMA foreign_keys = ON;');
+    configureSqlitePragmas(fresh);
     return fresh;
   }
 }
 
 export const sqlite = openHealthySqlite();
+
+if (isVitestWorker && typeof process !== 'undefined') {
+  process.once('exit', () => {
+    try {
+      sqlite.close();
+    } catch {}
+    removeSqliteFiles(dbPath);
+  });
+}
 
 // Drizzle ORM instance wrapping SQLite
 export const drizzleDb =
@@ -181,6 +215,29 @@ export function initializeDatabase() {
       moq INTEGER,
       country_source TEXT,
       import_cost_bdt REAL,
+      origin_country TEXT,
+      packaging_type TEXT DEFAULT 'per_piece',
+      unit_weight REAL,
+      carton_weight REAL,
+      pieces_per_carton INTEGER,
+      unit_cbm REAL,
+      carton_cbm REAL,
+      cbm_input_mode TEXT DEFAULT 'direct',
+      dim_length_cm REAL,
+      dim_width_cm REAL,
+      dim_height_cm REAL,
+      minimum_order_quantity INTEGER DEFAULT 1,
+      minimum_order_unit TEXT DEFAULT 'pieces',
+      air_shipping_enabled INTEGER DEFAULT 0,
+      air_calculation_method TEXT,
+      air_rate_per_kg REAL,
+      air_rate_per_cbm REAL,
+      air_fixed_cost REAL,
+      sea_shipping_enabled INTEGER DEFAULT 0,
+      sea_calculation_method TEXT,
+      sea_rate_per_kg REAL,
+      sea_rate_per_cbm REAL,
+      sea_fixed_cost REAL,
       supplier_location TEXT,
       meta_title TEXT,
       meta_keywords TEXT,
@@ -204,6 +261,10 @@ export function initializeDatabase() {
       buyer_district TEXT,
       items TEXT NOT NULL,
       total_amount REAL NOT NULL,
+      total_product_price REAL,
+      total_import_shipping_cost REAL,
+      total_bd_delivery_charge REAL,
+      grand_total REAL,
       sale_amount REAL,
       marketplace_commission_type TEXT,
       marketplace_commission_percent REAL,
@@ -646,10 +707,57 @@ export function initializeDatabase() {
       marketplace_active INTEGER NOT NULL DEFAULT 1,
       marketplace_primary_value TEXT NOT NULL DEFAULT '16 Active Taxonomy Categories',
       marketplace_audit_notes TEXT NOT NULL DEFAULT 'Verified multi-vendor marketplace governance & brand identity settings.',
+      footer_legal_links_json TEXT,
+      footer_copyright_text TEXT,
+      footer_brand_description TEXT,
+      footer_company_address TEXT,
+      footer_contact_phone TEXT,
+      footer_contact_email TEXT,
+      footer_social_links_json TEXT,
       updated_by TEXT,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS low_stock_notifications (
+      product_id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      last_notified_stock INTEGER NOT NULL DEFAULT 0,
+      last_notified_at TEXT NOT NULL,
+      last_notified_by TEXT,
+      last_source TEXT NOT NULL DEFAULT 'auto',
+      notification_count INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_low_stock_notifications_seller ON low_stock_notifications(seller_id, updated_at DESC);
   `);
+
+  try {
+    const brandingCols = sqlite.prepare("PRAGMA table_info('site_branding')").all().map((c: any) => c.name);
+    if (!brandingCols.includes('footer_legal_links_json')) {
+      sqlite.exec('ALTER TABLE site_branding ADD COLUMN footer_legal_links_json TEXT;');
+    }
+    if (!brandingCols.includes('footer_copyright_text')) {
+      sqlite.exec('ALTER TABLE site_branding ADD COLUMN footer_copyright_text TEXT;');
+    }
+    if (!brandingCols.includes('footer_brand_description')) {
+      sqlite.exec('ALTER TABLE site_branding ADD COLUMN footer_brand_description TEXT;');
+    }
+    if (!brandingCols.includes('footer_company_address')) {
+      sqlite.exec('ALTER TABLE site_branding ADD COLUMN footer_company_address TEXT;');
+    }
+    if (!brandingCols.includes('footer_contact_phone')) {
+      sqlite.exec('ALTER TABLE site_branding ADD COLUMN footer_contact_phone TEXT;');
+    }
+    if (!brandingCols.includes('footer_contact_email')) {
+      sqlite.exec('ALTER TABLE site_branding ADD COLUMN footer_contact_email TEXT;');
+    }
+    if (!brandingCols.includes('footer_social_links_json')) {
+      sqlite.exec('ALTER TABLE site_branding ADD COLUMN footer_social_links_json TEXT;');
+    }
+  } catch (brandingColErr) {
+    console.warn('site_branding column migration notice:', brandingColErr);
+  }
 
   try {
     const nowIso = new Date().toISOString();
@@ -727,7 +835,7 @@ export function initializeDatabase() {
     console.warn('Coupon column migration notice:', colErr);
   }
 
-  // Migrate products table if attribute columns are missing
+  // Migrate products table if attribute or importer smart shipping columns are missing
   try {
     const productCols = sqlite.prepare("PRAGMA table_info('products')").all().map((c: any) => c.name);
     if (!productCols.includes('attributes_enabled')) {
@@ -742,8 +850,92 @@ export function initializeDatabase() {
     if (!productCols.includes('views_count')) {
       sqlite.exec('ALTER TABLE products ADD COLUMN views_count INTEGER NOT NULL DEFAULT 0;');
     }
+
+    const importerProductCols: Array<[string, string]> = [
+      ['origin_country', 'TEXT'],
+      ['packaging_type', "TEXT DEFAULT 'per_piece'"],
+      ['unit_weight', 'REAL'],
+      ['carton_weight', 'REAL'],
+      ['pieces_per_carton', 'INTEGER'],
+      ['unit_cbm', 'REAL'],
+      ['carton_cbm', 'REAL'],
+      ['cbm_input_mode', "TEXT DEFAULT 'direct'"],
+      ['dim_length_cm', 'REAL'],
+      ['dim_width_cm', 'REAL'],
+      ['dim_height_cm', 'REAL'],
+      ['minimum_order_quantity', 'INTEGER DEFAULT 1'],
+      ['minimum_order_unit', "TEXT DEFAULT 'pieces'"],
+      ['air_shipping_enabled', 'INTEGER DEFAULT 0'],
+      ['air_calculation_method', 'TEXT'],
+      ['air_rate_per_kg', 'REAL'],
+      ['air_rate_per_cbm', 'REAL'],
+      ['air_fixed_cost', 'REAL'],
+      ['sea_shipping_enabled', 'INTEGER DEFAULT 0'],
+      ['sea_calculation_method', 'TEXT'],
+      ['sea_rate_per_kg', 'REAL'],
+      ['sea_rate_per_cbm', 'REAL'],
+      ['sea_fixed_cost', 'REAL'],
+    ];
+    for (const [colName, colDef] of importerProductCols) {
+      if (!productCols.includes(colName)) {
+        sqlite.exec(`ALTER TABLE products ADD COLUMN ${colName} ${colDef};`);
+      }
+    }
+
+    const orderCols = sqlite.prepare("PRAGMA table_info('orders')").all().map((c: any) => c.name);
+    const importerOrderCols: Array<[string, string]> = [
+      ['total_product_price', 'REAL'],
+      ['total_import_shipping_cost', 'REAL'],
+      ['total_bd_delivery_charge', 'REAL'],
+      ['grand_total', 'REAL'],
+    ];
+    for (const [colName, colDef] of importerOrderCols) {
+      if (!orderCols.includes(colName)) {
+        sqlite.exec(`ALTER TABLE orders ADD COLUMN ${colName} ${colDef};`);
+      }
+    }
+
+    // Database-level CHECK triggers for importer packaging and exclusive single calculation method
+    const checkBody = (op: 'INSERT' | 'UPDATE') => `
+      CREATE TRIGGER IF NOT EXISTS trg_products_import_shipping_${op.toLowerCase()}
+      BEFORE ${op} ON products
+      FOR EACH ROW
+      BEGIN
+        SELECT CASE
+          WHEN NEW.packaging_type IS NOT NULL AND NEW.packaging_type NOT IN ('per_piece', 'per_carton')
+            THEN RAISE(ABORT, 'CHECK constraint failed: packaging_type must be per_piece or per_carton')
+          WHEN NEW.minimum_order_quantity IS NOT NULL AND NEW.minimum_order_quantity < 1
+            THEN RAISE(ABORT, 'CHECK constraint failed: minimum_order_quantity must be >= 1')
+          WHEN NEW.air_shipping_enabled = 1 AND (NEW.air_calculation_method IS NULL OR NEW.air_calculation_method NOT IN ('kg', 'cbm', 'fixed'))
+            THEN RAISE(ABORT, 'CHECK constraint failed: air_calculation_method must be kg, cbm, or fixed when Air Shipping is enabled')
+          WHEN NEW.sea_shipping_enabled = 1 AND (NEW.sea_calculation_method IS NULL OR NEW.sea_calculation_method NOT IN ('kg', 'cbm', 'fixed'))
+            THEN RAISE(ABORT, 'CHECK constraint failed: sea_calculation_method must be kg, cbm, or fixed when Sea Shipping is enabled')
+          WHEN NEW.air_shipping_enabled = 1 AND (
+            (NEW.air_rate_per_kg IS NOT NULL AND NEW.air_calculation_method != 'kg') OR
+            (NEW.air_rate_per_cbm IS NOT NULL AND NEW.air_calculation_method != 'cbm') OR
+            (NEW.air_fixed_cost IS NOT NULL AND NEW.air_calculation_method != 'fixed')
+          )
+            THEN RAISE(ABORT, 'CHECK constraint failed: multiple Air Shipping calculation methods are forbidden')
+          WHEN NEW.sea_shipping_enabled = 1 AND (
+            (NEW.sea_rate_per_kg IS NOT NULL AND NEW.sea_calculation_method != 'kg') OR
+            (NEW.sea_rate_per_cbm IS NOT NULL AND NEW.sea_calculation_method != 'cbm') OR
+            (NEW.sea_fixed_cost IS NOT NULL AND NEW.sea_calculation_method != 'fixed')
+          )
+            THEN RAISE(ABORT, 'CHECK constraint failed: multiple Sea Shipping calculation methods are forbidden')
+          WHEN (NEW.air_rate_per_kg IS NOT NULL AND NEW.air_rate_per_kg <= 0) OR
+               (NEW.air_rate_per_cbm IS NOT NULL AND NEW.air_rate_per_cbm <= 0) OR
+               (NEW.air_fixed_cost IS NOT NULL AND NEW.air_fixed_cost <= 0) OR
+               (NEW.sea_rate_per_kg IS NOT NULL AND NEW.sea_rate_per_kg <= 0) OR
+               (NEW.sea_rate_per_cbm IS NOT NULL AND NEW.sea_rate_per_cbm <= 0) OR
+               (NEW.sea_fixed_cost IS NOT NULL AND NEW.sea_fixed_cost <= 0)
+            THEN RAISE(ABORT, 'CHECK constraint failed: shipping rates and fixed costs must be > 0')
+        END;
+      END;
+    `;
+    sqlite.exec(checkBody('INSERT'));
+    sqlite.exec(checkBody('UPDATE'));
   } catch (prodColErr) {
-    console.warn('Products attribute column migration notice:', prodColErr);
+    console.warn('Products attribute/import column migration notice:', prodColErr);
   }
 
   // Ensure users table allows buyer and seller with same email without crashing
@@ -998,6 +1190,29 @@ export function parseProductRow(row: any): any {
     weight_kg: row.weight_kg ? Number(row.weight_kg) : undefined,
     moq: row.moq ? Number(row.moq) : undefined,
     import_cost_bdt: row.import_cost_bdt ? Number(row.import_cost_bdt) : undefined,
+    origin_country: row.origin_country || row.country_source || undefined,
+    packaging_type: row.packaging_type === 'per_carton' ? 'per_carton' : 'per_piece',
+    unit_weight: row.unit_weight !== null && row.unit_weight !== undefined ? Number(row.unit_weight) : undefined,
+    carton_weight: row.carton_weight !== null && row.carton_weight !== undefined ? Number(row.carton_weight) : undefined,
+    pieces_per_carton: row.pieces_per_carton !== null && row.pieces_per_carton !== undefined ? Number(row.pieces_per_carton) : undefined,
+    unit_cbm: row.unit_cbm !== null && row.unit_cbm !== undefined ? Number(row.unit_cbm) : undefined,
+    carton_cbm: row.carton_cbm !== null && row.carton_cbm !== undefined ? Number(row.carton_cbm) : undefined,
+    cbm_input_mode: row.cbm_input_mode === 'dimensions' ? 'dimensions' : 'direct',
+    dim_length_cm: row.dim_length_cm !== null && row.dim_length_cm !== undefined ? Number(row.dim_length_cm) : undefined,
+    dim_width_cm: row.dim_width_cm !== null && row.dim_width_cm !== undefined ? Number(row.dim_width_cm) : undefined,
+    dim_height_cm: row.dim_height_cm !== null && row.dim_height_cm !== undefined ? Number(row.dim_height_cm) : undefined,
+    minimum_order_quantity: row.minimum_order_quantity ? Number(row.minimum_order_quantity) : (row.moq ? Number(row.moq) : 1),
+    minimum_order_unit: row.minimum_order_unit === 'cartons' || row.packaging_type === 'per_carton' ? 'cartons' : 'pieces',
+    air_shipping_enabled: Boolean(row.air_shipping_enabled),
+    air_calculation_method: row.air_calculation_method || null,
+    air_rate_per_kg: row.air_rate_per_kg !== null && row.air_rate_per_kg !== undefined ? Number(row.air_rate_per_kg) : undefined,
+    air_rate_per_cbm: row.air_rate_per_cbm !== null && row.air_rate_per_cbm !== undefined ? Number(row.air_rate_per_cbm) : undefined,
+    air_fixed_cost: row.air_fixed_cost !== null && row.air_fixed_cost !== undefined ? Number(row.air_fixed_cost) : undefined,
+    sea_shipping_enabled: Boolean(row.sea_shipping_enabled),
+    sea_calculation_method: row.sea_calculation_method || null,
+    sea_rate_per_kg: row.sea_rate_per_kg !== null && row.sea_rate_per_kg !== undefined ? Number(row.sea_rate_per_kg) : undefined,
+    sea_rate_per_cbm: row.sea_rate_per_cbm !== null && row.sea_rate_per_cbm !== undefined ? Number(row.sea_rate_per_cbm) : undefined,
+    sea_fixed_cost: row.sea_fixed_cost !== null && row.sea_fixed_cost !== undefined ? Number(row.sea_fixed_cost) : undefined,
     attributes_enabled: attributesEnabled,
     colors: attributesEnabled ? parsedColors : [],
     sizes: attributesEnabled ? parsedSizes : [],
@@ -1011,6 +1226,10 @@ export function parseOrderRow(row: any): any {
     items: typeof row.items === 'string' ? safeJsonParse(row.items, []) : row.items || [],
     status_history: typeof row.status_history === 'string' ? safeJsonParse(row.status_history, undefined) : row.status_history,
     total_amount: Number(row.total_amount || 0),
+    total_product_price: row.total_product_price !== null && row.total_product_price !== undefined ? Number(row.total_product_price) : undefined,
+    total_import_shipping_cost: row.total_import_shipping_cost !== null && row.total_import_shipping_cost !== undefined ? Number(row.total_import_shipping_cost) : undefined,
+    total_bd_delivery_charge: row.total_bd_delivery_charge !== null && row.total_bd_delivery_charge !== undefined ? Number(row.total_bd_delivery_charge) : undefined,
+    grand_total: row.grand_total !== null && row.grand_total !== undefined ? Number(row.grand_total) : undefined,
     sale_amount: row.sale_amount ? Number(row.sale_amount) : undefined,
     marketplace_commission_percent:
       row.marketplace_commission_percent !== null && row.marketplace_commission_percent !== undefined

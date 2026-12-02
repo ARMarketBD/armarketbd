@@ -12,6 +12,7 @@ import { OrderManagementView } from '../../components/admin/views/OrderManagemen
 import { ActivityLogsView } from '../../components/admin/views/ActivityLogsView';
 import { AnalyticsReportsView } from '../../components/admin/views/AnalyticsReportsView';
 import { ManageProductsView } from '../../components/admin/views/ManageProductsView';
+import { LowStockProductsView } from '../../components/admin/views/LowStockProductsView';
 import { DeliverySettingsView } from '../../components/admin/views/DeliverySettingsView';
 import { ManageCourierView } from '../../components/admin/views/ManageCourierView';
 import { CategoryManagementView } from '../../components/admin/views/CategoryManagementView';
@@ -60,6 +61,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       if (p.includes('/admin/levels/customer')) return 'level-management-customer';
       if (p.includes('/admin/levels/settings')) return 'level-management-settings';
       if (p.includes('/admin/levels')) return 'level-management';
+      if (p.includes('/admin/low-stock')) return 'low-stock-products';
     }
     return 'overview';
   });
@@ -74,6 +76,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [pendingAdvanceCount, setPendingAdvanceCount] = useState<number>(0);
   const [pendingWithdrawalsCount, setPendingWithdrawalsCount] = useState<number>(0);
   const [pendingFeedReportsCount, setPendingFeedReportsCount] = useState<number>(0);
+  const [lowStockProductsCount, setLowStockProductsCount] = useState<number>(0);
 
   // Tracking sets for seen/reviewed records in current browser session
   const seenVerificationsRef = React.useRef<Set<string>>(new Set());
@@ -231,6 +234,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         );
       }
 
+      // 7. Real-Time Low Stock Products Count (1..10 units)
+      const lowStockRes = await adminApi.getLowStockProducts();
+      if (lowStockRes.success && Array.isArray(lowStockRes.products)) {
+        setLowStockProductsCount(lowStockRes.products.length);
+      }
+
       if (isInitialLoadRef.current) {
         isInitialLoadRef.current = false;
       }
@@ -275,6 +284,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     window.addEventListener('admin-notification-read-single', handleReadSingle);
     window.addEventListener('order-status-updated', handleSyncEvent);
     window.addEventListener('admin-verification-updated', handleSyncEvent);
+    window.addEventListener('products-updated', handleSyncEvent);
 
     return () => {
       clearInterval(interval);
@@ -282,6 +292,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       window.removeEventListener('admin-notification-read-single', handleReadSingle);
       window.removeEventListener('order-status-updated', handleSyncEvent);
       window.removeEventListener('admin-verification-updated', handleSyncEvent);
+      window.removeEventListener('products-updated', handleSyncEvent);
     };
   }, [fetchLiveCounts]);
 
@@ -386,6 +397,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           pendingAdvanceCount={pendingAdvanceCount}
           pendingWithdrawalsCount={pendingWithdrawalsCount}
           pendingFeedReportsCount={pendingFeedReportsCount}
+          lowStockProductsCount={lowStockProductsCount}
         />
 
         {/* Main Content Area */}
@@ -453,6 +465,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
               {activeView === 'manage-product' && (
                 <ManageProductsView onShowToast={onShowToast} />
+              )}
+
+              {activeView === 'low-stock-products' && (
+                <LowStockProductsView
+                  onShowToast={onShowToast}
+                  onCountChange={setLowStockProductsCount}
+                />
               )}
 
               {activeView === 'delivery-settings' && (
@@ -560,6 +579,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 'manage-customers',
                 'order-management',
                 'manage-product',
+                'low-stock-products',
                 'delivery-settings',
                 'manage-courier',
                 'confirmation-calls',

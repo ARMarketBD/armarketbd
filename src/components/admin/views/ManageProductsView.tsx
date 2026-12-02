@@ -37,6 +37,13 @@ import {
 } from '../../../services/specialOfferService';
 import { PaginationControl } from '../../PaginationControl';
 import { usePagination } from '../../../hooks/usePagination';
+import {
+  ImportShippingFieldsSection,
+  ImportShippingFormState,
+  createDefaultImportShippingState,
+  buildImportShippingPayload,
+} from '../../ImportShippingFieldsSection';
+import { validateImporterProductConfig, PackagingType, CalculationMethod, CbmInputMode } from '../../../utils/importShipping';
 
 interface ManageProductsViewProps {
   onShowToast: (msg: string) => void;
@@ -52,7 +59,7 @@ export interface ProductItem {
   old_price?: number;
   category: string;
   stock: number;
-  status: 'active' | 'draft' | 'archived';
+  status: 'active' | 'out_of_stock' | 'draft' | 'archived';
   image_url?: string;
   video_url?: string;
   vendor_type?: 'Retailer' | 'Wholesaler' | 'Importer';
@@ -70,6 +77,29 @@ export interface ProductItem {
   meta_keywords?: string;
   meta_description?: string;
   courier_status?: 'locked' | 'ready_for_delivery' | 'shipped';
+  origin_country?: string;
+  packaging_type?: PackagingType;
+  unit_weight?: number;
+  carton_weight?: number;
+  pieces_per_carton?: number;
+  unit_cbm?: number;
+  carton_cbm?: number;
+  cbm_input_mode?: CbmInputMode;
+  dim_length_cm?: number;
+  dim_width_cm?: number;
+  dim_height_cm?: number;
+  minimum_order_quantity?: number;
+  minimum_order_unit?: 'pieces' | 'cartons';
+  air_shipping_enabled?: boolean;
+  air_calculation_method?: CalculationMethod | null;
+  air_rate_per_kg?: number;
+  air_rate_per_cbm?: number;
+  air_fixed_cost?: number;
+  sea_shipping_enabled?: boolean;
+  sea_calculation_method?: CalculationMethod | null;
+  sea_rate_per_kg?: number;
+  sea_rate_per_cbm?: number;
+  sea_fixed_cost?: number;
   created_at?: string;
 }
 
@@ -106,6 +136,9 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
   const [moq, setMoq] = useState<string>('1');
   const [countrySource, setCountrySource] = useState('Bangladesh');
   const [importCostBdt, setImportCostBdt] = useState<string>('0');
+  const [importConfig, setImportConfig] = useState<ImportShippingFormState>(() =>
+    createDefaultImportShippingState()
+  );
 
   // Marketing & Logistics
   const [isFeatured, setIsFeatured] = useState<boolean>(false);
@@ -183,6 +216,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
     setCountrySource('Bangladesh');
     setImportCostBdt('0');
     setSupplierLocation('Dhaka Metro');
+    setImportConfig(createDefaultImportShippingState());
     setIsFeatured(false);
     setSpecialOfferId('');
     setCourierStatus('ready_for_delivery');
@@ -213,6 +247,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
     setMoq(String(p.moq || '1'));
     setCountrySource(p.country_source || 'Bangladesh');
     setImportCostBdt(String(p.import_cost_bdt || '0'));
+    setImportConfig(createDefaultImportShippingState(p));
     setSupplierLocation(p.supplier_location || 'Dhaka Metro');
     setIsFeatured(Boolean(p.is_featured));
     setSpecialOfferId(p.special_offer_id || '');
@@ -250,7 +285,11 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
       setSku(`ARM-IMP-${Math.floor(1000 + Math.random() * 9000)}`);
       setMoq('5');
       setCountrySource('China');
-      setImportCostBdt('250');
+      setImportCostBdt('0');
+      setImportConfig((prev) => ({
+        ...prev,
+        origin_country: prev.origin_country || 'China',
+      }));
       setCourierStatus('locked');
     }
   };
@@ -324,9 +363,21 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
       onShowToast('Min Order (MOQ) must be at least 1 for Wholesalers.');
       return;
     }
-    if (vendorType === 'Importer' && !countrySource.trim()) {
-      onShowToast('Country Source is mandatory for Importer products.');
-      return;
+
+    let importerPayload: Record<string, any> = {};
+    if (vendorType === 'Importer') {
+      const rawImportPayload = buildImportShippingPayload(importConfig);
+      const impValidation = validateImporterProductConfig(rawImportPayload, {
+        requireAtLeastOneShippingMode: true,
+      });
+      if (!impValidation.valid) {
+        onShowToast(impValidation.errors[0] || 'Please fix the importer shipping configuration.');
+        return;
+      }
+      importerPayload = {
+        ...rawImportPayload,
+        ...impValidation.normalized,
+      };
     }
 
     setIsSaving(true);
@@ -347,15 +398,16 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
         badge,
         is_featured: isFeatured,
         special_offer_id: specialOfferId,
-        weight_kg: Number(weightKg) || 0.5,
-        moq: Number(moq) || 1,
-        country_source: countrySource,
+        weight_kg: vendorType === 'Importer' ? importerPayload.weight_kg : (Number(weightKg) || 0.5),
+        moq: vendorType === 'Importer' ? importerPayload.minimum_order_quantity : (Number(moq) || 1),
+        country_source: vendorType === 'Importer' ? importerPayload.origin_country : countrySource,
         import_cost_bdt: Number(importCostBdt) || 0,
         supplier_location: supplierLocation,
         meta_title: metaTitle,
         meta_keywords: metaKeywords,
         meta_description: metaDescription,
         courier_status: courierStatus,
+        ...(vendorType === 'Importer' ? importerPayload : {}),
       };
 
       if (editingProductId) {
@@ -602,7 +654,21 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
                     <td className="py-3 px-4">
                       <div>
-                        <span className="font-bold text-slate-800">{p.stock} units</span>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold tabular-nums border ${
+                            Number(p.stock || 0) <= 0 || p.status === 'out_of_stock'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : Number(p.stock || 0) <= 10
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          }`}
+                        >
+                          {Number(p.stock || 0) <= 0 || p.status === 'out_of_stock'
+                            ? '0 units · Out of Stock'
+                            : Number(p.stock || 0) <= 10
+                            ? `${p.stock} units · Low Stock`
+                            : `${p.stock} units`}
+                        </span>
                         {p.moq && p.moq > 1 && (
                           <span className="block text-[10px] text-amber-700 font-bold mt-0.5">
                             MOQ: {p.moq} pcs
@@ -851,7 +917,12 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                   {/* Price */}
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">
-                      Selling Price (৳) <span className="text-rose-500">*</span>
+                      {vendorType === 'Importer'
+                        ? importConfig.packaging_type === 'per_carton'
+                          ? 'Price per Carton (৳)'
+                          : 'Price per Piece (৳)'
+                        : 'Selling Price (৳)'}{' '}
+                      <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="number"
@@ -878,7 +949,10 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                   {/* Stock Quantity */}
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">
-                      Stock Quantity <span className="text-rose-500">*</span>
+                      {vendorType === 'Importer' && importConfig.packaging_type === 'per_carton'
+                        ? 'Stock Quantity (Cartons)'
+                        : 'Stock Quantity'}{' '}
+                      <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="number"
@@ -910,86 +984,15 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                 </div>
 
                 {/* 4. Vendor Specific Mandatory Parameters Section */}
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
-                  <h4 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2">
-                    <Scale className="w-4 h-4 text-[#008080]" />
-                    <span>{vendorType} Mandatory Fields & Logistics Parameters</span>
-                  </h4>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Weight (Mandatory for all) */}
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">
-                        Product Weight (kg) <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        required
-                        value={weightKg}
-                        onChange={(e) => setWeightKg(e.target.value)}
-                        placeholder="0.5"
-                        className="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-bold text-slate-800 bg-white"
-                      />
-                    </div>
-
-                    {/* Minimum Order Quantity (MOQ) - Mandatory for Wholesalers */}
-                    {vendorType === 'Wholesaler' && (
-                      <div>
-                        <label className="block font-bold text-slate-800 mb-1">
-                          Minimum Order Quantity (MOQ) <span className="text-rose-500">*</span>
-                        </label>
-                        <input
-                          type="number"
-                          required
-                          value={moq}
-                          onChange={(e) => setMoq(e.target.value)}
-                          placeholder="10"
-                          className="w-full px-3.5 py-2 rounded-xl border border-amber-300 font-bold text-amber-900 bg-amber-50"
-                        />
-                      </div>
-                    )}
-
-                    {/* Importer Specific Mandatory Fields */}
-                    {vendorType === 'Importer' && (
-                      <>
-                        <div>
-                          <label className="block font-bold text-slate-800 mb-1">
-                            Country Source <span className="text-rose-500">*</span>
-                          </label>
-                          <select
-                            value={countrySource}
-                            onChange={(e) => setCountrySource(e.target.value)}
-                            className="w-full px-3.5 py-2 rounded-xl border border-indigo-300 font-bold text-indigo-900 bg-indigo-50"
-                          >
-                            <option value="China">China (Guangzhou / Yiwu)</option>
-                            <option value="India">India (Jaipur / Delhi)</option>
-                            <option value="Pakistan">Pakistan (Lahore / Karachi)</option>
-                            <option value="Thailand">Thailand (Bangkok)</option>
-                            <option value="UAE">UAE (Dubai)</option>
-                            <option value="Vietnam">Vietnam</option>
-                            <option value="Bangladesh">Bangladesh Local Import</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="block font-bold text-slate-800 mb-1">
-                            Bangladesh Import Cost (৳) <span className="text-rose-500">*</span>
-                          </label>
-                          <input
-                            type="number"
-                            required
-                            value={importCostBdt}
-                            onChange={(e) => setImportCostBdt(e.target.value)}
-                            placeholder="250"
-                            className="w-full px-3.5 py-2 rounded-xl border border-indigo-300 font-bold text-indigo-900 bg-indigo-50"
-                          />
-                        </div>
-                      </>
-                    )}
-
-                    {/* Supplier Location */}
-                    <div>
+                {vendorType === 'Importer' ? (
+                  <div className="space-y-4">
+                    <ImportShippingFieldsSection
+                      value={importConfig}
+                      onChange={setImportConfig}
+                      legacyImportCost={Number(importCostBdt || 0)}
+                      isEditMode={Boolean(editingProductId)}
+                    />
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
                       <label className="block font-bold text-slate-800 mb-1">Supplier Warehouse / District</label>
                       <input
                         type="text"
@@ -1000,20 +1003,73 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                       />
                     </div>
                   </div>
+                ) : (
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                    <h4 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2">
+                      <Scale className="w-4 h-4 text-[#008080]" />
+                      <span>{vendorType} Mandatory Fields & Logistics Parameters</span>
+                    </h4>
 
-                  {/* Dynamic Shipping Charge Formula Preview */}
-                  <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-slate-800 text-[11px] leading-relaxed flex items-center gap-2">
-                    <Truck className="w-4 h-4 text-[#008080] shrink-0" />
-                    <div>
-                      <span className="font-extrabold text-[#008080]">Dynamic Logistics Charge Formula:</span>
-                      <span className="block text-slate-700">
-                        Base Shipping (৳60) + ({weightKg}kg Weight × ৳20/kg)
-                        {vendorType === 'Importer' ? ` + Customs Import Cost (৳${importCostBdt})` : ''} ={' '}
-                        <strong className="text-slate-900 font-mono font-bold">Estimated Delivery Charge ৳{estimatedShippingFee}</strong>
-                      </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* Weight (Mandatory for all) */}
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">
+                          Product Weight (kg) <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          required
+                          value={weightKg}
+                          onChange={(e) => setWeightKg(e.target.value)}
+                          placeholder="0.5"
+                          className="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-bold text-slate-800 bg-white"
+                        />
+                      </div>
+
+                      {/* Minimum Order Quantity (MOQ) - Mandatory for Wholesalers */}
+                      {vendorType === 'Wholesaler' && (
+                        <div>
+                          <label className="block font-bold text-slate-800 mb-1">
+                            Minimum Order Quantity (MOQ) <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="number"
+                            required
+                            value={moq}
+                            onChange={(e) => setMoq(e.target.value)}
+                            placeholder="10"
+                            className="w-full px-3.5 py-2 rounded-xl border border-amber-300 font-bold text-amber-900 bg-amber-50"
+                          />
+                        </div>
+                      )}
+
+                      {/* Supplier Location */}
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">Supplier Warehouse / District</label>
+                        <input
+                          type="text"
+                          value={supplierLocation}
+                          onChange={(e) => setSupplierLocation(e.target.value)}
+                          placeholder="e.g. Dhaka Metro / Chittagong / Guangzhou"
+                          className="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-medium text-slate-800 bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Dynamic Shipping Charge Formula Preview */}
+                    <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-slate-800 text-[11px] leading-relaxed flex items-center gap-2">
+                      <Truck className="w-4 h-4 text-[#008080] shrink-0" />
+                      <div>
+                        <span className="font-extrabold text-[#008080]">Dynamic Logistics Charge Formula:</span>
+                        <span className="block text-slate-700">
+                          Base Shipping (৳60) + ({weightKg}kg Weight × ৳20/kg) ={' '}
+                          <strong className="text-slate-900 font-mono font-bold">Estimated Delivery Charge ৳{estimatedShippingFee}</strong>
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
 
                 {/* 5. Marketing Triggers */}
                 <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/80 space-y-3">

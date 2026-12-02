@@ -84,6 +84,7 @@ export type AdminViewKey =
   | 'subscription-settings'
   | 'membership-settings'
   | 'manage-product'
+  | 'low-stock-products'
   | 'blog-management'
   | 'marketplace-settings'
   | 'level-management'
@@ -153,6 +154,7 @@ interface AdminSidebarProps {
   pendingAdvanceCount?: number;
   pendingWithdrawalsCount?: number;
   pendingFeedReportsCount?: number;
+  lowStockProductsCount?: number;
 }
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
@@ -168,6 +170,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   pendingAdvanceCount = 0,
   pendingWithdrawalsCount = 0,
   pendingFeedReportsCount = 0,
+  lowStockProductsCount = 0,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [seoExpanded, setSeoExpanded] = useState(
@@ -331,6 +334,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         { key: 'subscription-settings', label: 'Subscription Settings', icon: Sparkles },
         { key: 'membership-settings', label: 'Membership Settings', icon: Crown },
         { key: 'manage-product', label: 'Manage Product', icon: Package },
+        {
+          key: 'low-stock-products',
+          label: 'Low Stock Products',
+          icon: AlertTriangle,
+          badge: lowStockProductsCount > 0 ? lowStockProductsCount : undefined,
+          badgeColor: 'bg-amber-400 text-slate-900 font-bold',
+        },
         { key: 'blog-management', label: 'Blog Management', icon: BookOpen },
         { key: 'marketplace-settings', label: 'Marketplace Settings', icon: Store },
         ...(levelPermissions.canSeeMenu
@@ -427,7 +437,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         { key: 'contact-support', label: 'Contact & Support', icon: HelpCircle },
       ],
     },
-  ], [canSeeAnalyticsMenu, canSeeCommissionSettings, levelPermissions, pendingVerificationsCount, newSellersCount, newCustomersCount, liveCallsCount, pendingAdvanceCount, pendingWithdrawalsCount, pendingFeedReportsCount]);
+  ], [canSeeAnalyticsMenu, canSeeCommissionSettings, levelPermissions, pendingVerificationsCount, newSellersCount, newCustomersCount, liveCallsCount, pendingAdvanceCount, pendingWithdrawalsCount, pendingFeedReportsCount, lowStockProductsCount]);
 
   // Filter items if user uses sidebar search
   const filteredCategories = useMemo(() => {

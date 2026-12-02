@@ -16,6 +16,9 @@ import {
   Clock,
   Calendar,
   ExternalLink,
+  Globe,
+  Plane,
+  Ship,
 } from 'lucide-react';
 import { resolveColorSwatchHex } from '../utils/productAttributes';
 import { sanitizeClonedDocumentColors } from '../utils/analyticsExport';
@@ -312,8 +315,9 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
     activeOrder.order_segment === 'retail' ||
     (!activeOrder.requires_advance && !activeOrder.advance_percent);
 
-  // Amounts
+  // Amounts (strictly sourced from persisted order & item snapshots)
   const subtotal =
+    activeOrder.total_product_price ??
     activeOrder.subtotal ??
     (itemsList.length > 0
       ? itemsList.reduce(
@@ -324,17 +328,42 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
 
   const baseCharge = activeOrder.base_charge ?? 60;
   const weightKg = activeOrder.total_weight_kg ?? 1.5;
+  const totalDelivery =
+    activeOrder.total_bd_delivery_charge ??
+    activeOrder.final_delivery_charge ??
+    baseCharge + (activeOrder.weight_charge ?? 40);
   const weightCharge =
     activeOrder.weight_charge ??
-    (activeOrder.final_delivery_charge
-      ? Math.max(0, activeOrder.final_delivery_charge - baseCharge)
-      : 40);
-  const totalDelivery = activeOrder.final_delivery_charge ?? baseCharge + weightCharge;
+    (totalDelivery > baseCharge ? Math.max(0, totalDelivery - baseCharge) : 0);
+
+  const itemsImportShippingSum = itemsList.reduce(
+    (acc: number, it: any) => acc + Number(it.import_shipping_cost ?? it.import_cost ?? 0),
+    0
+  );
+  const totalImportShippingCost = Number(
+    activeOrder.total_import_shipping_cost ??
+      activeOrder.import_cost ??
+      itemsImportShippingSum ??
+      0
+  );
+
+  const importSnapshotItems = itemsList.filter((it: any) => {
+    const seg = String(it.segment || it.product?.segment || '').toLowerCase();
+    const vt = String(it.vendor_type || it.product?.vendor_type || '').toLowerCase();
+    return (
+      seg === 'import' ||
+      vt === 'importer' ||
+      Boolean(it.selected_shipping_method) ||
+      Boolean(it.selected_calculation_method) ||
+      Number(it.import_shipping_cost ?? it.import_cost ?? 0) > 0
+    );
+  });
+
   const discountAmount = activeOrder.applied_discount ?? 0;
   const grandTotal =
     activeOrder.grand_total ??
     activeOrder.total_amount ??
-    subtotal + totalDelivery - discountAmount;
+    subtotal + totalImportShippingCost + totalDelivery - discountAmount;
 
   // Delivery & Fulfillment state
   const currentOrderStatus = String(activeOrder.status || 'pending').toLowerCase();
@@ -1020,10 +1049,25 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
                           </div>
                         </td>
                         <td className="py-3.5 px-3 text-center font-bold text-slate-900 font-mono">
-                          {itemQty}
+                          <div>{itemQty}</div>
+                          {item.packaging_type === 'per_carton' && (
+                            <div className="text-[10px] font-sans font-semibold text-[#008080]">
+                              {itemQty === 1 ? 'Carton' : 'Cartons'} (
+                              {Number(
+                                item.total_pieces ||
+                                  itemQty * Number(item.pieces_per_carton_snapshot || 1)
+                              )}{' '}
+                              pcs)
+                            </div>
+                          )}
                         </td>
                         <td className="py-3.5 px-3 text-center font-bold text-slate-900 font-mono">
-                          ৳{itemPrice.toLocaleString()}
+                          <div>৳{itemPrice.toLocaleString()}</div>
+                          {item.packaging_type === 'per_carton' && (
+                            <div className="text-[10px] font-sans font-normal text-slate-500">
+                              per carton
+                            </div>
+                          )}
                         </td>
                         <td className="py-3.5 px-4 sm:px-6 text-right font-black text-slate-900 font-mono">
                           ৳{itemTotal.toLocaleString()}
@@ -1042,6 +1086,139 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
             </table>
           </div>
         </div>
+
+        {/* ========================================================================= */}
+        {/* IMPORT SHIPPING INFORMATION (SNAPSHOT-DRIVEN FOR IMPORT ORDERS ONLY)      */}
+        {/* ========================================================================= */}
+        {importSnapshotItems.length > 0 && (
+          <div className="px-6 sm:px-9 pb-6" data-testid="invoice-import-shipping-section">
+            <div className="border border-[#b2e5e0] rounded-2xl p-4 sm:p-5 bg-[#f7fcfb] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#d5efec]">
+                <div className="flex items-center gap-2 text-[#008080] font-black text-sm">
+                  <Globe className="w-4 h-4 text-[#008080]" />
+                  <span>Import Shipping Information</span>
+                </div>
+                {totalImportShippingCost > 0 && (
+                  <span className="text-xs font-mono font-black text-[#008080]">
+                    Total Import Freight: ৳{totalImportShippingCost.toLocaleString()}
+                  </span>
+                )}
+              </div>
+
+              <div className="space-y-2.5">
+                {importSnapshotItems.map((imp: any, idx: number) => {
+                  const impTitle = imp.title || imp.product?.title || 'Import Product';
+                  const origin = imp.origin_country || imp.originCountry || 'International';
+                  const packType =
+                    imp.packaging_type === 'per_carton' ? 'Per Carton' : 'Per Piece';
+                  const orderedQty = Number(imp.ordered_quantity ?? imp.quantity ?? 1);
+                  const piecesPerCarton = Number(imp.pieces_per_carton_snapshot || 1);
+                  const totalPieces = Number(
+                    imp.total_pieces ??
+                      (imp.packaging_type === 'per_carton'
+                        ? orderedQty * piecesPerCarton
+                        : orderedQty)
+                  );
+                  const totalWeightSnap = Number(
+                    imp.total_weight_snapshot ??
+                      Number(imp.weight_kg || 0) * orderedQty
+                  );
+                  const totalCbmSnap = Number(imp.total_cbm_snapshot || 0);
+                  const shipMethod = String(imp.selected_shipping_method || '').toLowerCase();
+                  const calcMethod = String(imp.selected_calculation_method || '').toLowerCase();
+                  const rateSnap = Number(imp.shipping_rate_snapshot || 0);
+                  const fixedSnap = Number(
+                    imp.shipping_fixed_cost_snapshot ?? imp.import_shipping_cost ?? 0
+                  );
+                  const lineFreight = Number(
+                    imp.import_shipping_cost ?? imp.import_cost ?? 0
+                  );
+
+                  const shipLabel =
+                    shipMethod === 'air'
+                      ? 'Air Shipping'
+                      : shipMethod === 'sea'
+                      ? 'Sea Shipping'
+                      : 'Legacy Import Handling';
+
+                  let calcSummary = 'Legacy Flat Rate';
+                  if (calcMethod === 'kg') {
+                    calcSummary = `KG Based · Rate ৳${rateSnap.toLocaleString()}/KG`;
+                  } else if (calcMethod === 'cbm') {
+                    calcSummary = `CBM Based · Rate ৳${rateSnap.toLocaleString()}/CBM`;
+                  } else if (calcMethod === 'fixed') {
+                    calcSummary = `Fixed Shipping Cost · ৳${fixedSnap.toLocaleString()}`;
+                  } else if (rateSnap > 0) {
+                    calcSummary = `Flat Rate · ৳${rateSnap.toLocaleString()}/unit`;
+                  }
+
+                  return (
+                    <div
+                      key={idx}
+                      data-testid={`invoice-import-item-${idx}`}
+                      className="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-1.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900">{impTitle}</span>
+                        <span className="inline-flex items-center gap-1 font-bold text-[#008080]">
+                          {shipMethod === 'air' ? (
+                            <Plane className="w-3.5 h-3.5" />
+                          ) : shipMethod === 'sea' ? (
+                            <Ship className="w-3.5 h-3.5" />
+                          ) : (
+                            <Globe className="w-3.5 h-3.5" />
+                          )}
+                          <span>{shipLabel}</span>
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-600 pt-1">
+                        <div>
+                          <span className="text-slate-400 block text-[10px] font-bold uppercase">
+                            Origin & Packaging
+                          </span>
+                          <span className="font-semibold text-slate-800">
+                            {origin} · {packType}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block text-[10px] font-bold uppercase">
+                            Quantity & Pieces
+                          </span>
+                          <span className="font-semibold text-slate-800">
+                            {imp.packaging_type === 'per_carton'
+                              ? `${orderedQty} ${orderedQty === 1 ? 'Carton' : 'Cartons'} (${totalPieces} pcs)`
+                              : `${orderedQty} ${orderedQty === 1 ? 'Piece' : 'Pieces'}`}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block text-[10px] font-bold uppercase">
+                            Weight & Volume
+                          </span>
+                          <span className="font-semibold text-slate-800">
+                            {totalWeightSnap} KG
+                            {totalCbmSnap > 0 ? ` · ${totalCbmSnap} CBM` : ''}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block text-[10px] font-bold uppercase">
+                            Calculation & Cost
+                          </span>
+                          <span className="font-semibold text-slate-800">
+                            {calcSummary}
+                          </span>
+                          <div className="font-mono font-black text-[#008080]">
+                            ৳{lineFreight.toLocaleString()}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ========================================================================= */}
         {/* LOWER SECTION: 2-COLUMN SUMMARY GRID                                      */}
@@ -1064,7 +1241,7 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
                 <span className="font-mono font-bold text-slate-900">৳{weightCharge}</span>
               </div>
               <div className="border-t border-slate-100 pt-2 flex justify-between text-[#008080] font-black text-sm">
-                <span>Total Delivery</span>
+                <span>Total BD Delivery</span>
                 <span className="font-mono">৳{totalDelivery}</span>
               </div>
             </div>
@@ -1136,9 +1313,17 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
                 <span>Payment Summary</span>
               </div>
               <div className="flex justify-between text-slate-600">
-                <span>Subtotal</span>
+                <span>{totalImportShippingCost > 0 ? 'Total Product Price' : 'Subtotal'}</span>
                 <span className="font-mono font-bold text-slate-900">৳{subtotal.toLocaleString()}</span>
               </div>
+              {totalImportShippingCost > 0 && (
+                <div className="flex justify-between text-[#008080]">
+                  <span>Import Shipping Cost</span>
+                  <span className="font-mono font-bold text-[#008080]" data-testid="invoice-import-shipping-total">
+                    ৳{totalImportShippingCost.toLocaleString()}
+                  </span>
+                </div>
+              )}
               {discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-700 bg-emerald-50/60 px-2 py-0.5 rounded">
                   <span>Discount {activeOrder.coupon_code || activeOrder.couponCode ? `(${activeOrder.coupon_code || activeOrder.couponCode})` : ''}</span>
@@ -1146,7 +1331,7 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, onNavigatePage,
                 </div>
               )}
               <div className="flex justify-between text-slate-600">
-                <span>Delivery</span>
+                <span>{totalImportShippingCost > 0 ? 'BD Delivery Charge' : 'Delivery'}</span>
                 <span className="font-mono font-bold text-slate-900">
                   {activeOrder.is_free_shipping || activeOrder.isFreeShipping || totalDelivery === 0 ? '0 ৳ (Free Shipping)' : `৳${totalDelivery}`}
                 </span>

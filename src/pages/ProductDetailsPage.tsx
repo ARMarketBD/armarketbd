@@ -25,6 +25,10 @@ import {
   BadgeCheck,
   Play,
   Share2,
+  Plane,
+  Ship,
+  Scale,
+  Ruler,
 } from 'lucide-react';
 import { Product } from '../types/marketplace';
 import { ProductReviews } from '../components/ProductReviews';
@@ -34,10 +38,12 @@ import { resolveProductAttributes } from '../utils/productAttributes';
 import { trackAnalyticsEvent } from '../services/analyticsApi';
 import { SellerLevelBadge } from '../components/SellerLevelBadge';
 import promoModelImg from '../assets/images/hero_mobile_shopping_model_1790628376818.jpg';
+import { calculateImportLineMetrics, ShippingMethod } from '../utils/importShipping';
 
 export interface SelectedProductAttributes {
   selectedColor?: string;
   selectedSize?: string;
+  selectedShippingMethod?: ShippingMethod;
 }
 
 interface ProductDetailsPageProps {
@@ -137,7 +143,13 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
       (typeof product.stock === 'number' && product.stock <= 0)
   );
   const maxStock = product && typeof product.stock === 'number' && product.stock > 0 ? product.stock : Infinity;
-  const minMoq = product && isWholesale ? product.moq || 10 : 1;
+  const minMoq = product
+    ? isImport
+      ? Math.max(1, Math.floor(Number(product.minimum_order_quantity ?? product.moq ?? 1) || 1))
+      : isWholesale
+      ? Math.max(1, Math.floor(Number(product.moq ?? 10) || 10))
+      : 1
+    : 1;
 
   const { colors: availableColors, sizes: availableSizes } = useMemo(
     () => resolveProductAttributes(product),
@@ -150,9 +162,15 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
   const [quantity, setQuantity] = useState<number>(minMoq);
   const [selectedColor, setSelectedColor] = useState<string>('');
   const [selectedSize, setSelectedSize] = useState<string>('');
+  const [selectedShippingMethod, setSelectedShippingMethod] = useState<ShippingMethod | null>(null);
   const [attributeError, setAttributeError] = useState<{ color?: boolean; size?: boolean }>({});
   const [activeTab, setActiveTab] = useState<'details' | 'specs' | 'reviews' | 'faqs'>('details');
   const [openFaqIdx, setOpenFaqIdx] = useState<number>(0);
+
+  const importMetrics = useMemo(() => {
+    if (!product || !isImport) return null;
+    return calculateImportLineMetrics(product, quantity, selectedShippingMethod);
+  }, [product, isImport, quantity, selectedShippingMethod]);
 
   const tabsSectionRef = useRef<HTMLDivElement>(null);
   const colorScrollRef = useRef<HTMLDivElement>(null);
@@ -252,6 +270,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
     setQuantity(minMoq);
     setSelectedColor('');
     setSelectedSize('');
+    setSelectedShippingMethod(null);
     setAttributeError({});
     setActiveTab('details');
   }, [productId, minMoq]);
@@ -576,7 +595,9 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
       : 0;
 
   const unitPrice = product.price;
-  const totalPrice = unitPrice * quantity;
+  const productSubtotal = unitPrice * quantity;
+  const importShippingCost = isImport && importMetrics ? importMetrics.importShippingCost : 0;
+  const totalPrice = productSubtotal + importShippingCost;
   const advancePercent = isWholesaleOrImport ? 20 : 0;
   const advanceAmount = Math.round((totalPrice * advancePercent) / 100);
   const dueAmount = totalPrice - advanceAmount;
@@ -620,11 +641,16 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
     }
 
     setAttributeError({});
+    const chosenShipping =
+      isImport && importMetrics?.selectedQuote?.method
+        ? importMetrics.selectedQuote.method
+        : undefined;
     const chosenAttributes: SelectedProductAttributes | undefined =
-      selectedColor || selectedSize
+      selectedColor || selectedSize || chosenShipping
         ? {
             ...(selectedColor ? { selectedColor } : {}),
             ...(selectedSize ? { selectedSize } : {}),
+            ...(chosenShipping ? { selectedShippingMethod: chosenShipping } : {}),
           }
         : undefined;
 
@@ -955,10 +981,15 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             </div>
 
             {/* Price Row + Soft Pink Discount Pill */}
-            <div className="flex flex-wrap items-center gap-2.5 mt-4">
+            <div className="flex flex-wrap items-baseline gap-2.5 mt-4">
               <span className="text-3xl sm:text-[34px] font-black text-[#008080] font-display tabular-nums leading-none">
                 ৳{product.price.toLocaleString()}
               </span>
+              {isImport && importMetrics && (
+                <span className="text-xs font-extrabold text-slate-600">
+                  / {importMetrics.packagingType === 'per_carton' ? `Carton (${importMetrics.piecesPerCarton} pcs)` : 'Piece'}
+                </span>
+              )}
               {product.originalPrice && product.originalPrice > product.price && (
                 <span className="text-base text-slate-400 line-through font-medium tabular-nums">
                   ৳{product.originalPrice.toLocaleString()}
@@ -1005,6 +1036,160 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 <div className="flex items-center justify-between text-[11px] text-slate-600">
                   <span>Remaining 80% Due on Delivery:</span>
                   <span className="font-bold text-slate-800 tabular-nums">৳{dueAmount.toLocaleString()}</span>
+                </div>
+              </div>
+            )}
+
+            {/* Importer Smart Shipping & Packaging Preview Card (Exclusively for smart-configured Importer products) */}
+            {isImport && importMetrics && importMetrics.isSmartConfigured && (
+              <div
+                data-testid="pdp-import-shipping-card"
+                className="mt-3.5 p-3.5 rounded-2xl bg-white border border-[#BDE9E2] shadow-2xs space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                  <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                    <Globe className="w-3.5 h-3.5 text-[#008080]" />
+                    <span>Import Specs &amp; Shipping</span>
+                  </span>
+                  <span className="text-[11px] font-bold text-[#008080] bg-teal-50 px-2 py-0.5 rounded-lg border border-teal-200/70">
+                    Origin: {importMetrics.originCountry}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
+                    <span className="block text-[10px] text-slate-500 font-semibold">Packaging</span>
+                    <span className="font-extrabold text-slate-900">
+                      {importMetrics.packagingType === 'per_carton' ? 'Per Carton' : 'Per Piece'}
+                    </span>
+                  </div>
+                  <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
+                    <span className="block text-[10px] text-slate-500 font-semibold">MOQ</span>
+                    <span className="font-extrabold text-slate-900">
+                      {importMetrics.minimumOrderQuantity}{' '}
+                      {importMetrics.minimumOrderUnit === 'cartons' ? 'Cartons' : 'Pieces'}
+                      {importMetrics.packagingType === 'per_carton'
+                        ? ` (${importMetrics.minimumTotalPieces} pcs)`
+                        : ''}
+                    </span>
+                  </div>
+                  <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
+                    <span className="block text-[10px] text-slate-500 font-semibold">
+                      Weight / {importMetrics.packagingType === 'per_carton' ? 'Carton' : 'Piece'}
+                    </span>
+                    <span className="font-mono font-extrabold text-slate-900">
+                      {importMetrics.effectiveUnitOrCartonWeightKg} KG
+                    </span>
+                  </div>
+                  {importMetrics.effectiveUnitOrCartonCbm > 0 ? (
+                    <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
+                      <span className="block text-[10px] text-slate-500 font-semibold">
+                        CBM / {importMetrics.packagingType === 'per_carton' ? 'Carton' : 'Piece'}
+                      </span>
+                      <span className="font-mono font-extrabold text-slate-900">
+                        {importMetrics.effectiveUnitOrCartonCbm} CBM
+                      </span>
+                    </div>
+                  ) : importMetrics.packagingType === 'per_carton' ? (
+                    <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
+                      <span className="block text-[10px] text-slate-500 font-semibold">Pieces / Carton</span>
+                      <span className="font-mono font-extrabold text-slate-900">
+                        {importMetrics.piecesPerCarton} pcs
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+
+                {importMetrics.isSmartConfigured ? (
+                  <div className="space-y-2">
+                    <span className="block text-[11px] font-bold text-slate-700">
+                      Select International Shipping Method:
+                    </span>
+                    <div className="grid grid-cols-1 gap-2">
+                      {importMetrics.quotes.map((q) => {
+                        const isSelected = importMetrics.selectedQuote?.method === q.method;
+                        const isCheapest = importMetrics.quotes.length > 1 && importMetrics.defaultShippingMethod === q.method;
+                        return (
+                          <button
+                            key={q.method}
+                            type="button"
+                            data-testid={`pdp-shipping-option-${q.method}`}
+                            onClick={() => setSelectedShippingMethod(q.method)}
+                            className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                              isSelected
+                                ? 'bg-[#EBF9F7] border-[#008080] ring-1 ring-[#008080]'
+                                : 'bg-white border-slate-200 hover:border-[#008080]/50'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div
+                                className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                                  isSelected ? 'bg-[#008080] text-white' : 'bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                {q.method === 'air' ? <Plane className="w-3.5 h-3.5" /> : <Ship className="w-3.5 h-3.5" />}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-xs font-extrabold text-slate-900">{q.label}</span>
+                                  {isCheapest && (
+                                    <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase">
+                                      Cheapest
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="block text-[10px] text-slate-500">
+                                  {q.calculationLabel} ·{' '}
+                                  {q.isFixed ? `Flat ৳${q.rate.toLocaleString()}` : `৳${q.rate.toLocaleString()} ${q.unitLabel}`}
+                                </span>
+                              </div>
+                            </div>
+                            <span className="text-xs font-mono font-black text-[#008080] shrink-0">
+                              ৳{q.cost.toLocaleString()}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-[11px] flex items-center justify-between">
+                    <span className="font-semibold text-amber-900">Import Freight (Flat Legacy Rate)</span>
+                    <span className="font-mono font-bold text-amber-950">
+                      ৳{importMetrics.importShippingCost.toLocaleString()}
+                    </span>
+                  </div>
+                )}
+
+                {/* Live Line Summary for Current Quantity */}
+                <div className="pt-2 border-t border-slate-100 space-y-1 text-[11px]">
+                  <div className="flex justify-between text-slate-600">
+                    <span>
+                      Total Pieces ({quantity}{' '}
+                      {importMetrics.packagingType === 'per_carton' ? 'Cartons' : 'Pieces'}):
+                    </span>
+                    <span className="font-mono font-bold text-slate-900">{importMetrics.totalPieces} pcs</span>
+                  </div>
+                  <div className="flex justify-between text-slate-600">
+                    <span>Total Weight:</span>
+                    <span className="font-mono font-bold text-slate-900">{importMetrics.totalWeightKg} KG</span>
+                  </div>
+                  {importMetrics.totalCbm > 0 && (
+                    <div className="flex justify-between text-slate-600">
+                      <span>Total CBM:</span>
+                      <span className="font-mono font-bold text-slate-900">{importMetrics.totalCbm} CBM</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-slate-600">
+                    <span>Import Shipping Cost:</span>
+                    <span className="font-mono font-bold text-[#008080]">
+                      ৳{importMetrics.importShippingCost.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-xs font-extrabold text-slate-900 pt-1 border-t border-slate-100">
+                    <span>Estimated Total (excl. BD Delivery):</span>
+                    <span className="font-mono text-[#008080]">৳{totalPrice.toLocaleString()}</span>
+                  </div>
                 </div>
               </div>
             )}
@@ -1165,8 +1350,15 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   +
                 </button>
               </div>
-              {isWholesale && (
-                <span className="text-[11px] font-semibold text-slate-500">Min {minMoq} units</span>
+              {(isWholesale || isImport) && (
+                <span className="text-[11px] font-semibold text-slate-500">
+                  Min {minMoq}{' '}
+                  {isImport
+                    ? importMetrics?.minimumOrderUnit === 'cartons'
+                      ? 'cartons'
+                      : 'pieces'
+                    : 'units'}
+                </span>
               )}
             </div>
 
@@ -1415,11 +1607,42 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                       </span>
                     </div>
                   )}
-                  {isImport && (
-                    <div className="flex justify-between py-2 border-b border-slate-100">
-                      <span className="text-slate-500 font-medium">Customs &amp; Port Cost</span>
-                      <span className="font-bold text-slate-900">৳{product.bd_import_cost || 0}</span>
-                    </div>
+                  {isImport && importMetrics && (
+                    <>
+                      <div className="flex justify-between py-2 border-b border-slate-100">
+                        <span className="text-slate-500 font-medium">Packaging Type</span>
+                        <span className="font-bold text-slate-900">
+                          {importMetrics.packagingType === 'per_carton' ? 'Per Carton' : 'Per Piece'}
+                        </span>
+                      </div>
+                      {importMetrics.packagingType === 'per_carton' && (
+                        <div className="flex justify-between py-2 border-b border-slate-100">
+                          <span className="text-slate-500 font-medium">Pieces Per Carton</span>
+                          <span className="font-bold text-slate-900">{importMetrics.piecesPerCarton} pcs</span>
+                        </div>
+                      )}
+                      {importMetrics.effectiveUnitOrCartonCbm > 0 && (
+                        <div className="flex justify-between py-2 border-b border-slate-100">
+                          <span className="text-slate-500 font-medium">CBM Volume</span>
+                          <span className="font-mono font-bold text-slate-900">
+                            {importMetrics.effectiveUnitOrCartonCbm} CBM
+                          </span>
+                        </div>
+                      )}
+                      {importMetrics.isSmartConfigured && importMetrics.selectedQuote ? (
+                        <div className="flex justify-between py-2 border-b border-slate-100">
+                          <span className="text-slate-500 font-medium">Import Shipping Rate</span>
+                          <span className="font-bold text-[#008080]">
+                            {importMetrics.selectedQuote.label} ({importMetrics.selectedQuote.calculationLabel})
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex justify-between py-2 border-b border-slate-100">
+                          <span className="text-slate-500 font-medium">Customs & Port Cost</span>
+                          <span className="font-bold text-[#008080]">৳{product.bd_import_cost || 0}</span>
+                        </div>
+                      )}
+                    </>
                   )}
                   <div className="flex justify-between py-2 border-b border-slate-100">
                     <span className="text-slate-500 font-medium">Warranty</span>

@@ -31,9 +31,16 @@ import {
   X,
   Percent,
   Sparkles,
+  Plane,
+  Ship,
 } from 'lucide-react';
 import { CartItem, Product } from '../types/marketplace';
-import { deliverySettingsService, INITIAL_DISTRICTS, getThanasForDistrict } from '../services/deliverySettings';
+import {
+  deliverySettingsService,
+  DeliverySettingsConfig,
+  INITIAL_DISTRICTS,
+  getThanasForDistrict,
+} from '../services/deliverySettings';
 import { OptimizedImage } from '../components/OptimizedImage';
 import {
   analyzeCartComposition,
@@ -41,6 +48,7 @@ import {
   submitCheckoutOrder,
 } from '../services/checkoutService';
 import { getCartItemMatchKey, resolveColorSwatchHex } from '../utils/productAttributes';
+import { calculateImportLineMetrics, isImporterProductRecord } from '../utils/importShipping';
 import { adminApi, AdvancePaymentSettings } from '../services/adminApi';
 import { useAuth } from '../context/AuthContext';
 import { InvoiceView } from '../components/InvoiceView';
@@ -51,6 +59,7 @@ interface CheckoutPageProps {
   cart: CartItem[];
   onClearCart: () => void;
   onUpdateQuantity?: (productId: string, quantity: number) => void;
+  onUpdateShippingMethod?: (targetKey: string, method: 'air' | 'sea') => void;
   onRemoveItem?: (productId: string) => void;
   onNavigatePage: (pageId: string, urlPath?: string) => void;
   onShowToast: (message: string) => void;
@@ -60,6 +69,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   cart,
   onClearCart,
   onUpdateQuantity,
+  onUpdateShippingMethod,
   onRemoveItem,
   onNavigatePage,
   onShowToast,
@@ -178,8 +188,26 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const [couponSuccessMsg, setCouponSuccessMsg] = useState<string | null>(null);
   const [availableCoupons, setAvailableCoupons] = useState<CouponItem[]>([]);
   const [isValidatingCoupon, setIsValidatingCoupon] = useState<boolean>(false);
+  const [serverDeliverySettings, setServerDeliverySettings] = useState<DeliverySettingsConfig | undefined>(undefined);
+  const [localShippingOverrides, setLocalShippingOverrides] = useState<Record<string, 'air' | 'sea'>>({});
 
-  // Fetch real-time settings and coupons from server
+  const effectiveCart = React.useMemo(() => {
+    return cart.map((item) => {
+      const key = getCartItemMatchKey(item);
+      const override = localShippingOverrides[key];
+      return override ? { ...item, selectedShippingMethod: override } : item;
+    });
+  }, [cart, localShippingOverrides]);
+
+  const handleSwitchShippingMethod = (targetKey: string, method: 'air' | 'sea') => {
+    if (onUpdateShippingMethod) {
+      onUpdateShippingMethod(targetKey, method);
+    } else {
+      setLocalShippingOverrides((prev) => ({ ...prev, [targetKey]: method }));
+    }
+  };
+
+  // Fetch real-time settings, delivery rates, and coupons from server
   useEffect(() => {
     const fetchSettings = async () => {
       try {
@@ -192,6 +220,22 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       }
     };
     fetchSettings();
+
+    const fetchDeliveryRates = async () => {
+      try {
+        const res = await fetch('/api/delivery-settings');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && data.settings) {
+            deliverySettingsService.saveSettings(data.settings);
+            setServerDeliverySettings(data.settings);
+          }
+        }
+      } catch {
+        // Fallback to cached delivery settings
+      }
+    };
+    fetchDeliveryRates();
 
     const fetchCoupons = async () => {
       try {
@@ -238,17 +282,21 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   }, [user]);
 
   // Cart composition analysis (checks Retail, Wholesale, Import, Mixed Cart)
-  const composition = analyzeCartComposition(cart);
+  const composition = analyzeCartComposition(effectiveCart);
   const requiresAdvance = composition.requiresAdvance; // false for Pure Retail, true for Wholesale/Import/Mixed
 
-  // Perform server-side calculation & smart order grouping
-  const calcResult = deliverySettingsService.calculateCheckoutDelivery(cart, selectedDistrict);
-  const itemsSubtotal = cart.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
+  // Perform calculation & smart order grouping using latest delivery settings
+  const calcResult = deliverySettingsService.calculateCheckoutDelivery(
+    effectiveCart,
+    selectedDistrict,
+    serverDeliverySettings
+  );
+  const itemsSubtotal = effectiveCart.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
 
   // Re-validate applied coupon dynamically if cart items change
   useEffect(() => {
     if (appliedCoupon) {
-      const currentSubtotal = cart.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
+      const currentSubtotal = effectiveCart.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
       if (appliedCoupon.minPurchase && currentSubtotal < appliedCoupon.minPurchase) {
         setAppliedCoupon(null);
         setDiscountAmount(0);
@@ -257,7 +305,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         return;
       }
       if (appliedCoupon.categoryRestriction && appliedCoupon.categoryRestriction !== 'All Categories') {
-        const matchesCategory = cart.some((item) => {
+        const matchesCategory = effectiveCart.some((item) => {
           const cat = (item.product.category || (item.product as any).category_name || '').toLowerCase();
           return cat === appliedCoupon.categoryRestriction.toLowerCase();
         });
@@ -279,7 +327,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         setDiscountAmount(Math.min(currentSubtotal, appliedCoupon.value));
       }
     }
-  }, [cart, appliedCoupon]);
+  }, [effectiveCart, appliedCoupon]);
 
   // Real-Time Coupon Validation & Application Handler
   const handleApplyCoupon = async (overrideCode?: string) => {
@@ -582,8 +630,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         deliveryAddress.trim(),
         Math.round(grandTotal),
         requiresAdvance ? `${selectedGateway}:${paymentChoice}:${transactionId.trim().toUpperCase()}` : 'cod',
-        cart
-          .map((i) => `${i.product.id}:${i.selectedColor || ''}:${i.selectedSize || ''}:${i.quantity}`)
+        effectiveCart
+          .map(
+            (i) =>
+              `${i.product.id}:${i.selectedColor || ''}:${i.selectedSize || ''}:${i.selectedShippingMethod || ''}:${i.quantity}`
+          )
           .sort()
           .join(','),
       ].join('|');
@@ -630,12 +681,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         transactionId: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
         trx_id: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
         trxId: requiresAdvance ? transactionId.trim().toUpperCase() : undefined,
-        total_items: cart.length,
+        total_items: effectiveCart.length,
         subtotal: itemsSubtotal,
+        total_product_price: itemsSubtotal,
         total_weight_kg: calcResult.totalWeightKg,
         base_charge: isFreeShipping ? 0 : calcResult.totalBaseCharge,
         weight_charge: isFreeShipping ? 0 : calcResult.totalWeightCharge,
         import_cost: calcResult.totalImportCost,
+        total_import_shipping_cost: calcResult.totalImportCost,
+        total_bd_delivery_charge: actualShippingCharge,
         final_delivery_charge: actualShippingCharge,
         grand_total: grandTotal,
         grandTotal: grandTotal,
@@ -656,8 +710,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         payment_status: !requiresAdvance ? 'pending' : 'advance_pending',
         is_mixed_cart: composition.isMixedCart,
         shipment_groups: calcResult.shipmentGroups,
-        cart: cart,
-        items: cart.map((i) => ({
+        cart: effectiveCart,
+        items: effectiveCart.map((i) => ({
           product_id: i.product.id,
           title: i.product.title,
           quantity: i.quantity,
@@ -668,6 +722,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           seller_name: i.product.seller?.name || 'AR Market Official Store',
           weight_kg: i.product.weight_kg || (i.product.segment === 'import' ? 1.5 : 0.5),
           import_cost: i.product.segment === 'import' ? i.product.bd_import_cost || 250 : 0,
+          ...(i.selectedShippingMethod ? { selected_shipping_method: i.selectedShippingMethod } : {}),
           ...(i.selectedColor ? { selected_color: i.selectedColor, selected_color_hex: resolveColorSwatchHex(i.selectedColor, i) } : {}),
           ...(i.selectedSize ? { selected_size: i.selectedSize } : {}),
         })),
@@ -971,7 +1026,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     onChange={(e) => setSelectedDistrict(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-teal-300 font-extrabold text-slate-900 bg-teal-50/30 focus:outline-none focus:ring-2 focus:ring-[#008080]/20 text-xs cursor-pointer"
                   >
-                    {INITIAL_DISTRICTS.map((d) => (
+                    {(Array.isArray(serverDeliverySettings?.district_base_rates) &&
+                    serverDeliverySettings.district_base_rates.length > 0
+                      ? serverDeliverySettings.district_base_rates
+                      : INITIAL_DISTRICTS
+                    ).map((d) => (
                       <option key={d.id} value={d.name}>
                         {d.name} ({d.bn_name}) - Base ৳{d.base_charge} ({d.division} Div)
                       </option>
@@ -1022,14 +1081,21 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
             {/* 3. Smart Order Grouping - Per Seller Shipment Breakdown */}
             <div className="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                 <h3 className="font-black text-xs text-[#008080] uppercase tracking-wider flex items-center gap-2">
                   <Boxes className="w-4 h-4 text-[#008080]" />
                   <span>2. Smart Order Grouping & Shipments ({calcResult.shipmentGroups.length} Separate Shipments)</span>
                 </h3>
-                <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
-                  Total Weight: {calcResult.totalWeightKg} KG
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
+                    Total Weight: {calcResult.totalWeightKg} KG
+                  </span>
+                  {calcResult.totalCbm > 0 && (
+                    <span className="text-[11px] font-bold text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-lg">
+                      Total CBM: {calcResult.totalCbm} m³
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-4">
@@ -1048,56 +1114,168 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2 text-[11px] font-bold text-slate-600">
+                      <div className="flex items-center gap-3 text-[11px] font-bold text-slate-600">
                         <span>Combined Weight: <strong>{group.combinedWeightKg} KG</strong></span>
+                        {group.totalCbm > 0 && (
+                          <span>Volume: <strong>{group.totalCbm} CBM</strong></span>
+                        )}
                       </div>
                     </div>
 
                     {/* Items List in this Shipment */}
-                    <div className="space-y-2.5 divide-y divide-slate-200/60">
+                    <div className="space-y-3 divide-y divide-slate-200/60">
                       {group.items.map((item, idx) => (
-                        <div key={idx} className="pt-2 first:pt-0 flex items-center justify-between gap-3 text-xs">
-                          <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                            <PackageCheck className="w-4 h-4 text-slate-400 shrink-0" />
-                            <div className="min-w-0">
-                              <p className="font-bold text-slate-900 truncate">{item.productTitle}</p>
-                              <p className="text-[10px] text-slate-500 flex items-center gap-2 flex-wrap mt-0.5">
-                                <span className="flex items-center gap-1">
-                                  Segment:
-                                  <strong
-                                    className={`capitalize px-1.5 py-0.5 rounded text-[10px] ${
-                                      item.segment === 'wholesale'
-                                        ? 'bg-amber-100 text-amber-900 font-bold'
-                                        : item.segment === 'import'
-                                        ? 'bg-teal-100 text-teal-900 font-bold'
-                                        : 'bg-slate-100 text-slate-700'
-                                    }`}
-                                  >
-                                    {item.segment}
-                                  </strong>
-                                </span>
-                                <span>•</span>
-                                <span>Weight: {item.unitWeightKg} KG/unit</span>
-                                {item.segment === 'import' && (
-                                  <>
-                                    <span>•</span>
-                                    <span className="text-indigo-600 font-bold flex items-center gap-1">
-                                      <Globe className="w-3 h-3" /> {item.originCountry} (Import Duty: ৳{item.importCostUnit})
-                                    </span>
-                                  </>
-                                )}
+                        <div key={item.cartItemKey || idx} className="pt-3 first:pt-0 space-y-2.5 text-xs">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                              <PackageCheck className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                              <div className="min-w-0 space-y-1">
+                                <p className="font-bold text-slate-900 truncate">{item.productTitle}</p>
+                                <div className="text-[10px] text-slate-500 flex items-center gap-2 flex-wrap">
+                                  <span className="flex items-center gap-1">
+                                    Segment:
+                                    <strong
+                                      className={`capitalize px-1.5 py-0.5 rounded text-[10px] ${
+                                        item.segment === 'wholesale'
+                                          ? 'bg-amber-100 text-amber-900 font-bold'
+                                          : item.segment === 'import'
+                                          ? 'bg-teal-100 text-teal-900 font-bold'
+                                          : 'bg-slate-100 text-slate-700'
+                                      }`}
+                                    >
+                                      {item.segment}
+                                    </strong>
+                                  </span>
+                                  <span>•</span>
+                                  {item.isImporter ? (
+                                    <>
+                                      <span className="text-[#008080] font-bold inline-flex items-center gap-1">
+                                        <Globe className="w-3 h-3" /> {item.originCountry}
+                                      </span>
+                                      <span>•</span>
+                                      <span className="font-semibold text-slate-700">
+                                        {item.packagingType === 'per_carton'
+                                          ? `Per Carton (${item.piecesPerCarton} pcs/carton)`
+                                          : 'Per Piece'}
+                                      </span>
+                                      <span>•</span>
+                                      <span>
+                                        Weight: <strong>{item.totalWeightKg} KG</strong> ({item.unitWeightKg} KG/{item.packagingType === 'per_carton' ? 'carton' : 'pc'})
+                                      </span>
+                                      {item.totalCbm > 0 && (
+                                        <>
+                                          <span>•</span>
+                                          <span>
+                                            CBM: <strong>{item.totalCbm} m³</strong>
+                                          </span>
+                                        </>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <span>Weight: {item.unitWeightKg} KG/unit</span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <p className="font-bold text-slate-900">
+                                {item.quantity}{' '}
+                                {item.isImporter && item.packagingType === 'per_carton'
+                                  ? item.quantity === 1
+                                    ? 'Carton'
+                                    : 'Cartons'
+                                  : item.isImporter
+                                  ? item.quantity === 1
+                                    ? 'Piece'
+                                    : 'Pieces'
+                                  : '×'}{' '}
+                                {item.isImporter ? `× ৳${item.price.toLocaleString()}` : `৳${item.price.toLocaleString()}`}
+                              </p>
+                              {item.isImporter && item.packagingType === 'per_carton' && (
+                                <p className="text-[10px] font-semibold text-[#008080]">
+                                  Total Pieces: {item.totalPieces.toLocaleString()} pcs
+                                </p>
+                              )}
+                              <p className="text-[10px] text-slate-500 font-mono">
+                                Product: ৳{(item.quantity * item.price).toLocaleString()}
                               </p>
                             </div>
                           </div>
 
-                          <div className="text-right shrink-0">
-                            <p className="font-bold text-slate-900">
-                              {item.quantity} × ৳{item.price.toLocaleString()}
-                            </p>
-                            <p className="text-[10px] text-slate-500 font-mono">
-                              ৳{(item.quantity * item.price).toLocaleString()}
-                            </p>
-                          </div>
+                          {/* Importer Shipping Method Switcher & Calculation Breakdown */}
+                          {item.isImporter && item.isSmartImport && item.availableQuotes.length > 0 && (
+                            <div className="ml-6 p-3 rounded-xl bg-white border border-teal-200/80 space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                                  Import Freight Method ({item.originCountry} → BD)
+                                </span>
+                                <span className="text-[11px] font-mono font-black text-[#008080]">
+                                  Import Shipping: ৳{item.importShippingCost.toLocaleString()}
+                                </span>
+                              </div>
+
+                              <div
+                                className={`grid gap-2 ${
+                                  item.availableQuotes.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'
+                                }`}
+                              >
+                                {item.availableQuotes.map((quote) => {
+                                  const isSelected = item.selectedShippingMethod === quote.method;
+                                  return (
+                                    <button
+                                      key={quote.method}
+                                      type="button"
+                                      data-testid={`checkout-shipping-toggle-${item.productId}-${quote.method}`}
+                                      onClick={() =>
+                                        handleSwitchShippingMethod(item.cartItemKey || item.productId, quote.method)
+                                      }
+                                      disabled={item.availableQuotes.length === 1}
+                                      className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${
+                                        isSelected
+                                          ? 'border-[#008080] bg-teal-50/70 ring-1 ring-[#008080]/30'
+                                          : 'border-slate-200 bg-slate-50 hover:border-teal-300 cursor-pointer'
+                                      } ${item.availableQuotes.length === 1 ? 'cursor-default' : 'cursor-pointer'}`}
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        {quote.method === 'air' ? (
+                                          <Plane className="w-3.5 h-3.5 text-[#008080] shrink-0" />
+                                        ) : (
+                                          <Ship className="w-3.5 h-3.5 text-[#008080] shrink-0" />
+                                        )}
+                                        <div className="min-w-0">
+                                          <div className="font-black text-[11px] text-slate-900">
+                                            {quote.label}
+                                          </div>
+                                          <div className="text-[10px] text-slate-500">
+                                            {quote.calculationLabel}:{' '}
+                                            <span className="font-mono font-bold text-slate-700">
+                                              ৳{quote.rate.toLocaleString()}
+                                              {quote.isFixed ? ' Fixed' : quote.unitLabel}
+                                            </span>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <div className="text-right shrink-0">
+                                        <span className="font-mono font-black text-xs text-[#008080]">
+                                          ৳{quote.cost.toLocaleString()}
+                                        </span>
+                                      </div>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {item.isImporter && !item.isSmartImport && item.importCostTotal > 0 && (
+                            <div className="ml-6 px-3 py-1.5 rounded-lg bg-indigo-50/60 border border-indigo-200 text-[10px] text-indigo-800 flex items-center justify-between">
+                              <span className="font-semibold">
+                                Legacy Import Handling ({item.quantity} × ৳{item.importCostUnit.toLocaleString()})
+                              </span>
+                              <span className="font-mono font-black">৳{item.importCostTotal.toLocaleString()}</span>
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -1117,16 +1295,16 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       </div>
 
                       {group.importCost > 0 && (
-                        <div className="flex justify-between text-indigo-700 font-medium">
+                        <div className="flex justify-between text-[#008080] font-semibold">
                           <span className="flex items-center gap-1">
-                            <Globe className="w-3.5 h-3.5" /> Bangladesh Import Duty & Port Handling (Import Item Only)
+                            <Globe className="w-3.5 h-3.5" /> Import Shipping Cost (International Air / Sea Freight)
                           </span>
-                          <span className="font-black text-indigo-900">৳{group.importCost}</span>
+                          <span className="font-black text-[#008080]">৳{group.importCost.toLocaleString()}</span>
                         </div>
                       )}
 
                       <div className="flex justify-between font-extrabold text-slate-900 pt-1.5 border-t border-slate-100 text-xs">
-                        <span>Shipment Total Delivery Fee</span>
+                        <span>Shipment Total (BD Delivery{group.importCost > 0 ? ' + Import Freight' : ''})</span>
                         <span className="text-[#008080]">৳{group.totalDeliveryCharge.toLocaleString()}</span>
                       </div>
                     </div>
@@ -1421,7 +1599,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 className="font-black text-sm text-slate-900 uppercase tracking-wider flex items-center gap-2">
                   <ShoppingBag className="w-4 h-4 text-[#008080]" />
-                  <span>Order Summary ({cart.reduce((sum, i) => sum + i.quantity, 0)} Items)</span>
+                  <span>Order Summary ({effectiveCart.reduce((sum, i) => sum + i.quantity, 0)} Items)</span>
                 </h3>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#008080] border border-teal-200">
                   {calcResult.shipmentGroups.length} Shipments
@@ -1430,38 +1608,52 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
               {/* Items List */}
               <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 space-y-2 pr-1">
-                {cart.map((item) => (
-                  <div key={getCartItemMatchKey(item)} className="pt-2 first:pt-0 flex items-center gap-3">
-                    <OptimizedImage
-                      src={
-                        item.product.image ||
-                        'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
-                      }
-                      alt={item.product.title}
-                      sizes="48px"
-                      className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
-                    />
-                    <div className="flex-1 min-w-0 text-xs">
-                      <p className="font-bold text-slate-800 truncate">{item.product.title}</p>
-                      {(item.selectedColor || item.selectedSize) && (
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {[
-                            item.selectedColor ? `Color: ${item.selectedColor}` : null,
-                            item.selectedSize ? `Size: ${item.selectedSize}` : null,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
+                {effectiveCart.map((item) => {
+                  const isImp = isImporterProductRecord(item.product) || item.product.segment === 'import';
+                  const metrics = isImp
+                    ? calculateImportLineMetrics(item.product, item.quantity, item.selectedShippingMethod)
+                    : null;
+                  return (
+                    <div key={getCartItemMatchKey(item)} className="pt-2 first:pt-0 flex items-center gap-3">
+                      <OptimizedImage
+                        src={
+                          item.product.image ||
+                          'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
+                        }
+                        alt={item.product.title}
+                        sizes="48px"
+                        className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
+                      />
+                      <div className="flex-1 min-w-0 text-xs">
+                        <p className="font-bold text-slate-800 truncate">{item.product.title}</p>
+                        {(item.selectedColor || item.selectedSize) && (
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {[
+                              item.selectedColor ? `Color: ${item.selectedColor}` : null,
+                              item.selectedSize ? `Size: ${item.selectedSize}` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        )}
+                        <p className="text-[11px] text-slate-500">
+                          {item.quantity}
+                          {metrics?.packagingType === 'per_carton' ? ' cartons' : ''} × ৳{item.product.price.toLocaleString()}
+                          {metrics?.packagingType === 'per_carton' ? ` (${metrics.totalPieces} pcs)` : ''}
                         </p>
-                      )}
-                      <p className="text-[11px] text-slate-500">
-                        {item.quantity} × ৳{item.product.price.toLocaleString()}
-                      </p>
+                        {metrics && metrics.isSmartConfigured && metrics.selectedQuote && (
+                          <p className="text-[10px] font-bold text-[#008080]">
+                            {metrics.selectedQuote.label} ({metrics.selectedQuote.calculationLabel}): ৳
+                            {metrics.importShippingCost.toLocaleString()}
+                          </p>
+                        )}
+                      </div>
+                      <div className="text-right font-bold text-xs text-slate-900">
+                        ৳{(item.quantity * item.product.price).toLocaleString()}
+                      </div>
                     </div>
-                    <div className="text-right font-bold text-xs text-slate-900">
-                      ৳{(item.quantity * item.product.price).toLocaleString()}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Coupon Code Section */}
@@ -1604,7 +1796,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="space-y-2 text-xs pt-1 border-t border-slate-100">
                 <div className="flex justify-between text-slate-600">
                   <span>Products Subtotal</span>
-                  <span className="font-bold text-slate-900">৳{itemsSubtotal.toLocaleString()}</span>
+                  <span className="font-bold text-slate-900" data-testid="checkout-products-subtotal">
+                    ৳{itemsSubtotal.toLocaleString()}
+                  </span>
                 </div>
 
                 {discountAmount > 0 && (
@@ -1614,6 +1808,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       <span>Coupon Discount ({appliedCoupon?.code})</span>
                     </span>
                     <span className="font-mono font-black text-emerald-700">-৳{discountAmount.toLocaleString()}</span>
+                  </div>
+                )}
+
+                {calcResult.totalImportCost > 0 && (
+                  <div className="flex justify-between text-[#008080]">
+                    <span className="font-semibold">Import Shipping Cost</span>
+                    <span className="font-bold font-mono text-[#008080]" data-testid="checkout-import-shipping-cost">
+                      ৳{calcResult.totalImportCost.toLocaleString()}
+                    </span>
                   </div>
                 )}
 
@@ -1643,18 +1846,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   </div>
                 )}
 
-                {calcResult.totalImportCost > 0 && (
-                  <div className="flex justify-between text-indigo-700">
-                    <span>Customs Import Handling (Import Only)</span>
-                    <span className="font-bold text-indigo-900">৳{calcResult.totalImportCost.toLocaleString()}</span>
-                  </div>
-                )}
-
                 {/* Grand Total */}
                 <div className="flex justify-between text-base font-black text-slate-900 pt-3 border-t border-slate-200">
                   <span>Grand Total</span>
                   <div className="text-right">
-                    <span className="text-xl text-[#008080] font-mono">
+                    <span className="text-xl text-[#008080] font-mono" data-testid="checkout-grand-total">
                       ৳{grandTotal.toLocaleString()}
                     </span>
                     {(discountAmount > 0 || isFreeShipping) && (

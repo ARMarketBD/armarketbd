@@ -11,6 +11,11 @@ import {
   normalizeCommissionFreeDuration,
   normalizeCommissionFreeUnit,
 } from '../src/utils/commissionFree';
+import {
+  LOW_STOCK_THRESHOLD,
+  getProductStockCount,
+  isProductLowStock,
+} from '../src/utils/inventory';
 
 export interface Coupon {
   id: string;
@@ -73,8 +78,16 @@ export interface NotificationItem {
   msg?: string;
   type: 'info' | 'success' | 'warning' | 'error';
   read: boolean;
+  unread?: boolean;
+  category?: string;
+  product_id?: string;
+  product_title?: string;
+  current_stock?: number;
+  source?: 'auto' | 'admin_manual' | string;
+  last_notified_at?: string;
   date?: string;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface User {
@@ -168,6 +181,29 @@ export interface Product {
   moq?: number;
   country_source?: string;
   import_cost_bdt?: number;
+  origin_country?: string;
+  packaging_type?: 'per_piece' | 'per_carton';
+  unit_weight?: number;
+  carton_weight?: number;
+  pieces_per_carton?: number;
+  unit_cbm?: number;
+  carton_cbm?: number;
+  cbm_input_mode?: 'direct' | 'dimensions';
+  dim_length_cm?: number;
+  dim_width_cm?: number;
+  dim_height_cm?: number;
+  minimum_order_quantity?: number;
+  minimum_order_unit?: 'pieces' | 'cartons';
+  air_shipping_enabled?: boolean;
+  air_calculation_method?: 'kg' | 'cbm' | 'fixed' | null;
+  air_rate_per_kg?: number;
+  air_rate_per_cbm?: number;
+  air_fixed_cost?: number;
+  sea_shipping_enabled?: boolean;
+  sea_calculation_method?: 'kg' | 'cbm' | 'fixed' | null;
+  sea_rate_per_kg?: number;
+  sea_rate_per_cbm?: number;
+  sea_fixed_cost?: number;
   supplier_location?: string;
   meta_title?: string;
   meta_keywords?: string;
@@ -212,10 +248,33 @@ export interface OrderItem {
   quantity: number;
   price: number;
   seller_id: string;
+  seller_name?: string;
   shop_id?: string;
+  segment?: string;
+  vendor_type?: string;
+  image?: string;
   selected_color?: string;
   selected_color_hex?: string;
   selected_size?: string;
+  // Immutable import shipping snapshot fields
+  origin_country?: string;
+  originCountry?: string;
+  packaging_type?: 'per_piece' | 'per_carton';
+  selected_shipping_method?: 'air' | 'sea' | 'legacy';
+  selected_calculation_method?: 'kg' | 'cbm' | 'fixed' | 'legacy';
+  shipping_rate_snapshot?: number;
+  shipping_fixed_cost_snapshot?: number;
+  unit_weight_snapshot?: number;
+  carton_weight_snapshot?: number;
+  unit_cbm_snapshot?: number;
+  carton_cbm_snapshot?: number;
+  pieces_per_carton_snapshot?: number;
+  moq_snapshot?: number;
+  total_weight_snapshot?: number;
+  total_cbm_snapshot?: number;
+  ordered_quantity?: number;
+  total_pieces?: number;
+  import_shipping_cost?: number;
 }
 
 export interface Order {
@@ -228,6 +287,14 @@ export interface Order {
   buyer_district?: string;
   items: OrderItem[];
   total_amount: number;
+  total_product_price?: number;
+  total_import_shipping_cost?: number;
+  total_bd_delivery_charge?: number;
+  grand_total?: number;
+  base_charge?: number;
+  weight_charge?: number;
+  total_weight_kg?: number;
+  final_delivery_charge?: number;
   sale_amount?: number;
   marketplace_commission_type?: 'seller' | 'category' | 'platform' | 'none';
   marketplace_commission_percent?: number;
@@ -670,6 +737,11 @@ function saveProductsToDisk() {
         id, seller_id, seller_name, title, description, price, old_price, category,
         stock, status, image_url, video_url, vendor_type, sku, brand, badge,
         is_featured, special_offer_id, weight_kg, moq, country_source, import_cost_bdt,
+        origin_country, packaging_type, unit_weight, carton_weight, pieces_per_carton,
+        unit_cbm, carton_cbm, cbm_input_mode, dim_length_cm, dim_width_cm, dim_height_cm,
+        minimum_order_quantity, minimum_order_unit,
+        air_shipping_enabled, air_calculation_method, air_rate_per_kg, air_rate_per_cbm, air_fixed_cost,
+        sea_shipping_enabled, sea_calculation_method, sea_rate_per_kg, sea_rate_per_cbm, sea_fixed_cost,
         supplier_location, meta_title, meta_keywords, meta_description, courier_status,
         attributes_enabled, colors_json, sizes_json, views_count,
         created_at, updated_at
@@ -677,6 +749,11 @@ function saveProductsToDisk() {
         ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?
@@ -703,6 +780,29 @@ function saveProductsToDisk() {
         moq = excluded.moq,
         country_source = excluded.country_source,
         import_cost_bdt = excluded.import_cost_bdt,
+        origin_country = excluded.origin_country,
+        packaging_type = excluded.packaging_type,
+        unit_weight = excluded.unit_weight,
+        carton_weight = excluded.carton_weight,
+        pieces_per_carton = excluded.pieces_per_carton,
+        unit_cbm = excluded.unit_cbm,
+        carton_cbm = excluded.carton_cbm,
+        cbm_input_mode = excluded.cbm_input_mode,
+        dim_length_cm = excluded.dim_length_cm,
+        dim_width_cm = excluded.dim_width_cm,
+        dim_height_cm = excluded.dim_height_cm,
+        minimum_order_quantity = excluded.minimum_order_quantity,
+        minimum_order_unit = excluded.minimum_order_unit,
+        air_shipping_enabled = excluded.air_shipping_enabled,
+        air_calculation_method = excluded.air_calculation_method,
+        air_rate_per_kg = excluded.air_rate_per_kg,
+        air_rate_per_cbm = excluded.air_rate_per_cbm,
+        air_fixed_cost = excluded.air_fixed_cost,
+        sea_shipping_enabled = excluded.sea_shipping_enabled,
+        sea_calculation_method = excluded.sea_calculation_method,
+        sea_rate_per_kg = excluded.sea_rate_per_kg,
+        sea_rate_per_cbm = excluded.sea_rate_per_cbm,
+        sea_fixed_cost = excluded.sea_fixed_cost,
         supplier_location = excluded.supplier_location,
         meta_title = excluded.meta_title,
         meta_keywords = excluded.meta_keywords,
@@ -719,6 +819,10 @@ function saveProductsToDisk() {
       const hasColors = Array.isArray(p.colors) && p.colors.length > 0;
       const hasSizes = Array.isArray(p.sizes) && p.sizes.length > 0;
       const attrsEnabled = Boolean(p.attributes_enabled) && (hasColors || hasSizes);
+      const airEnabled = Boolean(p.air_shipping_enabled);
+      const airMethod = airEnabled ? (p.air_calculation_method || null) : null;
+      const seaEnabled = Boolean(p.sea_shipping_enabled);
+      const seaMethod = seaEnabled ? (p.sea_calculation_method || null) : null;
       upsert.run(
         p.id, p.seller_id || '', p.seller_name || null, p.title || '', p.description || '',
         Number(p.price || 0), p.old_price ? Number(p.old_price) : null,
@@ -728,6 +832,29 @@ function saveProductsToDisk() {
         p.is_featured ? 1 : 0, p.special_offer_id || null,
         p.weight_kg ? Number(p.weight_kg) : null, p.moq ? Number(p.moq) : null,
         p.country_source || null, p.import_cost_bdt ? Number(p.import_cost_bdt) : null,
+        p.origin_country || p.country_source || null,
+        p.packaging_type === 'per_carton' ? 'per_carton' : 'per_piece',
+        p.unit_weight ? Number(p.unit_weight) : null,
+        p.carton_weight ? Number(p.carton_weight) : null,
+        p.pieces_per_carton ? Math.floor(Number(p.pieces_per_carton)) : null,
+        p.unit_cbm ? Number(p.unit_cbm) : null,
+        p.carton_cbm ? Number(p.carton_cbm) : null,
+        p.cbm_input_mode === 'dimensions' ? 'dimensions' : 'direct',
+        p.dim_length_cm ? Number(p.dim_length_cm) : null,
+        p.dim_width_cm ? Number(p.dim_width_cm) : null,
+        p.dim_height_cm ? Number(p.dim_height_cm) : null,
+        p.minimum_order_quantity ? Math.floor(Number(p.minimum_order_quantity)) : (p.moq ? Math.floor(Number(p.moq)) : 1),
+        p.minimum_order_unit === 'cartons' || p.packaging_type === 'per_carton' ? 'cartons' : 'pieces',
+        airEnabled ? 1 : 0,
+        airMethod,
+        airEnabled && airMethod === 'kg' && p.air_rate_per_kg ? Number(p.air_rate_per_kg) : null,
+        airEnabled && airMethod === 'cbm' && p.air_rate_per_cbm ? Number(p.air_rate_per_cbm) : null,
+        airEnabled && airMethod === 'fixed' && p.air_fixed_cost ? Number(p.air_fixed_cost) : null,
+        seaEnabled ? 1 : 0,
+        seaMethod,
+        seaEnabled && seaMethod === 'kg' && p.sea_rate_per_kg ? Number(p.sea_rate_per_kg) : null,
+        seaEnabled && seaMethod === 'cbm' && p.sea_rate_per_cbm ? Number(p.sea_rate_per_cbm) : null,
+        seaEnabled && seaMethod === 'fixed' && p.sea_fixed_cost ? Number(p.sea_fixed_cost) : null,
         p.supplier_location || null, p.meta_title || null, p.meta_keywords || null,
         p.meta_description || null, p.courier_status || 'locked',
         attrsEnabled ? 1 : 0,
@@ -770,6 +897,298 @@ function normalizeProductInventoryState(prod: Product): boolean {
   return prod.stock !== prevStock || prod.status !== prevStatus;
 }
 
+export interface LowStockNotificationMeta {
+  product_id: string;
+  seller_id: string;
+  last_notified_stock: number;
+  last_notified_at: string;
+  last_notified_by: string | null;
+  last_source: string;
+  notification_count: number;
+  updated_at: string;
+}
+
+function runInImmediateTransaction<T>(fn: () => T): T {
+  if (sqlite.isTransaction) {
+    return fn();
+  }
+  sqlite.exec('BEGIN IMMEDIATE');
+  try {
+    const result = fn();
+    sqlite.exec('COMMIT');
+    return result;
+  } catch (err) {
+    try {
+      sqlite.exec('ROLLBACK');
+    } catch (_) {
+      // Ignore rollback errors if transaction already rolled back
+    }
+    throw err;
+  }
+}
+
+function getLowStockNotificationMap(): Map<string, LowStockNotificationMeta> {
+  const map = new Map<string, LowStockNotificationMeta>();
+  try {
+    const rows = sqlite
+      .prepare(
+        `SELECT product_id, seller_id, last_notified_stock, last_notified_at, last_notified_by, last_source, notification_count, updated_at
+         FROM low_stock_notifications`
+      )
+      .all() as unknown as LowStockNotificationMeta[];
+    for (const row of rows) {
+      map.set(row.product_id, row);
+    }
+  } catch (err) {
+    console.warn('low_stock_notifications read notice:', err);
+  }
+  return map;
+}
+
+function clearLowStockNotificationLog(productId: string) {
+  try {
+    sqlite.prepare('DELETE FROM low_stock_notifications WHERE product_id = ?').run(productId);
+  } catch (err) {
+    console.warn('low_stock_notifications delete notice:', err);
+  }
+}
+
+function upsertLowStockNotificationLog(params: {
+  productId: string;
+  sellerId: string;
+  stock: number;
+  source: 'auto' | 'admin_manual';
+  notifiedBy?: string | null;
+  nowIso: string;
+}) {
+  try {
+    const existing = sqlite
+      .prepare('SELECT product_id, notification_count FROM low_stock_notifications WHERE product_id = ?')
+      .get(params.productId) as { product_id: string; notification_count: number } | undefined;
+
+    if (existing) {
+      sqlite
+        .prepare(
+          `UPDATE low_stock_notifications
+           SET seller_id = ?,
+               last_notified_stock = ?,
+               last_notified_at = ?,
+               last_notified_by = ?,
+               last_source = ?,
+               notification_count = ?,
+               updated_at = ?
+           WHERE product_id = ?`
+        )
+        .run(
+          params.sellerId,
+          params.stock,
+          params.nowIso,
+          params.notifiedBy || null,
+          params.source,
+          Number(existing.notification_count || 0) + 1,
+          params.nowIso,
+          params.productId
+        );
+    } else {
+      sqlite
+        .prepare(
+          `INSERT INTO low_stock_notifications (
+            product_id, seller_id, last_notified_stock, last_notified_at,
+            last_notified_by, last_source, notification_count, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 1, ?)`
+        )
+        .run(
+          params.productId,
+          params.sellerId,
+          params.stock,
+          params.nowIso,
+          params.notifiedBy || null,
+          params.source,
+          params.nowIso
+        );
+    }
+  } catch (err) {
+    console.warn('low_stock_notifications upsert notice:', err);
+  }
+}
+
+function syncProductInventoryNotifications(
+  prod: Product,
+  prevStock?: number,
+  options?: {
+    source?: 'auto' | 'admin_manual';
+    adminId?: string;
+    adminName?: string;
+    forceNotify?: boolean;
+  }
+): { notified: boolean; cleared: boolean; meta?: LowStockNotificationMeta | null } {
+  const source: 'auto' | 'admin_manual' = options?.source === 'admin_manual' ? 'admin_manual' : 'auto';
+  const stock = getProductStockCount(prod);
+  const seller = users.find((u) => u.id === prod.seller_id);
+  const nowIso = new Date().toISOString();
+
+  // Inactive drafts / archived items do not participate in live low-stock alerts
+  if (prod.status === 'draft' || prod.status === 'archived') {
+    clearLowStockNotificationLog(prod.id);
+    if (seller && Array.isArray(seller.notifications)) {
+      const beforeLen = seller.notifications.length;
+      seller.notifications = seller.notifications.filter(
+        (n: any) => !((n.category === 'low_stock' || n.category === 'out_of_stock') && n.product_id === prod.id)
+      );
+      if (seller.notifications.length !== beforeLen) {
+        saveUsersToDisk();
+        return { notified: false, cleared: true, meta: null };
+      }
+    }
+    return { notified: false, cleared: false, meta: null };
+  }
+
+  // Case 1: Stock > threshold (10) -> Immediately clear low-stock / out-of-stock notifications
+  if (stock > LOW_STOCK_THRESHOLD) {
+    clearLowStockNotificationLog(prod.id);
+    if (seller && Array.isArray(seller.notifications)) {
+      const beforeLen = seller.notifications.length;
+      seller.notifications = seller.notifications.filter(
+        (n: any) => !((n.category === 'low_stock' || n.category === 'out_of_stock') && n.product_id === prod.id)
+      );
+      if (seller.notifications.length !== beforeLen) {
+        saveUsersToDisk();
+        return { notified: false, cleared: true, meta: null };
+      }
+    }
+    return { notified: false, cleared: false, meta: null };
+  }
+
+  // Case 2: Low Stock (1 <= stock <= 10)
+  if (stock > 0 && stock <= LOW_STOCK_THRESHOLD) {
+    if (!seller) {
+      if (source === 'admin_manual' || prevStock === undefined || prevStock > LOW_STOCK_THRESHOLD || prevStock <= 0 || prevStock !== stock) {
+        upsertLowStockNotificationLog({
+          productId: prod.id,
+          sellerId: prod.seller_id,
+          stock,
+          source,
+          notifiedBy: options?.adminName || options?.adminId || null,
+          nowIso,
+        });
+      }
+      const meta = getLowStockNotificationMap().get(prod.id) || null;
+      return { notified: true, cleared: false, meta };
+    }
+
+    if (!Array.isArray(seller.notifications)) seller.notifications = [];
+
+    const existingLow = seller.notifications.find(
+      (n: any) => n.category === 'low_stock' && n.product_id === prod.id
+    );
+    const hadOutOfStock = seller.notifications.some(
+      (n: any) => n.category === 'out_of_stock' && n.product_id === prod.id
+    );
+
+    const crossedIntoLowStock =
+      prevStock === undefined || prevStock > LOW_STOCK_THRESHOLD || prevStock <= 0;
+    const stockChangedWithinRange = prevStock !== undefined && prevStock !== stock;
+    const shouldIssueAlert =
+      options?.forceNotify ||
+      source === 'admin_manual' ||
+      !existingLow ||
+      hadOutOfStock ||
+      crossedIntoLowStock ||
+      stockChangedWithinRange;
+
+    if (!shouldIssueAlert && existingLow) {
+      // Unrelated edit (e.g. title update) while stock unchanged in low range: refresh product title quietly
+      if (existingLow.product_title !== prod.title || existingLow.current_stock !== stock) {
+        existingLow.product_title = prod.title;
+        existingLow.current_stock = stock;
+        saveUsersToDisk();
+      }
+      const meta = getLowStockNotificationMap().get(prod.id) || null;
+      return { notified: false, cleared: false, meta };
+    }
+
+    // Deduplicate existing low_stock/out_of_stock alerts for this product so notification list stays clean
+    seller.notifications = seller.notifications.filter(
+      (n: any) => !((n.category === 'low_stock' || n.category === 'out_of_stock') && n.product_id === prod.id)
+    );
+
+    const isManual = source === 'admin_manual';
+    const alertTitle = isManual ? 'Admin Low Stock Reminder' : 'Low Stock Alert';
+    const alertMessage = isManual
+      ? `Reminder from AR Market Admin: "${prod.title}" has only ${stock} unit${stock === 1 ? '' : 's'} remaining (threshold <= ${LOW_STOCK_THRESHOLD}). Please update stock soon.`
+      : `"${prod.title}" stock has reached ${stock} unit${stock === 1 ? '' : 's'} (Low Stock <= ${LOW_STOCK_THRESHOLD}). Click to update product stock.`;
+
+    seller.notifications.unshift({
+      id: `notif_lowstock_${prod.id}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      title: alertTitle,
+      message: alertMessage,
+      msg: alertMessage,
+      type: 'warning',
+      read: false,
+      unread: true,
+      category: 'low_stock',
+      product_id: prod.id,
+      product_title: prod.title,
+      current_stock: stock,
+      source,
+      last_notified_at: nowIso,
+      created_at: nowIso,
+      updated_at: nowIso,
+    } as NotificationItem);
+
+    saveUsersToDisk();
+    upsertLowStockNotificationLog({
+      productId: prod.id,
+      sellerId: prod.seller_id,
+      stock,
+      source,
+      notifiedBy: options?.adminName || options?.adminId || (source === 'auto' ? 'system' : null),
+      nowIso,
+    });
+    const meta = getLowStockNotificationMap().get(prod.id) || null;
+    return { notified: true, cleared: false, meta };
+  }
+
+  // Case 3: Out of Stock (stock <= 0)
+  clearLowStockNotificationLog(prod.id);
+  if (seller) {
+    if (!Array.isArray(seller.notifications)) seller.notifications = [];
+    const existingOut = seller.notifications.find(
+      (n: any) => n.category === 'out_of_stock' && n.product_id === prod.id
+    );
+    const shouldNotifyOut =
+      !existingOut || prevStock === undefined || prevStock > 0;
+
+    if (shouldNotifyOut) {
+      seller.notifications = seller.notifications.filter(
+        (n: any) => !((n.category === 'low_stock' || n.category === 'out_of_stock') && n.product_id === prod.id)
+      );
+      const outMsg = `"${prod.title}" is now Out of Stock (0 units) and automatically hidden from the marketplace. Restock above 0 to make it live again.`;
+      seller.notifications.unshift({
+        id: `notif_outofstock_${prod.id}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        title: 'Out of Stock Alert',
+        message: outMsg,
+        msg: outMsg,
+        type: 'error',
+        read: false,
+        unread: true,
+        category: 'out_of_stock',
+        product_id: prod.id,
+        product_title: prod.title,
+        current_stock: 0,
+        source: 'auto',
+        last_notified_at: nowIso,
+        created_at: nowIso,
+        updated_at: nowIso,
+      } as NotificationItem);
+      saveUsersToDisk();
+      return { notified: true, cleared: false, meta: null };
+    }
+  }
+
+  return { notified: false, cleared: false, meta: null };
+}
+
 function saveOrdersToDisk() {
   try {
     if (!fs.existsSync(DATA_DIR)) {
@@ -780,7 +1199,8 @@ function saveOrdersToDisk() {
     const upsert = sqlite.prepare(`
       INSERT INTO orders (
         id, buyer_id, buyer_name, buyer_customer_id, buyer_phone, buyer_address, buyer_district,
-        items, total_amount, sale_amount, marketplace_commission_type, marketplace_commission_percent,
+        items, total_amount, total_product_price, total_import_shipping_cost, total_bd_delivery_charge, grand_total,
+        sale_amount, marketplace_commission_type, marketplace_commission_percent,
         marketplace_commission_amount, commission_free_applied, cod_fee, cod_commission_amount, seller_earnings, is_cod,
         payment_method, payment_gateway, is_advance_paid, requires_advance, advance_percent,
         advance_amount, paid_amount, due_amount, payment_choice, sender_number, payment_sender_account,
@@ -791,15 +1211,16 @@ function saveOrdersToDisk() {
         idempotency_key, created_at, updated_at
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?,
-        ?, ?
+        ?, ?, ?, ?, ?,
+        ?, ?, ?
       )
       ON CONFLICT(id) DO UPDATE SET
         buyer_id = excluded.buyer_id,
@@ -810,6 +1231,10 @@ function saveOrdersToDisk() {
         buyer_district = excluded.buyer_district,
         items = excluded.items,
         total_amount = excluded.total_amount,
+        total_product_price = excluded.total_product_price,
+        total_import_shipping_cost = excluded.total_import_shipping_cost,
+        total_bd_delivery_charge = excluded.total_bd_delivery_charge,
+        grand_total = excluded.grand_total,
         sale_amount = excluded.sale_amount,
         marketplace_commission_type = excluded.marketplace_commission_type,
         marketplace_commission_percent = excluded.marketplace_commission_percent,
@@ -862,6 +1287,10 @@ function saveOrdersToDisk() {
         o.id, o.buyer_id, o.buyer_name || 'Customer', o.buyer_customer_id || null,
         o.buyer_phone || null, o.buyer_address || null, o.buyer_district || null,
         JSON.stringify(o.items || []), Number(o.total_amount || 0),
+        o.total_product_price !== undefined && o.total_product_price !== null ? Number(o.total_product_price) : null,
+        o.total_import_shipping_cost !== undefined && o.total_import_shipping_cost !== null ? Number(o.total_import_shipping_cost) : null,
+        o.total_bd_delivery_charge !== undefined && o.total_bd_delivery_charge !== null ? Number(o.total_bd_delivery_charge) : null,
+        o.grand_total !== undefined && o.grand_total !== null ? Number(o.grand_total) : null,
         o.sale_amount !== undefined && o.sale_amount !== null ? Number(o.sale_amount) : null,
         o.marketplace_commission_type || null,
         o.marketplace_commission_percent !== undefined && o.marketplace_commission_percent !== null ? Number(o.marketplace_commission_percent) : null,
@@ -1447,6 +1876,7 @@ function ensureStorage() {
       if (normalizeProductInventoryState(p)) {
         productsNormalized = true;
       }
+      syncProductInventoryNotifications(p, getProductStockCount(p), { source: 'auto' });
     }
     if (productsNormalized) {
       saveProductsToDisk();
@@ -2327,6 +2757,10 @@ export const db = {
         validOrderIdSet.add(o.id.replace(/^#/, ''));
       }
     }
+    const productById = new Map<string, Product>();
+    for (const p of products) {
+      if (p?.id) productById.set(p.id, p);
+    }
     return rawList
       .filter((n: any) => {
         if (!n) return false;
@@ -2342,6 +2776,18 @@ export const db = {
         ) {
           return false;
         }
+        if (n.category === 'low_stock' && n.product_id) {
+          const prod = productById.get(String(n.product_id));
+          if (!prod || !isProductLowStock(prod)) {
+            return false;
+          }
+        }
+        if (n.category === 'out_of_stock' && n.product_id) {
+          const prod = productById.get(String(n.product_id));
+          if (!prod || getProductStockCount(prod) > 0 || prod.status === 'draft' || prod.status === 'archived') {
+            return false;
+          }
+        }
         const text = `${n.title || ''} ${n.message || ''} ${n.description || ''}`;
         if (/ORD-TEST-|DUMMY-|SIM-|MOCK/i.test(text)) return false;
         const ordRefs = text.match(/#AR[0-9A-Za-z_-]+/gi) || [];
@@ -2355,6 +2801,18 @@ export const db = {
       })
       .map((n: any) => {
         const isRead = Boolean(n.read) || n.unread === false;
+        if ((n.category === 'low_stock' || n.category === 'out_of_stock') && n.product_id) {
+          const prod = productById.get(String(n.product_id));
+          if (prod) {
+            return {
+              ...n,
+              product_title: prod.title,
+              current_stock: getProductStockCount(prod),
+              read: isRead,
+              unread: !isRead,
+            };
+          }
+        }
         return { ...n, read: isRead, unread: !isRead };
       });
   },
@@ -2534,24 +2992,37 @@ export const db = {
       updated_at: now,
     };
     normalizeProductInventoryState(newProduct);
-    products.unshift(newProduct);
-    saveProductsToDisk();
+    runInImmediateTransaction(() => {
+      products.unshift(newProduct);
+      saveProductsToDisk();
+    });
+    syncProductInventoryNotifications(newProduct, undefined, { source: 'auto' });
     return newProduct;
   },
 
   updateProduct(id: string, updates: Partial<Product>): Product | undefined {
     const index = products.findIndex((p) => p.id === id);
     if (index === -1) return undefined;
-    const prevStatus = products[index].status;
+    const prevProduct = { ...products[index] };
+    const prevStock = getProductStockCount(prevProduct);
+    const prevStatus = prevProduct.status;
+
     const nextProduct: Product = {
-      ...products[index],
+      ...prevProduct,
       ...updates,
       updated_at: new Date().toISOString(),
     };
+
+    if (updates.stock !== undefined) {
+      const parsedStock = Number(updates.stock);
+      nextProduct.stock = Number.isFinite(parsedStock)
+        ? Math.max(0, Math.floor(parsedStock))
+        : prevStock;
+    }
+
     // If product is being restocked above 0 and wasn't explicitly set to draft/archived, restore to active
     if (
-      updates.stock !== undefined &&
-      Number(updates.stock) > 0 &&
+      nextProduct.stock > 0 &&
       prevStatus === 'out_of_stock' &&
       updates.status !== 'draft' &&
       updates.status !== 'archived'
@@ -2559,25 +3030,148 @@ export const db = {
       nextProduct.status = 'active';
     }
     normalizeProductInventoryState(nextProduct);
-    products[index] = nextProduct;
-    saveProductsToDisk();
+
+    try {
+      runInImmediateTransaction(() => {
+        products[index] = nextProduct;
+        saveProductsToDisk();
+      });
+    } catch (err) {
+      products[index] = prevProduct;
+      throw err;
+    }
+
+    syncProductInventoryNotifications(nextProduct, prevStock, { source: 'auto' });
     return products[index];
   },
 
   deleteProduct(id: string, sellerId: string): boolean {
     const index = products.findIndex((p) => p.id === id && p.seller_id === sellerId);
     if (index === -1) return false;
-    products.splice(index, 1);
-    saveProductsToDisk();
+    runInImmediateTransaction(() => {
+      products.splice(index, 1);
+      saveProductsToDisk();
+      clearLowStockNotificationLog(id);
+    });
+    const seller = users.find((u) => u.id === sellerId);
+    if (seller && Array.isArray(seller.notifications)) {
+      const before = seller.notifications.length;
+      seller.notifications = seller.notifications.filter(
+        (n: any) => !((n.category === 'low_stock' || n.category === 'out_of_stock') && n.product_id === id)
+      );
+      if (seller.notifications.length !== before) saveUsersToDisk();
+    }
     return true;
   },
 
   deleteProductAdmin(id: string): boolean {
     const index = products.findIndex((p) => p.id === id);
     if (index === -1) return false;
-    products.splice(index, 1);
-    saveProductsToDisk();
+    const removed = products[index];
+    runInImmediateTransaction(() => {
+      products.splice(index, 1);
+      saveProductsToDisk();
+      clearLowStockNotificationLog(id);
+    });
+    const seller = users.find((u) => u.id === removed.seller_id);
+    if (seller && Array.isArray(seller.notifications)) {
+      const before = seller.notifications.length;
+      seller.notifications = seller.notifications.filter(
+        (n: any) => !((n.category === 'low_stock' || n.category === 'out_of_stock') && n.product_id === id)
+      );
+      if (seller.notifications.length !== before) saveUsersToDisk();
+    }
     return true;
+  },
+
+  getLowStockProductsWithSellers() {
+    const notifMap = getLowStockNotificationMap();
+    return products
+      .filter((p) => isProductLowStock(p))
+      .map((p) => {
+        const seller = users.find((u) => u.id === p.seller_id);
+        const log = notifMap.get(p.id);
+        const sellerNotif = Array.isArray(seller?.notifications)
+          ? (seller!.notifications as any[]).find(
+              (n) => n.category === 'low_stock' && n.product_id === p.id
+            )
+          : undefined;
+        return {
+          id: p.id,
+          title: p.title,
+          sku: p.sku || '',
+          category: p.category || 'General',
+          brand: p.brand || '',
+          vendor_type: p.vendor_type || seller?.business_type || 'Retailer',
+          price: Number(p.price || 0),
+          stock: getProductStockCount(p),
+          status: p.status || 'active',
+          image_url: p.image_url || '',
+          updated_at: p.updated_at,
+          created_at: p.created_at,
+          seller_id: p.seller_id,
+          seller_name: seller?.name || p.seller_name || 'Seller',
+          store_name: seller?.store_name || p.seller_name || seller?.name || 'Marketplace Store',
+          business_type: seller?.business_type || p.vendor_type || 'Retailer',
+          shop_id: seller?.shop_id || '',
+          seller_phone: seller?.phone || '',
+          seller_email: seller?.email || '',
+          seller_status: seller?.seller_status || 'pending',
+          last_notified_at: log?.last_notified_at || sellerNotif?.last_notified_at || sellerNotif?.created_at || null,
+          last_notified_by: log?.last_notified_by || null,
+          last_source: log?.last_source || sellerNotif?.source || (sellerNotif ? 'auto' : null),
+          notification_count: Number(log?.notification_count || (sellerNotif ? 1 : 0)),
+          seller_notification_unread: Boolean(sellerNotif && !sellerNotif.read),
+        };
+      })
+      .sort((a, b) => a.stock - b.stock || new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
+  },
+
+  sendManualLowStockNotification(
+    productId: string,
+    adminActor?: { id?: string; name?: string }
+  ): {
+    success: boolean;
+    error?: string;
+    statusCode?: number;
+    product?: Product;
+    meta?: LowStockNotificationMeta | null;
+  } {
+    const product = products.find((p) => p.id === productId);
+    if (!product) {
+      return { success: false, error: 'Product not found.', statusCode: 404 };
+    }
+    const stock = getProductStockCount(product);
+    if (stock <= 0) {
+      return {
+        success: false,
+        error: 'Product is currently Out of Stock (0 units) and hidden from marketplace.',
+        statusCode: 400,
+        product,
+      };
+    }
+    if (stock > LOW_STOCK_THRESHOLD) {
+      syncProductInventoryNotifications(product, stock, { source: 'auto' });
+      return {
+        success: false,
+        error: `Product stock (${stock} units) is above the low-stock threshold (<= ${LOW_STOCK_THRESHOLD}).`,
+        statusCode: 400,
+        product,
+      };
+    }
+
+    const result = syncProductInventoryNotifications(product, stock, {
+      source: 'admin_manual',
+      adminId: adminActor?.id,
+      adminName: adminActor?.name || 'Admin',
+      forceNotify: true,
+    });
+
+    return {
+      success: true,
+      product,
+      meta: result.meta || null,
+    };
   },
 
   computeSellerFinancialSnapshot(sellerId: string) {
@@ -3373,6 +3967,11 @@ export const db = {
 
       const createdOrder = this.createOrder(orderData);
       sqlite.exec('COMMIT');
+
+      for (const entry of matchedProducts) {
+        syncProductInventoryNotifications(entry.product, entry.prevStock, { source: 'auto' });
+      }
+
       return { order: createdOrder, duplicatePrevented: false };
     } catch (err) {
       for (const entry of matchedProducts) {
@@ -3398,26 +3997,47 @@ export const db = {
 
     const items = Array.isArray(order.items) ? order.items : [];
     const now = new Date().toISOString();
-    let productsChanged = false;
+    const restoredEntries: Array<{ product: Product; prevStock: number; prevStatus: Product['status'] }> = [];
 
-    for (const item of items) {
-      const pid = String(item.product_id || '').trim();
-      if (!pid) continue;
-      const prod = products.find((p) => p.id === pid);
-      if (!prod) continue;
+    const changed = runInImmediateTransaction(() => {
+      let productsChanged = false;
+      try {
+        for (const item of items) {
+          const pid = String(item.product_id || '').trim();
+          if (!pid) continue;
+          const prod = products.find((p) => p.id === pid);
+          if (!prod) continue;
 
-      const qty = Math.max(1, Math.floor(Number(item.quantity || 1)));
-      prod.stock = Math.max(0, Math.floor(Number(prod.stock || 0))) + qty;
-      prod.updated_at = now;
-      normalizeProductInventoryState(prod);
-      productsChanged = true;
+          const prevStock = getProductStockCount(prod);
+          const prevStatus = prod.status;
+          const qty = Math.max(1, Math.floor(Number(item.quantity || 1)));
+          prod.stock = prevStock + qty;
+          prod.updated_at = now;
+          normalizeProductInventoryState(prod);
+          restoredEntries.push({ product: prod, prevStock, prevStatus });
+          productsChanged = true;
+        }
+
+        (order as any).stock_restored = true;
+        if (productsChanged) {
+          saveProductsToDisk();
+        }
+        return productsChanged;
+      } catch (err) {
+        for (const entry of restoredEntries) {
+          entry.product.stock = entry.prevStock;
+          entry.product.status = entry.prevStatus;
+        }
+        (order as any).stock_restored = false;
+        throw err;
+      }
+    });
+
+    for (const entry of restoredEntries) {
+      syncProductInventoryNotifications(entry.product, entry.prevStock, { source: 'auto' });
     }
 
-    (order as any).stock_restored = true;
-    if (productsChanged) {
-      saveProductsToDisk();
-    }
-    return productsChanged;
+    return changed;
   },
 
   updateOrder(orderId: string, updates: Partial<Order>): Order | undefined {
@@ -3439,7 +4059,12 @@ export const db = {
     Object.assign(order, updates);
     order.updated_at = new Date().toISOString();
     const nextStatus = String(order.status || '').toLowerCase();
-    if (nextStatus === 'cancelled' && prevStatus !== 'cancelled') {
+    const shouldRestore =
+      (nextStatus === 'cancelled' || nextStatus === 'returned' || nextStatus === 'rto') &&
+      prevStatus !== 'cancelled' &&
+      prevStatus !== 'returned' &&
+      prevStatus !== 'rto';
+    if (shouldRestore) {
       this.restoreOrderInventory(order.id);
     }
     saveOrdersToDisk();
@@ -3471,9 +4096,10 @@ export const db = {
       if (s === 'awaiting_bangladesh_shipment') order.status_history.awaiting_bangladesh_shipment_at = now;
     } else if (s === 'delivered' || s === 'completed') {
       order.status_history.delivered_at = now;
-    } else if (s === 'cancelled') {
-      order.status_history.cancelled_at = now;
-      if (prevStatus !== 'cancelled') {
+    } else if (s === 'cancelled' || s === 'returned' || s === 'rto') {
+      if (s === 'cancelled') order.status_history.cancelled_at = now;
+      else order.status_history.returned_at = now;
+      if (prevStatus !== 'cancelled' && prevStatus !== 'returned' && prevStatus !== 'rto') {
         this.restoreOrderInventory(order.id);
       }
     }

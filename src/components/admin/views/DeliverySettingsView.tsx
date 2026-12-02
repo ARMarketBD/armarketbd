@@ -19,6 +19,7 @@ import {
   DistrictDeliveryRate,
   INITIAL_DISTRICTS,
 } from '../../../services/deliverySettings';
+import { secureFetch } from '../../../services/authApi';
 
 interface DeliverySettingsViewProps {
   onShowToast: (message: string) => void;
@@ -37,6 +38,18 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
     setConfig(loaded);
     setGlobalExtraPerKg(loaded.global_extra_per_kg || 30);
     setDistricts(loaded.district_base_rates || INITIAL_DISTRICTS);
+
+    fetch('/api/delivery-settings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.success && data?.settings && Array.isArray(data.settings.district_base_rates)) {
+          deliverySettingsService.saveSettings(data.settings);
+          setConfig(data.settings);
+          setGlobalExtraPerKg(data.settings.global_extra_per_kg ?? 30);
+          setDistricts(data.settings.district_base_rates);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   // Filtered districts list based on search and division
@@ -71,19 +84,30 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
     onShowToast('Reset all 64 districts & weight charges to standard defaults!');
   };
 
-  const handleSaveSettings = () => {
+  const handleSaveSettings = async () => {
     setIsSaving(true);
     const updatedConfig: DeliverySettingsConfig = {
       global_extra_per_kg: globalExtraPerKg,
       district_base_rates: districts,
       updated_at: new Date().toISOString(),
     };
-    deliverySettingsService.saveSettings(updatedConfig);
-    setConfig(updatedConfig);
-    setTimeout(() => {
-      setIsSaving(false);
+    try {
+      const res = await secureFetch('/api/admin/delivery-settings', {
+        method: 'PUT',
+        body: JSON.stringify(updatedConfig),
+      });
+      const data = await res.json().catch(() => ({}));
+      const persisted = data?.success && data?.settings ? data.settings : updatedConfig;
+      deliverySettingsService.saveSettings(persisted);
+      setConfig(persisted);
       onShowToast('Delivery Settings & Smart Grouping engine rules saved successfully!');
-    }, 400);
+    } catch {
+      deliverySettingsService.saveSettings(updatedConfig);
+      setConfig(updatedConfig);
+      onShowToast('Delivery Settings saved locally.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const divisionsList = [

@@ -178,60 +178,89 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       </p>
                     )}
 
-                    <div className="flex items-center gap-2 text-[11px] text-slate-500 flex-wrap">
-                      {isWholesale && (
-                        <span className="inline-flex items-center gap-1 font-bold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded text-[10px]">
-                          <Boxes className="w-3 h-3" /> Wholesale
-                        </span>
-                      )}
-                      {isImport && (
-                        <span className="inline-flex items-center gap-1 font-bold text-teal-800 bg-teal-100/90 px-1.5 py-0.5 rounded text-[10px]">
-                          <Globe className="w-3 h-3" /> Import
-                        </span>
-                      )}
-                      {!isWholesale && !isImport && (
-                        <span className="capitalize text-slate-600 font-medium">Retail</span>
-                      )}
-                      <span>·</span>
-                      <span className="text-[#008080] font-bold tabular-nums">
-                        ${item.product.price.toFixed(2)}
-                      </span>
-                    </div>
-
-                    {/* Quantity Stepper */}
-                    <div className="flex items-center justify-between mt-2 pt-1">
-                      <div className="flex items-center border border-slate-200 rounded-md bg-white">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateQuantity(
-                              itemKey,
-                              Math.max(1, item.quantity - 1)
+                    {(() => {
+                      const minMoq =
+                        isImport || isWholesale
+                          ? Math.max(
+                              1,
+                              Math.floor(
+                                Number(item.product.minimum_order_quantity ?? item.product.moq ?? 1) || 1
+                              )
                             )
-                          }
-                          className="p-1 text-slate-500 hover:bg-slate-100 rounded-l-md cursor-pointer"
-                        >
-                          <Minus className="w-3 h-3" />
-                        </button>
-                        <span className="px-2.5 text-xs font-semibold tabular-nums text-slate-800">
-                          {item.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={typeof item.product.stock === 'number' && item.product.stock > 0 && item.quantity >= item.product.stock}
-                          onClick={() =>
-                            onUpdateQuantity(itemKey, item.quantity + 1)
-                          }
-                          className="p-1 text-slate-500 hover:bg-slate-100 rounded-r-md cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                        >
-                          <Plus className="w-3 h-3" />
-                        </button>
-                      </div>
+                          : 1;
+                      const isCarton = isImport && item.product.packaging_type === 'per_carton';
+                      const shipBadge =
+                        isImport && item.selectedShippingMethod
+                          ? item.selectedShippingMethod === 'air'
+                            ? 'Air Shipping'
+                            : 'Sea Shipping'
+                          : null;
+                      return (
+                        <>
+                          <div className="flex items-center gap-2 text-[11px] text-slate-500 flex-wrap">
+                            {isWholesale && (
+                              <span className="inline-flex items-center gap-1 font-bold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded text-[10px]">
+                                <Boxes className="w-3 h-3" /> Wholesale
+                              </span>
+                            )}
+                            {isImport && (
+                              <span className="inline-flex items-center gap-1 font-bold text-teal-800 bg-teal-100/90 px-1.5 py-0.5 rounded text-[10px]">
+                                <Globe className="w-3 h-3" /> Import{isCarton ? ' · Carton' : ''}
+                              </span>
+                            )}
+                            {shipBadge && (
+                              <span className="inline-flex items-center font-bold text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded text-[10px]">
+                                {shipBadge}
+                              </span>
+                            )}
+                            {!isWholesale && !isImport && (
+                              <span className="capitalize text-slate-600 font-medium">Retail</span>
+                            )}
+                            <span>·</span>
+                            <span className="text-[#008080] font-bold tabular-nums">
+                              ৳{item.product.price.toLocaleString()}
+                              {isCarton ? '/carton' : ''}
+                            </span>
+                          </div>
 
-                      <span className="text-xs font-bold text-slate-900 tabular-nums">
-                        ${(item.product.price * item.quantity).toFixed(2)}
-                      </span>
-                    </div>
+                          {/* Quantity Stepper */}
+                          <div className="flex items-center justify-between mt-2 pt-1">
+                            <div className="flex items-center border border-slate-200 rounded-md bg-white">
+                              <button
+                                type="button"
+                                disabled={item.quantity <= minMoq}
+                                onClick={() =>
+                                  onUpdateQuantity(
+                                    itemKey,
+                                    Math.max(minMoq, item.quantity - 1)
+                                  )
+                                }
+                                className="p-1 text-slate-500 hover:bg-slate-100 rounded-l-md cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <span className="px-2.5 text-xs font-semibold tabular-nums text-slate-800">
+                                {item.quantity}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={typeof item.product.stock === 'number' && item.product.stock > 0 && item.quantity >= item.product.stock}
+                                onClick={() =>
+                                  onUpdateQuantity(itemKey, item.quantity + 1)
+                                }
+                                className="p-1 text-slate-500 hover:bg-slate-100 rounded-r-md cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+
+                            <span className="text-xs font-bold text-slate-900 tabular-nums">
+                              ৳{(item.product.price * item.quantity).toLocaleString()}
+                            </span>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               );

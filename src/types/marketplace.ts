@@ -43,6 +43,29 @@ export interface Product {
   description: string;
   weight_kg?: number;
   bd_import_cost?: number;
+  origin_country?: string;
+  packaging_type?: 'per_piece' | 'per_carton';
+  unit_weight?: number;
+  carton_weight?: number;
+  pieces_per_carton?: number;
+  unit_cbm?: number;
+  carton_cbm?: number;
+  cbm_input_mode?: 'direct' | 'dimensions';
+  dim_length_cm?: number;
+  dim_width_cm?: number;
+  dim_height_cm?: number;
+  minimum_order_quantity?: number;
+  minimum_order_unit?: 'pieces' | 'cartons';
+  air_shipping_enabled?: boolean;
+  air_calculation_method?: 'kg' | 'cbm' | 'fixed' | null;
+  air_rate_per_kg?: number;
+  air_rate_per_cbm?: number;
+  air_fixed_cost?: number;
+  sea_shipping_enabled?: boolean;
+  sea_calculation_method?: 'kg' | 'cbm' | 'fixed' | null;
+  sea_rate_per_kg?: number;
+  sea_rate_per_cbm?: number;
+  sea_fixed_cost?: number;
   attributesEnabled?: boolean;
   colors?: ProductColorOption[];
   sizes?: string[];
@@ -150,6 +173,7 @@ export interface CartItem {
   quantity: number;
   selectedColor?: string;
   selectedSize?: string;
+  selectedShippingMethod?: 'air' | 'sea';
   variantKey?: string;
 }
 

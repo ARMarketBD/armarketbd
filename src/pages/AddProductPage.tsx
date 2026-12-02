@@ -31,6 +31,14 @@ import {
   normalizeHexColor,
   resolveProductAttributes,
 } from '../utils/productAttributes';
+import {
+  ImportShippingFieldsSection,
+  ImportShippingFormState,
+  createDefaultImportShippingState,
+  buildImportShippingPayload,
+} from '../components/ImportShippingFieldsSection';
+import { validateImporterProductConfig } from '../utils/importShipping';
+import { LOW_STOCK_THRESHOLD } from '../utils/inventory';
 
 export interface AddProductPageProps {
   onBackToDashboard: () => void;
@@ -38,6 +46,7 @@ export interface AddProductPageProps {
   editProduct?: any | null;
   onProductUpdated?: (updatedProduct: any) => void;
   isModal?: boolean;
+  focusStock?: boolean;
 }
 
 export const AddProductPage: React.FC<AddProductPageProps> = ({
@@ -46,16 +55,18 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
   editProduct,
   onProductUpdated,
   isModal = false,
+  focusStock = false,
 }) => {
   const { user } = useAuth();
   const isEditMode = Boolean(editProduct);
   const isWholesaler = String(user?.business_type || '').toLowerCase().includes('wholesal');
-  const isImporter = String(user?.business_type || '').toLowerCase().includes('import');
+  const isImporter =
+    String(user?.business_type || '').toLowerCase().includes('import') ||
+    String(editProduct?.vendor_type || '').toLowerCase() === 'importer';
 
   // Importer Specific States
-  const [countrySource, setCountrySource] = useState(editProduct?.country_source || 'China');
-  const [importCostBdt, setImportCostBdt] = useState(
-    editProduct?.import_cost_bdt !== undefined ? String(editProduct.import_cost_bdt) : '150'
+  const [importConfig, setImportConfig] = useState<ImportShippingFormState>(() =>
+    createDefaultImportShippingState(editProduct)
   );
 
   // 1. Core Data Lists
@@ -145,8 +156,7 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
       setMetaTitle(editProduct.meta_title || '');
       setMetaKeywords(editProduct.meta_keywords || '');
       setMetaDescription(editProduct.meta_description || '');
-      if (editProduct.country_source) setCountrySource(editProduct.country_source);
-      if (editProduct.import_cost_bdt !== undefined) setImportCostBdt(String(editProduct.import_cost_bdt));
+      setImportConfig(createDefaultImportShippingState(editProduct));
       const attrs = resolveProductAttributes(editProduct);
       setAttributesEnabled(attrs.attributesEnabled);
       setSelectedColors(attrs.colors);
@@ -156,6 +166,19 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
   
   // Track previously generated names to avoid repetitive triggering
   const lastGeneratedNameRef = useRef(editProduct?.title || '');
+  const stockInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!focusStock) return;
+    const timer = setTimeout(() => {
+      if (stockInputRef.current) {
+        stockInputRef.current.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        stockInputRef.current.focus();
+        stockInputRef.current.select();
+      }
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [focusStock, editProduct?.id]);
 
   // Fetch Category details for the currently selected category
   const activeCategoryObj = categories.find(c => c.name === selectedCategory);
@@ -264,20 +287,30 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
       onShowToast('A valid positive price is required.');
       return;
     }
-    if (!weight || parseFloat(weight) <= 0) {
+    const parsedStockVal = Number(stock);
+    if (stock === '' || !Number.isFinite(parsedStockVal) || parsedStockVal < 0) {
+      onShowToast('Stock count must be 0 or greater.');
+      return;
+    }
+    if (!isImporter && (!weight || parseFloat(weight) <= 0)) {
       onShowToast('Product Weight is required for courier base charge calculation.');
       return;
     }
 
+    let importerPayload: Record<string, any> = {};
     if (isImporter) {
-      if (!countrySource) {
-        onShowToast('Country of Source is required for import products.');
+      const rawImportPayload = buildImportShippingPayload(importConfig);
+      const impValidation = validateImporterProductConfig(rawImportPayload, {
+        requireAtLeastOneShippingMode: true,
+      });
+      if (!impValidation.valid) {
+        onShowToast(impValidation.errors[0] || 'Please fix the importer shipping configuration.');
         return;
       }
-      if (!importCostBdt || parseFloat(importCostBdt) <= 0) {
-        onShowToast('Bangladesh Import Cost is required for import shipping calculations.');
-        return;
-      }
+      importerPayload = {
+        ...rawImportPayload,
+        ...impValidation.normalized,
+      };
     }
 
     if (attributesEnabled && selectedColors.length === 0 && selectedSizes.length === 0) {
@@ -294,14 +327,14 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
         price: parseFloat(price),
         old_price: oldPrice ? parseFloat(oldPrice) : undefined,
         category: selectedCategory,
-        stock: parseInt(stock, 10) || 0,
+        stock: Math.max(0, Math.floor(Number(stock) || 0)),
         status: 'active',
         image_url: imageUrl || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80',
         sku: sku.trim(),
         brand: selectedBrand,
         badge: badge.trim() || undefined,
-        weight_kg: parseFloat(weight),
-        moq: parseInt(moq, 10) || 1,
+        weight_kg: isImporter ? importerPayload.weight_kg : parseFloat(weight),
+        moq: isImporter ? importerPayload.minimum_order_quantity : (parseInt(moq, 10) || 1),
         video_url: videoUrl.trim() || undefined,
         supplier_location: supplierLocation.trim(),
         is_featured: isFeatured,
@@ -309,11 +342,10 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
         meta_title: metaTitle.trim(),
         meta_keywords: metaKeywords.trim(),
         meta_description: metaDescription.trim(),
-        country_source: isImporter ? countrySource : undefined,
-        import_cost_bdt: isImporter ? parseFloat(importCostBdt) : undefined,
         attributes_enabled: hasEffectiveAttributes,
         colors: hasEffectiveAttributes ? selectedColors : [],
         sizes: hasEffectiveAttributes ? selectedSizes : [],
+        ...(isImporter ? importerPayload : {}),
       };
 
       const endpoint = isEditMode
@@ -388,19 +420,23 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
               <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 font-display">
                 {isEditMode
                   ? `Edit Product: ${productName || editProduct?.title || 'Details'}`
-                  : (isWholesaler ? 'Create New Wholesale Product' : 'Create New Retail Product')}
+                  : isImporter
+                  ? 'Create New Import Product'
+                  : isWholesaler
+                  ? 'Create New Wholesale Product'
+                  : 'Create New Retail Product'}
               </h1>
               <p className="text-xs text-slate-500">
                 {isEditMode
                   ? 'Update product details, catalog specs, pricing, and AI metadata.'
-                  : `Publish a standalone ${isWholesaler ? 'wholesale bulk' : 'retail'} product. Complete the form or let our 100% In-House AI build your optimized catalog.`}
+                  : `Publish a standalone ${isImporter ? 'global import' : isWholesaler ? 'wholesale bulk' : 'retail'} product. Complete the form or let our 100% In-House AI build your optimized catalog.`}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 self-end sm:self-auto">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-teal-50 border border-teal-100 rounded-full text-[11px] font-bold text-[#008080]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#008080] animate-pulse"></span>
-              {isWholesaler ? 'Wholesale Merchant Account WHS' : 'Retail Merchant Account RTL'}
+              {isImporter ? 'Importer Merchant Account IMP' : isWholesaler ? 'Wholesale Merchant Account WHS' : 'Retail Merchant Account RTL'}
             </span>
             {isModal && (
               <button
@@ -664,7 +700,12 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                 {/* Price */}
                 <div className="space-y-1.5">
                   <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
-                    Regular Price (BDT) <span className="text-rose-500">*</span>
+                    {isImporter
+                      ? importConfig.packaging_type === 'per_carton'
+                        ? 'Price per Carton (BDT)'
+                        : 'Price per Piece (BDT)'
+                      : 'Regular Price (BDT)'}{' '}
+                    <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative">
                     <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">৳</span>
@@ -699,48 +740,71 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                 {/* Stock */}
                 <div className="space-y-1.5">
                   <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
-                    Initial Stock Count <span className="text-rose-500">*</span>
+                    {isImporter && importConfig.packaging_type === 'per_carton'
+                      ? 'Stock Count (Cartons)'
+                      : 'Stock Count'}{' '}
+                    <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    ref={stockInputRef}
                     type="number"
+                    min={0}
                     required
                     placeholder="e.g. 50"
                     value={stock}
                     onChange={(e) => setStock(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-mono tabular-nums focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
+                    className={`w-full px-4 py-2.5 rounded-xl border text-xs font-mono tabular-nums focus:ring-2 focus:ring-[#008080]/20 focus:border-[#008080] outline-none ${
+                      focusStock || (Number(stock) <= LOW_STOCK_THRESHOLD && Number(stock) >= 0)
+                        ? 'border-amber-400 bg-amber-50/40 ring-2 ring-amber-200/60'
+                        : 'border-slate-200'
+                    }`}
                   />
+                  {Number.isFinite(Number(stock)) && stock !== '' && Number(stock) <= 0 && (
+                    <p className="text-[10px] font-semibold text-rose-600">
+                      0 units marks this product Out of Stock and hides it from the marketplace until restocked.
+                    </p>
+                  )}
+                  {Number.isFinite(Number(stock)) && Number(stock) > 0 && Number(stock) <= LOW_STOCK_THRESHOLD && (
+                    <p className="text-[10px] font-semibold text-amber-700">
+                      Low Stock Alert active (&le; {LOW_STOCK_THRESHOLD} units). Increase above {LOW_STOCK_THRESHOLD} to clear the alert.
+                    </p>
+                  )}
                 </div>
 
-                {/* Weight */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
-                    Product Weight (KG) <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    placeholder="e.g. 0.5"
-                    value={weight}
-                    onChange={(e) => setWeight(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-mono tabular-nums focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
-                  />
-                </div>
+                {/* Weight (Non-Importers; Importers use dedicated Packaging/Weight/CBM section) */}
+                {!isImporter && (
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
+                      Product Weight (KG) <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      required
+                      placeholder="e.g. 0.5"
+                      value={weight}
+                      onChange={(e) => setWeight(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-mono tabular-nums focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
+                    />
+                  </div>
+                )}
 
-                {/* MOQ */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
-                    Min Order Qty (MOQ) <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    placeholder="e.g. 1"
-                    value={moq}
-                    onChange={(e) => setMoq(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-mono tabular-nums focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
-                  />
-                </div>
+                {/* MOQ (Non-Importers; Importers use dedicated MOQ section) */}
+                {!isImporter && (
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
+                      Min Order Qty (MOQ) <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      placeholder="e.g. 1"
+                      value={moq}
+                      onChange={(e) => setMoq(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-mono tabular-nums focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
+                    />
+                  </div>
+                )}
 
                 {/* Supplier Location */}
                 <div className="space-y-1.5">
@@ -763,27 +827,38 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                 </div>
               </div>
 
-              {/* Delivery charge calculator output based on weight */}
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3">
-                <div className="w-5 h-5 rounded-full bg-teal-50 text-[#008080] flex items-center justify-center shrink-0 mt-0.5">
-                  <Info className="w-3 h-3" />
-                </div>
-                <div className="space-y-1">
-                  <h4 className="text-xs font-bold text-slate-900">Courier Shipping API Connection</h4>
-                  <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Weight-based calculations automatically link with District Delivery Rates. Based on current weight of <strong className="text-slate-800 font-mono">{computedWeight} KG</strong>, the calculated delivery parameters are:
-                  </p>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 text-[11px] font-bold text-[#008080]">
-                    <span>• Base Dhaka Rate: ৳{computedDeliveryBase}</span>
-                    <span>• Extra Weight Charge: ৳{computedDeliveryExtra}</span>
-                    <span>• Total Courier Bill: ৳{totalEstimatedDelivery}</span>
+              {/* Delivery charge calculator output based on weight (for Retailer/Wholesaler) */}
+              {!isImporter && (
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3">
+                  <div className="w-5 h-5 rounded-full bg-teal-50 text-[#008080] flex items-center justify-center shrink-0 mt-0.5">
+                    <Info className="w-3 h-3" />
                   </div>
-                  <p className="text-[10px] text-slate-400 font-semibold pt-1">
-                    When order status changes to "Ready For Shipment", a real-time booking payload is sent automatically.
-                  </p>
+                  <div className="space-y-1">
+                    <h4 className="text-xs font-bold text-slate-900">Courier Shipping API Connection</h4>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Weight-based calculations automatically link with District Delivery Rates. Based on current weight of <strong className="text-slate-800 font-mono">{computedWeight} KG</strong>, the calculated delivery parameters are:
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 text-[11px] font-bold text-[#008080]">
+                      <span>• Base Dhaka Rate: ৳{computedDeliveryBase}</span>
+                      <span>• Extra Weight Charge: ৳{computedDeliveryExtra}</span>
+                      <span>• Total Courier Bill: ৳{totalEstimatedDelivery}</span>
+                    </div>
+                    <p className="text-[10px] text-slate-400 font-semibold pt-1">
+                      When order status changes to "Ready For Shipment", a real-time booking payload is sent automatically.
+                    </p>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
+
+            {isImporter && (
+              <ImportShippingFieldsSection
+                value={importConfig}
+                onChange={setImportConfig}
+                legacyImportCost={editProduct?.import_cost_bdt}
+                isEditMode={isEditMode}
+              />
+            )}
 
             {/* Card 2.5: Product Attribute (Color & Size Variants Toggle) */}
             <div

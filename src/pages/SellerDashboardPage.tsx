@@ -90,6 +90,12 @@ import { SellerLevelBadge } from '../components/SellerLevelBadge';
 import { usePagination } from '../hooks/usePagination';
 import PaginationControl from '../components/PaginationControl';
 import { useSiteBranding } from '../hooks/useSiteBranding';
+import {
+  LOW_STOCK_THRESHOLD,
+  isProductLowStock,
+  isProductOutOfStock,
+  isProductPubliclyLive,
+} from '../utils/inventory';
 
 const SELLER_SUPPORT_CATEGORIES: SupportCategoryOption[] = [
   { value: 'Logistics', label: 'Logistics & Delivery Delay' },
@@ -156,36 +162,35 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   const [sellerLevelProgress, setSellerLevelProgress] = useState<SellerLevelProgress | null>(null);
 
   // Product Catalog Table Filter & Dynamic Stock Metrics
-  const [productCatalogFilter, setProductCatalogFilter] = useState<'all' | 'live' | 'stock_out'>('all');
+  const [productCatalogFilter, setProductCatalogFilter] = useState<'all' | 'live' | 'low_stock' | 'stock_out'>('all');
 
   const liveProductCount = useMemo(() => {
-    return sellerProducts.filter((p) => {
-      const s = parseInt(String(p.stock), 10) || 0;
-      return s > 0 && p.status !== 'out_of_stock' && p.status !== 'draft' && p.status !== 'archived';
-    }).length;
+    return sellerProducts.filter((p) => isProductPubliclyLive(p)).length;
   }, [sellerProducts]);
+
+  const lowStockCatalogProducts = useMemo(() => {
+    return sellerProducts.filter((p) => isProductLowStock(p));
+  }, [sellerProducts]);
+
+  const lowStockCount = lowStockCatalogProducts.length;
 
   const totalStockCount = useMemo(() => {
     return sellerProducts.reduce((sum, p) => sum + (parseInt(String(p.stock), 10) || 0), 0);
   }, [sellerProducts]);
 
   const stockOutCount = useMemo(() => {
-    return sellerProducts.filter(
-      (p) => (parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
-    ).length;
+    return sellerProducts.filter((p) => isProductOutOfStock(p)).length;
   }, [sellerProducts]);
 
   const displayedCatalogProducts = useMemo(() => {
     if (productCatalogFilter === 'live') {
-      return sellerProducts.filter((p) => {
-        const s = parseInt(String(p.stock), 10) || 0;
-        return s > 0 && p.status !== 'out_of_stock' && p.status !== 'draft' && p.status !== 'archived';
-      });
+      return sellerProducts.filter((p) => isProductPubliclyLive(p));
+    }
+    if (productCatalogFilter === 'low_stock') {
+      return sellerProducts.filter((p) => isProductLowStock(p));
     }
     if (productCatalogFilter === 'stock_out') {
-      return sellerProducts.filter(
-        (p) => (parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
-      );
+      return sellerProducts.filter((p) => isProductOutOfStock(p));
     }
     return sellerProducts;
   }, [sellerProducts, productCatalogFilter]);
@@ -199,6 +204,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   // Edit & Delete Product Management Modal States
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [focusEditStock, setFocusEditStock] = useState(false);
 
   // Delete Product Confirmation State
   const [productToDelete, setProductToDelete] = useState<any | null>(null);
@@ -251,9 +257,44 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   }, [activeProductDropdownId]);
 
   // Open Edit Product Modal
-  const handleOpenEditProduct = (prod: any) => {
+  const handleOpenEditProduct = (prod: any, focusStock = false) => {
     setEditingProduct(prod);
+    setFocusEditStock(focusStock);
     setIsEditModalOpen(true);
+  };
+
+  const handleOpenProductStockEditor = async (productId?: string, notificationId?: string) => {
+    if (notificationId) {
+      handleMarkSellerNotificationsRead(notificationId);
+    }
+    setIsNotificationsOpen(false);
+    setActiveTab('products');
+
+    if (!productId) return;
+    let targetProd = sellerProducts.find((p) => p.id === productId);
+    if (!targetProd) {
+      try {
+        const res = await fetch('/api/seller/products', {
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          credentials: 'include',
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && Array.isArray(data.products)) {
+            setSellerProducts(data.products);
+            targetProd = data.products.find((p: any) => p.id === productId);
+          }
+        }
+      } catch {
+        // Ignored
+      }
+    }
+
+    if (targetProd) {
+      handleOpenEditProduct(targetProd, true);
+    } else {
+      onShowToast('Switched to Product Management. Locate the product to update its stock.');
+    }
   };
 
   // Delete Product Handler
@@ -281,30 +322,50 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     }
   };
 
-  const fetchSellerProducts = async () => {
-    setIsLoadingProducts(true);
+  const fetchSellerProducts = async (signal?: AbortSignal, attempt = 0): Promise<void> => {
+    if (attempt === 0) {
+      setIsLoadingProducts(true);
+    }
     try {
       const res = await fetch('/api/seller/products', {
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         credentials: 'include',
+        signal,
       });
+      if (signal?.aborted) return;
       const contentType = res.headers.get('content-type') || '';
       if (res.ok && contentType.includes('application/json')) {
         const data = await res.json();
-        if (data.success && Array.isArray(data.products)) {
+        if (!signal?.aborted && data.success && Array.isArray(data.products)) {
           setSellerProducts(data.products);
         }
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (signal?.aborted || err?.name === 'AbortError') return;
+      const isHttpEnv =
+        typeof window !== 'undefined' &&
+        typeof window.location?.origin === 'string' &&
+        window.location.origin.startsWith('http');
+      if (isHttpEnv && attempt === 0 && err instanceof TypeError) {
+        await new Promise((r) => setTimeout(r, 350));
+        if (!signal?.aborted) {
+          return fetchSellerProducts(signal, 1);
+        }
+        return;
+      }
       console.error('Error fetching seller products:', err);
     } finally {
-      setIsLoadingProducts(false);
+      if (!signal?.aborted) {
+        setIsLoadingProducts(false);
+      }
     }
   };
 
   useEffect(() => {
     if (activeTab === 'products' && isApproved) {
-      fetchSellerProducts();
+      const controller = new AbortController();
+      fetchSellerProducts(controller.signal);
+      return () => controller.abort();
     }
   }, [activeTab, isApproved]);
 
@@ -654,7 +715,18 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
   // Real-time Header Notifications (strictly database-backed; zero hardcoded dummy entries)
   const [notifications, setNotifications] = useState<
-    Array<{ id: string; title: string; message: string; time: string; read: boolean }>
+    Array<{
+      id: string;
+      title: string;
+      message: string;
+      time: string;
+      read: boolean;
+      category?: string;
+      product_id?: string;
+      product_title?: string;
+      current_stock?: number;
+      source?: string;
+    }>
   >([]);
 
   const seenNotificationIdsRef = React.useRef<Set<string>>(new Set());
@@ -708,6 +780,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               ? new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
               : 'Just now',
             read: Boolean(n.read),
+            category: n.category,
+            product_id: n.product_id,
+            product_title: n.product_title,
+            current_stock: n.current_stock,
+            source: n.source,
           };
         });
 
@@ -722,9 +799,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             }
           });
           if (hasNew) {
-            // Real-time synchronization: refresh orders, withdrawal history, and available balance immediately
+            // Real-time synchronization: refresh orders, withdrawal history, products, and stats immediately
             fetchSellerOrders(false);
             fetchSellerWithdrawals(false);
+            fetchSellerProducts();
             fetchOverviewStats(false);
           }
         } else {
@@ -824,18 +902,25 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     isLoading: true,
   });
 
-  const fetchOverviewStats = async (showSpinner = false) => {
-    if (showSpinner) {
+  const fetchOverviewStats = async (
+    showSpinner = false,
+    signal?: AbortSignal,
+    attempt = 0
+  ): Promise<void> => {
+    if (showSpinner && attempt === 0) {
       setOverviewStats((prev) => ({ ...prev, isLoading: true }));
     }
     try {
       const res = await fetch('/api/seller/overview-stats', {
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         credentials: 'include',
+        signal,
       });
+      if (signal?.aborted) return;
       const contentType = res.headers.get('content-type') || '';
       if (res.ok && contentType.includes('application/json')) {
         const data = await res.json();
+        if (signal?.aborted) return;
         if (data.success) {
           // Strict Escrow Guardrail: Never fall back netRevenue/currentAmount to gross or pre-delivery sales
           const deliveredCount = Number(data.deliveredOrdersCount ?? data.orderStatusCounts?.delivered ?? 0);
@@ -884,10 +969,22 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           });
         }
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (signal?.aborted || err?.name === 'AbortError') return;
+      const isHttpEnv =
+        typeof window !== 'undefined' &&
+        typeof window.location?.origin === 'string' &&
+        window.location.origin.startsWith('http');
+      if (isHttpEnv && attempt === 0 && err instanceof TypeError) {
+        await new Promise((r) => setTimeout(r, 350));
+        if (!signal?.aborted) {
+          return fetchOverviewStats(showSpinner, signal, 1);
+        }
+        return;
+      }
       console.error('Error fetching seller overview stats:', err);
     } finally {
-      if (showSpinner) {
+      if (showSpinner && !signal?.aborted) {
         setOverviewStats((prev) => ({ ...prev, isLoading: false }));
       }
     }
@@ -1070,7 +1167,9 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       }
     };
 
-    fetchOverviewStats(true);
+    const controller = new AbortController();
+
+    fetchOverviewStats(true, controller.signal);
     fetchSellerLevel();
     fetchSellerOrders(activeTab === 'orders');
     if (activeTab === 'earnings') {
@@ -1079,7 +1178,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
     // Real-time synchronization: Poll every 3 seconds so IVR order confirmations & payout updates reflect live
     const pollInterval = setInterval(() => {
-      fetchOverviewStats(false);
+      fetchOverviewStats(false, controller.signal);
       fetchSellerOrders(false);
       if (activeTab === 'earnings') {
         fetchSellerWithdrawals(false);
@@ -1087,7 +1186,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     }, 3000);
 
     const handleSync = () => {
-      fetchOverviewStats(false);
+      fetchOverviewStats(false, controller.signal);
       fetchSellerLevel();
       fetchSellerOrders(false);
       fetchSellerWithdrawals(false);
@@ -1097,6 +1196,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     window.addEventListener('storage', handleSync);
 
     return () => {
+      controller.abort();
       clearInterval(pollInterval);
       window.removeEventListener('order-status-updated', handleSync);
       window.removeEventListener('storage', handleSync);
@@ -2129,23 +2229,47 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             No notifications at this time.
                           </div>
                         ) : (
-                          notifications.map((n) => (
-                            <div
-                              key={n.id}
-                              onClick={() => {
-                                if (!n.read) handleMarkSellerNotificationsRead(n.id);
-                              }}
-                              className={`p-2.5 rounded-xl border text-xs space-y-1 cursor-pointer transition-colors ${
-                                n.read ? 'bg-slate-50 border-slate-100' : 'bg-teal-50/60 border-teal-200/80'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2 font-bold text-slate-800">
-                                <span className="truncate">{n.title}</span>
-                                <span className="text-[9px] font-normal text-slate-400 shrink-0">{n.time}</span>
+                          notifications.map((n) => {
+                            const isStockAlert =
+                              (n.category === 'low_stock' || n.category === 'out_of_stock') && Boolean(n.product_id);
+                            return (
+                              <div
+                                key={n.id}
+                                onClick={() => {
+                                  if (isStockAlert && n.product_id) {
+                                    handleOpenProductStockEditor(n.product_id, n.id);
+                                  } else if (!n.read) {
+                                    handleMarkSellerNotificationsRead(n.id);
+                                  }
+                                }}
+                                className={`p-2.5 rounded-xl border text-xs space-y-1 cursor-pointer transition-colors ${
+                                  isStockAlert
+                                    ? n.category === 'out_of_stock'
+                                      ? 'bg-rose-50/70 border-rose-200 hover:bg-rose-50'
+                                      : 'bg-amber-50/80 border-amber-200 hover:bg-amber-50'
+                                    : n.read
+                                    ? 'bg-slate-50 border-slate-100'
+                                    : 'bg-teal-50/60 border-teal-200/80'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2 font-bold text-slate-800">
+                                  <span className="truncate">{n.title}</span>
+                                  <span className="text-[9px] font-normal text-slate-400 shrink-0">{n.time}</span>
+                                </div>
+                                <p className="text-[11px] text-slate-600 leading-snug">{n.message}</p>
+                                {isStockAlert && n.product_id && (
+                                  <div className="pt-1 flex items-center justify-between">
+                                    <span className="text-[10px] font-bold text-amber-800">
+                                      Click to update stock
+                                    </span>
+                                    <span className="text-[10px] font-extrabold text-[#008080]">
+                                      Update Stock &rarr;
+                                    </span>
+                                  </div>
+                                )}
                               </div>
-                              <p className="text-[11px] text-slate-600 leading-snug">{n.message}</p>
-                            </div>
-                          ))
+                            );
+                          })
                         )}
                       </div>
                     </div>
@@ -3250,6 +3374,71 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 </div>
               )}
 
+              {/* Low Stock & Out-of-Stock Action Banner */}
+              {(lowStockCount > 0 || stockOutCount > 0) && (
+                <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center shrink-0">
+                        <AlertTriangle className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-extrabold text-slate-900">
+                          Inventory Stock Attention Needed
+                        </h3>
+                        <p className="text-xs text-slate-600 mt-0.5">
+                          {lowStockCount > 0 && (
+                            <span>
+                              <strong className="text-amber-800 tabular-nums">{lowStockCount}</strong> product{lowStockCount === 1 ? '' : 's'} at or below {LOW_STOCK_THRESHOLD} units.{' '}
+                            </span>
+                          )}
+                          {stockOutCount > 0 && (
+                            <span>
+                              <strong className="text-rose-700 tabular-nums">{stockOutCount}</strong> Out of Stock (auto-hidden from marketplace until restocked).
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProductCatalogFilter(lowStockCount > 0 ? 'low_stock' : 'stock_out');
+                        setActiveTab('products');
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+                    >
+                      Review in Catalog
+                    </button>
+                  </div>
+
+                  {lowStockCatalogProducts.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
+                      {lowStockCatalogProducts.slice(0, 3).map((lp) => (
+                        <div
+                          key={lp.id}
+                          className="bg-white rounded-xl border border-amber-200/80 px-3 py-2.5 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-900 truncate">{lp.title}</p>
+                            <p className="text-[11px] font-bold text-amber-700 tabular-nums">
+                              {lp.stock} units remaining
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenProductStockEditor(lp.id)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#008080]/10 hover:bg-[#008080] text-[#008080] hover:text-white text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                          >
+                            Update Stock
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* ================= 6 STAT CARDS (RESPONSIVE 3x2 GRID) ================= */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                 
@@ -3958,7 +4147,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   <p className="text-xs text-slate-500">Manage your product catalog, stock counts, and list new products.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl text-xs font-semibold border border-slate-200/80">
+                  <div className="inline-flex flex-wrap items-center bg-slate-100 p-1 rounded-xl text-xs font-semibold border border-slate-200/80">
                     <button
                       type="button"
                       onClick={() => setProductCatalogFilter('all')}
@@ -3980,6 +4169,17 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       }`}
                     >
                       Live ({liveProductCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setProductCatalogFilter('low_stock')}
+                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                        productCatalogFilter === 'low_stock'
+                          ? 'bg-white text-amber-700 shadow-xs font-bold'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Low Stock ({lowStockCount})
                     </button>
                     <button
                       type="button"
@@ -4014,6 +4214,26 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   </button>
                 </div>
               </div>
+
+              {lowStockCount > 0 && (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 mt-0.5 shrink-0" />
+                    <p className="text-xs text-amber-900">
+                      <strong className="font-extrabold">{lowStockCount} product{lowStockCount === 1 ? '' : 's'}</strong> reached Low Stock (&le; {LOW_STOCK_THRESHOLD} units). Increase stock above {LOW_STOCK_THRESHOLD} to automatically clear the alert.
+                    </p>
+                  </div>
+                  {productCatalogFilter !== 'low_stock' && (
+                    <button
+                      type="button"
+                      onClick={() => setProductCatalogFilter('low_stock')}
+                      className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer shrink-0"
+                    >
+                      Show Low Stock
+                    </button>
+                  )}
+                </div>
+              )}
 
               {isLoadingProducts ? (
                 <div className="space-y-3 py-6">
@@ -4058,7 +4278,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           <tr>
                             <td colSpan={8} className="py-12 text-center text-slate-500">
                               <p className="font-semibold text-sm text-slate-700">
-                                No products found matching &ldquo;{productCatalogFilter === 'stock_out' ? 'Stock Out' : 'Live'}&rdquo; filter.
+                                No products found matching &ldquo;{productCatalogFilter === 'stock_out' ? 'Stock Out' : productCatalogFilter === 'low_stock' ? 'Low Stock' : 'Live'}&rdquo; filter.
                               </p>
                               <button
                                 type="button"
@@ -4084,10 +4304,14 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                 <span className={`text-[10px] font-semibold ${
                                   (parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
                                     ? 'text-rose-600'
+                                    : (parseInt(String(p.stock), 10) || 0) <= LOW_STOCK_THRESHOLD
+                                    ? 'text-amber-700'
                                     : 'text-slate-400 capitalize'
                                 }`}>
                                   {(parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
-                                    ? 'Out of Stock'
+                                    ? 'Out of Stock · Hidden'
+                                    : (parseInt(String(p.stock), 10) || 0) <= LOW_STOCK_THRESHOLD
+                                    ? 'Low Stock'
                                     : p.status || 'active'}
                                 </span>
                               </div>
@@ -4106,13 +4330,19 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             </td>
                             <td className="py-3.5 px-4 text-center">
                               <span
-                                className={`inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                  p.stock <= 5
-                                    ? 'bg-rose-50 text-rose-600 border border-rose-100'
-                                    : 'bg-emerald-50 text-emerald-600 border border-emerald-100'
+                                className={`inline-flex items-center justify-center px-2.5 py-0.5 rounded-lg text-[10px] font-bold tabular-nums border ${
+                                  (parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : (parseInt(String(p.stock), 10) || 0) <= LOW_STOCK_THRESHOLD
+                                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 }`}
                               >
-                                {p.stock} units
+                                {(parseInt(String(p.stock), 10) || 0) <= 0
+                                  ? '0 units'
+                                  : (parseInt(String(p.stock), 10) || 0) <= LOW_STOCK_THRESHOLD
+                                  ? `${p.stock} units · Low`
+                                  : `${p.stock} units`}
                               </span>
                             </td>
                             <td className="py-3.5 px-4 text-center text-slate-500">
@@ -4910,30 +5140,65 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 </div>
               ) : (
                 <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100 shadow-xs">
-                  {notifications.map((n) => (
-                    <div
-                      key={n.id}
-                      className="p-4 hover:bg-slate-50/80 transition-colors flex items-start justify-between gap-4"
-                    >
-                      <div className="flex items-start gap-3.5">
-                        <div className="p-2.5 rounded-xl bg-teal-50 text-[#008080] mt-0.5 shrink-0">
-                          <Bell className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h4 className="text-sm font-bold text-slate-900">{n.title}</h4>
-                            {!n.read && (
-                              <span className="text-[10px] bg-rose-100 text-rose-700 font-bold px-1.5 py-0.2 rounded-full">
-                                New
-                              </span>
-                            )}
+                  {notifications.map((n) => {
+                    const isStockAlert =
+                      (n.category === 'low_stock' || n.category === 'out_of_stock') && Boolean(n.product_id);
+                    return (
+                      <div
+                        key={n.id}
+                        onClick={() => {
+                          if (isStockAlert && n.product_id) {
+                            handleOpenProductStockEditor(n.product_id, n.id);
+                          }
+                        }}
+                        className={`p-4 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                          isStockAlert
+                            ? 'bg-amber-50/40 hover:bg-amber-50/80 cursor-pointer'
+                            : 'hover:bg-slate-50/80'
+                        }`}
+                      >
+                        <div className="flex items-start gap-3.5">
+                          <div
+                            className={`p-2.5 rounded-xl mt-0.5 shrink-0 ${
+                              n.category === 'out_of_stock'
+                                ? 'bg-rose-50 text-rose-600'
+                                : n.category === 'low_stock'
+                                ? 'bg-amber-100 text-amber-700'
+                                : 'bg-teal-50 text-[#008080]'
+                            }`}
+                          >
+                            {isStockAlert ? <AlertTriangle className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
                           </div>
-                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">{n.message}</p>
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h4 className="text-sm font-bold text-slate-900">{n.title}</h4>
+                              {!n.read && (
+                                <span className="text-[10px] bg-rose-100 text-rose-700 font-bold px-2 py-0.5 rounded-full">
+                                  New
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-600 mt-1 leading-relaxed">{n.message}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
+                          {isStockAlert && n.product_id && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenProductStockEditor(n.product_id, n.id);
+                              }}
+                              className="px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              Update Stock
+                            </button>
+                          )}
+                          <span className="text-[11px] text-slate-400 whitespace-nowrap">{n.time}</span>
                         </div>
                       </div>
-                      <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0">{n.time}</span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -5624,18 +5889,23 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             <AddProductPage
               editProduct={editingProduct}
               isModal={true}
+              focusStock={focusEditStock}
               onBackToDashboard={() => {
                 setIsEditModalOpen(false);
                 setEditingProduct(null);
+                setFocusEditStock(false);
               }}
               onShowToast={onShowToast}
               onProductUpdated={(updated) => {
                 setSellerProducts((prev) =>
                   prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p))
                 );
+                fetchSellerNotifications();
+                fetchOverviewStats(false);
                 window.dispatchEvent(new CustomEvent('products-updated'));
                 setIsEditModalOpen(false);
                 setEditingProduct(null);
+                setFocusEditStock(false);
               }}
             />
           </div>

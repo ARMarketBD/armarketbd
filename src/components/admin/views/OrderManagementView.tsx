@@ -562,8 +562,18 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                                   <div className="font-medium text-slate-900 truncate text-xs">
                                     {i.title}
                                   </div>
-                                  <div className="text-[10px] text-slate-500 flex items-center gap-1.5">
-                                    <span className="font-bold text-[#008080]">Qty: {i.quantity}</span>
+                                  <div className="text-[10px] text-slate-500 flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-bold text-[#008080]">
+                                      Qty: {i.quantity}
+                                      {i.packaging_type === 'per_carton'
+                                        ? ` cartons (${Number(i.total_pieces || i.quantity * Number(i.pieces_per_carton_snapshot || 1))} pcs)`
+                                        : ''}
+                                    </span>
+                                    {i.selected_shipping_method && i.selected_shipping_method !== 'legacy' && (
+                                      <span className="font-semibold text-teal-700">
+                                        · {i.selected_shipping_method === 'air' ? 'Air' : 'Sea'}
+                                      </span>
+                                    )}
                                     {i.selected_color && <span>· {i.selected_color}</span>}
                                     {i.selected_size && <span>· {i.selected_size}</span>}
                                   </div>

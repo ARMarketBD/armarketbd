@@ -77,6 +77,9 @@ import {
   updateSellerLevelRequirements,
 } from '../services/levelService';
 import { parsePaginationQuery, paginateArray } from '../utils/pagination';
+import { validateImporterProductConfig } from '../../src/utils/importShipping';
+import { INITIAL_DISTRICTS } from '../../src/services/deliverySettings';
+import { LOW_STOCK_THRESHOLD, getProductStockCount, isProductOutOfStock } from '../../src/utils/inventory';
 
 export const adminRouter = Router();
 
@@ -725,6 +728,61 @@ adminRouter.post('/platform-settings', (req: Request, res: Response): void => {
 });
 
 /**
+ * PUT /api/admin/delivery-settings
+ * Persists 64-district base charges and global extra per KG rate into platform_settings.json
+ */
+const handleSaveDeliverySettings = (req: Request, res: Response): void => {
+  try {
+    const rawExtra = Number(req.body?.global_extra_per_kg ?? 30);
+    if (!Number.isFinite(rawExtra) || rawExtra < 0) {
+      res.status(400).json({ error: 'global_extra_per_kg must be a non-negative number.' });
+      return;
+    }
+
+    const rawRates = Array.isArray(req.body?.district_base_rates)
+      ? req.body.district_base_rates
+      : INITIAL_DISTRICTS;
+
+    const sanitizedRates = INITIAL_DISTRICTS.map((def) => {
+      const matched = rawRates.find(
+        (r: any) =>
+          r &&
+          (String(r.id || '').toLowerCase() === def.id.toLowerCase() ||
+            String(r.name || '').toLowerCase() === def.name.toLowerCase())
+      );
+      const parsedCharge = Number(matched?.base_charge);
+      return {
+        ...def,
+        base_charge:
+          Number.isFinite(parsedCharge) && parsedCharge >= 0
+            ? Math.round(parsedCharge * 100) / 100
+            : def.base_charge,
+      };
+    });
+
+    const deliveryConfig = {
+      global_extra_per_kg: Math.round(rawExtra * 100) / 100,
+      district_base_rates: sanitizedRates,
+      updated_at: new Date().toISOString(),
+    };
+
+    platformSettings.deliverySettings = deliveryConfig;
+    saveSettingsToDisk();
+
+    res.json({
+      success: true,
+      message: 'Delivery settings saved successfully.',
+      settings: deliveryConfig,
+    });
+  } catch (error) {
+    console.error('Error saving delivery settings:', error);
+    res.status(500).json({ error: 'Failed to save delivery settings.' });
+  }
+};
+adminRouter.put('/delivery-settings', handleSaveDeliverySettings);
+adminRouter.post('/delivery-settings', handleSaveDeliverySettings);
+
+/**
  * GET /api/admin/ivr/settings
  * Retrieves active IVR configuration
  */
@@ -1177,6 +1235,118 @@ adminRouter.get('/products', (req: Request, res: Response): void => {
   }
 });
 
+function canAccessLowStockProducts(user: Express.Request['user'] | undefined): boolean {
+  if (!user || user.role !== 'admin') return false;
+  const adminType = (user as any).admin_type;
+  if (!adminType || adminType === 'super_admin') return true;
+  const perms = Array.isArray(user.permissions)
+    ? user.permissions.map((p) => String(p).toLowerCase().trim())
+    : [];
+  if (
+    perms.includes('all') ||
+    perms.includes('super_admin_access') ||
+    perms.includes('low-stock-products') ||
+    perms.includes('manage-product') ||
+    Boolean((user as any).has_super_admin_access)
+  ) {
+    return true;
+  }
+  return adminType === 'general_admin' && perms.length === 0;
+}
+
+/**
+ * GET /api/admin/products/low-stock
+ * Returns all products with 0 < stock <= 10 enriched with complete seller details and notification logs
+ */
+adminRouter.get('/products/low-stock', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLowStockProducts(req.user)) {
+      res.status(403).json({
+        success: false,
+        error: 'Access Denied: You do not have permission to view Low Stock Products.',
+      });
+      return;
+    }
+
+    const lowStockItems = db.getLowStockProductsWithSellers();
+    const allProducts = db.getAllProducts();
+    const outOfStockCount = allProducts.filter((p) => isProductOutOfStock(p) && p.status !== 'draft' && p.status !== 'archived').length;
+    const criticalCount = lowStockItems.filter((item) => item.stock <= 3).length;
+
+    res.json({
+      success: true,
+      threshold: LOW_STOCK_THRESHOLD,
+      products: lowStockItems,
+      summary: {
+        lowStockCount: lowStockItems.length,
+        criticalCount,
+        outOfStockCount,
+      },
+    });
+  } catch (error) {
+    console.error('Error retrieving low stock products:', error);
+    res.status(500).json({ success: false, error: 'Failed to retrieve low stock products.' });
+  }
+});
+
+/**
+ * POST /api/admin/products/:id/low-stock-notify
+ * Manually triggers/refreshes a real-time low-stock reminder notification for the product's seller
+ */
+adminRouter.post('/products/:id/low-stock-notify', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLowStockProducts(req.user)) {
+      res.status(403).json({
+        success: false,
+        error: 'Access Denied: You do not have permission to notify sellers for low stock.',
+      });
+      return;
+    }
+
+    const productId = String(req.params.id || '').trim();
+    if (!productId) {
+      res.status(400).json({ success: false, error: 'Product ID is required.' });
+      return;
+    }
+
+    const result = db.sendManualLowStockNotification(productId, {
+      id: req.user?.id,
+      name: req.user?.name || req.user?.email || 'Admin',
+    });
+
+    if (!result.success) {
+      res.status(result.statusCode || 400).json({
+        success: false,
+        error: result.error || 'Unable to send low stock notification.',
+      });
+      return;
+    }
+
+    const seller = result.product?.seller_id ? db.findUserById(result.product.seller_id) : undefined;
+    db.recordActivityLog({
+      action: `Sent Low Stock Notification for "${result.product?.title || productId}"`,
+      category: 'inventory_alert',
+      actor_id: req.user?.id,
+      actor_name: req.user?.name || 'Admin',
+      actor_email: req.user?.email,
+      actor_role: (req.user as any)?.admin_type || req.user?.role,
+      ip: req.ip,
+      status: 'success',
+      details: `Notified seller ${seller?.store_name || seller?.name || result.product?.seller_id} (Current stock: ${getProductStockCount(result.product)} units).`,
+    });
+
+    res.json({
+      success: true,
+      message: `Low stock notification sent to ${seller?.store_name || seller?.name || 'seller'}.`,
+      product: result.product,
+      meta: result.meta,
+    });
+  } catch (error) {
+    console.error('Error sending low stock notification:', error);
+    res.status(500).json({ success: false, error: 'Failed to send low stock notification.' });
+  }
+});
+
 /**
  * POST /api/admin/products
  */
@@ -1217,6 +1387,24 @@ adminRouter.post('/products', (req: Request, res: Response): void => {
 
     const seller = seller_id ? db.findUserById(seller_id) : null;
     const seller_name = seller ? (seller.store_name || seller.name) : 'AR Market BD Direct';
+    const resolvedVendorType = vendor_type || 'Retailer';
+    const isImporter = String(resolvedVendorType).trim().toLowerCase() === 'importer';
+
+    let importerNormalized: Record<string, any> = {};
+    if (isImporter) {
+      const impValidation = validateImporterProductConfig(req.body, {
+        requireAtLeastOneShippingMode: true,
+      });
+      if (!impValidation.valid) {
+        res.status(400).json({
+          error: impValidation.errors[0] || 'Invalid importer shipping configuration.',
+          errors: impValidation.errors,
+          fieldErrors: impValidation.fieldErrors,
+        });
+        return;
+      }
+      importerNormalized = impValidation.normalized;
+    }
 
     const newProduct = db.createProduct({
       seller_id: seller_id || req.user!.id,
@@ -1230,21 +1418,22 @@ adminRouter.post('/products', (req: Request, res: Response): void => {
       status: status || 'active',
       image_url: image_url || '',
       video_url: video_url || '',
-      vendor_type: vendor_type || 'Retailer',
-      sku: sku || `ARM-${(vendor_type || 'RTL').toUpperCase().slice(0, 3)}-${Math.floor(1000 + Math.random() * 9000)}`,
+      vendor_type: resolvedVendorType,
+      sku: sku || `ARM-${(resolvedVendorType || 'RTL').toUpperCase().slice(0, 3)}-${Math.floor(1000 + Math.random() * 9000)}`,
       brand: brand || 'Generic',
       badge: badge || '',
       is_featured: Boolean(is_featured),
       special_offer_id: special_offer_id || '',
-      weight_kg: Number(weight_kg) || 0.5,
-      moq: Number(moq) || 1,
-      country_source: country_source || 'Bangladesh',
+      weight_kg: isImporter ? importerNormalized.weight_kg : (Number(weight_kg) || 0.5),
+      moq: isImporter ? importerNormalized.minimum_order_quantity : (Number(moq) || 1),
+      country_source: isImporter ? importerNormalized.origin_country : (country_source || 'Bangladesh'),
       import_cost_bdt: Number(import_cost_bdt) || 0,
       supplier_location: supplier_location || 'Dhaka',
       meta_title: meta_title || '',
       meta_keywords: meta_keywords || '',
       meta_description: meta_description || '',
-      courier_status: courier_status || (vendor_type === 'Importer' ? 'locked' : 'ready_for_delivery'),
+      courier_status: courier_status || (resolvedVendorType === 'Importer' ? 'locked' : 'ready_for_delivery'),
+      ...(isImporter ? importerNormalized : {}),
     });
 
     res.json({
@@ -1264,7 +1453,80 @@ adminRouter.post('/products', (req: Request, res: Response): void => {
 adminRouter.put('/products/:id', (req: Request, res: Response): void => {
   try {
     const { id } = req.params;
-    const updated = db.updateProduct(id, req.body);
+    const existingProduct = db.getAllProducts().find((p) => p.id === id);
+    if (!existingProduct) {
+      res.status(404).json({ error: 'Product not found.' });
+      return;
+    }
+
+    const nextVendorType = req.body.vendor_type || existingProduct.vendor_type || 'Retailer';
+    const isImporter = String(nextVendorType).trim().toLowerCase() === 'importer';
+    const payload: Record<string, any> = { ...req.body };
+
+    if (req.body.stock !== undefined) {
+      const parsedStock = Number(req.body.stock);
+      if (!Number.isFinite(parsedStock) || parsedStock < 0) {
+        res.status(400).json({ error: 'Stock must be a valid non-negative integer.' });
+        return;
+      }
+      payload.stock = Math.floor(parsedStock);
+    }
+
+    const importConfigKeys = [
+      'origin_country',
+      'packaging_type',
+      'unit_weight',
+      'carton_weight',
+      'pieces_per_carton',
+      'unit_cbm',
+      'carton_cbm',
+      'cbm_input_mode',
+      'dim_length_cm',
+      'dim_width_cm',
+      'dim_height_cm',
+      'minimum_order_quantity',
+      'air_shipping_enabled',
+      'air_calculation_method',
+      'air_rate_per_kg',
+      'air_rate_per_cbm',
+      'air_fixed_cost',
+      'sea_shipping_enabled',
+      'sea_calculation_method',
+      'sea_rate_per_kg',
+      'sea_rate_per_cbm',
+      'sea_fixed_cost',
+    ];
+    const touchesImportConfig = importConfigKeys.some((k) => req.body[k] !== undefined);
+
+    if (isImporter && touchesImportConfig) {
+      const mergedForValidation = {
+        ...existingProduct,
+        ...req.body,
+        vendor_type: nextVendorType,
+      };
+      const requireModes = Boolean(
+        req.body.air_shipping_enabled !== undefined ||
+          req.body.sea_shipping_enabled !== undefined ||
+          existingProduct.air_shipping_enabled ||
+          existingProduct.sea_shipping_enabled ||
+          mergedForValidation.air_shipping_enabled ||
+          mergedForValidation.sea_shipping_enabled
+      );
+      const impValidation = validateImporterProductConfig(mergedForValidation, {
+        requireAtLeastOneShippingMode: requireModes,
+      });
+      if (!impValidation.valid) {
+        res.status(400).json({
+          error: impValidation.errors[0] || 'Invalid importer shipping configuration.',
+          errors: impValidation.errors,
+          fieldErrors: impValidation.fieldErrors,
+        });
+        return;
+      }
+      Object.assign(payload, impValidation.normalized);
+    }
+
+    const updated = db.updateProduct(id, payload);
     if (!updated) {
       res.status(404).json({ error: 'Product not found.' });
       return;
@@ -3346,6 +3608,7 @@ const CORE_ADMIN_PERMISSIONS = [
   { key: 'manage-sellers', label: 'Manage Sellers', group: 'Marketplace' },
   { key: 'manage-customers', label: 'Manage Customers', group: 'Marketplace' },
   { key: 'manage-product', label: 'Manage Products', group: 'Marketplace' },
+  { key: 'low-stock-products', label: 'Low Stock Products', group: 'Marketplace' },
   { key: 'manage-market-feed', label: 'Manage Market Feed', group: 'Marketplace' },
   { key: 'payment-requests', label: 'Seller Payment Requests', group: 'Finance' },
   { key: 'commission-settings', label: 'Commission Settings', group: 'Finance' },
@@ -3742,10 +4005,25 @@ adminRouter.post('/marketplace-settings', (req: Request, res: Response): void =>
         ? body.auditNotes.trim()
         : currentState.governance.auditNotes;
 
+    const hasFooterLegalLinks = Object.prototype.hasOwnProperty.call(body, 'footerLegalLinks');
+    const hasFooterCopyrightText = Object.prototype.hasOwnProperty.call(body, 'footerCopyrightText');
+    const hasFooterBrandDescription = Object.prototype.hasOwnProperty.call(body, 'footerBrandDescription');
+    const hasFooterCompanyAddress = Object.prototype.hasOwnProperty.call(body, 'footerCompanyAddress');
+    const hasFooterContactPhone = Object.prototype.hasOwnProperty.call(body, 'footerContactPhone');
+    const hasFooterContactEmail = Object.prototype.hasOwnProperty.call(body, 'footerContactEmail');
+    const hasFooterSocialLinks = Object.prototype.hasOwnProperty.call(body, 'footerSocialLinks');
+
     const state = saveMarketplaceGovernanceSettings({
       isActive,
       primaryValue: primaryValue || 'Marketplace Commission & Vendor Terms Active',
       auditNotes,
+      ...(hasFooterLegalLinks ? { footerLegalLinks: body.footerLegalLinks } : {}),
+      ...(hasFooterCopyrightText ? { footerCopyrightText: body.footerCopyrightText } : {}),
+      ...(hasFooterBrandDescription ? { footerBrandDescription: body.footerBrandDescription } : {}),
+      ...(hasFooterCompanyAddress ? { footerCompanyAddress: body.footerCompanyAddress } : {}),
+      ...(hasFooterContactPhone ? { footerContactPhone: body.footerContactPhone } : {}),
+      ...(hasFooterContactEmail ? { footerContactEmail: body.footerContactEmail } : {}),
+      ...(hasFooterSocialLinks ? { footerSocialLinks: body.footerSocialLinks } : {}),
       actor: {
         id: req.user?.id,
         name: req.user?.name,
@@ -3760,6 +4038,13 @@ adminRouter.post('/marketplace-settings', (req: Request, res: Response): void =>
       governanceActive: state.governance.isActive,
       primaryParameterValue: state.governance.primaryValue,
       auditNotes: state.governance.auditNotes,
+      footerLegalLinks: state.branding.footerLegalLinks,
+      footerCopyrightText: state.branding.footerCopyrightText,
+      footerBrandDescription: state.branding.footerBrandDescription,
+      footerCompanyAddress: state.branding.footerCompanyAddress,
+      footerContactPhone: state.branding.footerContactPhone,
+      footerContactEmail: state.branding.footerContactEmail,
+      footerSocialLinks: state.branding.footerSocialLinks,
       updatedAt: state.governance.updatedAt,
     };
     saveSettingsToDisk();
@@ -3771,6 +4056,13 @@ adminRouter.post('/marketplace-settings', (req: Request, res: Response): void =>
       message: 'Marketplace Settings saved successfully.',
     });
   } catch (error: any) {
+    if (error instanceof BrandingValidationError) {
+      res.status(error.statusCode).json({
+        success: false,
+        error: error.message,
+      });
+      return;
+    }
     console.error('Error saving marketplace settings:', error);
     res.status(500).json({
       success: false,

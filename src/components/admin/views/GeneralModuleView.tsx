@@ -38,6 +38,13 @@ import {
   Store,
   Receipt,
   Loader2,
+  Link2,
+  EyeOff,
+  ArrowUp,
+  ArrowDown,
+  MapPin,
+  Phone,
+  Mail,
 } from 'lucide-react';
 import { AdminViewKey } from '../AdminSidebar';
 import {
@@ -49,14 +56,30 @@ import {
 import { uploadOptimizedImage, isSupportedImageFile } from '../../../services/imageUploadService';
 import {
   BrandingSlot,
+  DEFAULT_FOOTER_BRAND_DESCRIPTION,
+  DEFAULT_FOOTER_COMPANY_ADDRESS,
+  DEFAULT_FOOTER_CONTACT_EMAIL,
+  DEFAULT_FOOTER_CONTACT_PHONE,
+  DEFAULT_FOOTER_COPYRIGHT_TEXT,
+  DEFAULT_FOOTER_LEGAL_LINKS,
+  FooterLegalLinkItem,
+  FooterSocialLinkItem,
+  SOCIAL_PLATFORM_PRESETS,
   SiteBranding,
+  SocialPlatform,
   fetchAdminMarketplaceSettings,
   getCachedSiteBranding,
   resetBrandingLogo,
   saveAdminMarketplaceSettings,
   uploadBrandingLogo,
   validateBrandingClientFile,
+  validateFooterLinkClientUrl,
+  validateSocialLinkClientUrl,
 } from '../../../services/brandingService';
+import { FooterLinkEditorModal } from '../FooterLinkEditorModal';
+import { SocialLinkEditorModal } from '../SocialLinkEditorModal';
+import { SocialPlatformIcon } from '../../SocialPlatformIcon';
+import { stripHtmlToPlainText } from '../../../utils/safeRichText';
 
 interface GeneralModuleViewProps {
   viewKey: AdminViewKey;
@@ -344,6 +367,40 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
   const [resettingSlot, setResettingSlot] = useState<BrandingSlot | null>(null);
   const [slotErrors, setSlotErrors] = useState<Partial<Record<BrandingSlot, string>>>({});
   const [marketplaceLoadError, setMarketplaceLoadError] = useState<string | null>(null);
+  const [footerLinks, setFooterLinks] = useState<FooterLegalLinkItem[]>(() =>
+    (getCachedSiteBranding().footerLegalLinks || DEFAULT_FOOTER_LEGAL_LINKS).map((item) => ({
+      ...item,
+    }))
+  );
+  const [footerCopyrightText, setFooterCopyrightText] = useState<string>(
+    () => getCachedSiteBranding().footerCopyrightText || DEFAULT_FOOTER_COPYRIGHT_TEXT
+  );
+  const [footerBrandDescription, setFooterBrandDescription] = useState<string>(
+    () => getCachedSiteBranding().footerBrandDescription || DEFAULT_FOOTER_BRAND_DESCRIPTION
+  );
+  const [footerCompanyAddress, setFooterCompanyAddress] = useState<string>(
+    () => getCachedSiteBranding().footerCompanyAddress || DEFAULT_FOOTER_COMPANY_ADDRESS
+  );
+  const [footerContactPhone, setFooterContactPhone] = useState<string>(
+    () => getCachedSiteBranding().footerContactPhone ?? DEFAULT_FOOTER_CONTACT_PHONE
+  );
+  const [footerContactEmail, setFooterContactEmail] = useState<string>(
+    () => getCachedSiteBranding().footerContactEmail ?? DEFAULT_FOOTER_CONTACT_EMAIL
+  );
+  const [footerSocialLinks, setFooterSocialLinks] = useState<FooterSocialLinkItem[]>(() =>
+    (getCachedSiteBranding().footerSocialLinks || []).map((item) => ({ ...item }))
+  );
+  const [footerValidationError, setFooterValidationError] = useState<string | null>(null);
+  const [isFooterLinkModalOpen, setIsFooterLinkModalOpen] = useState(false);
+  const [footerLinkModalMode, setFooterLinkModalMode] = useState<'add' | 'edit'>('add');
+  const [editingFooterLink, setEditingFooterLink] = useState<FooterLegalLinkItem | null>(null);
+  const [savingFooterModal, setSavingFooterModal] = useState(false);
+
+  const [isSocialLinkModalOpen, setIsSocialLinkModalOpen] = useState(false);
+  const [socialLinkModalMode, setSocialLinkModalMode] = useState<'add' | 'edit'>('add');
+  const [editingSocialLink, setEditingSocialLink] = useState<FooterSocialLinkItem | null>(null);
+  const [presetSocialPlatform, setPresetSocialPlatform] = useState<SocialPlatform>('facebook');
+  const [savingSocialModal, setSavingSocialModal] = useState(false);
 
   // Sub-tab for Social & Footer vs Slider Settings
   const [socialSubTab, setSocialSubTab] = useState<'social-footer' | 'slider-settings'>(() => {
@@ -362,10 +419,34 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
       let active = true;
       setLoadingMarketplaceState(true);
       setMarketplaceLoadError(null);
+      setFooterValidationError(null);
       fetchAdminMarketplaceSettings()
         .then((state) => {
           if (!active) return;
           setBranding(state.branding);
+          setFooterLinks(
+            (state.branding.footerLegalLinks || DEFAULT_FOOTER_LEGAL_LINKS).map((item) => ({
+              ...item,
+            }))
+          );
+          setFooterCopyrightText(
+            state.branding.footerCopyrightText || DEFAULT_FOOTER_COPYRIGHT_TEXT
+          );
+          setFooterBrandDescription(
+            state.branding.footerBrandDescription || DEFAULT_FOOTER_BRAND_DESCRIPTION
+          );
+          setFooterCompanyAddress(
+            state.branding.footerCompanyAddress || DEFAULT_FOOTER_COMPANY_ADDRESS
+          );
+          setFooterContactPhone(
+            state.branding.footerContactPhone ?? DEFAULT_FOOTER_CONTACT_PHONE
+          );
+          setFooterContactEmail(
+            state.branding.footerContactEmail ?? DEFAULT_FOOTER_CONTACT_EMAIL
+          );
+          setFooterSocialLinks(
+            (state.branding.footerSocialLinks || []).map((item) => ({ ...item }))
+          );
         })
         .catch((err: any) => {
           if (!active) return;
@@ -477,15 +558,430 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
     }
   };
 
+  const syncBrandStateFromResponse = (updatedBranding: SiteBranding) => {
+    setBranding(updatedBranding);
+    if (updatedBranding.footerLegalLinks) {
+      setFooterLinks(updatedBranding.footerLegalLinks.map((item) => ({ ...item })));
+    }
+    if (updatedBranding.footerCopyrightText) {
+      setFooterCopyrightText(updatedBranding.footerCopyrightText);
+    }
+    if (updatedBranding.footerBrandDescription) {
+      setFooterBrandDescription(updatedBranding.footerBrandDescription);
+    }
+    if (updatedBranding.footerCompanyAddress) {
+      setFooterCompanyAddress(updatedBranding.footerCompanyAddress);
+    }
+    if (updatedBranding.footerContactPhone !== undefined) {
+      setFooterContactPhone(updatedBranding.footerContactPhone);
+    }
+    if (updatedBranding.footerContactEmail !== undefined) {
+      setFooterContactEmail(updatedBranding.footerContactEmail);
+    }
+    if (updatedBranding.footerSocialLinks) {
+      setFooterSocialLinks(updatedBranding.footerSocialLinks.map((item) => ({ ...item })));
+    }
+  };
+
+  const persistFooterLinksMutation = async (
+    nextLinks: FooterLegalLinkItem[],
+    successToast?: string
+  ) => {
+    const updated = await saveAdminMarketplaceSettings({
+      footerLegalLinks: nextLinks,
+    });
+    setBranding(updated.branding);
+    setFooterLinks(
+      (updated.branding.footerLegalLinks || nextLinks).map((item) => ({ ...item }))
+    );
+    if (successToast) {
+      onShowToast(successToast);
+    }
+  };
+
+  const persistSocialLinksMutation = async (
+    nextSocials: FooterSocialLinkItem[],
+    successToast?: string
+  ) => {
+    const updated = await saveAdminMarketplaceSettings({
+      footerSocialLinks: nextSocials,
+    });
+    setBranding(updated.branding);
+    setFooterSocialLinks(
+      (updated.branding.footerSocialLinks || nextSocials).map((item) => ({ ...item }))
+    );
+    if (successToast) {
+      onShowToast(successToast);
+    }
+  };
+
+  const handleOpenAddFooterLinkModal = () => {
+    if (footerLinks.length >= 20) {
+      const msg = 'Maximum of 20 footer links allowed.';
+      setFooterValidationError(msg);
+      onShowToast(msg);
+      return;
+    }
+    setFooterValidationError(null);
+    setFooterLinkModalMode('add');
+    setEditingFooterLink(null);
+    setIsFooterLinkModalOpen(true);
+  };
+
+  const handleOpenEditFooterLinkModal = (item: FooterLegalLinkItem) => {
+    setFooterValidationError(null);
+    setFooterLinkModalMode('edit');
+    setEditingFooterLink({ ...item });
+    setIsFooterLinkModalOpen(true);
+  };
+
+  const handleSaveFooterLinkFromModal = async (savedItem: FooterLegalLinkItem) => {
+    const nextLinks =
+      footerLinkModalMode === 'edit' && editingFooterLink
+        ? footerLinks.map((item) => (item.id === editingFooterLink.id ? savedItem : item))
+        : [...footerLinks, savedItem];
+
+    setSavingFooterModal(true);
+    try {
+      await persistFooterLinksMutation(
+        nextLinks,
+        footerLinkModalMode === 'edit'
+          ? 'Footer link and page content updated!'
+          : 'New footer link and page content added!'
+      );
+      setIsFooterLinkModalOpen(false);
+      setEditingFooterLink(null);
+    } catch (err: any) {
+      const msg = err?.message || 'Failed to save footer link.';
+      setFooterValidationError(msg);
+      onShowToast(msg);
+      throw err;
+    } finally {
+      setSavingFooterModal(false);
+    }
+  };
+
+  const handleToggleFooterLinkVisibility = async (item: FooterLegalLinkItem) => {
+    setFooterValidationError(null);
+    const nextLinks = footerLinks.map((entry) =>
+      entry.id === item.id ? { ...entry, visible: !entry.visible } : entry
+    );
+    setFooterLinks(nextLinks);
+    try {
+      await persistFooterLinksMutation(
+        nextLinks,
+        `${item.label} is now ${!item.visible ? 'visible' : 'hidden'} in the footer.`
+      );
+    } catch (err: any) {
+      setFooterLinks(footerLinks);
+      const msg = err?.message || 'Failed to update footer link visibility.';
+      setFooterValidationError(msg);
+      onShowToast(msg);
+    }
+  };
+
+  const handleMoveFooterLink = async (index: number, direction: -1 | 1) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= footerLinks.length) return;
+    setFooterValidationError(null);
+    const nextLinks = [...footerLinks];
+    const [moved] = nextLinks.splice(index, 1);
+    nextLinks.splice(targetIndex, 0, moved);
+    setFooterLinks(nextLinks);
+    try {
+      await persistFooterLinksMutation(nextLinks);
+    } catch (err: any) {
+      setFooterLinks(footerLinks);
+      const msg = err?.message || 'Failed to reorder footer links.';
+      setFooterValidationError(msg);
+      onShowToast(msg);
+    }
+  };
+
+  const handleRemoveFooterLink = async (id: string) => {
+    if (footerLinks.length <= 1) {
+      const msg = 'At least one footer link must remain configured.';
+      setFooterValidationError(msg);
+      onShowToast(msg);
+      return;
+    }
+    setFooterValidationError(null);
+    const nextLinks = footerLinks.filter((item) => item.id !== id);
+    setFooterLinks(nextLinks);
+    try {
+      await persistFooterLinksMutation(nextLinks, 'Footer link removed.');
+    } catch (err: any) {
+      setFooterLinks(footerLinks);
+      const msg = err?.message || 'Failed to remove footer link.';
+      setFooterValidationError(msg);
+      onShowToast(msg);
+    }
+  };
+
+  const handleRestoreDefaultFooterLinks = async () => {
+    setFooterValidationError(null);
+    const defaults = DEFAULT_FOOTER_LEGAL_LINKS.map((item) => ({ ...item }));
+    setFooterLinks(defaults);
+    try {
+      await persistFooterLinksMutation(defaults, 'Default footer links restored.');
+    } catch (err: any) {
+      setFooterLinks(footerLinks);
+      const msg = err?.message || 'Failed to restore default footer links.';
+      setFooterValidationError(msg);
+      onShowToast(msg);
+    }
+  };
+
+  const handleOpenAddSocialLinkModal = (platform: SocialPlatform = 'facebook') => {
+    if (footerSocialLinks.length >= 20) {
+      const msg = 'Maximum of 20 social media links allowed.';
+      setFooterValidationError(msg);
+      onShowToast(msg);
+      return;
+    }
+    setFooterValidationError(null);
+    setSocialLinkModalMode('add');
+    setPresetSocialPlatform(platform);
+    setEditingSocialLink(null);
+    setIsSocialLinkModalOpen(true);
+  };
+
+  const handleOpenEditSocialLinkModal = (item: FooterSocialLinkItem) => {
+    setFooterValidationError(null);
+    setSocialLinkModalMode('edit');
+    setEditingSocialLink({ ...item });
+    setIsSocialLinkModalOpen(true);
+  };
+
+  const handleSaveSocialLinkFromModal = async (savedItem: FooterSocialLinkItem) => {
+    const nextSocials =
+      socialLinkModalMode === 'edit' && editingSocialLink
+        ? footerSocialLinks.map((item) => (item.id === editingSocialLink.id ? savedItem : item))
+        : [...footerSocialLinks, savedItem];
+
+    setSavingSocialModal(true);
+    try {
+      await persistSocialLinksMutation(
+        nextSocials,
+        socialLinkModalMode === 'edit'
+          ? `${savedItem.label} social link updated!`
+          : `${savedItem.label} social link added!`
+      );
+      setIsSocialLinkModalOpen(false);
+      setEditingSocialLink(null);
+    } catch (err: any) {
+      const msg = err?.message || 'Failed to save social media link.';
+      setFooterValidationError(msg);
+      onShowToast(msg);
+      throw err;
+    } finally {
+      setSavingSocialModal(false);
+    }
+  };
+
+  const handleToggleSocialLinkVisibility = async (item: FooterSocialLinkItem) => {
+    setFooterValidationError(null);
+    const nextSocials = footerSocialLinks.map((entry) =>
+      entry.id === item.id ? { ...entry, visible: !entry.visible } : entry
+    );
+    setFooterSocialLinks(nextSocials);
+    try {
+      await persistSocialLinksMutation(
+        nextSocials,
+        `${item.label} social link is now ${!item.visible ? 'visible' : 'hidden'} in the footer.`
+      );
+    } catch (err: any) {
+      setFooterSocialLinks(footerSocialLinks);
+      const msg = err?.message || 'Failed to update social link visibility.';
+      setFooterValidationError(msg);
+      onShowToast(msg);
+    }
+  };
+
+  const handleMoveSocialLink = async (index: number, direction: -1 | 1) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= footerSocialLinks.length) return;
+    setFooterValidationError(null);
+    const nextSocials = [...footerSocialLinks];
+    const [moved] = nextSocials.splice(index, 1);
+    nextSocials.splice(targetIndex, 0, moved);
+    setFooterSocialLinks(nextSocials);
+    try {
+      await persistSocialLinksMutation(nextSocials);
+    } catch (err: any) {
+      setFooterSocialLinks(footerSocialLinks);
+      const msg = err?.message || 'Failed to reorder social links.';
+      setFooterValidationError(msg);
+      onShowToast(msg);
+    }
+  };
+
+  const handleRemoveSocialLink = async (id: string) => {
+    setFooterValidationError(null);
+    const nextSocials = footerSocialLinks.filter((item) => item.id !== id);
+    setFooterSocialLinks(nextSocials);
+    try {
+      await persistSocialLinksMutation(nextSocials, 'Social media link removed.');
+    } catch (err: any) {
+      setFooterSocialLinks(footerSocialLinks);
+      const msg = err?.message || 'Failed to remove social media link.';
+      setFooterValidationError(msg);
+      onShowToast(msg);
+    }
+  };
+
+  const handleRestoreDefaultBrandContact = () => {
+    setFooterValidationError(null);
+    setFooterBrandDescription(DEFAULT_FOOTER_BRAND_DESCRIPTION);
+    setFooterCompanyAddress(DEFAULT_FOOTER_COMPANY_ADDRESS);
+    setFooterContactPhone(DEFAULT_FOOTER_CONTACT_PHONE);
+    setFooterContactEmail(DEFAULT_FOOTER_CONTACT_EMAIL);
+  };
+
+  const handleRestoreDefaultCopyright = () => {
+    setFooterValidationError(null);
+    setFooterCopyrightText(DEFAULT_FOOTER_COPYRIGHT_TEXT);
+  };
+
   const handleSave = async () => {
     if (viewKey === 'marketplace-settings') {
+      if (footerLinks.length === 0) {
+        const msg = 'At least one footer link is required.';
+        setFooterValidationError(msg);
+        onShowToast(msg);
+        return;
+      }
+
+      const normalizedLinks: FooterLegalLinkItem[] = [];
+      for (let i = 0; i < footerLinks.length; i += 1) {
+        const item = footerLinks[i];
+        const cleanLabel = item.label.replace(/[<>]/g, '').trim();
+        if (!cleanLabel) {
+          const msg = `Footer link #${i + 1} requires a display label.`;
+          setFooterValidationError(msg);
+          onShowToast(msg);
+          return;
+        }
+        if (cleanLabel.length > 60) {
+          const msg = `Footer link "${cleanLabel.slice(0, 20)}..." must be 60 characters or fewer.`;
+          setFooterValidationError(msg);
+          onShowToast(msg);
+          return;
+        }
+        const urlCheck = validateFooterLinkClientUrl(item.url);
+        if (!urlCheck.valid || !urlCheck.normalized) {
+          const msg = `${cleanLabel}: ${urlCheck.error || 'Invalid URL'}`;
+          setFooterValidationError(msg);
+          onShowToast(msg);
+          return;
+        }
+        normalizedLinks.push({
+          ...item,
+          label: cleanLabel,
+          url: urlCheck.normalized,
+        });
+      }
+
+      const cleanBrandDescription = footerBrandDescription.replace(/[<>]/g, '').trim();
+      if (!cleanBrandDescription) {
+        const msg = 'Footer brand description / tagline cannot be empty.';
+        setFooterValidationError(msg);
+        onShowToast(msg);
+        return;
+      }
+      if (cleanBrandDescription.length > 500) {
+        const msg = 'Footer brand description must be 500 characters or fewer.';
+        setFooterValidationError(msg);
+        onShowToast(msg);
+        return;
+      }
+
+      const cleanCompanyAddress = footerCompanyAddress.replace(/[<>]/g, '').trim();
+      if (!cleanCompanyAddress) {
+        const msg = 'Company address cannot be empty.';
+        setFooterValidationError(msg);
+        onShowToast(msg);
+        return;
+      }
+      if (cleanCompanyAddress.length > 300) {
+        const msg = 'Company address must be 300 characters or fewer.';
+        setFooterValidationError(msg);
+        onShowToast(msg);
+        return;
+      }
+
+      const cleanContactPhone = footerContactPhone.replace(/[<>]/g, '').trim();
+      if (cleanContactPhone.length > 160) {
+        const msg = 'Support phone line must be 160 characters or fewer.';
+        setFooterValidationError(msg);
+        onShowToast(msg);
+        return;
+      }
+
+      const cleanContactEmail = footerContactEmail.replace(/[<>]/g, '').trim();
+      if (cleanContactEmail.length > 160) {
+        const msg = 'Contact email line must be 160 characters or fewer.';
+        setFooterValidationError(msg);
+        onShowToast(msg);
+        return;
+      }
+
+      const normalizedSocials: FooterSocialLinkItem[] = [];
+      for (let i = 0; i < footerSocialLinks.length; i += 1) {
+        const item = footerSocialLinks[i];
+        const cleanLabel = item.label.replace(/[<>]/g, '').trim();
+        if (!cleanLabel) {
+          const msg = `Social link #${i + 1} requires a display label.`;
+          setFooterValidationError(msg);
+          onShowToast(msg);
+          return;
+        }
+        const urlCheck = validateSocialLinkClientUrl(item.url);
+        if (!urlCheck.valid || !urlCheck.normalized) {
+          const msg = `${cleanLabel}: ${urlCheck.error || 'Invalid URL'}`;
+          setFooterValidationError(msg);
+          onShowToast(msg);
+          return;
+        }
+        normalizedSocials.push({
+          ...item,
+          label: cleanLabel,
+          url: urlCheck.normalized,
+        });
+      }
+
+      const cleanCopyright = footerCopyrightText.replace(/[<>]/g, '').trim();
+      if (!cleanCopyright) {
+        const msg = 'Footer copyright & bottom bar text cannot be empty.';
+        setFooterValidationError(msg);
+        onShowToast(msg);
+        return;
+      }
+      if (cleanCopyright.length > 300) {
+        const msg = 'Footer copyright text must be 300 characters or fewer.';
+        setFooterValidationError(msg);
+        onShowToast(msg);
+        return;
+      }
+
+      setFooterValidationError(null);
       setSaving(true);
       try {
-        const updated = await saveAdminMarketplaceSettings();
-        setBranding(updated.branding);
+        const updated = await saveAdminMarketplaceSettings({
+          footerLegalLinks: normalizedLinks,
+          footerCopyrightText: cleanCopyright,
+          footerBrandDescription: cleanBrandDescription,
+          footerCompanyAddress: cleanCompanyAddress,
+          footerContactPhone: cleanContactPhone,
+          footerContactEmail: cleanContactEmail,
+          footerSocialLinks: normalizedSocials,
+        });
+        syncBrandStateFromResponse(updated.branding);
         onShowToast('Marketplace Settings saved and synchronized!');
       } catch (err: any) {
-        onShowToast(err?.message || 'Failed to save Marketplace Settings.');
+        const msg = err?.message || 'Failed to save Marketplace Settings.';
+        setFooterValidationError(msg);
+        onShowToast(msg);
       } finally {
         setSaving(false);
       }
@@ -1393,6 +1889,504 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
               })}
             </div>
           </div>
+
+          {footerValidationError && (
+            <div
+              role="alert"
+              className="bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl px-4 py-3 text-xs flex items-center gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+              <span>{footerValidationError}</span>
+            </div>
+          )}
+
+          {/* Footer Brand Description, Address & Contact Info Management */}
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2 font-display">
+                  <MapPin className="w-4 h-4 text-[#008080]" />
+                  <span>Footer Brand Description &amp; Company Contact Info</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Customize the tagline under the storefront footer logo along with your company address, support phone, and email details. Click Save Settings above to publish.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleRestoreDefaultBrandContact}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Restore Default Info</span>
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="footer-brand-description-input"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    Footer Brand Description / Tagline
+                  </label>
+                  <span className="text-[11px] text-slate-400 tabular-nums">
+                    {footerBrandDescription.length} / 500
+                  </span>
+                </div>
+                <textarea
+                  id="footer-brand-description-input"
+                  rows={3}
+                  maxLength={500}
+                  value={footerBrandDescription}
+                  onChange={(e) => {
+                    setFooterValidationError(null);
+                    setFooterBrandDescription(e.target.value);
+                  }}
+                  placeholder={DEFAULT_FOOTER_BRAND_DESCRIPTION}
+                  className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="footer-company-address-input"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+                  >
+                    <MapPin className="w-3.5 h-3.5 text-[#008080]" />
+                    <span>Company Address</span>
+                  </label>
+                  <span className="text-[11px] text-slate-400 tabular-nums">
+                    {footerCompanyAddress.length} / 300
+                  </span>
+                </div>
+                <input
+                  id="footer-company-address-input"
+                  type="text"
+                  maxLength={300}
+                  value={footerCompanyAddress}
+                  onChange={(e) => {
+                    setFooterValidationError(null);
+                    setFooterCompanyAddress(e.target.value);
+                  }}
+                  placeholder={DEFAULT_FOOTER_COMPANY_ADDRESS}
+                  className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="footer-contact-phone-input"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-[#008080]" />
+                      <span>Support Phone / Hotline</span>
+                    </label>
+                    <span className="text-[11px] text-slate-400 tabular-nums">
+                      {footerContactPhone.length} / 160
+                    </span>
+                  </div>
+                  <input
+                    id="footer-contact-phone-input"
+                    type="text"
+                    maxLength={160}
+                    value={footerContactPhone}
+                    onChange={(e) => {
+                      setFooterValidationError(null);
+                      setFooterContactPhone(e.target.value);
+                    }}
+                    placeholder={DEFAULT_FOOTER_CONTACT_PHONE}
+                    className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="footer-contact-email-input"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-[#008080]" />
+                      <span>Support &amp; Trade Email</span>
+                    </label>
+                    <span className="text-[11px] text-slate-400 tabular-nums">
+                      {footerContactEmail.length} / 160
+                    </span>
+                  </div>
+                  <input
+                    id="footer-contact-email-input"
+                    type="text"
+                    maxLength={160}
+                    value={footerContactEmail}
+                    onChange={(e) => {
+                      setFooterValidationError(null);
+                      setFooterContactEmail(e.target.value);
+                    }}
+                    placeholder={DEFAULT_FOOTER_CONTACT_EMAIL}
+                    className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Social Media Links Management */}
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2 font-display">
+                  <Share2 className="w-4 h-4 text-[#008080]" />
+                  <span>Social Media Links</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Add, edit, reorder, or toggle social media channels shown beneath the footer brand &amp; contact column. Only valid https:// or http:// URLs are allowed.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleOpenAddSocialLinkModal('facebook')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>+ Add Social Link</span>
+              </button>
+            </div>
+
+            {/* Quick-Add Platform Buttons */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold text-slate-500 mr-1">Quick Add:</span>
+              {SOCIAL_PLATFORM_PRESETS.slice(0, 7).map((preset) => (
+                <button
+                  key={preset.platform}
+                  type="button"
+                  onClick={() => handleOpenAddSocialLinkModal(preset.platform)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-teal-50 hover:border-teal-200 hover:text-[#008080] text-slate-700 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <SocialPlatformIcon platform={preset.platform} className="w-3.5 h-3.5" />
+                  <span>+ {preset.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {footerSocialLinks.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-5 text-center space-y-1.5">
+                <p className="text-xs font-semibold text-slate-700">
+                  No social media links configured yet
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Click <strong>+ Add Social Link</strong> or choose a platform preset above to connect Facebook, Instagram, YouTube, LinkedIn, X/Twitter, WhatsApp, or TikTok.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {footerSocialLinks.map((socialItem, idx) => (
+                  <div
+                    key={socialItem.id}
+                    className={`rounded-xl border p-4 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+                      socialItem.visible
+                        ? 'border-slate-200 bg-slate-50/50'
+                        : 'border-slate-200/70 bg-slate-100/70 opacity-80'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1 flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-[#008080] flex items-center justify-center shrink-0">
+                        <SocialPlatformIcon platform={socialItem.platform} className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold text-slate-900 truncate">
+                            {socialItem.label}
+                          </span>
+                          <span className="text-slate-300" aria-hidden="true">·</span>
+                          <span className="text-[11px] font-medium text-slate-500 capitalize">
+                            {socialItem.platform}
+                          </span>
+                          <span className="text-slate-300" aria-hidden="true">·</span>
+                          <span className="text-[11px] font-medium text-slate-500">
+                            {socialItem.visible ? 'Visible' : 'Hidden'}
+                          </span>
+                        </div>
+                        <code className="block text-xs font-mono text-[#008080] truncate">
+                          {socialItem.url}
+                        </code>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditSocialLinkModal(socialItem)}
+                        aria-label={`Edit ${socialItem.label || 'social'} social link`}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-[#008080] hover:border-teal-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSocialLinkVisibility(socialItem)}
+                        aria-pressed={socialItem.visible}
+                        aria-label={`${socialItem.visible ? 'Hide' : 'Show'} ${socialItem.label || 'social'} social link`}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                          socialItem.visible
+                            ? 'bg-teal-50 text-[#008080] border-teal-200 hover:bg-teal-100'
+                            : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        {socialItem.visible ? (
+                          <>
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Visible</span>
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff className="w-3.5 h-3.5" />
+                            <span>Hidden</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleMoveSocialLink(idx, -1)}
+                        disabled={idx === 0}
+                        aria-label={`Move ${socialItem.label || 'social'} social link up`}
+                        className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleMoveSocialLink(idx, 1)}
+                        disabled={idx === footerSocialLinks.length - 1}
+                        aria-label={`Move ${socialItem.label || 'social'} social link down`}
+                        className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSocialLink(socialItem.id)}
+                        aria-label={`Remove ${socialItem.label || 'social'} social link`}
+                        className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Footer Legal & Information Links Management */}
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2 font-display">
+                  <Link2 className="w-4 h-4 text-[#008080]" />
+                  <span>Footer Legal &amp; Information Links</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Customize labels, destination routes or URLs, order, and visibility for bottom footer links (About Us, Contact Us, Privacy Policy, Terms &amp; Conditions, or custom links). Click Save Settings above to publish.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleRestoreDefaultFooterLinks}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Restore Default Links</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenAddFooterLinkModal}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Add Link</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {footerLinks.map((linkItem, idx) => {
+                const excerpt = linkItem.content ? stripHtmlToPlainText(linkItem.content) : '';
+                return (
+                  <div
+                    key={linkItem.id}
+                    className={`rounded-xl border p-4 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+                      linkItem.visible
+                        ? 'border-slate-200 bg-slate-50/50'
+                        : 'border-slate-200/70 bg-slate-100/70 opacity-80'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-slate-900 truncate">
+                          {linkItem.label}
+                        </span>
+                        <span className="text-slate-300" aria-hidden="true">·</span>
+                        <code className="text-xs font-mono text-[#008080] break-all">
+                          {linkItem.url}
+                        </code>
+                        <span className="text-slate-300" aria-hidden="true">·</span>
+                        <span className="text-[11px] font-medium text-slate-500">
+                          {linkItem.visible ? 'Visible' : 'Hidden'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 truncate">
+                        {excerpt
+                          ? excerpt
+                          : linkItem.url.startsWith('http')
+                          ? 'External link destination'
+                          : 'Uses default page template unless custom details are added'}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditFooterLinkModal(linkItem)}
+                        aria-label={`Edit ${linkItem.label || 'link'}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-[#008080] hover:border-teal-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleFooterLinkVisibility(linkItem)}
+                        aria-pressed={linkItem.visible}
+                        aria-label={`${linkItem.visible ? 'Hide' : 'Show'} ${linkItem.label || 'link'}`}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                          linkItem.visible
+                            ? 'bg-teal-50 text-[#008080] border-teal-200 hover:bg-teal-100'
+                            : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        {linkItem.visible ? (
+                          <>
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Visible</span>
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff className="w-3.5 h-3.5" />
+                            <span>Hidden</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleMoveFooterLink(idx, -1)}
+                        disabled={idx === 0}
+                        aria-label={`Move ${linkItem.label || 'link'} up`}
+                        className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleMoveFooterLink(idx, 1)}
+                        disabled={idx === footerLinks.length - 1}
+                        aria-label={`Move ${linkItem.label || 'link'} down`}
+                        className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFooterLink(linkItem.id)}
+                        disabled={footerLinks.length <= 1}
+                        aria-label={`Remove ${linkItem.label || 'link'}`}
+                        className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <p className="text-[11px] text-slate-500">
+              Click <strong>+ Add Link</strong> or <strong>Edit</strong> to manage Page Name, Page URL, and formatted Details / Paragraph content. External <code className="font-mono text-slate-700">https://</code> links open in a new tab; internal routes render your saved page details automatically.
+            </p>
+          </div>
+
+          {/* Footer Copyright & Bottom Bar Text Management */}
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2 font-display">
+                  <FileText className="w-4 h-4 text-[#008080]" />
+                  <span>Footer Copyright &amp; Bottom Bar Text</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Edit the copyright notice and architectural statement displayed in the storefront footer bottom bar.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleRestoreDefaultCopyright}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Restore Default Text</span>
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="footer-copyright-input"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Bottom Bar Copyright Text
+                </label>
+                <span className="text-[11px] text-slate-400">
+                  {footerCopyrightText.length} / 300
+                </span>
+              </div>
+              <input
+                id="footer-copyright-input"
+                type="text"
+                maxLength={300}
+                value={footerCopyrightText}
+                onChange={(e) => {
+                  setFooterValidationError(null);
+                  setFooterCopyrightText(e.target.value);
+                }}
+                placeholder="© 2026 AR Market BD. All rights reserved..."
+                className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <span className="block text-[11px] font-semibold text-slate-500">
+                Storefront Bottom Bar Preview
+              </span>
+              <div className="rounded-xl bg-[#111827] border border-slate-800 px-4 py-3.5 flex items-center justify-between gap-3 text-xs text-slate-400">
+                <div className="truncate">
+                  {footerCopyrightText.trim() || DEFAULT_FOOTER_COPYRIGHT_TEXT}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       ) : (
         /* Standard Fallback for other general modules and Social & Footer Links */
@@ -1742,6 +2736,33 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
           </div>
         </div>
       )}
+
+      <FooterLinkEditorModal
+        isOpen={isFooterLinkModalOpen}
+        mode={footerLinkModalMode}
+        initialLink={editingFooterLink}
+        saving={savingFooterModal}
+        onClose={() => {
+          if (savingFooterModal) return;
+          setIsFooterLinkModalOpen(false);
+          setEditingFooterLink(null);
+        }}
+        onSave={handleSaveFooterLinkFromModal}
+      />
+
+      <SocialLinkEditorModal
+        isOpen={isSocialLinkModalOpen}
+        mode={socialLinkModalMode}
+        initialLink={editingSocialLink}
+        presetPlatform={presetSocialPlatform}
+        saving={savingSocialModal}
+        onClose={() => {
+          if (savingSocialModal) return;
+          setIsSocialLinkModalOpen(false);
+          setEditingSocialLink(null);
+        }}
+        onSave={handleSaveSocialLinkFromModal}
+      />
     </div>
   );
 };

@@ -11,6 +11,7 @@ import { ImportPage } from './pages/ImportPage';
 import { SellersPage } from './pages/SellersPage';
 import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
+import { FooterInfoPage } from './pages/FooterInfoPage';
 import { MarketFeedPage } from './pages/MarketFeedPage';
 import { AuthPage } from './pages/AuthPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
@@ -111,11 +112,22 @@ export default function App() {
     if (clean.includes('account') || clean.includes('my-account')) {
       return 'account';
     }
+    if (
+      clean === 'privacy-policy' ||
+      clean === 'terms-and-conditions' ||
+      clean === 'privacy' ||
+      clean === 'terms'
+    ) {
+      return 'footer-page';
+    }
     return 'home';
   };
 
   const [activePage, setActivePage] = useState<string>(() =>
     getPageFromPath(window.location.pathname)
+  );
+  const [currentPath, setCurrentPath] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
   );
 
   const [trackingOrderId, setTrackingOrderId] = useState<string>(() => {
@@ -168,9 +180,10 @@ export default function App() {
   // 100% Real Database Products List State (Zero mock data fallback)
   const [productsList, setProductsList] = useState<Product[]>([]);
 
-  const fetchDynamicProducts = async () => {
+  const fetchDynamicProducts = async (signal?: AbortSignal, attempt = 0): Promise<void> => {
     try {
-      const res = await fetch('/api/products/public');
+      const res = await fetch('/api/products/public', { signal });
+      if (signal?.aborted) return;
       if (res.ok) {
         const data = await res.json();
         if (data.success && Array.isArray(data.products)) {
@@ -221,8 +234,32 @@ export default function App() {
                 levelLabel: p.seller_level_label || undefined,
                 badgeUrl: p.seller_badge_url || undefined,
               },
-              moq: p.moq ? Number(p.moq) : (segment === 'wholesale' ? 10 : 1),
-              originCountry: p.country_source || undefined,
+              moq: p.minimum_order_quantity ? Number(p.minimum_order_quantity) : (p.moq ? Number(p.moq) : (segment === 'wholesale' ? 10 : 1)),
+              originCountry: p.origin_country || p.country_source || undefined,
+              origin_country: p.origin_country || p.country_source || undefined,
+              vendor_type: p.vendor_type || undefined,
+              packaging_type: p.packaging_type || undefined,
+              unit_weight: p.unit_weight !== undefined && p.unit_weight !== null ? Number(p.unit_weight) : undefined,
+              carton_weight: p.carton_weight !== undefined && p.carton_weight !== null ? Number(p.carton_weight) : undefined,
+              pieces_per_carton: p.pieces_per_carton !== undefined && p.pieces_per_carton !== null ? Number(p.pieces_per_carton) : undefined,
+              unit_cbm: p.unit_cbm !== undefined && p.unit_cbm !== null ? Number(p.unit_cbm) : undefined,
+              carton_cbm: p.carton_cbm !== undefined && p.carton_cbm !== null ? Number(p.carton_cbm) : undefined,
+              cbm_input_mode: p.cbm_input_mode || undefined,
+              dim_length_cm: p.dim_length_cm !== undefined && p.dim_length_cm !== null ? Number(p.dim_length_cm) : undefined,
+              dim_width_cm: p.dim_width_cm !== undefined && p.dim_width_cm !== null ? Number(p.dim_width_cm) : undefined,
+              dim_height_cm: p.dim_height_cm !== undefined && p.dim_height_cm !== null ? Number(p.dim_height_cm) : undefined,
+              minimum_order_quantity: p.minimum_order_quantity !== undefined && p.minimum_order_quantity !== null ? Number(p.minimum_order_quantity) : (p.moq ? Number(p.moq) : undefined),
+              minimum_order_unit: p.minimum_order_unit || undefined,
+              air_shipping_enabled: Boolean(p.air_shipping_enabled),
+              air_calculation_method: p.air_calculation_method || null,
+              air_rate_per_kg: p.air_rate_per_kg !== undefined && p.air_rate_per_kg !== null ? Number(p.air_rate_per_kg) : undefined,
+              air_rate_per_cbm: p.air_rate_per_cbm !== undefined && p.air_rate_per_cbm !== null ? Number(p.air_rate_per_cbm) : undefined,
+              air_fixed_cost: p.air_fixed_cost !== undefined && p.air_fixed_cost !== null ? Number(p.air_fixed_cost) : undefined,
+              sea_shipping_enabled: Boolean(p.sea_shipping_enabled),
+              sea_calculation_method: p.sea_calculation_method || null,
+              sea_rate_per_kg: p.sea_rate_per_kg !== undefined && p.sea_rate_per_kg !== null ? Number(p.sea_rate_per_kg) : undefined,
+              sea_rate_per_cbm: p.sea_rate_per_cbm !== undefined && p.sea_rate_per_cbm !== null ? Number(p.sea_rate_per_cbm) : undefined,
+              sea_fixed_cost: p.sea_fixed_cost !== undefined && p.sea_fixed_cost !== null ? Number(p.sea_fixed_cost) : undefined,
               shippingTime: segment === 'import' ? '4-7 Business Days (Air Express)' : '1-3 Days (Standard)',
               inStock: numericStock > 0 && normalizedStatus !== 'out_of_stock' && normalizedStatus !== 'draft' && normalizedStatus !== 'archived',
               stock: numericStock,
@@ -250,24 +287,42 @@ export default function App() {
               p.status !== 'archived'
           );
 
-          setProductsList(mappedDb);
+          if (!signal?.aborted) {
+            setProductsList(mappedDb);
+          }
         }
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (signal?.aborted || err?.name === 'AbortError') return;
+      const isHttpEnv =
+        typeof window !== 'undefined' &&
+        typeof window.location?.origin === 'string' &&
+        window.location.origin.startsWith('http');
+      if (isHttpEnv && attempt === 0 && err instanceof TypeError) {
+        await new Promise((r) => setTimeout(r, 350));
+        if (!signal?.aborted) {
+          return fetchDynamicProducts(signal, 1);
+        }
+        return;
+      }
       console.error('Failed to fetch dynamic products:', err);
     }
   };
 
   useEffect(() => {
-    fetchDynamicProducts();
+    const controller = new AbortController();
+    fetchDynamicProducts(controller.signal);
+    return () => controller.abort();
   }, [activePage]);
 
   useEffect(() => {
+    const controller = new AbortController();
     const onProductsUpdated = () => {
-      fetchDynamicProducts();
+      fetchDynamicProducts(controller.signal);
     };
     window.addEventListener('products-updated', onProductsUpdated);
     return () => {
+      controller.abort();
       window.removeEventListener('products-updated', onProductsUpdated);
     };
   }, []);
@@ -455,6 +510,7 @@ export default function App() {
     } catch {
       // In constrained iframe environments, pushState is silently handled
     }
+    setCurrentPath(targetUrl.split(/[?#]/)[0] || '/');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -485,6 +541,7 @@ export default function App() {
       } else if (path === '/profile') {
         setSelectedProfileId('');
       }
+      setCurrentPath(path || '/');
       setActivePage(page);
     };
     window.addEventListener('popstate', onPopState);
@@ -510,11 +567,53 @@ export default function App() {
     applyFaviconAndSiteIcon(siteBranding.faviconUrl);
   }, [siteBranding.faviconUrl]);
 
+  const normalizedCurrentPath = useMemo(() => {
+    const clean = (currentPath || '/').split(/[?#]/)[0].replace(/^\/+|\/+$/g, '').toLowerCase();
+    return clean ? `/${clean}` : '/';
+  }, [currentPath]);
+
+  const findFooterLinkForPath = (targetPath: string) => {
+    const norm = targetPath.split(/[?#]/)[0].replace(/^\/+|\/+$/g, '').toLowerCase();
+    const slashNorm = norm ? `/${norm}` : '/';
+    return (
+      siteBranding.footerLegalLinks?.find((item) => {
+        const rawUrl = (item.url || '').trim();
+        if (rawUrl.startsWith('#')) {
+          return rawUrl.slice(1).toLowerCase() === norm;
+        }
+        if (!rawUrl.startsWith('/')) return false;
+        const itemNorm = rawUrl.split(/[?#]/)[0].replace(/^\/+|\/+$/g, '').toLowerCase();
+        return (itemNorm ? `/${itemNorm}` : '/') === slashNorm;
+      }) || null
+    );
+  };
+
+  useEffect(() => {
+    if (normalizedCurrentPath === '/' || activePage !== 'home') return;
+    const matched = findFooterLinkForPath(normalizedCurrentPath);
+    if (matched) {
+      setActivePage('footer-page');
+    }
+  }, [normalizedCurrentPath, activePage, siteBranding.footerLegalLinks]);
+
+  const matchedAboutLink = useMemo(
+    () => findFooterLinkForPath('/about'),
+    [siteBranding.footerLegalLinks]
+  );
+  const matchedContactLink = useMemo(
+    () => findFooterLinkForPath('/contact'),
+    [siteBranding.footerLegalLinks]
+  );
+  const matchedDynamicFooterLink = useMemo(
+    () => findFooterLinkForPath(normalizedCurrentPath),
+    [normalizedCurrentPath, siteBranding.footerLegalLinks]
+  );
+
   // Cart Handlers
   const handleAddToCart = (
     product: Product,
     quantity = 1,
-    attributes?: { selectedColor?: string; selectedSize?: string }
+    attributes?: { selectedColor?: string; selectedSize?: string; selectedShippingMethod?: 'air' | 'sea' }
   ): boolean => {
     const isOutOfStock =
       !product.inStock ||
@@ -529,6 +628,7 @@ export default function App() {
     const prodAttrs = resolveProductAttributes(product);
     const chosenColor = attributes?.selectedColor?.trim() || undefined;
     const chosenSize = attributes?.selectedSize?.trim() || undefined;
+    const chosenShippingMethod = attributes?.selectedShippingMethod;
 
     if (
       (prodAttrs.colors.length > 0 && !chosenColor) ||
@@ -538,6 +638,14 @@ export default function App() {
       handleNavigatePage('product-detail', `/product/${product.id}`);
       return false;
     }
+
+    const segLower = String(product.segment || '').toLowerCase();
+    const vtLower = String((product as any).vendor_type || '').toLowerCase();
+    const isImpOrWhs = segLower === 'import' || segLower === 'wholesale' || vtLower.includes('import') || vtLower.includes('wholesal');
+    const minMoq = isImpOrWhs
+      ? Math.max(1, Math.floor(Number(product.minimum_order_quantity ?? product.moq ?? (segLower === 'wholesale' ? 10 : 1)) || 1))
+      : 1;
+    const effectiveQty = Math.max(minMoq, Math.floor(Number(quantity) || 1));
 
     const targetVariantKey = getCartVariantKey(product.id, chosenColor, chosenSize);
     let exceededStock = false;
@@ -549,7 +657,8 @@ export default function App() {
         .filter((item) => item.product.id === product.id)
         .reduce((sum, item) => sum + item.quantity, 0);
       const otherVariantsQty = totalExistingProductQty - (existing ? existing.quantity : 0);
-      const desiredTotalProductQty = totalExistingProductQty + quantity;
+      const qtyToAdd = existing ? Math.max(1, Math.floor(Number(quantity) || 1)) : effectiveQty;
+      const desiredTotalProductQty = totalExistingProductQty + qtyToAdd;
 
       if (typeof product.stock === 'number' && desiredTotalProductQty > product.stock) {
         exceededStock = true;
@@ -564,6 +673,7 @@ export default function App() {
                   quantity: clampedVariantQty,
                   selectedColor: chosenColor,
                   selectedSize: chosenSize,
+                  selectedShippingMethod: chosenShippingMethod ?? item.selectedShippingMethod,
                   variantKey: targetVariantKey,
                 }
               : item
@@ -577,6 +687,7 @@ export default function App() {
                 quantity: remainingAllowed,
                 selectedColor: chosenColor,
                 selectedSize: chosenSize,
+                selectedShippingMethod: chosenShippingMethod,
                 variantKey: targetVariantKey,
               },
             ]
@@ -589,9 +700,10 @@ export default function App() {
             ? {
                 ...item,
                 product,
-                quantity: item.quantity + quantity,
+                quantity: item.quantity + qtyToAdd,
                 selectedColor: chosenColor,
                 selectedSize: chosenSize,
+                selectedShippingMethod: chosenShippingMethod ?? item.selectedShippingMethod,
                 variantKey: targetVariantKey,
               }
             : item
@@ -601,9 +713,10 @@ export default function App() {
         ...prev,
         {
           product,
-          quantity,
+          quantity: effectiveQty,
           selectedColor: chosenColor,
           selectedSize: chosenSize,
+          selectedShippingMethod: chosenShippingMethod,
           variantKey: targetVariantKey,
         },
       ];
@@ -626,7 +739,7 @@ export default function App() {
   const handleBuyNow = (
     product: Product,
     quantity = 1,
-    attributes?: { selectedColor?: string; selectedSize?: string }
+    attributes?: { selectedColor?: string; selectedSize?: string; selectedShippingMethod?: 'air' | 'sea' }
   ) => {
     const isOutOfStock =
       !product.inStock ||
@@ -665,8 +778,25 @@ export default function App() {
           typeof item.product.stock === 'number' && item.product.stock > 0
             ? Math.max(1, item.product.stock - otherVariantsQty)
             : Infinity;
-        const safeQty = Math.max(1, Math.min(quantity, maxStock));
+        const segLower = String(item.product.segment || '').toLowerCase();
+        const vtLower = String((item.product as any).vendor_type || '').toLowerCase();
+        const minMoq =
+          segLower === 'import' || segLower === 'wholesale' || vtLower.includes('import') || vtLower.includes('wholesal')
+            ? Math.max(1, Math.floor(Number(item.product.minimum_order_quantity ?? item.product.moq ?? 1) || 1))
+            : 1;
+        const safeQty = Math.max(minMoq, Math.min(Math.floor(quantity), maxStock));
         return { ...item, quantity: safeQty };
+      });
+    });
+  };
+
+  const handleUpdateCartShippingMethod = (targetKey: string, method: 'air' | 'sea') => {
+    setCart((prev) => {
+      const hasExactVariant = prev.some((item) => getCartItemMatchKey(item) === targetKey);
+      return prev.map((item) => {
+        const itemKey = getCartItemMatchKey(item);
+        const matches = hasExactVariant ? itemKey === targetKey : item.product.id === targetKey;
+        return matches ? { ...item, selectedShippingMethod: method } : item;
       });
     });
   };
@@ -1044,9 +1174,21 @@ export default function App() {
           />
         )}
 
-        {activePage === 'about' && <AboutPage />}
+        {activePage === 'about' && (
+          <AboutPage customLink={matchedAboutLink} onNavigatePage={handleNavigatePage} />
+        )}
 
-        {activePage === 'contact' && <ContactPage />}
+        {activePage === 'contact' && (
+          <ContactPage customLink={matchedContactLink} onNavigatePage={handleNavigatePage} />
+        )}
+
+        {activePage === 'footer-page' && (
+          <FooterInfoPage
+            linkItem={matchedDynamicFooterLink}
+            requestedPath={normalizedCurrentPath}
+            onNavigatePage={handleNavigatePage}
+          />
+        )}
 
         {activePage === 'blog' && (
           <BlogListPage onNavigatePage={handleNavigatePage} />
@@ -1225,6 +1367,7 @@ export default function App() {
               cart={cart}
               onClearCart={() => setCart([])}
               onUpdateQuantity={handleUpdateCartQuantity}
+              onUpdateShippingMethod={handleUpdateCartShippingMethod}
               onRemoveItem={handleRemoveFromCart}
               onNavigatePage={handleNavigatePage}
               onShowToast={showToast}
