@@ -3,13 +3,11 @@ import { HeroSlider } from '../components/HeroSlider';
 import { PopularCategories } from '../components/PopularCategories';
 import { SpecialOfferSection } from '../components/SpecialOfferSection';
 import { TrendingProducts } from '../components/TrendingProducts';
-import { HomeBlogSection } from '../components/HomeBlogSection';
 import { BestProducts } from '../components/BestProducts';
 import { FeaturedProducts } from '../components/FeaturedProducts';
 import { PopularBrands } from '../components/PopularBrands';
 import { ProductSegments } from '../components/ProductSegments';
 import { FeaturedSellers } from '../components/FeaturedSellers';
-import { MarketFeed } from '../components/MarketFeed';
 import { SobaiAIDrawer } from '../components/SobaiAIDrawer';
 import { Product, MarketFeedPost, Seller } from '../types/marketplace';
 
@@ -25,8 +23,8 @@ interface HomePageProps {
   onSelectBrand: (brandName: string) => void;
   onOpenCategoriesModal: () => void;
   onOpenBrandsModal: () => void;
-  onJoinDiscussion: () => void;
-  onViewPost: (post: MarketFeedPost) => void;
+  onJoinDiscussion?: () => void;
+  onViewPost?: (post: MarketFeedPost) => void;
   onVisitSeller: (seller: Seller) => void;
 }
 
@@ -93,9 +91,6 @@ export const HomePage: React.FC<HomePageProps> = ({
         onQuickView={onQuickView}
       />
 
-      {/* FROM THE AR MARKET BLOG (Latest 3 Published Posts) */}
-      <HomeBlogSection onNavigatePage={onNavigatePage} />
-
       {/* FEATURED PRODUCTS SECTION (Dynamically visible only if featured products exist) */}
       <FeaturedProducts
         products={products}
@@ -147,12 +142,6 @@ export const HomePage: React.FC<HomePageProps> = ({
           onNavigatePage('user-profile', `/profile/${encodeURIComponent(seller.id)}`)
         }
         onBrowseAllSellers={() => onNavigatePage('sellers')}
-      />
-
-      {/* 9. MARKET FEED SECTION */}
-      <MarketFeed
-        onJoinDiscussion={onJoinDiscussion}
-        onViewPost={onViewPost}
       />
 
       {/* SOB AI SHOPPING ASSISTANT DRAWER */}

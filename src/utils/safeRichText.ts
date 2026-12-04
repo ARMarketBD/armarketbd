@@ -90,6 +90,28 @@ export function sanitizeSocialLinkUrl(rawUrl: unknown): string | null {
   }
 }
 
+export function buildSafeTelHref(rawPhone: unknown): string | null {
+  if (typeof rawPhone !== 'string') return null;
+  const firstSegment = rawPhone.split(/[\/,|]/)[0]?.trim() || '';
+  if (!firstSegment || /[<>]/.test(firstSegment)) return null;
+  const normalized = firstSegment.replace(/[^\d+]/g, '');
+  const cleanPlus = normalized.startsWith('+')
+    ? `+${normalized.slice(1).replace(/\+/g, '')}`
+    : normalized.replace(/\+/g, '');
+  const digitCount = cleanPlus.replace(/\D/g, '').length;
+  if (digitCount < 5 || digitCount > 18) return null;
+  return `tel:${cleanPlus}`;
+}
+
+export function buildSafeMailtoHref(rawEmail: unknown): string | null {
+  if (typeof rawEmail !== 'string') return null;
+  const trimmed = rawEmail.trim();
+  if (!trimmed || /[<>\\]/.test(trimmed)) return null;
+  const match = trimmed.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+  if (!match) return null;
+  return `mailto:${match[0]}`;
+}
+
 function escapeHtmlAttr(value: string): string {
   return value
     .replace(/&/g, '&amp;')

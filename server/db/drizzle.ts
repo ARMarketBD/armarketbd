@@ -713,6 +713,7 @@ export function initializeDatabase() {
       footer_company_address TEXT,
       footer_contact_phone TEXT,
       footer_contact_email TEXT,
+      footer_contact_hours TEXT,
       footer_social_links_json TEXT,
       updated_by TEXT,
       updated_at TEXT NOT NULL
@@ -751,6 +752,9 @@ export function initializeDatabase() {
     }
     if (!brandingCols.includes('footer_contact_email')) {
       sqlite.exec('ALTER TABLE site_branding ADD COLUMN footer_contact_email TEXT;');
+    }
+    if (!brandingCols.includes('footer_contact_hours')) {
+      sqlite.exec('ALTER TABLE site_branding ADD COLUMN footer_contact_hours TEXT;');
     }
     if (!brandingCols.includes('footer_social_links_json')) {
       sqlite.exec('ALTER TABLE site_branding ADD COLUMN footer_social_links_json TEXT;');

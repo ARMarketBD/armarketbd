@@ -104,6 +104,7 @@ describe('Branding Service & RBAC Validation', () => {
             footer_company_address = ?,
             footer_contact_phone = ?,
             footer_contact_email = ?,
+            footer_contact_hours = ?,
             footer_social_links_json = ?,
             updated_by = ?,
             updated_at = ?
@@ -123,6 +124,7 @@ describe('Branding Service & RBAC Validation', () => {
           initialSnapshot.footer_company_address ?? null,
           initialSnapshot.footer_contact_phone ?? null,
           initialSnapshot.footer_contact_email ?? null,
+          initialSnapshot.footer_contact_hours ?? null,
           initialSnapshot.footer_social_links_json ?? null,
           initialSnapshot.updated_by,
           initialSnapshot.updated_at

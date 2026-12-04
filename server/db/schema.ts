@@ -525,6 +525,7 @@ export const siteBrandingTable = sqliteTable('site_branding', {
   footer_company_address: text('footer_company_address'),
   footer_contact_phone: text('footer_contact_phone'),
   footer_contact_email: text('footer_contact_email'),
+  footer_contact_hours: text('footer_contact_hours'),
   footer_social_links_json: text('footer_social_links_json'),
   updated_by: text('updated_by'),
   updated_at: text('updated_at').notNull(),

@@ -4011,6 +4011,7 @@ adminRouter.post('/marketplace-settings', (req: Request, res: Response): void =>
     const hasFooterCompanyAddress = Object.prototype.hasOwnProperty.call(body, 'footerCompanyAddress');
     const hasFooterContactPhone = Object.prototype.hasOwnProperty.call(body, 'footerContactPhone');
     const hasFooterContactEmail = Object.prototype.hasOwnProperty.call(body, 'footerContactEmail');
+    const hasFooterContactHours = Object.prototype.hasOwnProperty.call(body, 'footerContactHours');
     const hasFooterSocialLinks = Object.prototype.hasOwnProperty.call(body, 'footerSocialLinks');
 
     const state = saveMarketplaceGovernanceSettings({
@@ -4023,6 +4024,7 @@ adminRouter.post('/marketplace-settings', (req: Request, res: Response): void =>
       ...(hasFooterCompanyAddress ? { footerCompanyAddress: body.footerCompanyAddress } : {}),
       ...(hasFooterContactPhone ? { footerContactPhone: body.footerContactPhone } : {}),
       ...(hasFooterContactEmail ? { footerContactEmail: body.footerContactEmail } : {}),
+      ...(hasFooterContactHours ? { footerContactHours: body.footerContactHours } : {}),
       ...(hasFooterSocialLinks ? { footerSocialLinks: body.footerSocialLinks } : {}),
       actor: {
         id: req.user?.id,
@@ -4044,6 +4046,7 @@ adminRouter.post('/marketplace-settings', (req: Request, res: Response): void =>
       footerCompanyAddress: state.branding.footerCompanyAddress,
       footerContactPhone: state.branding.footerContactPhone,
       footerContactEmail: state.branding.footerContactEmail,
+      footerContactHours: state.branding.footerContactHours,
       footerSocialLinks: state.branding.footerSocialLinks,
       updatedAt: state.governance.updatedAt,
     };

@@ -45,6 +45,7 @@ import {
   MapPin,
   Phone,
   Mail,
+  Clock,
 } from 'lucide-react';
 import { AdminViewKey } from '../AdminSidebar';
 import {
@@ -60,6 +61,7 @@ import {
   DEFAULT_FOOTER_COMPANY_ADDRESS,
   DEFAULT_FOOTER_CONTACT_EMAIL,
   DEFAULT_FOOTER_CONTACT_PHONE,
+  DEFAULT_FOOTER_CONTACT_HOURS,
   DEFAULT_FOOTER_COPYRIGHT_TEXT,
   DEFAULT_FOOTER_LEGAL_LINKS,
   FooterLegalLinkItem,
@@ -387,6 +389,9 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
   const [footerContactEmail, setFooterContactEmail] = useState<string>(
     () => getCachedSiteBranding().footerContactEmail ?? DEFAULT_FOOTER_CONTACT_EMAIL
   );
+  const [footerContactHours, setFooterContactHours] = useState<string>(
+    () => getCachedSiteBranding().footerContactHours ?? DEFAULT_FOOTER_CONTACT_HOURS
+  );
   const [footerSocialLinks, setFooterSocialLinks] = useState<FooterSocialLinkItem[]>(() =>
     (getCachedSiteBranding().footerSocialLinks || []).map((item) => ({ ...item }))
   );
@@ -443,6 +448,9 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
           );
           setFooterContactEmail(
             state.branding.footerContactEmail ?? DEFAULT_FOOTER_CONTACT_EMAIL
+          );
+          setFooterContactHours(
+            state.branding.footerContactHours ?? DEFAULT_FOOTER_CONTACT_HOURS
           );
           setFooterSocialLinks(
             (state.branding.footerSocialLinks || []).map((item) => ({ ...item }))
@@ -577,6 +585,9 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
     }
     if (updatedBranding.footerContactEmail !== undefined) {
       setFooterContactEmail(updatedBranding.footerContactEmail);
+    }
+    if (updatedBranding.footerContactHours !== undefined) {
+      setFooterContactHours(updatedBranding.footerContactHours);
     }
     if (updatedBranding.footerSocialLinks) {
       setFooterSocialLinks(updatedBranding.footerSocialLinks.map((item) => ({ ...item })));
@@ -836,6 +847,7 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
     setFooterCompanyAddress(DEFAULT_FOOTER_COMPANY_ADDRESS);
     setFooterContactPhone(DEFAULT_FOOTER_CONTACT_PHONE);
     setFooterContactEmail(DEFAULT_FOOTER_CONTACT_EMAIL);
+    setFooterContactHours(DEFAULT_FOOTER_CONTACT_HOURS);
   };
 
   const handleRestoreDefaultCopyright = () => {
@@ -926,6 +938,14 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
         return;
       }
 
+      const cleanContactHours = footerContactHours.replace(/[<>]/g, '').trim();
+      if (cleanContactHours.length > 160) {
+        const msg = 'Working hours must be 160 characters or fewer.';
+        setFooterValidationError(msg);
+        onShowToast(msg);
+        return;
+      }
+
       const normalizedSocials: FooterSocialLinkItem[] = [];
       for (let i = 0; i < footerSocialLinks.length; i += 1) {
         const item = footerSocialLinks[i];
@@ -974,6 +994,7 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
           footerCompanyAddress: cleanCompanyAddress,
           footerContactPhone: cleanContactPhone,
           footerContactEmail: cleanContactEmail,
+          footerContactHours: cleanContactHours,
           footerSocialLinks: normalizedSocials,
         });
         syncBrandStateFromResponse(updated.branding);
@@ -2027,6 +2048,33 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                       setFooterContactEmail(e.target.value);
                     }}
                     placeholder={DEFAULT_FOOTER_CONTACT_EMAIL}
+                    className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                  />
+                </div>
+
+                <div className="space-y-1.5 pt-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="footer-contact-hours-input"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+                    >
+                      <Clock className="w-3.5 h-3.5 text-[#008080]" />
+                      <span>Working / Support Hours (Optional)</span>
+                    </label>
+                    <span className="text-[11px] text-slate-400 tabular-nums">
+                      {footerContactHours.length} / 160
+                    </span>
+                  </div>
+                  <input
+                    id="footer-contact-hours-input"
+                    type="text"
+                    maxLength={160}
+                    value={footerContactHours}
+                    onChange={(e) => {
+                      setFooterValidationError(null);
+                      setFooterContactHours(e.target.value);
+                    }}
+                    placeholder={DEFAULT_FOOTER_CONTACT_HOURS}
                     className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                   />
                 </div>

@@ -60,6 +60,9 @@ export const DEFAULT_FOOTER_CONTACT_PHONE =
 export const DEFAULT_FOOTER_CONTACT_EMAIL =
   'support@armarketbd.com · trade@armarketbd.com';
 
+export const DEFAULT_FOOTER_CONTACT_HOURS =
+  'Sat–Thu: 9:00 AM – 10:00 PM · 24/7 Escrow Support';
+
 export type SocialPlatform =
   | 'facebook'
   | 'instagram'
@@ -93,6 +96,7 @@ export interface SiteBranding {
   footerCompanyAddress: string;
   footerContactPhone: string;
   footerContactEmail: string;
+  footerContactHours: string;
   footerSocialLinks: FooterSocialLinkItem[];
   updatedAt: string;
   updatedBy: string | null;
@@ -143,6 +147,7 @@ interface SiteBrandingRow {
   footer_company_address: string | null;
   footer_contact_phone: string | null;
   footer_contact_email: string | null;
+  footer_contact_hours: string | null;
   footer_social_links_json: string | null;
   updated_by: string | null;
   updated_at: string;
@@ -336,6 +341,17 @@ export function validateFooterContactEmailInput(rawText: unknown): string {
   return clean;
 }
 
+export function validateFooterContactHoursInput(rawText: unknown): string {
+  if (typeof rawText !== 'string') {
+    throw new BrandingValidationError('Working hours must be a string.', 400);
+  }
+  const clean = rawText.replace(/[<>]/g, '').trim();
+  if (clean.length > 160) {
+    throw new BrandingValidationError('Working hours must not exceed 160 characters.', 400);
+  }
+  return clean;
+}
+
 const VALID_SOCIAL_PLATFORMS = new Set<SocialPlatform>([
   'facebook',
   'instagram',
@@ -498,6 +514,10 @@ function mapRowToBranding(row: SiteBrandingRow): SiteBranding {
     row.footer_contact_email !== null && row.footer_contact_email !== undefined
       ? row.footer_contact_email.trim()
       : DEFAULT_FOOTER_CONTACT_EMAIL;
+  const contactHours =
+    row.footer_contact_hours !== null && row.footer_contact_hours !== undefined
+      ? row.footer_contact_hours.trim()
+      : DEFAULT_FOOTER_CONTACT_HOURS;
 
   return {
     dashboardLogoUrl: row.dashboard_logo_url || null,
@@ -510,6 +530,7 @@ function mapRowToBranding(row: SiteBrandingRow): SiteBranding {
     footerCompanyAddress: companyAddress,
     footerContactPhone: contactPhone,
     footerContactEmail: contactEmail,
+    footerContactHours: contactHours,
     footerSocialLinks: parseStoredSocialLinks(row.footer_social_links_json),
     updatedAt: row.updated_at,
     updatedBy: row.updated_by || null,
@@ -963,6 +984,7 @@ export function saveMarketplaceGovernanceSettings(params: {
   footerCompanyAddress?: string;
   footerContactPhone?: string;
   footerContactEmail?: string;
+  footerContactHours?: string;
   footerSocialLinks?: FooterSocialLinkItem[];
   actor?: { id?: string; name?: string; email?: string; role?: string };
   ip?: string;
@@ -977,6 +999,7 @@ export function saveMarketplaceGovernanceSettings(params: {
     footerCompanyAddress,
     footerContactPhone,
     footerContactEmail,
+    footerContactHours,
     footerSocialLinks,
     actor,
     ip,
@@ -1011,6 +1034,10 @@ export function saveMarketplaceGovernanceSettings(params: {
     footerContactEmail !== undefined
       ? validateFooterContactEmailInput(footerContactEmail)
       : existingRow.footer_contact_email;
+  const nextContactHours =
+    footerContactHours !== undefined
+      ? validateFooterContactHoursInput(footerContactHours)
+      : existingRow.footer_contact_hours;
   const nextSocialLinksJson =
     footerSocialLinks !== undefined
       ? JSON.stringify(validateFooterSocialLinksInput(footerSocialLinks))
@@ -1028,6 +1055,7 @@ export function saveMarketplaceGovernanceSettings(params: {
            footer_company_address = ?,
            footer_contact_phone = ?,
            footer_contact_email = ?,
+           footer_contact_hours = ?,
            footer_social_links_json = ?,
            updated_by = ?,
            updated_at = ?
@@ -1043,6 +1071,7 @@ export function saveMarketplaceGovernanceSettings(params: {
       nextCompanyAddress ?? null,
       nextContactPhone ?? null,
       nextContactEmail ?? null,
+      nextContactHours ?? null,
       nextSocialLinksJson ?? null,
       actorLabel,
       nowIso

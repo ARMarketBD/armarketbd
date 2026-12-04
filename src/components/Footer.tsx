@@ -2,9 +2,7 @@ import React, { useState } from 'react';
 import {
   Store,
   Mail,
-  ArrowRight,
   ShieldCheck,
-  CheckCircle,
   Truck,
   CreditCard,
   Phone,
@@ -17,9 +15,10 @@ import {
   DEFAULT_FOOTER_COMPANY_ADDRESS,
   DEFAULT_FOOTER_COPYRIGHT_TEXT,
   DEFAULT_FOOTER_LEGAL_LINKS,
+  DEFAULT_FOOTER_CONTACT_HOURS,
   sanitizeFooterLinkHref,
 } from '../services/brandingService';
-import { sanitizeSocialLinkUrl } from '../utils/safeRichText';
+import { sanitizeSocialLinkUrl, buildSafeTelHref, buildSafeMailtoHref } from '../utils/safeRichText';
 import { SocialPlatformIcon } from './SocialPlatformIcon';
 
 const INTERNAL_PAGE_ROUTE_MAP: Record<string, string> = {
@@ -65,23 +64,14 @@ export const Footer: React.FC<FooterProps> = ({
     footerCompanyAddress,
     footerContactPhone,
     footerContactEmail,
+    footerContactHours,
     footerSocialLinks,
   } = useSiteBranding();
   const [logoError, setLogoError] = useState(false);
-  const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
 
   React.useEffect(() => {
     setLogoError(false);
   }, [storefrontLogoUrl]);
-
-  const handleSubscribe = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (email.trim()) {
-      setSubscribed(true);
-      setEmail('');
-    }
-  };
 
   return (
     <footer id="footer" className="bg-[#111827] text-slate-300 pt-12 pb-10 border-t border-slate-800">
@@ -129,7 +119,7 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
         </div>
 
-        {/* Main Footer Links & Newsletter */}
+        {/* Main Footer Links & Contact Us */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 py-12">
           {/* Company Brand Column */}
           <div className="md:col-span-2 lg:col-span-3 space-y-4">
@@ -162,25 +152,6 @@ export const Footer: React.FC<FooterProps> = ({
             >
               {footerBrandDescription?.trim() || DEFAULT_FOOTER_BRAND_DESCRIPTION}
             </p>
-
-            <div className="space-y-2 text-xs text-slate-400 pt-2">
-              <div data-testid="footer-company-address" className="flex items-start gap-2">
-                <MapPin className="w-4 h-4 text-[#008080] shrink-0 mt-0.5" />
-                <span>{footerCompanyAddress?.trim() || DEFAULT_FOOTER_COMPANY_ADDRESS}</span>
-              </div>
-              {footerContactPhone?.trim() && (
-                <div data-testid="footer-contact-phone" className="flex items-start gap-2">
-                  <Phone className="w-4 h-4 text-[#008080] shrink-0 mt-0.5" />
-                  <span>{footerContactPhone.trim()}</span>
-                </div>
-              )}
-              {footerContactEmail?.trim() && (
-                <div data-testid="footer-contact-email" className="flex items-start gap-2">
-                  <Mail className="w-4 h-4 text-[#008080] shrink-0 mt-0.5" />
-                  <span>{footerContactEmail.trim()}</span>
-                </div>
-              )}
-            </div>
 
             {(() => {
               const visibleSocials = (footerSocialLinks || [])
@@ -376,45 +347,61 @@ export const Footer: React.FC<FooterProps> = ({
             </ul>
           </div>
 
-          {/* Newsletter Signup Column */}
-          <div className="lg:col-span-3 space-y-3">
+          {/* Contact Us Column (Replaces Newsletter Signup) */}
+          <div className="lg:col-span-3 space-y-3" data-testid="footer-contact-us-section">
             <h3 className="text-xs font-bold uppercase tracking-wider text-white">
-              Newsletter Signup
+              Contact Us
             </h3>
-            <p className="text-xs text-slate-400">
-              Subscribe to weekly drops, factory clearance alerts, and customs tariff updates.
-            </p>
-
-            {subscribed ? (
-              <div className="p-3 bg-[#008080]/20 border border-[#008080] rounded-xl flex items-center gap-2 text-xs text-teal-200">
-                <CheckCircle className="w-4 h-4 text-teal-400 shrink-0" />
-                <span>Thank you! You are subscribed to trade alerts.</span>
+            <div className="space-y-2 text-xs text-slate-400">
+              <div data-testid="footer-company-address" className="flex items-start gap-2">
+                <MapPin className="w-4 h-4 text-[#008080] shrink-0 mt-0.5" />
+                <span>{footerCompanyAddress?.trim() || DEFAULT_FOOTER_COMPANY_ADDRESS}</span>
               </div>
-            ) : (
-              <form onSubmit={handleSubscribe} className="space-y-2">
-                <div className="relative">
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Enter corporate or personal email"
-                    className="w-full px-3.5 py-2.5 text-xs text-white placeholder-slate-500 bg-slate-800 rounded-xl border border-slate-700 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-colors cursor-pointer shadow-xs"
-                >
-                  <span>Subscribe to Alerts</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </form>
-            )}
+              {footerContactPhone?.trim() && (() => {
+                const telHref = buildSafeTelHref(footerContactPhone);
+                return (
+                  <div data-testid="footer-contact-phone" className="flex items-start gap-2">
+                    <Phone className="w-4 h-4 text-[#008080] shrink-0 mt-0.5" />
+                    {telHref ? (
+                      <a href={telHref} className="hover:text-white transition-colors">
+                        {footerContactPhone.trim()}
+                      </a>
+                    ) : (
+                      <span>{footerContactPhone.trim()}</span>
+                    )}
+                  </div>
+                );
+              })()}
+              {footerContactEmail?.trim() && (() => {
+                const mailtoHref = buildSafeMailtoHref(footerContactEmail);
+                return (
+                  <div data-testid="footer-contact-email" className="flex items-start gap-2">
+                    <Mail className="w-4 h-4 text-[#008080] shrink-0 mt-0.5" />
+                    {mailtoHref ? (
+                      <a href={mailtoHref} className="hover:text-white transition-colors">
+                        {footerContactEmail.trim()}
+                      </a>
+                    ) : (
+                      <span>{footerContactEmail.trim()}</span>
+                    )}
+                  </div>
+                );
+              })()}
+              {(() => {
+                const hoursText = footerContactHours?.trim() || DEFAULT_FOOTER_CONTACT_HOURS;
+                if (!hoursText) return null;
+                return (
+                  <div data-testid="footer-contact-hours" className="flex items-start gap-2">
+                    <Clock className="w-4 h-4 text-[#008080] shrink-0 mt-0.5" />
+                    <span>{hoursText}</span>
+                  </div>
+                );
+              })()}
+            </div>
           </div>
         </div>
 
-        {/* Bottom Bar: Copyright Only (Right side intentionally clean) */}
+        {/* Bottom Bar: Copyright Only */}
         <div
           data-testid="footer-bottom-bar"
           className="pt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500"

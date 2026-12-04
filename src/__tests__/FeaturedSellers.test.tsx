@@ -44,11 +44,11 @@ describe('FeaturedSellers Home Page Section', () => {
               seller_level: 'unqualified',
               seller_level_label: 'Bronze – Not Qualified',
               seller_badge_url: null,
-              productCount: 0,
-              salesCount: 0,
-              rating: 0,
-              reviewsCount: 0,
-              primaryCategory: '',
+              productCount: 10,
+              salesCount: 150,
+              rating: 4.2,
+              reviewsCount: 35,
+              primaryCategory: 'Fashion',
               avatar: '',
             },
           ],
@@ -85,10 +85,10 @@ describe('FeaturedSellers Home Page Section', () => {
     expect(screen.getByTestId('seller-stat-rating-seller_verified_1').textContent).toBe('4.9');
     expect(screen.getByTestId('seller-stat-reviews-seller_verified_1').textContent).toBe('185');
 
-    expect(screen.getByTestId('seller-stat-products-seller_unverified_2').textContent).toBe('0');
-    expect(screen.getByTestId('seller-stat-sales-seller_unverified_2').textContent).toBe('0');
-    expect(screen.getByTestId('seller-stat-rating-seller_unverified_2').textContent).toBe('0');
-    expect(screen.getByTestId('seller-stat-reviews-seller_unverified_2').textContent).toBe('0');
+    expect(screen.getByTestId('seller-stat-products-seller_unverified_2').textContent).toBe('10');
+    expect(screen.getByTestId('seller-stat-sales-seller_unverified_2').textContent).toBe('150');
+    expect(screen.getByTestId('seller-stat-rating-seller_unverified_2').textContent).toBe('4.2');
+    expect(screen.getByTestId('seller-stat-reviews-seller_unverified_2').textContent).toBe('35');
 
     // Labels match reference structure
     expect(screen.getAllByText('PRODUCTS').length).toBe(2);
@@ -100,7 +100,7 @@ describe('FeaturedSellers Home Page Section', () => {
     expect(screen.getByText('Gold Seller')).toBeTruthy();
     expect(screen.getByText('Top Rated')).toBeTruthy();
     expect(screen.getByText('Approved')).toBeTruthy();
-    expect(screen.getByText('New Merchant')).toBeTruthy();
+    expect(screen.getByText('Active Seller')).toBeTruthy();
 
     // Clicking View Profile navigates to the selected seller's profile
     const profileButtons = screen.getAllByRole('button', { name: 'View Profile' });
@@ -131,4 +131,164 @@ describe('FeaturedSellers Home Page Section', () => {
 
     await screen.findByText('No Approved Sellers Yet');
   });
+
+  it('sorts top-rated sellers first, excludes unreviewed sellers when rated sellers exist, renders single horizontal overflow track, and navigates on View All Sellers', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          sellers: [
+            {
+              id: 'seller_zero',
+              store_name: 'Unreviewed Store',
+              business_type: 'Retailer',
+              productCount: 5,
+              salesCount: 0,
+              rating: 0,
+              reviewsCount: 0,
+            },
+            {
+              id: 'seller_mid',
+              store_name: 'Mid Rated Store',
+              business_type: 'Retailer',
+              productCount: 15,
+              salesCount: 50,
+              rating: 4.5,
+              reviewsCount: 12,
+            },
+            {
+              id: 'seller_top',
+              store_name: 'Top Rated Store',
+              business_type: 'Importer',
+              productCount: 40,
+              salesCount: 500,
+              rating: 4.9,
+              reviewsCount: 90,
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    const onBrowseAllSellers = vi.fn();
+
+    render(
+      <FeaturedSellers
+        onVisitSeller={vi.fn()}
+        onViewProfile={vi.fn()}
+        onBrowseAllSellers={onBrowseAllSellers}
+      />
+    );
+
+    await screen.findByText('Top Rated Store');
+    expect(screen.getByText('Mid Rated Store')).toBeTruthy();
+    expect(screen.queryByText('Unreviewed Store')).toBeNull();
+
+    const track = screen.getByTestId('featured-sellers-track');
+    expect(track.className).toContain('flex-nowrap');
+    expect(track.className).toContain('overflow-x-auto');
+    expect(track.className).toContain('overflow-y-hidden');
+
+    const cards = Array.from(track.querySelectorAll('article'));
+    expect(cards.map((c) => c.getAttribute('data-testid'))).toEqual([
+      'featured-seller-card-seller_top',
+      'featured-seller-card-seller_mid',
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: /View All Sellers/i }));
+    expect(onBrowseAllSellers).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs continuous rAF auto-scroll, pauses 1s at maxScrollLeft before reversing smoothly, and supports mouse drag', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          sellers: [
+            { id: 's1', store_name: 'Alpha Trade', rating: 4.9, reviewsCount: 40, productCount: 10, salesCount: 100 },
+            { id: 's2', store_name: 'Beta Mart', rating: 4.8, reviewsCount: 30, productCount: 10, salesCount: 90 },
+            { id: 's3', store_name: 'Gamma Hub', rating: 4.7, reviewsCount: 20, productCount: 10, salesCount: 80 },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    let rafCallbacks: Array<(time: number) => void> = [];
+    let rafIdCounter = 0;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb);
+      rafIdCounter += 1;
+      return rafIdCounter;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+
+    render(
+      <FeaturedSellers
+        onVisitSeller={vi.fn()}
+        onViewProfile={vi.fn()}
+        onBrowseAllSellers={vi.fn()}
+      />
+    );
+
+    await screen.findByText('Alpha Trade');
+    const track = screen.getByTestId('featured-sellers-track') as HTMLDivElement;
+
+    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 600 });
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: 500 });
+
+    let scrollPos = 0;
+    Object.defineProperty(track, 'scrollLeft', {
+      configurable: true,
+      get: () => scrollPos,
+      set: (val: number) => {
+        scrollPos = Math.max(0, Math.min(100, val));
+      },
+    });
+
+    const stepRaf = (timestamp: number) => {
+      const batch = rafCallbacks;
+      rafCallbacks = [];
+      batch.forEach((cb) => cb(timestamp));
+    };
+
+    // Frame 0 -> Frame 1 -> Frame 2 (moves smoothly forward across 50ms steps)
+    stepRaf(0);
+    stepRaf(50);
+    expect(scrollPos).toBeGreaterThan(0);
+    expect(scrollPos).toBeLessThan(100);
+
+    // Fire synthetic scroll event matching programmatic position -> must NOT pause auto-scroll
+    fireEvent.scroll(track);
+    const afterFrame1 = scrollPos;
+    stepRaf(100);
+    expect(scrollPos).toBeGreaterThan(afterFrame1);
+
+    // Advance until hitting maxScrollLeft (100)
+    let t = 150;
+    while (scrollPos < 100 && t < 5000) {
+      stepRaf(t);
+      t += 50;
+    }
+    expect(scrollPos).toBe(100);
+
+    // Verify 1s (1000ms) pause at maxScrollLeft before reversing
+    stepRaf(t + 500);
+    expect(scrollPos).toBe(100);
+
+    // After >1000ms pause expires, smoothly scroll backward from maxScrollLeft
+    stepRaf(t + 1050);
+    stepRaf(t + 1100);
+    expect(scrollPos).toBeLessThan(100);
+    expect(scrollPos).toBeGreaterThan(0);
+
+    // Manual mouse drag updates scrollLeft cleanly
+    const beforeDrag = scrollPos;
+    fireEvent.mouseDown(track, { button: 0, clientX: 200 });
+    fireEvent.mouseMove(window, { clientX: 160 });
+    fireEvent.mouseUp(window);
+    expect(scrollPos).toBeGreaterThan(beforeDrag);
+  });
 });
+

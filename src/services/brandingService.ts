@@ -91,6 +91,9 @@ export const DEFAULT_FOOTER_CONTACT_PHONE =
 export const DEFAULT_FOOTER_CONTACT_EMAIL =
   'support@armarketbd.com · trade@armarketbd.com';
 
+export const DEFAULT_FOOTER_CONTACT_HOURS =
+  'Sat–Thu: 9:00 AM – 10:00 PM · 24/7 Escrow Support';
+
 export const DEFAULT_FOOTER_SOCIAL_LINKS: FooterSocialLinkItem[] = [];
 
 export interface SiteBranding {
@@ -104,6 +107,7 @@ export interface SiteBranding {
   footerCompanyAddress: string;
   footerContactPhone: string;
   footerContactEmail: string;
+  footerContactHours: string;
   footerSocialLinks: FooterSocialLinkItem[];
   updatedAt?: string;
   updatedBy?: string | null;
@@ -136,6 +140,7 @@ const DEFAULT_BRANDING: SiteBranding = {
   footerCompanyAddress: DEFAULT_FOOTER_COMPANY_ADDRESS,
   footerContactPhone: DEFAULT_FOOTER_CONTACT_PHONE,
   footerContactEmail: DEFAULT_FOOTER_CONTACT_EMAIL,
+  footerContactHours: DEFAULT_FOOTER_CONTACT_HOURS,
   footerSocialLinks: [],
 };
 
@@ -323,6 +328,10 @@ export function normalizeBranding(input?: Partial<SiteBranding> | null): SiteBra
     typeof input?.footerContactEmail === 'string'
       ? input.footerContactEmail.trim()
       : DEFAULT_FOOTER_CONTACT_EMAIL;
+  const contactHours =
+    typeof input?.footerContactHours === 'string'
+      ? input.footerContactHours.trim()
+      : DEFAULT_FOOTER_CONTACT_HOURS;
 
   return {
     dashboardLogoUrl: input?.dashboardLogoUrl ? String(input.dashboardLogoUrl) : null,
@@ -335,6 +344,7 @@ export function normalizeBranding(input?: Partial<SiteBranding> | null): SiteBra
     footerCompanyAddress: rawAddress || DEFAULT_FOOTER_COMPANY_ADDRESS,
     footerContactPhone: contactPhone,
     footerContactEmail: contactEmail,
+    footerContactHours: contactHours,
     footerSocialLinks: normalizeFooterSocialLinks(input?.footerSocialLinks),
     updatedAt: input?.updatedAt,
     updatedBy: input?.updatedBy ?? null,
@@ -454,6 +464,7 @@ export async function saveAdminMarketplaceSettings(payload: {
   footerCompanyAddress?: string;
   footerContactPhone?: string;
   footerContactEmail?: string;
+  footerContactHours?: string;
   footerSocialLinks?: FooterSocialLinkItem[];
 } = {}): Promise<MarketplaceAdminState> {
   const res = await secureFetch('/api/admin/marketplace-settings', {

@@ -34,16 +34,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_9ju7n",
+        "id": "notif_1796368222525_32v9b",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_syhvc",
@@ -143,7 +143,7 @@
     "reward_points": 0,
     "withdrawn_amount": 0,
     "created_at": "2026-09-24T14:40:00.000Z",
-    "updated_at": "2026-12-02T15:21:38.884Z",
+    "updated_at": "2026-12-04T07:06:43.389Z",
     "is_suspended": false,
     "suspension_reason": null,
     "is_banned": false,
@@ -253,7 +253,7 @@
     "seller_commission_active": false,
     "kyc_data": {
       "nid_front_url": "/api/kyc/documents/kycdoc_1795186902395_3a3a73d11b31/image",
-      "updated_at": "2026-12-02T15:27:24.006Z"
+      "updated_at": "2026-12-04T07:09:33.426Z"
     },
     "notifications": [
       {
@@ -280,7 +280,7 @@
     "reward_points": 0,
     "withdrawn_amount": 0,
     "created_at": "2026-09-24T14:17:15.908Z",
-    "updated_at": "2026-12-02T15:27:24.006Z",
+    "updated_at": "2026-12-04T07:09:33.426Z",
     "is_suspended": false,
     "suspension_reason": null,
     "is_banned": false,
@@ -324,16 +324,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_8sdt5",
+        "id": "notif_1796368222525_e9v30",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_mrg7a",
@@ -14941,34 +14941,34 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225301137_fmhzo",
+        "id": "notif_1796368219623_bx9a4",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:21.137Z"
+        "created_at": "2026-12-04T07:10:19.623Z"
       },
       {
-        "id": "notif_1796225299044_7ht73",
+        "id": "notif_1796368214295_ml9fu",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:19.044Z"
+        "created_at": "2026-12-04T07:10:14.295Z"
       },
       {
-        "id": "notif_1796225262531_tayd3",
+        "id": "notif_1796368185567_7phz4",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:27:42.531Z"
+        "created_at": "2026-12-04T07:09:45.567Z"
       },
       {
         "id": "notif_1796222451424_kxxvd",
@@ -15138,16 +15138,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_9f8wj",
+        "id": "notif_1796368222525_sw1vf",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_fq2qg",
@@ -15334,34 +15334,34 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225301161_n4pf8",
+        "id": "notif_1796368219642_up06c",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:21.161Z"
+        "created_at": "2026-12-04T07:10:19.642Z"
       },
       {
-        "id": "notif_1796225299070_dhqvc",
+        "id": "notif_1796368214318_degbr",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:19.070Z"
+        "created_at": "2026-12-04T07:10:14.318Z"
       },
       {
-        "id": "notif_1796225262551_cvcw1",
+        "id": "notif_1796368185588_slxj1",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:27:42.551Z"
+        "created_at": "2026-12-04T07:09:45.588Z"
       },
       {
         "id": "notif_1796222451451_4k2ox",
@@ -15541,16 +15541,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_zaii1",
+        "id": "notif_1796368222525_3qhrx",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_6qwgt",
@@ -15757,34 +15757,34 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225301177_ri0v5",
+        "id": "notif_1796368219660_pvgze",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:21.177Z"
+        "created_at": "2026-12-04T07:10:19.660Z"
       },
       {
-        "id": "notif_1796225299089_lkgzk",
+        "id": "notif_1796368214338_lrfj1",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:19.089Z"
+        "created_at": "2026-12-04T07:10:14.338Z"
       },
       {
-        "id": "notif_1796225262568_2yrds",
+        "id": "notif_1796368185604_edylu",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:27:42.568Z"
+        "created_at": "2026-12-04T07:09:45.605Z"
       },
       {
         "id": "notif_1796222451478_5pf16",
@@ -15964,16 +15964,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_ttlee",
+        "id": "notif_1796368222525_yb7xl",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_gievi",
@@ -16180,34 +16180,34 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225301193_t3xnx",
+        "id": "notif_1796368219677_p90ah",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:21.193Z"
+        "created_at": "2026-12-04T07:10:19.677Z"
       },
       {
-        "id": "notif_1796225299109_3op7q",
+        "id": "notif_1796368214355_tntu3",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:19.109Z"
+        "created_at": "2026-12-04T07:10:14.355Z"
       },
       {
-        "id": "notif_1796225262584_c0ces",
+        "id": "notif_1796368185621_o44or",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:27:42.584Z"
+        "created_at": "2026-12-04T07:09:45.621Z"
       },
       {
         "id": "notif_1796222451505_uzzjm",
@@ -16397,16 +16397,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_pwhi5",
+        "id": "notif_1796368222525_bg8zx",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_sjhtm",
@@ -16613,34 +16613,34 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225301210_8l5pj",
+        "id": "notif_1796368219693_wvjn0",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:21.210Z"
+        "created_at": "2026-12-04T07:10:19.693Z"
       },
       {
-        "id": "notif_1796225299127_90y4c",
+        "id": "notif_1796368214373_zcpd3",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:19.127Z"
+        "created_at": "2026-12-04T07:10:14.373Z"
       },
       {
-        "id": "notif_1796225262602_0onpa",
+        "id": "notif_1796368185638_cy37l",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:27:42.602Z"
+        "created_at": "2026-12-04T07:09:45.638Z"
       },
       {
         "id": "notif_1796222451532_6h4s5",
@@ -16820,16 +16820,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_381xq",
+        "id": "notif_1796368222525_gcijt",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_d0nbt",
@@ -17209,34 +17209,34 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225301235_dk3jd",
+        "id": "notif_1796368219713_i9r6t",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:21.235Z"
+        "created_at": "2026-12-04T07:10:19.713Z"
       },
       {
-        "id": "notif_1796225299149_bbsj3",
+        "id": "notif_1796368214395_b35yc",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:19.149Z"
+        "created_at": "2026-12-04T07:10:14.395Z"
       },
       {
-        "id": "notif_1796225262630_xet14",
+        "id": "notif_1796368185663_3wsn6",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:27:42.630Z"
+        "created_at": "2026-12-04T07:09:45.664Z"
       },
       {
         "id": "notif_1796222451559_kh5es",
@@ -17416,16 +17416,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_cnijf",
+        "id": "notif_1796368222525_83cw3",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_x2lwu",
@@ -18265,34 +18265,34 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225301253_hpkjd",
+        "id": "notif_1796368219731_73xus",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:21.253Z"
+        "created_at": "2026-12-04T07:10:19.731Z"
       },
       {
-        "id": "notif_1796225299167_wt8tu",
+        "id": "notif_1796368214422_i0ime",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:19.167Z"
+        "created_at": "2026-12-04T07:10:14.422Z"
       },
       {
-        "id": "notif_1796225262647_i1zl6",
+        "id": "notif_1796368185684_q0a6s",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:27:42.647Z"
+        "created_at": "2026-12-04T07:09:45.684Z"
       },
       {
         "id": "notif_1796222451583_4vrb8",
@@ -18472,16 +18472,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_3sbai",
+        "id": "notif_1796368222525_qcd0f",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_qk4l0",
@@ -18776,16 +18776,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_04nsg",
+        "id": "notif_1796368222525_5hxe1",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_rca52",
@@ -18907,16 +18907,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_cepr8",
+        "id": "notif_1796368222525_5cuz9",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_dxrig",
@@ -19038,16 +19038,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_4ynk8",
+        "id": "notif_1796368222525_ar09y",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_ylfir",
@@ -19169,16 +19169,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_vll1y",
+        "id": "notif_1796368222525_aqthu",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_nq38a",
@@ -19783,34 +19783,34 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225301273_r26e5",
+        "id": "notif_1796368219749_yme0c",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:21.273Z"
+        "created_at": "2026-12-04T07:10:19.749Z"
       },
       {
-        "id": "notif_1796225299186_rcrpy",
+        "id": "notif_1796368214441_30yn1",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:19.186Z"
+        "created_at": "2026-12-04T07:10:14.441Z"
       },
       {
-        "id": "notif_1796225262665_2xgnn",
+        "id": "notif_1796368185703_od4cx",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:27:42.665Z"
+        "created_at": "2026-12-04T07:09:45.703Z"
       },
       {
         "id": "notif_1796222451611_axuq3",
@@ -19990,16 +19990,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_fkaoj",
+        "id": "notif_1796368222525_dx6xa",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_sz09w",
@@ -20239,16 +20239,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_rev26",
+        "id": "notif_1796368222525_rjs3w",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_9x6oj",
@@ -20370,16 +20370,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_08pbu",
+        "id": "notif_1796368222525_bq5g2",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_ymi1j",
@@ -20501,16 +20501,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_j000v",
+        "id": "notif_1796368222525_pggb8",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_bv3no",
@@ -20632,16 +20632,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_d0pn3",
+        "id": "notif_1796368222525_d2pks",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_rff8m",
@@ -21491,16 +21491,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_1g64m",
+        "id": "notif_1796368222525_hjpd3",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_b2lxz",
@@ -21622,16 +21622,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_xnrmt",
+        "id": "notif_1796368222525_v2mlb",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_vakh7",
@@ -21753,16 +21753,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_j38pu",
+        "id": "notif_1796368222525_nm2bk",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_hxofz",
@@ -21884,16 +21884,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_pyjit",
+        "id": "notif_1796368222525_bu6x0",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_ashnu",
@@ -22441,34 +22441,34 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225301293_ihsng",
+        "id": "notif_1796368219779_l0e73",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:21.293Z"
+        "created_at": "2026-12-04T07:10:19.779Z"
       },
       {
-        "id": "notif_1796225299205_1bbks",
+        "id": "notif_1796368214461_iy3ro",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:19.205Z"
+        "created_at": "2026-12-04T07:10:14.461Z"
       },
       {
-        "id": "notif_1796225262685_e0nkn",
+        "id": "notif_1796368185726_xgypq",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:27:42.685Z"
+        "created_at": "2026-12-04T07:09:45.726Z"
       },
       {
         "id": "notif_1796222451641_ltjff",
@@ -22648,16 +22648,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_p2mia",
+        "id": "notif_1796368222525_vtcb6",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_8fv9l",
@@ -23518,16 +23518,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_2it9d",
+        "id": "notif_1796368222525_y7ln4",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_900og",
@@ -23613,16 +23613,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_3esu1",
+        "id": "notif_1796368222525_y3prd",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_k7vsk",
@@ -23708,16 +23708,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_mdku9",
+        "id": "notif_1796368222525_a29bz",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_d5dbg",
@@ -23803,16 +23803,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_ppazd",
+        "id": "notif_1796368222525_q6lku",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_jbc82",
@@ -24324,34 +24324,34 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225301311_o7lnm",
+        "id": "notif_1796368219798_kyvrf",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:21.311Z"
+        "created_at": "2026-12-04T07:10:19.798Z"
       },
       {
-        "id": "notif_1796225299223_ebq8l",
+        "id": "notif_1796368214479_5nnz1",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:19.223Z"
+        "created_at": "2026-12-04T07:10:14.479Z"
       },
       {
-        "id": "notif_1796225262703_acc0a",
+        "id": "notif_1796368185746_lk8im",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:27:42.703Z"
+        "created_at": "2026-12-04T07:09:45.746Z"
       },
       {
         "id": "notif_1796222451665_i0g14",
@@ -24531,16 +24531,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_qqfy5",
+        "id": "notif_1796368222525_ptyje",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_g4l4l",
@@ -25053,34 +25053,34 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225301328_8xlli",
+        "id": "notif_1796368219815_3v2jw",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:21.328Z"
+        "created_at": "2026-12-04T07:10:19.815Z"
       },
       {
-        "id": "notif_1796225299250_r0jhi",
+        "id": "notif_1796368214499_wxxay",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:19.250Z"
+        "created_at": "2026-12-04T07:10:14.499Z"
       },
       {
-        "id": "notif_1796225262720_t1d40",
+        "id": "notif_1796368185764_ugnb4",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:27:42.720Z"
+        "created_at": "2026-12-04T07:09:45.764Z"
       },
       {
         "id": "notif_1796222451397_7orc6",
@@ -25240,16 +25240,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_bleie",
+        "id": "notif_1796368222525_wt5x4",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_as6ir",
@@ -25614,16 +25614,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_movjp",
+        "id": "notif_1796368222525_633dc",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_9vvjh",
@@ -25697,16 +25697,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_m75xn",
+        "id": "notif_1796368222525_pdp79",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_725hy",
@@ -25780,16 +25780,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_2rlmm",
+        "id": "notif_1796368222525_j5te5",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_83149",
@@ -25863,16 +25863,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_jo71l",
+        "id": "notif_1796368222525_co5cg",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_zoc6c",
@@ -26311,34 +26311,34 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225301346_n257v",
+        "id": "notif_1796368219833_rvu2s",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:21.346Z"
+        "created_at": "2026-12-04T07:10:19.833Z"
       },
       {
-        "id": "notif_1796225299275_u1yt8",
+        "id": "notif_1796368214518_murpq",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:19.275Z"
+        "created_at": "2026-12-04T07:10:14.518Z"
       },
       {
-        "id": "notif_1796225262739_a4zr2",
+        "id": "notif_1796368185781_f5ba4",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:27:42.739Z"
+        "created_at": "2026-12-04T07:09:45.781Z"
       },
       {
         "id": "notif_1796222451371_1fczf",
@@ -26458,16 +26458,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_uc3w1",
+        "id": "notif_1796368222525_eoudy",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_gb5pt",
@@ -26832,16 +26832,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_xihyb",
+        "id": "notif_1796368222525_6mfkc",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_etskn",
@@ -26915,16 +26915,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_71htj",
+        "id": "notif_1796368222525_15gen",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_6vg5x",
@@ -26998,16 +26998,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_lacg1",
+        "id": "notif_1796368222525_se7f6",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_fm7on",
@@ -27081,16 +27081,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_ks7mq",
+        "id": "notif_1796368222525_u21eg",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796216166237_5qif5",
@@ -27641,34 +27641,34 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225301362_eo0cl",
+        "id": "notif_1796368219854_36hob",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:21.363Z"
+        "created_at": "2026-12-04T07:10:19.854Z"
       },
       {
-        "id": "notif_1796225299292_t8hp8",
+        "id": "notif_1796368214536_nswuc",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:19.292Z"
+        "created_at": "2026-12-04T07:10:14.536Z"
       },
       {
-        "id": "notif_1796225262756_dw16w",
+        "id": "notif_1796368185801_lf692",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:27:42.756Z"
+        "created_at": "2026-12-04T07:09:45.801Z"
       },
       {
         "id": "notif_1796222451344_3hobq",
@@ -27768,16 +27768,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_zgu6l",
+        "id": "notif_1796368222525_5rj36",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796221984994_42yrj",
@@ -28142,16 +28142,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_yzjv8",
+        "id": "notif_1796368222525_559rd",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796221984994_b6fx9",
@@ -28225,16 +28225,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_k7xjj",
+        "id": "notif_1796368222525_ut38k",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796221984994_v2fej",
@@ -28308,16 +28308,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_cqkj5",
+        "id": "notif_1796368222525_n5sfu",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796221984994_td2i7",
@@ -28391,16 +28391,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_n3v7g",
+        "id": "notif_1796368222525_xp6xg",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796221984994_4i0d1",
@@ -28951,34 +28951,34 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225301384_da94e",
+        "id": "notif_1796368219872_lg0kx",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:21.384Z"
+        "created_at": "2026-12-04T07:10:19.872Z"
       },
       {
-        "id": "notif_1796225299314_y9s0f",
+        "id": "notif_1796368214553_isuzw",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:28:19.314Z"
+        "created_at": "2026-12-04T07:10:14.553Z"
       },
       {
-        "id": "notif_1796225262777_zed2x",
+        "id": "notif_1796368185851_ujf4a",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
         "type": "success",
         "read": false,
         "unread": true,
-        "created_at": "2026-12-02T15:27:42.778Z"
+        "created_at": "2026-12-04T07:09:45.851Z"
       },
       {
         "id": "notif_1796222952402_ijpnf",
@@ -29068,16 +29068,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_2jykt",
+        "id": "notif_1796368222525_b55bz",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796222891975_judac",
@@ -29442,16 +29442,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_j1dnh",
+        "id": "notif_1796368222525_i53zh",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796222891975_pokla",
@@ -29525,16 +29525,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_x3ph9",
+        "id": "notif_1796368222525_f5y5k",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796222891975_6d1k0",
@@ -29608,16 +29608,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_pk9fq",
+        "id": "notif_1796368222525_y1d46",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796222891975_2d065",
@@ -29691,16 +29691,16 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796225311754_z45mz",
+        "id": "notif_1796368222525_q94aq",
         "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
-        "message": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
         "time": "Just now",
         "unread": true,
         "read": false,
         "category": "payment",
         "targetView": "advance-payment-orders",
-        "created_at": "2026-12-02T15:28:31.754Z"
+        "created_at": "2026-12-04T07:10:22.525Z"
       },
       {
         "id": "notif_1796222891975_f24x4",
@@ -30217,6 +30217,86 @@
     "updated_at": "2026-12-02T15:11:07.753Z",
     "notifications": [
       {
+        "id": "notif_1796368219890_g6h00",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:19.890Z"
+      },
+      {
+        "id": "notif_1796368214573_u4rpm",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:14.573Z"
+      },
+      {
+        "id": "notif_1796368185891_6ye9h",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:09:45.891Z"
+      },
+      {
+        "id": "notif_1796368002196_3k408",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:06:42.196Z"
+      },
+      {
+        "id": "notif_1796367620361_q5o0s",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:00:20.361Z"
+      },
+      {
+        "id": "notif_1796367594013_9mvv9",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T06:59:54.013Z"
+      },
+      {
+        "id": "notif_1796367544394_kh895",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T06:59:04.394Z"
+      },
+      {
+        "id": "notif_1796279462175_1dptc",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-03T06:31:02.175Z"
+      },
+      {
         "id": "notif_1796225301405_4pbrb",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -30304,6 +30384,30 @@
     "created_at": "2026-12-02T15:11:07.791Z",
     "updated_at": "2026-12-02T15:11:07.791Z",
     "notifications": [
+      {
+        "id": "notif_1796368222525_6awy6",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      },
+      {
+        "id": "notif_1796367525363_0jotr",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "message": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T06:58:45.363Z"
+      },
       {
         "id": "notif_1796225311754_o1rlh",
         "title": "New Advance Payment Order Placed",
@@ -30538,6 +30642,30 @@
     "updated_at": "2026-12-02T15:11:23.202Z",
     "notifications": [
       {
+        "id": "notif_1796368222525_brakw",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      },
+      {
+        "id": "notif_1796367525363_h00y5",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "message": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T06:58:45.363Z"
+      },
+      {
         "id": "notif_1796225311754_byg0s",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
@@ -30592,6 +30720,30 @@
     "created_at": "2026-12-02T15:11:23.228Z",
     "updated_at": "2026-12-02T15:11:23.228Z",
     "notifications": [
+      {
+        "id": "notif_1796368222525_5kxjr",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      },
+      {
+        "id": "notif_1796367525363_03qvr",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "message": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T06:58:45.363Z"
+      },
       {
         "id": "notif_1796225311754_het2b",
         "title": "New Advance Payment Order Placed",
@@ -30648,6 +30800,30 @@
     "updated_at": "2026-12-02T15:11:23.250Z",
     "notifications": [
       {
+        "id": "notif_1796368222525_7nwrc",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      },
+      {
+        "id": "notif_1796367525363_esbzx",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "message": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T06:58:45.363Z"
+      },
+      {
         "id": "notif_1796225311754_hxty3",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR13167275 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796225311711",
@@ -30702,6 +30878,30 @@
     "created_at": "2026-12-02T15:11:23.272Z",
     "updated_at": "2026-12-02T15:11:23.272Z",
     "notifications": [
+      {
+        "id": "notif_1796368222525_kg4fw",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      },
+      {
+        "id": "notif_1796367525363_oukgz",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "message": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T06:58:45.363Z"
+      },
       {
         "id": "notif_1796225311754_h9oxf",
         "title": "New Advance Payment Order Placed",
@@ -31005,6 +31205,86 @@
     "updated_at": "2026-12-02T15:28:18.627Z",
     "notifications": [
       {
+        "id": "notif_1796368219910_4oqy8",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:19.910Z"
+      },
+      {
+        "id": "notif_1796368214595_74q0j",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:14.595Z"
+      },
+      {
+        "id": "notif_1796368185925_y9frh",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:09:45.925Z"
+      },
+      {
+        "id": "notif_1796368002221_3wslm",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:06:42.221Z"
+      },
+      {
+        "id": "notif_1796367620385_pgry1",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:00:20.385Z"
+      },
+      {
+        "id": "notif_1796367594038_tgyym",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T06:59:54.038Z"
+      },
+      {
+        "id": "notif_1796367544411_gswd0",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T06:59:04.411Z"
+      },
+      {
+        "id": "notif_1796279462242_vygxr",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-03T06:31:02.242Z"
+      },
+      {
         "id": "notif_1796225301425_kfgv8",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -31052,6 +31332,30 @@
     "created_at": "2026-12-02T15:28:18.652Z",
     "updated_at": "2026-12-02T15:28:18.652Z",
     "notifications": [
+      {
+        "id": "notif_1796368222525_b28y4",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      },
+      {
+        "id": "notif_1796367525363_iz6g3",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "message": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T06:58:45.363Z"
+      },
       {
         "id": "notif_1796225311754_lrldi",
         "title": "New Advance Payment Order Placed",
@@ -31328,7 +31632,33 @@
     "commission_free_duration_value": null,
     "commission_free_duration_unit": null,
     "created_at": "2026-12-02T15:28:33.976Z",
-    "updated_at": "2026-12-02T15:28:33.976Z"
+    "updated_at": "2026-12-02T15:28:33.976Z",
+    "notifications": [
+      {
+        "id": "notif_1796368222525_8u5ef",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      },
+      {
+        "id": "notif_1796367525363_62ztj",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "message": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T06:58:45.363Z"
+      }
+    ]
   },
   {
     "name": "CF General Admin 1796225313968_fb74o",
@@ -31357,7 +31687,33 @@
     "commission_free_duration_value": null,
     "commission_free_duration_unit": null,
     "created_at": "2026-12-02T15:28:34.011Z",
-    "updated_at": "2026-12-02T15:28:34.011Z"
+    "updated_at": "2026-12-02T15:28:34.011Z",
+    "notifications": [
+      {
+        "id": "notif_1796368222525_rrjne",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      },
+      {
+        "id": "notif_1796367525363_bsar0",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "message": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T06:58:45.363Z"
+      }
+    ]
   },
   {
     "name": "CF Restricted Emp 1796225313968_fb74o",
@@ -31386,7 +31742,33 @@
     "commission_free_duration_value": null,
     "commission_free_duration_unit": null,
     "created_at": "2026-12-02T15:28:34.039Z",
-    "updated_at": "2026-12-02T15:28:34.039Z"
+    "updated_at": "2026-12-02T15:28:34.039Z",
+    "notifications": [
+      {
+        "id": "notif_1796368222525_uqa2i",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      },
+      {
+        "id": "notif_1796367525363_vbzeq",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "message": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T06:58:45.363Z"
+      }
+    ]
   },
   {
     "name": "CF Permitted Emp 1796225313968_fb74o",
@@ -31415,7 +31797,33 @@
     "commission_free_duration_value": null,
     "commission_free_duration_unit": null,
     "created_at": "2026-12-02T15:28:34.065Z",
-    "updated_at": "2026-12-02T15:28:34.065Z"
+    "updated_at": "2026-12-02T15:28:34.065Z",
+    "notifications": [
+      {
+        "id": "notif_1796368222525_3ppzv",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      },
+      {
+        "id": "notif_1796367525363_zg2zr",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "message": "Order ##AR95215350 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796367525254",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T06:58:45.363Z"
+      }
+    ]
   },
   {
     "name": "Pre Seller 1796225313968_fb74o",
@@ -31548,5 +31956,1365 @@
     "commission_free_duration_unit": null,
     "created_at": "2026-12-02T15:28:55.988Z",
     "updated_at": "2026-12-02T15:28:55.988Z"
+  },
+  {
+    "name": "Global Import Hub",
+    "email": "imp_test_1796367524769_seller@test.local",
+    "phone": "01700000002",
+    "password_hash": "hash",
+    "role": "seller",
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "seller_status": "approved",
+    "business_type": "Importer",
+    "store_name": "Global Import Hub",
+    "id": "usr_1796367524845_6svszv0",
+    "shop_id": "IMP-10015",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T06:58:44.845Z",
+    "updated_at": "2026-12-04T06:58:44.845Z"
+  },
+  {
+    "name": "Test Importer Buyer",
+    "email": "imp_test_1796367524769_buyer@test.local",
+    "phone": "01712345678",
+    "password_hash": "hash",
+    "role": "buyer",
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "customer_id": "CUST-1796367524936",
+    "id": "usr_1796367524936_q08u3nw",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T06:58:44.936Z",
+    "updated_at": "2026-12-04T06:58:44.936Z"
+  },
+  {
+    "name": "CF Super Admin 1796367556953_smfz2",
+    "email": "cf_super_1796367556953_smfz2@armarket.com",
+    "password_hash": "hash",
+    "role": "admin",
+    "admin_type": "super_admin",
+    "permissions": [
+      "all"
+    ],
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796367556961_onvhv7w",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T06:59:16.961Z",
+    "updated_at": "2026-12-04T06:59:16.961Z",
+    "notifications": [
+      {
+        "id": "notif_1796368222525_u6xi7",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      }
+    ]
+  },
+  {
+    "name": "CF General Admin 1796367556953_smfz2",
+    "email": "cf_gen_1796367556953_smfz2@armarket.com",
+    "password_hash": "hash",
+    "role": "admin",
+    "admin_type": "general_admin",
+    "permissions": [
+      "order-management"
+    ],
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796367556992_wrb1044",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T06:59:16.992Z",
+    "updated_at": "2026-12-04T06:59:16.992Z",
+    "notifications": [
+      {
+        "id": "notif_1796368222525_p8uw7",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      }
+    ]
+  },
+  {
+    "name": "CF Restricted Emp 1796367556953_smfz2",
+    "email": "cf_emp_no_1796367556953_smfz2@armarket.com",
+    "password_hash": "hash",
+    "role": "admin",
+    "admin_type": "employee",
+    "permissions": [
+      "order-management"
+    ],
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796367557024_gqk0m04",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T06:59:17.024Z",
+    "updated_at": "2026-12-04T06:59:17.024Z",
+    "notifications": [
+      {
+        "id": "notif_1796368222525_96a7l",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      }
+    ]
+  },
+  {
+    "name": "CF Permitted Emp 1796367556953_smfz2",
+    "email": "cf_emp_yes_1796367556953_smfz2@armarket.com",
+    "password_hash": "hash",
+    "role": "admin",
+    "admin_type": "employee",
+    "permissions": [
+      "commission-settings"
+    ],
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796367557054_4anz6if",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T06:59:17.054Z",
+    "updated_at": "2026-12-04T06:59:17.054Z",
+    "notifications": [
+      {
+        "id": "notif_1796368222525_vj8zr",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      }
+    ]
+  },
+  {
+    "name": "Pre Seller 1796367556953_smfz2",
+    "email": "cf_pre_1796367556953_smfz2@example.com",
+    "password_hash": "hash",
+    "role": "seller",
+    "business_type": "Retailer",
+    "seller_status": "approved",
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796367557099_i0pff7f",
+    "shop_id": "RTL-10098",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T06:59:17.099Z",
+    "updated_at": "2026-12-04T06:59:17.099Z"
+  },
+  {
+    "name": "New Seller 1796367556953_smfz2",
+    "email": "cf_new_1796367556953_smfz2@example.com",
+    "password_hash": "hash",
+    "role": "seller",
+    "business_type": "Retailer",
+    "seller_status": "suspended",
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796367557134_dx08bf8",
+    "shop_id": "RTL-10099",
+    "is_suspended": true,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": "2026-12-04T06:59:17.134Z",
+    "commission_free_end_at": "2026-12-19T06:59:17.134Z",
+    "commission_free_duration_value": 15,
+    "commission_free_duration_unit": "days",
+    "created_at": "2026-12-04T06:59:17.134Z",
+    "updated_at": "2026-12-04T06:59:17.167Z",
+    "is_locked": true
+  },
+  {
+    "name": "Zero Comm Seller 1796367556953_smfz2",
+    "email": "cf_zero_1796367556953_smfz2@example.com",
+    "password_hash": "hash",
+    "role": "seller",
+    "business_type": "Retailer",
+    "seller_status": "approved",
+    "seller_commission_percent": 10,
+    "seller_commission_active": true,
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796367557200_akjh9ey",
+    "shop_id": "RTL-10100",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": "2026-12-04T06:59:17.200Z",
+    "commission_free_end_at": "2027-01-03T06:59:17.200Z",
+    "commission_free_duration_value": 30,
+    "commission_free_duration_unit": "days",
+    "created_at": "2026-12-04T06:59:17.200Z",
+    "updated_at": "2026-12-04T06:59:17.200Z"
+  },
+  {
+    "name": "Reporter User 1796367568232_lg33",
+    "email": "reporter_1796367568232_lg33@example.com",
+    "password_hash": "hash",
+    "role": "buyer",
+    "phone": "01799000111",
+    "is_verified": true,
+    "two_factor_enabled": false,
+    "id": "usr_1796367568243_5mulcgt",
+    "customer_id": "CUST-1796367524937",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T06:59:28.243Z",
+    "updated_at": "2026-12-04T06:59:28.243Z"
+  },
+  {
+    "name": "Offender Merchant 1796367568232_lg33",
+    "email": "offender_1796367568232_lg33@example.com",
+    "password_hash": "hash",
+    "role": "buyer",
+    "phone": "01888000222",
+    "is_verified": true,
+    "two_factor_enabled": false,
+    "id": "usr_1796367568277_tf29vx5",
+    "customer_id": "CUST-1796367524938",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [
+      {
+        "id": "warn_6b697a9f",
+        "reason": "Counterfeit or Illegal Products",
+        "message": "First warning for policy compliance.",
+        "report_id": "mfr_1796367568346_7f1bae4d",
+        "admin_id": "usr_armarket_super_admin",
+        "created_at": "2026-12-04T06:59:28.421Z"
+      }
+    ],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T06:59:28.277Z",
+    "updated_at": "2026-12-04T06:59:28.897Z",
+    "posts": [],
+    "notifications": [
+      {
+        "id": "notif_1796367568861_ufmor",
+        "title": "Account Unbanned",
+        "message": "Your account has been unbanned by Admin. Full dashboard and marketplace access is now restored.",
+        "msg": "Your account has been unbanned by Admin. Full dashboard and marketplace access is now restored.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T06:59:28.861Z"
+      },
+      {
+        "id": "notif_1796367568789_8lgfn",
+        "title": "Account Banned",
+        "message": "Your account has been banned by Admin and your dashboard is locked. Reason: Severe permanent ban",
+        "msg": "Your account has been banned by Admin and your dashboard is locked. Reason: Severe permanent ban",
+        "type": "error",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T06:59:28.789Z"
+      },
+      {
+        "id": "notif_1796367568683_o6hdq",
+        "title": "Market Feed Unsuspended",
+        "message": "Your Market Feed suspension has been lifted by Admin. You can now create posts and comments again.",
+        "msg": "Your Market Feed suspension has been lifted by Admin. You can now create posts and comments again.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T06:59:28.683Z"
+      },
+      {
+        "id": "notif_1796367568608_04law",
+        "title": "Market Feed Suspended",
+        "message": "Your Market Feed access has been suspended. You cannot create new posts or comments, while login, shopping, orders, and dashboard access remain active. Reason: Temporary Market Feed suspension",
+        "msg": "Your Market Feed access has been suspended. You cannot create new posts or comments, while login, shopping, orders, and dashboard access remain active. Reason: Temporary Market Feed suspension",
+        "type": "warning",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T06:59:28.608Z"
+      },
+      {
+        "id": "notif_1796367568540_1z86c",
+        "title": "Market Feed Posting Restricted",
+        "message": "Your account has been restricted from creating Market Feed posts and comments. Reason: Spam links in feed",
+        "msg": "Your account has been restricted from creating Market Feed posts and comments. Reason: Spam links in feed",
+        "type": "warning",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T06:59:28.540Z"
+      },
+      {
+        "id": "notif_1796367568454_wkm7h",
+        "title": "Community Guidelines Warning",
+        "message": "First warning for policy compliance.",
+        "msg": "First warning for policy compliance.",
+        "type": "warning",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T06:59:28.454Z"
+      }
+    ],
+    "feed_restriction_reason": "",
+    "suspension_reason": "",
+    "ban_reason": "",
+    "is_locked": false,
+    "lock_reason": ""
+  },
+  {
+    "name": "Seller Owner 1796367593129_qh0h",
+    "email": "lvl_seller_1796367593129_qh0h@example.com",
+    "password_hash": "hash",
+    "role": "seller",
+    "business_type": "Retailer",
+    "seller_status": "approved",
+    "store_name": "Level Studio 1796367593129_qh0h",
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796367593138_xdd9w89",
+    "shop_id": "RTL-10101",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-10-20T06:59:53.138Z",
+    "updated_at": "2026-12-04T06:59:53.178Z",
+    "notifications": [
+      {
+        "id": "notif_1796367593587_l5p18",
+        "title": "Level Updated: Silver Seller",
+        "message": "An administrator updated your account level from Bronze – Not Qualified to Silver Seller. Reason: Outstanding vendor verification audit",
+        "msg": "An administrator updated your account level from Bronze – Not Qualified to Silver Seller. Reason: Outstanding vendor verification audit",
+        "type": "info",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T06:59:53.587Z"
+      },
+      {
+        "id": "notif_1796367593547_xal8p",
+        "title": "Level Status Updated",
+        "message": "Your account level changed from Bronze Seller to Bronze – Not Qualified after the 30-day grace period.",
+        "msg": "Your account level changed from Bronze Seller to Bronze – Not Qualified after the 30-day grace period.",
+        "type": "warning",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T06:59:53.547Z"
+      },
+      {
+        "id": "notif_1796367593398_qgxzf",
+        "title": "Level Upgraded: Bronze Seller",
+        "message": "Congratulations! Your account has been upgraded to Bronze Seller.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Seller.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T06:59:53.398Z"
+      }
+    ]
+  },
+  {
+    "name": "Loyalty Buyer 1796367593129_qh0h",
+    "email": "lvl_buyer_1796367593129_qh0h@example.com",
+    "password_hash": "hash",
+    "role": "buyer",
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796367593204_34b8wgc",
+    "customer_id": "CUST-1796367524939",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T06:59:53.204Z",
+    "updated_at": "2026-12-04T06:59:53.204Z",
+    "notifications": [
+      {
+        "id": "notif_1796368219936_zrgc1",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:19.936Z"
+      },
+      {
+        "id": "notif_1796368214618_lx7vx",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:14.618Z"
+      },
+      {
+        "id": "notif_1796368185948_zk95q",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:09:45.948Z"
+      },
+      {
+        "id": "notif_1796368002245_t4e7f",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:06:42.245Z"
+      },
+      {
+        "id": "notif_1796367620411_2ottr",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:00:20.411Z"
+      },
+      {
+        "id": "notif_1796367593435_uv2vp",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T06:59:53.435Z"
+      }
+    ]
+  },
+  {
+    "name": "Super Admin 1796367593129_qh0h",
+    "email": "lvl_admin_1796367593129_qh0h@example.com",
+    "password_hash": "hash",
+    "role": "admin",
+    "admin_type": "super_admin",
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796367593233_lznmo0j",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T06:59:53.233Z",
+    "updated_at": "2026-12-04T06:59:53.233Z",
+    "notifications": [
+      {
+        "id": "notif_1796368222525_2ckaq",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      }
+    ]
+  },
+  {
+    "name": "Owner 1796367619728_n98g",
+    "email": "seller_prof_1796367619728_n98g@example.com",
+    "password_hash": "hash",
+    "role": "seller",
+    "business_type": "Retailer",
+    "seller_status": "approved",
+    "store_name": "Artisan Studio 1796367619728_n98g",
+    "store_description": "Handcrafted ceramic and home goods studio.",
+    "address": "Banani, Dhaka",
+    "avatar": "/uploads/profiles/seller-avatar.webp",
+    "cover_photo": "/uploads/profiles/seller-cover.webp",
+    "phone": "01700001111",
+    "is_verified": true,
+    "two_factor_enabled": false,
+    "id": "usr_1796367619737_l0hmstb",
+    "shop_id": "RTL-10102",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:00:19.737Z",
+    "updated_at": "2026-12-04T07:00:20.522Z",
+    "posts": []
+  },
+  {
+    "name": "Buyer Member 1796367619728_n98g",
+    "email": "buyer_prof_1796367619728_n98g@example.com",
+    "password_hash": "hash",
+    "role": "buyer",
+    "address": "Uttara, Dhaka",
+    "phone": "01800002222",
+    "is_verified": true,
+    "two_factor_enabled": false,
+    "following_sellers": [
+      {
+        "id": "usr_1796367619737_l0hmstb",
+        "name": "Artisan Studio 1796367619728_n98g",
+        "role": "Retailer"
+      }
+    ],
+    "id": "usr_1796367619824_9hgp0yd",
+    "customer_id": "CUST-1796367524940",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:00:19.824Z",
+    "updated_at": "2026-12-04T07:00:20.557Z",
+    "posts": []
+  },
+  {
+    "name": "Test Customer",
+    "email": "customer_1796367632138@example.com",
+    "password_hash": "hashedpassword",
+    "role": "buyer",
+    "phone": "01700000001",
+    "is_verified": true,
+    "two_factor_enabled": false,
+    "id": "usr_1796367632138_qsqaiuu",
+    "customer_id": "CUST-1796367524941",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:00:32.138Z",
+    "updated_at": "2026-12-04T07:00:32.138Z"
+  },
+  {
+    "name": "Test Seller Store",
+    "store_name": "Test Seller Store",
+    "email": "seller_1796367632138@example.com",
+    "password_hash": "hashedpassword",
+    "role": "seller",
+    "business_type": "Wholesaler",
+    "seller_status": "pending",
+    "phone": "01700000002",
+    "is_verified": true,
+    "two_factor_enabled": false,
+    "id": "usr_1796367632171_3r8vynm",
+    "shop_id": "WHS-10146",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:00:32.171Z",
+    "updated_at": "2026-12-04T07:00:32.171Z"
+  },
+  {
+    "name": "Seller Owner 1796368213824_to50",
+    "email": "lvl_seller_1796368213824_to50@example.com",
+    "password_hash": "hash",
+    "role": "seller",
+    "business_type": "Retailer",
+    "seller_status": "approved",
+    "store_name": "Level Studio 1796368213824_to50",
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796368213832_swk823w",
+    "shop_id": "RTL-10103",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-10-20T07:10:13.832Z",
+    "updated_at": "2026-12-04T07:10:13.858Z",
+    "notifications": [
+      {
+        "id": "notif_1796368214233_g8zd6",
+        "title": "Level Updated: Silver Seller",
+        "message": "An administrator updated your account level from Bronze – Not Qualified to Silver Seller. Reason: Outstanding vendor verification audit",
+        "msg": "An administrator updated your account level from Bronze – Not Qualified to Silver Seller. Reason: Outstanding vendor verification audit",
+        "type": "info",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:14.233Z"
+      },
+      {
+        "id": "notif_1796368214199_2avm1",
+        "title": "Level Status Updated",
+        "message": "Your account level changed from Bronze Seller to Bronze – Not Qualified after the 30-day grace period.",
+        "msg": "Your account level changed from Bronze Seller to Bronze – Not Qualified after the 30-day grace period.",
+        "type": "warning",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:14.200Z"
+      },
+      {
+        "id": "notif_1796368214074_ruaha",
+        "title": "Level Upgraded: Bronze Seller",
+        "message": "Congratulations! Your account has been upgraded to Bronze Seller.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Seller.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:14.075Z"
+      }
+    ]
+  },
+  {
+    "name": "Loyalty Buyer 1796368213824_to50",
+    "email": "lvl_buyer_1796368213824_to50@example.com",
+    "password_hash": "hash",
+    "role": "buyer",
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796368213882_myfacok",
+    "customer_id": "CUST-1796367524942",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:13.882Z",
+    "updated_at": "2026-12-04T07:10:13.882Z",
+    "notifications": [
+      {
+        "id": "notif_1796368219954_921fw",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:19.954Z"
+      },
+      {
+        "id": "notif_1796368214107_yuejr",
+        "title": "Level Upgraded: Bronze Customer",
+        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:14.107Z"
+      }
+    ]
+  },
+  {
+    "name": "Super Admin 1796368213824_to50",
+    "email": "lvl_admin_1796368213824_to50@example.com",
+    "password_hash": "hash",
+    "role": "admin",
+    "admin_type": "super_admin",
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796368213909_1ogjurw",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:13.909Z",
+    "updated_at": "2026-12-04T07:10:13.909Z",
+    "notifications": [
+      {
+        "id": "notif_1796368222525_jonor",
+        "title": "New Advance Payment Order Placed",
+        "description": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "message": "Order ##AR35169391 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796368222470",
+        "time": "Just now",
+        "unread": true,
+        "read": false,
+        "category": "payment",
+        "targetView": "advance-payment-orders",
+        "created_at": "2026-12-04T07:10:22.525Z"
+      }
+    ]
+  },
+  {
+    "name": "Owner 1796368219442_6p1f",
+    "email": "seller_prof_1796368219442_6p1f@example.com",
+    "password_hash": "hash",
+    "role": "seller",
+    "business_type": "Retailer",
+    "seller_status": "approved",
+    "store_name": "Artisan Studio 1796368219442_6p1f",
+    "store_description": "Handcrafted ceramic and home goods studio.",
+    "address": "Banani, Dhaka",
+    "avatar": "/uploads/profiles/seller-avatar.webp",
+    "cover_photo": "/uploads/profiles/seller-cover.webp",
+    "phone": "01700001111",
+    "is_verified": true,
+    "two_factor_enabled": false,
+    "id": "usr_1796368219451_pvfj986",
+    "shop_id": "RTL-10104",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:19.451Z",
+    "updated_at": "2026-12-04T07:10:20.057Z",
+    "posts": []
+  },
+  {
+    "name": "Buyer Member 1796368219442_6p1f",
+    "email": "buyer_prof_1796368219442_6p1f@example.com",
+    "password_hash": "hash",
+    "role": "buyer",
+    "address": "Uttara, Dhaka",
+    "phone": "01800002222",
+    "is_verified": true,
+    "two_factor_enabled": false,
+    "following_sellers": [
+      {
+        "id": "usr_1796368219451_pvfj986",
+        "name": "Artisan Studio 1796368219442_6p1f",
+        "role": "Retailer"
+      }
+    ],
+    "id": "usr_1796368219523_p8qy57c",
+    "customer_id": "CUST-1796367524943",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:19.523Z",
+    "updated_at": "2026-12-04T07:10:20.083Z",
+    "posts": []
+  },
+  {
+    "name": "Global Import Hub",
+    "email": "imp_test_1796368222235_seller@test.local",
+    "phone": "01700000002",
+    "password_hash": "hash",
+    "role": "seller",
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "seller_status": "approved",
+    "business_type": "Importer",
+    "store_name": "Global Import Hub",
+    "id": "usr_1796368222266_jhu6pjf",
+    "shop_id": "IMP-10016",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:22.266Z",
+    "updated_at": "2026-12-04T07:10:22.266Z"
+  },
+  {
+    "name": "Test Importer Buyer",
+    "email": "imp_test_1796368222235_buyer@test.local",
+    "phone": "01712345678",
+    "password_hash": "hash",
+    "role": "buyer",
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "customer_id": "CUST-1796368222307",
+    "id": "usr_1796368222307_ht0otzr",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:22.307Z",
+    "updated_at": "2026-12-04T07:10:22.307Z"
+  },
+  {
+    "name": "Reporter User 1796368224397_tvo5",
+    "email": "reporter_1796368224397_tvo5@example.com",
+    "password_hash": "hash",
+    "role": "buyer",
+    "phone": "01799000111",
+    "is_verified": true,
+    "two_factor_enabled": false,
+    "id": "usr_1796368224405_28z4agd",
+    "customer_id": "CUST-1796368222308",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:24.405Z",
+    "updated_at": "2026-12-04T07:10:24.405Z"
+  },
+  {
+    "name": "Offender Merchant 1796368224397_tvo5",
+    "email": "offender_1796368224397_tvo5@example.com",
+    "password_hash": "hash",
+    "role": "buyer",
+    "phone": "01888000222",
+    "is_verified": true,
+    "two_factor_enabled": false,
+    "id": "usr_1796368224443_jrtt243",
+    "customer_id": "CUST-1796368222309",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [
+      {
+        "id": "warn_59e0bfc1",
+        "reason": "Counterfeit or Illegal Products",
+        "message": "First warning for policy compliance.",
+        "report_id": "mfr_1796368224511_05e819ba",
+        "admin_id": "usr_armarket_super_admin",
+        "created_at": "2026-12-04T07:10:24.578Z"
+      }
+    ],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:24.443Z",
+    "updated_at": "2026-12-04T07:10:25.116Z",
+    "posts": [],
+    "notifications": [
+      {
+        "id": "notif_1796368225069_rwteo",
+        "title": "Account Unbanned",
+        "message": "Your account has been unbanned by Admin. Full dashboard and marketplace access is now restored.",
+        "msg": "Your account has been unbanned by Admin. Full dashboard and marketplace access is now restored.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:25.069Z"
+      },
+      {
+        "id": "notif_1796368224983_y12z8",
+        "title": "Account Banned",
+        "message": "Your account has been banned by Admin and your dashboard is locked. Reason: Severe permanent ban",
+        "msg": "Your account has been banned by Admin and your dashboard is locked. Reason: Severe permanent ban",
+        "type": "error",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:24.983Z"
+      },
+      {
+        "id": "notif_1796368224858_p4c1o",
+        "title": "Market Feed Unsuspended",
+        "message": "Your Market Feed suspension has been lifted by Admin. You can now create posts and comments again.",
+        "msg": "Your Market Feed suspension has been lifted by Admin. You can now create posts and comments again.",
+        "type": "success",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:24.858Z"
+      },
+      {
+        "id": "notif_1796368224775_t7b0a",
+        "title": "Market Feed Suspended",
+        "message": "Your Market Feed access has been suspended. You cannot create new posts or comments, while login, shopping, orders, and dashboard access remain active. Reason: Temporary Market Feed suspension",
+        "msg": "Your Market Feed access has been suspended. You cannot create new posts or comments, while login, shopping, orders, and dashboard access remain active. Reason: Temporary Market Feed suspension",
+        "type": "warning",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:24.775Z"
+      },
+      {
+        "id": "notif_1796368224687_kzi2w",
+        "title": "Market Feed Posting Restricted",
+        "message": "Your account has been restricted from creating Market Feed posts and comments. Reason: Spam links in feed",
+        "msg": "Your account has been restricted from creating Market Feed posts and comments. Reason: Spam links in feed",
+        "type": "warning",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:24.687Z"
+      },
+      {
+        "id": "notif_1796368224606_iihrj",
+        "title": "Community Guidelines Warning",
+        "message": "First warning for policy compliance.",
+        "msg": "First warning for policy compliance.",
+        "type": "warning",
+        "read": false,
+        "unread": true,
+        "created_at": "2026-12-04T07:10:24.606Z"
+      }
+    ],
+    "feed_restriction_reason": "",
+    "suspension_reason": "",
+    "ban_reason": "",
+    "is_locked": false,
+    "lock_reason": ""
+  },
+  {
+    "name": "CF Super Admin 1796368239747_bix4p",
+    "email": "cf_super_1796368239747_bix4p@armarket.com",
+    "password_hash": "hash",
+    "role": "admin",
+    "admin_type": "super_admin",
+    "permissions": [
+      "all"
+    ],
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796368239757_cw30gfh",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:39.757Z",
+    "updated_at": "2026-12-04T07:10:39.757Z"
+  },
+  {
+    "name": "CF General Admin 1796368239747_bix4p",
+    "email": "cf_gen_1796368239747_bix4p@armarket.com",
+    "password_hash": "hash",
+    "role": "admin",
+    "admin_type": "general_admin",
+    "permissions": [
+      "order-management"
+    ],
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796368239796_2wxc0or",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:39.796Z",
+    "updated_at": "2026-12-04T07:10:39.796Z"
+  },
+  {
+    "name": "CF Restricted Emp 1796368239747_bix4p",
+    "email": "cf_emp_no_1796368239747_bix4p@armarket.com",
+    "password_hash": "hash",
+    "role": "admin",
+    "admin_type": "employee",
+    "permissions": [
+      "order-management"
+    ],
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796368239830_lnyi1xm",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:39.830Z",
+    "updated_at": "2026-12-04T07:10:39.830Z"
+  },
+  {
+    "name": "CF Permitted Emp 1796368239747_bix4p",
+    "email": "cf_emp_yes_1796368239747_bix4p@armarket.com",
+    "password_hash": "hash",
+    "role": "admin",
+    "admin_type": "employee",
+    "permissions": [
+      "commission-settings"
+    ],
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796368239867_k6lpwbb",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:39.867Z",
+    "updated_at": "2026-12-04T07:10:39.867Z"
+  },
+  {
+    "name": "Pre Seller 1796368239747_bix4p",
+    "email": "cf_pre_1796368239747_bix4p@example.com",
+    "password_hash": "hash",
+    "role": "seller",
+    "business_type": "Retailer",
+    "seller_status": "approved",
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796368239920_cb0hysl",
+    "shop_id": "RTL-10105",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:39.920Z",
+    "updated_at": "2026-12-04T07:10:39.920Z"
+  },
+  {
+    "name": "New Seller 1796368239747_bix4p",
+    "email": "cf_new_1796368239747_bix4p@example.com",
+    "password_hash": "hash",
+    "role": "seller",
+    "business_type": "Retailer",
+    "seller_status": "suspended",
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796368239954_fj6bfct",
+    "shop_id": "RTL-10106",
+    "is_suspended": true,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": "2026-12-04T07:10:39.954Z",
+    "commission_free_end_at": "2026-12-19T07:10:39.954Z",
+    "commission_free_duration_value": 15,
+    "commission_free_duration_unit": "days",
+    "created_at": "2026-12-04T07:10:39.954Z",
+    "updated_at": "2026-12-04T07:10:39.988Z",
+    "is_locked": true
+  },
+  {
+    "name": "Zero Comm Seller 1796368239747_bix4p",
+    "email": "cf_zero_1796368239747_bix4p@example.com",
+    "password_hash": "hash",
+    "role": "seller",
+    "business_type": "Retailer",
+    "seller_status": "approved",
+    "seller_commission_percent": 10,
+    "seller_commission_active": true,
+    "is_verified": true,
+    "verification_token": null,
+    "verification_token_expires": null,
+    "reset_token_hash": null,
+    "reset_token_expires": null,
+    "refresh_token_hash": null,
+    "two_factor_secret": null,
+    "two_factor_enabled": false,
+    "id": "usr_1796368240024_4jl9n9b",
+    "shop_id": "RTL-10107",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": "2026-12-04T07:10:40.024Z",
+    "commission_free_end_at": "2027-01-03T07:10:40.024Z",
+    "commission_free_duration_value": 30,
+    "commission_free_duration_unit": "days",
+    "created_at": "2026-12-04T07:10:40.024Z",
+    "updated_at": "2026-12-04T07:10:40.024Z"
+  },
+  {
+    "name": "Test Customer",
+    "email": "customer_1796368256166@example.com",
+    "password_hash": "hashedpassword",
+    "role": "buyer",
+    "phone": "01700000001",
+    "is_verified": true,
+    "two_factor_enabled": false,
+    "id": "usr_1796368256167_srehrem",
+    "customer_id": "CUST-1796368222310",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:56.167Z",
+    "updated_at": "2026-12-04T07:10:56.167Z"
+  },
+  {
+    "name": "Test Seller Store",
+    "store_name": "Test Seller Store",
+    "email": "seller_1796368256166@example.com",
+    "password_hash": "hashedpassword",
+    "role": "seller",
+    "business_type": "Wholesaler",
+    "seller_status": "pending",
+    "phone": "01700000002",
+    "is_verified": true,
+    "two_factor_enabled": false,
+    "id": "usr_1796368256204_ufk8vg8",
+    "shop_id": "WHS-10147",
+    "is_suspended": false,
+    "is_banned": false,
+    "feed_restricted": false,
+    "moderation_warnings": [],
+    "commission_free_start_at": null,
+    "commission_free_end_at": null,
+    "commission_free_duration_value": null,
+    "commission_free_duration_unit": null,
+    "created_at": "2026-12-04T07:10:56.204Z",
+    "updated_at": "2026-12-04T07:10:56.204Z"
   }
 ]
