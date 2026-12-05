@@ -28,11 +28,13 @@ import { startKycBackgroundService } from './server/services/kycImageService';
 import { getPublicSellerLevelMap } from './server/services/levelService';
 import { parsePaginationQuery, paginateArray } from './server/utils/pagination';
 import { handleCheckout, getServerDeliverySettings } from './server/routes/checkoutRoutes';
+import { ensureLocationsSeeded, locationService } from './server/services/locationService';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function startServer() {
+  ensureLocationsSeeded();
   const app = express();
 
   // Trust proxy for secure cookie handling in Cloud Run / reverse proxies
@@ -428,6 +430,15 @@ async function startServer() {
       res.json({ success: true, settings: advSettings });
     } catch (err) {
       res.status(500).json({ error: 'Failed to retrieve advance payment settings' });
+    }
+  });
+
+  // Public endpoint for Central Location Management (active countries, districts, thanas & per-page display settings)
+  app.get('/api/locations/public', (_req, res) => {
+    try {
+      res.json({ success: true, ...locationService.getPublicLocationsPayload() });
+    } catch (err) {
+      res.status(500).json({ success: false, error: 'Failed to retrieve central location directory.' });
     }
   });
 

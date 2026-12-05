@@ -5,6 +5,13 @@ import { ShopSidebarFilter } from '../components/ShopSidebarFilter';
 import { ProductToolbarControls } from '../components/ProductToolbarControls';
 import { LoadMorePagination } from '../components/LoadMorePagination';
 import {
+  SellerLevelFilterValue,
+  resolveProductSellerLevel,
+  matchesSellerLevelFilter,
+  formatSellerLevelDisplayName,
+} from '../utils/sellerLevelFilter';
+import { doesProductMatchLocationFilter } from '../services/locationService';
+import {
   Package,
   Boxes,
   Truck,
@@ -45,7 +52,9 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
   const [selectedBrand, setSelectedBrand] = useState<string>('');
   const [selectedCountry, setSelectedCountry] = useState<string>('');
   const [selectedCity, setSelectedCity] = useState<string>('');
+  const [selectedThana, setSelectedThana] = useState<string>('');
   const [minRating, setMinRating] = useState<number | null>(null);
+  const [selectedSellerLevel, setSelectedSellerLevel] = useState<SellerLevelFilterValue>('all');
   const [inStockOnly, setInStockOnly] = useState<boolean>(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
 
@@ -97,28 +106,23 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
       );
     }
 
-    // 4. Supplier Location / Country filter
-    if (selectedCountry) {
+    // 4 & 5. Supplier Location / Country, District & optional Thana filter
+    if (selectedCountry || selectedCity || selectedThana) {
       list = list.filter((p) =>
-        (p.originCountry && p.originCountry.toLowerCase().includes(selectedCountry.toLowerCase())) ||
-        (p.supplierCountry && p.supplierCountry.toLowerCase() === selectedCountry.toLowerCase()) ||
-        (selectedCountry === 'Bangladesh' && !p.originCountry) ||
-        (p.description && p.description.toLowerCase().includes(selectedCountry.toLowerCase()))
-      );
-    }
-
-    // 5. Supplier Location / City cascading filter
-    if (selectedCity) {
-      list = list.filter((p) =>
-        (p.seller?.location && p.seller.location.toLowerCase().includes(selectedCity.toLowerCase())) ||
-        (p.supplierCity && p.supplierCity.toLowerCase() === selectedCity.toLowerCase()) ||
-        (p.description && p.description.toLowerCase().includes(selectedCity.toLowerCase()))
+        doesProductMatchLocationFilter(p, selectedCountry, selectedCity, selectedThana)
       );
     }
 
     // 6. Rating filter
     if (minRating !== null) {
       list = list.filter((p) => (p.rating || 0) >= minRating);
+    }
+
+    // 7. Seller Level filter (Bronze, Silver, Gold)
+    if (selectedSellerLevel !== 'all') {
+      list = list.filter((p) =>
+        matchesSellerLevelFilter(resolveProductSellerLevel(p), selectedSellerLevel)
+      );
     }
 
     // 7. MOQ Range filter
@@ -163,7 +167,9 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
     selectedBrand,
     selectedCountry,
     selectedCity,
+    selectedThana,
     minRating,
+    selectedSellerLevel,
     moqRange,
     inStockOnly,
     searchQuery,
@@ -178,7 +184,9 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
     setSelectedBrand('');
     setSelectedCountry('');
     setSelectedCity('');
+    setSelectedThana('');
     setMinRating(null);
+    setSelectedSellerLevel('all');
     setMoqRange('all');
     setInStockOnly(false);
   };
@@ -191,11 +199,13 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
     if (selectedBrand) count++;
     if (selectedCountry) count++;
     if (selectedCity) count++;
+    if (selectedThana) count++;
     if (minRating !== null) count++;
+    if (selectedSellerLevel !== 'all') count++;
     if (moqRange !== 'all') count++;
     if (inStockOnly) count++;
     return count;
-  }, [selectedCategory, priceMin, priceMax, selectedBrand, selectedCountry, selectedCity, minRating, moqRange, inStockOnly]);
+  }, [selectedCategory, priceMin, priceMax, selectedBrand, selectedCountry, selectedCity, selectedThana, minRating, selectedSellerLevel, moqRange, inStockOnly]);
 
   // Reset pagination when any filter or setting changes
   useEffect(() => {
@@ -207,7 +217,9 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
     selectedBrand,
     selectedCountry,
     selectedCity,
+    selectedThana,
     minRating,
+    selectedSellerLevel,
     moqRange,
     inStockOnly,
     searchQuery,
@@ -235,7 +247,7 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
           <div className="relative z-10 max-w-2xl">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-wider mb-3 border border-amber-400/30">
               <Boxes className="w-3.5 h-3.5" />
-              <span>পাইকারি ও B2B মার্কেট · Factory Bulk</span>
+              <span>Wholesale & B2B Market · Factory Bulk</span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-extrabold font-display tracking-tight text-white leading-tight">
               Wholesale B2B Bulk Inventory & MOQs
@@ -277,6 +289,7 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
             }}
           >
             <ShopSidebarFilter
+              pageKey="wholesale"
               selectedCategory={selectedCategory}
               onSelectCategory={setSelectedCategory}
               priceMin={priceMin}
@@ -291,8 +304,12 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
               onSelectCountry={setSelectedCountry}
               selectedCity={selectedCity}
               onSelectCity={setSelectedCity}
+              selectedThana={selectedThana}
+              onSelectThana={setSelectedThana}
               minRating={minRating}
               onSelectRating={setMinRating}
+              selectedSellerLevel={selectedSellerLevel}
+              onSelectSellerLevel={setSelectedSellerLevel}
               onClearAllFilters={handleClearAllFilters}
               categoryCounts={categoryCounts}
               totalProductsCount={wholesaleProducts.length}
@@ -442,6 +459,7 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
                       onClick={() => {
                         setSelectedCountry('');
                         setSelectedCity('');
+                        setSelectedThana('');
                       }}
                       className="hover:text-rose-600 cursor-pointer"
                     >
@@ -451,10 +469,25 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
                 )}
                 {selectedCity && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
-                    <span>City: {selectedCity}</span>
+                    <span>District: {selectedCity}</span>
                     <button
                       type="button"
-                      onClick={() => setSelectedCity('')}
+                      onClick={() => {
+                        setSelectedCity('');
+                        setSelectedThana('');
+                      }}
+                      className="hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                )}
+                {selectedThana && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <span>Thana: {selectedThana}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedThana('')}
                       className="hover:text-rose-600 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -467,6 +500,18 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
                     <button
                       type="button"
                       onClick={() => setMinRating(null)}
+                      className="hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                )}
+                {selectedSellerLevel !== 'all' && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <span>Seller Level: {formatSellerLevelDisplayName(selectedSellerLevel)}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSellerLevel('all')}
                       className="hover:text-rose-600 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -613,6 +658,7 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
             {/* Scrollable Filter Cards */}
             <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3.5 custom-scrollbar">
               <ShopSidebarFilter
+                pageKey="wholesale"
                 selectedCategory={selectedCategory}
                 onSelectCategory={setSelectedCategory}
                 priceMin={priceMin}
@@ -625,8 +671,14 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
                 onSelectBrand={setSelectedBrand}
                 selectedCountry={selectedCountry}
                 onSelectCountry={setSelectedCountry}
+                selectedCity={selectedCity}
+                onSelectCity={setSelectedCity}
+                selectedThana={selectedThana}
+                onSelectThana={setSelectedThana}
                 minRating={minRating}
                 onSelectRating={setMinRating}
+                selectedSellerLevel={selectedSellerLevel}
+                onSelectSellerLevel={setSelectedSellerLevel}
                 onClearAllFilters={handleClearAllFilters}
                 categoryCounts={categoryCounts}
                 totalProductsCount={wholesaleProducts.length}

@@ -425,30 +425,23 @@ userRouter.get('/notifications', (req: Request, res: Response): void => {
 
     const notifs = realNotifs;
 
-    // Strictly convert any existing stored Bengali notifications into standard English
-    let hasBengali = false;
+    // Strictly convert any existing stored non-English notifications into standard English
+    let hasNonEnglish = false;
     const sanitizedNotifs = notifs.map((n) => {
       let msg = n.message || n.msg || '';
       let title = n.title || 'Notification';
-      if (msg.includes('আপনার অর্ডার') || msg.includes('অর্ডার') || msg.includes('স্ট্যাটাস') || msg.includes('বাতিল')) {
-        hasBengali = true;
-        if (msg.includes('স্ট্যাটাস পরিবর্তন') || msg.includes('স্ট্যাটাস')) {
-          const orderMatch = msg.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
-          const orderId = orderMatch ? orderMatch[1] : '';
-          const statusMatch = msg.match(/:\s*([A-Za-z0-9_\s-]+)/);
-          const status = statusMatch ? statusMatch[1].trim() : 'UPDATED';
+      if (/[\u0980-\u09F2\u09F4-\u09FF]/.test(msg)) {
+        hasNonEnglish = true;
+        const orderMatch = msg.match(/#([A-Za-z0-9_-]+)/);
+        const orderId = orderMatch ? orderMatch[1] : '';
+        const statusMatch = msg.match(/:\s*([A-Za-z0-9_\s-]+)/);
+        const status = statusMatch ? statusMatch[1].trim() : 'UPDATED';
+        if (orderId) {
           title = `Order Status: ${status}`;
           msg = `Your order #${orderId} status has been updated to: ${status}`;
-        } else if (msg.includes('কনফার্ম') || msg.includes('নিশ্চিত')) {
-          const orderMatch = msg.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
-          const orderId = orderMatch ? orderMatch[1] : '';
-          title = `Order #${orderId} Confirmed`;
-          msg = `Your order #${orderId} status has been updated to: CONFIRMED. Packaging is in progress.`;
-        } else if (msg.includes('বাতিল')) {
-          const orderMatch = msg.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
-          const orderId = orderMatch ? orderMatch[1] : '';
-          title = `Order #${orderId} Cancelled`;
-          msg = `Your order #${orderId} status has been updated to: CANCELLED.`;
+        } else {
+          title = 'Order Update';
+          msg = 'Your order status has been updated.';
         }
       }
       return {
@@ -459,7 +452,7 @@ userRouter.get('/notifications', (req: Request, res: Response): void => {
       };
     });
 
-    if (hasBengali) {
+    if (hasNonEnglish) {
       db.updateUser(user.id, { notifications: sanitizedNotifs });
     }
 

@@ -285,6 +285,7 @@ export interface Order {
   buyer_phone?: string;
   buyer_address?: string;
   buyer_district?: string;
+  buyer_thana?: string;
   items: OrderItem[];
   total_amount: number;
   total_product_price?: number;
@@ -1198,7 +1199,7 @@ function saveOrdersToDisk() {
 
     const upsert = sqlite.prepare(`
       INSERT INTO orders (
-        id, buyer_id, buyer_name, buyer_customer_id, buyer_phone, buyer_address, buyer_district,
+        id, buyer_id, buyer_name, buyer_customer_id, buyer_phone, buyer_address, buyer_district, buyer_thana,
         items, total_amount, total_product_price, total_import_shipping_cost, total_bd_delivery_charge, grand_total,
         sale_amount, marketplace_commission_type, marketplace_commission_percent,
         marketplace_commission_amount, commission_free_applied, cod_fee, cod_commission_amount, seller_earnings, is_cod,
@@ -1210,7 +1211,7 @@ function saveOrdersToDisk() {
         delivery_partner, tracking_code, estimated_delivery, shipping_cost, shipping_address,
         idempotency_key, created_at, updated_at
       ) VALUES (
-        ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
@@ -1229,6 +1230,7 @@ function saveOrdersToDisk() {
         buyer_phone = excluded.buyer_phone,
         buyer_address = excluded.buyer_address,
         buyer_district = excluded.buyer_district,
+        buyer_thana = excluded.buyer_thana,
         items = excluded.items,
         total_amount = excluded.total_amount,
         total_product_price = excluded.total_product_price,
@@ -1285,7 +1287,7 @@ function saveOrdersToDisk() {
     for (const o of orders) {
       upsert.run(
         o.id, o.buyer_id, o.buyer_name || 'Customer', o.buyer_customer_id || null,
-        o.buyer_phone || null, o.buyer_address || null, o.buyer_district || null,
+        o.buyer_phone || null, o.buyer_address || null, o.buyer_district || null, o.buyer_thana || null,
         JSON.stringify(o.items || []), Number(o.total_amount || 0),
         o.total_product_price !== undefined && o.total_product_price !== null ? Number(o.total_product_price) : null,
         o.total_import_shipping_cost !== undefined && o.total_import_shipping_cost !== null ? Number(o.total_import_shipping_cost) : null,
@@ -2830,30 +2832,15 @@ export const db = {
     // Strictly enforce 100% standard English format for all notifications
     let cleanMessage = message;
     let cleanTitle = title;
-    if (cleanMessage.includes('আপনার অর্ডার') && cleanMessage.includes('স্ট্যাটাস')) {
-      const orderMatch = cleanMessage.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
+    if (/[\u0980-\u09F2\u09F4-\u09FF]/.test(cleanMessage)) {
+      const orderMatch = cleanMessage.match(/#([A-Za-z0-9_-]+)/);
       const orderId = orderMatch ? orderMatch[1] : '';
       const statusMatch = cleanMessage.match(/:\s*([A-Za-z0-9_\s-]+)/);
       const status = statusMatch ? statusMatch[1].trim() : 'UPDATED';
-      cleanTitle = cleanTitle || `Order Status: ${status}`;
-      cleanMessage = `Your order #${orderId} status has been updated to: ${status}`;
-    } else if (cleanMessage.includes('আপনার অর্ডার') && (cleanMessage.includes('কনফার্ম') || cleanMessage.includes('নিশ্চিত'))) {
-      const orderMatch = cleanMessage.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
-      const orderId = orderMatch ? orderMatch[1] : '';
-      cleanTitle = cleanTitle || `Order #${orderId} Confirmed`;
-      cleanMessage = `Your order #${orderId} status has been updated to: CONFIRMED. Packaging is now in progress.`;
-    } else if (cleanMessage.includes('আপনার অনুরোধ') || (cleanMessage.includes('অর্ডার') && cleanMessage.includes('বাতিল'))) {
-      const orderMatch = cleanMessage.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
-      const orderId = orderMatch ? orderMatch[1] : '';
-      cleanTitle = cleanTitle || `Order #${orderId} Cancelled`;
-      cleanMessage = `Your order #${orderId} status has been updated to: CANCELLED.`;
-    } else if (cleanMessage.includes('অ্যাডমিন অর্ডার')) {
-      const orderMatch = cleanMessage.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
-      const orderId = orderMatch ? orderMatch[1] : '';
-      const statusMatch = cleanMessage.match(/:\s*([A-Za-z0-9_\s-]+)/);
-      const status = statusMatch ? statusMatch[1].trim() : 'UPDATED';
-      cleanTitle = cleanTitle || `Order Status: ${status}`;
-      cleanMessage = `Order #${orderId} status has been updated to: ${status}`;
+      cleanTitle = cleanTitle || (orderId ? `Order Status: ${status}` : 'Order Update');
+      cleanMessage = orderId
+        ? `Your order #${orderId} status has been updated to: ${status}`
+        : 'Your order status has been updated.';
     }
 
     user.notifications.unshift({

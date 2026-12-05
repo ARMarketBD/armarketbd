@@ -3,9 +3,18 @@ import { Star, X, ChevronDown, Check, Layers, MapPin } from 'lucide-react';
 import { ProductSegment } from '../types/marketplace';
 import { brandService, BrandItem } from '../services/brandService';
 import { categoryService, CategoryItem } from '../services/categoryService';
-import { SUPPLIER_LOCATIONS, getCitiesForCountry } from '../data/locationData';
+import {
+  usePublicLocations,
+  resolveDistrictsForCountryName,
+  resolveActiveThanasForDistrict,
+} from '../services/locationService';
+import {
+  SELLER_LEVEL_OPTIONS,
+  SellerLevelFilterValue,
+} from '../utils/sellerLevelFilter';
 
 export interface ShopSidebarFilterProps {
+  pageKey?: 'shop' | 'retail' | 'wholesale' | 'import';
   selectedCategory: string | null;
   onSelectCategory: (cat: string | null) => void;
   priceMin: number;
@@ -17,10 +26,14 @@ export interface ShopSidebarFilterProps {
   onSelectCountry: (country: string) => void;
   selectedCity?: string;
   onSelectCity?: (city: string) => void;
+  selectedThana?: string;
+  onSelectThana?: (thana: string) => void;
   minRating: number | null;
   onSelectRating: (rating: number | null) => void;
   selectedVendorType?: 'all' | ProductSegment;
   onSelectVendorType?: (type: 'all' | ProductSegment) => void;
+  selectedSellerLevel?: SellerLevelFilterValue;
+  onSelectSellerLevel?: (level: SellerLevelFilterValue) => void;
   onClearAllFilters: () => void;
   categoryCounts: Record<string, number>;
   totalProductsCount: number;
@@ -28,6 +41,7 @@ export interface ShopSidebarFilterProps {
 }
 
 export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
+  pageKey = 'shop',
   selectedCategory,
   onSelectCategory,
   priceMin,
@@ -39,10 +53,14 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
   onSelectCountry,
   selectedCity = '',
   onSelectCity = () => {},
+  selectedThana = '',
+  onSelectThana,
   minRating,
   onSelectRating,
   selectedVendorType = 'all',
   onSelectVendorType = () => {},
+  selectedSellerLevel = 'all',
+  onSelectSellerLevel = () => {},
   onClearAllFilters,
   categoryCounts,
   totalProductsCount,
@@ -106,10 +124,31 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
     };
   }, []);
 
-  // Cascading Cities dynamically derived from selected Country
-  const availableCities = useMemo(() => {
-    return getCitiesForCountry(selectedCountry);
-  }, [selectedCountry]);
+  const { locations } = usePublicLocations();
+  const locationDisplay = locations.displaySettings?.[pageKey] || {
+    page_key: pageKey,
+    label: pageKey,
+    show_country: true,
+    show_district: true,
+    show_thana: false,
+  };
+  const showCountry = locationDisplay.show_country !== false;
+  const showDistrict = locationDisplay.show_district !== false;
+  const showThana = Boolean(locationDisplay.show_thana) && Boolean(onSelectThana);
+
+  // Cascading Districts & Thanas dynamically derived from Central Location DB
+  const availableCountries = locations.countries;
+  const availableDistricts = useMemo(() => {
+    if (selectedCountry) {
+      return resolveDistrictsForCountryName(locations, selectedCountry);
+    }
+    return !showCountry ? locations.districts : [];
+  }, [locations, selectedCountry, showCountry]);
+
+  const availableThanas = useMemo(() => {
+    if (!showThana || !selectedCity) return [];
+    return resolveActiveThanasForDistrict(locations, selectedCity);
+  }, [locations, showThana, selectedCity]);
 
   useEffect(() => {
     setLocalMin(priceMin.toString());
@@ -379,96 +418,148 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
       </div>
 
       {/* ========================================================================= */}
-      {/* 4. SUPPLIER LOCATION & CASCADING CITY FILTER BLOCK                        */}
+      {/* 4. SUPPLIER LOCATION & CASCADING DISTRICT FILTER BLOCK (Central DB)       */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5">
-        <div className="border-b border-teal-50/80 pb-2.5 mb-2.5 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display">
-            Supplier Location
-          </h3>
-          {(selectedCountry || selectedCity) && (
-            <button
-              type="button"
-              onClick={() => {
-                onSelectCountry('');
-                onSelectCity('');
-              }}
-              className="text-[10px] text-[#008080] font-bold hover:underline cursor-pointer"
-            >
-              Clear
-            </button>
+      {(showCountry || showDistrict || showThana) && (
+        <div
+          data-testid="sidebar-location-filter"
+          className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5"
+        >
+          <div className="border-b border-teal-50/80 pb-2.5 mb-2.5 flex items-center justify-between">
+            <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display">
+              Supplier Location
+            </h3>
+            {(selectedCountry || selectedCity || selectedThana) && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectCountry('');
+                  onSelectCity('');
+                  onSelectThana?.('');
+                }}
+                className="text-[10px] text-[#008080] font-bold hover:underline cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          {/* Step 1: Select Country */}
+          {showCountry && (
+            <div className="mb-3">
+              <label className="block text-[11px] font-bold text-slate-500 mb-1.5">
+                Select Country
+              </label>
+              <div className="relative">
+                <select
+                  aria-label="Filter by country"
+                  value={selectedCountry}
+                  onChange={(e) => {
+                    const nextCountry = e.target.value;
+                    onSelectCountry(nextCountry);
+                    onSelectCity(''); // Reset cascading district when country changes
+                    onSelectThana?.('');
+                  }}
+                  className="w-full appearance-none px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 cursor-pointer pr-9 transition-colors"
+                >
+                  <option value="">Choose a country</option>
+                  {availableCountries.map((loc) => (
+                    <option key={loc.id} value={loc.name}>
+                      {loc.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+          )}
+
+          {/* Step 2: Cascading Select District */}
+          {showDistrict && (!showCountry || (selectedCountry && availableDistricts.length > 0)) && (
+            <div className={showCountry ? 'pt-2 border-t border-slate-100 animate-in fade-in slide-in-from-top-1 duration-200' : ''}>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-[11px] font-bold text-slate-600 flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-[#008080]" />
+                  <span>
+                    {selectedCountry ? `Select District (${selectedCountry})` : 'Select District'}
+                  </span>
+                </label>
+                {selectedCity && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectCity('');
+                      onSelectThana?.('');
+                    }}
+                    className="text-[10px] text-slate-400 hover:text-rose-500 font-semibold cursor-pointer"
+                  >
+                    All Districts
+                  </button>
+                )}
+              </div>
+              <div className="relative">
+                <select
+                  aria-label="Filter by district"
+                  value={selectedCity || ''}
+                  onChange={(e) => {
+                    onSelectCity(e.target.value);
+                    onSelectThana?.('');
+                  }}
+                  className={`w-full appearance-none px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs font-bold cursor-pointer pr-9 transition-colors focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 ${
+                    selectedCity
+                      ? 'border-[#008080] text-[#008080] bg-teal-50/40 ring-1 ring-[#008080]/20'
+                      : 'border-slate-200 text-slate-700'
+                  }`}
+                >
+                  <option value="">
+                    {selectedCountry ? `All Districts in ${selectedCountry}` : 'All Districts'}
+                  </option>
+                  {availableDistricts.map((dist) => (
+                    <option key={dist.id} value={dist.name}>
+                      {showCountry || !dist.country_name
+                        ? dist.name
+                        : `${dist.name} (${dist.country_name})`}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+              <p className="mt-1.5 text-[10px] text-slate-400 leading-tight">
+                {selectedCity
+                  ? `Filtering suppliers located strictly in ${selectedCity}${selectedCountry ? `, ${selectedCountry}` : ''}`
+                  : selectedCountry
+                  ? `Showing verified suppliers across all districts in ${selectedCountry}`
+                  : 'Showing verified suppliers across active districts'}
+              </p>
+            </div>
+          )}
+
+          {/* Step 3: Optional Thana (Enabled only when Location Display Settings turns Thana ON) */}
+          {showThana && selectedCity && availableThanas.length > 0 && (
+            <div className="pt-2.5 mt-2.5 border-t border-slate-100 animate-in fade-in slide-in-from-top-1 duration-200">
+              <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
+                Select Thana ({selectedCity})
+              </label>
+              <div className="relative">
+                <select
+                  aria-label="Filter by thana"
+                  value={selectedThana || ''}
+                  onChange={(e) => onSelectThana?.(e.target.value)}
+                  className="w-full appearance-none px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-[#008080] cursor-pointer pr-9"
+                >
+                  <option value="">All Thanas in {selectedCity}</option>
+                  {availableThanas.map((thana) => (
+                    <option key={thana} value={thana}>
+                      {thana}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
           )}
         </div>
-
-        {/* Step 1: Select Country */}
-        <label className="block text-[11px] font-bold text-slate-500 mb-1.5">
-          Select Country
-        </label>
-        <div className="relative mb-3">
-          <select
-            value={selectedCountry}
-            onChange={(e) => {
-              const nextCountry = e.target.value;
-              onSelectCountry(nextCountry);
-              onSelectCity(''); // Reset cascading city when country changes
-            }}
-            className="w-full appearance-none px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 cursor-pointer pr-9 transition-colors"
-          >
-            <option value="">Choose a country</option>
-            {SUPPLIER_LOCATIONS.map((loc) => (
-              <option key={loc.country} value={loc.country}>
-                {loc.country}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-        </div>
-
-        {/* Step 2: Cascading Select City (Dynamically enabled when Country is selected) */}
-        {selectedCountry && availableCities.length > 0 && (
-          <div className="pt-2 border-t border-slate-100 animate-in fade-in slide-in-from-top-1 duration-200">
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-[11px] font-bold text-slate-600 flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-[#008080]" />
-                <span>Select City ({selectedCountry})</span>
-              </label>
-              {selectedCity && (
-                <button
-                  type="button"
-                  onClick={() => onSelectCity('')}
-                  className="text-[10px] text-slate-400 hover:text-rose-500 font-semibold cursor-pointer"
-                >
-                  All Cities
-                </button>
-              )}
-            </div>
-            <div className="relative">
-              <select
-                value={selectedCity || ''}
-                onChange={(e) => onSelectCity(e.target.value)}
-                className={`w-full appearance-none px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs font-bold cursor-pointer pr-9 transition-colors focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 ${
-                  selectedCity
-                    ? 'border-[#008080] text-[#008080] bg-teal-50/40 ring-1 ring-[#008080]/20'
-                    : 'border-slate-200 text-slate-700'
-                }`}
-              >
-                <option value="">All Cities in {selectedCountry}</option>
-                {availableCities.map((city) => (
-                  <option key={city} value={city}>
-                    {city}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-            <p className="mt-1.5 text-[10px] text-slate-400 leading-tight">
-              {selectedCity
-                ? `Filtering suppliers located strictly in ${selectedCity}, ${selectedCountry}`
-                : `Showing verified suppliers across all cities in ${selectedCountry}`}
-            </p>
-          </div>
-        )}
-      </div>
+      )}
 
       {/* ========================================================================= */}
       {/* 5. RATING FILTER BLOCK                                                    */}
@@ -578,7 +669,70 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
       </div>
 
       {/* ========================================================================= */}
-      {/* 6. VENDOR TYPE FILTER BLOCK                                               */}
+      {/* 6. SELLER LEVEL FILTER BLOCK (Bronze, Silver, Gold)                       */}
+      {/* ========================================================================= */}
+      <div
+        data-testid="sidebar-seller-level-filter"
+        className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5"
+      >
+        <div className="border-b border-teal-50/80 pb-2.5 mb-3 flex items-center justify-between">
+          <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display">
+            Seller Level
+          </h3>
+          {selectedSellerLevel !== 'all' && (
+            <button
+              type="button"
+              onClick={() => onSelectSellerLevel('all')}
+              className="text-[10px] text-[#008080] font-bold hover:underline cursor-pointer"
+            >
+              All
+            </button>
+          )}
+        </div>
+
+        <div className="space-y-2.5" role="radiogroup" aria-label="Seller Level">
+          {SELLER_LEVEL_OPTIONS.map((option) => {
+            const isSelected = selectedSellerLevel === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                data-testid={`seller-level-option-${option.value}`}
+                onClick={() =>
+                  onSelectSellerLevel(isSelected ? 'all' : option.value)
+                }
+                className="w-full flex items-center gap-2.5 group cursor-pointer py-0.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#008080]/40 rounded-md"
+              >
+                <div
+                  className={`w-4 h-4 rounded-full border-2 transition-all flex items-center justify-center shrink-0 ${
+                    isSelected
+                      ? 'border-[#008080] bg-white ring-2 ring-[#008080]/20'
+                      : 'border-teal-700/60 group-hover:border-[#008080]'
+                  }`}
+                >
+                  {isSelected && (
+                    <div className="w-2 h-2 rounded-full bg-[#008080]" />
+                  )}
+                </div>
+                <span
+                  className={`text-xs ${
+                    isSelected
+                      ? 'font-extrabold text-[#008080]'
+                      : 'font-semibold text-slate-700 group-hover:text-slate-900'
+                  }`}
+                >
+                  {option.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ========================================================================= */}
+      {/* 7. VENDOR TYPE FILTER BLOCK                                               */}
       {/* ========================================================================= */}
       {!hideVendorType && (
         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5">

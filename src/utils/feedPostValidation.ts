@@ -1,21 +1,8 @@
 export const POST_RESTRICTION_ERROR =
   'Posts cannot contain phone numbers or external links.';
 
-const BENGALI_TO_ASCII_DIGITS: Record<string, string> = {
-  '০': '0',
-  '১': '1',
-  '২': '2',
-  '৩': '3',
-  '৪': '4',
-  '৫': '5',
-  '৬': '6',
-  '৭': '7',
-  '৮': '8',
-  '৯': '9',
-};
-
 function normalizeDigits(input: string): string {
-  return input.replace(/[০-৯]/g, (ch) => BENGALI_TO_ASCII_DIGITS[ch] ?? ch);
+  return input.replace(/[\u09E6-\u09EF]/g, (ch) => String(ch.charCodeAt(0) - 0x09E6));
 }
 
 /**
@@ -42,7 +29,7 @@ export function containsExternalLink(text: string): boolean {
 
 /**
  * Detects Bangladeshi mobile numbers, landline numbers, and international phone numbers
- * (including spaced, hyphenated, dotted, parenthesized, and Bengali-digit variations),
+ * (including spaced, hyphenated, dotted, parenthesized, and non-ASCII digit variations),
  * while ignoring standard currency figures (e.g. ৳10,000) and small unit quantities (e.g. 500 units).
  */
 export function containsPhoneNumber(text: string): boolean {

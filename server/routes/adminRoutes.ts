@@ -78,8 +78,13 @@ import {
 } from '../services/levelService';
 import { parsePaginationQuery, paginateArray } from '../utils/pagination';
 import { validateImporterProductConfig } from '../../src/utils/importShipping';
-import { INITIAL_DISTRICTS } from '../../src/services/deliverySettings';
 import { LOW_STOCK_THRESHOLD, getProductStockCount, isProductOutOfStock } from '../../src/utils/inventory';
+import {
+  locationService,
+  LOCATION_PERMISSIONS,
+  LocationValidationError,
+  canAccessLocationSection,
+} from '../services/locationService';
 
 export const adminRouter = Router();
 
@@ -676,6 +681,14 @@ function saveSettingsToDisk() {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
+    try {
+      if (fs.existsSync(SETTINGS_FILE)) {
+        const onDisk = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf-8'));
+        if (onDisk?.deliverySettings) {
+          platformSettings.deliverySettings = onDisk.deliverySettings;
+        }
+      }
+    } catch {}
     fs.writeFileSync(SETTINGS_FILE, JSON.stringify(platformSettings, null, 2), 'utf-8');
   } catch (err) {
     console.error('Error saving platform settings to disk:', err);
@@ -728,59 +741,372 @@ adminRouter.post('/platform-settings', (req: Request, res: Response): void => {
 });
 
 /**
+ * GET /api/admin/delivery-settings
+ * Returns live Bangladesh districts from Central Location DB merged with saved base charges
+ */
+adminRouter.get('/delivery-settings', (_req: Request, res: Response): void => {
+  try {
+    const synced = locationService.getSyncedDeliverySettings({
+      configuredOnly: false,
+      includeInactive: false,
+    });
+    res.json({
+      success: true,
+      settings: synced,
+    });
+  } catch (error) {
+    console.error('Error fetching admin delivery settings:', error);
+    res.status(500).json({ error: 'Failed to retrieve delivery settings.' });
+  }
+});
+
+/**
  * PUT /api/admin/delivery-settings
- * Persists 64-district base charges and global extra per KG rate into platform_settings.json
+ * Persists Bangladesh district base charges (excluding non-BD districts) and global extra per KG rate
  */
 const handleSaveDeliverySettings = (req: Request, res: Response): void => {
   try {
-    const rawExtra = Number(req.body?.global_extra_per_kg ?? 30);
-    if (!Number.isFinite(rawExtra) || rawExtra < 0) {
-      res.status(400).json({ error: 'global_extra_per_kg must be a non-negative number.' });
-      return;
-    }
-
-    const rawRates = Array.isArray(req.body?.district_base_rates)
-      ? req.body.district_base_rates
-      : INITIAL_DISTRICTS;
-
-    const sanitizedRates = INITIAL_DISTRICTS.map((def) => {
-      const matched = rawRates.find(
-        (r: any) =>
-          r &&
-          (String(r.id || '').toLowerCase() === def.id.toLowerCase() ||
-            String(r.name || '').toLowerCase() === def.name.toLowerCase())
-      );
-      const parsedCharge = Number(matched?.base_charge);
-      return {
-        ...def,
-        base_charge:
-          Number.isFinite(parsedCharge) && parsedCharge >= 0
-            ? Math.round(parsedCharge * 100) / 100
-            : def.base_charge,
-      };
+    const savedConfig = locationService.saveSyncedDeliverySettings({
+      global_extra_per_kg: Number(req.body?.global_extra_per_kg ?? 30),
+      district_base_rates: Array.isArray(req.body?.district_base_rates)
+        ? req.body.district_base_rates
+        : [],
     });
 
-    const deliveryConfig = {
-      global_extra_per_kg: Math.round(rawExtra * 100) / 100,
-      district_base_rates: sanitizedRates,
-      updated_at: new Date().toISOString(),
-    };
-
-    platformSettings.deliverySettings = deliveryConfig;
-    saveSettingsToDisk();
+    platformSettings.deliverySettings = savedConfig;
 
     res.json({
       success: true,
       message: 'Delivery settings saved successfully.',
-      settings: deliveryConfig,
+      settings: savedConfig,
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (error instanceof LocationValidationError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
     console.error('Error saving delivery settings:', error);
     res.status(500).json({ error: 'Failed to save delivery settings.' });
   }
 };
 adminRouter.put('/delivery-settings', handleSaveDeliverySettings);
 adminRouter.post('/delivery-settings', handleSaveDeliverySettings);
+
+// ============================================================================
+// CENTRAL LOCATION MANAGEMENT ADMIN ROUTES (RBAC PROTECTED)
+// ============================================================================
+
+adminRouter.get('/locations/countries', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user)) {
+      res.status(403).json({ success: false, error: 'You do not have permission to view Location Management.' });
+      return;
+    }
+    res.json({ success: true, countries: locationService.listCountriesAdmin() });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error?.message || 'Failed to load countries.' });
+  }
+});
+
+adminRouter.post('/locations/countries', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user, 'countries')) {
+      res.status(403).json({ success: false, error: 'Permission denied for Country Management.' });
+      return;
+    }
+    const country = locationService.createCountry({
+      name: req.body?.name,
+      code: req.body?.code,
+      is_active: req.body?.is_active !== false,
+    });
+    res.status(201).json({ success: true, country, message: `Country "${country.name}" added.` });
+  } catch (error: any) {
+    if (error instanceof LocationValidationError) {
+      res.status(error.status).json({ success: false, error: error.message });
+      return;
+    }
+    res.status(500).json({ success: false, error: error?.message || 'Failed to create country.' });
+  }
+});
+
+adminRouter.put('/locations/countries/:id', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user, 'countries')) {
+      res.status(403).json({ success: false, error: 'Permission denied for Country Management.' });
+      return;
+    }
+    const country = locationService.updateCountry(req.params.id, req.body || {});
+    res.json({ success: true, country, message: `Country "${country.name}" updated.` });
+  } catch (error: any) {
+    if (error instanceof LocationValidationError) {
+      res.status(error.status).json({ success: false, error: error.message });
+      return;
+    }
+    res.status(500).json({ success: false, error: error?.message || 'Failed to update country.' });
+  }
+});
+
+adminRouter.patch('/locations/countries/:id/status', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user, 'countries')) {
+      res.status(403).json({ success: false, error: 'Permission denied for Country Management.' });
+      return;
+    }
+    const country = locationService.updateCountry(req.params.id, {
+      is_active: Boolean(req.body?.is_active),
+    });
+    res.json({
+      success: true,
+      country,
+      message: `Country "${country.name}" is now ${country.is_active ? 'Active' : 'Inactive'}.`,
+    });
+  } catch (error: any) {
+    if (error instanceof LocationValidationError) {
+      res.status(error.status).json({ success: false, error: error.message });
+      return;
+    }
+    res.status(500).json({ success: false, error: error?.message || 'Failed to toggle country status.' });
+  }
+});
+
+adminRouter.delete('/locations/countries/:id', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user, 'countries')) {
+      res.status(403).json({ success: false, error: 'Permission denied for Country Management.' });
+      return;
+    }
+    const result = locationService.deleteCountry(req.params.id);
+    res.json({ success: true, ...result, message: `Country "${result.name}" deleted.` });
+  } catch (error: any) {
+    if (error instanceof LocationValidationError) {
+      res.status(error.status).json({ success: false, error: error.message });
+      return;
+    }
+    res.status(500).json({ success: false, error: error?.message || 'Failed to delete country.' });
+  }
+});
+
+adminRouter.get('/locations/districts', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user)) {
+      res.status(403).json({ success: false, error: 'You do not have permission to view Location Management.' });
+      return;
+    }
+    const countryId = typeof req.query.country_id === 'string' ? req.query.country_id.trim() : undefined;
+    res.json({ success: true, districts: locationService.listDistrictsAdmin(countryId || undefined) });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error?.message || 'Failed to load districts.' });
+  }
+});
+
+adminRouter.post('/locations/districts', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user, 'districts')) {
+      res.status(403).json({ success: false, error: 'Permission denied for District Management.' });
+      return;
+    }
+    const district = locationService.createDistrict({
+      country_id: req.body?.country_id,
+      name: req.body?.name,
+      bn_name: req.body?.bn_name,
+      division: req.body?.division,
+      is_inside_dhaka: Boolean(req.body?.is_inside_dhaka),
+      is_active: req.body?.is_active !== false,
+    });
+    res.status(201).json({ success: true, district, message: `District "${district.name}" added.` });
+  } catch (error: any) {
+    if (error instanceof LocationValidationError) {
+      res.status(error.status).json({ success: false, error: error.message });
+      return;
+    }
+    res.status(500).json({ success: false, error: error?.message || 'Failed to create district.' });
+  }
+});
+
+adminRouter.put('/locations/districts/:id', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user, 'districts')) {
+      res.status(403).json({ success: false, error: 'Permission denied for District Management.' });
+      return;
+    }
+    const district = locationService.updateDistrict(req.params.id, req.body || {});
+    res.json({ success: true, district, message: `District "${district.name}" updated.` });
+  } catch (error: any) {
+    if (error instanceof LocationValidationError) {
+      res.status(error.status).json({ success: false, error: error.message });
+      return;
+    }
+    res.status(500).json({ success: false, error: error?.message || 'Failed to update district.' });
+  }
+});
+
+adminRouter.patch('/locations/districts/:id/status', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user, 'districts')) {
+      res.status(403).json({ success: false, error: 'Permission denied for District Management.' });
+      return;
+    }
+    const district = locationService.updateDistrict(req.params.id, {
+      is_active: Boolean(req.body?.is_active),
+    });
+    res.json({
+      success: true,
+      district,
+      message: `District "${district.name}" is now ${district.is_active ? 'Active' : 'Inactive'}.`,
+    });
+  } catch (error: any) {
+    if (error instanceof LocationValidationError) {
+      res.status(error.status).json({ success: false, error: error.message });
+      return;
+    }
+    res.status(500).json({ success: false, error: error?.message || 'Failed to toggle district status.' });
+  }
+});
+
+adminRouter.delete('/locations/districts/:id', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user, 'districts')) {
+      res.status(403).json({ success: false, error: 'Permission denied for District Management.' });
+      return;
+    }
+    const result = locationService.deleteDistrict(req.params.id);
+    res.json({ success: true, ...result, message: `District "${result.name}" deleted.` });
+  } catch (error: any) {
+    if (error instanceof LocationValidationError) {
+      res.status(error.status).json({ success: false, error: error.message });
+      return;
+    }
+    res.status(500).json({ success: false, error: error?.message || 'Failed to delete district.' });
+  }
+});
+
+adminRouter.get('/locations/thanas', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user)) {
+      res.status(403).json({ success: false, error: 'You do not have permission to view Location Management.' });
+      return;
+    }
+    const districtId = typeof req.query.district_id === 'string' ? req.query.district_id.trim() : undefined;
+    const countryId = typeof req.query.country_id === 'string' ? req.query.country_id.trim() : undefined;
+    res.json({
+      success: true,
+      thanas: locationService.listThanasAdmin(districtId || undefined, countryId || undefined),
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error?.message || 'Failed to load thanas.' });
+  }
+});
+
+adminRouter.post('/locations/thanas', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user, 'thanas')) {
+      res.status(403).json({ success: false, error: 'Permission denied for Thana Management.' });
+      return;
+    }
+    const thana = locationService.createThana({
+      district_id: req.body?.district_id,
+      name: req.body?.name,
+      is_active: req.body?.is_active !== false,
+    });
+    res.status(201).json({ success: true, thana, message: `Thana "${thana.name}" added.` });
+  } catch (error: any) {
+    if (error instanceof LocationValidationError) {
+      res.status(error.status).json({ success: false, error: error.message });
+      return;
+    }
+    res.status(500).json({ success: false, error: error?.message || 'Failed to create thana.' });
+  }
+});
+
+adminRouter.put('/locations/thanas/:id', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user, 'thanas')) {
+      res.status(403).json({ success: false, error: 'Permission denied for Thana Management.' });
+      return;
+    }
+    const thana = locationService.updateThana(req.params.id, req.body || {});
+    res.json({ success: true, thana, message: `Thana "${thana.name}" updated.` });
+  } catch (error: any) {
+    if (error instanceof LocationValidationError) {
+      res.status(error.status).json({ success: false, error: error.message });
+      return;
+    }
+    res.status(500).json({ success: false, error: error?.message || 'Failed to update thana.' });
+  }
+});
+
+adminRouter.patch('/locations/thanas/:id/status', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user, 'thanas')) {
+      res.status(403).json({ success: false, error: 'Permission denied for Thana Management.' });
+      return;
+    }
+    const thana = locationService.updateThana(req.params.id, {
+      is_active: Boolean(req.body?.is_active),
+    });
+    res.json({
+      success: true,
+      thana,
+      message: `Thana "${thana.name}" is now ${thana.is_active ? 'Active' : 'Inactive'}.`,
+    });
+  } catch (error: any) {
+    if (error instanceof LocationValidationError) {
+      res.status(error.status).json({ success: false, error: error.message });
+      return;
+    }
+    res.status(500).json({ success: false, error: error?.message || 'Failed to toggle thana status.' });
+  }
+});
+
+adminRouter.delete('/locations/thanas/:id', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user, 'thanas')) {
+      res.status(403).json({ success: false, error: 'Permission denied for Thana Management.' });
+      return;
+    }
+    const result = locationService.deleteThana(req.params.id);
+    res.json({ success: true, ...result, message: `Thana "${result.name}" deleted.` });
+  } catch (error: any) {
+    if (error instanceof LocationValidationError) {
+      res.status(error.status).json({ success: false, error: error.message });
+      return;
+    }
+    res.status(500).json({ success: false, error: error?.message || 'Failed to delete thana.' });
+  }
+});
+
+adminRouter.get('/locations/display-settings', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user)) {
+      res.status(403).json({ success: false, error: 'You do not have permission to view Location Management.' });
+      return;
+    }
+    res.json({ success: true, settings: locationService.getDisplaySettings() });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error?.message || 'Failed to load location display settings.' });
+  }
+});
+
+adminRouter.put('/locations/display-settings', (req: Request, res: Response): void => {
+  try {
+    if (!canAccessLocationSection(req.user, 'display_settings')) {
+      res.status(403).json({ success: false, error: 'Permission denied for Location Display Settings.' });
+      return;
+    }
+    const updated = locationService.updateDisplaySettings(req.body?.settings || []);
+    res.json({
+      success: true,
+      settings: updated,
+      message: 'Location display settings saved successfully.',
+    });
+  } catch (error: any) {
+    if (error instanceof LocationValidationError) {
+      res.status(error.status).json({ success: false, error: error.message });
+      return;
+    }
+    res.status(500).json({ success: false, error: error?.message || 'Failed to update location display settings.' });
+  }
+});
 
 /**
  * GET /api/admin/ivr/settings
@@ -983,7 +1309,7 @@ adminRouter.post('/ivr/manual-retry', async (req: Request, res: Response): Promi
 adminRouter.post('/ivr/simulate-bulk', async (_req: Request, res: Response): Promise<void> => {
   res.status(403).json({
     success: false,
-    error: 'ফেক বা ডামি অর্ডার তৈরি স্থায়ীভাবে বন্ধ রাখা হয়েছে (Simulated bulk order creation is permanently disabled).',
+    error: 'Simulated bulk order creation is permanently disabled.',
   });
 });
 
@@ -1086,17 +1412,21 @@ adminRouter.get('/notifications', (req: Request, res: Response): void => {
       const category = n.category || 'order';
       const isRead = Boolean(n.read) || n.unread === false;
 
-      // Check for legacy Bangla order status update
-      const banglaMatch = desc.match(/সেলার\s*#?([^\s]+)\s*অর্ডার\s*#?([^\s\-]+)(?:-এর|\s+).*:\s*([A-Za-z0-9_]+)/i);
-      if (banglaMatch) {
-        const sellerId = banglaMatch[1];
-        const orderId = banglaMatch[2].startsWith('#') ? banglaMatch[2] : `#${banglaMatch[2]}`;
-        const status = banglaMatch[3].toUpperCase();
+      // Normalize any legacy non-English order status update
+      if (/[\u0980-\u09F2\u09F4-\u09FF]/.test(desc)) {
+        const orderMatch = desc.match(/#([A-Za-z0-9_-]+)/);
+        const orderId = orderMatch ? `#${orderMatch[1]}` : '';
+        const statusMatch = desc.match(/:\s*([A-Za-z0-9_]+)/);
+        const status = statusMatch ? statusMatch[1].toUpperCase() : 'UPDATED';
         return {
           id: n.id,
           title: `Order Status: ${status}`,
-          description: `Seller ${sellerId} updated order ${orderId} status to: ${status}`,
-          message: `Seller ${sellerId} updated order ${orderId} status to: ${status}`,
+          description: orderId
+            ? `Order ${orderId} status updated to: ${status}`
+            : `Order status updated to: ${status}`,
+          message: orderId
+            ? `Order ${orderId} status updated to: ${status}`
+            : `Order status updated to: ${status}`,
           category: 'order',
           targetView: 'orders',
           type: 'success' as const,
@@ -1624,11 +1954,11 @@ ${extra_context ? `- Additional Context: ${extra_context}` : ''}
 - Unique Memory Token Seed: ${memoryToken}
 
 MANDATORY INSTRUCTIONS:
-1. "description" MUST follow this exact 4-step structure in Bengali:
-   ১. পরিচয় ও ওভারভিউ: [Step 1: Introduction & Product Overview]
-   ২. কাজ ও উপযোগিতা: [Step 2: Key Features & Specifications]
-   ৩. ব্যবহারের কারণ: [Step 3: Why Choose/Use This Item]
-   ৪. আমাদের থেকে কেনার কারণ: [Step 4: Why Buy From AR Market BD / Trust & Delivery Guarantee]
+1. "description" MUST follow this exact 4-step structure in clear, professional English:
+   1. Introduction & Product Overview: [Concise overview highlighting product quality and value]
+   2. Key Features & Specifications: [Core functionality, build quality, and practical uses]
+   3. Why Choose This Product: [Key advantages for everyday buyers or business buyers]
+   4. Why Buy From AR Market BD: [Authenticity guarantee, fast nationwide delivery, and dedicated support]
 2. "meta_title": Catchy, SEO-optimized title under 60 characters with brand/keyword.
 3. "meta_keywords": AT LEAST 10 highly relevant, comma-separated keywords.
 4. "meta_description": Engaging search engine snippet (120-160 characters).
@@ -1655,22 +1985,22 @@ Return ONLY a valid raw JSON object with keys: "description", "meta_title", "met
       const pBrand = brand || 'AR Craft';
       const vType = vendor_type || 'Retailer';
 
-      const desc = `১. পরিচয় ও ওভারভিউ:
-${pTitle} হল ${pBrand}-এর একটি প্রিমিয়াম মানের ${pCat} আইটেম। এটি আধুনিক ডিজাইন ও দীর্ঘস্থায়ী টেকসই মেটেরিয়াল দিয়ে তৈরি, যা দৈনন্দিন ব্যবহারে দারুণ অভিজ্ঞতা নিশ্চিত করে। (Memory Seed: ${memoryToken})
+      const desc = `1. Introduction & Product Overview:
+${pTitle} is a premium-grade ${pCat} item by ${pBrand}. Crafted with modern design and durable materials, it ensures reliable everyday performance. (Memory Seed: ${memoryToken})
 
-২. কাজ ও উপযোগিতা:
-• উচ্চমানের উপাদান ও নিখুঁত ফিনিশিং
-• ${vType} ভেন্ডর কর্তৃক সরাসরি যাচাইকৃত আসল পণ্য
-• দৈনন্দিন ব্যবহার ও উপহার দেওয়ার জন্য অত্যন্ত উপযোগী
-• লাইটওয়েট এবং আধুনিক আকর্ষণীয় ডিজাইন
+2. Key Features & Specifications:
+• High-grade materials with precision finishing
+• Authenticity verified by ${vType} merchant standards
+• Ideal for everyday personal use, business sourcing, or gifting
+• Lightweight and ergonomic modern build
 
-৩. ব্যবহারের কারণ:
-আপনি যদি বাজারের সেরা কোয়ালিটি ও দীর্ঘস্থায়িত্ব প্রত্যাশা করেন, তবে ${pTitle} আপনার জন্য সেরা পছন্দ। এর চমৎকার বিল্ড কোয়ালিটি আপনাকে শতভাগ সন্তুষ্টি প্রদান করবে।
+3. Why Choose This Product:
+If you are looking for dependable quality and long-term durability, ${pTitle} delivers exceptional value and consistent performance.
 
-৪. আমাদের থেকে কেনার কারণ:
-• AR Market BD থেকে পাবেন ১০০% অরিজিনাল গ্যারান্টি
-• দ্রুততম ক্যাশ অন ডেলিভারি (COD) সুবিধা
-• পণ্য চেক করে নেওয়ার সুযোগ ও সার্বক্ষণিক গ্রাহক সেবা`;
+4. Why Buy From AR Market BD:
+• 100% genuine product authenticity guarantee
+• Fast nationwide delivery with Cash on Delivery (COD) support
+• Responsive customer support and verified merchant accountability`;
 
       const keywords = `${pTitle.toLowerCase()}, ${pCat.toLowerCase()}, ${pBrand.toLowerCase()}, ${vType.toLowerCase()} BD, AR Market BD, buy ${pTitle.toLowerCase()} online, best ${pCat.toLowerCase()} price in BD, original ${pTitle.toLowerCase()}, BD online shopping, trusted seller BD`;
 
@@ -3640,6 +3970,11 @@ adminRouter.get('/employees', (req: Request, res: Response): void => {
 
     const catalog = [
       ...CORE_ADMIN_PERMISSIONS,
+      ...LOCATION_PERMISSIONS.map((p) => ({
+        key: p.key,
+        label: p.label,
+        group: p.group,
+      })),
       ...LEVEL_PERMISSIONS.map((p) => ({
         key: p.key,
         label: p.label,

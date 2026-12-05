@@ -280,8 +280,8 @@ export async function dispatchOutboundIvrCall(
       '9': `Transfer to Live Agent Extension ${settings.supportTransferExt} (Press 9)`,
     },
     voice_prompts: {
-      language: 'bn',
-      message: `আসসালামু আলাইকুম, এ আর মার্কেট বিডি থেকে কল করা হয়েছে। আপনার অর্ডার #${orderId} নিশ্চিত করতে ১ চাপুন, বাতিল করতে ২ চাপুন, অথবা আমাদের প্রতিনিধির সাথে কথা বলতে ৯ চাপুন।`,
+      language: 'en',
+      message: `Hello, this is a confirmation call from AR Market BD. Press 1 to confirm your order #${orderId}, press 2 to cancel, or press 9 to speak with our support representative.`,
     },
     retry_attempt: (order?.ivr_attempts || 0) + 1,
     max_retries: settings.maxRetries,
@@ -1221,6 +1221,6 @@ export async function simulateBulkOrders(_count: number = 3) {
     success: false,
     count: 0,
     orders: [],
-    message: 'ফেক বা ডামি অর্ডার তৈরি সম্পূর্ণ নিষিদ্ধ। শুধুমাত্র আসল কাস্টমারের ম্যানুয়াল অর্ডার গ্রহণ করা হয়।',
+    message: 'Simulated or dummy order creation is strictly prohibited. Only authentic customer orders are accepted.',
   };
 }

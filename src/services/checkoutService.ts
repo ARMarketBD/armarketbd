@@ -148,7 +148,7 @@ export async function submitCheckoutOrder(orderPayload: any): Promise<{
     if (!res.ok || !data.success) {
       return {
         success: false,
-        error: data.error || (res.status === 401 ? 'অর্ডার করতে আপনার অ্যাকাউন্টে লগইন করা আবশ্যক।' : 'Failed to complete checkout.'),
+        error: data.error || (res.status === 401 ? 'Authentication required. Please sign in to place an order.' : 'Failed to complete checkout.'),
         requires_advance: data.requires_advance,
       };
     }
@@ -161,7 +161,7 @@ export async function submitCheckoutOrder(orderPayload: any): Promise<{
     console.error('Checkout API error:', err);
     return {
       success: false,
-      error: err.message || 'নেটওয়ার্ক ত্রুটি! অনুগ্রহ করে পুনরায় চেষ্টা করুন।',
+      error: err.message || 'Network error! Please try again.',
     };
   }
 }

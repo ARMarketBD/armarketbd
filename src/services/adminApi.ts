@@ -1106,7 +1106,7 @@ export const adminApi = {
   }> {
     return {
       success: false,
-      error: 'ফেক বা ডামি অর্ডার তৈরি স্থায়ীভাবে বন্ধ রাখা হয়েছে।',
+      error: 'Creating simulated or dummy orders is permanently disabled.',
     };
   },
 

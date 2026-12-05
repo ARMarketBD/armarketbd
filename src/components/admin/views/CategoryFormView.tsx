@@ -189,7 +189,7 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
       const hasValidExt = /\.(png|jpe?g|webp|avif|gif|svg)$/i.test(fileName);
 
       if (!allowedMimes.includes(fileMime) && !hasValidExt) {
-        throw new Error('শুধুমাত্র বৈধ ছবি ফর্মেট (PNG, JPG, JPEG, WEBP, AVIF, SVG) অনুমোদিত। / Only PNG, JPG, JPEG, WEBP, AVIF, and SVG formats are permitted.');
+        throw new Error('Only PNG, JPG, JPEG, WEBP, AVIF, and SVG image formats are permitted.');
       }
 
       // 2. Strict Size Limits per asset type:
@@ -200,12 +200,12 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
 
       if (isIcon && file.size > maxIconBytes) {
         const mb = (file.size / (1024 * 1024)).toFixed(2);
-        throw new Error(`Category Icon-এর সাইজ সর্বোচ্চ 2MB অনুমোদিত (নির্বাচিত: ${mb} MB)। দয়া করে ছোট ছবি নির্বাচন করুন।`);
+        throw new Error(`Category Icon maximum size is 2MB (selected: ${mb} MB). Please choose a smaller image.`);
       }
 
       if (!isIcon && file.size > maxBannerBytes) {
         const mb = (file.size / (1024 * 1024)).toFixed(2);
-        throw new Error(`Promo Banner-এর সাইজ সর্বোচ্চ 5MB অনুমোদিত (নির্বাচিত: ${mb} MB)। দয়া করে ছোট ছবি নির্বাচন করুন।`);
+        throw new Error(`Promo Banner maximum size is 5MB (selected: ${mb} MB). Please choose a smaller image.`);
       }
 
       // 3. Multi-part Form Data upload to Secure Backend Server Storage

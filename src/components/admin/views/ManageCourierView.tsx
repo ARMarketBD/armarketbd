@@ -32,6 +32,7 @@ import {
 } from '../../../services/courierService';
 import { adminApi, OrderRecord } from '../../../services/adminApi';
 import { INITIAL_DISTRICTS } from '../../../services/deliverySettings';
+import { usePublicLocations } from '../../../services/locationService';
 import { usePagination } from '../../../hooks/usePagination';
 import PaginationControl from '../../PaginationControl';
 
@@ -40,6 +41,7 @@ interface ManageCourierViewProps {
 }
 
 export const ManageCourierView: React.FC<ManageCourierViewProps> = ({ onShowToast }) => {
+  const { locations } = usePublicLocations();
   const [settings, setSettings] = useState<CourierSettings>(courierService.getSettings());
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
@@ -380,7 +382,7 @@ export const ManageCourierView: React.FC<ManageCourierViewProps> = ({ onShowToas
           <div className="flex items-center justify-between">
             <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
               <Building2 className="w-4 h-4 text-[#008080]" />
-              <span>Select Active Courier Provider (লজিস্টিক পার্টনার)</span>
+              <span>Select Active Courier Provider (Logistics Partner)</span>
             </h3>
             <span className="text-[11px] font-bold text-slate-400">
               Active: <strong className="text-[#008080] capitalize">{activeProvider}</strong>
@@ -603,9 +605,9 @@ export const ManageCourierView: React.FC<ManageCourierViewProps> = ({ onShowToas
                   onChange={(e) => updatePickup('district', e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
                 >
-                  {INITIAL_DISTRICTS.map((d) => (
+                  {(locations.bdDistricts.length > 0 ? locations.bdDistricts : INITIAL_DISTRICTS).map((d) => (
                     <option key={d.id} value={d.name}>
-                      {d.name} ({d.bn_name})
+                      {d.name}
                     </option>
                   ))}
                 </select>

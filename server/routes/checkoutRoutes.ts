@@ -13,31 +13,30 @@ import {
 import {
   deliverySettingsService,
   DeliverySettingsConfig,
-  INITIAL_DISTRICTS,
 } from '../../src/services/deliverySettings';
+import { locationService } from '../services/locationService';
 
 export function getServerDeliverySettings(): DeliverySettingsConfig {
-  const settingsFile = path.join(process.cwd(), 'data', 'platform_settings.json');
   try {
-    if (fs.existsSync(settingsFile)) {
-      const raw = fs.readFileSync(settingsFile, 'utf-8');
-      const parsed = JSON.parse(raw);
-      if (parsed?.deliverySettings && Array.isArray(parsed.deliverySettings.district_base_rates)) {
-        return {
-          global_extra_per_kg: Number(parsed.deliverySettings.global_extra_per_kg ?? 30),
-          district_base_rates: parsed.deliverySettings.district_base_rates,
-          updated_at: parsed.deliverySettings.updated_at || new Date().toISOString(),
-        };
-      }
-    }
+    return locationService.getSyncedDeliverySettings({ configuredOnly: true });
   } catch (err) {
-    console.warn('Could not read server deliverySettings from platform_settings.json:', err);
+    console.warn('Could not read synced delivery settings, using fallback:', err);
+    const settingsFile = path.join(process.cwd(), 'data', 'platform_settings.json');
+    try {
+      if (fs.existsSync(settingsFile)) {
+        const raw = fs.readFileSync(settingsFile, 'utf-8');
+        const parsed = JSON.parse(raw);
+        if (parsed?.deliverySettings && Array.isArray(parsed.deliverySettings.district_base_rates)) {
+          return {
+            global_extra_per_kg: Number(parsed.deliverySettings.global_extra_per_kg ?? 30),
+            district_base_rates: parsed.deliverySettings.district_base_rates,
+            updated_at: parsed.deliverySettings.updated_at || new Date().toISOString(),
+          };
+        }
+      }
+    } catch {}
+    return deliverySettingsService.getSettings();
   }
-  return {
-    global_extra_per_kg: 30,
-    district_base_rates: INITIAL_DISTRICTS,
-    updated_at: new Date().toISOString(),
-  };
 }
 
 // Strict In-Flight Checkout Lock Map (prevents concurrent double-click race conditions)
@@ -62,8 +61,7 @@ export async function handleCheckout(req: Request, res: Response) {
     if (!authUser) {
       return res.status(401).json({
         success: false,
-        error:
-          'অর্ডার করতে আপনার অ্যাকাউন্টে লগইন করা আবশ্যক (Authentication required. Please sign in or register to place an order).',
+        error: 'Authentication required. Please sign in or register to place an order.',
         code: 'AUTH_REQUIRED',
       });
     }
@@ -90,6 +88,9 @@ export async function handleCheckout(req: Request, res: Response) {
       cart = [],
       items = [],
       selectedDistrict = 'Dhaka',
+      selectedThana,
+      buyer_thana,
+      thana,
       paymentMethod,
       payment_method,
       paymentGateway,
@@ -103,12 +104,27 @@ export async function handleCheckout(req: Request, res: Response) {
       couponCode,
     } = req.body;
 
+    const requestedThana = String(selectedThana || buyer_thana || thana || '').trim();
+    const locationCheck = locationService.validateCheckoutLocation({
+      districtInput: selectedDistrict,
+      thanaInput: requestedThana,
+    });
+    if (locationCheck.valid === false) {
+      return res.status(400).json({
+        success: false,
+        error: locationCheck.error,
+        code: 'INVALID_DELIVERY_LOCATION',
+      });
+    }
+    const validatedDistrictName = locationCheck.district.name;
+    const validatedThanaName = locationCheck.thanaName || requestedThana || undefined;
+
     // 2. Strict Real Customer Input Validation
     const buyerName = (req.body.buyer_name || req.body.customerName || authUser.name || '').toString().trim();
     if (!buyerName || buyerName.length < 2) {
       return res.status(400).json({
         success: false,
-        error: 'অনুগ্রহ করে আপনার সঠিক ও পূর্ণ নাম প্রদান করুন (Full customer name is required).',
+        error: 'Full customer name is required.',
       });
     }
 
@@ -116,7 +132,7 @@ export async function handleCheckout(req: Request, res: Response) {
     if (!deliveryAddress || deliveryAddress.length < 5) {
       return res.status(400).json({
         success: false,
-        error: 'সঠিক ও বিস্তারিত ডেলিভারি ঠিকানা প্রদান করা বাধ্যতামূলক (Full delivery address is required).',
+        error: 'Full delivery address is required.',
       });
     }
 
@@ -127,7 +143,7 @@ export async function handleCheckout(req: Request, res: Response) {
     if (!cleanPhone || !/^(?:\+?8801|01)[3-9]\d{8}$/.test(cleanPhone)) {
       return res.status(400).json({
         success: false,
-        error: 'সচল ও সঠিক বাংলাদেশি মোবাইল নম্বর প্রদান করা আবশ্যক (Valid Bangladeshi mobile phone number is required).',
+        error: 'Valid Bangladeshi mobile phone number is required.',
       });
     }
     const buyerPhone = cleanPhone;
@@ -135,7 +151,7 @@ export async function handleCheckout(req: Request, res: Response) {
     // Cart Item Validation (integer quantity check; no partial cartons/pieces allowed)
     const orderItems = cart.length > 0 ? cart : items;
     if (!Array.isArray(orderItems) || orderItems.length === 0) {
-      return res.status(400).json({ success: false, error: 'কার্ট খালি, কোনো পণ্য নির্বাচন করা হয়নি।' });
+      return res.status(400).json({ success: false, error: 'Your cart is empty. No products were selected.' });
     }
 
     for (const rawItem of orderItems) {
@@ -145,8 +161,7 @@ export async function handleCheckout(req: Request, res: Response) {
       if (!pid || !Number.isFinite(qty) || !Number.isInteger(qty) || qty < 1) {
         return res.status(400).json({
           success: false,
-          error:
-            'অর্ডারের পণ্যের পরিমাণ অবশ্যই পূর্ণ সংখ্যা (কমপক্ষে ১) হতে হবে (Partial carton/piece quantities are not allowed).',
+          error: 'Order item quantity must be a whole number of at least 1 (partial quantities are not allowed).',
         });
       }
     }
@@ -155,7 +170,7 @@ export async function handleCheckout(req: Request, res: Response) {
     if (rawReqIdCheck && db.isSyntheticOrderId(rawReqIdCheck)) {
       return res.status(400).json({
         success: false,
-        error: 'সিন্থেটিক বা ডামি অর্ডার আইডি গ্রহণযোগ্য নয় (Dummy/test orders are strictly forbidden).',
+        error: 'Dummy or synthetic order IDs are not permitted.',
       });
     }
 
@@ -171,14 +186,14 @@ export async function handleCheckout(req: Request, res: Response) {
         if (!couponObj) {
           return res.status(400).json({
             success: false,
-            error: `কুপন "${appliedCouponCode}" সঠিক নয় বা ডিলিট করা হয়েছে (Coupon does not exist or has been deleted).`,
+            error: `Coupon "${appliedCouponCode}" does not exist or has been deleted.`,
           });
         }
 
         if (couponObj.status === 'inactive') {
           return res.status(400).json({
             success: false,
-            error: `কুপন "${appliedCouponCode}" বর্তমানে নিষ্ক্রিয় (Inactive). এই কুপন ব্যবহার করে কোনো ডিসকাউন্ট বা ফ্রি শিপিং পাওয়া যাবে না।`,
+            error: `Coupon "${appliedCouponCode}" is currently inactive. No discount or free shipping applies.`,
           });
         }
 
@@ -186,7 +201,7 @@ export async function handleCheckout(req: Request, res: Response) {
         if (couponObj.status === 'expired' || (couponObj.expiryDate && todayDateStr > couponObj.expiryDate)) {
           return res.status(400).json({
             success: false,
-            error: `কুপন "${appliedCouponCode}" এর মেয়াদ উত্তীর্ণ হয়ে গেছে (Coupon has expired).`,
+            error: `Coupon "${appliedCouponCode}" has expired.`,
           });
         }
 
@@ -198,7 +213,7 @@ export async function handleCheckout(req: Request, res: Response) {
           if (hoursElapsed > couponObj.popupDeadlineHours) {
             return res.status(400).json({
               success: false,
-              error: `কুপন "${appliedCouponCode}" এর ভ্যালিডিটি উইন্ডো (${couponObj.popupDeadlineHours} Hours) শেষ হয়ে গেছে। (Offer validity window has expired).`,
+              error: `Coupon "${appliedCouponCode}" offer validity window (${couponObj.popupDeadlineHours} hours) has expired.`,
             });
           }
         }
@@ -215,7 +230,7 @@ export async function handleCheckout(req: Request, res: Response) {
           if (hasExistingOrder) {
             return res.status(400).json({
               success: false,
-              error: `কুপন "${appliedCouponCode}" শুধুমাত্র প্রথম অর্ডারের (New Customer) জন্য প্রযোজ্য। পূর্ববর্তী অর্ডারের হিস্টোরি থাকায় এই কুপনটি প্রযোজ্য নয়।`,
+              error: `Coupon "${appliedCouponCode}" is valid for new customers on their first order only.`,
             });
           }
         }
@@ -456,14 +471,14 @@ export async function handleCheckout(req: Request, res: Response) {
       if (!resolvedTransactionId || resolvedTransactionId.length < 4) {
         return res.status(400).json({
           success: false,
-          error: 'হোলসেল ও ইমপোর্ট অর্ডারের ক্ষেত্রে পেমেন্ট সম্পন্ন করে সঠিক TrxID (Transaction ID) প্রদান করা বাধ্যতামূলক।',
+          error: 'A valid Transaction ID (TrxID) is required for Wholesale and Import advance payments.',
         });
       }
       const cleanSender = resolvedSenderNumber.replace(/[\s-]/g, '');
       if (!cleanSender || cleanSender.length < 10) {
         return res.status(400).json({
           success: false,
-          error: 'পেমেন্ট প্রেরক নম্বর (Sender Phone / Account Number) প্রদান করা বাধ্যতামূলক।',
+          error: 'Payment sender phone or account number is required.',
         });
       }
     }
@@ -479,14 +494,14 @@ export async function handleCheckout(req: Request, res: Response) {
     if (!Number.isFinite(totalProductPrice) || totalProductPrice <= 0) {
       return res.status(400).json({
         success: false,
-        error: 'অর্ডারের পণ্যের মূল্য সঠিক নয় (Order product subtotal must be greater than zero).',
+        error: 'Order product subtotal must be greater than zero.',
       });
     }
 
     const serverDeliverySettings = getServerDeliverySettings();
     const serverDeliverySummary = deliverySettingsService.calculateCheckoutDelivery(
       serverCartItems,
-      selectedDistrict,
+      validatedDistrictName,
       serverDeliverySettings
     );
 
@@ -524,7 +539,7 @@ export async function handleCheckout(req: Request, res: Response) {
     if (!Number.isFinite(calculatedTotal) || calculatedTotal <= 0) {
       return res.status(400).json({
         success: false,
-        error: 'অর্ডারের মোট মূল্য সঠিক নয় (Order total must be greater than zero).',
+        error: 'Order total must be greater than zero.',
       });
     }
 
@@ -662,7 +677,8 @@ export async function handleCheckout(req: Request, res: Response) {
         buyer_customer_id: authUser.customer_id || req.body.buyer_customer_id || 'CUST-10001',
         buyer_phone: buyerPhone,
         buyer_address: deliveryAddress,
-        buyer_district: selectedDistrict,
+        buyer_district: validatedDistrictName,
+        ...(validatedThanaName ? { buyer_thana: validatedThanaName } : {}),
         items: formattedItems,
         total_product_price: totalProductPrice,
         total_import_shipping_cost: totalImportShippingCost,
@@ -753,10 +769,10 @@ export async function handleCheckout(req: Request, res: Response) {
           order: createdOrder,
           duplicatePrevented,
           message: !requiresAdvance
-            ? 'অর্ডারটি সফলভাবে সম্পন্ন হয়েছে! আমাদের টিম আপনার সাথে দ্রুত যোগাযোগ করবে।'
+            ? 'Order placed successfully! Our team will contact you shortly.'
             : isFullPaymentChosen
-            ? '১০০% ফুল পেমেন্ট অর্ডার সফলভাবে সাবমিট হয়েছে। অ্যাডমিন ভেরিফিকেশনের পর প্রসেস করা হবে।'
-            : `অ্যাডভান্স পেমেন্ট (৳${finalPaidAmount.toLocaleString()}) সহ অর্ডার সাবমিট হয়েছে (TrxID: ${resolvedTransactionId})। অ্যাডমিন ভেরিফিকেশনের পর দ্রুত ডেলিভারি প্রক্রিয়া শুরু হবে।`,
+            ? '100% full payment order submitted successfully. It will be processed after admin verification.'
+            : `Order submitted with advance payment (৳${finalPaidAmount.toLocaleString()}, TrxID: ${resolvedTransactionId}). Processing will begin after admin verification.`,
         },
       };
     })();

@@ -60,17 +60,17 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           let title = n.title;
           let description = n.description || n.message || '';
 
-          // Normalize any remaining legacy Bangla text to standard English:
-          // Format: "Seller [seller_id] updated order #[order_id] status to: [STATUS]"
-          const banglaMatch = description.match(
-            /সেলার\s*#?([^\s]+)\s*অর্ডার\s*#?([^\s\-]+)(?:-এর|\s+).*:\s*([A-Za-z0-9_]+)/i
-          );
-          if (banglaMatch) {
-            const sellerId = banglaMatch[1];
-            const orderId = banglaMatch[2].startsWith('#') ? banglaMatch[2] : `#${banglaMatch[2]}`;
-            const status = banglaMatch[3].toUpperCase();
+          // Normalize any legacy non-English notification text to standard English:
+          // Format: "Order #[order_id] status updated to: [STATUS]"
+          if (/[\u0980-\u09F2\u09F4-\u09FF]/.test(description)) {
+            const orderMatch = description.match(/#([A-Za-z0-9_-]+)/);
+            const orderId = orderMatch ? `#${orderMatch[1]}` : '';
+            const statusMatch = description.match(/:\s*([A-Za-z0-9_]+)/);
+            const status = statusMatch ? statusMatch[1].toUpperCase() : 'UPDATED';
             title = `Order Status: ${status}`;
-            description = `Seller ${sellerId} updated order ${orderId} status to: ${status}`;
+            description = orderId
+              ? `Order ${orderId} status updated to: ${status}`
+              : `Order status updated to: ${status}`;
           }
 
           if (!title) {
@@ -168,6 +168,15 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         return { category: 'Marketplace & E-commerce', page: 'Commission Settings' };
       case 'delivery-settings':
         return { category: 'Marketplace & E-commerce', page: 'Delivery Settings' };
+      case 'location-management':
+      case 'location-management-countries':
+        return { category: 'Marketplace & E-commerce', page: 'Location Management / Country' };
+      case 'location-management-districts':
+        return { category: 'Marketplace & E-commerce', page: 'Location Management / District' };
+      case 'location-management-thanas':
+        return { category: 'Marketplace & E-commerce', page: 'Location Management / Thana' };
+      case 'location-management-display':
+        return { category: 'Marketplace & E-commerce', page: 'Location Management / Display Settings' };
       case 'manage-courier':
         return { category: 'Marketplace & E-commerce', page: 'Manage Courier' };
       case 'confirmation-calls':

@@ -15,100 +15,106 @@ import { getCartItemMatchKey } from '../utils/productAttributes';
 
 export interface DistrictDeliveryRate {
   id: string;
+  country_id?: string;
   name: string;
   bn_name: string;
   division: string;
   base_charge: number; // In BDT (e.g., Dhaka = 60, Rajshahi = 120, Chattogram = 130)
   is_inside_dhaka?: boolean;
+  is_active?: boolean;
+  is_charge_configured?: boolean;
+  configured_charge?: number | null;
 }
 
 export interface DeliverySettingsConfig {
   global_extra_per_kg: number; // e.g. 30 BDT / KG for weight exceeding 1.0 KG
   district_base_rates: DistrictDeliveryRate[];
+  active_thanas_by_district?: Record<string, string[]>;
+  bd_country_active?: boolean;
   updated_at: string;
 }
 
 // Bangladesh 64 Districts List with Divisions & Initial Base Charges
 export const INITIAL_DISTRICTS: DistrictDeliveryRate[] = [
   // Dhaka Division (13)
-  { id: 'dhaka', name: 'Dhaka', bn_name: 'ঢাকা', division: 'Dhaka', base_charge: 60, is_inside_dhaka: true },
-  { id: 'faridpur', name: 'Faridpur', bn_name: 'ফরিদপুর', division: 'Dhaka', base_charge: 110 },
-  { id: 'gazipur', name: 'Gazipur', bn_name: 'গাজীপুর', division: 'Dhaka', base_charge: 90 },
-  { id: 'gopalganj', name: 'Gopalganj', bn_name: 'গোপালগঞ্জ', division: 'Dhaka', base_charge: 115 },
-  { id: 'kishoreganj', name: 'Kishoreganj', bn_name: 'কিশোরগঞ্জ', division: 'Dhaka', base_charge: 110 },
-  { id: 'madaripur', name: 'Madaripur', bn_name: 'মাদারীপুর', division: 'Dhaka', base_charge: 115 },
-  { id: 'manikganj', name: 'Manikganj', bn_name: 'মানিকগঞ্জ', division: 'Dhaka', base_charge: 100 },
-  { id: 'munshiganj', name: 'Munshiganj', bn_name: 'মুন্সীগঞ্জ', division: 'Dhaka', base_charge: 95 },
-  { id: 'narayanganj', name: 'Narayanganj', bn_name: 'নারায়ণগঞ্জ', division: 'Dhaka', base_charge: 80 },
-  { id: 'narsingdi', name: 'Narsingdi', bn_name: 'নরসিংদী', division: 'Dhaka', base_charge: 95 },
-  { id: 'rajbari', name: 'Rajbari', bn_name: 'রাজবাড়ী', division: 'Dhaka', base_charge: 115 },
-  { id: 'shariatpur', name: 'Shariatpur', bn_name: 'শরীয়তপুর', division: 'Dhaka', base_charge: 115 },
-  { id: 'tangail', name: 'Tangail', bn_name: 'টাঙ্গাইল', division: 'Dhaka', base_charge: 110 },
+  { id: 'dhaka', name: 'Dhaka', bn_name: '', division: 'Dhaka', base_charge: 60, is_inside_dhaka: true },
+  { id: 'faridpur', name: 'Faridpur', bn_name: '', division: 'Dhaka', base_charge: 110 },
+  { id: 'gazipur', name: 'Gazipur', bn_name: '', division: 'Dhaka', base_charge: 90 },
+  { id: 'gopalganj', name: 'Gopalganj', bn_name: '', division: 'Dhaka', base_charge: 115 },
+  { id: 'kishoreganj', name: 'Kishoreganj', bn_name: '', division: 'Dhaka', base_charge: 110 },
+  { id: 'madaripur', name: 'Madaripur', bn_name: '', division: 'Dhaka', base_charge: 115 },
+  { id: 'manikganj', name: 'Manikganj', bn_name: '', division: 'Dhaka', base_charge: 100 },
+  { id: 'munshiganj', name: 'Munshiganj', bn_name: '', division: 'Dhaka', base_charge: 95 },
+  { id: 'narayanganj', name: 'Narayanganj', bn_name: '', division: 'Dhaka', base_charge: 80 },
+  { id: 'narsingdi', name: 'Narsingdi', bn_name: '', division: 'Dhaka', base_charge: 95 },
+  { id: 'rajbari', name: 'Rajbari', bn_name: '', division: 'Dhaka', base_charge: 115 },
+  { id: 'shariatpur', name: 'Shariatpur', bn_name: '', division: 'Dhaka', base_charge: 115 },
+  { id: 'tangail', name: 'Tangail', bn_name: '', division: 'Dhaka', base_charge: 110 },
 
   // Chattogram Division (11)
-  { id: 'bandarban', name: 'Bandarban', bn_name: 'বান্দরবান', division: 'Chattogram', base_charge: 150 },
-  { id: 'brahmanbaria', name: 'Brahmanbaria', bn_name: 'ব্রাহ্মণবাড়িয়া', division: 'Chattogram', base_charge: 120 },
-  { id: 'chandpur', name: 'Chandpur', bn_name: 'চাঁদপুর', division: 'Chattogram', base_charge: 120 },
-  { id: 'chattogram', name: 'Chattogram', bn_name: 'চট্টগ্রাম', division: 'Chattogram', base_charge: 130 },
-  { id: 'comilla', name: 'Comilla', bn_name: 'কুমিল্লা', division: 'Chattogram', base_charge: 120 },
-  { id: 'coxs_bazar', name: "Cox's Bazar", bn_name: 'কক্সবাজার', division: 'Chattogram', base_charge: 140 },
-  { id: 'feni', name: 'Feni', bn_name: 'ফেনী', division: 'Chattogram', base_charge: 120 },
-  { id: 'khagrachhari', name: 'Khagrachhari', bn_name: 'খাগড়াছড়ি', division: 'Chattogram', base_charge: 145 },
-  { id: 'lakshmipur', name: 'Lakshmipur', bn_name: 'লক্ষ্মীপুর', division: 'Chattogram', base_charge: 125 },
-  { id: 'noakhali', name: 'Noakhali', bn_name: 'নোয়াখালী', division: 'Chattogram', base_charge: 125 },
-  { id: 'rangamati', name: 'Rangamati', bn_name: 'রাঙ্গামাটি', division: 'Chattogram', base_charge: 145 },
+  { id: 'bandarban', name: 'Bandarban', bn_name: '', division: 'Chattogram', base_charge: 150 },
+  { id: 'brahmanbaria', name: 'Brahmanbaria', bn_name: '', division: 'Chattogram', base_charge: 120 },
+  { id: 'chandpur', name: 'Chandpur', bn_name: '', division: 'Chattogram', base_charge: 120 },
+  { id: 'chattogram', name: 'Chattogram', bn_name: '', division: 'Chattogram', base_charge: 130 },
+  { id: 'comilla', name: 'Comilla', bn_name: '', division: 'Chattogram', base_charge: 120 },
+  { id: 'coxs_bazar', name: "Cox's Bazar", bn_name: '', division: 'Chattogram', base_charge: 140 },
+  { id: 'feni', name: 'Feni', bn_name: '', division: 'Chattogram', base_charge: 120 },
+  { id: 'khagrachhari', name: 'Khagrachhari', bn_name: '', division: 'Chattogram', base_charge: 145 },
+  { id: 'lakshmipur', name: 'Lakshmipur', bn_name: '', division: 'Chattogram', base_charge: 125 },
+  { id: 'noakhali', name: 'Noakhali', bn_name: '', division: 'Chattogram', base_charge: 125 },
+  { id: 'rangamati', name: 'Rangamati', bn_name: '', division: 'Chattogram', base_charge: 145 },
 
   // Rajshahi Division (8)
-  { id: 'bogura', name: 'Bogura', bn_name: 'বগুড়া', division: 'Rajshahi', base_charge: 120 },
-  { id: 'joypurhat', name: 'Joypurhat', bn_name: 'জয়পুরহাট', division: 'Rajshahi', base_charge: 125 },
-  { id: 'naogaon', name: 'Naogaon', bn_name: 'নওগাঁ', division: 'Rajshahi', base_charge: 125 },
-  { id: 'natore', name: 'Natore', bn_name: 'নাটোর', division: 'Rajshahi', base_charge: 120 },
-  { id: 'chapainawabganj', name: 'Chapainawabganj', bn_name: 'চাঁপাইনবাবগঞ্জ', division: 'Rajshahi', base_charge: 130 },
-  { id: 'pabna', name: 'Pabna', bn_name: 'পাবনা', division: 'Rajshahi', base_charge: 120 },
-  { id: 'rajshahi', name: 'Rajshahi', bn_name: 'রাজশাহী', division: 'Rajshahi', base_charge: 120 },
-  { id: 'sirajganj', name: 'Sirajganj', bn_name: 'সিরাজগঞ্জ', division: 'Rajshahi', base_charge: 115 },
+  { id: 'bogura', name: 'Bogura', bn_name: '', division: 'Rajshahi', base_charge: 120 },
+  { id: 'joypurhat', name: 'Joypurhat', bn_name: '', division: 'Rajshahi', base_charge: 125 },
+  { id: 'naogaon', name: 'Naogaon', bn_name: '', division: 'Rajshahi', base_charge: 125 },
+  { id: 'natore', name: 'Natore', bn_name: '', division: 'Rajshahi', base_charge: 120 },
+  { id: 'chapainawabganj', name: 'Chapainawabganj', bn_name: '', division: 'Rajshahi', base_charge: 130 },
+  { id: 'pabna', name: 'Pabna', bn_name: '', division: 'Rajshahi', base_charge: 120 },
+  { id: 'rajshahi', name: 'Rajshahi', bn_name: '', division: 'Rajshahi', base_charge: 120 },
+  { id: 'sirajganj', name: 'Sirajganj', bn_name: '', division: 'Rajshahi', base_charge: 115 },
 
   // Khulna Division (10)
-  { id: 'bagerhat', name: 'Bagerhat', bn_name: 'বাগেরহাট', division: 'Khulna', base_charge: 130 },
-  { id: 'chuadanga', name: 'Chuadanga', bn_name: 'চুয়াডাঙ্গা', division: 'Khulna', base_charge: 130 },
-  { id: 'jessore', name: 'Jessore', bn_name: 'যশোর', division: 'Khulna', base_charge: 125 },
-  { id: 'jhenaidah', name: 'Jhenaidah', bn_name: 'ঝিনাইদহ', division: 'Khulna', base_charge: 125 },
-  { id: 'khulna', name: 'Khulna', bn_name: 'খুলনা', division: 'Khulna', base_charge: 125 },
-  { id: 'kushtia', name: 'Kushtia', bn_name: 'কুষ্টিয়া', division: 'Khulna', base_charge: 125 },
-  { id: 'magura', name: 'Magura', bn_name: 'মাগুরা', division: 'Khulna', base_charge: 125 },
-  { id: 'meherpur', name: 'Meherpur', bn_name: 'মেহেরপুর', division: 'Khulna', base_charge: 130 },
-  { id: 'narail', name: 'Narail', bn_name: 'নড়াইল', division: 'Khulna', base_charge: 125 },
-  { id: 'satkhira', name: 'Satkhira', bn_name: 'সাতক্ষীরা', division: 'Khulna', base_charge: 130 },
+  { id: 'bagerhat', name: 'Bagerhat', bn_name: '', division: 'Khulna', base_charge: 130 },
+  { id: 'chuadanga', name: 'Chuadanga', bn_name: '', division: 'Khulna', base_charge: 130 },
+  { id: 'jessore', name: 'Jessore', bn_name: '', division: 'Khulna', base_charge: 125 },
+  { id: 'jhenaidah', name: 'Jhenaidah', bn_name: '', division: 'Khulna', base_charge: 125 },
+  { id: 'khulna', name: 'Khulna', bn_name: '', division: 'Khulna', base_charge: 125 },
+  { id: 'kushtia', name: 'Kushtia', bn_name: '', division: 'Khulna', base_charge: 125 },
+  { id: 'magura', name: 'Magura', bn_name: '', division: 'Khulna', base_charge: 125 },
+  { id: 'meherpur', name: 'Meherpur', bn_name: '', division: 'Khulna', base_charge: 130 },
+  { id: 'narail', name: 'Narail', bn_name: '', division: 'Khulna', base_charge: 125 },
+  { id: 'satkhira', name: 'Satkhira', bn_name: '', division: 'Khulna', base_charge: 130 },
 
   // Barishal Division (6)
-  { id: 'barguna', name: 'Barguna', bn_name: 'বরগুনা', division: 'Barishal', base_charge: 135 },
-  { id: 'barishal', name: 'Barishal', bn_name: 'বরিশাল', division: 'Barishal', base_charge: 130 },
-  { id: 'bhola', name: 'Bhola', bn_name: 'ভোলা', division: 'Barishal', base_charge: 140 },
-  { id: 'jhalokati', name: 'Jhalokati', bn_name: 'ঝালকাঠি', division: 'Barishal', base_charge: 135 },
-  { id: 'patuakhali', name: 'Patuakhali', bn_name: 'পটুয়াখালী', division: 'Barishal', base_charge: 135 },
-  { id: 'pirojpur', name: 'Pirojpur', bn_name: 'পিরোজপুর', division: 'Barishal', base_charge: 135 },
+  { id: 'barguna', name: 'Barguna', bn_name: '', division: 'Barishal', base_charge: 135 },
+  { id: 'barishal', name: 'Barishal', bn_name: '', division: 'Barishal', base_charge: 130 },
+  { id: 'bhola', name: 'Bhola', bn_name: '', division: 'Barishal', base_charge: 140 },
+  { id: 'jhalokati', name: 'Jhalokati', bn_name: '', division: 'Barishal', base_charge: 135 },
+  { id: 'patuakhali', name: 'Patuakhali', bn_name: '', division: 'Barishal', base_charge: 135 },
+  { id: 'pirojpur', name: 'Pirojpur', bn_name: '', division: 'Barishal', base_charge: 135 },
 
   // Sylhet Division (4)
-  { id: 'habiganj', name: 'Habiganj', bn_name: 'হবিগঞ্জ', division: 'Sylhet', base_charge: 125 },
-  { id: 'moulvibazar', name: 'Moulvibazar', bn_name: 'মৌলভীবাজার', division: 'Sylhet', base_charge: 125 },
-  { id: 'sunamganj', name: 'Sunamganj', bn_name: 'সুনামগঞ্জ', division: 'Sylhet', base_charge: 130 },
-  { id: 'sylhet', name: 'Sylhet', bn_name: 'সিলেট', division: 'Sylhet', base_charge: 125 },
+  { id: 'habiganj', name: 'Habiganj', bn_name: '', division: 'Sylhet', base_charge: 125 },
+  { id: 'moulvibazar', name: 'Moulvibazar', bn_name: '', division: 'Sylhet', base_charge: 125 },
+  { id: 'sunamganj', name: 'Sunamganj', bn_name: '', division: 'Sylhet', base_charge: 130 },
+  { id: 'sylhet', name: 'Sylhet', bn_name: '', division: 'Sylhet', base_charge: 125 },
 
   // Rangpur Division (8)
-  { id: 'dinajpur', name: 'Dinajpur', bn_name: 'দিনাজপুর', division: 'Rangpur', base_charge: 135 },
-  { id: 'gaibandha', name: 'Gaibandha', bn_name: 'গাইবান্ধা', division: 'Rangpur', base_charge: 130 },
-  { id: 'kurigram', name: 'Kurigram', bn_name: 'কুড়িগ্রাম', division: 'Rangpur', base_charge: 135 },
-  { id: 'lalmonirhat', name: 'Lalmonirhat', bn_name: 'লালমনিরহাট', division: 'Rangpur', base_charge: 135 },
-  { id: 'nilphamari', name: 'Nilphamari', bn_name: 'নীলফামারী', division: 'Rangpur', base_charge: 135 },
-  { id: 'panchagarh', name: 'Panchagarh', bn_name: 'পঞ্চগড়', division: 'Rangpur', base_charge: 140 },
-  { id: 'rangpur', name: 'Rangpur', bn_name: 'রংপুর', division: 'Rangpur', base_charge: 130 },
-  { id: 'thakurgaon', name: 'Thakurgaon', bn_name: 'ঠাকুরগাঁও', division: 'Rangpur', base_charge: 140 },
+  { id: 'dinajpur', name: 'Dinajpur', bn_name: '', division: 'Rangpur', base_charge: 135 },
+  { id: 'gaibandha', name: 'Gaibandha', bn_name: '', division: 'Rangpur', base_charge: 130 },
+  { id: 'kurigram', name: 'Kurigram', bn_name: '', division: 'Rangpur', base_charge: 135 },
+  { id: 'lalmonirhat', name: 'Lalmonirhat', bn_name: '', division: 'Rangpur', base_charge: 135 },
+  { id: 'nilphamari', name: 'Nilphamari', bn_name: '', division: 'Rangpur', base_charge: 135 },
+  { id: 'panchagarh', name: 'Panchagarh', bn_name: '', division: 'Rangpur', base_charge: 140 },
+  { id: 'rangpur', name: 'Rangpur', bn_name: '', division: 'Rangpur', base_charge: 130 },
+  { id: 'thakurgaon', name: 'Thakurgaon', bn_name: '', division: 'Rangpur', base_charge: 140 },
 
   // Mymensingh Division (4)
-  { id: 'jamalpur', name: 'Jamalpur', bn_name: 'জামালপুর', division: 'Mymensingh', base_charge: 120 },
-  { id: 'mymensingh', name: 'Mymensingh', bn_name: 'ময়মনসিংহ', division: 'Mymensingh', base_charge: 110 },
-  { id: 'netrokona', name: 'Netrokona', bn_name: 'নেত্রকোণা', division: 'Mymensingh', base_charge: 120 },
-  { id: 'sherpur', name: 'Sherpur', bn_name: 'শেরপুর', division: 'Mymensingh', base_charge: 120 },
+  { id: 'jamalpur', name: 'Jamalpur', bn_name: '', division: 'Mymensingh', base_charge: 120 },
+  { id: 'mymensingh', name: 'Mymensingh', bn_name: '', division: 'Mymensingh', base_charge: 110 },
+  { id: 'netrokona', name: 'Netrokona', bn_name: '', division: 'Mymensingh', base_charge: 120 },
+  { id: 'sherpur', name: 'Sherpur', bn_name: '', division: 'Mymensingh', base_charge: 120 },
 ];
 
 // Bangladesh 64 Districts Thana / Upazila Mapping
@@ -228,7 +234,7 @@ export const deliverySettingsService = {
         const stored = localStorage.getItem(STORAGE_KEY);
         if (stored) {
           const parsed = JSON.parse(stored);
-          if (parsed && Array.isArray(parsed.district_base_rates) && parsed.district_base_rates.length === 64) {
+          if (parsed && Array.isArray(parsed.district_base_rates) && parsed.district_base_rates.length > 0) {
             return parsed;
           }
         }
@@ -268,7 +274,10 @@ export const deliverySettingsService = {
       ? settings.district_base_rates
       : INITIAL_DISTRICTS;
     const found = rates.find(
-      (d) => d.id.toLowerCase() === query || d.name.toLowerCase() === query || d.bn_name.toLowerCase() === query
+      (d) =>
+        (d.id || '').toLowerCase() === query ||
+        (d.name || '').toLowerCase() === query ||
+        (d.bn_name || '').toLowerCase() === query
     );
     return found || rates[0] || INITIAL_DISTRICTS[0]; // Fallback to Dhaka
   },

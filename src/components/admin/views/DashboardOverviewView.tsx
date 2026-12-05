@@ -899,7 +899,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       )}
 
       {/* ========================================================
-          ২. প্রাইমারি পারফরম্যান্স মেট্রিক্স (Primary Performance Metrics Section)
+          2. Primary Performance Metrics Section
           Exact 17 Cards
       ======================================================== */}
       <section className="space-y-3.5">
@@ -951,7 +951,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       </section>
 
       {/* ========================================================
-          ৩. অর্ডার ফুলফিলমেন্ট ট্র্যাকিং (Order Fulfillment Tracking Section)
+          3. Order Fulfillment Tracking Section
           Exact 9 Pipeline Cards
       ======================================================== */}
       <section className="space-y-3.5 pt-2">
@@ -1013,7 +1013,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       </section>
 
       {/* ========================================================
-          ৪. চার্ট ও রিয়েল-টাইম অ্যালার্টস (Charts & Analytics Section)
+          4. Charts & Analytics Section
           4 Line Charts + Real-Time Alerts Box
       ======================================================== */}
       <section className="space-y-3.5 pt-2">

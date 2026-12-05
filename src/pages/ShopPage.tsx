@@ -5,6 +5,13 @@ import { ShopSidebarFilter } from '../components/ShopSidebarFilter';
 import { ProductToolbarControls } from '../components/ProductToolbarControls';
 import { LoadMorePagination } from '../components/LoadMorePagination';
 import {
+  SellerLevelFilterValue,
+  resolveProductSellerLevel,
+  matchesSellerLevelFilter,
+  formatSellerLevelDisplayName,
+} from '../utils/sellerLevelFilter';
+import { doesProductMatchLocationFilter } from '../services/locationService';
+import {
   SlidersHorizontal,
   ChevronDown,
   ShoppingBag,
@@ -52,7 +59,9 @@ export const ShopPage: React.FC<ShopPageProps> = ({
   const [selectedBrand, setSelectedBrand] = useState<string>('');
   const [selectedCountry, setSelectedCountry] = useState<string>('');
   const [selectedCity, setSelectedCity] = useState<string>('');
+  const [selectedThana, setSelectedThana] = useState<string>('');
   const [minRating, setMinRating] = useState<number | null>(null);
+  const [selectedSellerLevel, setSelectedSellerLevel] = useState<SellerLevelFilterValue>('all');
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
 
   // View Mode & Pagination States (Show: X limit selector and Load More)
@@ -103,33 +112,31 @@ export const ShopPage: React.FC<ShopPageProps> = ({
         p.title.toLowerCase().includes(selectedBrand.toLowerCase()) ||
         (p.description && p.description.toLowerCase().includes(selectedBrand.toLowerCase()));
 
-      // 5. Supplier location / Country filter
-      const matchCountry =
-        !selectedCountry ||
-        (p.originCountry && p.originCountry.toLowerCase().includes(selectedCountry.toLowerCase())) ||
-        (p.supplierCountry && p.supplierCountry.toLowerCase() === selectedCountry.toLowerCase()) ||
-        (selectedCountry === 'China' && p.segment === 'import') ||
-        (selectedCountry === 'Bangladesh' && p.segment !== 'import') ||
-        (p.description && p.description.toLowerCase().includes(selectedCountry.toLowerCase()));
-
-      // 6. Supplier location / City cascading filter
-      const matchCity =
-        !selectedCity ||
-        (p.seller?.location && p.seller.location.toLowerCase().includes(selectedCity.toLowerCase())) ||
-        (p.supplierCity && p.supplierCity.toLowerCase() === selectedCity.toLowerCase()) ||
-        (p.description && p.description.toLowerCase().includes(selectedCity.toLowerCase()));
+      // 5 & 6. Supplier location / Country, District & optional Thana filter
+      const matchLocation = doesProductMatchLocationFilter(
+        p,
+        selectedCountry,
+        selectedCity,
+        selectedThana
+      );
 
       // 7. Rating filter
       const matchRating = minRating === null || (p.rating || 0) >= minRating;
 
-      // 8. Search keyword
+      // 8. Seller Level filter (Bronze, Silver, Gold)
+      const matchSellerLevel = matchesSellerLevelFilter(
+        resolveProductSellerLevel(p),
+        selectedSellerLevel
+      );
+
+      // 9. Search keyword
       const matchSearch =
         !searchQuery ||
         p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         p.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
         p.seller.name.toLowerCase().includes(searchQuery.toLowerCase());
 
-      // 9. Stock availability
+      // 10. Stock availability
       const matchStock = !inStockOnly || p.inStock;
 
       return (
@@ -137,9 +144,9 @@ export const ShopPage: React.FC<ShopPageProps> = ({
         matchCategory &&
         matchPrice &&
         matchBrand &&
-        matchCountry &&
-        matchCity &&
+        matchLocation &&
         matchRating &&
+        matchSellerLevel &&
         matchSearch &&
         matchStock
       );
@@ -164,7 +171,9 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     selectedBrand,
     selectedCountry,
     selectedCity,
+    selectedThana,
     minRating,
+    selectedSellerLevel,
     searchQuery,
     inStockOnly,
     sortBy,
@@ -181,7 +190,9 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     selectedBrand,
     selectedCountry,
     selectedCity,
+    selectedThana,
     minRating,
+    selectedSellerLevel,
     searchQuery,
     inStockOnly,
     sortBy,
@@ -210,7 +221,9 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     setSelectedBrand('');
     setSelectedCountry('');
     setSelectedCity('');
+    setSelectedThana('');
     setMinRating(null);
+    setSelectedSellerLevel('all');
     setActiveSegment('all');
     setInStockOnly(false);
   };
@@ -222,7 +235,9 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     if (selectedBrand) count++;
     if (selectedCountry) count++;
     if (selectedCity) count++;
+    if (selectedThana) count++;
     if (minRating !== null) count++;
+    if (selectedSellerLevel !== 'all') count++;
     if (activeSegment !== 'all') count++;
     if (inStockOnly) count++;
     return count;
@@ -233,7 +248,9 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     selectedBrand,
     selectedCountry,
     selectedCity,
+    selectedThana,
     minRating,
+    selectedSellerLevel,
     activeSegment,
     inStockOnly,
   ]);
@@ -398,6 +415,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({
             }}
           >
             <ShopSidebarFilter
+              pageKey="shop"
               selectedCategory={selectedCategory}
               onSelectCategory={onSelectCategory}
               priceMin={priceMin}
@@ -412,8 +430,12 @@ export const ShopPage: React.FC<ShopPageProps> = ({
               onSelectCountry={setSelectedCountry}
               selectedCity={selectedCity}
               onSelectCity={setSelectedCity}
+              selectedThana={selectedThana}
+              onSelectThana={setSelectedThana}
               minRating={minRating}
               onSelectRating={setMinRating}
+              selectedSellerLevel={selectedSellerLevel}
+              onSelectSellerLevel={setSelectedSellerLevel}
               selectedVendorType={activeSegment}
               onSelectVendorType={setActiveSegment}
               onClearAllFilters={handleClearAllFilters}
@@ -552,6 +574,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                       onClick={() => {
                         setSelectedCountry('');
                         setSelectedCity('');
+                        setSelectedThana('');
                       }}
                       className="hover:text-rose-600 cursor-pointer"
                     >
@@ -561,10 +584,25 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                 )}
                 {selectedCity && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
-                    <span>City: {selectedCity}</span>
+                    <span>District: {selectedCity}</span>
                     <button
                       type="button"
-                      onClick={() => setSelectedCity('')}
+                      onClick={() => {
+                        setSelectedCity('');
+                        setSelectedThana('');
+                      }}
+                      className="hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+                {selectedThana && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <span>Thana: {selectedThana}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedThana('')}
                       className="hover:text-rose-600 cursor-pointer"
                     >
                       <X className="w-3 h-3" />
@@ -577,6 +615,18 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setMinRating(null)}
+                      className="hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+                {selectedSellerLevel !== 'all' && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <span>Seller Level: {formatSellerLevelDisplayName(selectedSellerLevel)}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSellerLevel('all')}
                       className="hover:text-rose-600 cursor-pointer"
                     >
                       <X className="w-3 h-3" />
@@ -696,6 +746,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({
             {/* Scrollable Filter Cards */}
             <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3.5 custom-scrollbar">
               <ShopSidebarFilter
+                pageKey="shop"
                 selectedCategory={selectedCategory}
                 onSelectCategory={onSelectCategory}
                 priceMin={priceMin}
@@ -710,8 +761,12 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                 onSelectCountry={setSelectedCountry}
                 selectedCity={selectedCity}
                 onSelectCity={setSelectedCity}
+                selectedThana={selectedThana}
+                onSelectThana={setSelectedThana}
                 minRating={minRating}
                 onSelectRating={setMinRating}
+                selectedSellerLevel={selectedSellerLevel}
+                onSelectSellerLevel={setSelectedSellerLevel}
                 selectedVendorType={activeSegment}
                 onSelectVendorType={setActiveSegment}
                 onClearAllFilters={handleClearAllFilters}

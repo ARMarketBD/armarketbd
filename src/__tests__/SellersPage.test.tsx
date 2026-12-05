@@ -16,46 +16,54 @@ describe('SellersPage (/sellers) Directory', () => {
   });
 
   it('renders Top Marketplace Vendors & Importers with reference-matched seller cards, real metrics, Seller Level badge (no public KYC badge), and View Profile profile navigation', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          success: true,
-          sellers: [
-            {
-              id: 'seller_dir_1',
-              name: 'Jane Merchant',
-              store_name: 'Jane Wholesaler',
-              business_type: 'Wholesaler',
-              seller_level: 'silver',
-              seller_level_label: 'Silver Seller',
-              seller_badge_url: '/assets/badges/seller-silver.jfif',
-              productCount: 850,
-              salesCount: 15000,
-              rating: 4.8,
-              reviewsCount: 942,
-              primaryCategory: 'Home & Living',
-              avatar: '/uploads/jane.jpg',
-            },
-            {
-              id: 'seller_dir_2',
-              name: 'Mike Shop',
-              store_name: 'Mike Importer',
-              business_type: 'Importer',
-              seller_level: 'unqualified',
-              seller_level_label: 'Bronze – Not Qualified',
-              seller_badge_url: null,
-              productCount: 312,
-              salesCount: 0,
-              rating: 0,
-              reviewsCount: 0,
-              primaryCategory: '',
-              avatar: '',
-            },
-          ],
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
-    );
+    const sellersResponseBody = JSON.stringify({
+      success: true,
+      sellers: [
+        {
+          id: 'seller_dir_1',
+          name: 'Jane Merchant',
+          store_name: 'Jane Wholesaler',
+          business_type: 'Wholesaler',
+          seller_level: 'silver',
+          seller_level_label: 'Silver Seller',
+          seller_badge_url: '/assets/badges/seller-silver.jfif',
+          productCount: 850,
+          salesCount: 15000,
+          rating: 4.8,
+          reviewsCount: 942,
+          primaryCategory: 'Home & Living',
+          avatar: '/uploads/jane.jpg',
+        },
+        {
+          id: 'seller_dir_2',
+          name: 'Mike Shop',
+          store_name: 'Mike Importer',
+          business_type: 'Importer',
+          seller_level: 'unqualified',
+          seller_level_label: 'Bronze – Not Qualified',
+          seller_badge_url: null,
+          productCount: 312,
+          salesCount: 0,
+          rating: 0,
+          reviewsCount: 0,
+          primaryCategory: '',
+          avatar: '',
+        },
+      ],
+    });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/sellers/public')) {
+        return new Response(sellersResponseBody, {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ success: false }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
 
     const onVisitSeller = vi.fn();
     const onNavigatePage = vi.fn();
@@ -107,12 +115,19 @@ describe('SellersPage (/sellers) Directory', () => {
   });
 
   it('renders empty state cleanly when no approved sellers are available', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ success: true, sellers: [] }), {
-        status: 200,
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/sellers/public')) {
+        return new Response(JSON.stringify({ success: true, sellers: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ success: false }), {
+        status: 404,
         headers: { 'Content-Type': 'application/json' },
-      })
-    );
+      });
+    });
 
     render(<SellersPage onNavigatePage={vi.fn()} />);
     await screen.findByText('No Approved Sellers Found');

@@ -53,7 +53,7 @@ export const ProductToolbarControls: React.FC<ProductToolbarControlsProps> = ({
               ? 'bg-[#008080] text-white shadow-xs font-bold'
               : 'text-slate-500 hover:text-slate-900 hover:bg-white/80'
           }`}
-          title="Grid View (বক্স ভিউ)"
+          title="Grid View"
           aria-label="Grid View"
         >
           <LayoutGrid className="w-4 h-4" />
@@ -67,7 +67,7 @@ export const ProductToolbarControls: React.FC<ProductToolbarControlsProps> = ({
               ? 'bg-[#008080] text-white shadow-xs font-bold'
               : 'text-slate-500 hover:text-slate-900 hover:bg-white/80'
           }`}
-          title="List View (লিস্ট ভিউ)"
+          title="List View"
           aria-label="List View"
         >
           <List className="w-4 h-4" />

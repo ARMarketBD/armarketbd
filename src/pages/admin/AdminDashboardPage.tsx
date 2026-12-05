@@ -14,6 +14,7 @@ import { AnalyticsReportsView } from '../../components/admin/views/AnalyticsRepo
 import { ManageProductsView } from '../../components/admin/views/ManageProductsView';
 import { LowStockProductsView } from '../../components/admin/views/LowStockProductsView';
 import { DeliverySettingsView } from '../../components/admin/views/DeliverySettingsView';
+import { LocationManagementView } from '../../components/admin/views/LocationManagementView';
 import { ManageCourierView } from '../../components/admin/views/ManageCourierView';
 import { CategoryManagementView } from '../../components/admin/views/CategoryManagementView';
 import { BrandManagementView } from '../../components/admin/views/BrandManagementView';
@@ -61,6 +62,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       if (p.includes('/admin/levels/customer')) return 'level-management-customer';
       if (p.includes('/admin/levels/settings')) return 'level-management-settings';
       if (p.includes('/admin/levels')) return 'level-management';
+      if (p.includes('/admin/locations/districts')) return 'location-management-districts';
+      if (p.includes('/admin/locations/thanas')) return 'location-management-thanas';
+      if (p.includes('/admin/locations/display')) return 'location-management-display';
+      if (p.includes('/admin/locations')) return 'location-management-countries';
       if (p.includes('/admin/low-stock')) return 'low-stock-products';
     }
     return 'overview';
@@ -478,6 +483,26 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 <DeliverySettingsView onShowToast={onShowToast} />
               )}
 
+              {(activeView === 'location-management' ||
+                activeView === 'location-management-countries' ||
+                activeView === 'location-management-districts' ||
+                activeView === 'location-management-thanas' ||
+                activeView === 'location-management-display') && (
+                <LocationManagementView
+                  mode={
+                    activeView === 'location-management-districts'
+                      ? 'districts'
+                      : activeView === 'location-management-thanas'
+                      ? 'thanas'
+                      : activeView === 'location-management-display'
+                      ? 'display-settings'
+                      : 'countries'
+                  }
+                  onNavigateView={(view) => setActiveView(view)}
+                  onShowToast={onShowToast}
+                />
+              )}
+
               {activeView === 'manage-courier' && (
                 <ManageCourierView onShowToast={onShowToast} />
               )}
@@ -581,6 +606,11 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 'manage-product',
                 'low-stock-products',
                 'delivery-settings',
+                'location-management',
+                'location-management-countries',
+                'location-management-districts',
+                'location-management-thanas',
+                'location-management-display',
                 'manage-courier',
                 'confirmation-calls',
                 'advance-payment',

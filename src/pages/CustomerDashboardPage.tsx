@@ -47,7 +47,8 @@ import { useAuth } from '../context/AuthContext';
 import { Product, CartItem } from '../types/marketplace';
 import { InvoiceView } from '../components/InvoiceView';
 import { couponService, COUPONS_UPDATED_EVENT } from '../services/couponService';
-import { INITIAL_DISTRICTS, getThanasForDistrict } from '../services/deliverySettings';
+import { INITIAL_DISTRICTS } from '../services/deliverySettings';
+import { usePublicLocations, resolveActiveThanasForDistrict } from '../services/locationService';
 import { secureFetch } from '../services/authApi';
 import { CustomerGroupsView } from '../components/customer/CustomerGroupsView';
 import { uploadOptimizedImage, isSupportedImageFile } from '../services/imageUploadService';
@@ -107,6 +108,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   onAddToCart,
 }) => {
   const { user, logout, setIsMailboxOpen, refreshUser } = useAuth();
+  const { locations } = usePublicLocations();
   const { dashboardLogoUrl } = useSiteBranding();
   const [dashboardLogoError, setDashboardLogoError] = useState(false);
   useEffect(() => {
@@ -372,24 +374,17 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const formatNotificationItem = (n: any) => {
     let msg = n.msg || n.message || '';
     let title = n.title || 'Notification';
-    if (msg.includes('আপনার অর্ডার') || msg.includes('অর্ডার') || msg.includes('স্ট্যাটাস') || msg.includes('বাতিল')) {
-      if (msg.includes('স্ট্যাটাস পরিবর্তন') || msg.includes('স্ট্যাটাস')) {
-        const orderMatch = msg.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
-        const orderId = orderMatch ? orderMatch[1].replace(/-+$/, '') : '';
-        const statusMatch = msg.match(/:\s*([A-Za-z0-9_\s-]+)/);
-        const status = statusMatch ? statusMatch[1].trim() : 'UPDATED';
-        title = `Order Status: ${status}`;
+    if (/[\u0980-\u09F2\u09F4-\u09FF]/.test(msg)) {
+      const orderMatch = msg.match(/#([A-Za-z0-9_-]+)/);
+      const orderId = orderMatch ? orderMatch[1].replace(/-+$/, '') : '';
+      const statusMatch = msg.match(/:\s*([A-Za-z0-9_\s-]+)/);
+      const status = statusMatch ? statusMatch[1].trim() : 'UPDATED';
+      if (orderId) {
+        title = `Order #${orderId} ${status}`;
         msg = `Your order #${orderId} status has been updated to: ${status}`;
-      } else if (msg.includes('কনফার্ম') || msg.includes('নিশ্চিত')) {
-        const orderMatch = msg.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
-        const orderId = orderMatch ? orderMatch[1].replace(/-+$/, '') : '';
-        title = `Order #${orderId} Confirmed`;
-        msg = `Your order #${orderId} status has been updated to: CONFIRMED. Packaging is now in progress.`;
-      } else if (msg.includes('বাতিল')) {
-        const orderMatch = msg.match(/অর্ডার\s*#?([A-Za-z0-9_-]+)/);
-        const orderId = orderMatch ? orderMatch[1].replace(/-+$/, '') : '';
-        title = `Order #${orderId} Cancelled`;
-        msg = `Your order #${orderId} status has been updated to: CANCELLED.`;
+      } else {
+        title = 'Order Update';
+        msg = 'Your order status has been updated.';
       }
     }
     return { title, msg };
@@ -620,15 +615,25 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const [newAddrThana, setNewAddrThana] = useState('');
   const [newAddrText, setNewAddrText] = useState('');
 
-  // Auto-sync thana dropdown when newAddrDistrict changes
+  const customerBdDistricts =
+    locations.bdDistricts.length > 0 ? locations.bdDistricts : INITIAL_DISTRICTS;
+  const customerAvailableThanas = React.useMemo(
+    () => resolveActiveThanasForDistrict(locations, newAddrDistrict),
+    [locations, newAddrDistrict]
+  );
+
+  // Auto-sync thana dropdown when newAddrDistrict or central locations change
   useEffect(() => {
-    const thanas = getThanasForDistrict(newAddrDistrict);
-    if (thanas && thanas.length > 0) {
-      setNewAddrThana((prev) => (thanas.includes(prev) ? prev : thanas[0]));
+    if (customerAvailableThanas && customerAvailableThanas.length > 0) {
+      setNewAddrThana((prev) =>
+        customerAvailableThanas.some((t) => t.toLowerCase() === prev.trim().toLowerCase())
+          ? prev
+          : customerAvailableThanas[0]
+      );
     } else {
       setNewAddrThana('');
     }
-  }, [newAddrDistrict]);
+  }, [newAddrDistrict, customerAvailableThanas]);
 
   // --- 13. Profile Settings State ---
   const [profilePhoto, setProfilePhoto] = useState(user?.avatar || '');
@@ -780,7 +785,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       // 3. First Order Only check: returning customers strictly blocked
       const isPriorCustomer = orders.length > 0 || Boolean(user?.order_count && user.order_count > 0);
       if (coupon.firstOrderOnly && isPriorCustomer) {
-        onShowToast(`⚠️ কুপন "${coupon.code}" শুধুমাত্র নতুন কাস্টমারদের প্রথম অর্ডারে প্রযোজ্য (Valid for First Order Only).`);
+        onShowToast(`Coupon "${coupon.code}" is valid for new customers on their first order only.`);
         return;
       }
 
@@ -805,7 +810,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
         const hoursElapsed = (Date.now() - userStartTime) / (3600 * 1000);
         if (hoursElapsed > coupon.popupDeadlineHours) {
-          onShowToast(`⚠️ কুপন "${coupon.code}" এর নির্ধারিত সময়সীমা (${coupon.popupDeadlineHours} ঘণ্টা) শেষ হয়ে গেছে। আর কোনো ডিসকাউন্ট প্রযোজ্য নয়।`);
+          onShowToast(`Coupon "${coupon.code}" offer window (${coupon.popupDeadlineHours} hours) has expired. No discount applies.`);
           return;
         }
       }
@@ -835,7 +840,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       setAppliedCouponItem(coupon);
       onShowToast(`🎉 Coupon "${coupon.code}" applied successfully! (Funded by: ${coupon.fundedBy})`);
     } else {
-      onShowToast('⚠️ কুপনটি নিষ্ক্রিয়, বাতিল বা সঠিক নয় (Coupon is inactive, deleted or invalid).');
+      onShowToast('Coupon is inactive, deleted, or invalid.');
     }
   };
 
@@ -995,28 +1000,28 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const handleAddAddress = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAddrName.trim() || newAddrName.trim().length < 2) {
-      onShowToast('⚠️ অনুগ্রহ করে গ্রহীতার পূর্ণ নাম লিখুন (Recipient Name is required).');
+      onShowToast('Recipient full name is required.');
       return;
     }
 
     const cleanPhone = newAddrPhone.replace(/[\s-]/g, '');
     if (!cleanPhone || !/^(?:\+?8801|01)[3-9]\d{8}$/.test(cleanPhone)) {
-      onShowToast('⚠️ অনুগ্রহ করে সচল ও সঠিক বাংলাদেশি মোবাইল নম্বর দিন (Valid 11-digit mobile phone number is required).');
+      onShowToast('Valid 11-digit Bangladeshi mobile phone number is required.');
       return;
     }
 
     if (!newAddrDistrict.trim()) {
-      onShowToast('⚠️ অনুগ্রহ করে জেলা/জিলা নির্বাচন করুন (District selection is required).');
+      onShowToast('Please select a delivery district.');
       return;
     }
 
     if (!newAddrThana.trim()) {
-      onShowToast('⚠️ অনুগ্রহ করে থানা/উপজেলা নির্বাচন করুন (Thana selection is required).');
+      onShowToast('Please select a delivery thana / area.');
       return;
     }
 
     if (!newAddrText.trim() || newAddrText.trim().length < 5) {
-      onShowToast('⚠️ অনুগ্রহ করে বিস্তারিত ডেলিভারি ঠিকানা লিখুন (Full shipping street address is required).');
+      onShowToast('Full shipping street address is required.');
       return;
     }
 
@@ -3434,16 +3439,16 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   {/* c) Zila / District (Dropdown) */}
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Zila / District (64 Districts) <span className="text-rose-500">*</span>
+                      Zila / District <span className="text-rose-500">*</span>
                     </label>
                     <select
                       value={newAddrDistrict}
                       onChange={(e) => setNewAddrDistrict(e.target.value)}
                       className="w-full bg-teal-50/40 border border-teal-300 px-3.5 py-2 rounded-xl text-xs font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#008080]/20 cursor-pointer"
                     >
-                      {INITIAL_DISTRICTS.map((d) => (
+                      {customerBdDistricts.map((d) => (
                         <option key={d.id} value={d.name}>
-                          {d.name} ({d.bn_name})
+                          {d.name}
                         </option>
                       ))}
                     </select>
@@ -3452,19 +3457,34 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   {/* d) Thana / Upazila (Dynamic Dropdown) */}
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Thana / Upazila <span className="text-rose-500">*</span>
+                      Thana / Upazila{' '}
+                      {customerAvailableThanas.length > 0 ? (
+                        <span className="text-rose-500">*</span>
+                      ) : (
+                        <span className="text-slate-400 font-normal">(Optional)</span>
+                      )}
                     </label>
-                    <select
-                      value={newAddrThana}
-                      onChange={(e) => setNewAddrThana(e.target.value)}
-                      className="w-full bg-white border border-teal-300 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#008080]/20 cursor-pointer"
-                    >
-                      {getThanasForDistrict(newAddrDistrict).map((thanaName) => (
-                        <option key={thanaName} value={thanaName}>
-                          {thanaName}
-                        </option>
-                      ))}
-                    </select>
+                    {customerAvailableThanas.length > 0 ? (
+                      <select
+                        value={newAddrThana}
+                        onChange={(e) => setNewAddrThana(e.target.value)}
+                        className="w-full bg-white border border-teal-300 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#008080]/20 cursor-pointer"
+                      >
+                        {customerAvailableThanas.map((thanaName) => (
+                          <option key={thanaName} value={thanaName}>
+                            {thanaName}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        value={newAddrThana}
+                        onChange={(e) => setNewAddrThana(e.target.value)}
+                        placeholder="Enter Thana / Area (Optional)"
+                        className="w-full bg-white border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#008080]"
+                      />
+                    )}
                   </div>
 
                   {/* e) Full Shipping Street Address */}

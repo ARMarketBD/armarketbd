@@ -541,7 +541,7 @@ export const IpNumberApiView: React.FC<IpNumberApiViewProps> = ({ onShowToast })
           <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
             <span className="flex items-center gap-1.5 font-medium">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              IVR Voice Engine: Ready (Bangla & English DTMF)
+              IVR Voice Engine: Ready (English DTMF)
             </span>
             <span className="text-slate-400 font-mono">Audio: G.711u / PCM</span>
           </div>

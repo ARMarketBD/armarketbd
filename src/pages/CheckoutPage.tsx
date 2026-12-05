@@ -39,8 +39,12 @@ import {
   deliverySettingsService,
   DeliverySettingsConfig,
   INITIAL_DISTRICTS,
-  getThanasForDistrict,
 } from '../services/deliverySettings';
+import {
+  usePublicLocations,
+  resolveActiveThanasForDistrict,
+  LOCATION_UPDATED_EVENT,
+} from '../services/locationService';
 import { OptimizedImage } from '../components/OptimizedImage';
 import {
   analyzeCartComposition,
@@ -75,6 +79,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   onShowToast,
 }) => {
   const { user } = useAuth();
+  const { locations } = usePublicLocations();
+  const checkoutDisplay = locations.displaySettings?.checkout || {
+    page_key: 'checkout',
+    label: 'Checkout Page',
+    show_country: false,
+    show_district: true,
+    show_thana: true,
+  };
 
   // Delivery & Customer state
   const [selectedDistrict, setSelectedDistrict] = useState<string>('Dhaka');
@@ -136,15 +148,51 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
     onShowToast(`📍 Applied saved address: ${addr.label || 'Saved Address'}`);
   };
 
-  // Automatically update selectedThana when selectedDistrict changes (auto-selecting first thana)
+  const [serverDeliverySettings, setServerDeliverySettings] = useState<DeliverySettingsConfig | undefined>(undefined);
+  const [hasFetchedDeliverySettings, setHasFetchedDeliverySettings] = useState<boolean>(false);
+
+  const configuredDistricts = React.useMemo(() => {
+    const rawList = hasFetchedDeliverySettings
+      ? serverDeliverySettings?.district_base_rates || []
+      : serverDeliverySettings?.district_base_rates &&
+        serverDeliverySettings.district_base_rates.length > 0
+      ? serverDeliverySettings.district_base_rates
+      : INITIAL_DISTRICTS;
+    return rawList.filter((d) => d.is_active !== false && d.is_charge_configured !== false);
+  }, [hasFetchedDeliverySettings, serverDeliverySettings]);
+
+  const availableThanas = React.useMemo(() => {
+    return resolveActiveThanasForDistrict(
+      locations,
+      selectedDistrict,
+      serverDeliverySettings?.active_thanas_by_district
+    );
+  }, [locations, selectedDistrict, serverDeliverySettings?.active_thanas_by_district]);
+
   useEffect(() => {
-    const thanas = getThanasForDistrict(selectedDistrict);
-    if (thanas && thanas.length > 0) {
-      setSelectedThana((prev) => (thanas.includes(prev) ? prev : thanas[0]));
+    if (configuredDistricts.length === 0) return;
+    const exists = configuredDistricts.some(
+      (d) =>
+        d.name.toLowerCase() === selectedDistrict.trim().toLowerCase() ||
+        d.id.toLowerCase() === selectedDistrict.trim().toLowerCase()
+    );
+    if (!exists) {
+      setSelectedDistrict(configuredDistricts[0].name);
+    }
+  }, [configuredDistricts, selectedDistrict]);
+
+  // Automatically update selectedThana when selectedDistrict or active thanas change
+  useEffect(() => {
+    if (availableThanas && availableThanas.length > 0) {
+      setSelectedThana((prev) =>
+        availableThanas.some((t) => t.toLowerCase() === prev.trim().toLowerCase())
+          ? prev
+          : availableThanas[0]
+      );
     } else {
       setSelectedThana('');
     }
-  }, [selectedDistrict]);
+  }, [selectedDistrict, availableThanas]);
 
   // Placed Order state for receipt / confirmation view
   const [placedOrder, setPlacedOrder] = useState<any | null>(null);
@@ -188,7 +236,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const [couponSuccessMsg, setCouponSuccessMsg] = useState<string | null>(null);
   const [availableCoupons, setAvailableCoupons] = useState<CouponItem[]>([]);
   const [isValidatingCoupon, setIsValidatingCoupon] = useState<boolean>(false);
-  const [serverDeliverySettings, setServerDeliverySettings] = useState<DeliverySettingsConfig | undefined>(undefined);
   const [localShippingOverrides, setLocalShippingOverrides] = useState<Record<string, 'air' | 'sea'>>({});
 
   const effectiveCart = React.useMemo(() => {
@@ -227,8 +274,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         if (res.ok) {
           const data = await res.json();
           if (data.success && data.settings) {
-            deliverySettingsService.saveSettings(data.settings);
+            if (Array.isArray(data.settings.district_base_rates) && data.settings.district_base_rates.length > 0) {
+              deliverySettingsService.saveSettings(data.settings);
+            }
             setServerDeliverySettings(data.settings);
+            setHasFetchedDeliverySettings(true);
           }
         }
       } catch {
@@ -270,7 +320,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       }
     };
     window.addEventListener(COUPONS_UPDATED_EVENT, handleCouponsUpdated);
-    return () => window.removeEventListener(COUPONS_UPDATED_EVENT, handleCouponsUpdated);
+    window.addEventListener(LOCATION_UPDATED_EVENT, fetchDeliveryRates);
+    return () => {
+      window.removeEventListener(COUPONS_UPDATED_EVENT, handleCouponsUpdated);
+      window.removeEventListener(LOCATION_UPDATED_EVENT, fetchDeliveryRates);
+    };
   }, [onShowToast]);
 
   // Update customer info if user logs in
@@ -336,7 +390,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
     setCouponSuccessMsg(null);
 
     if (!rawInput) {
-      setCouponError('অনুগ্রহ করে একটি কুপন কোড লিখুন (Please enter coupon code).');
+      setCouponError('Please enter a coupon code.');
       return;
     }
 
@@ -370,7 +424,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       setAppliedCoupon(null);
       setIsFreeShipping(false);
       setDiscountAmount(0);
-      setCouponError(`⚠️ কুপনটি বর্তমানে নিষ্ক্রিয় (Coupon is currently Inactive). কোনো ডিসকাউন্ট বা ফ্রি শিপিং প্রযোজ্য নয়।`);
+      setCouponError('This coupon is currently inactive. No discount or free shipping applies.');
       return;
     }
 
@@ -410,7 +464,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       const hoursElapsed = (Date.now() - userStartTime) / (3600 * 1000);
       if (hoursElapsed > matchedCoupon.popupDeadlineHours) {
         setIsValidatingCoupon(false);
-        setCouponError(`⚠️ কুপনের নির্ধারিত সময়সীমা (${matchedCoupon.popupDeadlineHours} ঘণ্টা) শেষ হয়ে গেছে। কোনো ডিসকাউন্ট প্রযোজ্য নয়।`);
+        setCouponError(`The offer window (${matchedCoupon.popupDeadlineHours} hours) for this coupon has expired. No discount applies.`);
         return;
       }
     }
@@ -447,7 +501,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
     if (matchedCoupon.firstOrderOnly) {
       if (user?.order_count && user.order_count > 0) {
         setIsValidatingCoupon(false);
-        setCouponError(`⚠️ কুপন "${matchedCoupon.code}" শুধুমাত্র নতুন কাস্টমারদের প্রথম অর্ডারে প্রযোজ্য (Valid for First Order Only).`);
+        setCouponError(`Coupon "${matchedCoupon.code}" is valid for new customers on their first order only.`);
         return;
       }
       try {
@@ -459,7 +513,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           const data = await userOrdersRes.json();
           if (data && Array.isArray(data.orders) && data.orders.length > 0) {
             setIsValidatingCoupon(false);
-            setCouponError(`⚠️ কুপন "${matchedCoupon.code}" শুধুমাত্র নতুন কাস্টমারদের প্রথম অর্ডারে প্রযোজ্য (Valid for First Order Only).`);
+            setCouponError(`Coupon "${matchedCoupon.code}" is valid for new customers on their first order only.`);
             return;
           }
         }
@@ -563,28 +617,33 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
     // Strict Real Customer Input Validations (All Mandatory Shipping Address Fields)
     if (!customerName.trim() || customerName.trim().length < 2) {
-      onShowToast('⚠️ অনুগ্রহ করে আপনার পূর্ণ নাম প্রদান করুন (Full customer name is required).');
+      onShowToast('Please enter your full name.');
       return;
     }
 
     const cleanPhone = customerPhone.replace(/[\s-]/g, '');
     if (!cleanPhone || !/^(?:\+?8801|01)[3-9]\d{8}$/.test(cleanPhone)) {
-      onShowToast('⚠️ অনুগ্রহ করে সচল ও সঠিক বাংলাদেশি মোবাইল নম্বর দিন (Valid active mobile phone number is required).');
+      onShowToast('Please enter a valid Bangladeshi mobile phone number.');
+      return;
+    }
+
+    if (configuredDistricts.length === 0) {
+      onShowToast('No active configured delivery districts are currently available.');
       return;
     }
 
     if (!selectedDistrict || !selectedDistrict.trim()) {
-      onShowToast('⚠️ অনুগ্রহ করে ডেলিভারি জেলা/জিলা নির্বাচন করুন (Please select a delivery district).');
+      onShowToast('Please select a delivery district.');
       return;
     }
 
-    if (!selectedThana || !selectedThana.trim()) {
-      onShowToast('⚠️ অনুগ্রহ করে ডেলিভারি থানা/উপজেলা নির্বাচন করুন (Please select a thana/upazila).');
+    if (checkoutDisplay.show_thana !== false && availableThanas.length > 0 && (!selectedThana || !selectedThana.trim())) {
+      onShowToast('Please select a delivery thana / area.');
       return;
     }
 
     if (!deliveryAddress.trim() || deliveryAddress.trim().length < 5) {
-      onShowToast('⚠️ অনুগ্রহ করে আপনার বিস্তারিত ডেলিভারি ঠিকানা প্রদান করুন (Detailed street/house address is required).');
+      onShowToast('Please provide a detailed street/house delivery address.');
       return;
     }
 
@@ -592,12 +651,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
     if (requiresAdvance) {
       const cleanSender = senderNumber.replace(/[\s-]/g, '');
       if (!cleanSender || cleanSender.length < 10) {
-        onShowToast('⚠️ অনুগ্রহ করে আপনার পেমেন্ট প্রেরক নম্বর (Sender Phone Number) প্রদান করুন।');
+        onShowToast('Please provide your payment sender phone number.');
         return;
       }
 
       if (!transactionId.trim() || transactionId.trim().length < 4) {
-        onShowToast('⚠️ অনুগ্রহ করে পেমেন্ট সম্পন্ন করে সঠিক Transaction ID (TrxID) প্রদান করুন।');
+        onShowToast('Please complete payment and enter a valid Transaction ID (TrxID).');
         return;
       }
     }
@@ -619,7 +678,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         ? 'Cash on Delivery'
         : selectedGatewayCleanName;
 
-      const formattedShippingAddress = `${deliveryAddress.trim()}, ${selectedThana}, ${selectedDistrict}`;
+      const formattedShippingAddress = [
+        deliveryAddress.trim(),
+        selectedThana.trim(),
+        selectedDistrict.trim(),
+      ]
+        .filter(Boolean)
+        .join(', ');
 
       // Deterministic 1-to-1 checkout attempt signature so network retries reuse identical Order ID & Idempotency Key
       const attemptSignature = [
@@ -754,7 +819,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       const confirmedOrder = response.order || orderPayload;
 
       if (!requiresAdvance) {
-        onShowToast(`✅ রিটেইল অর্ডার #${confirmedOrder.id} সফলভাবে সম্পন্ন হয়েছে! আমাদের টিম দ্রুত আপনার সাথে যোগাযোগ করবে।`);
+        onShowToast(`Retail order #${confirmedOrder.id} placed successfully! Our team will contact you shortly.`);
       } else {
         onShowToast(
           paymentChoice === 'full'
@@ -918,9 +983,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
             {/* 2. Customer Contact & Delivery Destination */}
             <div className="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm space-y-4">
-              <div className="flex items-center gap-2 text-xs font-black text-[#008080] uppercase tracking-wider pb-2 border-b border-slate-100">
-                <MapPin className="w-4 h-4 text-[#008080]" />
-                <span>1. Contact & Destination District (64 Districts)</span>
+              <div className="flex items-center justify-between gap-2 text-xs font-black text-[#008080] uppercase tracking-wider pb-2 border-b border-slate-100">
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-[#008080]" />
+                  <span>1. Contact & Destination District</span>
+                </div>
+                <span className="text-[10px] font-bold text-slate-500 normal-case">
+                  Bangladesh Nationwide Delivery
+                </span>
               </div>
 
               {/* 1-Click Saved Address Selector */}
@@ -1017,43 +1087,65 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   />
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Delivery District / Zila (64 Districts) <span className="text-rose-500">*</span>
-                  </label>
-                  <select
-                    value={selectedDistrict}
-                    onChange={(e) => setSelectedDistrict(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-teal-300 font-extrabold text-slate-900 bg-teal-50/30 focus:outline-none focus:ring-2 focus:ring-[#008080]/20 text-xs cursor-pointer"
-                  >
-                    {(Array.isArray(serverDeliverySettings?.district_base_rates) &&
-                    serverDeliverySettings.district_base_rates.length > 0
-                      ? serverDeliverySettings.district_base_rates
-                      : INITIAL_DISTRICTS
-                    ).map((d) => (
-                      <option key={d.id} value={d.name}>
-                        {d.name} ({d.bn_name}) - Base ৳{d.base_charge} ({d.division} Div)
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {checkoutDisplay.show_district !== false && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Delivery District / Zila <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      aria-label="Delivery District"
+                      value={selectedDistrict}
+                      onChange={(e) => setSelectedDistrict(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-teal-300 font-extrabold text-slate-900 bg-teal-50/30 focus:outline-none focus:ring-2 focus:ring-[#008080]/20 text-xs cursor-pointer"
+                    >
+                      {configuredDistricts.length === 0 ? (
+                        <option value="">No configured Bangladesh districts available</option>
+                      ) : (
+                        configuredDistricts.map((d) => (
+                          <option key={d.id} value={d.name}>
+                            {d.name} - Base ৳{d.base_charge}{d.division ? ` (${d.division} Div)` : ''}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </div>
+                )}
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Thana / Upazila <span className="text-rose-500">*</span>
-                  </label>
-                  <select
-                    value={selectedThana}
-                    onChange={(e) => setSelectedThana(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-teal-300 font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#008080]/20 text-xs cursor-pointer"
-                  >
-                    {getThanasForDistrict(selectedDistrict).map((thanaName) => (
-                      <option key={thanaName} value={thanaName}>
-                        {thanaName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {checkoutDisplay.show_thana !== false && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Thana / Upazila{' '}
+                      {availableThanas.length > 0 ? (
+                        <span className="text-rose-500">*</span>
+                      ) : (
+                        <span className="text-slate-400 font-normal">(Optional)</span>
+                      )}
+                    </label>
+                    {availableThanas.length > 0 ? (
+                      <select
+                        aria-label="Delivery Thana"
+                        value={selectedThana}
+                        onChange={(e) => setSelectedThana(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-teal-300 font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#008080]/20 text-xs cursor-pointer"
+                      >
+                        {availableThanas.map((thanaName) => (
+                          <option key={thanaName} value={thanaName}>
+                            {thanaName}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        aria-label="Delivery Thana"
+                        type="text"
+                        value={selectedThana}
+                        onChange={(e) => setSelectedThana(e.target.value)}
+                        placeholder="Enter Thana / Area (Optional)"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
+                      />
+                    )}
+                  </div>
+                )}
 
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">

@@ -731,6 +731,54 @@ export function initializeDatabase() {
     );
 
     CREATE INDEX IF NOT EXISTS idx_low_stock_notifications_seller ON low_stock_notifications(seller_id, updated_at DESC);
+
+    CREATE TABLE IF NOT EXISTS countries (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      code TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_countries_name_ci ON countries(LOWER(name));
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_countries_code_ci ON countries(UPPER(code));
+
+    CREATE TABLE IF NOT EXISTS districts (
+      id TEXT PRIMARY KEY,
+      country_id TEXT NOT NULL REFERENCES countries(id) ON DELETE RESTRICT,
+      name TEXT NOT NULL,
+      bn_name TEXT,
+      division TEXT,
+      is_inside_dhaka INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_districts_country_name_ci ON districts(country_id, LOWER(name));
+    CREATE INDEX IF NOT EXISTS idx_districts_country_id ON districts(country_id);
+
+    CREATE TABLE IF NOT EXISTS thanas (
+      id TEXT PRIMARY KEY,
+      district_id TEXT NOT NULL REFERENCES districts(id) ON DELETE RESTRICT,
+      name TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_thanas_district_name_ci ON thanas(district_id, LOWER(name));
+    CREATE INDEX IF NOT EXISTS idx_thanas_district_id ON thanas(district_id);
+
+    CREATE TABLE IF NOT EXISTS location_display_settings (
+      page_key TEXT PRIMARY KEY,
+      label TEXT NOT NULL,
+      show_country INTEGER NOT NULL DEFAULT 1,
+      show_district INTEGER NOT NULL DEFAULT 1,
+      show_thana INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   try {
@@ -892,6 +940,7 @@ export function initializeDatabase() {
       ['total_import_shipping_cost', 'REAL'],
       ['total_bd_delivery_charge', 'REAL'],
       ['grand_total', 'REAL'],
+      ['buyer_thana', 'TEXT'],
     ];
     for (const [colName, colDef] of importerOrderCols) {
       if (!orderCols.includes(colName)) {

@@ -48,7 +48,7 @@ export const checkoutRateLimiter = rateLimit({
   legacyHeaders: false,
   message: {
     success: false,
-    error: 'অতিরিক্ত অর্ডার রিকোয়েস্ট সনাক্ত হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন (Too many order requests. Please wait a minute before trying again).',
+    error: 'Too many order requests detected. Please wait a minute before trying again.',
     code: 'RATE_LIMIT_EXCEEDED',
   },
 });

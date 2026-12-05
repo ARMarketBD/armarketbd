@@ -128,6 +128,7 @@ export const ordersTable = sqliteTable('orders', {
   buyer_phone: text('buyer_phone'),
   buyer_address: text('buyer_address'),
   buyer_district: text('buyer_district'),
+  buyer_thana: text('buyer_thana'),
   items: text('items').notNull(), // JSON array of OrderItem
   total_amount: real('total_amount').notNull(),
   total_product_price: real('total_product_price'),
@@ -530,4 +531,48 @@ export const siteBrandingTable = sqliteTable('site_branding', {
   updated_by: text('updated_by'),
   updated_at: text('updated_at').notNull(),
 });
+
+export const countriesTable = sqliteTable('countries', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  code: text('code').notNull(),
+  is_active: integer('is_active').notNull().default(1),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const districtsTable = sqliteTable('districts', {
+  id: text('id').primaryKey(),
+  country_id: text('country_id')
+    .notNull()
+    .references(() => countriesTable.id, { onDelete: 'restrict' }),
+  name: text('name').notNull(),
+  bn_name: text('bn_name'),
+  division: text('division'),
+  is_inside_dhaka: integer('is_inside_dhaka').notNull().default(0),
+  is_active: integer('is_active').notNull().default(1),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const thanasTable = sqliteTable('thanas', {
+  id: text('id').primaryKey(),
+  district_id: text('district_id')
+    .notNull()
+    .references(() => districtsTable.id, { onDelete: 'restrict' }),
+  name: text('name').notNull(),
+  is_active: integer('is_active').notNull().default(1),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const locationDisplaySettingsTable = sqliteTable('location_display_settings', {
+  page_key: text('page_key').primaryKey(),
+  label: text('label').notNull(),
+  show_country: integer('show_country').notNull().default(1),
+  show_district: integer('show_district').notNull().default(1),
+  show_thana: integer('show_thana').notNull().default(0),
+  updated_at: text('updated_at').notNull(),
+});
+
 

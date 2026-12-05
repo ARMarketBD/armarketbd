@@ -1231,7 +1231,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                           Native AI Meta & 4-Step Description Generator
                         </h4>
                         <p className="text-[10px] text-slate-500">
-                          Auto-generates structured 4-step Bengali product description & 10+ SEO Meta keywords
+                          Auto-generates structured 4-step English product description & 10+ SEO Meta keywords
                         </p>
                       </div>
                     </div>
@@ -1262,7 +1262,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                       rows={6}
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
-                      placeholder="১. পরিচয় ও ওভারভিউ&#10;২. কাজ ও উপযোগিতা&#10;৩. ব্যবহারের কারণ&#10;৪. আমাদের থেকে কেনার কারণ"
+                      placeholder="1. Introduction & Product Overview&#10;2. Key Features & Specifications&#10;3. Why Choose This Product&#10;4. Why Buy From AR Market BD"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-teal-300 focus:outline-none focus:border-[#008080] bg-white font-medium text-slate-800 leading-relaxed resize-y"
                     />
                   </div>

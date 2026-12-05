@@ -12,12 +12,12 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import {
-  IMPORT_ORIGIN_COUNTRIES,
   PackagingType,
   CalculationMethod,
   CbmInputMode,
   computeCbmFromDimensions,
 } from '../utils/importShipping';
+import { usePublicLocations, resolveOriginCountryOptions } from '../services/locationService';
 
 export interface ImportShippingFormState {
   origin_country: string;
@@ -292,9 +292,9 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
   const isLegacyUnconfigured =
     isEditMode && !value.air_shipping_enabled && !value.sea_shipping_enabled && Number(legacyImportCost || 0) > 0;
 
-  const countryList = Array.from(
-    new Set([...IMPORT_ORIGIN_COUNTRIES, value.origin_country].filter(Boolean))
-  );
+  const { locations } = usePublicLocations();
+  const showOriginCountryField = locations.displaySettings?.importer_form?.show_country !== false;
+  const countryList = resolveOriginCountryOptions(locations.countries, value.origin_country);
 
   const updateField = <K extends keyof ImportShippingFormState>(
     key: K,
@@ -590,24 +590,26 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
       )}
 
       {/* Row 1: Origin Country & Packaging Type */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
-            Origin Country <span className="text-rose-500">*</span>
-          </label>
-          <select
-            aria-label="Origin Country"
-            value={value.origin_country}
-            onChange={(e) => updateField('origin_country', e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:border-[#008080]"
-          >
-            {countryList.map((country) => (
-              <option key={country} value={country}>
-                {country}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className={`grid grid-cols-1 ${showOriginCountryField ? 'sm:grid-cols-2' : ''} gap-4`}>
+        {showOriginCountryField && (
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
+              Origin Country <span className="text-rose-500">*</span>
+            </label>
+            <select
+              aria-label="Origin Country"
+              value={value.origin_country}
+              onChange={(e) => updateField('origin_country', e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:border-[#008080]"
+            >
+              {countryList.map((country) => (
+                <option key={country} value={country}>
+                  {country}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div>
           <label className="block text-[11px] font-bold text-slate-600 mb-1.5">

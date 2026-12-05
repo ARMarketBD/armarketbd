@@ -5,6 +5,16 @@ import { ShopSidebarFilter } from '../components/ShopSidebarFilter';
 import { ProductToolbarControls } from '../components/ProductToolbarControls';
 import { LoadMorePagination } from '../components/LoadMorePagination';
 import {
+  SellerLevelFilterValue,
+  resolveProductSellerLevel,
+  matchesSellerLevelFilter,
+  formatSellerLevelDisplayName,
+} from '../utils/sellerLevelFilter';
+import {
+  usePublicLocations,
+  doesProductMatchLocationFilter,
+} from '../services/locationService';
+import {
   Globe,
   Plane,
   ShieldCheck,
@@ -42,9 +52,13 @@ export const ImportPage: React.FC<ImportPageProps> = ({
   const [priceMin, setPriceMin] = useState<number>(0);
   const [priceMax, setPriceMax] = useState<number>(10000);
   const [selectedBrand, setSelectedBrand] = useState<string>('');
+  const { locations } = usePublicLocations();
+  const showCountryQuickPills = locations.displaySettings?.import?.show_country !== false;
   const [selectedCountry, setSelectedCountry] = useState<string>('');
   const [selectedCity, setSelectedCity] = useState<string>('');
+  const [selectedThana, setSelectedThana] = useState<string>('');
   const [minRating, setMinRating] = useState<number | null>(null);
+  const [selectedSellerLevel, setSelectedSellerLevel] = useState<SellerLevelFilterValue>('all');
   const [inStockOnly, setInStockOnly] = useState<boolean>(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
   const [moqRange, setMoqRange] = useState<string>('all');
@@ -96,28 +110,23 @@ export const ImportPage: React.FC<ImportPageProps> = ({
       );
     }
 
-    // 4. Country / Supplier Location filter
-    if (selectedCountry) {
+    // 4 & 5. Country, District & optional Thana Supplier Location filter
+    if (selectedCountry || selectedCity || selectedThana) {
       list = list.filter((p) =>
-        (p.originCountry && p.originCountry.toLowerCase().includes(selectedCountry.toLowerCase())) ||
-        (p.supplierCountry && p.supplierCountry.toLowerCase() === selectedCountry.toLowerCase()) ||
-        (selectedCountry === 'China' && p.originCountry?.toLowerCase().includes('china')) ||
-        (p.description && p.description.toLowerCase().includes(selectedCountry.toLowerCase()))
-      );
-    }
-
-    // 5. Supplier Location / City cascading filter
-    if (selectedCity) {
-      list = list.filter((p) =>
-        (p.seller?.location && p.seller.location.toLowerCase().includes(selectedCity.toLowerCase())) ||
-        (p.supplierCity && p.supplierCity.toLowerCase() === selectedCity.toLowerCase()) ||
-        (p.description && p.description.toLowerCase().includes(selectedCity.toLowerCase()))
+        doesProductMatchLocationFilter(p, selectedCountry, selectedCity, selectedThana)
       );
     }
 
     // 6. Rating filter
     if (minRating !== null) {
       list = list.filter((p) => (p.rating || 0) >= minRating);
+    }
+
+    // 7. Seller Level filter (Bronze, Silver, Gold)
+    if (selectedSellerLevel !== 'all') {
+      list = list.filter((p) =>
+        matchesSellerLevelFilter(resolveProductSellerLevel(p), selectedSellerLevel)
+      );
     }
 
     // 7. MOQ Range filter
@@ -163,7 +172,9 @@ export const ImportPage: React.FC<ImportPageProps> = ({
     selectedBrand,
     selectedCountry,
     selectedCity,
+    selectedThana,
     minRating,
+    selectedSellerLevel,
     moqRange,
     inStockOnly,
     searchQuery,
@@ -178,7 +189,9 @@ export const ImportPage: React.FC<ImportPageProps> = ({
     setSelectedBrand('');
     setSelectedCountry('');
     setSelectedCity('');
+    setSelectedThana('');
     setMinRating(null);
+    setSelectedSellerLevel('all');
     setMoqRange('all');
     setInStockOnly(false);
   };
@@ -191,11 +204,13 @@ export const ImportPage: React.FC<ImportPageProps> = ({
     if (selectedBrand) count++;
     if (selectedCountry) count++;
     if (selectedCity) count++;
+    if (selectedThana) count++;
     if (minRating !== null) count++;
+    if (selectedSellerLevel !== 'all') count++;
     if (moqRange !== 'all') count++;
     if (inStockOnly) count++;
     return count;
-  }, [selectedCategory, priceMin, priceMax, selectedBrand, selectedCountry, selectedCity, minRating, moqRange, inStockOnly]);
+  }, [selectedCategory, priceMin, priceMax, selectedBrand, selectedCountry, selectedCity, selectedThana, minRating, selectedSellerLevel, moqRange, inStockOnly]);
 
   // Reset pagination when any filter or setting changes
   useEffect(() => {
@@ -207,7 +222,9 @@ export const ImportPage: React.FC<ImportPageProps> = ({
     selectedBrand,
     selectedCountry,
     selectedCity,
+    selectedThana,
     minRating,
+    selectedSellerLevel,
     moqRange,
     inStockOnly,
     searchQuery,
@@ -220,12 +237,16 @@ export const ImportPage: React.FC<ImportPageProps> = ({
     return importProducts.slice(0, visibleCount);
   }, [importProducts, visibleCount]);
 
-  // Unique list of origin countries for quick pills
+  // Unique list of active origin countries for quick pills (synced with Central Location DB)
   const originCountries = useMemo(() => {
+    const activeNames = new Set(locations.countries.map((c) => c.name.toLowerCase()));
     const allImports = products.filter((p) => p.segment === 'import');
-    const countries = allImports.map((p) => p.originCountry).filter(Boolean) as string[];
+    const countries = allImports
+      .map((p) => p.originCountry)
+      .filter((c): c is string => Boolean(c))
+      .filter((c) => activeNames.size === 0 || activeNames.has(c.toLowerCase()));
     return Array.from(new Set(countries));
-  }, [products]);
+  }, [products, locations.countries]);
 
   return (
     <div className="py-6 sm:py-8 bg-[#F8FAFA] min-h-[calc(100vh-200px)]">
@@ -242,7 +263,7 @@ export const ImportPage: React.FC<ImportPageProps> = ({
           <div className="relative z-10 max-w-2xl">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-500/20 text-teal-300 text-xs font-bold uppercase tracking-wider mb-3 border border-teal-400/30">
               <Globe className="w-3.5 h-3.5" />
-              <span>গ্লোবাল ইম্পোর্ট বিভাগ · Bonded Customs Cleared</span>
+              <span>Global Import Division · Bonded Customs Cleared</span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-extrabold font-display tracking-tight text-white leading-tight">
               Cross-Border Direct Foreign Imports
@@ -284,6 +305,7 @@ export const ImportPage: React.FC<ImportPageProps> = ({
             }}
           >
             <ShopSidebarFilter
+              pageKey="import"
               selectedCategory={selectedCategory}
               onSelectCategory={setSelectedCategory}
               priceMin={priceMin}
@@ -298,8 +320,12 @@ export const ImportPage: React.FC<ImportPageProps> = ({
               onSelectCountry={setSelectedCountry}
               selectedCity={selectedCity}
               onSelectCity={setSelectedCity}
+              selectedThana={selectedThana}
+              onSelectThana={setSelectedThana}
               minRating={minRating}
               onSelectRating={setMinRating}
+              selectedSellerLevel={selectedSellerLevel}
+              onSelectSellerLevel={setSelectedSellerLevel}
               onClearAllFilters={handleClearAllFilters}
               categoryCounts={categoryCounts}
               totalProductsCount={importProducts.length}
@@ -403,7 +429,7 @@ export const ImportPage: React.FC<ImportPageProps> = ({
             </div>
 
             {/* Quick Origin Country Selection Row */}
-            {originCountries.length > 0 && (
+            {showCountryQuickPills && originCountries.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 py-1">
                 <span className="text-slate-400 font-semibold text-xs flex items-center gap-1 mr-1">
                   <MapPin className="w-3.5 h-3.5 text-[#008080]" />
@@ -411,7 +437,11 @@ export const ImportPage: React.FC<ImportPageProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setSelectedCountry('')}
+                  onClick={() => {
+                    setSelectedCountry('');
+                    setSelectedCity('');
+                    setSelectedThana('');
+                  }}
                   className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                     !selectedCountry
                       ? 'bg-[#008080] text-white shadow-2xs'
@@ -424,7 +454,11 @@ export const ImportPage: React.FC<ImportPageProps> = ({
                   <button
                     key={c}
                     type="button"
-                    onClick={() => setSelectedCountry(selectedCountry === c ? '' : c)}
+                    onClick={() => {
+                      setSelectedCountry(selectedCountry === c ? '' : c);
+                      setSelectedCity('');
+                      setSelectedThana('');
+                    }}
                     className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                       selectedCountry.toLowerCase() === c.toLowerCase()
                         ? 'bg-[#008080] text-white shadow-2xs'
@@ -490,6 +524,7 @@ export const ImportPage: React.FC<ImportPageProps> = ({
                       onClick={() => {
                         setSelectedCountry('');
                         setSelectedCity('');
+                        setSelectedThana('');
                       }}
                       className="hover:text-rose-600 cursor-pointer"
                     >
@@ -499,10 +534,25 @@ export const ImportPage: React.FC<ImportPageProps> = ({
                 )}
                 {selectedCity && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
-                    <span>City: {selectedCity}</span>
+                    <span>District: {selectedCity}</span>
                     <button
                       type="button"
-                      onClick={() => setSelectedCity('')}
+                      onClick={() => {
+                        setSelectedCity('');
+                        setSelectedThana('');
+                      }}
+                      className="hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+                {selectedThana && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <span>Thana: {selectedThana}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedThana('')}
                       className="hover:text-rose-600 cursor-pointer"
                     >
                       <X className="w-3 h-3" />
@@ -515,6 +565,18 @@ export const ImportPage: React.FC<ImportPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setMinRating(null)}
+                      className="hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+                {selectedSellerLevel !== 'all' && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <span>Seller Level: {formatSellerLevelDisplayName(selectedSellerLevel)}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSellerLevel('all')}
                       className="hover:text-rose-600 cursor-pointer"
                     >
                       <X className="w-3 h-3" />
@@ -639,6 +701,7 @@ export const ImportPage: React.FC<ImportPageProps> = ({
             {/* Scrollable Filter Cards */}
             <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3.5 custom-scrollbar">
               <ShopSidebarFilter
+                pageKey="import"
                 selectedCategory={selectedCategory}
                 onSelectCategory={setSelectedCategory}
                 priceMin={priceMin}
@@ -653,8 +716,12 @@ export const ImportPage: React.FC<ImportPageProps> = ({
                 onSelectCountry={setSelectedCountry}
                 selectedCity={selectedCity}
                 onSelectCity={setSelectedCity}
+                selectedThana={selectedThana}
+                onSelectThana={setSelectedThana}
                 minRating={minRating}
                 onSelectRating={setMinRating}
+                selectedSellerLevel={selectedSellerLevel}
+                onSelectSellerLevel={setSelectedSellerLevel}
                 onClearAllFilters={handleClearAllFilters}
                 categoryCounts={categoryCounts}
                 totalProductsCount={importProducts.length}

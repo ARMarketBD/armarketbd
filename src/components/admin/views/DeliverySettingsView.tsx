@@ -1,17 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Truck,
   Scale,
-  DollarSign,
   Search,
   RotateCcw,
   Save,
-  CheckCircle2,
-  Info,
   MapPin,
-  Layers,
   Sparkles,
   Zap,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   deliverySettingsService,
@@ -20,6 +17,7 @@ import {
   INITIAL_DISTRICTS,
 } from '../../../services/deliverySettings';
 import { secureFetch } from '../../../services/authApi';
+import { LOCATION_UPDATED_EVENT, notifyLocationsUpdated } from '../../../services/locationService';
 
 interface DeliverySettingsViewProps {
   onShowToast: (message: string) => void;
@@ -33,55 +31,122 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
   const [selectedDivision, setSelectedDivision] = useState<string>('all');
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
-  useEffect(() => {
+  const loadDeliverySettings = useCallback(async () => {
     const loaded = deliverySettingsService.getSettings();
     setConfig(loaded);
     setGlobalExtraPerKg(loaded.global_extra_per_kg || 30);
     setDistricts(loaded.district_base_rates || INITIAL_DISTRICTS);
 
-    fetch('/api/delivery-settings')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
+    try {
+      let res = await secureFetch('/api/admin/delivery-settings');
+      if (!res.ok) {
+        res = await fetch('/api/delivery-settings');
+      }
+      if (res.ok) {
+        const data = await res.json();
         if (data?.success && data?.settings && Array.isArray(data.settings.district_base_rates)) {
-          deliverySettingsService.saveSettings(data.settings);
+          const configuredOnlySettings: DeliverySettingsConfig = {
+            ...data.settings,
+            district_base_rates: data.settings.district_base_rates.filter(
+              (d: DistrictDeliveryRate) => d.is_charge_configured !== false
+            ),
+          };
+          if (configuredOnlySettings.district_base_rates.length > 0) {
+            deliverySettingsService.saveSettings(configuredOnlySettings);
+          }
           setConfig(data.settings);
           setGlobalExtraPerKg(data.settings.global_extra_per_kg ?? 30);
           setDistricts(data.settings.district_base_rates);
         }
-      })
-      .catch(() => {});
+      }
+    } catch {
+      // Fallback to local cached settings
+    }
   }, []);
+
+  useEffect(() => {
+    loadDeliverySettings();
+    window.addEventListener(LOCATION_UPDATED_EVENT, loadDeliverySettings);
+    return () => window.removeEventListener(LOCATION_UPDATED_EVENT, loadDeliverySettings);
+  }, [loadDeliverySettings]);
+
+  const unconfiguredCount = districts.filter((d) => d.is_charge_configured === false).length;
+  const configuredCount = districts.length - unconfiguredCount;
 
   // Filtered districts list based on search and division
   const filteredDistricts = districts.filter((d) => {
     const matchSearch =
       d.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      d.bn_name.includes(searchQuery) ||
-      d.division.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchDivision = selectedDivision === 'all' || d.division.toLowerCase() === selectedDivision.toLowerCase();
+      (d.bn_name || '').includes(searchQuery) ||
+      (d.division || '').toLowerCase().includes(searchQuery.toLowerCase());
+    const matchDivision =
+      selectedDivision === 'all' ||
+      (d.division || '').toLowerCase() === selectedDivision.toLowerCase();
     return matchSearch && matchDivision;
   });
 
-  // Handle individual district base charge change
-  const handleDistrictChargeChange = (id: string, newCharge: number) => {
-    const val = Math.max(0, newCharge);
+  // Handle individual district base charge change (supports clearing to Not Configured)
+  const handleDistrictChargeInput = (id: string, rawVal: string) => {
+    const trimmed = rawVal.trim();
     setDistricts((prev) =>
-      prev.map((d) => (d.id === id ? { ...d, base_charge: val } : d))
+      prev.map((d) => {
+        if (d.id !== id) return d;
+        if (trimmed === '') {
+          return {
+            ...d,
+            base_charge: 0,
+            configured_charge: null,
+            is_charge_configured: false,
+          };
+        }
+        const parsed = Number(trimmed);
+        if (!Number.isFinite(parsed) || parsed < 0) return d;
+        const val = Math.max(0, parsed);
+        return {
+          ...d,
+          base_charge: val,
+          configured_charge: val,
+          is_charge_configured: true,
+        };
+      })
     );
   };
 
   // Quick Bulk Actions
   const handleSetBulkOutsideDhaka = (amount: number) => {
     setDistricts((prev) =>
-      prev.map((d) => (d.is_inside_dhaka ? d : { ...d, base_charge: amount }))
+      prev.map((d) =>
+        d.is_inside_dhaka
+          ? d
+          : {
+              ...d,
+              base_charge: amount,
+              configured_charge: amount,
+              is_charge_configured: true,
+            }
+      )
     );
     onShowToast(`Updated base charge to ৳${amount} for all districts outside Dhaka!`);
   };
 
   const handleResetDefaults = () => {
-    setDistricts(INITIAL_DISTRICTS);
+    const defaultById = new Map(INITIAL_DISTRICTS.map((d) => [d.id.toLowerCase(), d.base_charge]));
+    setDistricts((prev) =>
+      prev.map((d) => {
+        const defCharge = defaultById.get(d.id.toLowerCase());
+        if (defCharge !== undefined) {
+          return {
+            ...d,
+            base_charge: defCharge,
+            configured_charge: defCharge,
+            is_charge_configured: true,
+          };
+        }
+        return d;
+      })
+    );
     setGlobalExtraPerKg(30);
-    onShowToast('Reset all 64 districts & weight charges to standard defaults!');
+    onShowToast('Reset Bangladesh districts & weight charges to standard defaults!');
   };
 
   const handleSaveSettings = async () => {
@@ -97,9 +162,21 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
         body: JSON.stringify(updatedConfig),
       });
       const data = await res.json().catch(() => ({}));
-      const persisted = data?.success && data?.settings ? data.settings : updatedConfig;
-      deliverySettingsService.saveSettings(persisted);
+      const persisted: DeliverySettingsConfig =
+        data?.success && data?.settings ? data.settings : updatedConfig;
+      const checkoutConfigured = {
+        ...persisted,
+        district_base_rates: persisted.district_base_rates.filter(
+          (d) => d.is_charge_configured !== false
+        ),
+      };
+      if (checkoutConfigured.district_base_rates.length > 0) {
+        deliverySettingsService.saveSettings(checkoutConfigured);
+      }
       setConfig(persisted);
+      setDistricts(persisted.district_base_rates);
+      setGlobalExtraPerKg(persisted.global_extra_per_kg ?? globalExtraPerKg);
+      notifyLocationsUpdated();
       onShowToast('Delivery Settings & Smart Grouping engine rules saved successfully!');
     } catch {
       deliverySettingsService.saveSettings(updatedConfig);
@@ -112,14 +189,19 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
 
   const divisionsList = [
     'all',
-    'Dhaka',
-    'Chattogram',
-    'Rajshahi',
-    'Khulna',
-    'Barishal',
-    'Sylhet',
-    'Rangpur',
-    'Mymensingh',
+    ...Array.from(
+      new Set([
+        'Dhaka',
+        'Chattogram',
+        'Rajshahi',
+        'Khulna',
+        'Barishal',
+        'Sylhet',
+        'Rangpur',
+        'Mymensingh',
+        ...districts.map((d) => d.division).filter(Boolean),
+      ])
+    ),
   ];
 
   return (
@@ -135,7 +217,7 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
             Advanced District & Weight-Based Delivery Settings
           </h1>
           <p className="text-xs text-slate-500 max-w-2xl mt-1">
-            Configure base delivery rates for all 64 Bangladesh districts, set global extra per-KG weight charges, and manage smart order grouping checkout calculations.
+            Configure base delivery rates for all active Bangladesh districts ({districts.length} synced from Central Location Management), set global extra per-KG weight charges, and manage smart order grouping checkout calculations.
           </p>
         </div>
 
@@ -164,6 +246,20 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
           </button>
         </div>
       </div>
+
+      {unconfiguredCount > 0 && (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900">
+          <div className="flex items-start sm:items-center gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
+            <span>
+              <strong>{unconfiguredCount}</strong> Bangladesh district{unconfiguredCount === 1 ? ' is' : 's are'} synced as <strong>Not Configured</strong>. Unconfigured districts stay hidden on the Checkout page until a delivery charge is entered and saved.
+            </span>
+          </div>
+          <span className="font-mono font-bold text-amber-800 shrink-0">
+            {configuredCount}/{districts.length} Ready
+          </span>
+        </div>
+      )}
 
       {/* 2. Global Extra Weight & Formula Explainer Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -202,7 +298,7 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
           </div>
 
           <p className="text-[11px] text-slate-500 leading-relaxed bg-amber-50/80 border border-amber-200/80 p-3 rounded-xl text-amber-900">
-            <strong>Note:</strong> The first <strong>1.0 KG</strong> is included in the District Base Charge. Weights above 1.0 KG incur this <strong>৳{globalExtraPerKg}/KG</strong> rate across all 64 districts.
+            <strong>Note:</strong> The first <strong>1.0 KG</strong> is included in the District Base Charge. Weights above 1.0 KG incur this <strong>৳{globalExtraPerKg}/KG</strong> rate across all configured Bangladesh districts.
           </p>
         </div>
 
@@ -249,7 +345,9 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
               <Sparkles className="w-3.5 h-3.5 text-teal-400" />
               <span>Items from the same seller share 1 Base Charge & combined weight at Checkout</span>
             </div>
-            <span className="font-mono text-teal-400 font-bold">64 Districts Configured</span>
+            <span className="font-mono text-teal-400 font-bold">
+              {configuredCount} / {districts.length} Bangladesh Districts Configured
+            </span>
           </div>
         </div>
       </div>
@@ -262,10 +360,10 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
             <div>
               <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-[#008080]" />
-                <span>District Base Delivery Charge Table (64 Districts)</span>
+                <span>Bangladesh District Base Delivery Charge Table ({districts.length} Districts)</span>
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Set individual base charges for every Bangladesh district.
+                Auto-synced with active Bangladesh districts from Location Management (international districts are excluded automatically).
               </p>
             </div>
 
@@ -299,7 +397,7 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search district name (e.g. Rajshahi, ঢাকা, Chattogram)..."
+                placeholder="Search district name (e.g. Rajshahi, Dhaka, Chattogram)..."
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
               />
             </div>
@@ -310,7 +408,7 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
                 onChange={(e) => setSelectedDivision(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
               >
-                <option value="all">All Divisions (৮টি বিভাগ)</option>
+                <option value="all">All Divisions / Regions</option>
                 {divisionsList.slice(1).map((div) => (
                   <option key={div} value={div}>
                     {div} Division
@@ -327,9 +425,9 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
             <thead className="bg-slate-100/80 border-b border-slate-200 text-[11px] font-black uppercase text-slate-600 tracking-wider">
               <tr>
                 <th className="py-3 px-4">#</th>
-                <th className="py-3 px-4">District Name (জেলা)</th>
-                <th className="py-3 px-4">Division (বিভাগ)</th>
-                <th className="py-3 px-4">Zone Type</th>
+                <th className="py-3 px-4">District Name</th>
+                <th className="py-3 px-4">Division</th>
+                <th className="py-3 px-4">Zone & Status</th>
                 <th className="py-3 px-4 text-right">Base Charge (1st 1.0 KG Included)</th>
               </tr>
             </thead>
@@ -337,57 +435,67 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
               {filteredDistricts.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-slate-400 font-semibold">
-                    No district found matching "{searchQuery}".
+                    No active Bangladesh district found matching "{searchQuery}".
                   </td>
                 </tr>
               ) : (
-                filteredDistricts.map((district, idx) => (
-                  <tr
-                    key={district.id}
-                    className="hover:bg-slate-50/80 transition-colors font-medium text-slate-800"
-                  >
-                    <td className="py-3 px-4 font-mono text-slate-400 text-[11px]">
-                      {idx + 1}
-                    </td>
-                    <td className="py-3 px-4 font-extrabold text-slate-900">
-                      <div className="flex items-center gap-2">
+                filteredDistricts.map((district, idx) => {
+                  const isUnconfigured = district.is_charge_configured === false;
+                  return (
+                    <tr
+                      key={district.id}
+                      className={`hover:bg-slate-50/80 transition-colors font-medium text-slate-800 ${
+                        isUnconfigured ? 'bg-amber-50/35' : ''
+                      }`}
+                    >
+                      <td className="py-3 px-4 font-mono text-slate-400 text-[11px]">
+                        {idx + 1}
+                      </td>
+                      <td className="py-3 px-4 font-extrabold text-slate-900">
                         <span>{district.name}</span>
-                        <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">
-                          {district.bn_name}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-slate-600 font-semibold">
-                      {district.division} Division
-                    </td>
-                    <td className="py-3 px-4">
-                      {district.is_inside_dhaka ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-teal-100 text-[#008080] border border-teal-200">
-                          Inside Dhaka
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-600 border border-slate-200">
-                          Outside Dhaka
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <span className="font-extrabold text-slate-400 text-xs">৳</span>
-                        <input
-                          type="number"
-                          min="0"
-                          step="5"
-                          value={district.base_charge}
-                          onChange={(e) =>
-                            handleDistrictChargeChange(district.id, Number(e.target.value))
-                          }
-                          className="w-24 text-right py-1.5 px-2.5 rounded-xl border border-slate-300 font-black text-slate-900 focus:outline-none focus:border-[#008080] bg-white focus:bg-teal-50/30"
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                      <td className="py-3 px-4 text-slate-600 font-semibold">
+                        {district.division ? `${district.division} Division` : 'Bangladesh'}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {district.is_inside_dhaka ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-teal-100 text-[#008080] border border-teal-200">
+                              Inside Dhaka
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-600 border border-slate-200">
+                              Outside Dhaka
+                            </span>
+                          )}
+                          {isUnconfigured && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">
+                              Not Configured
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <span className="font-extrabold text-slate-400 text-xs">৳</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="5"
+                            placeholder="Not set"
+                            value={isUnconfigured ? '' : district.base_charge}
+                            onChange={(e) =>
+                              handleDistrictChargeInput(district.id, e.target.value)
+                            }
+                            className={`w-24 text-right py-1.5 px-2.5 rounded-xl border font-black text-slate-900 focus:outline-none focus:border-[#008080] bg-white focus:bg-teal-50/30 ${
+                              isUnconfigured ? 'border-amber-400 bg-amber-50/40' : 'border-slate-300'
+                            }`}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -396,7 +504,7 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
         {/* Table Footer */}
         <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <div>
-            Showing <strong>{filteredDistricts.length}</strong> of <strong>64 Districts</strong>
+            Showing <strong>{filteredDistricts.length}</strong> of <strong>{districts.length} Active BD Districts</strong>
           </div>
           <button
             type="button"
@@ -412,3 +520,4 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
     </div>
   );
 };
+

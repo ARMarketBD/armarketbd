@@ -54,6 +54,9 @@ import {
   Wallet,
   BookOpen,
   Trophy,
+  MapPin,
+  Building2,
+  Navigation,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSiteBranding } from '../../hooks/useSiteBranding';
@@ -91,6 +94,11 @@ export type AdminViewKey =
   | 'level-management-seller'
   | 'level-management-customer'
   | 'level-management-settings'
+  | 'location-management'
+  | 'location-management-countries'
+  | 'location-management-districts'
+  | 'location-management-thanas'
+  | 'location-management-display'
   // User & Admin Management
   | 'manage-sellers'
   | 'manage-customers'
@@ -184,6 +192,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const [levelExpanded, setLevelExpanded] = useState(
     activeView.startsWith('level-management')
   );
+  const [locationExpanded, setLocationExpanded] = useState(
+    activeView.startsWith('location-management')
+  );
 
   const { user } = useAuth();
   const normalizedPerms = useMemo(() => {
@@ -275,6 +286,53 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     };
   }, [user, isSuperAdminOrGeneral, normalizedPerms]);
 
+  const locationPermissions = useMemo(() => {
+    if (!user || user.role !== 'admin') {
+      return {
+        canSeeMenu: false,
+        canCountries: false,
+        canDistricts: false,
+        canThanas: false,
+        canDisplay: false,
+      };
+    }
+    if (
+      isSuperAdminOrGeneral ||
+      normalizedPerms.includes('all') ||
+      normalizedPerms.includes('super_admin_access') ||
+      normalizedPerms.includes('location:manage') ||
+      normalizedPerms.includes('location-management')
+    ) {
+      return {
+        canSeeMenu: true,
+        canCountries: true,
+        canDistricts: true,
+        canThanas: true,
+        canDisplay: true,
+      };
+    }
+    const canCountries =
+      normalizedPerms.includes('location:countries') ||
+      normalizedPerms.includes('location-management-countries');
+    const canDistricts =
+      normalizedPerms.includes('location:districts') ||
+      normalizedPerms.includes('location-management-districts');
+    const canThanas =
+      normalizedPerms.includes('location:thanas') ||
+      normalizedPerms.includes('location-management-thanas');
+    const canDisplay =
+      normalizedPerms.includes('location:display_settings') ||
+      normalizedPerms.includes('location-management-display');
+
+    return {
+      canSeeMenu: canCountries || canDistricts || canThanas || canDisplay,
+      canCountries,
+      canDistricts,
+      canThanas,
+      canDisplay,
+    };
+  }, [user, isSuperAdminOrGeneral, normalizedPerms]);
+
   // Define sidebar menu categories matching the user prompt exactly
   const categories: SidebarCategory[] = useMemo(() => [
     {
@@ -319,6 +377,29 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           ? [{ key: 'commission-settings' as AdminViewKey, label: 'Commission Settings', icon: Percent }]
           : []),
         { key: 'delivery-settings', label: 'Delivery Settings', icon: Truck },
+        ...(locationPermissions.canSeeMenu
+          ? [
+              {
+                key: 'location-management' as AdminViewKey,
+                label: 'Location Management',
+                icon: MapPin,
+                subItems: [
+                  ...(locationPermissions.canCountries
+                    ? [{ key: 'location-management-countries' as AdminViewKey, label: 'Country Management', icon: Globe }]
+                    : []),
+                  ...(locationPermissions.canDistricts
+                    ? [{ key: 'location-management-districts' as AdminViewKey, label: 'District Management', icon: Building2 }]
+                    : []),
+                  ...(locationPermissions.canThanas
+                    ? [{ key: 'location-management-thanas' as AdminViewKey, label: 'Thana Management', icon: Navigation }]
+                    : []),
+                  ...(locationPermissions.canDisplay
+                    ? [{ key: 'location-management-display' as AdminViewKey, label: 'Location Display Settings', icon: Sliders }]
+                    : []),
+                ],
+              },
+            ]
+          : []),
         { key: 'manage-courier', label: 'Manage Courier', icon: Send },
         {
           key: 'confirmation-calls',
@@ -437,7 +518,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         { key: 'contact-support', label: 'Contact & Support', icon: HelpCircle },
       ],
     },
-  ], [canSeeAnalyticsMenu, canSeeCommissionSettings, levelPermissions, pendingVerificationsCount, newSellersCount, newCustomersCount, liveCallsCount, pendingAdvanceCount, pendingWithdrawalsCount, pendingFeedReportsCount, lowStockProductsCount]);
+  ], [canSeeAnalyticsMenu, canSeeCommissionSettings, levelPermissions, locationPermissions, pendingVerificationsCount, newSellersCount, newCustomersCount, liveCallsCount, pendingAdvanceCount, pendingWithdrawalsCount, pendingFeedReportsCount, lowStockProductsCount]);
 
   // Filter items if user uses sidebar search
   const filteredCategories = useMemo(() => {
@@ -458,7 +539,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
   const handleItemClick = (item: SidebarMenuItem) => {
     if (item.subItems && item.subItems.length > 0) {
-      if (item.key === 'level-management') {
+      if (item.key === 'location-management') {
+        const defaultTarget = item.subItems[0]?.key || 'location-management-countries';
+        setLocationExpanded((prev) => (activeView.startsWith('location-management') ? !prev : true));
+        onSelectView(defaultTarget);
+        if (window.innerWidth < 1024) {
+          onCloseMobile();
+        }
+      } else if (item.key === 'level-management') {
         const defaultTarget = levelPermissions.canSeeOverview
           ? 'level-management'
           : item.subItems[0]?.key || 'level-management';
@@ -549,7 +637,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 {category.items.map((item) => {
                   const Icon = item.icon;
                   const isExpanded =
-                    item.key === 'level-management'
+                    item.key === 'location-management'
+                      ? locationExpanded || activeView.startsWith('location-management')
+                      : item.key === 'level-management'
                       ? levelExpanded || activeView.startsWith('level-management')
                       : item.key === 'website-seo'
                       ? seoExpanded
