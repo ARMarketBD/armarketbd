@@ -34,30 +34,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_ddmgx",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_qyz5d",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796216166237_syhvc",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR68169748 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796216166190",
@@ -149,196 +125,13 @@
     "reviews": [],
     "joined_groups": [],
     "posts": [],
-    "cart": [
-      {
-        "product": {
-          "id": "prod_1796488558509_08x63",
-          "title": "Many Attr Product 1796488558509",
-          "segment": "retail",
-          "category": "Fashion",
-          "price": 900,
-          "rating": 5,
-          "reviewsCount": 0,
-          "image": "",
-          "images": [],
-          "seller": {
-            "id": "sel_many_attr",
-            "name": "Many Attr Store",
-            "badge": "Verified Retailer",
-            "verified": false
-          },
-          "moq": 1,
-          "vendor_type": "Retailer",
-          "air_shipping_enabled": false,
-          "air_calculation_method": null,
-          "sea_shipping_enabled": false,
-          "sea_calculation_method": null,
-          "shippingTime": "1-3 Days (Standard)",
-          "inStock": true,
-          "stock": 50,
-          "status": "active",
-          "isTrending": false,
-          "isBestProduct": true,
-          "isFeatured": false,
-          "description": "Lots of variants",
-          "attributesEnabled": true,
-          "colors": [
-            {
-              "name": "Palette 1",
-              "hex": "#205580"
-            },
-            {
-              "name": "Palette 2",
-              "hex": "#235580"
-            },
-            {
-              "name": "Palette 3",
-              "hex": "#265580"
-            },
-            {
-              "name": "Palette 4",
-              "hex": "#295580"
-            },
-            {
-              "name": "Palette 5",
-              "hex": "#325580"
-            },
-            {
-              "name": "Palette 6",
-              "hex": "#355580"
-            },
-            {
-              "name": "Palette 7",
-              "hex": "#385580"
-            },
-            {
-              "name": "Palette 8",
-              "hex": "#415580"
-            },
-            {
-              "name": "Palette 9",
-              "hex": "#445580"
-            },
-            {
-              "name": "Palette 10",
-              "hex": "#475580"
-            },
-            {
-              "name": "Palette 11",
-              "hex": "#505580"
-            },
-            {
-              "name": "Palette 12",
-              "hex": "#535580"
-            },
-            {
-              "name": "Palette 13",
-              "hex": "#565580"
-            },
-            {
-              "name": "Palette 14",
-              "hex": "#595580"
-            },
-            {
-              "name": "Palette 15",
-              "hex": "#625580"
-            },
-            {
-              "name": "Palette 16",
-              "hex": "#655580"
-            },
-            {
-              "name": "Palette 17",
-              "hex": "#685580"
-            },
-            {
-              "name": "Palette 18",
-              "hex": "#715580"
-            },
-            {
-              "name": "Palette 19",
-              "hex": "#745580"
-            },
-            {
-              "name": "Palette 20",
-              "hex": "#775580"
-            },
-            {
-              "name": "Palette 21",
-              "hex": "#805580"
-            },
-            {
-              "name": "Palette 22",
-              "hex": "#835580"
-            },
-            {
-              "name": "Palette 23",
-              "hex": "#865580"
-            },
-            {
-              "name": "Palette 24",
-              "hex": "#895580"
-            },
-            {
-              "name": "Palette 25",
-              "hex": "#925580"
-            },
-            {
-              "name": "Palette 26",
-              "hex": "#955580"
-            },
-            {
-              "name": "Palette 27",
-              "hex": "#985580"
-            },
-            {
-              "name": "Palette 28",
-              "hex": "#115580"
-            }
-          ],
-          "sizes": [
-            "Size-1",
-            "Size-2",
-            "Size-3",
-            "Size-4",
-            "Size-5",
-            "Size-6",
-            "Size-7",
-            "Size-8",
-            "Size-9",
-            "Size-10",
-            "Size-11",
-            "Size-12",
-            "Size-13",
-            "Size-14",
-            "Size-15",
-            "Size-16",
-            "Size-17",
-            "Size-18",
-            "Size-19",
-            "Size-20",
-            "Size-21",
-            "Size-22",
-            "Size-23",
-            "Size-24",
-            "Size-25",
-            "Size-26",
-            "Size-27",
-            "Size-28"
-          ]
-        },
-        "quantity": 2,
-        "selectedColor": "Palette 1",
-        "selectedSize": "Size-1",
-        "variantKey": "prod_1796488558509_08x63::Palette 1::Size-1"
-      }
-    ],
+    "cart": [],
     "wishlist": [],
     "cashback_balance": 0,
     "reward_points": 0,
     "withdrawn_amount": 0,
     "created_at": "2026-09-24T14:40:00.000Z",
-    "updated_at": "2026-12-05T17:55:40.637Z",
+    "updated_at": "2026-12-05T19:47:21.713Z",
     "is_suspended": false,
     "suspension_reason": null,
     "is_banned": false,
@@ -448,7 +241,7 @@
     "seller_commission_active": false,
     "kyc_data": {
       "nid_front_url": "/api/kyc/documents/kycdoc_1795186902395_3a3a73d11b31/image",
-      "updated_at": "2026-12-05T18:01:14.577Z"
+      "updated_at": "2026-12-05T19:47:46.137Z"
     },
     "notifications": [
       {
@@ -475,7 +268,7 @@
     "reward_points": 0,
     "withdrawn_amount": 0,
     "created_at": "2026-09-24T14:17:15.908Z",
-    "updated_at": "2026-12-05T18:01:14.577Z",
+    "updated_at": "2026-12-05T19:47:46.137Z",
     "is_suspended": false,
     "suspension_reason": null,
     "is_banned": false,
@@ -518,30 +311,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_e6n9u",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_i23ym",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_mrg7a",
         "title": "New Advance Payment Order Placed",
@@ -15148,36 +14917,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493719079_wgqn8",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:59.079Z"
-      },
-      {
-        "id": "notif_1796493708472_fv5eq",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:48.472Z"
-      },
-      {
-        "id": "notif_1796493669683_93bc4",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:09.683Z"
-      },
-      {
         "id": "notif_1796222451424_kxxvd",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -15344,30 +15083,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_jlxae",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_uecp8",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_fq2qg",
         "title": "New Advance Payment Order Placed",
@@ -15553,36 +15268,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493719106_m582r",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:59.106Z"
-      },
-      {
-        "id": "notif_1796493708501_7ip4r",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:48.501Z"
-      },
-      {
-        "id": "notif_1796493669710_evgq1",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:09.710Z"
-      },
-      {
         "id": "notif_1796222451451_4k2ox",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -15759,30 +15444,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_l8ip0",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_na66z",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_6qwgt",
         "title": "New Advance Payment Order Placed",
@@ -15988,36 +15649,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493719130_ugs5q",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:59.130Z"
-      },
-      {
-        "id": "notif_1796493708536_1b1rm",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:48.536Z"
-      },
-      {
-        "id": "notif_1796493669746_djqes",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:09.746Z"
-      },
-      {
         "id": "notif_1796222451478_5pf16",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -16194,30 +15825,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_yn4ej",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_wvvhf",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_gievi",
         "title": "New Advance Payment Order Placed",
@@ -16423,36 +16030,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493719189_iyghp",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:59.189Z"
-      },
-      {
-        "id": "notif_1796493708567_g1dof",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:48.567Z"
-      },
-      {
-        "id": "notif_1796493669780_0shu9",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:09.780Z"
-      },
-      {
         "id": "notif_1796222451505_uzzjm",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -16639,30 +16216,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_rs0ih",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_59ixi",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_sjhtm",
         "title": "New Advance Payment Order Placed",
@@ -16868,36 +16421,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493719226_t51hb",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:59.226Z"
-      },
-      {
-        "id": "notif_1796493708590_u1mhz",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:48.590Z"
-      },
-      {
-        "id": "notif_1796493669812_hic77",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:09.812Z"
-      },
-      {
         "id": "notif_1796222451532_6h4s5",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -17074,30 +16597,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_nr26l",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_1q4tk",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_d0nbt",
         "title": "New Advance Payment Order Placed",
@@ -17476,36 +16975,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493719255_ogmz1",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:59.255Z"
-      },
-      {
-        "id": "notif_1796493708613_m9e6g",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:48.613Z"
-      },
-      {
-        "id": "notif_1796493669850_tkgza",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:09.850Z"
-      },
-      {
         "id": "notif_1796222451559_kh5es",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -17682,30 +17151,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_yhpgr",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_vgwss",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_x2lwu",
         "title": "New Advance Payment Order Placed",
@@ -18544,36 +17989,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493719283_92pt7",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:59.283Z"
-      },
-      {
-        "id": "notif_1796493708637_1umsn",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:48.637Z"
-      },
-      {
-        "id": "notif_1796493669881_iz4lk",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:09.881Z"
-      },
-      {
         "id": "notif_1796222451583_4vrb8",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -18750,30 +18165,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_0piod",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_b1vyb",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_qk4l0",
         "title": "New Advance Payment Order Placed",
@@ -19067,30 +18458,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_styth",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_2zlms",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796216166237_rca52",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR68169748 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796216166190",
@@ -19209,30 +18576,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_m90gb",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_cn2iz",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_dxrig",
         "title": "New Advance Payment Order Placed",
@@ -19353,30 +18696,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_i1itz",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_zs5no",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796216166237_ylfir",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR68169748 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796216166190",
@@ -19495,30 +18814,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_3owa2",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_nj7se",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_nq38a",
         "title": "New Advance Payment Order Placed",
@@ -20122,36 +19417,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493719310_debxd",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:59.310Z"
-      },
-      {
-        "id": "notif_1796493708665_v5swf",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:48.665Z"
-      },
-      {
-        "id": "notif_1796493669905_vtdvd",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:09.905Z"
-      },
-      {
         "id": "notif_1796222451611_axuq3",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -20328,30 +19593,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_l4xna",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_qu2ap",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_sz09w",
         "title": "New Advance Payment Order Placed",
@@ -20590,30 +19831,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_dn9g2",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_b69ya",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796216166237_9x6oj",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR68169748 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796216166190",
@@ -20732,30 +19949,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_so2l9",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_vre75",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_ymi1j",
         "title": "New Advance Payment Order Placed",
@@ -20876,30 +20069,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_0czip",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_s2u1n",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796216166237_bv3no",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR68169748 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796216166190",
@@ -21018,30 +20187,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_hcz7v",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_drut9",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_rff8m",
         "title": "New Advance Payment Order Placed",
@@ -21890,30 +21035,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_p5hsc",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_adpsn",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796216166237_b2lxz",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR68169748 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796216166190",
@@ -22032,30 +21153,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_rlbg6",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_u73n1",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_vakh7",
         "title": "New Advance Payment Order Placed",
@@ -22176,30 +21273,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_q1u0t",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_xk8ae",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796216166237_hxofz",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR68169748 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796216166190",
@@ -22318,30 +21391,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_t7d8y",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_1chl4",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_ashnu",
         "title": "New Advance Payment Order Placed",
@@ -22888,36 +21937,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493719348_13yo1",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:59.348Z"
-      },
-      {
-        "id": "notif_1796493708690_cmudd",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:48.690Z"
-      },
-      {
-        "id": "notif_1796493669933_3lbtj",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:09.933Z"
-      },
-      {
         "id": "notif_1796222451641_ltjff",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -23094,30 +22113,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_dflr4",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_yqjar",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_8fv9l",
         "title": "New Advance Payment Order Placed",
@@ -23977,30 +22972,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_syu60",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_8ufbs",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796216166237_900og",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR68169748 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796216166190",
@@ -24083,30 +23054,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_kazsb",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_l9uy5",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_k7vsk",
         "title": "New Advance Payment Order Placed",
@@ -24191,30 +23138,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_zgy1v",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_cfegk",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796216166237_d5dbg",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR68169748 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796216166190",
@@ -24297,30 +23220,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_onlkk",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_q040m",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_jbc82",
         "title": "New Advance Payment Order Placed",
@@ -24831,36 +23730,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493719377_lk0w3",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:59.377Z"
-      },
-      {
-        "id": "notif_1796493708714_1u6en",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:48.714Z"
-      },
-      {
-        "id": "notif_1796493669961_o5f94",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:09.961Z"
-      },
-      {
         "id": "notif_1796222451665_i0g14",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -25037,30 +23906,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_6uw8r",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_mmbek",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_g4l4l",
         "title": "New Advance Payment Order Placed",
@@ -25572,36 +24417,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493719402_q0hnx",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:59.402Z"
-      },
-      {
-        "id": "notif_1796493708736_xx1fk",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:48.736Z"
-      },
-      {
-        "id": "notif_1796493669986_66shz",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:09.986Z"
-      },
-      {
         "id": "notif_1796222451397_7orc6",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -25758,30 +24573,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_7ajjp",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_mm1b8",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_as6ir",
         "title": "New Advance Payment Order Placed",
@@ -26145,30 +24936,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_7azh9",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_2m5j8",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796216166237_9vvjh",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR68169748 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796216166190",
@@ -26239,30 +25006,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_3ir4p",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_8xe13",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_725hy",
         "title": "New Advance Payment Order Placed",
@@ -26335,30 +25078,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_mi5b4",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_u935c",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796216166237_83149",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR68169748 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796216166190",
@@ -26429,30 +25148,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_n4hho",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_fhguy",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_zoc6c",
         "title": "New Advance Payment Order Placed",
@@ -26890,36 +25585,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493719427_6j3xo",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:59.427Z"
-      },
-      {
-        "id": "notif_1796493708761_57b0k",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:48.761Z"
-      },
-      {
-        "id": "notif_1796493670015_agdyj",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:10.015Z"
-      },
-      {
         "id": "notif_1796222451371_1fczf",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -27036,30 +25701,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_zdrli",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_sci7e",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_gb5pt",
         "title": "New Advance Payment Order Placed",
@@ -27423,30 +26064,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_27718",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_15i27",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796216166237_etskn",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR68169748 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796216166190",
@@ -27517,30 +26134,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_x3m81",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_1ly79",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_6vg5x",
         "title": "New Advance Payment Order Placed",
@@ -27613,30 +26206,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_s0ve4",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_zp8jv",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796216166237_fm7on",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR68169748 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796216166190",
@@ -27707,30 +26276,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_rwvdf",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_ddmr5",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796216166237_5qif5",
         "title": "New Advance Payment Order Placed",
@@ -28280,36 +26825,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493719457_u343g",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:59.457Z"
-      },
-      {
-        "id": "notif_1796493708788_ktojv",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:48.788Z"
-      },
-      {
-        "id": "notif_1796493670046_a153i",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:10.046Z"
-      },
-      {
         "id": "notif_1796222451344_3hobq",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -28406,30 +26921,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_wyzaf",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_4scl8",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796221984994_42yrj",
         "title": "New Advance Payment Order Placed",
@@ -28793,30 +27284,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_lloxi",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_ae7w1",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796221984994_b6fx9",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR13245735 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796221984952",
@@ -28887,30 +27354,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_i8jbo",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_zfkfu",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796221984994_v2fej",
         "title": "New Advance Payment Order Placed",
@@ -28983,30 +27426,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_pf4w7",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_oilxc",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796221984994_td2i7",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR13245735 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796221984952",
@@ -29077,30 +27496,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_80t5d",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_4w3up",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796221984994_4i0d1",
         "title": "New Advance Payment Order Placed",
@@ -29650,36 +28045,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493719485_4asmg",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:59.485Z"
-      },
-      {
-        "id": "notif_1796493708818_dz70a",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:48.818Z"
-      },
-      {
-        "id": "notif_1796493670072_lric7",
-        "title": "Level Upgraded: Bronze Customer",
-        "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "msg": "Congratulations! Your account has been upgraded to Bronze Customer.",
-        "type": "success",
-        "read": false,
-        "unread": true,
-        "created_at": "2026-12-05T18:01:10.072Z"
-      },
-      {
         "id": "notif_1796222952402_ijpnf",
         "title": "Level Upgraded: Bronze Customer",
         "message": "Congratulations! Your account has been upgraded to Bronze Customer.",
@@ -29766,30 +28131,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_ugrrn",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_li1in",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796222891975_judac",
         "title": "New Advance Payment Order Placed",
@@ -30153,30 +28494,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_ihm4f",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_bgfmu",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796222891975_pokla",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR28444320 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796222891914",
@@ -30247,30 +28564,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_wd2fy",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_jd6k5",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796222891975_6d1k0",
         "title": "New Advance Payment Order Placed",
@@ -30343,30 +28636,6 @@
     "kyc_data": null,
     "notifications": [
       {
-        "id": "notif_1796493753336_4ws5g",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_mqw6w",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
-      {
         "id": "notif_1796222891975_2d065",
         "title": "New Advance Payment Order Placed",
         "description": "Order ##AR28444320 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796222891914",
@@ -30437,30 +28706,6 @@
     "seller_commission_active": false,
     "kyc_data": null,
     "notifications": [
-      {
-        "id": "notif_1796493753336_coy8v",
-        "title": "New Advance Payment Order Placed",
-        "description": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "message": "Order ##AR98833624 (bKash Direct) awaiting advance payment verification (৳18,222). TrxID: TRX1796493753270",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "payment",
-        "targetView": "advance-payment-orders",
-        "created_at": "2026-12-05T18:02:33.336Z"
-      },
-      {
-        "id": "notif_1796493735492_8zhbu",
-        "title": "New Order Awaiting Confirmation Call",
-        "description": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "message": "Retail Order ##AR40059675 for customer Loc Test Buyer (01712345679) queued for IVR verification call.",
-        "time": "Just now",
-        "unread": true,
-        "read": false,
-        "category": "alert",
-        "targetView": "confirmation-calls",
-        "created_at": "2026-12-05T18:02:15.492Z"
-      },
       {
         "id": "notif_1796222891975_f24x4",
         "title": "New Advance Payment Order Placed",
