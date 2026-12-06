@@ -36,6 +36,7 @@ export const usersTable = sqliteTable('users', {
   feed_restriction_reason: text('feed_restriction_reason'),
   moderation_warnings: text('moderation_warnings'), // JSON array
   admin_type: text('admin_type'),
+  designation: text('designation'),
   permissions: text('permissions'), // JSON array
   seller_commission_percent: real('seller_commission_percent'),
   seller_commission_active: integer('seller_commission_active').default(1),
@@ -574,5 +575,69 @@ export const locationDisplaySettingsTable = sqliteTable('location_display_settin
   show_thana: integer('show_thana').notNull().default(0),
   updated_at: text('updated_at').notNull(),
 });
+
+export const chatSettingsTable = sqliteTable('chat_settings', {
+  id: text('id').primaryKey(), // 'singleton'
+  assistant_name: text('assistant_name').notNull().default('Sobai AI'),
+  subtitle: text('subtitle').notNull().default('Your Smart Shopping Assistant'),
+  welcome_message: text('welcome_message')
+    .notNull()
+    .default('Hi there! Welcome to AR Market BD Live Support. Browse FAQs or send a message to chat with our team.'),
+  theme_color: text('theme_color').notNull().default('#008080'),
+  logo_url: text('logo_url'),
+  updated_by: text('updated_by'),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const chatFaqsTable = sqliteTable('chat_faqs', {
+  id: text('id').primaryKey(),
+  question: text('question').notNull(),
+  answer: text('answer').notNull(),
+  sort_order: integer('sort_order').notNull().default(0),
+  is_active: integer('is_active').notNull().default(1),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const chatSessionsTable = sqliteTable('chat_sessions', {
+  id: text('id').primaryKey(),
+  session_type: text('session_type').notNull(), // 'guest' | 'registered'
+  user_id: text('user_id'),
+  guest_token_hash: text('guest_token_hash'),
+  customer_name: text('customer_name').notNull(),
+  customer_phone: text('customer_phone'),
+  customer_email: text('customer_email'),
+  customer_avatar: text('customer_avatar'),
+  guest_problem: text('guest_problem'),
+  status: text('status').notNull().default('active'), // 'active' | 'closed'
+  assigned_employee_id: text('assigned_employee_id'),
+  assigned_employee_name: text('assigned_employee_name'),
+  assigned_employee_designation: text('assigned_employee_designation'),
+  assigned_at: text('assigned_at'),
+  unread_staff_count: integer('unread_staff_count').notNull().default(0),
+  unread_customer_count: integer('unread_customer_count').notNull().default(0),
+  last_message_preview: text('last_message_preview'),
+  last_message_at: text('last_message_at').notNull(),
+  closed_at: text('closed_at'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const chatMessagesTable = sqliteTable('chat_messages', {
+  id: text('id').primaryKey(),
+  session_id: text('session_id')
+    .notNull()
+    .references(() => chatSessionsTable.id, { onDelete: 'cascade' }),
+  sender_role: text('sender_role').notNull(), // 'guest' | 'customer' | 'admin' | 'employee' | 'system'
+  sender_id: text('sender_id'),
+  sender_name: text('sender_name').notNull(),
+  sender_avatar: text('sender_avatar'),
+  sender_designation: text('sender_designation'),
+  content: text('content').notNull(),
+  is_read: integer('is_read').notNull().default(0),
+  edited_at: text('edited_at'),
+  created_at: text('created_at').notNull(),
+});
+
 
 

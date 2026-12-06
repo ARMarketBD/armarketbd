@@ -33,10 +33,13 @@ import { ManageMarketFeedView } from '../../components/admin/views/ManageMarketF
 import { BlogManagementView } from '../../components/admin/views/BlogManagementView';
 import { LevelManagementView } from '../../components/admin/views/LevelManagementView';
 import { EmployeeAccessControlView } from '../../components/admin/views/EmployeeAccessControlView';
+import { LiveChatView } from '../../components/admin/views/LiveChatView';
+import { ChatSettingsView } from '../../components/admin/views/ChatSettingsView';
 import { GeneralModuleView } from '../../components/admin/views/GeneralModuleView';
 import { useAuth } from '../../context/AuthContext';
 import { adminApi } from '../../services/adminApi';
 import { marketFeedReportApi } from '../../services/marketFeedReportService';
+import { liveChatApi, buildChatWsUrl, ChatWsEvent } from '../../services/liveChatApi';
 
 interface AdminDashboardPageProps {
   onNavigateHome: () => void;
@@ -82,6 +85,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [pendingWithdrawalsCount, setPendingWithdrawalsCount] = useState<number>(0);
   const [pendingFeedReportsCount, setPendingFeedReportsCount] = useState<number>(0);
   const [lowStockProductsCount, setLowStockProductsCount] = useState<number>(0);
+  const [liveChatUnreadCount, setLiveChatUnreadCount] = useState<number>(0);
+  const [pendingLiveChatSessionId, setPendingLiveChatSessionId] = useState<string | null>(null);
 
   // Tracking sets for seen/reviewed records in current browser session
   const seenVerificationsRef = React.useRef<Set<string>>(new Set());
@@ -245,6 +250,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         setLowStockProductsCount(lowStockRes.products.length);
       }
 
+      // 8. Real-Time Live Chat Unread Count
+      const chatRes = await liveChatApi.getAdminSessions({ status: 'active' });
+      if (chatRes.success && typeof chatRes.totalUnread === 'number') {
+        setLiveChatUnreadCount(chatRes.totalUnread);
+      }
+
       if (isInitialLoadRef.current) {
         isInitialLoadRef.current = false;
       }
@@ -252,6 +263,60 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       // Ignored in background poll
     }
   }, [activeView]);
+
+  // Real-Time WebSocket Staff Notification Listener for Instant Live Chat Alerts
+  useEffect(() => {
+    let cancelled = false;
+    let ws: WebSocket | null = null;
+    let reconnectTimer: number | null = null;
+
+    const connectStaffWs = async () => {
+      const wsToken = await liveChatApi.getWsToken('staff');
+      if (cancelled || !wsToken) return;
+      ws = new WebSocket(buildChatWsUrl(wsToken));
+
+      ws.onmessage = (ev) => {
+        try {
+          const data: ChatWsEvent = JSON.parse(String(ev.data || '{}'));
+          if (data.type === 'notification' && data.notification) {
+            window.dispatchEvent(new CustomEvent('admin-notifications-refresh'));
+            onShowToast(
+              `${data.notification.title}: ${data.notification.description || data.notification.message || ''}`
+            );
+            fetchLiveCounts();
+          } else if (data.type === 'new_message' || data.type === 'session_updated') {
+            fetchLiveCounts();
+          }
+        } catch {
+          // ignore
+        }
+      };
+
+      ws.onclose = () => {
+        if (!cancelled) {
+          reconnectTimer = window.setTimeout(connectStaffWs, 3000);
+        }
+      };
+    };
+
+    connectStaffWs();
+
+    const onOpenChatSession = (ev: Event) => {
+      const detail = (ev as CustomEvent).detail;
+      if (detail?.sessionId) {
+        setPendingLiveChatSessionId(detail.sessionId);
+        setActiveView('live-chat');
+      }
+    };
+    window.addEventListener('open-live-chat-session', onOpenChatSession);
+
+    return () => {
+      cancelled = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (ws) ws.close();
+      window.removeEventListener('open-live-chat-session', onOpenChatSession);
+    };
+  }, [fetchLiveCounts, onShowToast]);
 
   useEffect(() => {
     fetchLiveCounts();
@@ -367,6 +432,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       adminApi.markNotificationsRead(undefined, 'payment-requests');
       adminApi.markNotificationsRead(undefined, 'seller-withdrawals');
       window.dispatchEvent(new CustomEvent('admin-notifications-refresh'));
+    } else if (view === 'live-chat') {
+      adminApi.markNotificationsRead(undefined, 'live-chat');
+      window.dispatchEvent(new CustomEvent('admin-notifications-refresh'));
     }
   };
 
@@ -403,6 +471,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           pendingWithdrawalsCount={pendingWithdrawalsCount}
           pendingFeedReportsCount={pendingFeedReportsCount}
           lowStockProductsCount={lowStockProductsCount}
+          liveChatUnreadCount={liveChatUnreadCount}
         />
 
         {/* Main Content Area */}
@@ -592,6 +661,18 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 />
               )}
 
+              {activeView === 'live-chat' && (
+                <LiveChatView
+                  onShowToast={onShowToast}
+                  initialSessionId={pendingLiveChatSessionId}
+                  onUnreadCountChange={setLiveChatUnreadCount}
+                />
+              )}
+
+              {activeView === 'chat-settings' && (
+                <ChatSettingsView onShowToast={onShowToast} />
+              )}
+
               {/* All other modules handled smoothly with specialized controls */}
               {![
                 'overview',
@@ -637,6 +718,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 'level-management-settings',
                 'role-permission',
                 'admin-management',
+                'live-chat',
+                'chat-settings',
               ].includes(activeView) && (
                 <GeneralModuleView
                   viewKey={activeView}

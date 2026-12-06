@@ -468,22 +468,34 @@ export const SellersPage: React.FC<SellersPageProps> = ({
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    const fetchSellers = async () => {
+    let active = true;
+    const fetchSellers = async (attempt = 0) => {
       try {
         const res = await fetch('/api/sellers/public');
         if (res.ok) {
+          const contentType = res.headers?.get?.('content-type') || '';
+          if (contentType.includes('text/html')) {
+            if (attempt === 0 && active) {
+              await new Promise((r) => setTimeout(r, 400));
+              if (active) return fetchSellers(1);
+            }
+            return;
+          }
           const data = await res.json();
-          if (data.success && Array.isArray(data.sellers)) {
+          if (active && data.success && Array.isArray(data.sellers)) {
             setSellersList(data.sellers.map(mapPublicSellerRecord));
           }
         }
       } catch (err) {
         console.error('Failed to fetch public sellers:', err);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     fetchSellers();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Derive category & location facets from loaded sellers

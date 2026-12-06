@@ -135,6 +135,7 @@ export interface User {
   }>;
   notifications?: NotificationItem[];
   admin_type?: 'super_admin' | 'employee' | 'general_admin';
+  designation?: string;
   permissions?: string[];
   seller_commission_percent?: number;
   seller_commission_active?: boolean;
@@ -606,7 +607,7 @@ function saveUsersToDisk() {
         two_factor_enabled, seller_status, business_type, shop_id, customer_id, store_name, store_description,
         phone, avatar, cover_photo, address, bio, is_locked, lock_reason,
         is_suspended, suspension_reason, is_banned, ban_reason, feed_restricted, feed_restriction_reason, moderation_warnings,
-        admin_type, permissions,
+        admin_type, designation, permissions,
         seller_commission_percent, seller_commission_active,
         commission_free_start_at, commission_free_end_at, commission_free_duration_value, commission_free_duration_unit,
         kyc_data, notifications, addresses, payment_methods,
@@ -618,7 +619,7 @@ function saveUsersToDisk() {
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?,
-        ?, ?,
+        ?, ?, ?,
         ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?, ?,
@@ -660,6 +661,7 @@ function saveUsersToDisk() {
         feed_restriction_reason = excluded.feed_restriction_reason,
         moderation_warnings = excluded.moderation_warnings,
         admin_type = excluded.admin_type,
+        designation = excluded.designation,
         permissions = excluded.permissions,
         seller_commission_percent = excluded.seller_commission_percent,
         seller_commission_active = excluded.seller_commission_active,
@@ -699,6 +701,7 @@ function saveUsersToDisk() {
         u.feed_restricted ? 1 : 0, u.feed_restriction_reason || null,
         u.moderation_warnings ? JSON.stringify(u.moderation_warnings) : null,
         u.admin_type || null,
+        u.designation || null,
         u.permissions ? JSON.stringify(u.permissions) : null,
         u.seller_commission_percent ?? null, u.seller_commission_active ? 1 : 0,
         u.commission_free_start_at || null,
@@ -2891,6 +2894,41 @@ export const db = {
       } as any);
     });
     saveUsersToDisk();
+  },
+
+  notifyChatStaff(
+    targetUserIds: string[],
+    title: string,
+    message: string,
+    sessionId?: string
+  ) {
+    const idSet = new Set(targetUserIds.filter(Boolean));
+    if (idSet.size === 0) return [];
+    const now = new Date().toISOString();
+    const createdNotifications: Array<{ userId: string; notification: any }> = [];
+    for (const user of users) {
+      if (!idSet.has(user.id)) continue;
+      if (!user.notifications) user.notifications = [];
+      const notif = {
+        id: `notif_chat_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        title,
+        description: message,
+        message,
+        time: 'Just now',
+        unread: true,
+        read: false,
+        category: 'live_chat' as const,
+        targetView: 'live-chat',
+        sessionId: sessionId || undefined,
+        created_at: now,
+      };
+      user.notifications.unshift(notif as any);
+      createdNotifications.push({ userId: user.id, notification: notif });
+    }
+    if (createdNotifications.length > 0) {
+      saveUsersToDisk();
+    }
+    return createdNotifications;
   },
 
   updateUserKyc(id: string, kycData: KycData): User | undefined {

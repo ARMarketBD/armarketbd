@@ -43,6 +43,7 @@ function sanitizeUser(user: User) {
     email: user.email,
     role: user.role,
     admin_type: user.admin_type,
+    designation: user.designation || undefined,
     permissions: Array.isArray(user.permissions) ? user.permissions : undefined,
     customer_id: user.customer_id || undefined,
     shop_id: user.shop_id || undefined,

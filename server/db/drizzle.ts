@@ -166,6 +166,7 @@ export function initializeDatabase() {
       feed_restriction_reason TEXT,
       moderation_warnings TEXT,
       admin_type TEXT,
+      designation TEXT,
       permissions TEXT,
       seller_commission_percent REAL,
       seller_commission_active INTEGER DEFAULT 1,
@@ -779,6 +780,73 @@ export function initializeDatabase() {
       show_thana INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS chat_settings (
+      id TEXT PRIMARY KEY,
+      assistant_name TEXT NOT NULL DEFAULT 'Sobai AI',
+      subtitle TEXT NOT NULL DEFAULT 'Your Smart Shopping Assistant',
+      welcome_message TEXT NOT NULL DEFAULT 'Hi there! Welcome to AR Market BD Live Support. Browse FAQs or send a message to chat with our team.',
+      theme_color TEXT NOT NULL DEFAULT '#008080',
+      logo_url TEXT,
+      updated_by TEXT,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS chat_faqs (
+      id TEXT PRIMARY KEY,
+      question TEXT NOT NULL,
+      answer TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_chat_faqs_order ON chat_faqs(sort_order ASC, created_at ASC);
+
+    CREATE TABLE IF NOT EXISTS chat_sessions (
+      id TEXT PRIMARY KEY,
+      session_type TEXT NOT NULL,
+      user_id TEXT,
+      guest_token_hash TEXT,
+      customer_name TEXT NOT NULL,
+      customer_phone TEXT,
+      customer_email TEXT,
+      customer_avatar TEXT,
+      guest_problem TEXT,
+      status TEXT NOT NULL DEFAULT 'active',
+      assigned_employee_id TEXT,
+      assigned_employee_name TEXT,
+      assigned_employee_designation TEXT,
+      assigned_at TEXT,
+      unread_staff_count INTEGER NOT NULL DEFAULT 0,
+      unread_customer_count INTEGER NOT NULL DEFAULT 0,
+      last_message_preview TEXT,
+      last_message_at TEXT NOT NULL,
+      closed_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_chat_sessions_status_last ON chat_sessions(status, last_message_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_chat_sessions_user ON chat_sessions(user_id, last_message_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_chat_sessions_assigned ON chat_sessions(assigned_employee_id, status);
+
+    CREATE TABLE IF NOT EXISTS chat_messages (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+      sender_role TEXT NOT NULL,
+      sender_id TEXT,
+      sender_name TEXT NOT NULL,
+      sender_avatar TEXT,
+      sender_designation TEXT,
+      content TEXT NOT NULL,
+      is_read INTEGER NOT NULL DEFAULT 0,
+      edited_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_chat_messages_session ON chat_messages(session_id, created_at ASC);
   `);
 
   try {
@@ -1120,8 +1188,73 @@ export function initializeDatabase() {
     if (!userCols.includes('commission_free_duration_unit')) {
       sqlite.exec('ALTER TABLE users ADD COLUMN commission_free_duration_unit TEXT;');
     }
+    if (!userCols.includes('designation')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN designation TEXT;');
+    }
   } catch (uWithdrawColErr) {
     console.warn('Users moderation column migration notice:', uWithdrawColErr);
+  }
+
+  // Seed default Chat Settings & initial FAQs once on fresh initialization
+  try {
+    const existingChatSettings = sqlite
+      .prepare("SELECT id FROM chat_settings WHERE id = 'singleton'")
+      .get();
+    if (!existingChatSettings) {
+      const nowIso = new Date().toISOString();
+      sqlite
+        .prepare(
+          `INSERT INTO chat_settings (
+            id, assistant_name, subtitle, welcome_message, theme_color, logo_url, updated_by, updated_at
+          ) VALUES ('singleton', ?, ?, ?, ?, NULL, 'system', ?)`
+        )
+        .run(
+          'Sobai AI',
+          'Your Smart Shopping Assistant',
+          'Hi there! Welcome to AR Market BD Live Support. Browse FAQs or send a message to chat with our team.',
+          '#008080',
+          nowIso
+        );
+
+      const faqCountRow = sqlite.prepare('SELECT COUNT(*) AS cnt FROM chat_faqs').get() as { cnt?: number } | undefined;
+      if (!faqCountRow?.cnt) {
+        const defaultFaqs = [
+          {
+            id: 'faq_delivery_time',
+            question: 'How long does delivery take across Bangladesh?',
+            answer: 'Standard retail deliveries arrive within 24–48 hours inside Dhaka and 48–72 hours across all other districts.',
+            sort_order: 1,
+          },
+          {
+            id: 'faq_payment_methods',
+            question: 'Which payment methods are supported?',
+            answer: 'We accept Cash on Delivery (COD), bKash, Nagad, Rocket, and verified bank transfers for advance and wholesale orders.',
+            sort_order: 2,
+          },
+          {
+            id: 'faq_wholesale_moq',
+            question: 'How do Wholesale MOQ and Import shipping work?',
+            answer: 'Wholesale listings display factory Minimum Order Quantities (MOQ) with tiered bulk pricing, while Import listings include transparent Air & Sea shipping calculators.',
+            sort_order: 3,
+          },
+          {
+            id: 'faq_order_tracking',
+            question: 'How can I track my order status?',
+            answer: 'Use the Order Tracking page with your Order ID (or QR invoice code) to view real-time confirmation, dispatch, and courier updates.',
+            sort_order: 4,
+          },
+        ];
+        const insertFaq = sqlite.prepare(
+          `INSERT INTO chat_faqs (id, question, answer, sort_order, is_active, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 1, ?, ?)`
+        );
+        for (const item of defaultFaqs) {
+          insertFaq.run(item.id, item.question, item.answer, item.sort_order, nowIso, nowIso);
+        }
+      }
+    }
+  } catch (chatSeedErr) {
+    console.warn('chat_settings / chat_faqs seed notice:', chatSeedErr);
   }
 
   // Ensure commission_settings table has new_seller_commission_free columns
@@ -1177,6 +1310,16 @@ export function initializeDatabase() {
     }
   } catch (imgJobColErr) {
     console.warn('image_jobs column migration notice:', imgJobColErr);
+  }
+
+  // Ensure chat_messages table has edited_at column
+  try {
+    const chatMsgCols = sqlite.prepare("PRAGMA table_info('chat_messages')").all().map((c: any) => c.name);
+    if (!chatMsgCols.includes('edited_at')) {
+      sqlite.exec('ALTER TABLE chat_messages ADD COLUMN edited_at TEXT;');
+    }
+  } catch (chatMsgColErr) {
+    console.warn('chat_messages edited_at column migration notice:', chatMsgColErr);
   }
 }
 

@@ -43,10 +43,18 @@ export const FeaturedSellers: React.FC<FeaturedSellersProps> = ({
 
   useEffect(() => {
     let active = true;
-    const fetchSellers = async () => {
+    const fetchSellers = async (attempt = 0) => {
       try {
         const res = await fetch('/api/sellers/public');
         if (res.ok) {
+          const contentType = res.headers?.get?.('content-type') || '';
+          if (contentType.includes('text/html')) {
+            if (attempt === 0 && active) {
+              await new Promise((r) => setTimeout(r, 400));
+              if (active) return fetchSellers(1);
+            }
+            return;
+          }
           const data = await res.json();
           if (active && data.success && Array.isArray(data.sellers)) {
             const mapped = data.sellers.map(mapPublicSellerRecord);

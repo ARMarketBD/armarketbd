@@ -13,6 +13,8 @@ import { ticketRouter } from './server/routes/ticketRoutes';
 import { marketplaceRouter } from './server/routes/marketplaceRoutes';
 import { uploadRouter } from './server/routes/uploadRoutes';
 import { kycDocumentRouter } from './server/routes/kycDocumentRoutes';
+import { chatRouter, adminChatRouter } from './server/routes/chatRoutes';
+import { attachChatWebSocketServer } from './server/services/chatWebSocketHub';
 import { db } from './server/db';
 import { tokenService } from './server/services/tokenService';
 import { PORT } from './server/config';
@@ -50,7 +52,7 @@ async function startServer() {
     }
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-CSRF-Token, Cookie, Accept');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-CSRF-Token, Cookie, Accept, x-user-id, x-admin-request, x-guest-chat-token, x-guest-session-id');
     res.setHeader('Access-Control-Expose-Headers', 'Set-Cookie');
 
     if (req.method === 'OPTIONS') {
@@ -121,7 +123,9 @@ async function startServer() {
 
   // Mount Custom Authentication & Protected RBAC API Routes
   app.use('/api/auth', authRouter);
+  app.use('/api/admin/chat', adminChatRouter);
   app.use('/api/admin', adminRouter);
+  app.use('/api/chat', chatRouter);
   app.use('/api/seller', sellerRouter);
   app.use('/api/kyc', kycDocumentRouter);
   app.use('/api/user', userRouter);
@@ -137,6 +141,117 @@ async function startServer() {
     } catch (err) {
       console.error('Error fetching public coupons:', err);
       return res.json({ success: true, coupons: [] });
+    }
+  });
+
+  // Public endpoint for dynamic products catalog
+  app.get('/api/products/public', (_req, res) => {
+    try {
+      const allProducts = db.getAllProducts();
+      const publicProducts = allProducts.filter(
+        (p) => p.status === 'active' || (!p.status && Number(p.stock || 0) > 0)
+      );
+      res.json({ success: true, products: publicProducts });
+    } catch (err) {
+      console.error('Error fetching public products:', err);
+      res.status(500).json({ success: false, error: 'Failed to fetch public products.' });
+    }
+  });
+
+  // Public endpoint for approved sellers directory
+  app.get('/api/sellers/public', (_req, res) => {
+    try {
+      const approvedSellers = db
+        .getAllSellers()
+        .filter((s) => s.seller_status === 'approved' && !s.is_banned);
+      const { sellerLevels } = getPublicSellerLevelMap();
+      const allProducts = db.getAllProducts();
+      const allOrders = db.getAllOrders();
+      const allReviews = db.getAllReviews();
+
+      const productsById = new Map(allProducts.map((p) => [p.id, p]));
+
+      const enrichedSellers = approvedSellers.map((seller) => {
+        const activeProducts = allProducts.filter(
+          (p) =>
+            p.seller_id === seller.id &&
+            p.status !== 'draft' &&
+            p.status !== 'archived'
+        );
+
+        const categoryCounts = new Map<string, number>();
+        for (const prod of activeProducts) {
+          const cat = prod.category || 'General';
+          categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
+        }
+        let primaryCategory = 'General Marketplace';
+        let maxCount = -1;
+        for (const [cat, count] of categoryCounts.entries()) {
+          if (count > maxCount) {
+            maxCount = count;
+            primaryCategory = cat;
+          }
+        }
+
+        const sellerOrders = allOrders.filter(
+          (o) =>
+            Array.isArray(o.items) &&
+            o.items.some((item: any) => {
+              const prod = productsById.get(item.product_id);
+              return prod && prod.seller_id === seller.id;
+            }) &&
+            o.status !== 'cancelled' &&
+            o.status !== 'refunded'
+        );
+
+        const totalRevenue = sellerOrders.reduce((sum, o) => {
+          const matchingItems = (o.items || []).filter((item: any) => {
+            const prod = productsById.get(item.product_id);
+            return prod && prod.seller_id === seller.id;
+          });
+          const itemSubtotal = matchingItems.reduce(
+            (sub: number, it: any) => sub + Number(it.price || 0) * Number(it.quantity || 1),
+            0
+          );
+          return sum + itemSubtotal;
+        }, 0);
+
+        const sellerReviews = allReviews.filter((r) => {
+          if (r.seller_id === seller.id) return true;
+          const prod = r.product_id ? productsById.get(r.product_id) : undefined;
+          return prod && prod.seller_id === seller.id;
+        });
+
+        const avgRating =
+          sellerReviews.length > 0
+            ? Number(
+                (
+                  sellerReviews.reduce((acc, r) => acc + Number(r.rating || 5), 0) /
+                  sellerReviews.length
+                ).toFixed(1)
+              )
+            : 4.9;
+
+        const levelInfo = sellerLevels[seller.id];
+        const sellerAny = seller as any;
+        return {
+          ...seller,
+          primary_category: primaryCategory,
+          total_products: activeProducts.length,
+          total_orders: sellerOrders.length,
+          total_sales: totalRevenue,
+          rating: avgRating,
+          reviews_count: sellerReviews.length,
+          seller_level: levelInfo?.level || sellerAny.seller_level || 'Bronze',
+          seller_level_label: levelInfo?.label || 'Bronze Merchant',
+          seller_badge_url: levelInfo?.badgeUrl || sellerAny.seller_badge_url || null,
+        };
+      });
+
+      res.json({ success: true, sellers: enrichedSellers });
+    } catch (err) {
+      console.error('Error fetching public sellers:', err);
+      res.status(500).json({ success: false, error: 'Failed to fetch public sellers.' });
     }
   });
 
@@ -553,6 +668,11 @@ async function startServer() {
     res.json({ status: 'ok', service: 'AR Market BD Auth API', timestamp: new Date().toISOString() });
   });
 
+  // Ensure unmatched /api/* endpoints always return JSON 404 instead of falling through to SPA HTML
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ success: false, error: 'API endpoint not found.' });
+  });
+
   const isProduction = process.env.NODE_ENV === 'production';
   let viteInstance: any = null;
 
@@ -570,6 +690,38 @@ async function startServer() {
     app.use(async (req, res, next) => {
       try {
         const vite = await vitePromise;
+        const reqPath = (req.url || '').split('?')[0];
+        if (reqPath === '/@vite/client') {
+          delete req.headers['if-none-match'];
+          delete req.headers['if-modified-since'];
+          const origWrite = res.write.bind(res);
+          const origEnd = res.end.bind(res);
+          const chunks: Buffer[] = [];
+          res.write = ((chunk: any, encoding?: any) => {
+            if (chunk) {
+              chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof encoding === 'string' ? (encoding as BufferEncoding) : 'utf8'));
+            }
+            return true;
+          }) as any;
+          res.end = ((chunk?: any, encoding?: any, cb?: any) => {
+            if (chunk && typeof chunk !== 'function') {
+              chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof encoding === 'string' ? (encoding as BufferEncoding) : 'utf8'));
+            }
+            res.write = origWrite;
+            res.end = origEnd;
+            if (res.statusCode === 200 && chunks.length > 0) {
+              let body = Buffer.concat(chunks).toString('utf8');
+              body = body.replace(
+                'transport.connect(createHMRHandler(handleMessage));',
+                '/* HMR WebSocket disabled */'
+              );
+              res.setHeader('Content-Length', Buffer.byteLength(body, 'utf8'));
+              return origEnd(body, typeof chunk === 'function' ? chunk : cb);
+            }
+            const raw = chunks.length > 0 ? Buffer.concat(chunks) : undefined;
+            return origEnd(raw as any, typeof chunk === 'function' ? chunk : cb);
+          }) as any;
+        }
         vite.middlewares(req, res, next);
       } catch (err) {
         next(err);
@@ -595,6 +747,9 @@ async function startServer() {
     // Start private KYC background Sharp converter, temp sweeper & legacy migration
     startKycBackgroundService();
   });
+
+  // Attach Real-Time Live Chat WebSocket Server on /ws/chat
+  attachChatWebSocketServer(server);
 
   // Graceful shutdown handler for process signals
   const shutdown = async (signal: string) => {

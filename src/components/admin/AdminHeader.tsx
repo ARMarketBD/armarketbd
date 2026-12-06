@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   CreditCard,
   ArrowRight,
+  MessagesSquare,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { AdminViewKey } from './AdminSidebar';
@@ -24,8 +25,9 @@ interface AdminNotificationItem {
   description: string;
   time: string;
   unread: boolean;
-  category: 'order' | 'verification' | 'alert' | 'payment';
+  category: 'order' | 'verification' | 'alert' | 'payment' | 'live_chat';
   targetView?: AdminViewKey;
+  sessionId?: string;
 }
 
 interface AdminHeaderProps {
@@ -90,7 +92,12 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
               ? 'order-management'
               : n.targetView === 'seller-withdrawals'
               ? 'payment-requests'
+              : n.targetView === 'contact-support' || n.category === 'ticket'
+              ? 'support-tickets'
+              : n.category === 'live_chat'
+              ? 'live-chat'
               : (n.targetView || 'order-management')) as AdminViewKey,
+            sessionId: n.sessionId || undefined,
           };
         });
 
@@ -132,9 +139,25 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
     await adminApi.markNotificationsRead(item.id);
     window.dispatchEvent(
       new CustomEvent('admin-notification-read-single', {
-        detail: { id: item.id, targetView: item.targetView, category: item.category },
+        detail: {
+          id: item.id,
+          targetView: item.targetView,
+          category: item.category,
+          sessionId: item.sessionId,
+        },
       })
     );
+    if (item.category === 'live_chat' || item.targetView === 'live-chat') {
+      if (item.sessionId) {
+        window.dispatchEvent(
+          new CustomEvent('open-live-chat-session', {
+            detail: { sessionId: item.sessionId },
+          })
+        );
+      }
+      onNavigateView?.('live-chat');
+      return;
+    }
     if (item.targetView && onNavigateView) {
       onNavigateView(item.targetView);
     } else if (onNavigateView) {
@@ -187,12 +210,6 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         return { category: 'Marketplace & E-commerce', page: 'Brand Management' };
       case 'coupon':
         return { category: 'Marketplace & E-commerce', page: 'Coupon Management' };
-      case 'advertisement':
-        return { category: 'Marketplace & E-commerce', page: 'Advertisement Settings' };
-      case 'subscription-settings':
-        return { category: 'Marketplace & E-commerce', page: 'Subscription Settings' };
-      case 'membership-settings':
-        return { category: 'Marketplace & E-commerce', page: 'Membership Settings' };
       case 'manage-product':
         return { category: 'Marketplace & E-commerce', page: 'Manage Product' };
       case 'low-stock-products':
@@ -215,13 +232,9 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
       case 'manage-customers':
         return { category: 'User & Admin Management', page: 'Manage Customers' };
       case 'role-permission':
-        return { category: 'User & Admin Management', page: 'Role & Permission' };
+        return { category: 'User & Admin Management', page: 'Roles & Permissions' };
       case 'admin-management':
-        return { category: 'User & Admin Management', page: 'Admin Management' };
-      case 'ai-moderation':
-        return { category: 'User & Admin Management', page: 'AI Moderation' };
-      case 'group-settings':
-        return { category: 'User & Admin Management', page: 'Group Settings' };
+        return { category: 'User & Admin Management', page: 'Staff Management' };
 
       case 'website-seo':
       case 'seo-general-identity':
@@ -236,37 +249,19 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         return { category: 'Platform & System Settings', page: 'Payment Requests' };
       case 'ip-number-api':
         return { category: 'Platform & System Settings', page: 'IP Number API' };
-      case 'email-sms':
-        return { category: 'Platform & System Settings', page: 'Email & SMS' };
+      case 'live-chat':
+        return { category: 'Support & Live Chat', page: 'Live Chat' };
       case 'chat-settings':
         return { category: 'Platform & System Settings', page: 'Chat Settings' };
-      case 'currency-settings':
-        return { category: 'Platform & System Settings', page: 'Currency Settings' };
-      case 'security-backup':
-        return { category: 'Platform & System Settings', page: 'Security & Backup' };
-      case 'system-utility':
-        return { category: 'Platform & System Settings', page: 'System Utility' };
-      case 'maintenance-mode':
-        return { category: 'Platform & System Settings', page: 'Maintenance Mode' };
-      case 'terms-privacy':
-        return { category: 'Platform & System Settings', page: 'Terms & Privacy' };
       case 'social-footer':
       case 'social-footer-links':
         return { category: 'Platform & System Settings', page: 'Social & Footer Links' };
       case 'slider-settings':
         return { category: 'Platform & System Settings', page: 'Slider Settings' };
-      case 'file-manager':
-        return { category: 'Platform & System Settings', page: 'File Manager' };
-      case 'database-management':
-        return { category: 'Platform & System Settings', page: 'Database Management' };
-      case 'push-notifications':
-        return { category: 'Platform & System Settings', page: 'Push Notification Settings' };
       case 'review-rating':
         return { category: 'Platform & System Settings', page: 'Review & Rating Settings' };
-      case 'spam-protection':
-        return { category: 'Platform & System Settings', page: 'Spam Protection & Auto Ban' };
-      case 'contact-support':
-        return { category: 'Platform & System Settings', page: 'Contact & Support' };
+      case 'support-tickets':
+        return { category: 'Platform & System Settings', page: 'Support Ticket' };
       default:
         return { category: 'Admin Panel', page: 'Dashboard Overview' };
     }
@@ -374,7 +369,9 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                         >
                           {/* Category Icon */}
                           <div className={`w-8 h-8 rounded-xl shrink-0 flex items-center justify-center mt-0.5 ${
-                            item.category === 'verification'
+                            item.category === 'live_chat'
+                              ? 'bg-[#008080]/10 text-[#008080] border border-[#008080]/30'
+                              : item.category === 'verification'
                               ? 'bg-amber-50 text-amber-600 border border-amber-200/60'
                               : item.category === 'order'
                               ? 'bg-blue-50 text-blue-600 border border-blue-200/60'
@@ -382,6 +379,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                               ? 'bg-emerald-50 text-emerald-600 border border-emerald-200/60'
                               : 'bg-rose-50 text-rose-600 border border-rose-200/60'
                           }`}>
+                            {item.category === 'live_chat' && <MessagesSquare className="w-4 h-4" />}
                             {item.category === 'verification' && <BadgeCheck className="w-4 h-4" />}
                             {item.category === 'order' && <ShoppingBag className="w-4 h-4" />}
                             {item.category === 'payment' && <CreditCard className="w-4 h-4" />}

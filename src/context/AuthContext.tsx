@@ -81,14 +81,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshUser = useCallback(async () => {
     const startEpoch = authEpochRef.current;
     try {
-      let currentUser = await authApi.getMe();
-      if (!currentUser && !isLoggingOutRef.current && authEpochRef.current === startEpoch) {
-        // If access token is expired or not set, try rotating with refresh cookie
-        const refreshed = await authApi.refreshToken();
-        if (refreshed && !isLoggingOutRef.current && authEpochRef.current === startEpoch) {
-          currentUser = await authApi.getMe();
-        }
-      }
+      const currentUser = await authApi.getMe();
       if (!isLoggingOutRef.current && authEpochRef.current === startEpoch) {
         setUser(currentUser);
       }

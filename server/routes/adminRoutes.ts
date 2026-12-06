@@ -1458,16 +1458,31 @@ adminRouter.get('/notifications', (req: Request, res: Response): void => {
         };
       }
 
-      // Accept valid real notification categories (order, verification, alert, payment, ticket, etc.)
-      if (['order', 'verification', 'alert', 'payment', 'ticket'].includes(category) || title || desc) {
+      // Accept valid real notification categories (order, verification, alert, payment, ticket, live_chat, etc.)
+      if (['order', 'verification', 'alert', 'payment', 'ticket', 'live_chat'].includes(category) || title || desc) {
         return {
           id: n.id || `notif_${Math.random().toString(36).substring(2, 7)}`,
           title: title || 'System Notification',
           description: desc,
           message: desc,
           category: category || 'alert',
-          targetView: n.targetView || (category === 'verification' ? 'seller-verification' : category === 'ticket' ? 'contact-support' : 'orders'),
-          type: (n.type as any) || (category === 'verification' ? 'warning' : category === 'ticket' ? 'error' : 'info'),
+          targetView:
+            (n.targetView === 'contact-support' ? 'support-tickets' : n.targetView) ||
+            (category === 'live_chat'
+              ? 'live-chat'
+              : category === 'verification'
+              ? 'seller-verification'
+              : category === 'ticket'
+              ? 'support-tickets'
+              : 'orders'),
+          sessionId: n.sessionId || undefined,
+          type:
+            (n.type as any) ||
+            (category === 'verification'
+              ? 'warning'
+              : category === 'ticket'
+              ? 'error'
+              : 'info'),
           unread: !isRead,
           read: isRead,
           time: n.time || 'Just now',
@@ -1519,7 +1534,8 @@ adminRouter.patch('/notifications/mark-read', (req: Request, res: Response): voi
             (n.category === 'order' || n.targetView === 'order-management' || n.targetView === 'orders')) ||
           (targetView === 'seller-verification' && (n.category === 'verification' || n.targetView === 'seller-verification')) ||
           (targetView === 'advance-payment-orders' && (n.category === 'payment' || n.targetView === 'advance-payment-orders')) ||
-          (targetView === 'confirmation-calls' && (n.category === 'alert' || n.targetView === 'confirmation-calls'))
+          (targetView === 'confirmation-calls' && (n.category === 'alert' || n.targetView === 'confirmation-calls')) ||
+          (targetView === 'live-chat' && (n.category === 'live_chat' || n.targetView === 'live-chat'))
             ? { ...n, unread: false, read: true }
             : n
         );
@@ -3943,6 +3959,8 @@ const CORE_ADMIN_PERMISSIONS = [
   { key: 'payment-requests', label: 'Seller Payment Requests', group: 'Finance' },
   { key: 'commission-settings', label: 'Commission Settings', group: 'Finance' },
   { key: 'marketplace-settings', label: 'Marketplace Settings', group: 'Marketplace' },
+  { key: 'live-chat', label: 'Live Chat Support', group: 'Support & Chat' },
+  { key: 'chat-settings', label: 'Chat Settings & FAQ', group: 'Support & Chat' },
 ];
 
 adminRouter.get('/employees', (req: Request, res: Response): void => {
@@ -3964,6 +3982,9 @@ adminRouter.get('/employees', (req: Request, res: Response): void => {
         email: u.email,
         phone: u.phone || '',
         admin_type: u.admin_type || 'super_admin',
+        designation:
+          (u.designation && u.designation.trim()) ||
+          (u.admin_type === 'employee' ? 'Support Specialist' : 'Super Administrator'),
         permissions: Array.isArray(u.permissions) ? u.permissions : [],
         created_at: u.created_at,
       }));
@@ -4005,6 +4026,11 @@ adminRouter.post('/employees', async (req: Request, res: Response): Promise<void
     const name = String(req.body?.name || '').trim();
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
+    const designation =
+      String(req.body?.designation || '')
+        .replace(/[<>]/g, '')
+        .trim()
+        .slice(0, 80) || 'Support Specialist';
     const permissions = Array.isArray(req.body?.permissions)
       ? req.body.permissions.map((p: unknown) => String(p).trim()).filter(Boolean)
       : [];
@@ -4032,6 +4058,7 @@ adminRouter.post('/employees', async (req: Request, res: Response): Promise<void
       password_hash,
       role: 'admin',
       admin_type: 'employee',
+      designation,
       permissions,
       is_verified: true,
       verification_token: null,
@@ -4050,6 +4077,7 @@ adminRouter.post('/employees', async (req: Request, res: Response): Promise<void
         name: created.name,
         email: created.email,
         admin_type: created.admin_type,
+        designation: created.designation || designation,
         permissions: created.permissions || [],
         created_at: created.created_at,
       },
@@ -4083,6 +4111,13 @@ adminRouter.put('/employees/:id/permissions', (req: Request, res: Response): voi
       req.body?.admin_type === 'super_admin' || req.body?.admin_type === 'employee'
         ? req.body.admin_type
         : target.admin_type || 'employee';
+    const nextDesignation =
+      req.body?.designation !== undefined
+        ? String(req.body.designation)
+            .replace(/[<>]/g, '')
+            .trim()
+            .slice(0, 80) || (nextAdminType === 'employee' ? 'Support Specialist' : 'Super Administrator')
+        : target.designation || (nextAdminType === 'employee' ? 'Support Specialist' : 'Super Administrator');
 
     if (target.id === req.user?.id && nextAdminType !== 'super_admin') {
       res.status(400).json({ success: false, error: 'You cannot downgrade your own Super Admin role.' });
@@ -4091,6 +4126,7 @@ adminRouter.put('/employees/:id/permissions', (req: Request, res: Response): voi
 
     const updated = db.updateUser(target.id, {
       admin_type: nextAdminType,
+      designation: nextDesignation,
       permissions,
     });
 
@@ -4101,9 +4137,10 @@ adminRouter.put('/employees/:id/permissions', (req: Request, res: Response): voi
         name: updated!.name,
         email: updated!.email,
         admin_type: updated!.admin_type,
+        designation: updated!.designation || nextDesignation,
         permissions: updated!.permissions || [],
       },
-      message: 'Employee permissions updated successfully.',
+      message: 'Employee permissions and designation updated successfully.',
     });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error?.message || 'Failed to update permissions.' });

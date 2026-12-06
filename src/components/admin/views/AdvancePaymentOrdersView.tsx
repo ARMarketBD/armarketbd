@@ -20,6 +20,14 @@ import {
 import { adminApi, OrderRecord } from '../../../services/adminApi';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
+import { DateFilterExportBar } from '../DateFilterExportBar';
+import {
+  DateRangeFilter,
+  buildCsvContent,
+  triggerCsvDownload,
+  isDateWithinRange,
+  generateExportFileName,
+} from '../../../utils/csvExport';
 
 interface AdvancePaymentOrdersViewProps {
   onShowToast: (msg: string) => void;
@@ -33,6 +41,7 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [verificationFilter, setVerificationFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
+  const [dateRange, setDateRange] = useState<DateRangeFilter>({ startDate: '', endDate: '' });
   const [selectedOrderForAudit, setSelectedOrderForAudit] = useState<OrderRecord | null>(null);
   const [auditNotes, setAuditNotes] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -191,16 +200,21 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
     return hasAdvance;
   });
 
-  const pendingCount = advanceOrders.filter(
+  // Records filtered by date range only (used for CSV export and active range stats)
+  const dateFilteredAdvanceOrders = advanceOrders.filter((o) =>
+    isDateWithinRange(o.created_at, dateRange)
+  );
+
+  const pendingCount = dateFilteredAdvanceOrders.filter(
     (o) => o.payment_status === 'advance_pending' || o.status === 'pending_for_advance'
   ).length;
-  const verifiedCount = advanceOrders.filter(
+  const verifiedCount = dateFilteredAdvanceOrders.filter(
     (o) =>
       o.payment_status === 'advance_verified' ||
       o.payment_status === 'full_verified' ||
       o.status === 'paid_advance'
   ).length;
-  const totalAdvanceCollected = advanceOrders
+  const totalAdvanceCollected = dateFilteredAdvanceOrders
     .filter(
       (o) =>
         o.payment_status === 'advance_verified' ||
@@ -208,11 +222,11 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
         o.status === 'paid_advance'
     )
     .reduce((sum, o) => sum + (o.paid_amount || o.advance_amount || 0), 0);
-  const totalDuePending = advanceOrders
+  const totalDuePending = dateFilteredAdvanceOrders
     .filter((o) => o.payment_status !== 'cancelled' && o.status !== 'delivered')
     .reduce((sum, o) => sum + (o.due_amount || 0), 0);
 
-  const filteredOrders = advanceOrders.filter((o) => {
+  const filteredOrders = dateFilteredAdvanceOrders.filter((o) => {
     // Status Filter
     if (
       verificationFilter === 'pending' &&
@@ -245,9 +259,60 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
 
   const advancePagination = usePagination({
     totalItems: filteredOrders.length,
-    resetKey: [verificationFilter, searchQuery],
+    resetKey: [verificationFilter, searchQuery, dateRange.startDate, dateRange.endDate],
   });
   const paginatedOrders = advancePagination.paginateItems(filteredOrders);
+
+  // CSV Export strictly by All Data OR Date Filter only (ignoring active search & status filter)
+  const handleExportAdvanceOrdersCsv = () => {
+    if (dateFilteredAdvanceOrders.length === 0) {
+      onShowToast('No advance payment orders found in selected date range to export.');
+      return;
+    }
+
+    const headers = [
+      'Order ID',
+      'Order Date',
+      'Segment',
+      'Buyer Name',
+      'Buyer Phone',
+      'District / Location',
+      'Grand Total (BDT)',
+      'Payment Choice',
+      'Advance Rate (%)',
+      'Advance Paid (BDT)',
+      'Due Amount (BDT)',
+      'Transaction ID (TrxID)',
+      'Sender Number',
+      'Payment Gateway',
+      'Payment Status',
+      'Order Status',
+    ];
+
+    const rows = dateFilteredAdvanceOrders.map((ord) => [
+      ord.id,
+      new Date(ord.created_at).toLocaleString('en-GB'),
+      ord.order_segment || 'N/A',
+      ord.buyer_name,
+      ord.buyer_phone || ord.sender_number || '',
+      ord.buyer_district || 'Dhaka',
+      ord.total_amount,
+      ord.payment_choice === 'full' ? 'Full Payment' : 'Advance Payment',
+      ord.payment_choice === 'full' ? 100 : (ord.advance_percent || 20),
+      ord.paid_amount || ord.advance_amount || 0,
+      ord.due_amount || 0,
+      getOrderTrxId(ord) || 'N/A',
+      getOrderSenderPhone(ord) || '',
+      getOrderGatewayName(ord),
+      ord.payment_status || 'advance_pending',
+      ord.status,
+    ]);
+
+    const filename = generateExportFileName('advance-payment-orders', dateRange);
+    const csvContent = buildCsvContent(headers, rows);
+    triggerCsvDownload(filename, csvContent);
+    onShowToast(`Exported ${dateFilteredAdvanceOrders.length} advance payment orders to CSV.`);
+  };
 
   return (
     <div className="space-y-6">
@@ -273,6 +338,15 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          <DateFilterExportBar
+            dateRange={dateRange}
+            onApplyDateRange={setDateRange}
+            onResetDateRange={() => setDateRange({ startDate: '', endDate: '' })}
+            onExportCsv={handleExportAdvanceOrdersCsv}
+            filteredCount={dateFilteredAdvanceOrders.length}
+            totalAvailableCount={advanceOrders.length}
+            sectionName="Advance Payment Orders"
+          />
           <button
             type="button"
             onClick={loadOrders}

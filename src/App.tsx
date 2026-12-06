@@ -185,6 +185,16 @@ export default function App() {
       const res = await fetch('/api/products/public', { signal });
       if (signal?.aborted) return;
       if (res.ok) {
+        const contentType = res.headers?.get?.('content-type') || '';
+        if (contentType.includes('text/html')) {
+          if (attempt === 0) {
+            await new Promise((r) => setTimeout(r, 400));
+            if (!signal?.aborted) {
+              return fetchDynamicProducts(signal, 1);
+            }
+          }
+          return;
+        }
         const data = await res.json();
         if (data.success && Array.isArray(data.products)) {
           // Map database products to frontend Product format

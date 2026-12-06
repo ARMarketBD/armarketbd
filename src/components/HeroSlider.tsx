@@ -22,6 +22,12 @@ import {
   SLIDERS_UPDATED_EVENT,
 } from '../services/sliderService';
 import { OptimizedImage } from './OptimizedImage';
+import {
+  liveChatApi,
+  ChatSettings,
+  DEFAULT_CHAT_SETTINGS,
+  CHAT_CONFIG_UPDATED_EVENT,
+} from '../services/liveChatApi';
 
 interface HeroSliderProps {
   onShopNow: () => void;
@@ -48,6 +54,25 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
     const active = sliderService.getSideBanners().filter((s) => s.isActive);
     return active.length > 0 ? active : [];
   });
+
+  const [chatSettings, setChatSettings] = useState<ChatSettings>(DEFAULT_CHAT_SETTINGS);
+
+  // Sync Hero Live Chat card branding with Admin Chat Settings
+  useEffect(() => {
+    let active = true;
+    liveChatApi.getPublicConfig().then((cfg) => {
+      if (active && cfg?.settings) setChatSettings(cfg.settings);
+    });
+    const onConfigUpdate = (ev: Event) => {
+      const custom = ev as CustomEvent;
+      if (custom.detail?.settings) setChatSettings(custom.detail.settings);
+    };
+    window.addEventListener(CHAT_CONFIG_UPDATED_EVENT, onConfigUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener(CHAT_CONFIG_UPDATED_EVENT, onConfigUpdate);
+    };
+  }, []);
 
   // Listen to Admin Panel live updates
   useEffect(() => {
@@ -377,8 +402,8 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
               ))
             ) : (
               <OptimizedImage
-                src={sobaiAvatarImg}
-                alt="Side Banner Background"
+                src={chatSettings.logo_url || sobaiAvatarImg}
+                alt={chatSettings.assistant_name || 'Live Chat Background'}
                 priority
                 sizes="(max-width: 1024px) 100vw, 25vw"
                 className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
@@ -391,21 +416,24 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
                 <div className="flex items-center gap-2">
                   <span
                     className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider text-white shadow-2xs"
-                    style={{ backgroundColor: activeSideCard?.badgeColor || '#0f766e' }}
+                    style={{
+                      backgroundColor:
+                        chatSettings.theme_color || activeSideCard?.badgeColor || '#008080',
+                    }}
                   >
-                    {activeSideCard?.badge || 'AI ASSISTANT'}
+                    {activeSideCard?.badge || 'LIVE SUPPORT'}
                   </span>
-                  <span className="text-xs font-bold text-teal-200">
-                    Meet Sobai AI
+                  <span className="text-xs font-bold text-teal-200 truncate">
+                    Meet {chatSettings.assistant_name || 'Sobai AI'}
                   </span>
                 </div>
 
                 <h2 className="text-lg sm:text-xl font-black text-white tracking-tight font-display leading-snug">
-                  Your Smart Shopping Assistant
+                  {chatSettings.subtitle || 'Your Smart Shopping Assistant'}
                 </h2>
 
                 <p className="text-xs font-medium text-teal-100 leading-relaxed line-clamp-2">
-                  Need help finding deals, wholesale bulk pricing, or tracking import parcels? Ask Sobai AI now!
+                  Need help finding deals, wholesale bulk pricing, or tracking import parcels? Chat with our support team now!
                 </p>
               </div>
 
@@ -415,11 +443,26 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
                     e.stopPropagation();
                     onOpenAIAssistant?.();
                   }}
-                  className="inline-flex items-center justify-center gap-1.5 px-4.5 py-2 text-xs font-extrabold text-[#064e3b] bg-white hover:bg-teal-50 rounded-full shadow-md transition-all cursor-pointer hover:scale-105"
+                  className="inline-flex items-center justify-center gap-1.5 px-4.5 py-2 text-xs font-extrabold bg-white hover:bg-teal-50 rounded-full shadow-md transition-all cursor-pointer hover:scale-105"
+                  style={{ color: chatSettings.theme_color || '#008080' }}
                 >
-                  <Bot className="w-4 h-4 text-[#0f766e]" />
+                  {chatSettings.logo_url ? (
+                    <img
+                      src={chatSettings.logo_url}
+                      alt={chatSettings.assistant_name}
+                      className="w-4 h-4 rounded-full object-cover"
+                    />
+                  ) : (
+                    <Bot
+                      className="w-4 h-4"
+                      style={{ color: chatSettings.theme_color || '#008080' }}
+                    />
+                  )}
                   <span>Chat Now</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#0f766e]" />
+                  <ArrowRight
+                    className="w-3.5 h-3.5"
+                    style={{ color: chatSettings.theme_color || '#008080' }}
+                  />
                 </span>
               </div>
             </div>

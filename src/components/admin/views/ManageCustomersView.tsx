@@ -15,6 +15,14 @@ import {
 import { adminApi, CustomerRecord } from '../../../services/adminApi';
 import { PaginationControl } from '../../PaginationControl';
 import { usePagination } from '../../../hooks/usePagination';
+import { DateFilterExportBar } from '../DateFilterExportBar';
+import {
+  DateRangeFilter,
+  buildCsvContent,
+  triggerCsvDownload,
+  isDateWithinRange,
+  generateExportFileName,
+} from '../../../utils/csvExport';
 
 interface ManageCustomersViewProps {
   onShowToast: (msg: string) => void;
@@ -24,6 +32,7 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [dateRange, setDateRange] = useState<DateRangeFilter>({ startDate: '', endDate: '' });
 
   const loadCustomers = async () => {
     try {
@@ -44,7 +53,12 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
     loadCustomers();
   }, []);
 
-  const filtered = customers.filter((c) => {
+  // Records filtered by date range only (used for CSV export and active range counts)
+  const dateFilteredCustomers = customers.filter((c) =>
+    isDateWithinRange(c.created_at, dateRange)
+  );
+
+  const filtered = dateFilteredCustomers.filter((c) => {
     const query = searchQuery.trim().toLowerCase();
     if (!query) return true;
     return (
@@ -57,9 +71,48 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
 
   const customersPagination = usePagination({
     totalItems: filtered.length,
-    resetKey: [searchQuery],
+    resetKey: [searchQuery, dateRange.startDate, dateRange.endDate],
   });
   const paginatedCustomers = customersPagination.paginateItems(filtered);
+
+  // CSV Export strictly by All Data OR Date Filter only (ignoring active search query)
+  const handleExportCustomersCsv = () => {
+    if (dateFilteredCustomers.length === 0) {
+      onShowToast('No customers found in selected date range to export.');
+      return;
+    }
+
+    const headers = [
+      'Customer ID',
+      'Account ID',
+      'Customer Name',
+      'Email',
+      'Phone Number',
+      'Verification Status',
+      'Total Orders',
+      'Total Spent (BDT)',
+      'Joined Date',
+      'Address',
+    ];
+
+    const rows = dateFilteredCustomers.map((c) => [
+      c.customer_id,
+      c.id,
+      c.name,
+      c.email,
+      c.phone || 'Not provided',
+      c.is_verified ? 'Verified' : 'Unverified',
+      c.orderCount || 0,
+      c.totalSpent || 0,
+      new Date(c.created_at).toLocaleDateString('en-GB'),
+      c.address || 'Not provided',
+    ]);
+
+    const filename = generateExportFileName('customers', dateRange);
+    const csvContent = buildCsvContent(headers, rows);
+    triggerCsvDownload(filename, csvContent);
+    onShowToast(`Exported ${dateFilteredCustomers.length} customers to CSV.`);
+  };
 
   return (
     <div className="space-y-6">
@@ -80,14 +133,25 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={loadCustomers}
-          className="px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-        >
-          <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
-          <span>Refresh Customers</span>
-        </button>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <DateFilterExportBar
+            dateRange={dateRange}
+            onApplyDateRange={setDateRange}
+            onResetDateRange={() => setDateRange({ startDate: '', endDate: '' })}
+            onExportCsv={handleExportCustomersCsv}
+            filteredCount={dateFilteredCustomers.length}
+            totalAvailableCount={customers.length}
+            sectionName="Customers"
+          />
+          <button
+            type="button"
+            onClick={loadCustomers}
+            className="px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh Customers</span>
+          </button>
+        </div>
       </div>
 
       {/* Search Bar */}

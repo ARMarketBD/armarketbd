@@ -3,18 +3,32 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { Readable } from 'node:stream';
+// @ts-ignore
 import { Disk, DriveManager } from 'flydrive';
+// @ts-ignore
 import { FSDriver } from 'flydrive/drivers/fs';
+// @ts-ignore
 import { S3Driver } from 'flydrive/drivers/s3';
-import type {
-  CopyMoveOptions,
-  DriverContract,
-  ObjectMetaData,
-  ObjectVisibility,
-  ReadOptions,
-  SignedURLOptions,
-  WriteOptions,
-} from 'flydrive/types';
+export type StorageVisibility = 'public' | 'private';
+export type ObjectVisibility = StorageVisibility;
+export type ObjectMetaData = {
+  contentType?: string;
+  contentLength: number;
+  etag: string;
+  lastModified: Date;
+};
+export type WriteOptions = {
+  visibility?: StorageVisibility;
+  contentType?: string;
+  contentLength?: number;
+  [key: string]: any;
+};
+export type CopyMoveOptions = WriteOptions & { destinationBucket?: string };
+export type ReadOptions = { range?: { start?: number; end?: number } };
+export type SignedURLOptions = { expiresIn?: string | number; [key: string]: any };
+export type DriverContract = any;
+
+
 import {
   CustomDiskConfig,
   DiskConfig,

@@ -492,7 +492,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       icon: Users2,
       color: 'text-blue-600',
       bgColor: 'bg-blue-50 border-blue-100',
-      actionView: 'group-settings' as AdminViewKey,
+      actionView: 'manage-market-feed' as AdminViewKey,
     },
     {
       label: 'Group Posts',

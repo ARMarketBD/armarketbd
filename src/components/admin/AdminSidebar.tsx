@@ -16,32 +16,17 @@ import {
   FolderTree,
   Tag,
   TicketPercent,
-  Megaphone,
-  Sparkles,
-  Crown,
   Package,
   Store,
   Users,
   UserCheck,
   ShieldCheck,
   UserCog,
-  Bot,
-  Users2,
   Globe,
-  Mail,
   MessagesSquare,
-  Coins,
-  ShieldAlert,
-  Wrench,
   AlertTriangle,
-  FileCheck2,
   Share2,
-  FolderOpen,
-  Database,
-  BellRing,
   Star,
-  Ban,
-  HelpCircle,
   LogOut,
   ChevronDown,
   ChevronRight,
@@ -83,9 +68,6 @@ export type AdminViewKey =
   | 'category'
   | 'brand'
   | 'coupon'
-  | 'advertisement'
-  | 'subscription-settings'
-  | 'membership-settings'
   | 'manage-product'
   | 'low-stock-products'
   | 'blog-management'
@@ -104,8 +86,6 @@ export type AdminViewKey =
   | 'manage-customers'
   | 'role-permission'
   | 'admin-management'
-  | 'ai-moderation'
-  | 'group-settings'
   // Platform & System Settings
   | 'website-seo'
   | 'seo-general-identity'
@@ -113,23 +93,13 @@ export type AdminViewKey =
   | 'seo-robots-txt'
   | 'payment-requests'
   | 'ip-number-api'
-  | 'email-sms'
+  | 'live-chat'
   | 'chat-settings'
-  | 'currency-settings'
-  | 'security-backup'
-  | 'system-utility'
-  | 'maintenance-mode'
-  | 'terms-privacy'
   | 'social-footer'
   | 'slider-settings'
   | 'social-footer-links'
-  | 'file-manager'
-  | 'database-management'
-  | 'push-notifications'
   | 'review-rating'
-  | 'spam-protection'
-  | 'support-tickets'
-  | 'contact-support';
+  | 'support-tickets';
 
 interface SidebarMenuItem {
   key: AdminViewKey;
@@ -163,6 +133,7 @@ interface AdminSidebarProps {
   pendingWithdrawalsCount?: number;
   pendingFeedReportsCount?: number;
   lowStockProductsCount?: number;
+  liveChatUnreadCount?: number;
 }
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
@@ -179,6 +150,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   pendingWithdrawalsCount = 0,
   pendingFeedReportsCount = 0,
   lowStockProductsCount = 0,
+  liveChatUnreadCount = 0,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [seoExpanded, setSeoExpanded] = useState(
@@ -230,6 +202,26 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     }
     return !user.admin_type || user.admin_type === 'super_admin';
   }, [user, normalizedPerms]);
+
+  const canSeeLiveChat = useMemo(() => {
+    if (!user || user.role !== 'admin') return false;
+    if (isSuperAdminOrGeneral) return true;
+    return (
+      normalizedPerms.includes('all') ||
+      normalizedPerms.includes('super_admin_access') ||
+      normalizedPerms.includes('live-chat')
+    );
+  }, [user, isSuperAdminOrGeneral, normalizedPerms]);
+
+  const canSeeChatSettings = useMemo(() => {
+    if (!user || user.role !== 'admin') return false;
+    if (isSuperAdminOrGeneral) return true;
+    return (
+      normalizedPerms.includes('all') ||
+      normalizedPerms.includes('super_admin_access') ||
+      normalizedPerms.includes('chat-settings')
+    );
+  }, [user, isSuperAdminOrGeneral, normalizedPerms]);
 
   const levelPermissions = useMemo(() => {
     if (!user || user.role !== 'admin') {
@@ -411,9 +403,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         { key: 'category', label: 'Category', icon: FolderTree },
         { key: 'brand', label: 'Brand Settings', icon: Tag },
         { key: 'coupon', label: 'Coupon', icon: TicketPercent },
-        { key: 'advertisement', label: 'Advertisement', icon: Megaphone },
-        { key: 'subscription-settings', label: 'Subscription Settings', icon: Sparkles },
-        { key: 'membership-settings', label: 'Membership Settings', icon: Crown },
         { key: 'manage-product', label: 'Manage Product', icon: Package },
         {
           key: 'low-stock-products',
@@ -466,10 +455,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           badge: newCustomersCount > 0 ? newCustomersCount : undefined,
           badgeColor: 'bg-rose-500 text-white font-black animate-pulse shadow-xs',
         },
-        { key: 'role-permission', label: 'Role & Permission', icon: ShieldCheck },
-        { key: 'admin-management', label: 'Admin Management', icon: UserCog },
-        { key: 'ai-moderation', label: 'AI Moderation', icon: Bot },
-        { key: 'group-settings', label: 'Group Settings', icon: Users2 },
+        { key: 'role-permission', label: 'Roles & Permissions', icon: ShieldCheck },
+        { key: 'admin-management', label: 'Staff Management', icon: UserCog },
       ],
     },
     {
@@ -493,13 +480,20 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           badgeColor: 'bg-amber-400 text-slate-900 font-bold',
         },
         { key: 'ip-number-api', label: 'IP Number API', icon: PhoneCall },
-        { key: 'email-sms', label: 'Email & SMS', icon: Mail },
-        { key: 'chat-settings', label: 'Chat Settings', icon: MessagesSquare },
-        { key: 'currency-settings', label: 'Currency Settings', icon: Coins },
-        { key: 'security-backup', label: 'Security & Backup', icon: ShieldAlert },
-        { key: 'system-utility', label: 'System Utility', icon: Wrench },
-        { key: 'maintenance-mode', label: 'Maintenance Mode', icon: AlertTriangle },
-        { key: 'terms-privacy', label: 'Terms & Privacy', icon: FileCheck2 },
+        ...(canSeeLiveChat
+          ? [
+              {
+                key: 'live-chat' as AdminViewKey,
+                label: 'Live Chat',
+                icon: MessagesSquare,
+                badge: liveChatUnreadCount > 0 ? liveChatUnreadCount : undefined,
+                badgeColor: 'bg-[#008080] text-white font-bold',
+              },
+            ]
+          : []),
+        ...(canSeeChatSettings
+          ? [{ key: 'chat-settings' as AdminViewKey, label: 'Chat Settings', icon: Sliders }]
+          : []),
         {
           key: 'social-footer',
           label: 'Social & Footer',
@@ -509,16 +503,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             { key: 'social-footer-links', label: 'Social & Footer Links', icon: Share2 },
           ],
         },
-        { key: 'file-manager', label: 'File Manager', icon: FolderOpen },
-        { key: 'database-management', label: 'Database Management', icon: Database },
-        { key: 'push-notifications', label: 'Push Notification Settings', icon: BellRing },
         { key: 'review-rating', label: 'Review & Rating Settings', icon: Star },
-        { key: 'spam-protection', label: 'Spam Protection & Auto Ban', icon: Ban },
         { key: 'support-tickets', label: 'Support Ticket', icon: Ticket },
-        { key: 'contact-support', label: 'Contact & Support', icon: HelpCircle },
       ],
     },
-  ], [canSeeAnalyticsMenu, canSeeCommissionSettings, levelPermissions, locationPermissions, pendingVerificationsCount, newSellersCount, newCustomersCount, liveCallsCount, pendingAdvanceCount, pendingWithdrawalsCount, pendingFeedReportsCount, lowStockProductsCount]);
+  ], [canSeeAnalyticsMenu, canSeeCommissionSettings, canSeeLiveChat, canSeeChatSettings, levelPermissions, locationPermissions, pendingVerificationsCount, newSellersCount, newCustomersCount, liveCallsCount, pendingAdvanceCount, pendingWithdrawalsCount, pendingFeedReportsCount, lowStockProductsCount, liveChatUnreadCount]);
 
   // Filter items if user uses sidebar search
   const filteredCategories = useMemo(() => {
@@ -610,7 +599,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search 35+ settings..."
+              placeholder="Search settings..."
               className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 text-slate-800 placeholder-slate-400 rounded-lg border border-slate-200 focus:outline-none focus:border-[#008080] focus:bg-white focus:ring-1 focus:ring-[#008080]/20"
             />
             {searchQuery && (

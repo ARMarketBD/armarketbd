@@ -27,6 +27,14 @@ import { courierService } from '../../../services/courierService';
 import { PaginationControl } from '../../PaginationControl';
 import { usePagination } from '../../../hooks/usePagination';
 import { InvoiceView } from '../../InvoiceView';
+import { DateFilterExportBar } from '../DateFilterExportBar';
+import {
+  DateRangeFilter,
+  buildCsvContent,
+  triggerCsvDownload,
+  isDateWithinRange,
+  generateExportFileName,
+} from '../../../utils/csvExport';
 
 interface OrderManagementViewProps {
   onShowToast: (msg: string) => void;
@@ -40,6 +48,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
   const [activeTab, setActiveTab] = useState<FilterTabKey>('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [dateRange, setDateRange] = useState<DateRangeFilter>({ startDate: '', endDate: '' });
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   // Active IVR Order Management Modal
@@ -334,17 +343,22 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
 
   const actionableOrders = orders.filter(isOrderActionableInManagement);
 
-  // Counts for tabs
+  // Date-filtered orders (used for CSV export and active range tab counts)
+  const dateFilteredActionableOrders = actionableOrders.filter((o) =>
+    isDateWithinRange(o.created_at, dateRange)
+  );
+
+  // Counts for tabs based on date filtered records
   const tabCounts = {
-    all: actionableOrders.length,
-    retail: actionableOrders.filter(isOrderRetail).length,
-    wholesale: actionableOrders.filter(isOrderWholesale).length,
-    import: actionableOrders.filter(isOrderImport).length,
-    delivered: actionableOrders.filter((o) => o.status === 'delivered').length,
-    cancelled: actionableOrders.filter((o) => o.status === 'cancelled').length,
+    all: dateFilteredActionableOrders.length,
+    retail: dateFilteredActionableOrders.filter(isOrderRetail).length,
+    wholesale: dateFilteredActionableOrders.filter(isOrderWholesale).length,
+    import: dateFilteredActionableOrders.filter(isOrderImport).length,
+    delivered: dateFilteredActionableOrders.filter((o) => o.status === 'delivered').length,
+    cancelled: dateFilteredActionableOrders.filter((o) => o.status === 'cancelled').length,
   };
 
-  const filtered = actionableOrders.filter((o) => {
+  const filtered = dateFilteredActionableOrders.filter((o) => {
     // Tab Filter
     if (activeTab === 'retail' && !isOrderRetail(o)) return false;
     if (activeTab === 'wholesale' && !isOrderWholesale(o)) return false;
@@ -371,9 +385,95 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
 
   const ordersPagination = usePagination({
     totalItems: filtered.length,
-    resetKey: [activeTab, statusFilter, searchQuery],
+    resetKey: [activeTab, statusFilter, searchQuery, dateRange.startDate, dateRange.endDate],
   });
   const paginatedOrders = ordersPagination.paginateItems(filtered);
+
+  const formatOrderItemsSummary = (items: OrderRecord['items']): string => {
+    if (!items || items.length === 0) return 'No items';
+    return items
+      .map((item) => {
+        const parts: string[] = [`${item.title || 'Product'} (Qty: ${item.quantity || 1})`];
+        const i = item as any;
+        if (i.packaging_type === 'per_carton') {
+          const totalPcs = Number(i.total_pieces || (item.quantity * Number(i.pieces_per_carton_snapshot || 1)));
+          parts.push(`[${totalPcs} pcs]`);
+        }
+        if (i.selected_color) parts.push(`Color: ${i.selected_color}`);
+        if (i.selected_size) parts.push(`Size: ${i.selected_size}`);
+        if (i.selected_shipping_method && i.selected_shipping_method !== 'legacy') {
+          parts.push(`Ship: ${i.selected_shipping_method.toUpperCase()}`);
+        }
+        return parts.join(' ');
+      })
+      .join(' | ');
+  };
+
+  // CSV Export strictly by All Data OR Date Filter only (ignoring active search & status filter)
+  const handleExportOrdersCsv = () => {
+    if (dateFilteredActionableOrders.length === 0) {
+      onShowToast('No orders found in selected date range to export.');
+      return;
+    }
+
+    const headers = [
+      'Order ID',
+      'Order Date',
+      'Segment',
+      'Buyer Name',
+      'Customer ID',
+      'Buyer Phone',
+      'District',
+      'Delivery Address',
+      'Total Items',
+      'Items Summary',
+      'Total Amount (BDT)',
+      'Paid Amount (BDT)',
+      'Due Amount (BDT)',
+      'Transaction ID',
+      'Order Status',
+      'Payment Status',
+      'IVR Status',
+      'Courier Provider',
+      'Tracking ID',
+      'Courier Status',
+    ];
+
+    const rows = dateFilteredActionableOrders.map((ord) => {
+      const isImport = isOrderImport(ord);
+      const isWholesale = !isImport && isOrderWholesale(ord);
+      const segment = isImport ? 'Import' : isWholesale ? 'Wholesale' : 'Retail';
+      const totalItemsCount = ord.items?.reduce((sum, i) => sum + (i.quantity || 1), 0) || 0;
+
+      return [
+        ord.id,
+        new Date(ord.created_at).toLocaleString('en-GB'),
+        segment,
+        ord.buyer_name,
+        ord.buyer_customer_id || 'N/A',
+        ord.buyer_phone || '',
+        ord.buyer_district || 'Dhaka',
+        ord.buyer_address || 'Not specified',
+        totalItemsCount,
+        formatOrderItemsSummary(ord.items),
+        ord.total_amount,
+        ord.paid_amount || ord.advance_amount || 0,
+        ord.due_amount || 0,
+        ord.transaction_id || 'N/A',
+        ord.status,
+        ord.payment_status || 'pending',
+        ord.ivr_status || 'N/A',
+        ord.courier_dispatch?.provider || 'N/A',
+        ord.courier_dispatch?.tracking_id || 'N/A',
+        ord.courier_dispatch?.courier_status || 'pending',
+      ];
+    });
+
+    const filename = generateExportFileName('orders', dateRange);
+    const csvContent = buildCsvContent(headers, rows);
+    triggerCsvDownload(filename, csvContent);
+    onShowToast(`Exported ${dateFilteredActionableOrders.length} orders to CSV.`);
+  };
 
   const filterTabs: { key: FilterTabKey; label: string; count: number }[] = [
     { key: 'all', label: 'All Orders', count: tabCounts.all },
@@ -398,8 +498,18 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
           </p>
         </div>
 
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <div className="relative flex-1 md:w-80">
+        <div className="flex items-center gap-2.5 flex-wrap w-full md:w-auto justify-end">
+          <DateFilterExportBar
+            dateRange={dateRange}
+            onApplyDateRange={setDateRange}
+            onResetDateRange={() => setDateRange({ startDate: '', endDate: '' })}
+            onExportCsv={handleExportOrdersCsv}
+            filteredCount={dateFilteredActionableOrders.length}
+            totalAvailableCount={actionableOrders.length}
+            sectionName="Orders"
+          />
+
+          <div className="relative flex-1 md:w-72">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
               type="text"
@@ -412,7 +522,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+                className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
               >
                 ✕
               </button>

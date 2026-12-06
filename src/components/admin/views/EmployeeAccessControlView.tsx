@@ -32,6 +32,7 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
   const [catalog, setCatalog] = useState<PermissionCatalogItem[]>([]);
   const [selectedId, setSelectedId] = useState<string>('');
   const [draftPerms, setDraftPerms] = useState<string[]>([]);
+  const [draftDesignation, setDraftDesignation] = useState<string>('');
   const [savingPerms, setSavingPerms] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -40,8 +41,9 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
   const [showCreateForm, setShowCreateForm] = useState(mode === 'admin-management');
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
+  const [newDesignation, setNewDesignation] = useState('Support Specialist');
   const [newPassword, setNewPassword] = useState('');
-  const [newPerms, setNewPerms] = useState<string[]>(['level:view_dashboard', 'level:view_seller']);
+  const [newPerms, setNewPerms] = useState<string[]>(['live-chat', 'level:view_dashboard', 'level:view_seller']);
   const [creating, setCreating] = useState(false);
 
   const isSuperAdmin =
@@ -83,6 +85,10 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
   useEffect(() => {
     if (selectedEmployee) {
       setDraftPerms(Array.isArray(selectedEmployee.permissions) ? selectedEmployee.permissions : []);
+      setDraftDesignation(
+        selectedEmployee.designation ||
+          (selectedEmployee.admin_type === 'employee' ? 'Support Specialist' : 'Super Administrator')
+      );
     }
   }, [selectedEmployee]);
 
@@ -109,9 +115,10 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
     try {
       const res = await levelApi.updateEmployeePermissions(selectedEmployee.id, {
         permissions: draftPerms,
+        designation: draftDesignation.trim() || 'Support Specialist',
       });
       if (res.success) {
-        onShowToast(`Permissions updated for ${selectedEmployee.name}.`);
+        onShowToast(`Permissions & designation updated for ${selectedEmployee.name}.`);
         await loadEmployees();
       } else {
         onShowToast(res.error || 'Failed to save permissions.');
@@ -130,6 +137,7 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
       const res = await levelApi.createEmployee({
         name: newName.trim(),
         email: newEmail.trim(),
+        designation: newDesignation.trim() || 'Support Specialist',
         password: newPassword,
         permissions: newPerms,
       });
@@ -137,6 +145,7 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
         onShowToast(`Employee admin "${res.employee.name}" created.`);
         setNewName('');
         setNewEmail('');
+        setNewDesignation('Support Specialist');
         setNewPassword('');
         setShowCreateForm(false);
         await loadEmployees();
@@ -223,7 +232,7 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
           className="bg-white rounded-3xl border border-teal-200 p-5 sm:p-6 shadow-xs space-y-4"
         >
           <h2 className="text-sm font-extrabold text-slate-900">New Employee Admin Account</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
             <label className="space-y-1">
               <span className="font-bold text-slate-700">Full Name</span>
               <input
@@ -231,7 +240,18 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="e.g., Level Moderator"
+                placeholder="e.g., Nusrat Jahan"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Designation / Role Title</span>
+              <input
+                type="text"
+                required
+                value={newDesignation}
+                onChange={(e) => setNewDesignation(e.target.value)}
+                placeholder="e.g., Senior Support Executive"
                 className="w-full px-3 py-2 rounded-xl border border-slate-200"
               />
             </label>
@@ -317,15 +337,22 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-slate-900 truncate">{emp.name}</p>
                     <p className="text-[10px] text-slate-500 truncate">{emp.email}</p>
-                    <span
-                      className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        emp.admin_type === 'employee'
-                          ? 'bg-teal-50 text-[#008080] border border-teal-200'
-                          : 'bg-slate-900 text-white'
-                      }`}
-                    >
-                      {emp.admin_type === 'employee' ? 'Employee Admin' : 'Super Admin'}
-                    </span>
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          emp.admin_type === 'employee'
+                            ? 'bg-teal-50 text-[#008080] border border-teal-200'
+                            : 'bg-slate-900 text-white'
+                        }`}
+                      >
+                        {emp.admin_type === 'employee' ? 'Employee Admin' : 'Super Admin'}
+                      </span>
+                      {emp.designation && (
+                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 truncate max-w-[140px]">
+                          {emp.designation}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   {emp.admin_type === 'employee' && emp.id !== user?.id && (
                     <div>
@@ -395,6 +422,18 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
                 </div>
               ) : (
                 <div className="space-y-5">
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <label className="block space-y-1.5 text-xs">
+                      <span className="font-bold text-slate-700">Employee Designation / Job Title</span>
+                      <input
+                        type="text"
+                        value={draftDesignation}
+                        onChange={(e) => setDraftDesignation(e.target.value)}
+                        placeholder="e.g., Senior Support Executive"
+                        className="w-full sm:max-w-sm px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 font-medium focus:outline-none focus:border-[#008080]"
+                      />
+                    </label>
+                  </div>
                   {groupedCatalog.map(([groupName, items]) => (
                     <div key={groupName} className="space-y-2.5">
                       <h3 className="text-[11px] font-black uppercase tracking-wider text-[#008080]">

@@ -92,7 +92,7 @@ ticketRouter.post('/', authMiddleware, upload.single('attachment'), async (req: 
       'New Support Ticket',
       `New support ticket (${ticket.id}) submitted by ${user.name}: "${finalTitle}"`,
       'alert',
-      'contact-support'
+      'support-tickets'
     );
 
     // Also sync to user object if user exists

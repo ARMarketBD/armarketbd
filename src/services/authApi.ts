@@ -13,6 +13,7 @@ export interface AuthUser {
   email: string;
   role: 'buyer' | 'seller' | 'admin';
   admin_type?: 'super_admin' | 'general_admin' | 'employee';
+  designation?: string;
   permissions?: string[];
   is_verified: boolean;
   two_factor_enabled: boolean;

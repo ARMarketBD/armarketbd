@@ -199,6 +199,7 @@ export interface EmployeeAdminRecord {
   email: string;
   phone?: string;
   admin_type: 'super_admin' | 'general_admin' | 'employee';
+  designation?: string;
   permissions: string[];
   created_at: string;
 }
@@ -492,6 +493,7 @@ export const levelApi = {
     name: string;
     email: string;
     password: string;
+    designation?: string;
     permissions: string[];
   }): Promise<{ success: boolean; employee?: EmployeeAdminRecord; message?: string; error?: string }> {
     const res = await secureFetch('/api/admin/employees', {
@@ -504,7 +506,7 @@ export const levelApi = {
 
   async updateEmployeePermissions(
     id: string,
-    payload: { permissions: string[]; admin_type?: 'super_admin' | 'employee' }
+    payload: { permissions: string[]; admin_type?: 'super_admin' | 'employee'; designation?: string }
   ): Promise<{ success: boolean; employee?: EmployeeAdminRecord; message?: string; error?: string }> {
     const res = await secureFetch(`/api/admin/employees/${encodeURIComponent(id)}/permissions`, {
       method: 'PUT',
