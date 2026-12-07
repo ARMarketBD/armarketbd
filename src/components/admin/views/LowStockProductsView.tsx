@@ -16,6 +16,8 @@ import { adminApi, LowStockProductRecord } from '../../../services/adminApi';
 import { LOW_STOCK_THRESHOLD } from '../../../utils/inventory';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface LowStockProductsViewProps {
   onShowToast: (msg: string) => void;
@@ -26,6 +28,8 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
   onShowToast,
   onCountChange,
 }) => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'low-stock-products', 'edit');
   const [products, setProducts] = useState<LowStockProductRecord[]>([]);
   const [summary, setSummary] = useState({
     lowStockCount: 0,
@@ -441,19 +445,23 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
 
                       {/* Action */}
                       <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          disabled={isSending}
-                          onClick={() => handleSendNotification(item)}
-                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:opacity-60 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer min-h-[38px]"
-                        >
-                          {isSending ? (
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Send className="w-3.5 h-3.5" />
-                          )}
-                          <span>{isSending ? 'Sending...' : 'Send Notification'}</span>
-                        </button>
+                        {canEdit ? (
+                          <button
+                            type="button"
+                            disabled={isSending}
+                            onClick={() => handleSendNotification(item)}
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:opacity-60 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer min-h-[38px]"
+                          >
+                            {isSending ? (
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Send className="w-3.5 h-3.5" />
+                            )}
+                            <span>{isSending ? 'Sending...' : 'Send Notification'}</span>
+                          </button>
+                        ) : (
+                          <span className="text-[11px] font-semibold text-slate-400">View Only</span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -525,19 +533,23 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
                     <div className="text-[11px] text-slate-500">
                       Last alert: <span className="font-semibold text-slate-700">{formatTimestamp(item.last_notified_at)}</span>
                     </div>
-                    <button
-                      type="button"
-                      disabled={isSending}
-                      onClick={() => handleSendNotification(item)}
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:opacity-60 text-white text-xs font-bold cursor-pointer min-h-[40px]"
-                    >
-                      {isSending ? (
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Send className="w-3.5 h-3.5" />
-                      )}
-                      <span>{isSending ? 'Sending...' : 'Send Notification'}</span>
-                    </button>
+                    {canEdit ? (
+                      <button
+                        type="button"
+                        disabled={isSending}
+                        onClick={() => handleSendNotification(item)}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:opacity-60 text-white text-xs font-bold cursor-pointer min-h-[40px]"
+                      >
+                        {isSending ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Send className="w-3.5 h-3.5" />
+                        )}
+                        <span>{isSending ? 'Sending...' : 'Send Notification'}</span>
+                      </button>
+                    ) : (
+                      <span className="text-[11px] font-semibold text-slate-400">View Only</span>
+                    )}
                   </div>
                 </div>
               );

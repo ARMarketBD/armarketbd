@@ -11,6 +11,7 @@ export interface TokenPayload {
   userId: string;
   email: string;
   role: string;
+  sessionVersion?: number;
 }
 
 export interface Temp2FAPayload {

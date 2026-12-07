@@ -2,8 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { RefreshCw, CheckCircle, Clock, XCircle, Trash2, ShieldAlert, AlertTriangle, ChevronDown } from 'lucide-react';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 export const SupportTicketsView: React.FC = () => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'support-tickets', 'edit') || hasModuleActionPermission(user, 'support-tickets', 'reply');
+  const canDelete = hasModuleActionPermission(user, 'support-tickets', 'delete');
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterCategoryOrStatus, setFilterCategoryOrStatus] = useState<string>('all');
@@ -368,79 +373,85 @@ export const SupportTicketsView: React.FC = () => {
                         </span>
                       </td>
                       <td className="px-5 py-4 align-top text-right whitespace-nowrap">
-                        <div className="relative inline-block text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => handleToggleDropdown(e, t.id)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] transition-colors cursor-pointer border border-transparent hover:border-slate-300"
-                          >
-                            <span>Actions</span>
-                            <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-150 ${activeDropdownId === t.id ? 'rotate-180 text-[#008080]' : ''}`} />
-                          </button>
-                          {activeDropdownId === t.id && dropdownPosition && (
-                            <>
-                              <div
-                                className="fixed inset-0 z-40 bg-transparent"
-                                onClick={() => {
-                                  setActiveDropdownId(null);
-                                  setDropdownPosition(null);
-                                }}
-                              />
-                              <div
-                                style={{
-                                  position: 'fixed',
-                                  top: dropdownPosition.top !== undefined ? `${dropdownPosition.top}px` : 'auto',
-                                  bottom: dropdownPosition.bottom !== undefined ? `${dropdownPosition.bottom}px` : 'auto',
-                                  right: `${dropdownPosition.right}px`,
-                                }}
-                                className={`w-48 rounded-2xl bg-white shadow-2xl border border-slate-200 z-50 py-1.5 text-left animate-in fade-in zoom-in-95 duration-100 ${
-                                  dropdownPosition.openUpward ? 'origin-bottom-right' : 'origin-top-right'
-                                }`}
-                              >
-                                {status !== 'resolved' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      updateStatus(t.id, 'resolved');
-                                      setActiveDropdownId(null);
-                                      setDropdownPosition(null);
-                                    }}
-                                    className="w-full px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-teal-50 hover:text-[#008080] flex items-center gap-2 transition-colors cursor-pointer"
-                                  >
-                                    <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-                                    <span>Mark Resolved</span>
-                                  </button>
-                                )}
-                                {status !== 'rejected' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      updateStatus(t.id, 'rejected');
-                                      setActiveDropdownId(null);
-                                      setDropdownPosition(null);
-                                    }}
-                                    className="w-full px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-600 flex items-center gap-2 transition-colors cursor-pointer"
-                                  >
-                                    <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                                    <span>Mark Rejected</span>
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
+                        {canEdit || canDelete ? (
+                          <div className="relative inline-block text-right">
+                            <button
+                              type="button"
+                              onClick={(e) => handleToggleDropdown(e, t.id)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] transition-colors cursor-pointer border border-transparent hover:border-slate-300"
+                            >
+                              <span>Actions</span>
+                              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-150 ${activeDropdownId === t.id ? 'rotate-180 text-[#008080]' : ''}`} />
+                            </button>
+                            {activeDropdownId === t.id && dropdownPosition && (
+                              <>
+                                <div
+                                  className="fixed inset-0 z-40 bg-transparent"
                                   onClick={() => {
-                                    setTicketToDelete(t);
                                     setActiveDropdownId(null);
                                     setDropdownPosition(null);
                                   }}
-                                  className="w-full px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer border-t border-slate-100"
+                                />
+                                <div
+                                  style={{
+                                    position: 'fixed',
+                                    top: dropdownPosition.top !== undefined ? `${dropdownPosition.top}px` : 'auto',
+                                    bottom: dropdownPosition.bottom !== undefined ? `${dropdownPosition.bottom}px` : 'auto',
+                                    right: `${dropdownPosition.right}px`,
+                                  }}
+                                  className={`w-48 rounded-2xl bg-white shadow-2xl border border-slate-200 z-50 py-1.5 text-left animate-in fade-in zoom-in-95 duration-100 ${
+                                    dropdownPosition.openUpward ? 'origin-bottom-right' : 'origin-top-right'
+                                  }`}
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  <span>Delete Ticket</span>
-                                </button>
-                              </div>
-                            </>
-                          )}
-                        </div>
+                                  {canEdit && status !== 'resolved' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        updateStatus(t.id, 'resolved');
+                                        setActiveDropdownId(null);
+                                        setDropdownPosition(null);
+                                      }}
+                                      className="w-full px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-teal-50 hover:text-[#008080] flex items-center gap-2 transition-colors cursor-pointer"
+                                    >
+                                      <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                                      <span>Mark Resolved</span>
+                                    </button>
+                                  )}
+                                  {canEdit && status !== 'rejected' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        updateStatus(t.id, 'rejected');
+                                        setActiveDropdownId(null);
+                                        setDropdownPosition(null);
+                                      }}
+                                      className="w-full px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-600 flex items-center gap-2 transition-colors cursor-pointer"
+                                    >
+                                      <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                                      <span>Mark Rejected</span>
+                                    </button>
+                                  )}
+                                  {canDelete && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setTicketToDelete(t);
+                                        setActiveDropdownId(null);
+                                        setDropdownPosition(null);
+                                      }}
+                                      className="w-full px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer border-t border-slate-100"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <span>Delete Ticket</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                        )}
                       </td>
                     </tr>
                   );

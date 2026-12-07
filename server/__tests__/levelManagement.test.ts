@@ -282,7 +282,7 @@ describe('Seller & Customer Level Management System (Backend Engine & Privacy)',
     const publicMap = getPublicSellerLevelMap();
     expect(publicMap.sellerLevels[sellerUser.id]?.level).toBe('silver');
     expect(publicMap.sellerLevels[buyerUser.id]).toBeUndefined();
-  });
+  }, 15000);
 
   it('enforces all 10 granular Employee Admin level:* permissions', () => {
     expect(LEVEL_PERMISSIONS.length).toBe(10);

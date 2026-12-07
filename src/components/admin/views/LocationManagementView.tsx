@@ -27,6 +27,7 @@ import {
 } from '../../../services/locationService';
 import { AdminViewKey } from '../AdminSidebar';
 import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 export type LocationSectionMode =
   | 'countries'
@@ -90,6 +91,12 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
         : [],
     [user]
   );
+  const hasGranularLocationView = hasModuleActionPermission(user, 'location-management', 'view');
+  const canCreate = hasModuleActionPermission(user, 'location-management', 'create');
+  const canEdit = hasModuleActionPermission(user, 'location-management', 'edit');
+  const canDelete = hasModuleActionPermission(user, 'location-management', 'delete');
+  const canViewDeliverySettings = hasModuleActionPermission(user, 'delivery-settings', 'view');
+
   const isFullAdmin =
     !user?.admin_type ||
     user.admin_type === 'super_admin' ||
@@ -97,7 +104,8 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
     perms.includes('all') ||
     perms.includes('super_admin_access') ||
     perms.includes('location:manage') ||
-    perms.includes('location-management');
+    perms.includes('location-management') ||
+    hasGranularLocationView;
 
   const canCountries =
     isFullAdmin || perms.includes('location:countries') || perms.includes('location-management-countries');
@@ -242,6 +250,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
 
   // Country handlers
   const openAddCountry = () => {
+    if (!canCreate) return;
     setEditingCountry(null);
     setCountryNameInput('');
     setCountryCodeInput('');
@@ -250,6 +259,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
   };
 
   const openEditCountry = (c: LocationCountry) => {
+    if (!canEdit) return;
     setEditingCountry(c);
     setCountryNameInput(c.name);
     setCountryCodeInput(c.code);
@@ -259,6 +269,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
 
   const handleSaveCountry = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (editingCountry ? !canEdit : !canCreate) return;
     setSubmitting(true);
     try {
       if (editingCountry) {
@@ -286,6 +297,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
   };
 
   const handleToggleCountry = async (c: LocationCountry) => {
+    if (!canEdit) return;
     try {
       await locationAdminApi.toggleCountryStatus(c.id, !c.is_active);
       onShowToast(`Country "${c.name}" marked as ${!c.is_active ? 'Active' : 'Inactive'}.`);
@@ -296,6 +308,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
   };
 
   const handleDeleteCountry = async (c: LocationCountry) => {
+    if (!canDelete) return;
     try {
       await locationAdminApi.deleteCountry(c.id);
       onShowToast(`Country "${c.name}" deleted.`);
@@ -307,6 +320,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
 
   // District handlers
   const openAddDistrict = () => {
+    if (!canCreate) return;
     setEditingDistrict(null);
     setDistNameInput('');
     setDistBnNameInput('');
@@ -317,6 +331,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
   };
 
   const openEditDistrict = (d: LocationDistrict) => {
+    if (!canEdit) return;
     setEditingDistrict(d);
     setDistNameInput(d.name);
     setDistBnNameInput(d.bn_name || '');
@@ -328,6 +343,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
 
   const handleSaveDistrict = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (editingDistrict ? !canEdit : !canCreate) return;
     setSubmitting(true);
     try {
       if (editingDistrict) {
@@ -361,6 +377,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
   };
 
   const handleToggleDistrict = async (d: LocationDistrict) => {
+    if (!canEdit) return;
     try {
       await locationAdminApi.toggleDistrictStatus(d.id, !d.is_active);
       onShowToast(`District "${d.name}" marked as ${!d.is_active ? 'Active' : 'Inactive'}.`);
@@ -371,6 +388,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
   };
 
   const handleDeleteDistrict = async (d: LocationDistrict) => {
+    if (!canDelete) return;
     try {
       await locationAdminApi.deleteDistrict(d.id);
       onShowToast(`District "${d.name}" deleted.`);
@@ -383,6 +401,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
 
   // Thana handlers
   const openAddThana = () => {
+    if (!canCreate) return;
     setEditingThana(null);
     setThanaNameInput('');
     setThanaActiveInput(true);
@@ -390,6 +409,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
   };
 
   const openEditThana = (t: LocationThana) => {
+    if (!canEdit) return;
     setEditingThana(t);
     setThanaNameInput(t.name);
     setThanaActiveInput(t.is_active);
@@ -398,6 +418,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
 
   const handleSaveThana = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (editingThana ? !canEdit : !canCreate) return;
     if (!selectedDistrictId) {
       onShowToast('Please select a District first.');
       return;
@@ -429,6 +450,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
   };
 
   const handleToggleThana = async (t: LocationThana) => {
+    if (!canEdit) return;
     try {
       await locationAdminApi.toggleThanaStatus(t.id, !t.is_active);
       onShowToast(`Thana "${t.name}" marked as ${!t.is_active ? 'Active' : 'Inactive'}.`);
@@ -439,6 +461,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
   };
 
   const handleDeleteThana = async (t: LocationThana) => {
+    if (!canDelete) return;
     try {
       await locationAdminApi.deleteThana(t.id);
       onShowToast(`Thana "${t.name}" deleted.`);
@@ -454,6 +477,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
     pageKey: LocationPageKey,
     field: 'show_country' | 'show_district' | 'show_thana'
   ) => {
+    if (!canEdit) return;
     if (pageKey === 'checkout' && field === 'show_country') return;
     setDisplaySettings((prev) =>
       prev.map((row) =>
@@ -463,6 +487,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
   };
 
   const handleSaveDisplaySettings = async () => {
+    if (!canEdit) return;
     setSubmitting(true);
     try {
       const updated = await locationAdminApi.updateDisplaySettings(
@@ -552,15 +577,17 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => onNavigateView('delivery-settings')}
-              className="px-3.5 py-2.5 rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-100 text-[#008080] text-xs font-bold transition-colors cursor-pointer"
-            >
-              Open Delivery Settings →
-            </button>
-          </div>
+          {canViewDeliverySettings && (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigateView('delivery-settings')}
+                className="px-3.5 py-2.5 rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-100 text-[#008080] text-xs font-bold transition-colors cursor-pointer"
+              >
+                Open Delivery Settings →
+              </button>
+            </div>
+          )}
         </div>
 
         {/* 4 Navigation Tabs */}
@@ -614,14 +641,16 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                 Countries marked Inactive are hidden from product/seller filters and Importer origin forms. Used countries cannot be deleted.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={openAddCountry}
-              className="px-4 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer self-start md:self-auto"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Country</span>
-            </button>
+            {canCreate && (
+              <button
+                type="button"
+                onClick={openAddCountry}
+                className="px-4 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer self-start md:self-auto"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Country</span>
+              </button>
+            )}
           </div>
 
           <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-3">
@@ -679,8 +708,9 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                       <td className="py-3 px-4">
                         <button
                           type="button"
+                          disabled={!canEdit}
                           onClick={() => handleToggleCountry(c)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                             c.is_active
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
                               : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
@@ -706,22 +736,26 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                           >
                             Districts
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => openEditCountry(c)}
-                            title="Edit Country"
-                            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#008080] hover:border-[#008080] cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCountry(c)}
-                            title="Delete Country"
-                            className="p-1.5 rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => openEditCountry(c)}
+                              title="Edit Country"
+                              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#008080] hover:border-[#008080] cursor-pointer"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCountry(c)}
+                              title="Delete Country"
+                              className="p-1.5 rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -751,15 +785,17 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                 Select a Country to view or add districts. Duplicate district names within the same Country are blocked.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={openAddDistrict}
-              disabled={!selectedCountryId}
-              className="px-4 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer self-start md:self-auto disabled:opacity-50"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add District</span>
-            </button>
+            {canCreate && (
+              <button
+                type="button"
+                onClick={openAddDistrict}
+                disabled={!selectedCountryId}
+                className="px-4 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer self-start md:self-auto disabled:opacity-50"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add District</span>
+              </button>
+            )}
           </div>
 
           {selectedCountry?.code === 'BD' && (
@@ -872,8 +908,9 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                       <td className="py-3 px-4">
                         <button
                           type="button"
+                          disabled={!canEdit}
                           onClick={() => handleToggleDistrict(d)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                             d.is_active
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
                               : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
@@ -899,22 +936,26 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                           >
                             Thanas
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => openEditDistrict(d)}
-                            title="Edit District"
-                            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#008080] hover:border-[#008080] cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteDistrict(d)}
-                            title="Delete District"
-                            className="p-1.5 rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => openEditDistrict(d)}
+                              title="Edit District"
+                              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#008080] hover:border-[#008080] cursor-pointer"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDistrict(d)}
+                              title="Delete District"
+                              className="p-1.5 rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -944,15 +985,17 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                 Select a Country and District to view, add, edit, or deactivate Thanas under that District. Duplicate Thana names within the same District are blocked.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={openAddThana}
-              disabled={!selectedDistrictId}
-              className="px-4 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer self-start md:self-auto disabled:opacity-50"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Thana</span>
-            </button>
+            {canCreate && (
+              <button
+                type="button"
+                onClick={openAddThana}
+                disabled={!selectedDistrictId}
+                className="px-4 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer self-start md:self-auto disabled:opacity-50"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Thana</span>
+              </button>
+            )}
           </div>
 
           <div className="p-4 border-b border-slate-100 grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -1060,8 +1103,9 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                       <td className="py-3 px-4">
                         <button
                           type="button"
+                          disabled={!canEdit}
                           onClick={() => handleToggleThana(t)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                             t.is_active
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
                               : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
@@ -1077,22 +1121,26 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                       </td>
                       <td className="py-3 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEditThana(t)}
-                            title="Edit Thana"
-                            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#008080] hover:border-[#008080] cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteThana(t)}
-                            title="Delete Thana"
-                            className="p-1.5 rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => openEditThana(t)}
+                              title="Edit Thana"
+                              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#008080] hover:border-[#008080] cursor-pointer"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteThana(t)}
+                              title="Delete Thana"
+                              className="p-1.5 rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1119,19 +1167,21 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                 Control which Location fields (Country, District, Thana) appear on each storefront page, Checkout, and Importer forms.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleSaveDisplaySettings}
-              disabled={submitting}
-              className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              {submitting ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
-              ) : (
-                <Save className="w-4 h-4" />
-              )}
-              <span>Save Display Settings</span>
-            </button>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={handleSaveDisplaySettings}
+                disabled={submitting}
+                className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {submitting ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4" />
+                )}
+                <span>Save Display Settings</span>
+              </button>
+            )}
           </div>
 
           <div className="overflow-x-auto">
@@ -1166,9 +1216,10 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                         ) : (
                           <button
                             type="button"
+                            disabled={!canEdit}
                             aria-label={`${row.label} Show Country`}
                             onClick={() => handleToggleDisplayField(row.page_key, 'show_country')}
-                            className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                            className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                               row.show_country
                                 ? 'bg-[#008080] text-white'
                                 : 'bg-slate-100 text-slate-500 border border-slate-200'
@@ -1181,9 +1232,10 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                       <td className="py-4 px-5 text-center">
                         <button
                           type="button"
+                          disabled={!canEdit}
                           aria-label={`${row.label} Show District`}
                           onClick={() => handleToggleDisplayField(row.page_key, 'show_district')}
-                          className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                          className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                             row.show_district
                               ? 'bg-[#008080] text-white'
                               : 'bg-slate-100 text-slate-500 border border-slate-200'
@@ -1195,9 +1247,10 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                       <td className="py-4 px-5 text-center">
                         <button
                           type="button"
+                          disabled={!canEdit}
                           aria-label={`${row.label} Show Thana`}
                           onClick={() => handleToggleDisplayField(row.page_key, 'show_thana')}
-                          className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                          className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                             row.show_thana
                               ? 'bg-[#008080] text-white'
                               : 'bg-slate-100 text-slate-500 border border-slate-200'

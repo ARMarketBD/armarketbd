@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { sqlite } from '../db/drizzle';
 import { db, getAllReviews, Order, Product, Review, User } from '../db';
+import { hasModuleActionPermission, isFullAdminSubject } from '../../src/utils/rbacCatalog';
 
 export type LevelTierKey = 'unqualified' | 'bronze' | 'silver' | 'gold';
 export type QualifiedLevelTierKey = 'bronze' | 'silver' | 'gold';
@@ -170,26 +171,48 @@ export function hasLevelPermission(
   permission: LevelPermissionKey
 ): boolean {
   if (!user || user.role !== 'admin') return false;
-  if (!user.admin_type || user.admin_type === 'super_admin' || user.admin_type === 'general_admin') {
+  if (isFullAdminSubject(user)) {
     return true;
   }
   const perms = Array.isArray(user.permissions)
     ? user.permissions.map((p) => String(p).toLowerCase().trim())
     : [];
-  if (perms.includes('all') || perms.includes('super_admin_access')) {
-    return true;
-  }
   const meta = LEVEL_PERMISSIONS.find((p) => p.key === permission);
   const labelLower = meta ? meta.label.toLowerCase() : '';
-  return perms.includes(permission.toLowerCase()) || (labelLower ? perms.includes(labelLower) : false);
+  if (perms.includes(permission.toLowerCase()) || (labelLower ? perms.includes(labelLower) : false)) {
+    return true;
+  }
+
+  // Granular Level Management module actions
+  const hasUnifiedView =
+    perms.includes('module:level-management:view') ||
+    perms.includes('module:level-management:edit') ||
+    perms.includes('module:level-management:create') ||
+    perms.includes('module:level-management:delete');
+  const hasUnifiedEdit =
+    perms.includes('module:level-management:edit') ||
+    perms.includes('module:level-management:create');
+
+  if (
+    permission === 'level:view_dashboard' ||
+    permission === 'level:view_seller' ||
+    permission === 'level:view_history' ||
+    permission === 'level:view_reports'
+  ) {
+    return hasUnifiedView;
+  }
+  return hasUnifiedEdit;
 }
 
 export function canSeeLevelMenu(user: Partial<User> | null | undefined): boolean {
   if (!user || user.role !== 'admin') return false;
-  if (!user.admin_type || user.admin_type === 'super_admin' || user.admin_type === 'general_admin') {
+  if (isFullAdminSubject(user)) {
     return true;
   }
-  return LEVEL_PERMISSIONS.some((p) => hasLevelPermission(user, p.key));
+  return (
+    hasModuleActionPermission(user, 'level-management', 'view') ||
+    LEVEL_PERMISSIONS.some((p) => hasLevelPermission(user, p.key))
+  );
 }
 
 export function getUserLevelPermissionsMap(

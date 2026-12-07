@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { sqlite } from '../db/drizzle';
 import { db, User, KycData } from '../db';
 import { UPLOADS_BASE_DIR, ImageValidationError } from './imageOptimizationService';
+import { hasModuleActionPermission, isFullAdminSubject } from '../../src/utils/rbacCatalog';
 
 export const PRIVATE_STORAGE_ROOT = path.resolve(process.cwd(), 'private_storage');
 export const PRIVATE_KYC_ROOT = path.resolve(PRIVATE_STORAGE_ROOT, 'kyc');
@@ -208,20 +209,18 @@ export function canUserAccessKycDocument(user: User | undefined, doc: KycDocumen
   if (!user) return false;
 
   if (user.role === 'admin') {
-    if (!user.admin_type || user.admin_type === 'super_admin' || user.admin_type === 'general_admin') {
+    if (isFullAdminSubject(user)) {
       return true;
     }
-    if (user.admin_type === 'employee') {
-      const perms = Array.isArray(user.permissions) ? user.permissions.map((p) => String(p).toLowerCase()) : [];
-      if (perms.length === 0) return true;
-      return (
-        perms.includes('*') ||
-        perms.includes('seller-verification') ||
-        perms.includes('kyc') ||
-        perms.includes('verification')
-      );
+    if (hasModuleActionPermission(user, 'seller-verification', 'view') || hasModuleActionPermission(user, 'manage-sellers', 'view')) {
+      return true;
     }
-    return false;
+    const perms = Array.isArray(user.permissions) ? user.permissions.map((p) => String(p).toLowerCase()) : [];
+    return (
+      perms.includes('*') ||
+      perms.includes('kyc') ||
+      perms.includes('verification')
+    );
   }
 
   if (user.role === 'seller') {

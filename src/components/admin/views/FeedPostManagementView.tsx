@@ -24,6 +24,8 @@ import {
 } from '../../../services/adminApi';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 type FeedStatusTab = 'all' | 'published' | 'unpublished';
 
@@ -34,6 +36,9 @@ interface FeedPostManagementViewProps {
 export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
   onShowToast,
 }) => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'manage-feed-post', 'edit');
+  const canDelete = hasModuleActionPermission(user, 'manage-feed-post', 'delete');
   const [posts, setPosts] = useState<AdminFeedPostItem[]>([]);
   const [stats, setStats] = useState<AdminFeedPostStats>({
     total: 0,
@@ -522,61 +527,65 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
                       {/* Column 6: Actions */}
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            disabled={isStatusBusy}
-                            onClick={() => handleToggleStatus(post)}
-                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 ${
-                              isUnpublished
-                                ? 'bg-[#008080] hover:bg-[#006666] text-white'
-                                : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-200'
-                            }`}
-                            title={
-                              isUnpublished
-                                ? 'Restore post to public Market Feed'
-                                : 'Unpublish and hide post from public Market Feed'
-                            }
-                          >
-                            {isStatusBusy ? (
-                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                            ) : isUnpublished ? (
-                              <>
-                                <Eye className="w-3.5 h-3.5" />
-                                <span>Publish</span>
-                              </>
-                            ) : (
-                              <>
-                                <EyeOff className="w-3.5 h-3.5" />
-                                <span>Unpublish</span>
-                              </>
-                            )}
-                          </button>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              disabled={isStatusBusy}
+                              onClick={() => handleToggleStatus(post)}
+                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 ${
+                                isUnpublished
+                                  ? 'bg-[#008080] hover:bg-[#006666] text-white'
+                                  : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-200'
+                              }`}
+                              title={
+                                isUnpublished
+                                  ? 'Restore post to public Market Feed'
+                                  : 'Unpublish and hide post from public Market Feed'
+                              }
+                            >
+                              {isStatusBusy ? (
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              ) : isUnpublished ? (
+                                <>
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>Publish</span>
+                                </>
+                              ) : (
+                                <>
+                                  <EyeOff className="w-3.5 h-3.5" />
+                                  <span>Unpublish</span>
+                                </>
+                              )}
+                            </button>
+                          )}
 
-                          <button
-                            type="button"
-                            disabled={isPinBusy}
-                            onClick={() => handleTogglePin(post)}
-                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 ${
-                              post.is_pinned
-                                ? 'bg-teal-50 text-[#008080] border border-teal-300 hover:bg-teal-100'
-                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
-                            }`}
-                            title={post.is_pinned ? 'Unpin post' : 'Pin post to top'}
-                          >
-                            {isPinBusy ? (
-                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                            ) : post.is_pinned ? (
-                              <>
-                                <PinOff className="w-3.5 h-3.5" />
-                                <span>Unpin</span>
-                              </>
-                            ) : (
-                              <>
-                                <Pin className="w-3.5 h-3.5" />
-                                <span>Pin</span>
-                              </>
-                            )}
-                          </button>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              disabled={isPinBusy}
+                              onClick={() => handleTogglePin(post)}
+                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 ${
+                                post.is_pinned
+                                  ? 'bg-teal-50 text-[#008080] border border-teal-300 hover:bg-teal-100'
+                                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
+                              }`}
+                              title={post.is_pinned ? 'Unpin post' : 'Pin post to top'}
+                            >
+                              {isPinBusy ? (
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              ) : post.is_pinned ? (
+                                <>
+                                  <PinOff className="w-3.5 h-3.5" />
+                                  <span>Unpin</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Pin className="w-3.5 h-3.5" />
+                                  <span>Pin</span>
+                                </>
+                              )}
+                            </button>
+                          )}
 
                           <button
                             type="button"
@@ -587,14 +596,16 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
                             <FileText className="w-3.5 h-3.5" />
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(post)}
-                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 border border-rose-200 transition-colors cursor-pointer shrink-0"
-                            title="Delete post permanently"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(post)}
+                              className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 border border-rose-200 transition-colors cursor-pointer shrink-0"
+                              title="Delete post permanently"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -714,55 +725,63 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
             </div>
 
             <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(previewPost)}
-                className="px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete</span>
-              </button>
+              <div>
+                {canDelete && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(previewPost)}
+                    className="px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                )}
+              </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleTogglePin(previewPost)}
-                  className="px-3.5 py-2 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                  {previewPost.is_pinned ? (
-                    <>
-                      <PinOff className="w-3.5 h-3.5 text-[#008080]" />
-                      <span>Unpin</span>
-                    </>
-                  ) : (
-                    <>
-                      <Pin className="w-3.5 h-3.5 text-[#008080]" />
-                      <span>Pin Post</span>
-                    </>
-                  )}
-                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePin(previewPost)}
+                    className="px-3.5 py-2 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {previewPost.is_pinned ? (
+                      <>
+                        <PinOff className="w-3.5 h-3.5 text-[#008080]" />
+                        <span>Unpin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Pin className="w-3.5 h-3.5 text-[#008080]" />
+                        <span>Pin Post</span>
+                      </>
+                    )}
+                  </button>
+                )}
 
-                <button
-                  type="button"
-                  onClick={() => handleToggleStatus(previewPost)}
-                  className={`px-4 py-2 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    previewPost.status === 'unpublished'
-                      ? 'bg-[#008080] hover:bg-[#006666] text-white'
-                      : 'bg-amber-500 hover:bg-amber-600 text-white'
-                  }`}
-                >
-                  {previewPost.status === 'unpublished' ? (
-                    <>
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>Publish Post</span>
-                    </>
-                  ) : (
-                    <>
-                      <EyeOff className="w-3.5 h-3.5" />
-                      <span>Unpublish / Hide</span>
-                    </>
-                  )}
-                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => handleToggleStatus(previewPost)}
+                    className={`px-4 py-2 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer ${
+                      previewPost.status === 'unpublished'
+                        ? 'bg-[#008080] hover:bg-[#006666] text-white'
+                        : 'bg-amber-500 hover:bg-amber-600 text-white'
+                    }`}
+                  >
+                    {previewPost.status === 'unpublished' ? (
+                      <>
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Publish Post</span>
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff className="w-3.5 h-3.5" />
+                        <span>Unpublish / Hide</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           </div>

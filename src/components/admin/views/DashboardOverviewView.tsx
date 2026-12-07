@@ -39,6 +39,13 @@ import {
 } from 'lucide-react';
 import { AdminViewKey } from '../AdminSidebar';
 import { adminApi, AdminOverviewStats } from '../../../services/adminApi';
+import { useAuth } from '../../../context/AuthContext';
+import {
+  canSeeSidebarModule,
+  hasModuleActionPermission,
+  hasOverviewCardPermission,
+  mapViewKeyToModule,
+} from '../../../utils/rbacCatalog';
 
 interface DashboardOverviewViewProps {
   onNavigateView: (view: AdminViewKey) => void;
@@ -215,6 +222,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
   onNavigateView,
   onShowToast,
 }) => {
+  const { user } = useAuth();
   const [stats, setStats] = useState<AdminOverviewStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -351,15 +359,17 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
   // --- 17 Primary Performance Metrics ---
   const primaryMetrics = [
     {
+      cardId: 'total_customers',
       label: 'Total Customers',
       value: buyerCountVal.toLocaleString(),
       subtext: isFiltered ? `New in ${daysCount} Days` : '+12.4% this month',
       icon: Users,
       color: 'text-blue-600',
       bgColor: 'bg-blue-50 border-blue-100',
-      actionView: 'manage-sellers' as AdminViewKey,
+      actionView: 'manage-customers' as AdminViewKey,
     },
     {
+      cardId: 'total_sellers',
       label: 'Total Sellers',
       value: sellerCountVal.toLocaleString(),
       subtext: isFiltered ? `Active in Period` : '+8 new onboarded',
@@ -369,6 +379,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
+      cardId: 'total_retailers',
       label: 'Total Retailers',
       value: Math.round(sellerCountVal * 0.61).toLocaleString(),
       subtext: 'B2C Storefronts',
@@ -378,6 +389,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
+      cardId: 'total_wholesalers',
       label: 'Total Wholesalers',
       value: Math.round(sellerCountVal * 0.26).toLocaleString(),
       subtext: 'B2B Bulk & Factory',
@@ -387,6 +399,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
+      cardId: 'total_importers',
       label: 'Total Importers',
       value: Math.round(sellerCountVal * 0.13).toLocaleString(),
       subtext: 'Cross-Border Imports',
@@ -396,6 +409,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
+      cardId: 'active_sellers',
       label: 'Active Sellers',
       value: Math.round(sellerCountVal * 0.89).toLocaleString(),
       subtext: 'Currently Active',
@@ -405,6 +419,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
+      cardId: 'verified_sellers',
       label: 'Total Verified Sellers',
       value: Math.round(sellerCountVal * 0.82).toLocaleString(),
       subtext: 'KYC Approved',
@@ -414,6 +429,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'seller-verification' as AdminViewKey,
     },
     {
+      cardId: 'top_rated_sellers',
       label: 'Total Top-Rated Sellers',
       value: isFiltered ? Math.max(1, Math.round(38 * Math.min(1, daysCount / 180))).toString() : '38',
       subtext: '4.8★ & Above Rating',
@@ -423,6 +439,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'review-rating' as AdminViewKey,
     },
     {
+      cardId: 'live_products',
       label: 'Live Products',
       value: isFiltered ? Math.max(12, Math.round(3840 * Math.min(1, daysCount / 90))).toLocaleString() : '3,840',
       subtext: 'Across 18 Categories',
@@ -432,6 +449,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'manage-product' as AdminViewKey,
     },
     {
+      cardId: 'total_orders',
       label: 'Total Orders',
       value: orderCountVal,
       subtext: isFiltered ? `In Selected ${daysCount} Days` : 'Lifetime Processed',
@@ -441,6 +459,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'order-management' as AdminViewKey,
     },
     {
+      cardId: 'out_of_stock_products',
       label: 'Out of Stock Products',
       value: isFiltered ? Math.max(1, Math.round(14 * Math.min(1, daysCount / 60))).toString() : '14',
       subtext: 'Requires Restocking',
@@ -450,6 +469,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'manage-product' as AdminViewKey,
     },
     {
+      cardId: 'wholesale_orders',
       label: 'Wholesale Orders',
       value: wholesaleOrderVal,
       subtext: 'High-Volume Orders',
@@ -459,6 +479,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'order-management' as AdminViewKey,
     },
     {
+      cardId: 'importer_orders',
       label: 'Importer Orders',
       value: importerOrderVal,
       subtext: 'Port Cleared Cargo',
@@ -468,6 +489,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'order-management' as AdminViewKey,
     },
     {
+      cardId: 'total_revenue',
       label: 'Total Revenue',
       value: `৳${(totalSalesVal).toLocaleString('en-US')}`,
       subtext: isFiltered ? `Period Revenue (${daysCount} Days)` : 'Gross Platform Inflow',
@@ -477,6 +499,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'payment-requests' as AdminViewKey,
     },
     {
+      cardId: 'direct_sales',
       label: 'Direct Sales',
       value: directSalesVal,
       subtext: 'Retail Storefront Orders',
@@ -486,6 +509,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'order-management' as AdminViewKey,
     },
     {
+      cardId: 'total_groups',
       label: 'Total Groups',
       value: isFiltered ? Math.max(2, Math.round(32 * Math.min(1, daysCount / 120))).toString() : '32',
       subtext: 'Active Communities',
@@ -495,6 +519,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'manage-market-feed' as AdminViewKey,
     },
     {
+      cardId: 'group_posts',
       label: 'Group Posts',
       value: isFiltered ? Math.max(5, Math.round(418 * (daysCount / 365) * 2.5)).toString() : '418',
       subtext: 'Discussion Threads',
@@ -507,8 +532,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
 
   // --- Order Fulfillment Tracking ---
   const fulfillmentStages = [
-    // Group 1: Advance & Stock Prep
     {
+      cardId: 'pending_advance',
       label: 'Pending Advance',
       count: `${isFiltered ? Math.max(1, Math.round(18 * (daysCount / 60))) : 18} Orders`,
       amount: `৳ ${isFiltered ? Math.max(2000, Math.round(42000 * (daysCount / 60))).toLocaleString() : '42,000'}`,
@@ -517,9 +542,10 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       color: 'text-amber-600',
       badgeBg: 'bg-amber-100 text-amber-800',
       cardBg: 'bg-amber-50/40 border-amber-200/70',
-      actionView: 'advance-payment' as AdminViewKey,
+      actionView: 'advance-payment-orders' as AdminViewKey,
     },
     {
+      cardId: 'advance_paid',
       label: 'Advance Paid',
       count: `${isFiltered ? Math.max(2, Math.round(45 * (daysCount / 60))) : 45} Orders`,
       amount: `৳ ${isFiltered ? Math.max(5000, Math.round(118500 * (daysCount / 60))).toLocaleString() : '118,500'}`,
@@ -528,9 +554,10 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       color: 'text-[#008080]',
       badgeBg: 'bg-teal-100 text-teal-800',
       cardBg: 'bg-teal-50/40 border-teal-200/70',
-      actionView: 'advance-payment' as AdminViewKey,
+      actionView: 'advance-payment-orders' as AdminViewKey,
     },
     {
+      cardId: 'hold_low_stock',
       label: 'Hold & Low Stock',
       count: `${isFiltered ? Math.max(1, Math.round(6 * (daysCount / 90))) : 6} Orders`,
       amount: 'Action Needed',
@@ -541,8 +568,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       cardBg: 'bg-rose-50/40 border-rose-200/70',
       actionView: 'order-management' as AdminViewKey,
     },
-    // Group 2: Processing, Shipped, Delivered
     {
+      cardId: 'processing',
       label: 'Processing',
       count: `${isFiltered ? Math.max(3, Math.round(64 * (daysCount / 60))) : 64} Orders`,
       amount: 'In Warehouse Packing',
@@ -554,6 +581,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'order-management' as AdminViewKey,
     },
     {
+      cardId: 'shipped',
       label: 'Shipped',
       count: `${isFiltered ? Math.max(4, Math.round(89 * (daysCount / 60))) : 89} Orders`,
       amount: 'In Transit',
@@ -565,6 +593,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'delivery-settings' as AdminViewKey,
     },
     {
+      cardId: 'delivered',
       label: 'Delivered',
       count: `${isFiltered ? Math.max(10, Math.round(1840 * (daysCount / 365) * 2.0)) : 1840} Orders`,
       amount: `৳ ${isFiltered ? Math.max(25000, Math.round(4120000 * (daysCount / 365) * 2.0)).toLocaleString() : '4,120,000'} Cleared`,
@@ -575,8 +604,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       cardBg: 'bg-emerald-50/40 border-emerald-200/70',
       actionView: 'order-management' as AdminViewKey,
     },
-    // Group 3: Cancelled, Returns, Exchange
     {
+      cardId: 'cancelled_orders',
       label: 'Cancelled Orders',
       count: `${isFiltered ? Math.max(1, Math.round(22 * (daysCount / 120))) : 22} Orders`,
       amount: 'Voided',
@@ -588,6 +617,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'order-management' as AdminViewKey,
     },
     {
+      cardId: 'returns_refunds',
       label: 'Returns & Refunds',
       count: `${isFiltered ? Math.max(0, Math.round(9 * (daysCount / 180))) : 9} Requests`,
       amount: 'Under QC Inspection',
@@ -599,6 +629,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       actionView: 'order-management' as AdminViewKey,
     },
     {
+      cardId: 'exchange',
       label: 'Exchange',
       count: `${isFiltered ? Math.max(0, Math.round(4 * (daysCount / 180))) : 4} Requests`,
       amount: 'Replacement Processing',
@@ -611,8 +642,36 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
     },
   ];
 
-  // CSV Export Handler
+  const visiblePrimaryMetrics = primaryMetrics.filter((m) =>
+    hasOverviewCardPermission(user, m.cardId)
+  );
+  const visibleFulfillmentStages = fulfillmentStages.filter((s) =>
+    hasOverviewCardPermission(user, s.cardId)
+  );
+  const canChartDailySales = hasOverviewCardPermission(user, 'chart_daily_sales');
+  const canChartMonthlyRevenue = hasOverviewCardPermission(user, 'chart_monthly_revenue');
+  const canChartUserGrowth = hasOverviewCardPermission(user, 'chart_user_growth');
+  const canChartPlatformActivity = hasOverviewCardPermission(user, 'chart_platform_activity');
+  const anyVisibleChart =
+    canChartDailySales ||
+    canChartMonthlyRevenue ||
+    canChartUserGrowth ||
+    canChartPlatformActivity;
+  const canRealtimeAlerts = hasOverviewCardPermission(user, 'realtime_alerts');
+  const canExportOverviewCsv = hasModuleActionPermission(user, 'overview', 'export_csv');
+
+  const handleCardNavigate = (view: AdminViewKey) => {
+    const mod = mapViewKeyToModule(view);
+    if (mod && !canSeeSidebarModule(user, mod)) return;
+    onNavigateView(view);
+  };
+
+  // CSV Export Handler (Strictly exports permitted cards & gated by overview:export_csv)
   const handleExportCSV = () => {
+    if (!canExportOverviewCsv) {
+      onShowToast('Access Denied: Overview CSV export permission is required.');
+      return;
+    }
     const dateRangeLabel = isFiltered
       ? `${startDate || 'Start'} to ${endDate || 'End'}`
       : 'All Time (Full Lifetime Data)';
@@ -626,43 +685,23 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
     csvRows.push(['Date Range Filter', dateRangeLabel]);
     csvRows.push([]);
 
-    // Primary Performance Metrics
-    csvRows.push(['SECTION 1: PRIMARY PERFORMANCE METRICS (17 INDICATORS)']);
-    csvRows.push(['Metric Indicator Name', 'Value', 'Subtext / Period Note', 'Target Module View']);
-    primaryMetrics.forEach((m) => {
-      csvRows.push([m.label, m.value.toString().replace(/,/g, ''), m.subtext, m.actionView]);
-    });
-    csvRows.push([]);
+    if (visiblePrimaryMetrics.length > 0) {
+      csvRows.push([`SECTION 1: PRIMARY PERFORMANCE METRICS (${visiblePrimaryMetrics.length} INDICATORS)`]);
+      csvRows.push(['Metric Indicator Name', 'Value', 'Subtext / Period Note', 'Target Module View']);
+      visiblePrimaryMetrics.forEach((m) => {
+        csvRows.push([m.label, m.value.toString().replace(/,/g, ''), m.subtext, m.actionView]);
+      });
+      csvRows.push([]);
+    }
 
-    // Order Fulfillment Tracking
-    csvRows.push(['SECTION 2: ORDER FULFILLMENT TRACKING (9 OPERATIONAL STAGES)']);
-    csvRows.push(['Operational Stage', 'Order Volume', 'Amount / Status Note', 'Status Note Details']);
-    fulfillmentStages.forEach((s) => {
-      csvRows.push([s.label, s.count, s.amount, s.statusNote]);
-    });
-    csvRows.push([]);
-
-    // Executive Summary
-    csvRows.push(['SECTION 3: EXECUTIVE REVENUE & PERFORMANCE SUMMARY']);
-    csvRows.push(['KPI Indicator', 'Calculated Period Value', 'Growth Benchmark', 'Report Scope']);
-    csvRows.push([
-      'Total Revenue (Gross Inflow)',
-      primaryMetrics.find((m) => m.label === 'Total Revenue')?.value || '৳4,850,200',
-      '18.5% YoY Growth',
-      dateRangeLabel,
-    ]);
-    csvRows.push([
-      'Direct Sales Volume',
-      primaryMetrics.find((m) => m.label === 'Direct Sales')?.value || '৳3,210,000',
-      '14.2% Growth',
-      dateRangeLabel,
-    ]);
-    csvRows.push([
-      'Active Merchants',
-      primaryMetrics.find((m) => m.label === 'Active Sellers')?.value || '164',
-      '82% KYC Approved',
-      dateRangeLabel,
-    ]);
+    if (visibleFulfillmentStages.length > 0) {
+      csvRows.push([`SECTION 2: ORDER FULFILLMENT TRACKING (${visibleFulfillmentStages.length} STAGES)`]);
+      csvRows.push(['Operational Stage', 'Order Volume', 'Amount / Status Note', 'Status Note Details']);
+      visibleFulfillmentStages.forEach((s) => {
+        csvRows.push([s.label, s.count, s.amount, s.statusNote]);
+      });
+      csvRows.push([]);
+    }
 
     const csvString = csvRows
       .map((row) =>
@@ -856,15 +895,17 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
           </div>
 
           {/* Export CSV Button */}
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            className="px-3.5 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer"
-            title={isFiltered ? 'Export Filtered Date Range Data to CSV' : 'Export Lifetime Overview Data to CSV'}
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export CSV</span>
-          </button>
+          {canExportOverviewCsv && (
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="px-3.5 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer"
+              title={isFiltered ? 'Export Filtered Date Range Data to CSV' : 'Export Lifetime Overview Data to CSV'}
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export CSV</span>
+            </button>
+          )}
 
           {/* Refresh Button */}
           <button
@@ -900,14 +941,14 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
 
       {/* ========================================================
           2. Primary Performance Metrics Section
-          Exact 17 Cards
       ======================================================== */}
+      {visiblePrimaryMetrics.length > 0 && (
       <section className="space-y-3.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#008080]" />
             <h2 className="text-xs font-black uppercase tracking-wider text-slate-800">
-              Primary Performance Metrics (17 Key Indicators)
+              Primary Performance Metrics ({visiblePrimaryMetrics.length} Key Indicators)
             </h2>
           </div>
           <span className="text-[11px] font-semibold text-slate-400">
@@ -916,12 +957,12 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-3.5">
-          {primaryMetrics.map((metric, idx) => {
+          {visiblePrimaryMetrics.map((metric) => {
             const IconComp = metric.icon;
             return (
               <div
-                key={idx}
-                onClick={() => onNavigateView(metric.actionView)}
+                key={metric.cardId}
+                onClick={() => handleCardNavigate(metric.actionView)}
                 className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#008080]/50 transition-all cursor-pointer group flex flex-col justify-between"
               >
                 <div className="flex items-center justify-between mb-2.5">
@@ -949,17 +990,18 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
           })}
         </div>
       </section>
+      )}
 
       {/* ========================================================
           3. Order Fulfillment Tracking Section
-          Exact 9 Pipeline Cards
       ======================================================== */}
+      {visibleFulfillmentStages.length > 0 && (
       <section className="space-y-3.5 pt-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-teal-500" />
             <h2 className="text-xs font-black uppercase tracking-wider text-slate-800">
-              Order Fulfillment Tracking (9 Operational Stages)
+              Order Fulfillment Tracking ({visibleFulfillmentStages.length} Operational Stages)
             </h2>
           </div>
           <span className="text-[11px] font-semibold text-slate-400">
@@ -968,12 +1010,12 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {fulfillmentStages.map((stage, idx) => {
+          {visibleFulfillmentStages.map((stage) => {
             const IconComp = stage.icon;
             return (
               <div
-                key={idx}
-                onClick={() => onNavigateView(stage.actionView)}
+                key={stage.cardId}
+                onClick={() => handleCardNavigate(stage.actionView)}
                 className={`rounded-2xl p-4.5 border ${stage.cardBg} bg-white shadow-2xs hover:shadow-md hover:border-[#008080] transition-all cursor-pointer group flex flex-col justify-between`}
               >
                 <div>
@@ -1011,11 +1053,12 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
           })}
         </div>
       </section>
+      )}
 
       {/* ========================================================
           4. Charts & Analytics Section
-          4 Line Charts + Real-Time Alerts Box
       ======================================================== */}
+      {(anyVisibleChart || canRealtimeAlerts) && (
       <section className="space-y-3.5 pt-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -1029,64 +1072,69 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
           </span>
         </div>
 
-        {/* 4 Line Charts Grid */}
+        {/* Line Charts Grid */}
+        {anyVisibleChart && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          
-          {/* Chart 1: Daily Sales Trend */}
-          <SimpleLineChart
-            title="Daily Sales Trend"
-            badgeText="7-Day Volume"
-            metricValue="৳ 145,800"
-            changeText="14.2% vs last week"
-            changePositive={true}
-            data={[82000, 94000, 89000, 112000, 105000, 138000, 145800]}
-            labels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']}
-            strokeColor="#008080"
-            fillGradientId="gradDailySales"
-          />
+          {canChartDailySales && (
+            <SimpleLineChart
+              title="Daily Sales Trend"
+              badgeText="7-Day Volume"
+              metricValue="৳ 145,800"
+              changeText="14.2% vs last week"
+              changePositive={true}
+              data={[82000, 94000, 89000, 112000, 105000, 138000, 145800]}
+              labels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']}
+              strokeColor="#008080"
+              fillGradientId="gradDailySales"
+            />
+          )}
 
-          {/* Chart 2: Monthly Revenue */}
-          <SimpleLineChart
-            title="Monthly Revenue"
-            badgeText="H1-H2 Trajectory"
-            metricValue="৳ 4.85M"
-            changeText="18.5% YoY"
-            changePositive={true}
-            data={[2800000, 3100000, 3650000, 3900000, 4420000, 4850200]}
-            labels={['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']}
-            strokeColor="#2563EB"
-            fillGradientId="gradMonthlyRevenue"
-          />
+          {canChartMonthlyRevenue && (
+            <SimpleLineChart
+              title="Monthly Revenue"
+              badgeText="H1-H2 Trajectory"
+              metricValue="৳ 4.85M"
+              changeText="18.5% YoY"
+              changePositive={true}
+              data={[2800000, 3100000, 3650000, 3900000, 4420000, 4850200]}
+              labels={['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']}
+              strokeColor="#2563EB"
+              fillGradientId="gradMonthlyRevenue"
+            />
+          )}
 
-          {/* Chart 3: User Growth */}
-          <SimpleLineChart
-            title="User Growth"
-            badgeText="Customers & Merchants"
-            metricValue="1,604 Users"
-            changeText="9.8% this month"
-            changePositive={true}
-            data={[920, 1080, 1240, 1390, 1480, 1604]}
-            labels={['W1', 'W2', 'W3', 'W4', 'W5', 'Current']}
-            strokeColor="#7C3AED"
-            fillGradientId="gradUserGrowth"
-          />
+          {canChartUserGrowth && (
+            <SimpleLineChart
+              title="User Growth"
+              badgeText="Customers & Merchants"
+              metricValue="1,604 Users"
+              changeText="9.8% this month"
+              changePositive={true}
+              data={[920, 1080, 1240, 1390, 1480, 1604]}
+              labels={['W1', 'W2', 'W3', 'W4', 'W5', 'Current']}
+              strokeColor="#7C3AED"
+              fillGradientId="gradUserGrowth"
+            />
+          )}
 
-          {/* Chart 4: Platform Activity */}
-          <SimpleLineChart
-            title="Platform Activity"
-            badgeText="Daily Active Sessions"
-            metricValue="8,420 Hits"
-            changeText="22.1% engagement"
-            changePositive={true}
-            data={[5200, 5800, 6400, 6900, 7800, 8420]}
-            labels={['12AM', '4AM', '8AM', '12PM', '4PM', '8PM']}
-            strokeColor="#0D9488"
-            fillGradientId="gradPlatformActivity"
-          />
-
+          {canChartPlatformActivity && (
+            <SimpleLineChart
+              title="Platform Activity"
+              badgeText="Daily Active Sessions"
+              metricValue="8,420 Hits"
+              changeText="22.1% engagement"
+              changePositive={true}
+              data={[5200, 5800, 6400, 6900, 7800, 8420]}
+              labels={['12AM', '4AM', '8AM', '12PM', '4PM', '8PM']}
+              strokeColor="#0D9488"
+              fillGradientId="gradPlatformActivity"
+            />
+          )}
         </div>
+        )}
 
         {/* Real-Time Alerts Box */}
+        {canRealtimeAlerts && (
         <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-teal-950 text-white rounded-2xl p-5 border border-slate-800 shadow-md">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
             <div className="flex items-center gap-3">
@@ -1104,31 +1152,29 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Critical operational events requiring Super Admin attention.
+                  Critical operational events requiring admin attention.
                 </p>
               </div>
             </div>
 
-            {/* 'View Log History' Button */}
-            <button
-              type="button"
-              onClick={() => {
-                onNavigateView('activity-logs');
-                onShowToast('Navigating to Activity & Alert Logs');
-              }}
-              className="px-4 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0 self-start sm:self-auto"
-            >
-              <span>View Log History</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            {canSeeSidebarModule(user, 'activity-logs') && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleCardNavigate('activity-logs');
+                  onShowToast('Navigating to Activity & Alert Logs');
+                }}
+                className="px-4 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0 self-start sm:self-auto"
+              >
+                <span>View Log History</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
-          {/* Alert Items List */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-4">
-            
-            {/* Alert 1: New seller verification request pending */}
             <div
-              onClick={() => onNavigateView('seller-verification')}
+              onClick={() => handleCardNavigate('seller-verification')}
               className="p-3.5 rounded-xl bg-white/5 border border-white/10 hover:border-amber-400/50 hover:bg-white/10 transition-all cursor-pointer flex items-start justify-between gap-3 group"
             >
               <div className="flex items-start gap-2.5">
@@ -1140,7 +1186,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
                     New seller verification request pending
                   </h4>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    3 new merchant KYC submissions (NID & Trade Licenses) require Super Admin review and approval.
+                    3 new merchant KYC submissions (NID & Trade Licenses) require review and approval.
                   </p>
                 </div>
               </div>
@@ -1149,9 +1195,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
               </span>
             </div>
 
-            {/* Alert 2: Inventory low alerts */}
             <div
-              onClick={() => onNavigateView('manage-product')}
+              onClick={() => handleCardNavigate('manage-product')}
               className="p-3.5 rounded-xl bg-white/5 border border-white/10 hover:border-rose-400/50 hover:bg-white/10 transition-all cursor-pointer flex items-start justify-between gap-3 group"
             >
               <div className="flex items-start gap-2.5">
@@ -1171,12 +1216,11 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
                 Action Required
               </span>
             </div>
-
           </div>
         </div>
-
+        )}
       </section>
-
+      )}
     </div>
   );
 };

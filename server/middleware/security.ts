@@ -3,6 +3,13 @@ import rateLimit from 'express-rate-limit';
 import { body, validationResult } from 'express-validator';
 import { tokenService, TokenPayload } from '../services/tokenService';
 import { db, User } from '../db';
+import { hydrateUserEffectiveAccess } from '../services/staffRbacService';
+import {
+  RbacAction,
+  SidebarModuleKey,
+  hasModuleActionPermission,
+  isProtectedSuperAdminSubject,
+} from '../../src/utils/rbacCatalog';
 
 // Extend Express Request to include user and csrfToken
 declare global {
@@ -180,19 +187,43 @@ const BAN_EXEMPT_AUTH_PATHS = new Set([
   '/api/auth/csrf-token',
 ]);
 
-function isBannedAccessBlocked(req: Request, res: Response, targetUser: { role: string; is_banned?: boolean; ban_reason?: string | null }): boolean {
-  if (targetUser.role === 'admin' || !targetUser.is_banned) {
-    return false;
-  }
+function checkAndBlockAccountStatus(
+  req: Request,
+  res: Response,
+  rawUser: User
+): User | null {
+  const user = hydrateUserEffectiveAccess(rawUser) || rawUser;
   const cleanUrl = (req.originalUrl || `${req.baseUrl || ''}${req.path || ''}`).split('?')[0];
-  if (BAN_EXEMPT_AUTH_PATHS.has(cleanUrl)) {
-    return false;
+  const isExempt = BAN_EXEMPT_AUTH_PATHS.has(cleanUrl);
+
+  if (isProtectedSuperAdminSubject(user)) {
+    return user;
   }
-  res.status(403).json({
-    error: targetUser.ban_reason || 'Your account has been banned by Admin.',
-    code: 'ACCOUNT_BANNED',
-  });
-  return true;
+
+  if (user.is_banned) {
+    if (isExempt) return user;
+    res.status(403).json({
+      error: user.ban_reason || 'Your account has been banned by Admin.',
+      code: 'ACCOUNT_BANNED',
+      ban_reason: user.ban_reason || '',
+      banned_at: user.banned_at || null,
+    });
+    return null;
+  }
+
+  if (user.role === 'admin' && user.admin_type === 'employee' && user.is_suspended) {
+    if (isExempt) return user;
+    res.status(403).json({
+      error: user.suspension_reason || 'Your staff account is temporarily suspended.',
+      code: 'ACCOUNT_SUSPENDED',
+      suspension_reason: user.suspension_reason || '',
+      suspended_at: user.suspended_at || null,
+      suspended_until: user.suspended_until || null,
+    });
+    return null;
+  }
+
+  return user;
 }
 
 export const authenticate = (req: Request, res: Response, next: NextFunction): void => {
@@ -210,20 +241,8 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
     if (customToken) token = customToken;
   }
 
-  // Admin fallback for direct admin actions / dev preview
   if (!token) {
-    const adminHeader = req.headers['x-admin-request'] || req.headers['x-admin-role'];
-    if (adminHeader === 'true' || adminHeader === 'admin') {
-      const superAdmin = db.findUserByEmail('admin@armarket.com') || db.findUserById('usr_armarket_super_admin');
-      if (superAdmin) {
-        req.user = superAdmin;
-        req.userPayload = { userId: superAdmin.id, email: superAdmin.email, role: 'admin' } as any;
-        return next();
-      }
-    }
-
-    // User ID header fallback for cross-origin or iframe cookie-blocked environments
-    // Also allow ?uid= exclusively on GET SSE stream endpoints where EventSource cannot attach custom headers
+    // Check explicit user ID header BEFORE x-admin-request so employee requests never fall back to Super Admin
     const sseQueryUid =
       req.method === 'GET' &&
       (req.path.endsWith('/stream') || req.path.endsWith('/status-stream')) &&
@@ -232,11 +251,36 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
         : undefined;
     const userIdHeader = ((req.headers['x-user-id'] || req.headers['x-customer-id']) as string) || sseQueryUid;
     if (userIdHeader && typeof userIdHeader === 'string') {
-      const targetUser = db.findUserById(userIdHeader) || db.getAllUsers().find((u) => u.customer_id === userIdHeader || u.email.toLowerCase() === userIdHeader.toLowerCase());
+      const targetUser =
+        db.findUserById(userIdHeader) ||
+        db
+          .getAllUsers()
+          .find(
+            (u) =>
+              u.customer_id === userIdHeader ||
+              u.email.toLowerCase() === userIdHeader.toLowerCase()
+          );
       if (targetUser) {
-        if (isBannedAccessBlocked(req, res, targetUser)) return;
-        req.user = targetUser;
-        req.userPayload = { userId: targetUser.id, email: targetUser.email, role: targetUser.role } as any;
+        const checked = checkAndBlockAccountStatus(req, res, targetUser);
+        if (!checked) return;
+        req.user = checked;
+        req.userPayload = { userId: checked.id, email: checked.email, role: checked.role } as any;
+        return next();
+      }
+      res.status(401).json({
+        error: 'Session account no longer exists. Please sign in again.',
+        code: 'USER_NOT_FOUND',
+      });
+      return;
+    }
+
+    // Admin fallback strictly when no specific user ID or JWT was provided
+    const adminHeader = req.headers['x-admin-request'] || req.headers['x-admin-role'];
+    if (adminHeader === 'true' || adminHeader === 'admin') {
+      const superAdmin = db.findUserByEmail('admin@armarket.com') || db.findUserById('usr_armarket_super_admin');
+      if (superAdmin) {
+        req.user = hydrateUserEffectiveAccess(superAdmin) || superAdmin;
+        req.userPayload = { userId: superAdmin.id, email: superAdmin.email, role: 'admin' } as any;
         return next();
       }
     }
@@ -257,9 +301,20 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
       if (refreshPayload) {
         const user = db.findUserById(refreshPayload.userId);
         if (user) {
-          if (isBannedAccessBlocked(req, res, user)) return;
-          req.user = user;
-          req.userPayload = { userId: user.id, email: user.email, role: user.role } as any;
+          const checked = checkAndBlockAccountStatus(req, res, user);
+          if (!checked) return;
+          if (
+            refreshPayload.sessionVersion !== undefined &&
+            Number(checked.session_version || 1) !== Number(refreshPayload.sessionVersion)
+          ) {
+            res.status(401).json({
+              error: 'Session has been revoked. Please sign in again.',
+              code: 'SESSION_REVOKED',
+            });
+            return;
+          }
+          req.user = checked;
+          req.userPayload = { userId: checked.id, email: checked.email, role: checked.role } as any;
           return next();
         }
       }
@@ -268,11 +323,20 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
     // Fallback to user ID header if present
     const userIdHeader = (req.headers['x-user-id'] || req.headers['x-customer-id']) as string;
     if (userIdHeader && typeof userIdHeader === 'string') {
-      const targetUser = db.findUserById(userIdHeader) || db.getAllUsers().find((u) => u.customer_id === userIdHeader || u.email.toLowerCase() === userIdHeader.toLowerCase());
+      const targetUser =
+        db.findUserById(userIdHeader) ||
+        db
+          .getAllUsers()
+          .find(
+            (u) =>
+              u.customer_id === userIdHeader ||
+              u.email.toLowerCase() === userIdHeader.toLowerCase()
+          );
       if (targetUser) {
-        if (isBannedAccessBlocked(req, res, targetUser)) return;
-        req.user = targetUser;
-        req.userPayload = { userId: targetUser.id, email: targetUser.email, role: targetUser.role } as any;
+        const checked = checkAndBlockAccountStatus(req, res, targetUser);
+        if (!checked) return;
+        req.user = checked;
+        req.userPayload = { userId: checked.id, email: checked.email, role: checked.role } as any;
         return next();
       }
     }
@@ -293,9 +357,26 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
     return;
   }
 
-  if (isBannedAccessBlocked(req, res, user)) return;
+  const checked = checkAndBlockAccountStatus(req, res, user);
+  if (!checked) return;
 
-  req.user = user;
+  const cleanUrl = (req.originalUrl || `${req.baseUrl || ''}${req.path || ''}`).split('?')[0];
+  const isExemptSuspendedOrBanned =
+    BAN_EXEMPT_AUTH_PATHS.has(cleanUrl) && (checked.is_banned || checked.is_suspended);
+
+  if (
+    !isExemptSuspendedOrBanned &&
+    payload.sessionVersion !== undefined &&
+    Number(checked.session_version || 1) !== Number(payload.sessionVersion)
+  ) {
+    res.status(401).json({
+      error: 'Your session was revoked. Please sign in again.',
+      code: 'SESSION_REVOKED',
+    });
+    return;
+  }
+
+  req.user = checked;
   req.userPayload = payload;
   next();
 };
@@ -323,6 +404,38 @@ export const requireRole = (...roles: Array<'buyer' | 'seller' | 'admin'>) => {
         code: 'FORBIDDEN_ROLE',
         userRole: req.user.role,
         requiredRoles: roles,
+      });
+      return;
+    }
+
+    next();
+  };
+};
+
+/**
+ * Granular Module Action RBAC Middleware
+ */
+export const requirePermission = (moduleKey: SidebarModuleKey, action: RbacAction) => {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        error: 'Authentication required. Please sign in first.',
+        code: 'AUTH_REQUIRED',
+      });
+      return;
+    }
+
+    const hydrated = hydrateUserEffectiveAccess(req.user) || req.user;
+    req.user = hydrated;
+
+    if (!hasModuleActionPermission(hydrated, moduleKey, action)) {
+      res.status(403).json({
+        success: false,
+        error: `Forbidden: Missing required permission (${moduleKey}:${action}).`,
+        code: 'PERMISSION_DENIED',
+        moduleKey,
+        action,
       });
       return;
     }

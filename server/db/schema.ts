@@ -30,14 +30,22 @@ export const usersTable = sqliteTable('users', {
   lock_reason: text('lock_reason'),
   is_suspended: integer('is_suspended').default(0),
   suspension_reason: text('suspension_reason'),
+  suspended_at: text('suspended_at'),
+  suspended_until: text('suspended_until'),
   is_banned: integer('is_banned').default(0),
   ban_reason: text('ban_reason'),
+  banned_at: text('banned_at'),
   feed_restricted: integer('feed_restricted').default(0),
   feed_restriction_reason: text('feed_restriction_reason'),
   moderation_warnings: text('moderation_warnings'), // JSON array
   admin_type: text('admin_type'),
   designation: text('designation'),
+  employee_id: text('employee_id'),
+  role_id: text('role_id'),
   permissions: text('permissions'), // JSON array
+  individual_permissions_add: text('individual_permissions_add'), // JSON array
+  individual_permissions_revoke: text('individual_permissions_revoke'), // JSON array
+  session_version: integer('session_version').default(1),
   seller_commission_percent: real('seller_commission_percent'),
   seller_commission_active: integer('seller_commission_active').default(1),
   commission_free_start_at: text('commission_free_start_at'),
@@ -638,6 +646,72 @@ export const chatMessagesTable = sqliteTable('chat_messages', {
   edited_at: text('edited_at'),
   created_at: text('created_at').notNull(),
 });
+
+export const rbacRolesTable = sqliteTable('rbac_roles', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  description: text('description'),
+  is_system_protected: integer('is_system_protected').notNull().default(0),
+  is_template: integer('is_template').notNull().default(0),
+  permissions_json: text('permissions_json').notNull(), // JSON array
+  created_by: text('created_by'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const employeeIdSequenceTable = sqliteTable('employee_id_sequence', {
+  id: text('id').primaryKey(), // 'employee'
+  last_seq: integer('last_seq').notNull().default(0),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const employeeProfilesTable = sqliteTable('employee_profiles', {
+  user_id: text('user_id').primaryKey(),
+  employee_id: text('employee_id').notNull().unique(),
+  role_id: text('role_id'),
+  nid_number: text('nid_number').notNull(),
+  nid_front_doc_id: text('nid_front_doc_id'),
+  nid_back_doc_id: text('nid_back_doc_id'),
+  photo_doc_id: text('photo_doc_id'),
+  account_status: text('account_status').notNull().default('active'), // 'active' | 'suspended' | 'banned'
+  suspended_at: text('suspended_at'),
+  suspended_until: text('suspended_until'),
+  suspension_reason: text('suspension_reason'),
+  ban_reason: text('ban_reason'),
+  banned_at: text('banned_at'),
+  created_by: text('created_by'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const employeeDocumentsTable = sqliteTable('employee_documents', {
+  id: text('id').primaryKey(),
+  employee_user_id: text('employee_user_id').notNull(),
+  doc_type: text('doc_type').notNull(), // 'nid_front' | 'nid_back' | 'photo'
+  webp_rel_path: text('webp_rel_path').notNull(),
+  size_bytes: integer('size_bytes').notNull(),
+  width: integer('width'),
+  height: integer('height'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const employeeAuditLogsTable = sqliteTable('employee_audit_logs', {
+  id: text('id').primaryKey(),
+  actor_id: text('actor_id'),
+  actor_name: text('actor_name'),
+  actor_email: text('actor_email'),
+  target_user_id: text('target_user_id'),
+  target_employee_id: text('target_employee_id'),
+  target_name: text('target_name'),
+  action_type: text('action_type').notNull(),
+  previous_value_json: text('previous_value_json'),
+  new_value_json: text('new_value_json'),
+  reason: text('reason'),
+  ip_address: text('ip_address'),
+  created_at: text('created_at').notNull(),
+});
+
 
 
 

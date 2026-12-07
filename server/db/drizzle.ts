@@ -4,6 +4,7 @@ import path from 'path';
 import { DatabaseSync } from 'node:sqlite';
 import { drizzle } from 'drizzle-orm/sqlite-proxy';
 import * as schema from '@/server/db/schema';
+import { STARTER_ROLE_TEMPLATES } from '../../src/utils/rbacCatalog';
 
 const isVitestWorker = process.env.VITEST === 'true' && process.env.AR_TEST_USE_MAIN_DB !== 'true';
 const dataDir = path.resolve(process.cwd(), 'data');
@@ -160,8 +161,11 @@ export function initializeDatabase() {
       lock_reason TEXT,
       is_suspended INTEGER DEFAULT 0,
       suspension_reason TEXT,
+      suspended_at TEXT,
+      suspended_until TEXT,
       is_banned INTEGER DEFAULT 0,
       ban_reason TEXT,
+      banned_at TEXT,
       feed_restricted INTEGER DEFAULT 0,
       feed_restriction_reason TEXT,
       moderation_warnings TEXT,
@@ -1191,8 +1195,161 @@ export function initializeDatabase() {
     if (!userCols.includes('designation')) {
       sqlite.exec('ALTER TABLE users ADD COLUMN designation TEXT;');
     }
+    if (!userCols.includes('suspended_until')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN suspended_until TEXT;');
+    }
+    if (!userCols.includes('employee_id')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN employee_id TEXT;');
+    }
+    if (!userCols.includes('role_id')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN role_id TEXT;');
+    }
+    if (!userCols.includes('individual_permissions_add')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN individual_permissions_add TEXT;');
+    }
+    if (!userCols.includes('individual_permissions_revoke')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN individual_permissions_revoke TEXT;');
+    }
+    if (!userCols.includes('session_version')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN session_version INTEGER DEFAULT 1;');
+    }
+    if (!userCols.includes('suspended_at')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN suspended_at TEXT;');
+    }
+    if (!userCols.includes('banned_at')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN banned_at TEXT;');
+    }
   } catch (uWithdrawColErr) {
     console.warn('Users moderation column migration notice:', uWithdrawColErr);
+  }
+
+  // Create Advanced Employee Management & Granular RBAC tables
+  try {
+    sqlite.exec(`
+      CREATE TABLE IF NOT EXISTS rbac_roles (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT,
+        is_system_protected INTEGER NOT NULL DEFAULT 0,
+        is_template INTEGER NOT NULL DEFAULT 0,
+        permissions_json TEXT NOT NULL,
+        created_by TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_rbac_roles_name_ci ON rbac_roles(LOWER(name));
+
+      CREATE TABLE IF NOT EXISTS employee_id_sequence (
+        id TEXT PRIMARY KEY,
+        last_seq INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS employee_profiles (
+        user_id TEXT PRIMARY KEY,
+        employee_id TEXT NOT NULL UNIQUE,
+        role_id TEXT,
+        nid_number TEXT NOT NULL,
+        nid_front_doc_id TEXT,
+        nid_back_doc_id TEXT,
+        photo_doc_id TEXT,
+        account_status TEXT NOT NULL DEFAULT 'active',
+        suspended_at TEXT,
+        suspended_until TEXT,
+        suspension_reason TEXT,
+        ban_reason TEXT,
+        banned_at TEXT,
+        created_by TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_employee_profiles_emp_id ON employee_profiles(employee_id);
+      CREATE INDEX IF NOT EXISTS idx_employee_profiles_role_id ON employee_profiles(role_id);
+      CREATE INDEX IF NOT EXISTS idx_employee_profiles_status ON employee_profiles(account_status, suspended_until);
+
+      CREATE TABLE IF NOT EXISTS employee_documents (
+        id TEXT PRIMARY KEY,
+        employee_user_id TEXT NOT NULL,
+        doc_type TEXT NOT NULL,
+        webp_rel_path TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        width INTEGER,
+        height INTEGER,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_employee_docs_user ON employee_documents(employee_user_id, doc_type);
+
+      CREATE TABLE IF NOT EXISTS employee_audit_logs (
+        id TEXT PRIMARY KEY,
+        actor_id TEXT,
+        actor_name TEXT,
+        actor_email TEXT,
+        target_user_id TEXT,
+        target_employee_id TEXT,
+        target_name TEXT,
+        action_type TEXT NOT NULL,
+        previous_value_json TEXT,
+        new_value_json TEXT,
+        reason TEXT,
+        ip_address TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_employee_audit_created ON employee_audit_logs(created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_employee_audit_target ON employee_audit_logs(target_user_id, created_at DESC);
+    `);
+
+    const nowIso = new Date().toISOString();
+    sqlite
+      .prepare("INSERT OR IGNORE INTO employee_id_sequence (id, last_seq, updated_at) VALUES ('employee', 0, ?)")
+      .run(nowIso);
+
+    const existingRoleCount = sqlite.prepare('SELECT COUNT(*) AS cnt FROM rbac_roles').get() as
+      | { cnt?: number }
+      | undefined;
+
+    if (!existingRoleCount?.cnt) {
+      const insertRole = sqlite.prepare(
+        `INSERT OR IGNORE INTO rbac_roles (
+          id, name, description, is_system_protected, is_template, permissions_json, created_by, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'system', ?, ?)`
+      );
+      for (const tpl of STARTER_ROLE_TEMPLATES) {
+        insertRole.run(
+          tpl.id,
+          tpl.name,
+          tpl.description,
+          tpl.is_system_protected ? 1 : 0,
+          tpl.is_template ? 1 : 0,
+          JSON.stringify(tpl.permissions),
+          nowIso,
+          nowIso
+        );
+      }
+    } else {
+      // Always ensure system-protected Super Admin role exists
+      const superRole = STARTER_ROLE_TEMPLATES[0];
+      sqlite
+        .prepare(
+          `INSERT OR IGNORE INTO rbac_roles (
+            id, name, description, is_system_protected, is_template, permissions_json, created_by, created_at, updated_at
+          ) VALUES (?, ?, ?, 1, 0, ?, 'system', ?, ?)`
+        )
+        .run(
+          superRole.id,
+          superRole.name,
+          superRole.description,
+          JSON.stringify(superRole.permissions),
+          nowIso,
+          nowIso
+        );
+    }
+  } catch (rbacSchemaErr) {
+    console.warn('RBAC schema initialization notice:', rbacSchemaErr);
   }
 
   // Seed default Chat Settings & initial FAQs once on fresh initialization
@@ -1321,6 +1478,21 @@ export function initializeDatabase() {
   } catch (chatMsgColErr) {
     console.warn('chat_messages edited_at column migration notice:', chatMsgColErr);
   }
+
+  // Ensure employee_profiles has suspended_at and banned_at columns
+  try {
+    const empProfileCols = sqlite.prepare("PRAGMA table_info('employee_profiles')").all().map((c: any) => c.name);
+    if (empProfileCols.length > 0) {
+      if (!empProfileCols.includes('suspended_at')) {
+        sqlite.exec('ALTER TABLE employee_profiles ADD COLUMN suspended_at TEXT;');
+      }
+      if (!empProfileCols.includes('banned_at')) {
+        sqlite.exec('ALTER TABLE employee_profiles ADD COLUMN banned_at TEXT;');
+      }
+    }
+  } catch (empProfileColErr) {
+    console.warn('employee_profiles timestamp migration notice:', empProfileColErr);
+  }
 }
 
 // Model serialization/deserialization helpers
@@ -1332,7 +1504,10 @@ export function parseUserRow(row: any): any {
     two_factor_enabled: Boolean(row.two_factor_enabled),
     is_locked: Boolean(row.is_locked),
     is_suspended: Boolean(row.is_suspended),
+    suspended_at: row.suspended_at || undefined,
+    suspended_until: row.suspended_until || undefined,
     is_banned: Boolean(row.is_banned),
+    banned_at: row.banned_at || undefined,
     feed_restricted: Boolean(row.feed_restricted),
     moderation_warnings: typeof row.moderation_warnings === 'string' ? safeJsonParse(row.moderation_warnings, []) : row.moderation_warnings || [],
     seller_commission_active: Boolean(row.seller_commission_active),
@@ -1343,7 +1518,18 @@ export function parseUserRow(row: any): any {
         ? Number(row.commission_free_duration_value)
         : undefined,
     commission_free_duration_unit: row.commission_free_duration_unit || undefined,
+    employee_id: row.employee_id || undefined,
+    role_id: row.role_id || undefined,
+    session_version: row.session_version !== null && row.session_version !== undefined ? Number(row.session_version) : 1,
     permissions: typeof row.permissions === 'string' ? safeJsonParse(row.permissions, []) : row.permissions || [],
+    individual_permissions_add:
+      typeof row.individual_permissions_add === 'string'
+        ? safeJsonParse(row.individual_permissions_add, [])
+        : row.individual_permissions_add || [],
+    individual_permissions_revoke:
+      typeof row.individual_permissions_revoke === 'string'
+        ? safeJsonParse(row.individual_permissions_revoke, [])
+        : row.individual_permissions_revoke || [],
     kyc_data: typeof row.kyc_data === 'string' ? safeJsonParse(row.kyc_data, undefined) : row.kyc_data,
     notifications: typeof row.notifications === 'string' ? safeJsonParse(row.notifications, []) : row.notifications || [],
     addresses: typeof row.addresses === 'string' ? safeJsonParse(row.addresses, []) : row.addresses || [],

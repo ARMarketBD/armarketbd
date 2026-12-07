@@ -23,12 +23,18 @@ import {
   DEFAULT_CHAT_SETTINGS,
 } from '../../../services/liveChatApi';
 import { uploadOptimizedImage, isSupportedImageFile } from '../../../services/imageUploadService';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface ChatSettingsViewProps {
   onShowToast: (msg: string) => void;
 }
 
 export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast }) => {
+  const { user } = useAuth();
+  const canCreate = hasModuleActionPermission(user, 'chat-settings', 'create');
+  const canEdit = hasModuleActionPermission(user, 'chat-settings', 'edit');
+  const canDelete = hasModuleActionPermission(user, 'chat-settings', 'delete');
   const [loading, setLoading] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -242,14 +248,16 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
               <Palette className="w-4 h-4 text-[#008080]" />
               <span>Chat Branding & Appearance</span>
             </h2>
-            <button
-              type="button"
-              onClick={() => setThemeColor('#008080')}
-              className="text-[11px] font-bold text-[#008080] hover:underline flex items-center gap-1 cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" />
-              Reset Colour (#008080)
-            </button>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setThemeColor('#008080')}
+                className="text-[11px] font-bold text-[#008080] hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset Colour (#008080)
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -258,10 +266,11 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
               <input
                 type="text"
                 required
+                disabled={!canEdit}
                 value={assistantName}
                 onChange={(e) => setAssistantName(e.target.value)}
                 placeholder="e.g., Sobai AI"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#008080]"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#008080] disabled:opacity-65"
               />
             </label>
 
@@ -269,10 +278,11 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
               <span className="font-bold text-slate-700">Subtitle</span>
               <input
                 type="text"
+                disabled={!canEdit}
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
                 placeholder="Your Smart Shopping Assistant"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#008080]"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#008080] disabled:opacity-65"
               />
             </label>
           </div>
@@ -283,16 +293,18 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
               <div className="flex items-center gap-2">
                 <input
                   type="color"
+                  disabled={!canEdit}
                   value={/^#[0-9a-fA-F]{6}$/.test(themeColor) ? themeColor : '#008080'}
                   onChange={(e) => setThemeColor(e.target.value)}
-                  className="w-11 h-10 rounded-xl border border-slate-200 p-0.5 cursor-pointer bg-white"
+                  className="w-11 h-10 rounded-xl border border-slate-200 p-0.5 cursor-pointer bg-white disabled:opacity-65"
                 />
                 <input
                   type="text"
+                  disabled={!canEdit}
                   value={themeColor}
                   onChange={(e) => setThemeColor(e.target.value)}
                   placeholder="#008080"
-                  className="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-mono uppercase focus:bg-white focus:outline-none focus:border-[#008080]"
+                  className="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-mono uppercase focus:bg-white focus:outline-none focus:border-[#008080] disabled:opacity-65"
                 />
               </div>
             </div>
@@ -305,17 +317,19 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
                   alt="Chat Logo"
                   className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0"
                 />
-                <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-dashed border-[#008080]/60 bg-teal-50/40 hover:bg-teal-50 text-[#008080] font-bold cursor-pointer">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>{uploadingLogo ? 'Uploading...' : 'Upload Logo'}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleLogoUpload}
-                    className="hidden"
-                  />
-                </label>
-                {logoUrl && (
+                {canEdit && (
+                  <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-dashed border-[#008080]/60 bg-teal-50/40 hover:bg-teal-50 text-[#008080] font-bold cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{uploadingLogo ? 'Uploading...' : 'Upload Logo'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleLogoUpload}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+                {canEdit && logoUrl && (
                   <button
                     type="button"
                     onClick={() => setLogoUrl(null)}
@@ -334,22 +348,25 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
             <textarea
               rows={3}
               required
+              disabled={!canEdit}
               value={welcomeMessage}
               onChange={(e) => setWelcomeMessage(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#008080] resize-none"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#008080] resize-none disabled:opacity-65"
             />
           </label>
 
-          <div className="flex justify-end pt-2">
-            <button
-              type="submit"
-              disabled={savingSettings}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
-            >
-              <Save className="w-4 h-4" />
-              <span>{savingSettings ? 'Saving...' : 'Save Chat Settings'}</span>
-            </button>
-          </div>
+          {canEdit && (
+            <div className="flex justify-end pt-2">
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
+              >
+                <Save className="w-4 h-4" />
+                <span>{savingSettings ? 'Saving...' : 'Save Chat Settings'}</span>
+              </button>
+            </div>
+          )}
         </form>
 
         {/* Live Preview Panel */}
@@ -434,14 +451,16 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={openAddFaq}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-xs cursor-pointer self-start sm:self-auto"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add FAQ</span>
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              onClick={openAddFaq}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-xs cursor-pointer self-start sm:self-auto"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add FAQ</span>
+            </button>
+          )}
         </div>
 
         {faqs.length === 0 ? (
@@ -475,30 +494,39 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleFaqActive(faq)}
-                    className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-[#008080] cursor-pointer"
-                    title={faq.is_active ? 'Hide FAQ' : 'Publish FAQ'}
-                  >
-                    {faq.is_active ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openEditFaq(faq)}
-                    className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-[#008080] cursor-pointer"
-                    title="Edit FAQ"
-                  >
-                    <Edit2 className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteFaq(faq)}
-                    className="p-2 rounded-xl bg-white border border-slate-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
-                    title="Delete FAQ"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleFaqActive(faq)}
+                      className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-[#008080] cursor-pointer"
+                      title={faq.is_active ? 'Hide FAQ' : 'Publish FAQ'}
+                    >
+                      {faq.is_active ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    </button>
+                  )}
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => openEditFaq(faq)}
+                      className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-[#008080] cursor-pointer"
+                      title="Edit FAQ"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteFaq(faq)}
+                      className="p-2 rounded-xl bg-white border border-slate-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
+                      title="Delete FAQ"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {!canEdit && !canDelete && (
+                    <span className="text-[11px] font-semibold text-slate-400">View Only</span>
+                  )}
                 </div>
               </div>
             ))}

@@ -33,7 +33,7 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
 
   // Profile Form State
   const [name, setName] = useState(user?.name || 'AR Super Admin');
-  const [email, setEmail] = useState(user?.email || 'admin@armarket.com');
+  const [email, setEmail] = useState(user?.email || '');
   const [phone, setPhone] = useState(user?.phone || '+880 1711-000001');
   const [avatar, setAvatar] = useState(
     user?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'
@@ -303,16 +303,6 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
         {/* Tab 2: Security & Password Form */}
         {activeTab === 'security' && (
           <form onSubmit={handleSaveSecurity} className="p-6 space-y-4">
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start gap-2">
-              <Lock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold text-amber-900">Default Super Admin Credentials Note</p>
-                <p className="mt-0.5 text-slate-600">
-                  Default login credentials are <span className="font-mono font-bold text-amber-900">admin@armarket.com</span> with password <span className="font-mono font-bold text-amber-900">Admin@2026#Secure</span>. You can update both here at any time.
-                </p>
-              </div>
-            </div>
-
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Admin Email Address (Can be changed anytime)
@@ -323,7 +313,7 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
-                placeholder="admin@armarket.com"
+                placeholder="Enter email address"
               />
             </div>
 
@@ -337,7 +327,7 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   className="w-full pr-10 pl-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
-                  placeholder="Enter current password (e.g. Admin@2026#Secure)"
+                  placeholder="Enter current password"
                 />
                 <button
                   type="button"

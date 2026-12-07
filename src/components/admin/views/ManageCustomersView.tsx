@@ -23,12 +23,16 @@ import {
   isDateWithinRange,
   generateExportFileName,
 } from '../../../utils/csvExport';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface ManageCustomersViewProps {
   onShowToast: (msg: string) => void;
 }
 
 export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShowToast }) => {
+  const { user } = useAuth();
+  const canExport = hasModuleActionPermission(user, 'manage-customers', 'export_csv');
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -142,6 +146,7 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
             filteredCount={dateFilteredCustomers.length}
             totalAvailableCount={customers.length}
             sectionName="Customers"
+            canExport={canExport}
           />
           <button
             type="button"

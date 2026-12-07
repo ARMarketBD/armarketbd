@@ -122,7 +122,7 @@ export const Footer: React.FC<FooterProps> = ({
         {/* Main Footer Links & Contact Us */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 py-12">
           {/* Company Brand Column */}
-          <div className="md:col-span-2 lg:col-span-3 space-y-4">
+          <div className="md:col-span-2 lg:col-span-2 space-y-4">
             <div className="flex items-center gap-2.5">
               {storefrontLogoUrl && !logoError ? (
                 <img
@@ -293,7 +293,7 @@ export const Footer: React.FC<FooterProps> = ({
             </ul>
           </div>
 
-          {/* Quick Links & Community */}
+          {/* Marketplace Hub */}
           <div className="lg:col-span-2 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-white">
               Marketplace Hub
@@ -305,7 +305,7 @@ export const Footer: React.FC<FooterProps> = ({
                   onClick={() => onNavigatePage('home', '/')}
                   className="hover:text-white transition-colors text-left cursor-pointer"
                 >
-                  Home Page (index.html)
+                  Home Page
                 </button>
               </li>
               <li>
@@ -329,26 +329,71 @@ export const Footer: React.FC<FooterProps> = ({
               <li>
                 <button
                   type="button"
-                  onClick={() => onNavigatePage('about', '/about')}
+                  onClick={() => onNavigatePage('blog', '/blog')}
                   className="hover:text-white transition-colors text-left cursor-pointer"
                 >
-                  About AR Market BD
+                  Blog
                 </button>
               </li>
               <li>
                 <button
                   type="button"
-                  onClick={() => onNavigatePage('contact', '/contact')}
+                  onClick={() => onNavigatePage('categories', '/categories')}
                   className="hover:text-white transition-colors text-left cursor-pointer"
                 >
-                  Contact Us & Support
+                  Category
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigatePage('shop', '/shop')}
+                  className="hover:text-white transition-colors text-left cursor-pointer"
+                >
+                  Brand
                 </button>
               </li>
             </ul>
           </div>
 
-          {/* Contact Us Column (Replaces Newsletter Signup) */}
-          <div className="lg:col-span-3 space-y-3" data-testid="footer-contact-us-section">
+          {/* Account & Portals */}
+          <div className="lg:col-span-2 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+              Account &amp; Portals
+            </h3>
+            <ul className="space-y-2 text-xs">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigatePage('register', '/register')}
+                  className="hover:text-white transition-colors text-left cursor-pointer"
+                >
+                  Sign Up
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigatePage('login', '/login')}
+                  className="hover:text-white transition-colors text-left cursor-pointer"
+                >
+                  Login
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigatePage('become-a-seller', '/become-a-seller')}
+                  className="hover:text-white transition-colors text-left cursor-pointer text-[#008080] font-semibold"
+                >
+                  Become a Seller
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          {/* Contact Us Column */}
+          <div className="lg:col-span-2 space-y-3" data-testid="footer-contact-us-section">
             <h3 className="text-xs font-bold uppercase tracking-wider text-white">
               Contact Us
             </h3>

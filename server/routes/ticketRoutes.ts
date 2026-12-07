@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { db } from '../db';
-import { authMiddleware, requireRole } from '../middleware/security';
+import { authMiddleware, requirePermission, requireRole } from '../middleware/security';
 import multer from 'multer';
 import {
   ensureScopeDir,
@@ -124,7 +124,7 @@ ticketRouter.post('/', authMiddleware, upload.single('attachment'), async (req: 
 // Admin routes
 ticketRouter.use(authMiddleware, requireRole('admin'));
 
-ticketRouter.get('/admin/all', (req: Request, res: Response): void => {
+ticketRouter.get('/admin/all', requirePermission('support-tickets', 'view'), (req: Request, res: Response): void => {
   try {
     const tickets = db.getAllTickets();
     const pq = parsePaginationQuery(req);
@@ -140,7 +140,7 @@ ticketRouter.get('/admin/all', (req: Request, res: Response): void => {
   }
 });
 
-ticketRouter.patch('/admin/:id/status', (req: Request, res: Response): void => {
+ticketRouter.patch('/admin/:id/status', requirePermission('support-tickets', 'edit'), (req: Request, res: Response): void => {
   try {
     const { id } = req.params;
     const { status } = req.body;
@@ -187,7 +187,7 @@ ticketRouter.patch('/admin/:id/status', (req: Request, res: Response): void => {
   }
 });
 
-ticketRouter.delete('/admin/:id', (req: Request, res: Response): void => {
+ticketRouter.delete('/admin/:id', requirePermission('support-tickets', 'delete'), (req: Request, res: Response): void => {
   try {
     const { id } = req.params;
     const success = db.deleteTicket(id);

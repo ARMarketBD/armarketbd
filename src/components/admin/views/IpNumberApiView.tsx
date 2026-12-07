@@ -27,12 +27,16 @@ import {
   Terminal,
 } from 'lucide-react';
 import { adminApi, IpNumberApiSettings } from '../../../services/adminApi';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface IpNumberApiViewProps {
   onShowToast: (msg: string) => void;
 }
 
 export const IpNumberApiView: React.FC<IpNumberApiViewProps> = ({ onShowToast }) => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'ip-number-api', 'edit');
   // Form State
   const [gatewayUrl, setGatewayUrl] = useState('https://api.your-pbx-provider.com/v1');
   const [apiAuthKey, setApiAuthKey] = useState('pbx_live_key_9938a8e104fbd73a8829');
@@ -227,19 +231,21 @@ export const IpNumberApiView: React.FC<IpNumberApiViewProps> = ({ onShowToast })
 
         <div className="flex items-center gap-2.5 flex-wrap">
           {/* TRIGGER TEST CALL BUTTON (Requested feature) */}
-          <button
-            type="button"
-            onClick={() => {
-              setShowTestModal(true);
-              if (!testCallResult) {
-                handleDispatchTestCall();
-              }
-            }}
-            className="px-3.5 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-          >
-            <PhoneOutgoing className="w-3.5 h-3.5" />
-            <span>Trigger Test Call</span>
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowTestModal(true);
+                if (!testCallResult) {
+                  handleDispatchTestCall();
+                }
+              }}
+              className="px-3.5 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <PhoneOutgoing className="w-3.5 h-3.5" />
+              <span>Trigger Test Call</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -251,20 +257,23 @@ export const IpNumberApiView: React.FC<IpNumberApiViewProps> = ({ onShowToast })
             <span>{testingConnection ? 'Testing...' : 'Test Connection'}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => handleSave()}
-            disabled={saving}
-            className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>{saving ? 'Saving...' : 'Save Changes'}</span>
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => handleSave()}
+              disabled={saving}
+              className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* Main Settings Cards (Two Column Grid) */}
-      <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <form onSubmit={handleSave}>
+        <fieldset disabled={!canEdit} className="grid grid-cols-1 lg:grid-cols-2 gap-6 disabled:opacity-80">
         {/* LEFT CARD: API Connectivity */}
         <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between">
           <div className="space-y-5">
@@ -546,6 +555,7 @@ export const IpNumberApiView: React.FC<IpNumberApiViewProps> = ({ onShowToast })
             <span className="text-slate-400 font-mono">Audio: G.711u / PCM</span>
           </div>
         </div>
+        </fieldset>
       </form>
 
       {/* Bottom Save Action Bar */}
@@ -557,15 +567,17 @@ export const IpNumberApiView: React.FC<IpNumberApiViewProps> = ({ onShowToast })
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => handleSave()}
-          disabled={saving}
-          className="w-full sm:w-auto px-6 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-        >
-          <Save className="w-4 h-4" />
-          <span>{saving ? 'Saving...' : 'Save Changes'}</span>
-        </button>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() => handleSave()}
+            disabled={saving}
+            className="w-full sm:w-auto px-6 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+          </button>
+        )}
       </div>
 
       {/* TEST CALL MODAL / INTERACTION DRAWER */}

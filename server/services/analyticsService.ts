@@ -2,6 +2,10 @@ import { db, Order, Product, User, PlatformExpense, AnalyticsEventRecord } from 
 import { getAllReviews } from '../db';
 import { sqlite } from '../db/drizzle';
 import { isOrderInCommissionFreeWindow } from '../../src/utils/commissionFree';
+import {
+  hasAnalyticsModulePermission,
+  hasModuleActionPermission,
+} from '../../src/utils/rbacCatalog';
 
 const BST_OFFSET_MS = 6 * 60 * 60 * 1000;
 
@@ -200,34 +204,18 @@ export function buildDelta(current: number, previous: number) {
 
 // --- RBAC Enforcement Helpers ---
 export function hasAnalyticsPermission(user?: User | null): boolean {
-  if (!user || user.role !== 'admin') return false;
-  if (!user.admin_type || user.admin_type === 'super_admin' || user.admin_type === 'general_admin') {
-    return true;
-  }
-  const perms = Array.isArray(user.permissions)
-    ? user.permissions.map((p) => String(p).toLowerCase().trim())
-    : [];
-  return (
-    perms.includes('all') ||
-    perms.includes('super_admin_access') ||
-    perms.includes('analytics-reports') ||
-    perms.includes('analytics-financial')
-  );
+  return hasModuleActionPermission(user, 'analytics-reports', 'view');
 }
 
 export function hasFinancialAnalyticsPermission(user?: User | null): boolean {
-  if (!user || user.role !== 'admin') return false;
-  if (!user.admin_type || user.admin_type === 'super_admin' || user.admin_type === 'general_admin') {
-    return true;
-  }
-  const perms = Array.isArray(user.permissions)
-    ? user.permissions.map((p) => String(p).toLowerCase().trim())
-    : [];
   return (
-    perms.includes('all') ||
-    perms.includes('super_admin_access') ||
-    perms.includes('analytics-financial')
+    hasAnalyticsModulePermission(user, 'revenue-profit') ||
+    hasAnalyticsModulePermission(user, 'payment-financial')
   );
+}
+
+export function canAccessAnalyticsModule(user: User | null | undefined, moduleKey: AnalyticsModuleKey): boolean {
+  return hasAnalyticsModulePermission(user, moduleKey);
 }
 
 // --- Short-TTL Cache ---
@@ -811,6 +799,13 @@ export function getAnalyticsModuleData(
     const err: any = new Error('Financial Analytics permission is required to view sensitive financial reports.');
     err.statusCode = 403;
     err.code = 'FINANCIAL_PERMISSION_REQUIRED';
+    throw err;
+  }
+  const canViewModule = canAccessAnalyticsModule(user, moduleKey);
+  if (!canViewModule) {
+    const err: any = new Error(`You do not have permission to view the "${moduleKey}" analytics module.`);
+    err.statusCode = 403;
+    err.code = 'ANALYTICS_PERMISSION_REQUIRED';
     throw err;
   }
 

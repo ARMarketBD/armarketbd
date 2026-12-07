@@ -8,6 +8,8 @@ import { emailService } from '../services/emailService';
 import { getCookieOptions, getCsrfCookieOptions } from '../config';
 import { subscribeUserStatusSseClient } from '../services/marketFeedReportService';
 import { getCommissionFreeStatus } from '../../src/utils/commissionFree';
+import { getRoleById, hydrateUserEffectiveAccess } from '../services/staffRbacService';
+import { isProtectedSuperAdminSubject } from '../../src/utils/rbacCatalog';
 import {
   authRateLimiter,
   passwordResetRateLimiter,
@@ -23,7 +25,15 @@ import {
 export const authRouter = Router();
 
 // Helper to sanitize user object for client consumption (never return hashes or secrets)
-function sanitizeUser(user: User) {
+function sanitizeUser(rawUser: User) {
+  const user = hydrateUserEffectiveAccess(rawUser) || rawUser;
+  const isSuperProtected = isProtectedSuperAdminSubject(user);
+  const staffRole = user.role === 'admin'
+    ? isSuperProtected
+      ? getRoleById('role_super_admin')
+      : getRoleById(user.role_id)
+    : null;
+
   let orderCount = 0;
   try {
     const userOrders = db.getAllOrders().filter(
@@ -42,8 +52,18 @@ function sanitizeUser(user: User) {
     name: user.name,
     email: user.email,
     role: user.role,
-    admin_type: user.admin_type,
+    admin_type: isSuperProtected ? 'super_admin' : user.admin_type,
     designation: user.designation || undefined,
+    employee_id: user.employee_id || undefined,
+    role_id: isSuperProtected ? 'role_super_admin' : user.role_id || undefined,
+    role_name: isSuperProtected ? 'Super Admin' : staffRole?.name || undefined,
+    individual_permissions_add: Array.isArray(user.individual_permissions_add)
+      ? user.individual_permissions_add
+      : undefined,
+    individual_permissions_revoke: Array.isArray(user.individual_permissions_revoke)
+      ? user.individual_permissions_revoke
+      : undefined,
+    is_super_admin_protected: isSuperProtected,
     permissions: Array.isArray(user.permissions) ? user.permissions : undefined,
     customer_id: user.customer_id || undefined,
     shop_id: user.shop_id || undefined,
@@ -62,9 +82,12 @@ function sanitizeUser(user: User) {
     is_locked: Boolean(user.is_locked),
     lock_reason: user.lock_reason || '',
     is_suspended: Boolean(user.is_suspended),
+    suspended_at: user.suspended_at || null,
+    suspended_until: user.suspended_until || null,
     suspension_reason: user.suspension_reason || '',
     is_banned: Boolean(user.is_banned),
     ban_reason: user.ban_reason || '',
+    banned_at: user.banned_at || null,
     feed_restricted: Boolean(user.feed_restricted),
     feed_restriction_reason: user.feed_restriction_reason || '',
     commission_free_start_at: user.commission_free_start_at || null,
@@ -322,7 +345,19 @@ authRouter.post(
         return;
       }
 
-      user = matchedUser;
+      user = hydrateUserEffectiveAccess(matchedUser) || matchedUser;
+
+      // Banned non-admin accounts stay rejected at login; banned/suspended employees sign in
+      // solely to render the locked status screen while every non-auth route stays blocked (403).
+      if (!isProtectedSuperAdminSubject(user) && user.role !== 'admin' && user.is_banned) {
+        res.status(403).json({
+          error: user.ban_reason || 'Your account has been permanently banned by Admin.',
+          code: 'ACCOUNT_BANNED',
+          ban_reason: user.ban_reason || '',
+          banned_at: user.banned_at || null,
+        });
+        return;
+      }
 
       // If user has 2FA enabled, require TOTP code before granting JWT session
       if (user.two_factor_enabled && user.two_factor_secret) {
@@ -336,7 +371,12 @@ authRouter.post(
       }
 
       // Generate Dual Tokens: Short-lived Access Token & Long-lived Refresh Token
-      const tokenPayload = { userId: user.id, email: user.email, role: user.role };
+      const tokenPayload = {
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+        sessionVersion: Number(user.session_version || 1),
+      };
       const accessToken = tokenService.generateAccessToken(tokenPayload);
       const refreshToken = tokenService.generateRefreshToken(tokenPayload);
 
@@ -402,13 +442,29 @@ authRouter.post(
         return;
       }
 
-      // 2FA validated: Issue Dual Tokens via HTTP-Only cookies
-      const tokenPayload = { userId: user.id, email: user.email, role: user.role };
+      // 2FA validated: allow banned/suspended employees into locked screen; block non-admin banned users
+      const hydratedUser = hydrateUserEffectiveAccess(user) || user;
+      if (!isProtectedSuperAdminSubject(hydratedUser) && hydratedUser.role !== 'admin' && hydratedUser.is_banned) {
+        res.status(403).json({
+          error: hydratedUser.ban_reason || 'Your account has been permanently banned by Admin.',
+          code: 'ACCOUNT_BANNED',
+          ban_reason: hydratedUser.ban_reason || '',
+          banned_at: hydratedUser.banned_at || null,
+        });
+        return;
+      }
+
+      const tokenPayload = {
+        userId: hydratedUser.id,
+        email: hydratedUser.email,
+        role: hydratedUser.role,
+        sessionVersion: Number(hydratedUser.session_version || 1),
+      };
       const accessToken = tokenService.generateAccessToken(tokenPayload);
       const refreshToken = tokenService.generateRefreshToken(tokenPayload);
 
       const refreshTokenHash = tokenService.hashToken(refreshToken);
-      db.updateUser(user.id, { refresh_token_hash: refreshTokenHash });
+      db.updateUser(hydratedUser.id, { refresh_token_hash: refreshTokenHash });
 
       res.cookie('access_token', accessToken, getCookieOptions(req, false));
       res.cookie('refresh_token', refreshToken, getCookieOptions(req, true));
@@ -416,7 +472,7 @@ authRouter.post(
       res.json({
         success: true,
         message: 'Two-factor verification successful.',
-        user: sanitizeUser(user),
+        user: sanitizeUser(hydratedUser),
       });
     } catch (err: any) {
       console.error('2FA login error:', err);
@@ -444,9 +500,28 @@ authRouter.post('/refresh', async (req: Request, res: Response): Promise<void> =
       return;
     }
 
-    const user = db.findUserById(payload.userId);
-    if (!user || !user.refresh_token_hash) {
+    const rawUser = db.findUserById(payload.userId);
+    if (!rawUser || !rawUser.refresh_token_hash) {
       res.status(401).json({ error: 'User session revoked.', code: 'SESSION_REVOKED' });
+      return;
+    }
+
+    const user = hydrateUserEffectiveAccess(rawUser) || rawUser;
+    if (!isProtectedSuperAdminSubject(user) && user.role !== 'admin' && user.is_banned) {
+      res.status(403).json({
+        error: user.ban_reason || 'Your account has been banned.',
+        code: 'ACCOUNT_BANNED',
+        ban_reason: user.ban_reason || '',
+        banned_at: user.banned_at || null,
+      });
+      return;
+    }
+
+    if (
+      payload.sessionVersion !== undefined &&
+      Number(user.session_version || 1) !== Number(payload.sessionVersion)
+    ) {
+      res.status(401).json({ error: 'Session revoked. Please sign in again.', code: 'SESSION_REVOKED' });
       return;
     }
 
@@ -462,7 +537,12 @@ authRouter.post('/refresh', async (req: Request, res: Response): Promise<void> =
     }
 
     // Token rotation: Issue new access token and rotated refresh token
-    const tokenPayload = { userId: user.id, email: user.email, role: user.role };
+    const tokenPayload = {
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      sessionVersion: Number(user.session_version || 1),
+    };
     const newAccessToken = tokenService.generateAccessToken(tokenPayload);
     const newRefreshToken = tokenService.generateRefreshToken(tokenPayload);
     const newRefreshHash = tokenService.hashToken(newRefreshToken);

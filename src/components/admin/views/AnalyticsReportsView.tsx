@@ -22,6 +22,11 @@ import {
   exportAnalyticsPdf,
   AnalyticsExportPayload,
 } from '../../../utils/analyticsExport';
+import { useAuth } from '../../../context/AuthContext';
+import {
+  hasAnalyticsModulePermission,
+  hasModuleActionPermission,
+} from '../../../utils/rbacCatalog';
 import {
   ANALYTICS_MODULES_META,
   AnalyticsHeaderBar,
@@ -89,6 +94,7 @@ const MODULE_ALLOWED_FILTERS: Record<AnalyticsModuleKey, AllowedFilterKey[]> = {
 };
 
 export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({ onShowToast }) => {
+  const { user } = useAuth();
   const [filters, setFilters] = useState<AnalyticsFilterState>(DEFAULT_FILTERS);
   const [activeModule, setActiveModule] = useState<AnalyticsModuleKey | null>(null);
 
@@ -105,8 +111,18 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({ onSh
 
   const captureRef = useRef<HTMLDivElement>(null);
 
+  const permittedAnalyticsModules = React.useMemo(
+    () => ANALYTICS_MODULES_META.filter((m) => hasAnalyticsModulePermission(user, m.key)),
+    [user]
+  );
+  const canExportAnalytics = hasModuleActionPermission(user, 'analytics-reports', 'export_csv');
+
   const selectModule = useCallback(
     (nextMod: AnalyticsModuleKey | null) => {
+      if (nextMod !== null && !hasAnalyticsModulePermission(user, nextMod)) {
+        onShowToast('Access Denied: You do not have permission to open this analytics module.');
+        return;
+      }
       if (nextMod === activeModule) return;
       setModuleData(null);
       setLoadedModuleKey(null);
@@ -117,7 +133,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({ onSh
       }
       setActiveModule(nextMod);
     },
-    [activeModule, overview]
+    [activeModule, overview, user, onShowToast]
   );
 
   const loadAnalyticsData = useCallback(
@@ -259,7 +275,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({ onSh
           },
         ],
         headers: ['Analytics Module', 'Status', 'Access Scope'],
-        rows: ANALYTICS_MODULES_META.map((m) => [
+        rows: permittedAnalyticsModules.map((m) => [
           m.title,
           m.requiresFinancial && !canViewFinancial ? 'Restricted' : 'Available',
           m.shortDescription,
@@ -520,6 +536,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({ onSh
         onExportCsv={handleExportCsv}
         onExportPdf={handleExportPdf}
         isExportingPdf={isExportingPdf}
+        canExport={canExportAnalytics}
         onBackToMain={activeModule ? () => selectModule(null) : undefined}
       />
 
@@ -620,7 +637,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({ onSh
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {ANALYTICS_MODULES_META.map((mod) => {
+              {permittedAnalyticsModules.map((mod) => {
                 const Icon = mod.icon;
                 const locked = Boolean(mod.requiresFinancial && !canViewFinancial);
                 return (

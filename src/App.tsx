@@ -15,6 +15,7 @@ import { FooterInfoPage } from './pages/FooterInfoPage';
 import { MarketFeedPage } from './pages/MarketFeedPage';
 import { AuthPage } from './pages/AuthPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { isProtectedSuperAdminSubject } from './utils/rbacCatalog';
 import { CustomerDashboardPage } from './pages/CustomerDashboardPage';
 import { SellerDashboardPage } from './pages/SellerDashboardPage';
 import { BecomeSellerPage } from './pages/BecomeSellerPage';
@@ -839,25 +840,31 @@ export default function App() {
     return productsList.filter((p) => wishlistIds.includes(p.id));
   }, [wishlistIds, productsList]);
 
+  const isAccountStatusLocked = Boolean(
+    user &&
+      !isProtectedSuperAdminSubject(user) &&
+      (user.is_banned || (user.role === 'admin' && user.admin_type === 'employee' && user.is_suspended))
+  );
+
   // Sync Cart to LocalStorage and Backend (for authenticated user)
   useEffect(() => {
     saveLocalCart(cart);
-    if (user) {
+    if (user && !isAccountStatusLocked) {
       syncServerCart(cart);
     }
-  }, [cart, user]);
+  }, [cart, user, isAccountStatusLocked]);
 
   // Sync Wishlist to LocalStorage and Backend (for authenticated user)
   useEffect(() => {
     saveLocalWishlist(wishlistIds);
-    if (user) {
+    if (user && !isAccountStatusLocked) {
       syncServerWishlist(wishlistIds);
     }
-  }, [wishlistIds, user]);
+  }, [wishlistIds, user, isAccountStatusLocked]);
 
   // Hydrate cart and wishlist from server if user logs in
   useEffect(() => {
-    if (!user) return;
+    if (!user || isAccountStatusLocked) return;
     let isCancelled = false;
     async function hydrateUserCartWishlist() {
       try {
@@ -892,7 +899,7 @@ export default function App() {
     return () => {
       isCancelled = true;
     };
-  }, [user?.id]);
+  }, [user?.id, isAccountStatusLocked]);
 
   // If active page is Admin Dashboard, render the dedicated Super Admin Portal layout
   if (activePage === 'admin') {

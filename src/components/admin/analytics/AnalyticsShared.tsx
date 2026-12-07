@@ -172,6 +172,7 @@ interface AnalyticsHeaderBarProps {
   onExportCsv: () => void;
   onExportPdf: () => void;
   isExportingPdf?: boolean;
+  canExport?: boolean;
   onBackToMain?: () => void;
 }
 
@@ -187,6 +188,7 @@ export const AnalyticsHeaderBar: React.FC<AnalyticsHeaderBarProps> = ({
   onExportCsv,
   onExportPdf,
   isExportingPdf = false,
+  canExport = true,
   onBackToMain,
 }) => {
   const [exportOpen, setExportOpen] = useState(false);
@@ -280,44 +282,46 @@ export const AnalyticsHeaderBar: React.FC<AnalyticsHeaderBarProps> = ({
             <span className="hidden sm:inline">Refresh</span>
           </button>
 
-          <div className="relative" ref={menuRef}>
-            <button
-              type="button"
-              onClick={() => setExportOpen((p) => !p)}
-              disabled={isExportingPdf}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>{isExportingPdf ? 'Exporting PDF...' : 'Export Reports'}</span>
-            </button>
+          {canExport && (
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setExportOpen((p) => !p)}
+                disabled={isExportingPdf}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{isExportingPdf ? 'Exporting PDF...' : 'Export Reports'}</span>
+              </button>
 
-            {exportOpen && (
-              <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-white border border-slate-200 shadow-lg py-1 z-30">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExportOpen(false);
-                    onExportPdf();
-                  }}
-                  className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#008080] flex items-center gap-2 cursor-pointer"
-                >
-                  <FileText className="w-3.5 h-3.5 text-rose-600" />
-                  <span>Export PDF Report</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExportOpen(false);
-                    onExportCsv();
-                  }}
-                  className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#008080] flex items-center gap-2 cursor-pointer"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Export CSV Data</span>
-                </button>
-              </div>
-            )}
-          </div>
+              {exportOpen && (
+                <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-white border border-slate-200 shadow-lg py-1 z-30">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportOpen(false);
+                      onExportPdf();
+                    }}
+                    className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#008080] flex items-center gap-2 cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-rose-600" />
+                    <span>Export PDF Report</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportOpen(false);
+                      onExportCsv();
+                    }}
+                    className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#008080] flex items-center gap-2 cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Export CSV Data</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

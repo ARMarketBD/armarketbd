@@ -12,6 +12,7 @@ interface DateFilterExportBarProps {
   filteredCount?: number;
   sectionName?: string;
   className?: string;
+  canExport?: boolean;
 }
 
 export const DateFilterExportBar: React.FC<DateFilterExportBarProps> = ({
@@ -24,6 +25,7 @@ export const DateFilterExportBar: React.FC<DateFilterExportBarProps> = ({
   filteredCount,
   sectionName = 'records',
   className = '',
+  canExport = true,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [startInput, setStartInput] = useState(dateRange.startDate || '');
@@ -315,21 +317,23 @@ export const DateFilterExportBar: React.FC<DateFilterExportBarProps> = ({
       </div>
 
       {/* 2. Export CSV Button */}
-      <button
-        type="button"
-        onClick={onExportCsv}
-        disabled={isExporting}
-        className="px-3.5 py-2 text-xs font-bold bg-[#008080] hover:bg-[#006666] text-white rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
-        title={`Export ${isRangeActive ? 'date-filtered' : 'all'} ${sectionName} as CSV`}
-      >
-        <Download className="w-3.5 h-3.5 shrink-0" />
-        <span>Export CSV</span>
-        {typeof filteredCount === 'number' && (
-          <span className="text-[10px] font-mono opacity-85 px-1 py-0.2 bg-white/20 rounded-md">
-            {filteredCount}
-          </span>
-        )}
-      </button>
+      {canExport && (
+        <button
+          type="button"
+          onClick={onExportCsv}
+          disabled={isExporting}
+          className="px-3.5 py-2 text-xs font-bold bg-[#008080] hover:bg-[#006666] text-white rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+          title={`Export ${isRangeActive ? 'date-filtered' : 'all'} ${sectionName} as CSV`}
+        >
+          <Download className="w-3.5 h-3.5 shrink-0" />
+          <span>Export CSV</span>
+          {typeof filteredCount === 'number' && (
+            <span className="text-[10px] font-mono opacity-85 px-1 py-0.2 bg-white/20 rounded-md">
+              {filteredCount}
+            </span>
+          )}
+        </button>
+      )}
     </div>
   );
 };

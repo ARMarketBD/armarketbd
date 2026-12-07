@@ -145,7 +145,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         onShowToast(`Welcome back, ${res.user.name}!`);
         handleRoleRedirect(res.user);
       } else {
-        setErrorMessage(res.error || 'Invalid email or password.');
+        if (res.code === 'ACCOUNT_SUSPENDED') {
+          const untilText = res.suspended_until
+            ? ` (Until ${new Date(res.suspended_until).toLocaleString()})`
+            : '';
+          setErrorMessage(
+            `Account temporarily suspended${untilText}: ${res.suspension_reason || res.error || 'Contact Super Admin.'}`
+          );
+        } else if (res.code === 'ACCOUNT_BANNED') {
+          setErrorMessage(
+            `Account permanently banned: ${res.ban_reason || res.error || 'Contact Super Admin.'}`
+          );
+        } else {
+          setErrorMessage(res.error || 'Invalid email or password.');
+        }
       }
     } catch {
       setErrorMessage('Network error during sign in.');
@@ -481,52 +494,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 <span>{loading ? 'Authenticating...' : 'Sign In to Account'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
-
-              {/* Demo autofill */}
-              <div className="space-y-2 pt-1">
-                <div className="p-3 bg-teal-50 border border-teal-200/80 rounded-xl flex items-center justify-between text-xs">
-                  <div>
-                    <span className="font-bold text-[#008080] block">Super Admin Credentials</span>
-                    <span className="text-[11px] font-mono text-slate-600">admin@armarket.com</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('admin@armarket.com');
-                      setPassword('Admin@2026#Secure');
-                    }}
-                    className="px-3 py-1.5 bg-[#008080] text-white font-bold rounded-lg shadow-xs hover:bg-[#006666] transition-colors cursor-pointer text-xs"
-                  >
-                    Fill Admin
-                  </button>
-                </div>
-                <div className="flex items-center justify-between text-[11px] px-1 text-slate-500">
-                  <span>Other test users:</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEmail('alex@armarketbd.com');
-                        setPassword('Password123!');
-                      }}
-                      className="text-[#008080] font-semibold hover:underline cursor-pointer"
-                    >
-                      Buyer
-                    </button>
-                    <span>·</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEmail('seller@armarketbd.com');
-                        setPassword('Password123!');
-                      }}
-                      className="text-[#008080] font-semibold hover:underline cursor-pointer"
-                    >
-                      Seller
-                    </button>
-                  </div>
-                </div>
-              </div>
             </form>
           )}
 

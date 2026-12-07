@@ -130,7 +130,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         onSuccess(res.user);
         onClose();
       } else {
-        setErrorMessage(res.error || 'Invalid email or password.');
+        if (res.code === 'ACCOUNT_SUSPENDED') {
+          const untilText = res.suspended_until
+            ? ` (Until ${new Date(res.suspended_until).toLocaleString()})`
+            : '';
+          setErrorMessage(
+            `Account temporarily suspended${untilText}: ${res.suspension_reason || res.error || 'Contact Super Admin.'}`
+          );
+        } else if (res.code === 'ACCOUNT_BANNED') {
+          setErrorMessage(
+            `Account permanently banned: ${res.ban_reason || res.error || 'Contact Super Admin.'}`
+          );
+        } else {
+          setErrorMessage(res.error || 'Invalid email or password.');
+        }
       }
     } catch {
       setErrorMessage('Unable to connect to authentication service.');
@@ -404,51 +417,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <span>{loading ? 'Authenticating...' : 'Sign In'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
-              </div>
-
-              {/* Demo Credentials Quick-fill */}
-              <div className="pt-2 text-center space-y-1.5">
-                <div className="p-2.5 rounded-xl bg-teal-50 border border-teal-200/80 text-[11px] text-teal-900">
-                  <div className="font-semibold text-[#008080] mb-1 flex items-center justify-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#008080]" />
-                    <span>Test Super Admin Credentials (Step 4)</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('admin@armarket.com');
-                      setPassword('Admin@2026#Secure');
-                    }}
-                    className="font-mono text-xs font-bold text-[#008080] hover:underline cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-teal-200 shadow-xs inline-block"
-                  >
-                    admin@armarket.com / Admin@2026#Secure
-                  </button>
-                </div>
-                <div className="text-[10px] text-slate-500">
-                  Buyer demo:{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('alex@armarketbd.com');
-                      setPassword('Password123!');
-                    }}
-                    className="text-slate-700 font-semibold hover:underline cursor-pointer"
-                  >
-                    alex@armarketbd.com
-                  </button>
-                  {' · '}
-                  Seller demo:{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('seller@armarketbd.com');
-                      setPassword('Password123!');
-                    }}
-                    className="text-slate-700 font-semibold hover:underline cursor-pointer"
-                  >
-                    seller@armarketbd.com
-                  </button>
-                </div>
               </div>
             </form>
           )}

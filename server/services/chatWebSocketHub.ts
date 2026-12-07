@@ -4,6 +4,12 @@ import jwt from 'jsonwebtoken';
 import { WebSocketServer, WebSocket } from 'ws';
 import { JWT_ACCESS_SECRET, JWT_REFRESH_SECRET } from '../config';
 import { db, User } from '../db';
+import {
+  hasModuleActionPermission,
+  isFullAdminSubject,
+  isProtectedSuperAdminSubject,
+} from '../../src/utils/rbacCatalog';
+import { hydrateUserEffectiveAccess } from './staffRbacService';
 
 export type ChatWsActorKind = 'staff' | 'customer' | 'guest';
 
@@ -35,32 +41,15 @@ export interface TypingBroadcastPayload {
 }
 
 export function isSuperAdminUser(user?: Pick<User, 'role' | 'admin_type' | 'permissions'> | null): boolean {
-  if (!user || user.role !== 'admin') return false;
-  if (!user.admin_type || user.admin_type === 'super_admin' || user.admin_type === 'general_admin') {
-    return true;
-  }
-  const perms = Array.isArray(user.permissions)
-    ? user.permissions.map((p) => String(p).toLowerCase().trim())
-    : [];
-  return perms.includes('all') || perms.includes('super_admin_access');
+  return isFullAdminSubject(user);
 }
 
 export function hasLiveChatPermission(user?: Pick<User, 'role' | 'admin_type' | 'permissions'> | null): boolean {
-  if (!user || user.role !== 'admin') return false;
-  if (isSuperAdminUser(user)) return true;
-  const perms = Array.isArray(user.permissions)
-    ? user.permissions.map((p) => String(p).toLowerCase().trim())
-    : [];
-  return perms.includes('live-chat');
+  return hasModuleActionPermission(user, 'live-chat', 'view');
 }
 
 export function hasChatSettingsPermission(user?: Pick<User, 'role' | 'admin_type' | 'permissions'> | null): boolean {
-  if (!user || user.role !== 'admin') return false;
-  if (isSuperAdminUser(user)) return true;
-  const perms = Array.isArray(user.permissions)
-    ? user.permissions.map((p) => String(p).toLowerCase().trim())
-    : [];
-  return perms.includes('chat-settings');
+  return hasModuleActionPermission(user, 'chat-settings', 'view');
 }
 
 export function signChatWsToken(claims: Omit<WsTokenClaims, 'purpose'>): string {
@@ -234,8 +223,14 @@ class ChatWebSocketHub {
           };
         }
         if (claims.userId) {
-          const user = db.findUserById(claims.userId);
-          if (user && !user.is_banned) {
+          const rawUser = db.findUserById(claims.userId);
+          const user = rawUser ? hydrateUserEffectiveAccess(rawUser) || rawUser : undefined;
+          const isLockedStatus = Boolean(
+            user &&
+              !isProtectedSuperAdminSubject(user) &&
+              (user.is_banned || (user.role === 'admin' && user.admin_type === 'employee' && user.is_suspended))
+          );
+          if (user && !isLockedStatus) {
             if (claims.actorKind === 'staff' && hasLiveChatPermission(user)) {
               return {
                 actorKind: 'staff',
@@ -266,9 +261,16 @@ class ChatWebSocketHub {
     let authedUser: User | undefined;
     if (rawJwt) {
       try {
-        const decoded = jwt.verify(rawJwt, JWT_ACCESS_SECRET) as { userId?: string };
+        const decoded = jwt.verify(rawJwt, JWT_ACCESS_SECRET) as { userId?: string; sessionVersion?: number };
         if (decoded?.userId) {
-          authedUser = db.findUserById(decoded.userId);
+          const candidate = db.findUserById(decoded.userId);
+          if (
+            candidate &&
+            (decoded.sessionVersion === undefined ||
+              Number(candidate.session_version || 1) === Number(decoded.sessionVersion))
+          ) {
+            authedUser = hydrateUserEffectiveAccess(candidate) || candidate;
+          }
         }
       } catch {
         // fallback to refresh cookie below
@@ -276,16 +278,30 @@ class ChatWebSocketHub {
     }
     if (!authedUser && refreshCookie) {
       try {
-        const decoded = jwt.verify(refreshCookie, JWT_REFRESH_SECRET) as { userId?: string };
+        const decoded = jwt.verify(refreshCookie, JWT_REFRESH_SECRET) as { userId?: string; sessionVersion?: number };
         if (decoded?.userId) {
-          authedUser = db.findUserById(decoded.userId);
+          const candidate = db.findUserById(decoded.userId);
+          if (
+            candidate &&
+            (decoded.sessionVersion === undefined ||
+              Number(candidate.session_version || 1) === Number(decoded.sessionVersion))
+          ) {
+            authedUser = hydrateUserEffectiveAccess(candidate) || candidate;
+          }
         }
       } catch {
         // ignore
       }
     }
 
-    if (authedUser && !authedUser.is_banned) {
+    const isAuthedLockedStatus = Boolean(
+      authedUser &&
+        !isProtectedSuperAdminSubject(authedUser) &&
+        (authedUser.is_banned ||
+          (authedUser.role === 'admin' && authedUser.admin_type === 'employee' && authedUser.is_suspended))
+    );
+
+    if (authedUser && !isAuthedLockedStatus) {
       const modeParam = parsedUrl.searchParams.get('mode');
       if (modeParam === 'staff' && hasLiveChatPermission(authedUser)) {
         return {

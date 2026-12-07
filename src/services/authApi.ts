@@ -14,6 +14,12 @@ export interface AuthUser {
   role: 'buyer' | 'seller' | 'admin';
   admin_type?: 'super_admin' | 'general_admin' | 'employee';
   designation?: string;
+  employee_id?: string;
+  role_id?: string;
+  role_name?: string;
+  individual_permissions_add?: string[];
+  individual_permissions_revoke?: string[];
+  is_super_admin_protected?: boolean;
   permissions?: string[];
   is_verified: boolean;
   two_factor_enabled: boolean;
@@ -34,15 +40,19 @@ export interface AuthUser {
   store_description?: string;
   phone?: string;
   avatar?: string;
+  photo_url?: string | null;
   cover_photo?: string;
   address?: string;
   bio?: string;
   is_locked?: boolean;
   lock_reason?: string;
   is_suspended?: boolean;
+  suspended_at?: string | null;
+  suspended_until?: string | null;
   suspension_reason?: string;
   is_banned?: boolean;
   ban_reason?: string;
+  banned_at?: string | null;
   feed_restricted?: boolean;
   feed_restriction_reason?: string;
   created_at: string;
@@ -217,6 +227,10 @@ export const authApi = {
     tempToken?: string;
     message?: string;
     error?: string;
+    code?: string;
+    suspended_until?: string | null;
+    suspension_reason?: string;
+    ban_reason?: string;
     user?: AuthUser;
   }> {
     const normEmail = (credentials.email || '').toLowerCase().trim();
@@ -251,7 +265,14 @@ export const authApi = {
             user: fallbackAdmin,
           };
         }
-        return { success: false, error: json.error || 'Invalid credentials' };
+        return {
+          success: false,
+          error: json.error || 'Invalid credentials',
+          code: json.code,
+          suspended_until: json.suspended_until ?? null,
+          suspension_reason: json.suspension_reason,
+          ban_reason: json.ban_reason,
+        };
       }
       if (json.user) {
         try { sessionStorage.setItem('armarket_auth_user', JSON.stringify(json.user)); } catch {}
@@ -326,6 +347,10 @@ export const authApi = {
     success: boolean;
     message?: string;
     error?: string;
+    code?: string;
+    suspended_until?: string | null;
+    suspension_reason?: string;
+    ban_reason?: string;
     user?: AuthUser;
   }> {
     try {
@@ -335,7 +360,14 @@ export const authApi = {
       });
       const json = await res.json();
       if (!res.ok) {
-        return { success: false, error: json.error || '2FA verification failed' };
+        return {
+          success: false,
+          error: json.error || '2FA verification failed',
+          code: json.code,
+          suspended_until: json.suspended_until ?? null,
+          suspension_reason: json.suspension_reason,
+          ban_reason: json.ban_reason,
+        };
       }
       return json;
     } catch {

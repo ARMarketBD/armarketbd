@@ -38,6 +38,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { OptimizedImage } from '../../OptimizedImage';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface ManageMarketFeedViewProps {
   onShowToast: (msg: string) => void;
@@ -94,6 +95,8 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
   onPendingCountChange,
 }) => {
   const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'manage-market-feed', 'edit');
+  const canDelete = hasModuleActionPermission(user, 'manage-market-feed', 'delete');
   const [activeTab, setActiveTab] = useState<FeedReportType>('post');
   const [statusFilter, setStatusFilter] = useState<'all' | FeedReportStatus>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -582,170 +585,188 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
 
     return (
       <div className={compact ? 'space-y-2' : 'space-y-4'}>
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-            Content Controls
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {!compact && (
+        {( !compact || canEdit || canDelete ) && (
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+              Content Controls
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {!compact && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => runAction(report, 'view_content')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 cursor-pointer disabled:opacity-50"
+                >
+                  <Eye className="w-3.5 h-3.5 text-[#008080]" />
+                  View Content
+                </button>
+              )}
+              {canEdit && (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy || isDeleted || report.content_status === 'removed'}
+                    onClick={() => triggerActionWithOptionalPrompt(report, 'remove_content')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer disabled:opacity-40"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Remove Content
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || isDeleted || report.content_status === 'suspended'}
+                    onClick={() => triggerActionWithOptionalPrompt(report, 'suspend_content')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer disabled:opacity-40"
+                  >
+                    <PauseCircle className="w-3.5 h-3.5" />
+                    Suspend Content
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || isDeleted || !isHidden}
+                    onClick={() => triggerActionWithOptionalPrompt(report, 'restore_content')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer disabled:opacity-40"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Restore Content
+                  </button>
+                </>
+              )}
+              {canDelete && (
+                <button
+                  type="button"
+                  disabled={busy || isDeleted}
+                  onClick={() => triggerActionWithOptionalPrompt(report, 'delete_permanently')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-rose-600 hover:bg-rose-700 text-white cursor-pointer disabled:opacity-40"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete Permanently
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {canEdit && (
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+              Reported User Controls
+            </p>
+            <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => runAction(report, 'view_content')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 cursor-pointer disabled:opacity-50"
+                onClick={() => triggerActionWithOptionalPrompt(report, 'send_warning')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer disabled:opacity-40"
               >
-                <Eye className="w-3.5 h-3.5 text-[#008080]" />
-                View Content
+                <AlertTriangle className="w-3.5 h-3.5" />
+                Send Warning
               </button>
-            )}
-            <button
-              type="button"
-              disabled={busy || isDeleted || report.content_status === 'removed'}
-              onClick={() => triggerActionWithOptionalPrompt(report, 'remove_content')}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer disabled:opacity-40"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Remove Content
-            </button>
-            <button
-              type="button"
-              disabled={busy || isDeleted || report.content_status === 'suspended'}
-              onClick={() => triggerActionWithOptionalPrompt(report, 'suspend_content')}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer disabled:opacity-40"
-            >
-              <PauseCircle className="w-3.5 h-3.5" />
-              Suspend Content
-            </button>
-            <button
-              type="button"
-              disabled={busy || isDeleted || !isHidden}
-              onClick={() => triggerActionWithOptionalPrompt(report, 'restore_content')}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer disabled:opacity-40"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Restore Content
-            </button>
-            <button
-              type="button"
-              disabled={busy || isDeleted}
-              onClick={() => triggerActionWithOptionalPrompt(report, 'delete_permanently')}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-rose-600 hover:bg-rose-700 text-white cursor-pointer disabled:opacity-40"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Delete Permanently
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-            Reported User Controls
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => triggerActionWithOptionalPrompt(report, 'send_warning')}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer disabled:opacity-40"
-            >
-              <AlertTriangle className="w-3.5 h-3.5" />
-              Send Warning
-            </button>
-            <button
-              type="button"
-              disabled={busy || !report.reported_user_state?.exists || report.reported_user_state?.feed_restricted}
-              onClick={() => triggerActionWithOptionalPrompt(report, 'restrict_user')}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 cursor-pointer disabled:opacity-40"
-              title="Block creating Market Feed posts and comments only"
-            >
-              <ShieldOff className="w-3.5 h-3.5" />
-              Restrict User
-            </button>
-            {report.reported_user_state?.is_suspended && !report.reported_user_state?.is_banned ? (
               <button
                 type="button"
-                disabled={busy || !report.reported_user_state?.exists}
-                onClick={() => triggerActionWithOptionalPrompt(report, 'unsuspend_user')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer disabled:opacity-40"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Unsuspend User
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={
-                  busy ||
-                  !report.reported_user_state?.exists ||
-                  Boolean(report.reported_user_state?.is_suspended) ||
-                  Boolean(report.reported_user_state?.is_banned)
-                }
-                onClick={() => triggerActionWithOptionalPrompt(report, 'suspend_user')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer disabled:opacity-40"
+                disabled={busy || !report.reported_user_state?.exists || report.reported_user_state?.feed_restricted}
+                onClick={() => triggerActionWithOptionalPrompt(report, 'restrict_user')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 cursor-pointer disabled:opacity-40"
                 title="Block creating Market Feed posts and comments only"
               >
-                <ShieldAlert className="w-3.5 h-3.5" />
-                Suspend User
+                <ShieldOff className="w-3.5 h-3.5" />
+                Restrict User
               </button>
-            )}
-            {report.reported_user_state?.is_banned ? (
+              {report.reported_user_state?.is_suspended && !report.reported_user_state?.is_banned ? (
+                <button
+                  type="button"
+                  disabled={busy || !report.reported_user_state?.exists}
+                  onClick={() => triggerActionWithOptionalPrompt(report, 'unsuspend_user')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer disabled:opacity-40"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Unsuspend User
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={
+                    busy ||
+                    !report.reported_user_state?.exists ||
+                    Boolean(report.reported_user_state?.is_suspended) ||
+                    Boolean(report.reported_user_state?.is_banned)
+                  }
+                  onClick={() => triggerActionWithOptionalPrompt(report, 'suspend_user')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer disabled:opacity-40"
+                  title="Block creating Market Feed posts and comments only"
+                >
+                  <ShieldAlert className="w-3.5 h-3.5" />
+                  Suspend User
+                </button>
+              )}
+              {report.reported_user_state?.is_banned ? (
+                <button
+                  type="button"
+                  disabled={busy || !report.reported_user_state?.exists}
+                  onClick={() => triggerActionWithOptionalPrompt(report, 'unban_user')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-40"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Unban User
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy || !report.reported_user_state?.exists || report.reported_user_state?.is_banned}
+                  onClick={() => triggerActionWithOptionalPrompt(report, 'ban_user')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-slate-900 hover:bg-rose-700 text-white cursor-pointer disabled:opacity-40"
+                >
+                  <Ban className="w-3.5 h-3.5" />
+                  Ban User
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {canEdit && (
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+              Report Resolution
+            </p>
+            <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
-                disabled={busy || !report.reported_user_state?.exists}
-                onClick={() => triggerActionWithOptionalPrompt(report, 'unban_user')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-40"
+                disabled={busy || report.status === 'dismissed'}
+                onClick={() => triggerActionWithOptionalPrompt(report, 'dismiss_report')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer disabled:opacity-40"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                Dismiss Report
+              </button>
+              <button
+                type="button"
+                disabled={busy || report.status === 'resolved'}
+                onClick={() => triggerActionWithOptionalPrompt(report, 'mark_resolved')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-[#008080] hover:bg-[#006666] text-white cursor-pointer disabled:opacity-40"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                Unban User
+                Mark as Resolved
               </button>
-            ) : (
               <button
                 type="button"
-                disabled={busy || !report.reported_user_state?.exists || report.reported_user_state?.is_banned}
-                onClick={() => triggerActionWithOptionalPrompt(report, 'ban_user')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-slate-900 hover:bg-rose-700 text-white cursor-pointer disabled:opacity-40"
+                disabled={busy || report.status === 'escalated'}
+                onClick={() => triggerActionWithOptionalPrompt(report, 'escalate_report')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 cursor-pointer disabled:opacity-40"
               >
-                <Ban className="w-3.5 h-3.5" />
-                Ban User
+                <ArrowUpRight className="w-3.5 h-3.5" />
+                Escalate Report
               </button>
-            )}
+            </div>
           </div>
-        </div>
+        )}
 
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-            Report Resolution
+        {!canEdit && !canDelete && compact && (
+          <p className="text-[11px] font-semibold text-slate-400">
+            View-only access: Moderation enforcement actions require Edit or Delete permission.
           </p>
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              disabled={busy || report.status === 'dismissed'}
-              onClick={() => triggerActionWithOptionalPrompt(report, 'dismiss_report')}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer disabled:opacity-40"
-            >
-              <XCircle className="w-3.5 h-3.5" />
-              Dismiss Report
-            </button>
-            <button
-              type="button"
-              disabled={busy || report.status === 'resolved'}
-              onClick={() => triggerActionWithOptionalPrompt(report, 'mark_resolved')}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-[#008080] hover:bg-[#006666] text-white cursor-pointer disabled:opacity-40"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              Mark as Resolved
-            </button>
-            <button
-              type="button"
-              disabled={busy || report.status === 'escalated'}
-              onClick={() => triggerActionWithOptionalPrompt(report, 'escalate_report')}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 cursor-pointer disabled:opacity-40"
-            >
-              <ArrowUpRight className="w-3.5 h-3.5" />
-              Escalate Report
-            </button>
-          </div>
-        </div>
+        )}
       </div>
     );
   };
@@ -1084,31 +1105,33 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                             <span>View Content</span>
                           </button>
 
-                          <button
-                            ref={(el) => {
-                              menuTriggerRefs.current[report.id] = el;
-                            }}
-                            type="button"
-                            aria-label="More moderation actions"
-                            aria-haspopup="menu"
-                            aria-expanded={isMenuOpen}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (isMenuOpen) {
-                                setOpenMenuReportId(null);
-                              } else {
-                                setMenuAnchor(computeMenuAnchor(report.id, e.currentTarget));
-                                setOpenMenuReportId(report.id);
-                              }
-                            }}
-                            className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
-                              isMenuOpen
-                                ? 'border-[#008080] bg-teal-50 text-[#008080]'
-                                : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
-                            }`}
-                          >
-                            <MoreVertical className="w-4 h-4" />
-                          </button>
+                          {(canEdit || canDelete) && (
+                            <button
+                              ref={(el) => {
+                                menuTriggerRefs.current[report.id] = el;
+                              }}
+                              type="button"
+                              aria-label="More moderation actions"
+                              aria-haspopup="menu"
+                              aria-expanded={isMenuOpen}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (isMenuOpen) {
+                                  setOpenMenuReportId(null);
+                                } else {
+                                  setMenuAnchor(computeMenuAnchor(report.id, e.currentTarget));
+                                  setOpenMenuReportId(report.id);
+                                }
+                              }}
+                              className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                                isMenuOpen
+                                  ? 'border-[#008080] bg-teal-50 text-[#008080]'
+                                  : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              <MoreVertical className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1163,181 +1186,191 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
               <Eye className="w-3.5 h-3.5 text-[#008080]" />
               View Content
             </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={
-                activeMenuReport.content_status === 'deleted' ||
-                activeMenuReport.content_status === 'removed'
-              }
-              onClick={() =>
-                triggerActionWithOptionalPrompt(activeMenuReport, 'remove_content')
-              }
-              className="w-full px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Remove Content
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={
-                activeMenuReport.content_status === 'deleted' ||
-                activeMenuReport.content_status === 'suspended'
-              }
-              onClick={() =>
-                triggerActionWithOptionalPrompt(activeMenuReport, 'suspend_content')
-              }
-              className="w-full px-3 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
-            >
-              <PauseCircle className="w-3.5 h-3.5" />
-              Suspend Content
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={
-                activeMenuReport.content_status === 'deleted' ||
-                (activeMenuReport.content_status !== 'removed' &&
-                  activeMenuReport.content_status !== 'suspended')
-              }
-              onClick={() =>
-                triggerActionWithOptionalPrompt(activeMenuReport, 'restore_content')
-              }
-              className="w-full px-3 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Restore Content
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={activeMenuReport.content_status === 'deleted'}
-              onClick={() =>
-                triggerActionWithOptionalPrompt(activeMenuReport, 'delete_permanently')
-              }
-              className="w-full px-3 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-50 flex items-center gap-2 cursor-pointer disabled:opacity-40 border-b border-slate-100"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Delete Permanently
-            </button>
-
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() =>
-                triggerActionWithOptionalPrompt(activeMenuReport, 'send_warning')
-              }
-              className="w-full px-3 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 flex items-center gap-2 cursor-pointer"
-            >
-              <AlertTriangle className="w-3.5 h-3.5" />
-              Send Warning
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={!activeUState?.exists || Boolean(activeUState?.feed_restricted)}
-              onClick={() =>
-                triggerActionWithOptionalPrompt(activeMenuReport, 'restrict_user')
-              }
-              className="w-full px-3 py-1.5 text-[11px] font-semibold text-orange-800 hover:bg-orange-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
-            >
-              <ShieldOff className="w-3.5 h-3.5" />
-              Restrict User
-            </button>
-            {activeUState?.is_suspended && !activeUState?.is_banned ? (
-              <button
-                type="button"
-                role="menuitem"
-                disabled={!activeUState?.exists}
-                onClick={() =>
-                  triggerActionWithOptionalPrompt(activeMenuReport, 'unsuspend_user')
-                }
-                className="w-full px-3 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Unsuspend User
-              </button>
-            ) : (
-              <button
-                type="button"
-                role="menuitem"
-                disabled={
-                  !activeUState?.exists ||
-                  Boolean(activeUState?.is_suspended) ||
-                  Boolean(activeUState?.is_banned)
-                }
-                onClick={() =>
-                  triggerActionWithOptionalPrompt(activeMenuReport, 'suspend_user')
-                }
-                className="w-full px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
-              >
-                <ShieldAlert className="w-3.5 h-3.5" />
-                Suspend User
-              </button>
+            {canEdit && (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={
+                    activeMenuReport.content_status === 'deleted' ||
+                    activeMenuReport.content_status === 'removed'
+                  }
+                  onClick={() =>
+                    triggerActionWithOptionalPrompt(activeMenuReport, 'remove_content')
+                  }
+                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Remove Content
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={
+                    activeMenuReport.content_status === 'deleted' ||
+                    activeMenuReport.content_status === 'suspended'
+                  }
+                  onClick={() =>
+                    triggerActionWithOptionalPrompt(activeMenuReport, 'suspend_content')
+                  }
+                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                >
+                  <PauseCircle className="w-3.5 h-3.5" />
+                  Suspend Content
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={
+                    activeMenuReport.content_status === 'deleted' ||
+                    (activeMenuReport.content_status !== 'removed' &&
+                      activeMenuReport.content_status !== 'suspended')
+                  }
+                  onClick={() =>
+                    triggerActionWithOptionalPrompt(activeMenuReport, 'restore_content')
+                  }
+                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Restore Content
+                </button>
+              </>
             )}
-            {activeUState?.is_banned ? (
+            {canDelete && (
               <button
                 type="button"
                 role="menuitem"
-                disabled={!activeUState?.exists}
+                disabled={activeMenuReport.content_status === 'deleted'}
                 onClick={() =>
-                  triggerActionWithOptionalPrompt(activeMenuReport, 'unban_user')
+                  triggerActionWithOptionalPrompt(activeMenuReport, 'delete_permanently')
                 }
-                className="w-full px-3 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer disabled:opacity-40 border-b border-slate-100"
+                className="w-full px-3 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-50 flex items-center gap-2 cursor-pointer disabled:opacity-40 border-b border-slate-100"
               >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Unban User
-              </button>
-            ) : (
-              <button
-                type="button"
-                role="menuitem"
-                disabled={!activeUState?.exists || Boolean(activeUState?.is_banned)}
-                onClick={() => triggerActionWithOptionalPrompt(activeMenuReport, 'ban_user')}
-                className="w-full px-3 py-1.5 text-[11px] font-bold text-rose-800 hover:bg-rose-50 flex items-center gap-2 cursor-pointer disabled:opacity-40 border-b border-slate-100"
-              >
-                <Ban className="w-3.5 h-3.5" />
-                Ban User
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Permanently
               </button>
             )}
 
-            <button
-              type="button"
-              role="menuitem"
-              disabled={activeMenuReport.status === 'dismissed'}
-              onClick={() =>
-                triggerActionWithOptionalPrompt(activeMenuReport, 'dismiss_report')
-              }
-              className="w-full px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
-            >
-              <XCircle className="w-3.5 h-3.5" />
-              Dismiss Report
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={activeMenuReport.status === 'resolved'}
-              onClick={() =>
-                triggerActionWithOptionalPrompt(activeMenuReport, 'mark_resolved')
-              }
-              className="w-full px-3 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              Mark as Resolved
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={activeMenuReport.status === 'escalated'}
-              onClick={() =>
-                triggerActionWithOptionalPrompt(activeMenuReport, 'escalate_report')
-              }
-              className="w-full px-3 py-1.5 text-[11px] font-semibold text-purple-700 hover:bg-purple-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
-            >
-              <ArrowUpRight className="w-3.5 h-3.5" />
-              Escalate Report
-            </button>
+            {canEdit && (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() =>
+                    triggerActionWithOptionalPrompt(activeMenuReport, 'send_warning')
+                  }
+                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 flex items-center gap-2 cursor-pointer"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  Send Warning
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!activeUState?.exists || Boolean(activeUState?.feed_restricted)}
+                  onClick={() =>
+                    triggerActionWithOptionalPrompt(activeMenuReport, 'restrict_user')
+                  }
+                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-orange-800 hover:bg-orange-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                >
+                  <ShieldOff className="w-3.5 h-3.5" />
+                  Restrict User
+                </button>
+                {activeUState?.is_suspended && !activeUState?.is_banned ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={!activeUState?.exists}
+                    onClick={() =>
+                      triggerActionWithOptionalPrompt(activeMenuReport, 'unsuspend_user')
+                    }
+                    className="w-full px-3 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Unsuspend User
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={
+                      !activeUState?.exists ||
+                      Boolean(activeUState?.is_suspended) ||
+                      Boolean(activeUState?.is_banned)
+                    }
+                    onClick={() =>
+                      triggerActionWithOptionalPrompt(activeMenuReport, 'suspend_user')
+                    }
+                    className="w-full px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                    Suspend User
+                  </button>
+                )}
+                {activeUState?.is_banned ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={!activeUState?.exists}
+                    onClick={() =>
+                      triggerActionWithOptionalPrompt(activeMenuReport, 'unban_user')
+                    }
+                    className="w-full px-3 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer disabled:opacity-40 border-b border-slate-100"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Unban User
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={!activeUState?.exists || Boolean(activeUState?.is_banned)}
+                    onClick={() => triggerActionWithOptionalPrompt(activeMenuReport, 'ban_user')}
+                    className="w-full px-3 py-1.5 text-[11px] font-bold text-rose-800 hover:bg-rose-50 flex items-center gap-2 cursor-pointer disabled:opacity-40 border-b border-slate-100"
+                  >
+                    <Ban className="w-3.5 h-3.5" />
+                    Ban User
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={activeMenuReport.status === 'dismissed'}
+                  onClick={() =>
+                    triggerActionWithOptionalPrompt(activeMenuReport, 'dismiss_report')
+                  }
+                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  Dismiss Report
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={activeMenuReport.status === 'resolved'}
+                  onClick={() =>
+                    triggerActionWithOptionalPrompt(activeMenuReport, 'mark_resolved')
+                  }
+                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Mark as Resolved
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={activeMenuReport.status === 'escalated'}
+                  onClick={() =>
+                    triggerActionWithOptionalPrompt(activeMenuReport, 'escalate_report')
+                  }
+                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-purple-700 hover:bg-purple-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  Escalate Report
+                </button>
+              </>
+            )}
           </div>,
           document.body
         );

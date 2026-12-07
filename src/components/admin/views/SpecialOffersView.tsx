@@ -25,6 +25,8 @@ import {
 import { SpecialOfferFormPage } from './SpecialOfferFormPage';
 import { PaginationControl } from '../../PaginationControl';
 import { usePagination } from '../../../hooks/usePagination';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface SpecialOffersViewProps {
   onShowToast: (msg: string) => void;
@@ -33,6 +35,10 @@ interface SpecialOffersViewProps {
 export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
   onShowToast,
 }) => {
+  const { user } = useAuth();
+  const canCreate = hasModuleActionPermission(user, 'special-offers', 'create');
+  const canEdit = hasModuleActionPermission(user, 'special-offers', 'edit');
+  const canDelete = hasModuleActionPermission(user, 'special-offers', 'delete');
   const [offers, setOffers] = useState<SpecialOfferItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   
@@ -186,16 +192,18 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
         </div>
 
         {/* Primary "+ Add Special Offer" Button - Opens Dedicated Page (Requirement #2) */}
-        <div className="shrink-0 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handleNavigateToCreate}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl text-xs sm:text-sm font-extrabold text-white bg-[#0f766e] hover:bg-[#064e3b] active:scale-95 shadow-md shadow-teal-900/20 transition-all cursor-pointer group"
-          >
-            <Plus className="w-4 h-4 text-emerald-200 group-hover:rotate-90 transition-transform duration-200" />
-            <span>Add Special Offer</span>
-          </button>
-        </div>
+        {canCreate && (
+          <div className="shrink-0 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleNavigateToCreate}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl text-xs sm:text-sm font-extrabold text-white bg-[#0f766e] hover:bg-[#064e3b] active:scale-95 shadow-md shadow-teal-900/20 transition-all cursor-pointer group"
+            >
+              <Plus className="w-4 h-4 text-emerald-200 group-hover:rotate-90 transition-transform duration-200" />
+              <span>Add Special Offer</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 2. Ultra-Slim Resolution Guide Banner (Requirement #3) */}
@@ -270,14 +278,16 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
               ? 'No offers match your search filter. Try clearing the search query.'
               : 'There are currently no promotional banners. Click "Add Special Offer" to create your first homepage banner campaign.'}
           </p>
-          <button
-            type="button"
-            onClick={handleNavigateToCreate}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0f766e] hover:bg-[#064e3b] transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Special Offer</span>
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              onClick={handleNavigateToCreate}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0f766e] hover:bg-[#064e3b] transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Special Offer</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
@@ -374,35 +384,43 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
 
                   {/* Card Actions Footer */}
                   <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleStatus(offer)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                        isActive
-                          ? 'text-amber-700 bg-amber-50 hover:bg-amber-100'
-                          : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
-                      }`}
-                    >
-                      {isActive ? 'Pause Campaign' : 'Activate Live'}
-                    </button>
+                    {canEdit ? (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStatus(offer)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                          isActive
+                            ? 'text-amber-700 bg-amber-50 hover:bg-amber-100'
+                            : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                        }`}
+                      >
+                        {isActive ? 'Pause Campaign' : 'Activate Live'}
+                      </button>
+                    ) : (
+                      <span className="text-[11px] font-semibold text-slate-400">View Only</span>
+                    )}
 
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => handleNavigateToEdit(offer.id)}
-                        className="p-2 rounded-xl text-slate-600 hover:text-[#0f766e] hover:bg-teal-50 transition-colors cursor-pointer"
-                        title="Edit Special Offer (Opens Dedicated Page)"
-                      >
-                        <Edit2 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteOffer(offer)}
-                        className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                        title="Delete Offer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => handleNavigateToEdit(offer.id)}
+                          className="p-2 rounded-xl text-slate-600 hover:text-[#0f766e] hover:bg-teal-50 transition-colors cursor-pointer"
+                          title="Edit Special Offer (Opens Dedicated Page)"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteOffer(offer)}
+                          className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          title="Delete Offer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

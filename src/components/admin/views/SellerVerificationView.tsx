@@ -28,6 +28,8 @@ import {
 import { adminApi, SellerRecord } from '../../../services/adminApi';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 function getKycDocumentUrl(url: string | undefined, variant: 'thumb' | 'full'): string {
   if (!url || typeof url !== 'string') return '';
@@ -45,6 +47,8 @@ type RoleTab = 'all' | 'Retailer' | 'Wholesaler' | 'Importer';
 type StatusFilter = 'all' | 'pending' | 'approved' | 'suspended' | 'rejected' | 'need_docs';
 
 export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ onShowToast }) => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'seller-verification', 'edit');
   const [sellers, setSellers] = useState<SellerRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
@@ -577,145 +581,149 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                               <span>View KYC Documents</span>
                             </button>
 
-                            <button
-                              type="button"
-                              disabled={actionLoadingId === seller.id}
-                              onClick={() => {
-                                setOpenDropdownId(null);
-                                handleUpdateStatus(seller.id, seller.name, 'approved');
-                              }}
-                              className="w-full text-left px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 transition-colors cursor-pointer"
-                            >
-                              <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>Approved</span>
-                            </button>
+                            {canEdit && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={actionLoadingId === seller.id}
+                                  onClick={() => {
+                                    setOpenDropdownId(null);
+                                    handleUpdateStatus(seller.id, seller.name, 'approved');
+                                  }}
+                                  className="w-full text-left px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                >
+                                  <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                                  <span>Approved</span>
+                                </button>
 
-                            <button
-                              type="button"
-                              disabled={actionLoadingId === seller.id}
-                              onClick={() => {
-                                setOpenDropdownId(null);
-                                handleUpdateStatus(seller.id, seller.name, 'need_docs');
-                              }}
-                              className="w-full text-left px-3.5 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50 flex items-center gap-2 transition-colors cursor-pointer"
-                            >
-                              <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
-                              <span>Need Docs</span>
-                            </button>
+                                <button
+                                  type="button"
+                                  disabled={actionLoadingId === seller.id}
+                                  onClick={() => {
+                                    setOpenDropdownId(null);
+                                    handleUpdateStatus(seller.id, seller.name, 'need_docs');
+                                  }}
+                                  className="w-full text-left px-3.5 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                >
+                                  <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
+                                  <span>Need Docs</span>
+                                </button>
 
-                            <button
-                              type="button"
-                              disabled={actionLoadingId === seller.id}
-                              onClick={() => {
-                                setOpenDropdownId(null);
-                                handleUpdateStatus(seller.id, seller.name, 'rejected');
-                              }}
-                              className="w-full text-left px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
-                            >
-                              <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                              <span>Rejected</span>
-                            </button>
+                                <button
+                                  type="button"
+                                  disabled={actionLoadingId === seller.id}
+                                  onClick={() => {
+                                    setOpenDropdownId(null);
+                                    handleUpdateStatus(seller.id, seller.name, 'rejected');
+                                  }}
+                                  className="w-full text-left px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                >
+                                  <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                                  <span>Rejected</span>
+                                </button>
 
-                            {seller.seller_status === 'suspended' ? (
-                              <button
-                                type="button"
-                                disabled={actionLoadingId === seller.id}
-                                onClick={() => {
-                                  setOpenDropdownId(null);
-                                  handleUpdateStatus(seller.id, seller.name, 'pending');
-                                }}
-                                className="w-full text-left px-3.5 py-2 text-xs font-bold text-amber-700 hover:bg-amber-50 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-100"
-                              >
-                                <Unlock className="w-3.5 h-3.5 text-amber-600" />
-                                <span>Unsuspend Account</span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={actionLoadingId === seller.id}
-                                onClick={() => {
-                                  setOpenDropdownId(null);
-                                  handleUpdateStatus(seller.id, seller.name, 'suspended');
-                                }}
-                                className="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-100"
-                              >
-                                <Lock className="w-3.5 h-3.5 text-slate-500" />
-                                <span>Suspended</span>
-                              </button>
+                                {seller.seller_status === 'suspended' ? (
+                                  <button
+                                    type="button"
+                                    disabled={actionLoadingId === seller.id}
+                                    onClick={() => {
+                                      setOpenDropdownId(null);
+                                      handleUpdateStatus(seller.id, seller.name, 'pending');
+                                    }}
+                                    className="w-full text-left px-3.5 py-2 text-xs font-bold text-amber-700 hover:bg-amber-50 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-100"
+                                  >
+                                    <Unlock className="w-3.5 h-3.5 text-amber-600" />
+                                    <span>Unsuspend Account</span>
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={actionLoadingId === seller.id}
+                                    onClick={() => {
+                                      setOpenDropdownId(null);
+                                      handleUpdateStatus(seller.id, seller.name, 'suspended');
+                                    }}
+                                    className="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-100"
+                                  >
+                                    <Lock className="w-3.5 h-3.5 text-slate-500" />
+                                    <span>Suspended</span>
+                                  </button>
+                                )}
+
+                                <div className="px-3 pt-2 pb-1 text-[10px] font-bold text-[#008080] uppercase">
+                                  Role Transfer
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    setOpenDropdownId(null);
+                                    setActionLoadingId(seller.id);
+                                    const res = await adminApi.transferSellerRole(seller.id, 'Retailer');
+                                    if (res.success) {
+                                      onShowToast(`Transferred to Retailer (${res.seller?.shop_id})`);
+                                      await loadSellers();
+                                    } else {
+                                      onShowToast(res.error || 'Failed role transfer');
+                                    }
+                                    setActionLoadingId(null);
+                                  }}
+                                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-[#008080] flex items-center justify-between transition-colors cursor-pointer"
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <Store className="w-3.5 h-3.5 text-[#008080]" />
+                                    <span>Retailer (RTL-)</span>
+                                  </span>
+                                  {seller.business_type === 'Retailer' && <CheckCircle className="w-3 h-3 text-[#008080]" />}
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    setOpenDropdownId(null);
+                                    setActionLoadingId(seller.id);
+                                    const res = await adminApi.transferSellerRole(seller.id, 'Wholesaler');
+                                    if (res.success) {
+                                      onShowToast(`Transferred to Wholesaler (${res.seller?.shop_id})`);
+                                      await loadSellers();
+                                    } else {
+                                      onShowToast(res.error || 'Failed role transfer');
+                                    }
+                                    setActionLoadingId(null);
+                                  }}
+                                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-[#008080] flex items-center justify-between transition-colors cursor-pointer"
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <Building2 className="w-3.5 h-3.5 text-[#008080]" />
+                                    <span>Wholesaler (WHS-)</span>
+                                  </span>
+                                  {seller.business_type === 'Wholesaler' && <CheckCircle className="w-3 h-3 text-[#008080]" />}
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    setOpenDropdownId(null);
+                                    setActionLoadingId(seller.id);
+                                    const res = await adminApi.transferSellerRole(seller.id, 'Importer');
+                                    if (res.success) {
+                                      onShowToast(`Transferred to Importer (${res.seller?.shop_id})`);
+                                      await loadSellers();
+                                    } else {
+                                      onShowToast(res.error || 'Failed role transfer');
+                                    }
+                                    setActionLoadingId(null);
+                                  }}
+                                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-[#008080] flex items-center justify-between transition-colors cursor-pointer"
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <Globe2 className="w-3.5 h-3.5 text-[#008080]" />
+                                    <span>Importer (IMP-)</span>
+                                  </span>
+                                  {seller.business_type === 'Importer' && <CheckCircle className="w-3 h-3 text-[#008080]" />}
+                                </button>
+                              </>
                             )}
-
-                            <div className="px-3 pt-2 pb-1 text-[10px] font-bold text-[#008080] uppercase">
-                              Role Transfer
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                setOpenDropdownId(null);
-                                setActionLoadingId(seller.id);
-                                const res = await adminApi.transferSellerRole(seller.id, 'Retailer');
-                                if (res.success) {
-                                  onShowToast(`Transferred to Retailer (${res.seller?.shop_id})`);
-                                  await loadSellers();
-                                } else {
-                                  onShowToast(res.error || 'Failed role transfer');
-                                }
-                                setActionLoadingId(null);
-                              }}
-                              className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-[#008080] flex items-center justify-between transition-colors cursor-pointer"
-                            >
-                              <span className="flex items-center gap-2">
-                                <Store className="w-3.5 h-3.5 text-[#008080]" />
-                                <span>Retailer (RTL-)</span>
-                              </span>
-                              {seller.business_type === 'Retailer' && <CheckCircle className="w-3 h-3 text-[#008080]" />}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                setOpenDropdownId(null);
-                                setActionLoadingId(seller.id);
-                                const res = await adminApi.transferSellerRole(seller.id, 'Wholesaler');
-                                if (res.success) {
-                                  onShowToast(`Transferred to Wholesaler (${res.seller?.shop_id})`);
-                                  await loadSellers();
-                                } else {
-                                  onShowToast(res.error || 'Failed role transfer');
-                                }
-                                setActionLoadingId(null);
-                              }}
-                              className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-[#008080] flex items-center justify-between transition-colors cursor-pointer"
-                            >
-                              <span className="flex items-center gap-2">
-                                <Building2 className="w-3.5 h-3.5 text-[#008080]" />
-                                <span>Wholesaler (WHS-)</span>
-                              </span>
-                              {seller.business_type === 'Wholesaler' && <CheckCircle className="w-3 h-3 text-[#008080]" />}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                setOpenDropdownId(null);
-                                setActionLoadingId(seller.id);
-                                const res = await adminApi.transferSellerRole(seller.id, 'Importer');
-                                if (res.success) {
-                                  onShowToast(`Transferred to Importer (${res.seller?.shop_id})`);
-                                  await loadSellers();
-                                } else {
-                                  onShowToast(res.error || 'Failed role transfer');
-                                }
-                                setActionLoadingId(null);
-                              }}
-                              className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-[#008080] flex items-center justify-between transition-colors cursor-pointer"
-                            >
-                              <span className="flex items-center gap-2">
-                                <Globe2 className="w-3.5 h-3.5 text-[#008080]" />
-                                <span>Importer (IMP-)</span>
-                              </span>
-                              {seller.business_type === 'Importer' && <CheckCircle className="w-3 h-3 text-[#008080]" />}
-                            </button>
                           </div>
                         </>
                       )}
@@ -1045,79 +1053,81 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
             </div>
 
             {/* Modal Footer - Quick Verification Action Buttons */}
-            <div className="p-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-              <span className="text-xs text-slate-500 font-medium">
-                Quick Audit Actions:
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={actionLoadingId === kycModalSeller.id}
-                  onClick={async () => {
-                    await handleUpdateStatus(kycModalSeller.id, kycModalSeller.name, 'approved');
-                    setKycModalSeller(null);
-                  }}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <CheckCircle className="w-4 h-4" />
-                  <span>Approve</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={actionLoadingId === kycModalSeller.id}
-                  onClick={async () => {
-                    await handleUpdateStatus(kycModalSeller.id, kycModalSeller.name, 'need_docs');
-                    setKycModalSeller(null);
-                  }}
-                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <AlertCircle className="w-4 h-4" />
-                  <span>Need Docs</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={actionLoadingId === kycModalSeller.id}
-                  onClick={async () => {
-                    await handleUpdateStatus(kycModalSeller.id, kycModalSeller.name, 'rejected');
-                    setKycModalSeller(null);
-                  }}
-                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <XCircle className="w-4 h-4" />
-                  <span>Reject</span>
-                </button>
-
-                {kycModalSeller.seller_status === 'suspended' ? (
+            {canEdit && (
+              <div className="p-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <span className="text-xs text-slate-500 font-medium">
+                  Quick Audit Actions:
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={actionLoadingId === kycModalSeller.id}
                     onClick={async () => {
-                      await handleUpdateStatus(kycModalSeller.id, kycModalSeller.name, 'pending');
+                      await handleUpdateStatus(kycModalSeller.id, kycModalSeller.name, 'approved');
                       setKycModalSeller(null);
                     }}
-                    className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                   >
-                    <Unlock className="w-4 h-4" />
-                    <span>Unsuspend</span>
+                    <CheckCircle className="w-4 h-4" />
+                    <span>Approve</span>
                   </button>
-                ) : (
+
                   <button
                     type="button"
                     disabled={actionLoadingId === kycModalSeller.id}
                     onClick={async () => {
-                      await handleUpdateStatus(kycModalSeller.id, kycModalSeller.name, 'suspended');
+                      await handleUpdateStatus(kycModalSeller.id, kycModalSeller.name, 'need_docs');
                       setKycModalSeller(null);
                     }}
-                    className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                    className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                   >
-                    <Lock className="w-4 h-4" />
-                    <span>Suspend</span>
+                    <AlertCircle className="w-4 h-4" />
+                    <span>Need Docs</span>
                   </button>
-                )}
+
+                  <button
+                    type="button"
+                    disabled={actionLoadingId === kycModalSeller.id}
+                    onClick={async () => {
+                      await handleUpdateStatus(kycModalSeller.id, kycModalSeller.name, 'rejected');
+                      setKycModalSeller(null);
+                    }}
+                    className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <XCircle className="w-4 h-4" />
+                    <span>Reject</span>
+                  </button>
+
+                  {kycModalSeller.seller_status === 'suspended' ? (
+                    <button
+                      type="button"
+                      disabled={actionLoadingId === kycModalSeller.id}
+                      onClick={async () => {
+                        await handleUpdateStatus(kycModalSeller.id, kycModalSeller.name, 'pending');
+                        setKycModalSeller(null);
+                      }}
+                      className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Unlock className="w-4 h-4" />
+                      <span>Unsuspend</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={actionLoadingId === kycModalSeller.id}
+                      onClick={async () => {
+                        await handleUpdateStatus(kycModalSeller.id, kycModalSeller.name, 'suspended');
+                        setKycModalSeller(null);
+                      }}
+                      className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Lock className="w-4 h-4" />
+                      <span>Suspend</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
           </div>
         </div>

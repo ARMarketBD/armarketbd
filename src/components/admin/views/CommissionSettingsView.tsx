@@ -57,6 +57,7 @@ import { categoryService, CategoryItem } from '../../../services/categoryService
 import { adminApi, SellerRecord } from '../../../services/adminApi';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 const FALLBACK_SELLERS: SellerRecord[] = [
   {
@@ -714,8 +715,22 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Compute Access Permissions
   const isPermitted = useMemo(() => {
+    if (user?.admin_type === 'employee') {
+      return (
+        commissionService.canAccessCommissionSettings(user) ||
+        hasModuleActionPermission(user, 'commission-settings', 'view')
+      );
+    }
     return commissionService.canAccessCommissionSettings(user);
   }, [user]);
+
+  const canEdit = useMemo(() => {
+    if (!isPermitted) return false;
+    if (user?.admin_type === 'employee') {
+      return hasModuleActionPermission(user, 'commission-settings', 'edit');
+    }
+    return true;
+  }, [isPermitted, user]);
 
   // Fetch authoritative server settings & audit logs when permitted
   useEffect(() => {
@@ -854,6 +869,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Save Platform-wise Commission
   const handleSavePlatformCommission = async () => {
+    if (!canEdit) return;
     setIsSaving(true);
     try {
       const result = await commissionService.saveSettingsWithAudit(config);
@@ -869,6 +885,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Save COD Commission
   const handleSaveCodCommission = async () => {
+    if (!canEdit) return;
     setIsSaving(true);
     try {
       const result = await commissionService.saveSettingsWithAudit(config);
@@ -884,6 +901,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Save New Seller Commission-Free Period Policy
   const handleSaveCommissionFreePolicy = async () => {
+    if (!canEdit) return;
     const parsedDuration = Number(durationInput.trim());
     if (
       !durationInput.trim() ||
@@ -923,6 +941,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Add / Edit Category Commission Rule
   const handleSaveCategoryRule = () => {
+    if (!canEdit) return;
     const rate = parseFloat(catPercentInput);
     if (isNaN(rate) || rate < 0 || rate > 100) {
       onShowToast('Please enter a valid commission percent (0 - 100%).');
@@ -950,6 +969,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Add / Edit Seller Commission Rule
   const handleSaveSellerRule = () => {
+    if (!canEdit) return;
     const rate = parseFloat(sellerPercentInput);
     if (isNaN(rate) || rate < 0 || rate > 100) {
       onShowToast('Please enter a valid commission percent (0 - 100%).');
@@ -980,6 +1000,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Open Category Edit Modal
   const handleOpenCategoryEditModal = (rule: CategoryCommissionRule) => {
+    if (!canEdit) return;
     setCategoryEditModal({
       isOpen: true,
       rule,
@@ -990,6 +1011,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Submit Category Edit Modal
   const handleSubmitCategoryEditModal = () => {
+    if (!canEdit) return;
     if (!categoryEditModal.rule) return;
     const rate = parseFloat(categoryEditModal.percent);
     if (isNaN(rate) || rate < 0 || rate > 100) {
@@ -1011,6 +1033,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Open Seller Edit Modal
   const handleOpenSellerEditModal = (rule: SellerCommissionRule) => {
+    if (!canEdit) return;
     setSellerEditModal({
       isOpen: true,
       rule,
@@ -1021,6 +1044,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Submit Seller Edit Modal
   const handleSubmitSellerEditModal = () => {
+    if (!canEdit) return;
     if (!sellerEditModal.rule) return;
     const rate = parseFloat(sellerEditModal.percent);
     if (isNaN(rate) || rate < 0 || rate > 100) {
@@ -1042,6 +1066,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Open Delete Confirmation Modal
   const handleOpenDeleteModal = (type: 'category' | 'seller', id: string, name: string, detail?: string) => {
+    if (!canEdit) return;
     setDeleteConfirmModal({
       isOpen: true,
       type,
@@ -1053,6 +1078,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Confirm Delete Action
   const handleConfirmDelete = () => {
+    if (!canEdit) return;
     if (!deleteConfirmModal.isOpen || !deleteConfirmModal.id) return;
 
     if (deleteConfirmModal.type === 'category') {
@@ -1114,12 +1140,17 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
               Commission Settings &amp; Settlement Engine
             </h1>
             <div className="flex flex-wrap items-center gap-2 mt-1 text-xs sm:text-sm font-semibold text-[#008080]">
-              <span>Super Admin Exclusive</span>
+              <span>{canEdit ? 'Authorized Commission Access' : 'Read-Only Commission Access'}</span>
               <span aria-hidden="true" className="text-slate-300">·</span>
               <span className="text-slate-600">Platform Certified Active</span>
             </div>
           </div>
         </div>
+        {!canEdit && (
+          <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold border border-slate-200 self-start sm:self-auto">
+            View Only
+          </span>
+        )}
       </div>
 
       {/* Main Tabs Navigation: Settings vs Reports */}
@@ -1373,13 +1404,15 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                   role="switch"
                   aria-checked={config.new_seller_commission_free_enabled}
                   aria-label="Enable New Seller Commission-Free Period"
-                  onClick={() =>
+                  disabled={!canEdit}
+                  onClick={() => {
+                    if (!canEdit) return;
                     setConfig((prev) => ({
                       ...prev,
                       new_seller_commission_free_enabled: !prev.new_seller_commission_free_enabled,
-                    }))
-                  }
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                    }));
+                  }}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden disabled:opacity-50 disabled:cursor-not-allowed ${
                     config.new_seller_commission_free_enabled ? 'bg-[#008080]' : 'bg-slate-300'
                   }`}
                 >
@@ -1540,17 +1573,19 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
               </div>
             </div>
 
-            <div className="pt-4 border-t border-slate-100 flex justify-end">
-              <button
-                type="button"
-                onClick={handleSaveCommissionFreePolicy}
-                disabled={isSaving}
-                className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-2"
-              >
-                <Save className="w-4 h-4" />
-                <span>{isSaving ? 'Saving...' : 'Save Commission-Free Settings'}</span>
-              </button>
-            </div>
+            {canEdit && (
+              <div className="pt-4 border-t border-slate-100 flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleSaveCommissionFreePolicy}
+                  disabled={isSaving}
+                  className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{isSaving ? 'Saving...' : 'Save Commission-Free Settings'}</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Grid Layout for the 4 Sections */}
@@ -1577,13 +1612,15 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                     </span>
                     <button
                       type="button"
-                      onClick={() =>
+                      disabled={!canEdit}
+                      onClick={() => {
+                        if (!canEdit) return;
                         setConfig((prev) => ({
                           ...prev,
                           platform_commission_enabled: !prev.platform_commission_enabled,
-                        }))
-                      }
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                        }));
+                      }}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden disabled:opacity-50 disabled:cursor-not-allowed ${
                         config.platform_commission_enabled ? 'bg-[#008080]' : 'bg-slate-300'
                       }`}
                     >
@@ -1596,7 +1633,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                   </label>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <fieldset disabled={!canEdit} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {/* Retailer Rate */}
                   <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
                     <span className="text-xs font-bold text-slate-700 block">Retailer (%)</span>
@@ -1612,7 +1649,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                           retailer_commission_percent: Math.max(0, parseFloat(e.target.value) || 0),
                         }))
                       }
-                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums"
+                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums disabled:bg-slate-100"
                     />
                     <span className="text-xs text-slate-500 block">Default: 3.0%</span>
                   </div>
@@ -1632,7 +1669,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                           wholesaler_commission_percent: Math.max(0, parseFloat(e.target.value) || 0),
                         }))
                       }
-                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums"
+                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums disabled:bg-slate-100"
                     />
                     <span className="text-xs text-slate-500 block">Default: 2.0%</span>
                   </div>
@@ -1652,26 +1689,28 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                           importer_commission_percent: Math.max(0, parseFloat(e.target.value) || 0),
                         }))
                       }
-                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums"
+                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums disabled:bg-slate-100"
                     />
                     <span className="text-xs text-slate-500 block">Default: 1.5%</span>
                   </div>
-                </div>
+                </fieldset>
               </div>
 
               <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
                 <span className="text-xs text-slate-500 tabular-nums">
                   Updated: {new Date(config.updated_at).toLocaleDateString('en-GB')}
                 </span>
-                <button
-                  type="button"
-                  onClick={handleSavePlatformCommission}
-                  disabled={isSaving}
-                  className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>Save Platform Commission</span>
-                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={handleSavePlatformCommission}
+                    disabled={isSaving}
+                    className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>Save Platform Commission</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1693,7 +1732,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <fieldset disabled={!canEdit} className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                   {/* COD Percent */}
                   <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 block">
@@ -1711,7 +1750,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                           cod_commission_percent: Math.max(0, parseFloat(e.target.value) || 0),
                         }))
                       }
-                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums"
+                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums disabled:bg-slate-100"
                     />
                     <span className="text-xs text-slate-500 block">Default: 2.0%</span>
                   </div>
@@ -1732,11 +1771,11 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                           cod_fee: Math.max(0, parseFloat(e.target.value) || 0),
                         }))
                       }
-                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums"
+                      className="w-full text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:border-[#008080] outline-hidden tabular-nums disabled:bg-slate-100"
                     />
                     <span className="text-xs text-slate-500 block">Default: BDT 0</span>
                   </div>
-                </div>
+                </fieldset>
 
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 font-mono text-xs text-slate-700 space-y-1 tabular-nums">
                   <div>COD Deduction = Sale Amount × {config.cod_commission_percent}% {config.cod_fee > 0 ? `+ BDT ${config.cod_fee}` : ''}</div>
@@ -1744,17 +1783,19 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-100 flex justify-end">
-                <button
-                  type="button"
-                  onClick={handleSaveCodCommission}
-                  disabled={isSaving}
-                  className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>Save COD Settings</span>
-                </button>
-              </div>
+              {canEdit && (
+                <div className="pt-4 border-t border-slate-100 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleSaveCodCommission}
+                    disabled={isSaving}
+                    className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>Save COD Settings</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1782,13 +1823,15 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
+                  disabled={!canEdit}
+                  onClick={() => {
+                    if (!canEdit) return;
                     setConfig((prev) => ({
                       ...prev,
                       category_commission_enabled: !prev.category_commission_enabled,
-                    }))
-                  }
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                    }));
+                  }}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden disabled:opacity-50 disabled:cursor-not-allowed ${
                     config.category_commission_enabled ? 'bg-[#008080]' : 'bg-slate-300'
                   }`}
                 >
@@ -1802,56 +1845,58 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
             </div>
 
             {/* Category Add / Edit Controls Form */}
-            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-center gap-3">
-              <div className="flex-1 w-full sm:w-auto">
-                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
-                  Select Category
-                </label>
-                <SearchableCategoryDropdown
-                  categories={categories}
-                  selectedId={selectedCatId}
-                  onSelect={(id) => {
-                    setSelectedCatId(id);
-                    const existing = config.category_commissions.find((c) => c.category_id === id);
-                    if (existing) {
-                      setCatPercentInput(existing.category_commission_percent.toString());
-                    }
-                  }}
-                  categoryCommissionRules={config.category_commissions}
-                  theme="teal"
-                  placeholder="Search and select category..."
-                />
-              </div>
-
-              <div className="w-full sm:w-40">
-                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
-                  Commission %
-                </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    max="100"
-                    value={catPercentInput}
-                    onChange={(e) => setCatPercentInput(e.target.value)}
-                    className="w-full pr-8 pl-3.5 py-2.5 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-xl focus:border-[#008080] outline-hidden tabular-nums"
+            {canEdit && (
+              <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-center gap-3">
+                <div className="flex-1 w-full sm:w-auto">
+                  <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                    Select Category
+                  </label>
+                  <SearchableCategoryDropdown
+                    categories={categories}
+                    selectedId={selectedCatId}
+                    onSelect={(id) => {
+                      setSelectedCatId(id);
+                      const existing = config.category_commissions.find((c) => c.category_id === id);
+                      if (existing) {
+                        setCatPercentInput(existing.category_commission_percent.toString());
+                      }
+                    }}
+                    categoryCommissionRules={config.category_commissions}
+                    theme="teal"
+                    placeholder="Search and select category..."
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                </div>
+
+                <div className="w-full sm:w-40">
+                  <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                    Commission %
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      max="100"
+                      value={catPercentInput}
+                      onChange={(e) => setCatPercentInput(e.target.value)}
+                      className="w-full pr-8 pl-3.5 py-2.5 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-xl focus:border-[#008080] outline-hidden tabular-nums"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                  </div>
+                </div>
+
+                <div className="self-end w-full sm:w-auto pt-2 sm:pt-0">
+                  <button
+                    type="button"
+                    onClick={handleSaveCategoryRule}
+                    className="w-full sm:w-auto px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Set Category Rate</span>
+                  </button>
                 </div>
               </div>
-
-              <div className="self-end w-full sm:w-auto pt-2 sm:pt-0">
-                <button
-                  type="button"
-                  onClick={handleSaveCategoryRule}
-                  className="w-full sm:w-auto px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Set Category Rate</span>
-                </button>
-              </div>
-            </div>
+            )}
 
             {/* Category Commission Rules Table */}
             <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -1879,7 +1924,9 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                       <td className="py-3 px-4">
                         <button
                           type="button"
+                          disabled={!canEdit}
                           onClick={() => {
+                            if (!canEdit) return;
                             const updated = commissionService.toggleCategoryCommission(
                               rule.category_id,
                               !rule.is_active
@@ -1887,7 +1934,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                             setConfig({ ...updated });
                             onShowToast(`Category ${rule.category_name} is now ${!rule.is_active ? 'Active' : 'Disabled'}.`);
                           }}
-                          className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                          className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                             rule.is_active
                               ? 'bg-teal-50 text-[#008080] border border-[#008080]/25'
                               : 'bg-slate-100 text-slate-500'
@@ -1897,31 +1944,35 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                         </button>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenCategoryEditModal(rule)}
-                            className="p-1.5 text-[#008080] hover:bg-teal-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-[#008080]/20"
-                            title="Edit Category Commission"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleOpenDeleteModal(
-                                'category',
-                                rule.category_id,
-                                rule.category_name,
-                                `${rule.category_commission_percent}% Category Commission Rule`
-                              )
-                            }
-                            className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-rose-200"
-                            title="Delete Category Rule"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                        {canEdit ? (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenCategoryEditModal(rule)}
+                              className="p-1.5 text-[#008080] hover:bg-teal-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-[#008080]/20"
+                              title="Edit Category Commission"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOpenDeleteModal(
+                                  'category',
+                                  rule.category_id,
+                                  rule.category_name,
+                                  `${rule.category_commission_percent}% Category Commission Rule`
+                                )
+                              }
+                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-rose-200"
+                              title="Delete Category Rule"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">View Only</span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -1971,13 +2022,15 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
+                  disabled={!canEdit}
+                  onClick={() => {
+                    if (!canEdit) return;
                     setConfig((prev) => ({
                       ...prev,
                       seller_commission_enabled: !prev.seller_commission_enabled,
-                    }))
-                  }
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                    }));
+                  }}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden disabled:opacity-50 disabled:cursor-not-allowed ${
                     config.seller_commission_enabled ? 'bg-[#008080]' : 'bg-slate-300'
                   }`}
                 >
@@ -1991,56 +2044,58 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
             </div>
 
             {/* Seller Add / Edit Form */}
-            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-center gap-3">
-              <div className="flex-1 w-full sm:w-auto">
-                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
-                  Select Registered Seller
-                </label>
-                <SearchableSellerDropdown
-                  sellers={sellers}
-                  selectedId={selectedSellerId}
-                  onSelect={(id) => {
-                    setSelectedSellerId(id);
-                    const existing = config.seller_commissions.find((s) => s.seller_id === id);
-                    if (existing) {
-                      setSellerPercentInput(existing.seller_commission_percent.toString());
-                    }
-                  }}
-                  sellerCommissionRules={config.seller_commissions}
-                  theme="teal"
-                  placeholder="Search and select seller by Shop ID, Name, Phone, Email..."
-                />
-              </div>
-
-              <div className="w-full sm:w-40">
-                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
-                  Seller Commission %
-                </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    max="100"
-                    value={sellerPercentInput}
-                    onChange={(e) => setSellerPercentInput(e.target.value)}
-                    className="w-full pr-8 pl-3.5 py-2.5 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-xl focus:border-[#008080] outline-hidden tabular-nums"
+            {canEdit && (
+              <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-center gap-3">
+                <div className="flex-1 w-full sm:w-auto">
+                  <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                    Select Registered Seller
+                  </label>
+                  <SearchableSellerDropdown
+                    sellers={sellers}
+                    selectedId={selectedSellerId}
+                    onSelect={(id) => {
+                      setSelectedSellerId(id);
+                      const existing = config.seller_commissions.find((s) => s.seller_id === id);
+                      if (existing) {
+                        setSellerPercentInput(existing.seller_commission_percent.toString());
+                      }
+                    }}
+                    sellerCommissionRules={config.seller_commissions}
+                    theme="teal"
+                    placeholder="Search and select seller by Shop ID, Name, Phone, Email..."
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                </div>
+
+                <div className="w-full sm:w-40">
+                  <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                    Seller Commission %
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      max="100"
+                      value={sellerPercentInput}
+                      onChange={(e) => setSellerPercentInput(e.target.value)}
+                      className="w-full pr-8 pl-3.5 py-2.5 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-xl focus:border-[#008080] outline-hidden tabular-nums"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                  </div>
+                </div>
+
+                <div className="self-end w-full sm:w-auto pt-2 sm:pt-0">
+                  <button
+                    type="button"
+                    onClick={handleSaveSellerRule}
+                    className="w-full sm:w-auto px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Assign Custom Seller %</span>
+                  </button>
                 </div>
               </div>
-
-              <div className="self-end w-full sm:w-auto pt-2 sm:pt-0">
-                <button
-                  type="button"
-                  onClick={handleSaveSellerRule}
-                  className="w-full sm:w-auto px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Assign Custom Seller %</span>
-                </button>
-              </div>
-            </div>
+            )}
 
             {/* Seller Commission Rules Table */}
             <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -2076,7 +2131,9 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                       <td className="py-3 px-4">
                         <button
                           type="button"
+                          disabled={!canEdit}
                           onClick={() => {
+                            if (!canEdit) return;
                             const updated = commissionService.toggleSellerCommission(
                               rule.seller_id,
                               !rule.seller_commission_active
@@ -2084,7 +2141,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                             setConfig({ ...updated });
                             onShowToast(`Custom commission for ${rule.seller_name} is now ${!rule.seller_commission_active ? 'Active' : 'Inactive'}.`);
                           }}
-                          className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                          className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                             rule.seller_commission_active
                               ? 'bg-teal-50 text-[#008080] border border-[#008080]/25'
                               : 'bg-slate-100 text-slate-500'
@@ -2094,31 +2151,35 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                         </button>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenSellerEditModal(rule)}
-                            className="p-1.5 text-[#008080] hover:bg-teal-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-[#008080]/20"
-                            title="Edit Custom Seller Commission"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleOpenDeleteModal(
-                                'seller',
-                                rule.seller_id,
-                                rule.seller_name,
-                                `${rule.seller_commission_percent}% Custom Seller Commission for ${rule.store_name || rule.seller_name} (${rule.shop_id || 'Shop'})`
-                              )
-                            }
-                            className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-rose-200"
-                            title="Delete Seller Rule"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                        {canEdit ? (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenSellerEditModal(rule)}
+                              className="p-1.5 text-[#008080] hover:bg-teal-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-[#008080]/20"
+                              title="Edit Custom Seller Commission"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOpenDeleteModal(
+                                  'seller',
+                                  rule.seller_id,
+                                  rule.seller_name,
+                                  `${rule.seller_commission_percent}% Custom Seller Commission for ${rule.store_name || rule.seller_name} (${rule.shop_id || 'Shop'})`
+                                )
+                              }
+                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-rose-200"
+                              title="Delete Seller Rule"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">View Only</span>
+                        )}
                       </td>
                     </tr>
                   ))}

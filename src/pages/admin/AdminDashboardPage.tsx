@@ -32,7 +32,8 @@ import { FeedPostManagementView } from '../../components/admin/views/FeedPostMan
 import { ManageMarketFeedView } from '../../components/admin/views/ManageMarketFeedView';
 import { BlogManagementView } from '../../components/admin/views/BlogManagementView';
 import { LevelManagementView } from '../../components/admin/views/LevelManagementView';
-import { EmployeeAccessControlView } from '../../components/admin/views/EmployeeAccessControlView';
+import { RolesPermissionsView } from '../../components/admin/views/RolesPermissionsView';
+import { StaffManagementView } from '../../components/admin/views/StaffManagementView';
 import { LiveChatView } from '../../components/admin/views/LiveChatView';
 import { ChatSettingsView } from '../../components/admin/views/ChatSettingsView';
 import { GeneralModuleView } from '../../components/admin/views/GeneralModuleView';
@@ -40,6 +41,14 @@ import { useAuth } from '../../context/AuthContext';
 import { adminApi } from '../../services/adminApi';
 import { marketFeedReportApi } from '../../services/marketFeedReportService';
 import { liveChatApi, buildChatWsUrl, ChatWsEvent } from '../../services/liveChatApi';
+import {
+  RBAC_MODULES,
+  canSeeSidebarModule,
+  hasModuleActionPermission,
+  isProtectedSuperAdminSubject,
+  mapViewKeyToModule,
+} from '../../utils/rbacCatalog';
+import { ShieldAlert } from 'lucide-react';
 
 interface AdminDashboardPageProps {
   onNavigateHome: () => void;
@@ -52,7 +61,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   onOpenAuth,
   onShowToast,
 }) => {
-  const { logout, setIsMailboxOpen } = useAuth();
+  const { user, logout } = useAuth();
 
   const [activeView, setActiveView] = useState<AdminViewKey>(() => {
     if (typeof window !== 'undefined') {
@@ -114,7 +123,40 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     } catch {}
   };
 
+  const firstPermittedView = React.useMemo<AdminViewKey | null>(() => {
+    if (!user || user.role !== 'admin') return null;
+    for (const mod of RBAC_MODULES) {
+      if (canSeeSidebarModule(user, mod.key)) {
+        if (mod.key === 'location-management') return 'location-management-countries';
+        if (mod.key === 'website-seo') return 'seo-general-identity';
+        if (mod.key === 'social-footer') return 'slider-settings';
+        return mod.key as AdminViewKey;
+      }
+    }
+    return null;
+  }, [user]);
+
+  const isActiveViewAllowed = React.useMemo(() => {
+    if (!user || user.role !== 'admin') return false;
+    const modKey = mapViewKeyToModule(activeView);
+    if (!modKey) return false;
+    return canSeeSidebarModule(user, modKey);
+  }, [user, activeView]);
+
+  useEffect(() => {
+    if (user && user.role === 'admin' && !isActiveViewAllowed && firstPermittedView && firstPermittedView !== activeView) {
+      setActiveView(firstPermittedView);
+    }
+  }, [user, isActiveViewAllowed, firstPermittedView, activeView]);
+
+  const isEmployeeLocked = Boolean(
+    user &&
+      !isProtectedSuperAdminSubject(user) &&
+      (user.is_banned || (user.role === 'admin' && user.admin_type === 'employee' && user.is_suspended))
+  );
+
   const fetchLiveCounts = useCallback(async () => {
+    if (!user || user.role !== 'admin' || isEmployeeLocked) return;
     try {
       // 1. Real Notifications from Server
       const notifsRes = await adminApi.getNotifications();
@@ -141,119 +183,125 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       setNewCustomersCount(activeView === 'manage-customers' ? 0 : unreadCustomers);
 
       // 2. Real-Time Dynamic Seller Verification Badge Count
-      const sellersRes = await adminApi.getSellers();
-      if (sellersRes.success && sellersRes.sellers) {
-        const pendingSellers = sellersRes.sellers.filter(
-          (s) => s.seller_status === 'pending'
-        );
+      if (hasModuleActionPermission(user, 'seller-verification', 'view') || hasModuleActionPermission(user, 'manage-sellers', 'view')) {
+        const sellersRes = await adminApi.getSellers();
+        if (sellersRes.success && sellersRes.sellers) {
+          const pendingSellers = sellersRes.sellers.filter(
+            (s) => s.seller_status === 'pending'
+          );
 
-        if (isInitialLoadRef.current && seenVerificationsRef.current.size === 0) {
-          // On fresh load with no history, baseline existing items so no fake count appears without new arrival
-          pendingSellers.forEach((s) => seenVerificationsRef.current.add(s.id));
-          saveSeenState('ar_admin_seen_verifications', seenVerificationsRef.current);
-        }
+          if (isInitialLoadRef.current && seenVerificationsRef.current.size === 0) {
+            pendingSellers.forEach((s) => seenVerificationsRef.current.add(s.id));
+            saveSeenState('ar_admin_seen_verifications', seenVerificationsRef.current);
+          }
 
-        if (activeView === 'seller-verification') {
-          // Admin is actively viewing Seller Verification: Auto-zero and mark all current as seen
-          pendingSellers.forEach((s) => seenVerificationsRef.current.add(s.id));
-          saveSeenState('ar_admin_seen_verifications', seenVerificationsRef.current);
-          setPendingVerificationsCount(0);
-        } else {
-          // Only newly submitted pending sellers not yet reviewed by admin
-          const newPendingCount = pendingSellers.filter(
-            (s) => !seenVerificationsRef.current.has(s.id)
-          ).length;
-          setPendingVerificationsCount(newPendingCount);
+          if (activeView === 'seller-verification') {
+            pendingSellers.forEach((s) => seenVerificationsRef.current.add(s.id));
+            saveSeenState('ar_admin_seen_verifications', seenVerificationsRef.current);
+            setPendingVerificationsCount(0);
+          } else {
+            const newPendingCount = pendingSellers.filter(
+              (s) => !seenVerificationsRef.current.has(s.id)
+            ).length;
+            setPendingVerificationsCount(newPendingCount);
+          }
         }
       }
 
       // 3. Real-Time Dynamic Advance Payment Orders Badge Count
-      const ordersRes = await adminApi.getOrders();
-      if (ordersRes.success && ordersRes.orders) {
-        // Wholesale/Import orders awaiting advance payment (Retail orders strictly bypassed)
-        const pendingAdvOrders = ordersRes.orders.filter(
-          (o) =>
-            o.payment_status === 'advance_pending' &&
-            o.order_segment !== 'retail' &&
-            o.status !== 'cancelled' &&
-            o.status !== 'rejected'
-        );
+      if (hasModuleActionPermission(user, 'advance-payment-orders', 'view') || hasModuleActionPermission(user, 'order-management', 'view')) {
+        const ordersRes = await adminApi.getOrders();
+        if (ordersRes.success && ordersRes.orders) {
+          const pendingAdvOrders = ordersRes.orders.filter(
+            (o) =>
+              o.payment_status === 'advance_pending' &&
+              o.order_segment !== 'retail' &&
+              o.status !== 'cancelled' &&
+              o.status !== 'rejected'
+          );
 
-        if (isInitialLoadRef.current && seenAdvanceOrdersRef.current.size === 0) {
-          pendingAdvOrders.forEach((o) => seenAdvanceOrdersRef.current.add(o.id));
-          saveSeenState('ar_admin_seen_advance_orders', seenAdvanceOrdersRef.current);
-        }
+          if (isInitialLoadRef.current && seenAdvanceOrdersRef.current.size === 0) {
+            pendingAdvOrders.forEach((o) => seenAdvanceOrdersRef.current.add(o.id));
+            saveSeenState('ar_admin_seen_advance_orders', seenAdvanceOrdersRef.current);
+          }
 
-        if (activeView === 'advance-payment-orders') {
-          // Admin is actively viewing Advance Payment Orders: Auto-zero and mark all current as seen
-          pendingAdvOrders.forEach((o) => seenAdvanceOrdersRef.current.add(o.id));
-          saveSeenState('ar_admin_seen_advance_orders', seenAdvanceOrdersRef.current);
-          setPendingAdvanceCount(0);
-        } else {
-          // Only newly placed advance payment orders not yet reviewed
-          const newAdvCount = pendingAdvOrders.filter(
-            (o) => !seenAdvanceOrdersRef.current.has(o.id)
-          ).length;
-          setPendingAdvanceCount(newAdvCount);
+          if (activeView === 'advance-payment-orders') {
+            pendingAdvOrders.forEach((o) => seenAdvanceOrdersRef.current.add(o.id));
+            saveSeenState('ar_admin_seen_advance_orders', seenAdvanceOrdersRef.current);
+            setPendingAdvanceCount(0);
+          } else {
+            const newAdvCount = pendingAdvOrders.filter(
+              (o) => !seenAdvanceOrdersRef.current.has(o.id)
+            ).length;
+            setPendingAdvanceCount(newAdvCount);
+          }
         }
       }
 
       // 4. Real-Time Dynamic Confirmation Calls Badge Count
-      const monitor = await adminApi.getLiveIvrMonitor();
-      if (monitor) {
-        const activeList = monitor.activeCalls || [];
-        const queuedList = monitor.queuedCalls || [];
-        const currentCallIds = [
-          ...activeList.map((c: any) => c.orderId),
-          ...queuedList.map((c: any) => c.orderId),
-        ];
+      if (hasModuleActionPermission(user, 'confirmation-calls', 'view')) {
+        const monitor = await adminApi.getLiveIvrMonitor();
+        if (monitor) {
+          const activeList = monitor.activeCalls || [];
+          const queuedList = monitor.queuedCalls || [];
+          const currentCallIds = [
+            ...activeList.map((c: any) => c.orderId),
+            ...queuedList.map((c: any) => c.orderId),
+          ];
 
-        if (isInitialLoadRef.current && seenCallsRef.current.size === 0) {
-          currentCallIds.forEach((id) => seenCallsRef.current.add(id));
-          saveSeenState('ar_admin_seen_calls', seenCallsRef.current);
-        }
+          if (isInitialLoadRef.current && seenCallsRef.current.size === 0) {
+            currentCallIds.forEach((id) => seenCallsRef.current.add(id));
+            saveSeenState('ar_admin_seen_calls', seenCallsRef.current);
+          }
 
-        if (activeView === 'confirmation-calls') {
-          // Admin is actively viewing Confirmation Calls: Auto-zero and mark all current as seen
-          currentCallIds.forEach((id) => seenCallsRef.current.add(id));
-          saveSeenState('ar_admin_seen_calls', seenCallsRef.current);
-          setLiveCallsCount(0);
-        } else {
-          // Only newly queued / active IVR calls not yet reviewed
-          const newCallsCount = currentCallIds.filter(
-            (id) => !seenCallsRef.current.has(id)
-          ).length;
-          setLiveCallsCount(newCallsCount);
+          if (activeView === 'confirmation-calls') {
+            currentCallIds.forEach((id) => seenCallsRef.current.add(id));
+            saveSeenState('ar_admin_seen_calls', seenCallsRef.current);
+            setLiveCallsCount(0);
+          } else {
+            const newCallsCount = currentCallIds.filter(
+              (id) => !seenCallsRef.current.has(id)
+            ).length;
+            setLiveCallsCount(newCallsCount);
+          }
         }
       }
 
       // 5. Real-Time Dynamic Pending Seller Withdrawals Badge Count
-      const withdrawalsRes = await adminApi.getSellerWithdrawals();
-      if (withdrawalsRes.success && typeof withdrawalsRes.pendingCount === 'number') {
-        setPendingWithdrawalsCount(withdrawalsRes.pendingCount);
+      if (hasModuleActionPermission(user, 'payment-requests', 'view')) {
+        const withdrawalsRes = await adminApi.getSellerWithdrawals();
+        if (withdrawalsRes.success && typeof withdrawalsRes.pendingCount === 'number') {
+          setPendingWithdrawalsCount(withdrawalsRes.pendingCount);
+        }
       }
 
       // 6. Real-Time Pending Market Feed Reports Count
-      const reportsRes = await marketFeedReportApi.listAdminReports({
-        report_type: 'all',
-        status: 'pending',
-      });
-      if (reportsRes.success && reportsRes.counts) {
-        setPendingFeedReportsCount(
-          reportsRes.counts.postPending + reportsRes.counts.commentPending
-        );
+      if (hasModuleActionPermission(user, 'manage-market-feed', 'view')) {
+        const reportsRes = await marketFeedReportApi.listAdminReports({
+          report_type: 'all',
+          status: 'pending',
+        });
+        if (reportsRes.success && reportsRes.counts) {
+          setPendingFeedReportsCount(
+            reportsRes.counts.postPending + reportsRes.counts.commentPending
+          );
+        }
       }
 
       // 7. Real-Time Low Stock Products Count (1..10 units)
-      const lowStockRes = await adminApi.getLowStockProducts();
-      if (lowStockRes.success && Array.isArray(lowStockRes.products)) {
-        setLowStockProductsCount(lowStockRes.products.length);
+      if (hasModuleActionPermission(user, 'low-stock-products', 'view')) {
+        const lowStockRes = await adminApi.getLowStockProducts();
+        if (lowStockRes.success && Array.isArray(lowStockRes.products)) {
+          setLowStockProductsCount(lowStockRes.products.length);
+        }
       }
 
       // 8. Real-Time Live Chat Unread Count
-      const chatRes = await liveChatApi.getAdminSessions({ status: 'active' });
-      if (chatRes.success && typeof chatRes.totalUnread === 'number') {
-        setLiveChatUnreadCount(chatRes.totalUnread);
+      if (hasModuleActionPermission(user, 'live-chat', 'view')) {
+        const chatRes = await liveChatApi.getAdminSessions({ status: 'active' });
+        if (chatRes.success && typeof chatRes.totalUnread === 'number') {
+          setLiveChatUnreadCount(chatRes.totalUnread);
+        }
       }
 
       if (isInitialLoadRef.current) {
@@ -262,10 +310,11 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     } catch {
       // Ignored in background poll
     }
-  }, [activeView]);
+  }, [activeView, user]);
 
   // Real-Time WebSocket Staff Notification Listener for Instant Live Chat Alerts
   useEffect(() => {
+    if (isEmployeeLocked || !hasModuleActionPermission(user, 'live-chat', 'view')) return;
     let cancelled = false;
     let ws: WebSocket | null = null;
     let reconnectTimer: number | null = null;
@@ -319,6 +368,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   }, [fetchLiveCounts, onShowToast]);
 
   useEffect(() => {
+    if (isEmployeeLocked) return;
     fetchLiveCounts();
     const interval = setInterval(fetchLiveCounts, 3000);
 
@@ -367,6 +417,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   }, [fetchLiveCounts]);
 
   const handleSelectView = (view: AdminViewKey) => {
+    if (isEmployeeLocked) return;
+    const targetMod = mapViewKeyToModule(view);
+    if (user && targetMod && !canSeeSidebarModule(user, targetMod)) {
+      onShowToast('Access Denied: You do not have permission to view this module.');
+      return;
+    }
     setActiveView(view);
     if (view === 'brand') {
       try {
@@ -455,6 +511,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       onNavigateHome={onNavigateHome}
       onOpenAuth={onOpenAuth}
     >
+      {isEmployeeLocked ? (
+        <div
+          data-testid="admin-dashboard-locked-backdrop"
+          className="h-screen w-screen bg-slate-950/95"
+        />
+      ) : (
       <div className="h-screen overflow-hidden bg-[#F8FAFA] flex antialiased font-sans text-slate-800">
         {/* Sidebar Navigation */}
         <AdminSidebar
@@ -489,9 +551,30 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           {/* Dynamic View Body */}
           <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">
             <div className="w-full max-w-full">
+              {!isActiveViewAllowed ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center max-w-lg mx-auto my-8 space-y-3 shadow-xs">
+                  <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
+                    <ShieldAlert className="w-6 h-6" />
+                  </div>
+                  <h2 className="text-base font-extrabold text-slate-900">Access Restricted</h2>
+                  <p className="text-xs text-slate-600">
+                    Your account does not have permission to view this module. Contact your Super Admin if you need access.
+                  </p>
+                  {firstPermittedView && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectView(firstPermittedView)}
+                      className="px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Go to Permitted Workspace
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
               {activeView === 'overview' && (
                 <DashboardOverviewView
-                  onNavigateView={(view) => setActiveView(view)}
+                  onNavigateView={handleSelectView}
                   onOpenProfileSecurity={() => setIsProfileSecurityOpen(true)}
                   onShowToast={onShowToast}
                 />
@@ -654,11 +737,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 />
               )}
 
-              {(activeView === 'role-permission' || activeView === 'admin-management') && (
-                <EmployeeAccessControlView
-                  mode={activeView === 'admin-management' ? 'admin-management' : 'role-permission'}
-                  onShowToast={onShowToast}
-                />
+              {activeView === 'role-permission' && (
+                <RolesPermissionsView onShowToast={onShowToast} />
+              )}
+
+              {activeView === 'admin-management' && (
+                <StaffManagementView onShowToast={onShowToast} />
               )}
 
               {activeView === 'live-chat' && (
@@ -724,8 +808,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 <GeneralModuleView
                   viewKey={activeView}
                   onShowToast={onShowToast}
-                  onNavigateView={(view) => setActiveView(view)}
+                  onNavigateView={handleSelectView}
                 />
+              )}
+                </>
               )}
             </div>
           </main>
@@ -738,6 +824,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           onShowToast={onShowToast}
         />
       </div>
+      )}
     </ProtectedRoute>
   );
 };

@@ -24,6 +24,8 @@ import {
 import { BrandItem, brandService } from '../../../services/brandService';
 import { PaginationControl } from '../../PaginationControl';
 import { usePagination } from '../../../hooks/usePagination';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface BrandListViewProps {
   onNavigateToAdd: () => void;
@@ -36,6 +38,10 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
   onNavigateToEdit,
   onShowToast,
 }) => {
+  const { user } = useAuth();
+  const canCreate = hasModuleActionPermission(user, 'brand', 'create');
+  const canEdit = hasModuleActionPermission(user, 'brand', 'edit');
+  const canDelete = hasModuleActionPermission(user, 'brand', 'delete');
   const [brands, setBrands] = useState<BrandItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive' | 'featured'>('all');
@@ -124,13 +130,15 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
           </p>
         </div>
 
-        <button
-          onClick={onNavigateToAdd}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white rounded-xl text-sm font-bold shadow-lg shadow-teal-900/10 hover:shadow-teal-900/20 active:scale-[0.98] transition-all cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4 stroke-[3]" />
-          <span>Add New Brand</span>
-        </button>
+        {canCreate && (
+          <button
+            onClick={onNavigateToAdd}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white rounded-xl text-sm font-bold shadow-lg shadow-teal-900/10 hover:shadow-teal-900/20 active:scale-[0.98] transition-all cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>Add New Brand</span>
+          </button>
+        )}
       </div>
 
       {/* 2. Quick Metrics Bar */}
@@ -263,14 +271,14 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
               >
                 Clear Search
               </button>
-            ) : (
+            ) : canCreate ? (
               <button
                 onClick={onNavigateToAdd}
                 className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-lg shadow-teal-900/10 transition-all cursor-pointer"
               >
                 + Register First Brand
               </button>
-            )}
+            ) : null}
           </div>
         ) : (
           <>
@@ -366,9 +374,12 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
                     {/* Featured Star Toggle */}
                     <td className="py-3.5 px-4 text-center">
                       <button
-                        onClick={() => handleToggleFeatured(brand)}
-                        title={brand.is_featured ? 'Remove from Featured' : 'Mark as Featured'}
-                        className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                        disabled={!canEdit}
+                        onClick={() => canEdit && handleToggleFeatured(brand)}
+                        title={canEdit ? (brand.is_featured ? 'Remove from Featured' : 'Mark as Featured') : 'Featured status'}
+                        className={`p-1.5 rounded-lg transition-all ${
+                          canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
+                        } ${
                           brand.is_featured
                             ? 'text-amber-500 bg-amber-50 hover:bg-amber-100'
                             : 'text-slate-300 hover:text-slate-500 hover:bg-slate-100'
@@ -381,8 +392,11 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
                     {/* Active/Inactive Status Toggle */}
                     <td className="py-3.5 px-4 text-center">
                       <button
-                        onClick={() => handleToggleActive(brand)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                        disabled={!canEdit}
+                        onClick={() => canEdit && handleToggleActive(brand)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all ${
+                          canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
+                        } ${
                           brand.is_active
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70 hover:bg-emerald-100'
                             : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
@@ -400,20 +414,27 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
                     {/* Actions: Edit & Delete */}
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => onNavigateToEdit(brand.id)}
-                          className="p-1.5 text-slate-500 hover:text-[#008080] hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
-                          title="Edit Brand"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => setDeletingBrand(brand)}
-                          className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                          title="Delete Brand"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {canEdit && (
+                          <button
+                            onClick={() => onNavigateToEdit(brand.id)}
+                            className="p-1.5 text-slate-500 hover:text-[#008080] hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
+                            title="Edit Brand"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            onClick={() => setDeletingBrand(brand)}
+                            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            title="Delete Brand"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                        {!canEdit && !canDelete && (
+                          <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                        )}
                       </div>
                     </td>
                   </tr>

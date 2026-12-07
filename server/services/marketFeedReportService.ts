@@ -146,8 +146,11 @@ function buildUserStatusPayload(user: User) {
     lock_reason: user.lock_reason || '',
     is_suspended: Boolean(user.is_suspended),
     suspension_reason: user.suspension_reason || '',
+    suspended_at: user.suspended_at || null,
+    suspended_until: user.suspended_until || null,
     is_banned: Boolean(user.is_banned),
     ban_reason: user.ban_reason || '',
+    banned_at: user.banned_at || null,
     feed_restricted: Boolean(user.feed_restricted),
     feed_restriction_reason: user.feed_restriction_reason || '',
   };
@@ -207,6 +210,30 @@ export function broadcastUserStatus(userId: string): void {
   const user = db.findUserById(userId);
   if (!user) return;
   const serialized = `event: user:status\ndata: ${JSON.stringify(buildUserStatusPayload(user))}\n\n`;
+  for (const client of Array.from(clients)) {
+    try {
+      client.res.write(serialized);
+    } catch {
+      clients.delete(client);
+    }
+  }
+  if (clients.size === 0) {
+    userStatusSseClients.delete(userId);
+  }
+}
+
+export function publishUserStatusEvent(
+  userId: string,
+  extraPayload?: Record<string, any>
+): void {
+  const clients = userStatusSseClients.get(userId);
+  if (!clients || clients.size === 0) return;
+  const user = db.findUserById(userId);
+  const basePayload = user
+    ? buildUserStatusPayload(user)
+    : { user_id: userId, is_banned: true, is_suspended: false };
+  const payload = extraPayload ? { ...basePayload, ...extraPayload } : basePayload;
+  const serialized = `event: user:status\ndata: ${JSON.stringify(payload)}\n\n`;
   for (const client of Array.from(clients)) {
     try {
       client.res.write(serialized);

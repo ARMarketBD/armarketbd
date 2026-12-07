@@ -15,19 +15,23 @@ import { LowStockProductsView } from '../components/admin/views/LowStockProducts
 import { AddProductPage } from '../pages/AddProductPage';
 import { adminApi, LowStockProductRecord } from '../services/adminApi';
 
+const mockAuthState = vi.hoisted(() => ({
+  user: {
+    id: 'sel_ui_1',
+    name: 'Tariqul Islam',
+    store_name: 'Dhaka Craft Supply',
+    business_type: 'Retailer',
+    role: 'seller',
+    seller_status: 'approved',
+  } as any,
+}));
+
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({
-    user: {
-      id: 'sel_ui_1',
-      name: 'Tariqul Islam',
-      store_name: 'Dhaka Craft Supply',
-      business_type: 'Retailer',
-      role: 'seller',
-      seller_status: 'approved',
-    },
+    user: mockAuthState.user,
     isAuthenticated: true,
     isLoading: false,
-    role: 'seller',
+    role: mockAuthState.user.role,
     csrfToken: 'test-csrf',
   }),
 }));
@@ -149,6 +153,15 @@ describe('Inventory Helpers & Low Stock UI Components', () => {
         },
       });
 
+      mockAuthState.user = {
+        id: 'usr_armarket_super_admin',
+        name: 'AR Super Admin',
+        email: 'admin@armarket.com',
+        role: 'admin',
+        admin_type: 'super_admin',
+        permissions: ['all'],
+      };
+
       const onShowToast = vi.fn();
       const onCountChange = vi.fn();
 
@@ -204,6 +217,15 @@ describe('Inventory Helpers & Low Stock UI Components', () => {
         stock: 7,
         status: 'active',
         image_url: '/uploads/tea.png',
+      };
+
+      mockAuthState.user = {
+        id: 'sel_ui_1',
+        name: 'Tariqul Islam',
+        store_name: 'Dhaka Craft Supply',
+        business_type: 'Retailer',
+        role: 'seller',
+        seller_status: 'approved',
       };
 
       render(

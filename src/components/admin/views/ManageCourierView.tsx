@@ -35,12 +35,17 @@ import { INITIAL_DISTRICTS } from '../../../services/deliverySettings';
 import { usePublicLocations } from '../../../services/locationService';
 import { usePagination } from '../../../hooks/usePagination';
 import PaginationControl from '../../PaginationControl';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface ManageCourierViewProps {
   onShowToast: (message: string) => void;
 }
 
 export const ManageCourierView: React.FC<ManageCourierViewProps> = ({ onShowToast }) => {
+  const { user } = useAuth();
+  const canCreate = hasModuleActionPermission(user, 'manage-courier', 'create');
+  const canEdit = hasModuleActionPermission(user, 'manage-courier', 'edit');
   const { locations } = usePublicLocations();
   const [settings, setSettings] = useState<CourierSettings>(courierService.getSettings());
   const [isSaving, setIsSaving] = useState(false);
@@ -269,15 +274,17 @@ export const ManageCourierView: React.FC<ManageCourierViewProps> = ({ onShowToas
             <span>{isTesting ? 'Testing API...' : 'Test Connection'}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleSaveSettings}
-            disabled={isSaving}
-            className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-          >
-            {isSaving ? <RotateCcw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            <span>Save Settings</span>
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={handleSaveSettings}
+              disabled={isSaving}
+              className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {isSaving ? <RotateCcw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              <span>Save Settings</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -309,6 +316,7 @@ export const ManageCourierView: React.FC<ManageCourierViewProps> = ({ onShowToas
       )}
 
       {/* 2. Master Toggle & Provider Selection Row */}
+      <fieldset disabled={!canEdit} className="space-y-8 disabled:opacity-80">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Master API Toggle Box */}
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
@@ -418,8 +426,11 @@ export const ManageCourierView: React.FC<ManageCourierViewProps> = ({ onShowToas
             ].map((prov) => (
               <label
                 key={prov.id}
-                onClick={() => setSettings((prev) => ({ ...prev, selected_provider: prov.id }))}
-                className={`p-3.5 rounded-xl border cursor-pointer transition-all flex flex-col justify-between ${
+                onClick={() => {
+                  if (!canEdit) return;
+                  setSettings((prev) => ({ ...prev, selected_provider: prov.id }));
+                }}
+                className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between ${canEdit ? 'cursor-pointer' : 'cursor-not-allowed'} ${
                   activeProvider === prov.id ? prov.activeRing + ' shadow-xs bg-white' : 'border-slate-200 hover:bg-slate-50'
                 }`}
               >
@@ -709,6 +720,7 @@ export const ManageCourierView: React.FC<ManageCourierViewProps> = ({ onShowToas
           </div>
         </div>
       </div>
+      </fieldset>
 
       {/* 5. Order Flow Automation & Trigger Rules Visualization */}
       <div className="bg-slate-900 text-white p-6 rounded-3xl shadow-lg space-y-4">
@@ -885,14 +897,16 @@ export const ManageCourierView: React.FC<ManageCourierViewProps> = ({ onShowToas
                             </div>
                             <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
                               <span>Status: <strong className="capitalize text-slate-700">{ord.courier_dispatch?.courier_status}</strong></span>
-                              <button
-                                type="button"
-                                onClick={() => handleSyncStatus(ord)}
-                                className="text-[#008080] hover:underline font-bold cursor-pointer"
-                                title="Sync with Courier Gateway"
-                              >
-                                Sync
-                              </button>
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSyncStatus(ord)}
+                                  className="text-[#008080] hover:underline font-bold cursor-pointer"
+                                  title="Sync with Courier Gateway"
+                                >
+                                  Sync
+                                </button>
+                              )}
                             </div>
                           </div>
                         ) : (
@@ -915,24 +929,26 @@ export const ManageCourierView: React.FC<ManageCourierViewProps> = ({ onShowToas
                           </button>
 
                           {/* Manual Override Button: Send To Courier Now */}
-                          <button
-                            type="button"
-                            onClick={() => handleManualSendToCourier(ord)}
-                            disabled={processingOrderId === ord.id}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                              isDispatched
-                                ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                                : 'bg-[#008080] hover:bg-[#006666] text-white shadow-xs'
-                            }`}
-                            title="Send order consignment directly to courier API right now"
-                          >
-                            {processingOrderId === ord.id ? (
-                              <RotateCcw className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Send className="w-3.5 h-3.5" />
-                            )}
-                            <span>{isDispatched ? 'Re-send' : 'Send To Courier Now'}</span>
-                          </button>
+                          {(canCreate || canEdit) && (
+                            <button
+                              type="button"
+                              onClick={() => handleManualSendToCourier(ord)}
+                              disabled={processingOrderId === ord.id}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                                isDispatched
+                                  ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                                  : 'bg-[#008080] hover:bg-[#006666] text-white shadow-xs'
+                              }`}
+                              title="Send order consignment directly to courier API right now"
+                            >
+                              {processingOrderId === ord.id ? (
+                                <RotateCcw className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Send className="w-3.5 h-3.5" />
+                              )}
+                              <span>{isDispatched ? 'Re-send' : 'Send To Courier Now'}</span>
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

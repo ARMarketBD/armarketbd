@@ -9,6 +9,7 @@ import {
   DeliverySettingsConfig,
 } from '../../src/services/deliverySettings';
 import { SUPPLIER_LOCATIONS } from '../../src/data/locationData';
+import { hasModuleActionPermission, isFullAdminSubject } from '../../src/utils/rbacCatalog';
 
 export type LocationPageKey =
   | 'shop'
@@ -115,22 +116,13 @@ export const LOCATION_PERMISSIONS = [
 ] as const;
 
 export function isSuperAdminOrGeneralActor(user: Express.Request['user'] | undefined): boolean {
-  if (!user || user.role !== 'admin') return false;
-  const adminType = (user as any).admin_type;
-  if (!adminType || adminType === 'super_admin' || adminType === 'general_admin') return true;
-  const perms = Array.isArray(user.permissions)
-    ? user.permissions.map((p) => String(p).toLowerCase().trim())
-    : [];
-  return (
-    perms.includes('all') ||
-    perms.includes('super_admin_access') ||
-    Boolean((user as any).has_super_admin_access)
-  );
+  return isFullAdminSubject(user);
 }
 
 export function canSeeLocationMenu(user: Express.Request['user'] | undefined): boolean {
   if (!user || user.role !== 'admin') return false;
   if (isSuperAdminOrGeneralActor(user)) return true;
+  if (hasModuleActionPermission(user, 'location-management', 'view')) return true;
   const perms = Array.isArray(user.permissions)
     ? user.permissions.map((p) => String(p).toLowerCase().trim())
     : [];
@@ -152,7 +144,13 @@ export function canAccessLocationSection(
   const perms = Array.isArray(user.permissions)
     ? user.permissions.map((p) => String(p).toLowerCase().trim())
     : [];
-  if (perms.includes('location-management') || perms.includes('location:manage')) return true;
+  if (
+    perms.includes('location-management') ||
+    perms.includes('location:manage') ||
+    perms.some((p) => p.startsWith('module:location-management:'))
+  ) {
+    return true;
+  }
   if (!section) return canSeeLocationMenu(user);
   const viewKeyMap: Record<string, string[]> = {
     countries: ['location:countries', 'location-management-countries'],

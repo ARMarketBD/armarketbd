@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface ReviewItem {
   id: string;
@@ -57,6 +59,10 @@ interface ReviewManagementViewProps {
 }
 
 export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onShowToast }) => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'review-rating', 'edit');
+  const canReply = hasModuleActionPermission(user, 'review-rating', 'reply');
+  const canDelete = hasModuleActionPermission(user, 'review-rating', 'delete');
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [stats, setStats] = useState<ReviewStats>({
     total: 0,
@@ -517,50 +523,56 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
 
                   <div className="flex items-center gap-2">
                     {/* 1. Toggle Published / Unpublished */}
-                    <button
-                      type="button"
-                      disabled={isTogglingThis}
-                      onClick={() => handleToggleStatus(rev)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                        isUnpublished
-                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs'
-                          : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-200'
-                      }`}
-                    >
-                      {isTogglingThis ? (
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      ) : isUnpublished ? (
-                        <>
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Publish</span>
-                        </>
-                      ) : (
-                        <>
-                          <EyeOff className="w-3.5 h-3.5" />
-                          <span>Unpublish</span>
-                        </>
-                      )}
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        disabled={isTogglingThis}
+                        onClick={() => handleToggleStatus(rev)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                          isUnpublished
+                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs'
+                            : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-200'
+                        }`}
+                      >
+                        {isTogglingThis ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : isUnpublished ? (
+                          <>
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Publish</span>
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff className="w-3.5 h-3.5" />
+                            <span>Unpublish</span>
+                          </>
+                        )}
+                      </button>
+                    )}
 
                     {/* 2. Admin Reply Button */}
-                    <button
-                      type="button"
-                      onClick={() => handleOpenReplyModal(rev)}
-                      className="px-3 py-1.5 bg-[#008080] hover:bg-[#006666] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>{rev.admin_reply ? 'Edit Admin Reply' : 'Admin Reply'}</span>
-                    </button>
+                    {canReply && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenReplyModal(rev)}
+                        className="px-3 py-1.5 bg-[#008080] hover:bg-[#006666] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>{rev.admin_reply ? 'Edit Admin Reply' : 'Admin Reply'}</span>
+                      </button>
+                    )}
 
                     {/* 3. Delete Review Button */}
-                    <button
-                      type="button"
-                      onClick={() => setDeleteModalReview(rev)}
-                      className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Delete</span>
-                    </button>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => setDeleteModalReview(rev)}
+                        className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

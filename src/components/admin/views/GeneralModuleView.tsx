@@ -76,6 +76,8 @@ import { FooterLinkEditorModal } from '../FooterLinkEditorModal';
 import { SocialLinkEditorModal } from '../SocialLinkEditorModal';
 import { SocialPlatformIcon } from '../../SocialPlatformIcon';
 import { stripHtmlToPlainText } from '../../../utils/safeRichText';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission, mapViewKeyToModule } from '../../../utils/rbacCatalog';
 
 interface GeneralModuleViewProps {
   viewKey: AdminViewKey;
@@ -88,6 +90,9 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
   onShowToast,
   onNavigateView,
 }) => {
+  const { user } = useAuth();
+  const rbacModuleKey = mapViewKeyToModule(viewKey) || 'marketplace-settings';
+  const canEdit = hasModuleActionPermission(user, rbacModuleKey, 'edit');
   // Module Metadata Dictionary
   const moduleMeta: Record<
     string,
@@ -188,7 +193,7 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
       title: 'Administrator Accounts & Access',
       category: 'User & Admin Management',
       description: 'Manage authorized super administrators, delegate sub-permissions, and audit credentials security.',
-      defaultField: 'Active Super Admin: admin@armarket.com',
+      defaultField: 'Active Super Admin Profile',
       icon: Shield,
     },
     'chat-settings': {
@@ -435,12 +440,14 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
   };
 
   const handleToggleCategoryStatus = (item: CategoryBannerItem) => {
+    if (!canEdit) return;
     sliderService.updateCategoryBanner(item.id, { isActive: !item.isActive });
     onShowToast(`Category banner status changed to ${!item.isActive ? 'Active' : 'Disabled'}.`);
     loadSliders();
   };
 
   const handleDeleteCategoryBanner = (item: CategoryBannerItem) => {
+    if (!canEdit) return;
     if (window.confirm('Are you sure you want to delete this Category Banner?')) {
       sliderService.deleteCategoryBanner(item.id);
       onShowToast('Category Banner deleted successfully.');
@@ -738,6 +745,10 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
   };
 
   const handleSave = async () => {
+    if (!canEdit) {
+      onShowToast('You have read-only access to this module.');
+      return;
+    }
     if (viewKey === 'marketplace-settings') {
       if (footerLinks.length === 0) {
         const msg = 'At least one footer link is required.';
@@ -947,6 +958,7 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
 
   // --- Main Slider Handlers ---
   const handleOpenAddMain = () => {
+    if (!canEdit) return;
     setEditingMainId(null);
     setMainImageUrl('');
     setMainCtaLink('/shop');
@@ -954,6 +966,7 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
   };
 
   const handleOpenEditMain = (item: MainSliderItem) => {
+    if (!canEdit) return;
     setEditingMainId(item.id);
     setMainImageUrl(item.imageUrl || '');
     setMainCtaLink(item.ctaLink || '/shop');
@@ -962,6 +975,7 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
 
   const handleSaveMainSlider = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEdit) return;
     if (!mainImageUrl.trim()) {
       onShowToast('Banner Picture is required.');
       return;
@@ -990,12 +1004,14 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
   };
 
   const handleToggleMainStatus = (item: MainSliderItem) => {
+    if (!canEdit) return;
     sliderService.updateMainSlider(item.id, { isActive: !item.isActive });
     onShowToast(`Main Slider status changed to ${!item.isActive ? 'ACTIVE' : 'DISABLED'}`);
     loadSliders();
   };
 
   const handleDeleteMainSlider = (item: MainSliderItem) => {
+    if (!canEdit) return;
     if (window.confirm(`Delete Main Slider?`)) {
       sliderService.deleteMainSlider(item.id);
       onShowToast(`Main Slider deleted.`);
@@ -1005,12 +1021,14 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
 
   // --- Side Banner Handlers ---
   const handleOpenAddSide = () => {
+    if (!canEdit) return;
     setEditingSideId(null);
     setSideImageUrl('');
     setIsSideModalOpen(true);
   };
 
   const handleOpenEditSide = (item: SideBannerItem) => {
+    if (!canEdit) return;
     setEditingSideId(item.id);
     setSideImageUrl(item.imageUrl || '');
     setIsSideModalOpen(true);
@@ -1018,6 +1036,7 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
 
   const handleSaveSideBanner = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEdit) return;
     if (!sideImageUrl.trim()) {
       onShowToast('Banner Picture is required.');
       return;
@@ -1046,12 +1065,14 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
   };
 
   const handleToggleSideStatus = (item: SideBannerItem) => {
+    if (!canEdit) return;
     sliderService.updateSideBanner(item.id, { isActive: !item.isActive });
     onShowToast(`Side Banner status changed to ${!item.isActive ? 'ACTIVE' : 'DISABLED'}`);
     loadSliders();
   };
 
   const handleDeleteSideBanner = (item: SideBannerItem) => {
+    if (!canEdit) return;
     if (window.confirm(`Delete Side Banner?`)) {
       sliderService.deleteSideBanner(item.id);
       onShowToast(`Side Banner deleted.`);
@@ -1098,15 +1119,21 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
 
         {/* Hide top Save button for Slider Settings since sliders save instantly per item */}
         {viewKey !== 'slider-settings' && (
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 self-start sm:self-auto"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>{saving ? 'Saving Changes...' : 'Save Settings'}</span>
-          </button>
+          canEdit ? (
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{saving ? 'Saving Changes...' : 'Save Settings'}</span>
+            </button>
+          ) : (
+            <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold border border-slate-200 self-start sm:self-auto">
+              View Only
+            </span>
+          )
         )}
       </div>
 
@@ -1132,14 +1159,16 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   </div>
 
                   {/* Separate "Add Main Slider" Button (Requirement #1) */}
-                  <button
-                    type="button"
-                    onClick={handleOpenAddMain}
-                    className="px-4 py-2.5 rounded-xl bg-[#0f766e] hover:bg-[#064e3b] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer self-start sm:self-auto shrink-0"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Add Main Slider</span>
-                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={handleOpenAddMain}
+                      className="px-4 py-2.5 rounded-xl bg-[#0f766e] hover:bg-[#064e3b] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer self-start sm:self-auto shrink-0"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add Main Slider</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Recommended Image Dimensions Notice Box (Requirement #2) */}
@@ -1204,38 +1233,40 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                       </div>
 
                       {/* Actions Footer */}
-                      <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleMainStatus(item)}
-                          className={`px-3 py-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
-                            item.isActive
-                              ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
-                              : 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200'
-                          }`}
-                        >
-                          {item.isActive ? 'Disable' : 'Enable'}
-                        </button>
+                      {canEdit && (
+                        <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleMainStatus(item)}
+                            className={`px-3 py-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
+                              item.isActive
+                                ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
+                                : 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200'
+                            }`}
+                          >
+                            {item.isActive ? 'Disable' : 'Enable'}
+                          </button>
 
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditMain(item)}
-                            className="p-1.5 rounded-lg text-slate-600 hover:text-[#0f766e] hover:bg-teal-50 transition-colors cursor-pointer"
-                            title="Edit Main Slider"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteMainSlider(item)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                            title="Delete Main Slider"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditMain(item)}
+                              className="p-1.5 rounded-lg text-slate-600 hover:text-[#0f766e] hover:bg-teal-50 transition-colors cursor-pointer"
+                              title="Edit Main Slider"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteMainSlider(item)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Delete Main Slider"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1260,14 +1291,16 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   </div>
 
                   {/* Separate "Add Side Banner Slider" Button (Requirement #1) */}
-                  <button
-                    type="button"
-                    onClick={handleOpenAddSide}
-                    className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer self-start sm:self-auto shrink-0"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Add Side Banner Slider</span>
-                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={handleOpenAddSide}
+                      className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer self-start sm:self-auto shrink-0"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add Side Banner Slider</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Recommended Image Dimensions Notice Box (Requirement #2) */}
@@ -1340,38 +1373,40 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                       </div>
 
                       {/* Actions Footer */}
-                      <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleSideStatus(item)}
-                          className={`px-3 py-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
-                            item.isActive
-                              ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
-                              : 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200'
-                          }`}
-                        >
-                          {item.isActive ? 'Disable' : 'Enable'}
-                        </button>
+                      {canEdit && (
+                        <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSideStatus(item)}
+                            className={`px-3 py-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
+                              item.isActive
+                                ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
+                                : 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200'
+                            }`}
+                          >
+                            {item.isActive ? 'Disable' : 'Enable'}
+                          </button>
 
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditSide(item)}
-                            className="p-1.5 rounded-lg text-slate-600 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
-                            title="Edit Side Banner"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteSideBanner(item)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                            title="Delete Side Banner"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditSide(item)}
+                              className="p-1.5 rounded-lg text-slate-600 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                              title="Edit Side Banner"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSideBanner(item)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Delete Side Banner"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1396,14 +1431,16 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   </div>
 
                   {/* "+ Add New Category Banner" Button (Requirement #2) */}
-                  <button
-                    type="button"
-                    onClick={handleOpenAddCategory}
-                    className="px-4 py-2.5 rounded-xl bg-[#0f766e] hover:bg-[#064e3b] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer self-start sm:self-auto shrink-0"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>+ Add New Category Banner</span>
-                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={handleOpenAddCategory}
+                      className="px-4 py-2.5 rounded-xl bg-[#0f766e] hover:bg-[#064e3b] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer self-start sm:self-auto shrink-0"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>+ Add New Category Banner</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Recommended Dimensions & Display Notice (Requirement #3) */}
@@ -1461,38 +1498,40 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                       </div>
 
                       {/* Actions Footer */}
-                      <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleCategoryStatus(item)}
-                          className={`px-3 py-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
-                            item.isActive
-                              ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
-                              : 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200'
-                          }`}
-                        >
-                          {item.isActive ? 'Disable' : 'Enable'}
-                        </button>
+                      {canEdit && (
+                        <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleCategoryStatus(item)}
+                            className={`px-3 py-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
+                              item.isActive
+                                ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
+                                : 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200'
+                            }`}
+                          >
+                            {item.isActive ? 'Disable' : 'Enable'}
+                          </button>
 
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditCategory(item)}
-                            className="p-1.5 rounded-lg text-slate-600 hover:text-[#0f766e] hover:bg-teal-50 transition-colors cursor-pointer"
-                            title="Edit Category Banner"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCategoryBanner(item)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                            title="Delete Category Banner"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditCategory(item)}
+                              className="p-1.5 rounded-lg text-slate-600 hover:text-[#0f766e] hover:bg-teal-50 transition-colors cursor-pointer"
+                              title="Edit Category Banner"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCategoryBanner(item)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Delete Category Banner"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1738,52 +1777,56 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                     </div>
 
                     <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <input
-                          id={inputId}
-                          type="file"
-                          accept=".png,.svg,.webp,.ico,image/png,image/svg+xml,image/webp,image/x-icon,image/vnd.microsoft.icon"
-                          onChange={(e) => handleBrandingFileChange(card.slot, e)}
-                          disabled={isUploading || isResetting}
-                          className="sr-only"
-                        />
-                        <label
-                          htmlFor={inputId}
-                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                            isUploading || isResetting
-                              ? 'bg-slate-200 text-slate-500 pointer-events-none'
-                              : 'bg-[#008080] hover:bg-[#006666] text-white'
-                          }`}
-                        >
-                          {isUploading ? (
-                            <>
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              <span>Uploading...</span>
-                            </>
-                          ) : (
-                            <>
-                              <Upload className="w-3.5 h-3.5" />
-                              <span>{card.url ? 'Replace Logo' : 'Upload Logo'}</span>
-                            </>
-                          )}
-                        </label>
-
-                        {card.url && (
-                          <button
-                            type="button"
-                            onClick={() => handleBrandingReset(card.slot, card.title)}
-                            disabled={isUploading || isResetting}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      {canEdit ? (
+                        <div className="flex items-center gap-2">
+                          <input
+                            id={inputId}
+                            type="file"
+                            accept=".png,.svg,.webp,.ico,image/png,image/svg+xml,image/webp,image/x-icon,image/vnd.microsoft.icon"
+                            onChange={(e) => handleBrandingFileChange(card.slot, e)}
+                            disabled={isUploading || isResetting || !canEdit}
+                            className="sr-only"
+                          />
+                          <label
+                            htmlFor={inputId}
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                              isUploading || isResetting
+                                ? 'bg-slate-200 text-slate-500 pointer-events-none'
+                                : 'bg-[#008080] hover:bg-[#006666] text-white'
+                            }`}
                           >
-                            {isResetting ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            {isUploading ? (
+                              <>
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                <span>Uploading...</span>
+                              </>
                             ) : (
-                              <RotateCcw className="w-3.5 h-3.5" />
+                              <>
+                                <Upload className="w-3.5 h-3.5" />
+                                <span>{card.url ? 'Replace Logo' : 'Upload Logo'}</span>
+                              </>
                             )}
-                            <span>Remove / Reset</span>
-                          </button>
-                        )}
-                      </div>
+                          </label>
+
+                          {card.url && (
+                            <button
+                              type="button"
+                              onClick={() => handleBrandingReset(card.slot, card.title)}
+                              disabled={isUploading || isResetting || !canEdit}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              {isResetting ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <RotateCcw className="w-3.5 h-3.5" />
+                              )}
+                              <span>Remove / Reset</span>
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-[11px] font-medium text-slate-400">Read-only view</span>
+                      )}
 
                       <span className="text-[11px] text-slate-400">PNG · SVG · WebP · ICO</span>
                     </div>
@@ -1815,17 +1858,19 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   Customize the tagline under the storefront footer logo along with your company address, support phone, and email details. Click Save Settings above to publish.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleRestoreDefaultBrandContact}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Restore Default Info</span>
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={handleRestoreDefaultBrandContact}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Restore Default Info</span>
+                </button>
+              )}
             </div>
 
-            <div className="space-y-4">
+            <fieldset disabled={!canEdit} className="space-y-4">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label
@@ -1961,7 +2006,7 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   />
                 </div>
               </div>
-            </div>
+            </fieldset>
           </div>
 
           {/* Social Media Links Management */}
@@ -1976,31 +2021,35 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   Add, edit, reorder, or toggle social media channels shown beneath the footer brand &amp; contact column. Only valid https:// or http:// URLs are allowed.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => handleOpenAddSocialLinkModal('facebook')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>+ Add Social Link</span>
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenAddSocialLinkModal('facebook')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Add Social Link</span>
+                </button>
+              )}
             </div>
 
             {/* Quick-Add Platform Buttons */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-semibold text-slate-500 mr-1">Quick Add:</span>
-              {SOCIAL_PLATFORM_PRESETS.slice(0, 7).map((preset) => (
-                <button
-                  key={preset.platform}
-                  type="button"
-                  onClick={() => handleOpenAddSocialLinkModal(preset.platform)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-teal-50 hover:border-teal-200 hover:text-[#008080] text-slate-700 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <SocialPlatformIcon platform={preset.platform} className="w-3.5 h-3.5" />
-                  <span>+ {preset.label}</span>
-                </button>
-              ))}
-            </div>
+            {canEdit && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-semibold text-slate-500 mr-1">Quick Add:</span>
+                {SOCIAL_PLATFORM_PRESETS.slice(0, 7).map((preset) => (
+                  <button
+                    key={preset.platform}
+                    type="button"
+                    onClick={() => handleOpenAddSocialLinkModal(preset.platform)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-teal-50 hover:border-teal-200 hover:text-[#008080] text-slate-700 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <SocialPlatformIcon platform={preset.platform} className="w-3.5 h-3.5" />
+                    <span>+ {preset.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
 
             {footerSocialLinks.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-5 text-center space-y-1.5">
@@ -2046,70 +2095,72 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditSocialLinkModal(socialItem)}
-                        aria-label={`Edit ${socialItem.label || 'social'} social link`}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-[#008080] hover:border-teal-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                        <span>Edit</span>
-                      </button>
+                    {canEdit && (
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditSocialLinkModal(socialItem)}
+                          aria-label={`Edit ${socialItem.label || 'social'} social link`}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-[#008080] hover:border-teal-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSocialLinkVisibility(socialItem)}
-                        aria-pressed={socialItem.visible}
-                        aria-label={`${socialItem.visible ? 'Hide' : 'Show'} ${socialItem.label || 'social'} social link`}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-                          socialItem.visible
-                            ? 'bg-teal-50 text-[#008080] border-teal-200 hover:bg-teal-100'
-                            : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
-                        }`}
-                      >
-                        {socialItem.visible ? (
-                          <>
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>Visible</span>
-                          </>
-                        ) : (
-                          <>
-                            <EyeOff className="w-3.5 h-3.5" />
-                            <span>Hidden</span>
-                          </>
-                        )}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSocialLinkVisibility(socialItem)}
+                          aria-pressed={socialItem.visible}
+                          aria-label={`${socialItem.visible ? 'Hide' : 'Show'} ${socialItem.label || 'social'} social link`}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                            socialItem.visible
+                              ? 'bg-teal-50 text-[#008080] border-teal-200 hover:bg-teal-100'
+                              : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          {socialItem.visible ? (
+                            <>
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Visible</span>
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="w-3.5 h-3.5" />
+                              <span>Hidden</span>
+                            </>
+                          )}
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleMoveSocialLink(idx, -1)}
-                        disabled={idx === 0}
-                        aria-label={`Move ${socialItem.label || 'social'} social link up`}
-                        className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                      >
-                        <ArrowUp className="w-3.5 h-3.5" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveSocialLink(idx, -1)}
+                          disabled={idx === 0}
+                          aria-label={`Move ${socialItem.label || 'social'} social link up`}
+                          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleMoveSocialLink(idx, 1)}
-                        disabled={idx === footerSocialLinks.length - 1}
-                        aria-label={`Move ${socialItem.label || 'social'} social link down`}
-                        className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                      >
-                        <ArrowDown className="w-3.5 h-3.5" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveSocialLink(idx, 1)}
+                          disabled={idx === footerSocialLinks.length - 1}
+                          aria-label={`Move ${socialItem.label || 'social'} social link down`}
+                          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveSocialLink(socialItem.id)}
-                        aria-label={`Remove ${socialItem.label || 'social'} social link`}
-                        className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSocialLink(socialItem.id)}
+                          aria-label={`Remove ${socialItem.label || 'social'} social link`}
+                          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -2128,24 +2179,26 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   Customize labels, destination routes or URLs, order, and visibility for bottom footer links (About Us, Contact Us, Privacy Policy, Terms &amp; Conditions, or custom links). Click Save Settings above to publish.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleRestoreDefaultFooterLinks}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Restore Default Links</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleOpenAddFooterLinkModal}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>+ Add Link</span>
-                </button>
-              </div>
+              {canEdit && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleRestoreDefaultFooterLinks}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Restore Default Links</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenAddFooterLinkModal}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>+ Add Link</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="space-y-3">
@@ -2183,71 +2236,73 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditFooterLinkModal(linkItem)}
-                        aria-label={`Edit ${linkItem.label || 'link'}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-[#008080] hover:border-teal-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                        <span>Edit</span>
-                      </button>
+                    {canEdit && (
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditFooterLinkModal(linkItem)}
+                          aria-label={`Edit ${linkItem.label || 'link'}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-[#008080] hover:border-teal-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleToggleFooterLinkVisibility(linkItem)}
-                        aria-pressed={linkItem.visible}
-                        aria-label={`${linkItem.visible ? 'Hide' : 'Show'} ${linkItem.label || 'link'}`}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-                          linkItem.visible
-                            ? 'bg-teal-50 text-[#008080] border-teal-200 hover:bg-teal-100'
-                            : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
-                        }`}
-                      >
-                        {linkItem.visible ? (
-                          <>
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>Visible</span>
-                          </>
-                        ) : (
-                          <>
-                            <EyeOff className="w-3.5 h-3.5" />
-                            <span>Hidden</span>
-                          </>
-                        )}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleFooterLinkVisibility(linkItem)}
+                          aria-pressed={linkItem.visible}
+                          aria-label={`${linkItem.visible ? 'Hide' : 'Show'} ${linkItem.label || 'link'}`}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                            linkItem.visible
+                              ? 'bg-teal-50 text-[#008080] border-teal-200 hover:bg-teal-100'
+                              : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          {linkItem.visible ? (
+                            <>
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Visible</span>
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="w-3.5 h-3.5" />
+                              <span>Hidden</span>
+                            </>
+                          )}
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleMoveFooterLink(idx, -1)}
-                        disabled={idx === 0}
-                        aria-label={`Move ${linkItem.label || 'link'} up`}
-                        className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                      >
-                        <ArrowUp className="w-3.5 h-3.5" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveFooterLink(idx, -1)}
+                          disabled={idx === 0}
+                          aria-label={`Move ${linkItem.label || 'link'} up`}
+                          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleMoveFooterLink(idx, 1)}
-                        disabled={idx === footerLinks.length - 1}
-                        aria-label={`Move ${linkItem.label || 'link'} down`}
-                        className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                      >
-                        <ArrowDown className="w-3.5 h-3.5" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveFooterLink(idx, 1)}
+                          disabled={idx === footerLinks.length - 1}
+                          aria-label={`Move ${linkItem.label || 'link'} down`}
+                          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveFooterLink(linkItem.id)}
-                        disabled={footerLinks.length <= 1}
-                        aria-label={`Remove ${linkItem.label || 'link'}`}
-                        className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveFooterLink(linkItem.id)}
+                          disabled={footerLinks.length <= 1}
+                          aria-label={`Remove ${linkItem.label || 'link'}`}
+                          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -2270,14 +2325,16 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   Edit the copyright notice and architectural statement displayed in the storefront footer bottom bar.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleRestoreDefaultCopyright}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Restore Default Text</span>
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={handleRestoreDefaultCopyright}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Restore Default Text</span>
+                </button>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -2296,13 +2353,14 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                 id="footer-copyright-input"
                 type="text"
                 maxLength={300}
+                disabled={!canEdit}
                 value={footerCopyrightText}
                 onChange={(e) => {
                   setFooterValidationError(null);
                   setFooterCopyrightText(e.target.value);
                 }}
                 placeholder="© 2026 AR Market BD. All rights reserved..."
-                className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] disabled:bg-slate-50 disabled:text-slate-500"
               />
             </div>
 
@@ -2320,7 +2378,7 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
         </div>
       ) : (
         /* Standard Fallback for other general modules and Social & Footer Links */
-        <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-6">
+        <fieldset disabled={!canEdit} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-6">
           <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between">
             <div>
               <h4 className="text-xs font-bold text-slate-900">Module Status</h4>
@@ -2368,12 +2426,12 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#008080]" />
               <span>
-                Active under authenticated Super Admin session (<strong className="font-mono text-slate-900">admin@armarket.com</strong>)
+                Active under authenticated Admin session (<strong className="font-mono text-slate-900">{user?.email || 'Administrator'}</strong>)
               </span>
             </div>
             <span className="text-[10px] text-teal-700 font-semibold uppercase tracking-wider">Synchronized</span>
           </div>
-        </div>
+        </fieldset>
       )}
 
       {/* MODAL 1: ADD / EDIT MAIN SLIDER FORM */}

@@ -12,6 +12,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { adminApi, AdvancePaymentSettings } from '../../../services/adminApi';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface AdvancePaymentSettingsViewProps {
   onShowToast: (msg: string) => void;
@@ -20,6 +22,8 @@ interface AdvancePaymentSettingsViewProps {
 export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProps> = ({
   onShowToast,
 }) => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'advance-payment-settings', 'edit');
   // Settings State
   const [minAdvancePercent, setMinAdvancePercent] = useState<number>(20);
   const [allowFullPayment, setAllowFullPayment] = useState<boolean>(true);
@@ -146,21 +150,24 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <button
-            type="button"
-            onClick={() => handleSaveSettings()}
-            disabled={saving}
-            className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            <Save className="w-4 h-4" />
-            <span>{saving ? 'Saving...' : 'Save Settings'}</span>
-          </button>
-        </div>
+        {canEdit && (
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => handleSaveSettings()}
+              disabled={saving}
+              className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-4 h-4" />
+              <span>{saving ? 'Saving...' : 'Save Settings'}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 2. Settings Form */}
       <form onSubmit={handleSaveSettings} className="space-y-6">
+        <fieldset disabled={!canEdit} className="space-y-6 disabled:opacity-80">
         {/* Top 2 Control Cards Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* CONTROL FIELD 1: Minimum Advance Percentage (%) */}
@@ -526,17 +533,20 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
           </div>
 
           {/* Submit Bar */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-6 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <Save className="w-4 h-4" />
-              <span>{saving ? 'Saving...' : 'Save Advance Payment Settings'}</span>
-            </button>
-          </div>
+          {canEdit && (
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-6 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+                <span>{saving ? 'Saving...' : 'Save Advance Payment Settings'}</span>
+              </button>
+            </div>
+          )}
         </div>
+        </fieldset>
       </form>
     </div>
   );

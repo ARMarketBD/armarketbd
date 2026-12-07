@@ -44,6 +44,8 @@ import {
   buildImportShippingPayload,
 } from '../../ImportShippingFieldsSection';
 import { validateImporterProductConfig, PackagingType, CalculationMethod, CbmInputMode } from '../../../utils/importShipping';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface ManageProductsViewProps {
   onShowToast: (msg: string) => void;
@@ -104,6 +106,10 @@ export interface ProductItem {
 }
 
 export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowToast }) => {
+  const { user } = useAuth();
+  const canCreate = hasModuleActionPermission(user, 'manage-product', 'create');
+  const canEdit = hasModuleActionPermission(user, 'manage-product', 'edit');
+  const canDelete = hasModuleActionPermission(user, 'manage-product', 'delete');
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [sellers, setSellers] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -513,14 +519,16 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
         </div>
 
         {/* Primary Action Button */}
-        <button
-          type="button"
-          onClick={handleOpenAddModal}
-          className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-extrabold rounded-xl shadow-md shadow-[#008080]/20 transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add New Product</span>
-        </button>
+        {canCreate && (
+          <button
+            type="button"
+            onClick={handleOpenAddModal}
+            className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-extrabold rounded-xl shadow-md shadow-[#008080]/20 transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add New Product</span>
+          </button>
+        )}
       </div>
 
       {/* Search & Category / Vendor Filters Bar */}
@@ -699,13 +707,16 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                       {p.vendor_type === 'Importer' ? (
                         <button
                           type="button"
-                          onClick={() => handleToggleCourierStatus(p)}
-                          className={`px-2.5 py-1 rounded-xl text-[10px] font-bold border transition-colors cursor-pointer flex items-center gap-1 ${
+                          onClick={() => canEdit && handleToggleCourierStatus(p)}
+                          disabled={!canEdit}
+                          className={`px-2.5 py-1 rounded-xl text-[10px] font-bold border transition-colors flex items-center gap-1 ${
+                            canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
+                          } ${
                             p.courier_status === 'locked'
                               ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
                               : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
                           }`}
-                          title="Click to toggle courier tracking lock"
+                          title={canEdit ? 'Click to toggle courier tracking lock' : 'Courier tracking status'}
                         >
                           {p.courier_status === 'locked' ? (
                             <>
@@ -728,22 +739,29 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditModal(p)}
-                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
-                          title="Edit Product"
-                        >
-                          <Edit className="w-3.5 h-3.5 text-[#008080]" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteProduct(p.id, p.title)}
-                          className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors cursor-pointer"
-                          title="Delete Product"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditModal(p)}
+                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
+                            title="Edit Product"
+                          >
+                            <Edit className="w-3.5 h-3.5 text-[#008080]" />
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteProduct(p.id, p.title)}
+                            className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors cursor-pointer"
+                            title="Delete Product"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {!canEdit && !canDelete && (
+                          <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                        )}
                       </div>
                     </td>
                   </tr>

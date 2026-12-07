@@ -160,6 +160,15 @@ describe('Market Feed Post & Comment Report UI Workflows', () => {
     const onShowToast = vi.fn();
     const onPendingCountChange = vi.fn();
 
+    mockAuthState.user = {
+      id: 'usr_armarket_super_admin',
+      name: 'AR Super Admin',
+      email: 'admin@armarket.com',
+      role: 'admin',
+      admin_type: 'super_admin',
+      permissions: ['all'],
+    };
+
     render(
       <ManageMarketFeedView
         onShowToast={onShowToast}
@@ -232,6 +241,15 @@ describe('Market Feed Post & Comment Report UI Workflows', () => {
       report: { ...samplePostReport, status: 'dismissed', last_action: 'Dismissed Report' },
       message: 'Report dismissed.',
     });
+
+    mockAuthState.user = {
+      id: 'usr_armarket_super_admin',
+      name: 'AR Super Admin',
+      email: 'admin@armarket.com',
+      role: 'admin',
+      admin_type: 'super_admin',
+      permissions: ['all'],
+    };
 
     const { container } = render(
       <ManageMarketFeedView onShowToast={vi.fn()} onPendingCountChange={vi.fn()} />
@@ -352,6 +370,15 @@ describe('Market Feed Post & Comment Report UI Workflows', () => {
       message: 'Restored',
     });
 
+    mockAuthState.user = {
+      id: 'usr_armarket_super_admin',
+      name: 'AR Super Admin',
+      email: 'admin@armarket.com',
+      role: 'admin',
+      admin_type: 'super_admin',
+      permissions: ['all'],
+    };
+
     render(<ManageMarketFeedView onShowToast={vi.fn()} onPendingCountChange={vi.fn()} />);
 
     const moreBtns = await screen.findAllByRole('button', { name: /More moderation actions/i });
@@ -377,7 +404,10 @@ describe('Market Feed Post & Comment Report UI Workflows', () => {
 
     // AccountBannedModal renders persistent lock dialog while is_banned === true and closes when unbanned
     mockAuthState.user = {
-      ...mockAuthState.user,
+      id: 'usr_buyer_1',
+      name: 'Rahim Uddin',
+      email: 'rahim@example.com',
+      role: 'buyer',
       is_banned: true,
       ban_reason: 'Repeated counterfeit listings',
     };

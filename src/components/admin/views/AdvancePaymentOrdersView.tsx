@@ -28,6 +28,8 @@ import {
   isDateWithinRange,
   generateExportFileName,
 } from '../../../utils/csvExport';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface AdvancePaymentOrdersViewProps {
   onShowToast: (msg: string) => void;
@@ -36,6 +38,9 @@ interface AdvancePaymentOrdersViewProps {
 export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> = ({
   onShowToast,
 }) => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'advance-payment-orders', 'edit');
+  const canExport = hasModuleActionPermission(user, 'advance-payment-orders', 'export_csv');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
@@ -346,6 +351,7 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
             filteredCount={dateFilteredAdvanceOrders.length}
             totalAvailableCount={advanceOrders.length}
             sectionName="Advance Payment Orders"
+            canExport={canExport}
           />
           <button
             type="button"
@@ -578,41 +584,45 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                                 type="button"
                                 onClick={() => setSelectedOrderForAudit(ord)}
                                 className="px-2.5 py-1.5 bg-[#008080] hover:bg-[#006666] text-white rounded-lg text-[11px] font-bold shadow-2xs transition-colors flex items-center gap-1 cursor-pointer"
-                                title="Inspect TrxID and Audit Order"
+                                title={canEdit ? 'Inspect TrxID and Audit Order' : 'View Audit Details'}
                               >
                                 <ShieldCheck className="w-3.5 h-3.5" />
-                                <span>Audit</span>
+                                <span>{canEdit ? 'Audit' : 'View'}</span>
                               </button>
 
-                              <button
-                                type="button"
-                                onClick={() => handleVerifyOrderPayment(ord.id, 'approve')}
-                                disabled={verifyingId === ord.id}
-                                className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-[11px] font-bold shadow-2xs transition-colors flex items-center gap-1 cursor-pointer"
-                                title="Confirm Verification"
-                              >
-                                {verifyingId === ord.id ? (
-                                  <>
-                                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                                    <span>Verifying...</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <CheckCircle2 className="w-3.5 h-3.5" />
-                                    <span>Confirm Verification</span>
-                                  </>
-                                )}
-                              </button>
+                              {canEdit && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleVerifyOrderPayment(ord.id, 'approve')}
+                                    disabled={verifyingId === ord.id}
+                                    className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-[11px] font-bold shadow-2xs transition-colors flex items-center gap-1 cursor-pointer"
+                                    title="Confirm Verification"
+                                  >
+                                    {verifyingId === ord.id ? (
+                                      <>
+                                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                        <span>Verifying...</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <CheckCircle2 className="w-3.5 h-3.5" />
+                                        <span>Confirm Verification</span>
+                                      </>
+                                    )}
+                                  </button>
 
-                              <button
-                                type="button"
-                                onClick={() => handleVerifyOrderPayment(ord.id, 'reject')}
-                                disabled={verifyingId === ord.id}
-                                className="px-2 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-lg text-[11px] font-bold transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                              >
-                                <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                                <span>Reject</span>
-                              </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleVerifyOrderPayment(ord.id, 'reject')}
+                                    disabled={verifyingId === ord.id}
+                                    className="px-2 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-lg text-[11px] font-bold transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                  >
+                                    <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                                    <span>Reject</span>
+                                  </button>
+                                </>
+                              )}
                             </>
                           ) : (
                             <div className="flex items-center gap-1.5">
@@ -723,18 +733,20 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Add Admin Audit / Verification Note:
-                </label>
-                <textarea
-                  rows={2}
-                  value={auditNotes}
-                  onChange={(e) => setAuditNotes(e.target.value)}
-                  placeholder="e.g. Statement verified. TrxID matched with merchant portal records."
-                  className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:border-[#008080]"
-                />
-              </div>
+              {canEdit && (
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Add Admin Audit / Verification Note:
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={auditNotes}
+                    onChange={(e) => setAuditNotes(e.target.value)}
+                    placeholder="e.g. Statement verified. TrxID matched with merchant portal records."
+                    className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:border-[#008080]"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
@@ -746,24 +758,26 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                 Close
               </button>
               {selectedOrderForAudit.status === 'pending_for_advance' || selectedOrderForAudit.payment_status === 'advance_pending' ? (
-                <button
-                  type="button"
-                  onClick={() => handleVerifyOrderPayment(selectedOrderForAudit.id, 'approve', auditNotes)}
-                  disabled={verifyingId === selectedOrderForAudit.id}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5"
-                >
-                  {verifyingId === selectedOrderForAudit.id ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>Verifying...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Confirm Verification</span>
-                    </>
-                  )}
-                </button>
+                canEdit ? (
+                  <button
+                    type="button"
+                    onClick={() => handleVerifyOrderPayment(selectedOrderForAudit.id, 'approve', auditNotes)}
+                    disabled={verifyingId === selectedOrderForAudit.id}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5"
+                  >
+                    {verifyingId === selectedOrderForAudit.id ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>Verifying...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Confirm Verification</span>
+                      </>
+                    )}
+                  </button>
+                ) : null
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />

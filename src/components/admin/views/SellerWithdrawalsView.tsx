@@ -17,6 +17,8 @@ import {
 import { adminApi, AdminWithdrawalRecord } from '../../../services/adminApi';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface SellerWithdrawalsViewProps {
   onShowToast: (msg: string) => void;
@@ -64,6 +66,8 @@ const normalizeActionStatus = (raw?: string): ActionStatusValue => {
 export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
   onShowToast,
 }) => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'payment-requests', 'edit');
   const [withdrawals, setWithdrawals] = useState<AdminWithdrawalRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -597,28 +601,32 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                       {/* Action Status Dropdown (Pending, Ready, Paid, Rejected) */}
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-2">
-                          <select
-                            aria-label={`Change status for ${requestIdDisplay}`}
-                            disabled={isBusy}
-                            value={actionValue}
-                            onChange={(e) =>
-                              handleStatusChange(wd, e.target.value as ActionStatusValue)
-                            }
-                            className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#008080]/30 disabled:opacity-50 ${
-                              isPaid
-                                ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                                : isReady
-                                ? 'bg-teal-50 border-[#008080]/40 text-[#006666]'
-                                : isRejected
-                                ? 'bg-rose-50 border-rose-300 text-rose-800'
-                                : 'bg-amber-50 border-amber-300 text-amber-800'
-                            }`}
-                          >
-                            <option value="pending">Pending</option>
-                            <option value="ready">Ready</option>
-                            <option value="completed">Paid</option>
-                            <option value="rejected">Rejected</option>
-                          </select>
+                          {canEdit ? (
+                            <select
+                              aria-label={`Change status for ${requestIdDisplay}`}
+                              disabled={isBusy}
+                              value={actionValue}
+                              onChange={(e) =>
+                                handleStatusChange(wd, e.target.value as ActionStatusValue)
+                              }
+                              className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#008080]/30 disabled:opacity-50 ${
+                                isPaid
+                                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                                  : isReady
+                                  ? 'bg-teal-50 border-[#008080]/40 text-[#006666]'
+                                  : isRejected
+                                  ? 'bg-rose-50 border-rose-300 text-rose-800'
+                                  : 'bg-amber-50 border-amber-300 text-amber-800'
+                              }`}
+                            >
+                              <option value="pending">Pending</option>
+                              <option value="ready">Ready</option>
+                              <option value="completed">Paid</option>
+                              <option value="rejected">Rejected</option>
+                            </select>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                          )}
                         </div>
                       </td>
                     </tr>

@@ -15,6 +15,8 @@ import {
   Check,
 } from 'lucide-react';
 import { adminApi, PlatformSettings } from '../../../services/adminApi';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface WebsiteSeoViewProps {
   initialSubTab?: 'general-identity' | 'xml-sitemap' | 'robots-txt';
@@ -25,6 +27,8 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
   initialSubTab = 'general-identity',
   onShowToast,
 }) => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'website-seo', 'edit');
   const [activeSubTab, setActiveSubTab] = useState<'general-identity' | 'xml-sitemap' | 'robots-txt'>(
     initialSubTab
   );
@@ -221,15 +225,19 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
               <h3 className="font-bold text-slate-900 text-sm">General Platform Identity</h3>
               <p className="text-xs text-slate-500">Configure marketplace title, branding names, contact coordinates, and footer metadata.</p>
             </div>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <Save className="w-3.5 h-3.5" />
-              <span>{saving ? 'Saving...' : 'Save Identity'}</span>
-            </button>
+            {canEdit && (
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{saving ? 'Saving...' : 'Save Identity'}</span>
+              </button>
+            )}
           </div>
+
+          <fieldset disabled={!canEdit} className="space-y-5 disabled:opacity-75">
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -316,6 +324,7 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
               />
             </div>
           </div>
+          </fieldset>
         </form>
       )}
 
@@ -329,15 +338,17 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
                 Automated XML sitemap structure conforming to sitemaps.org schema for Google, Bing, and Yandex.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleRegenerateSitemap}
-              disabled={generatingSitemap}
-              className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${generatingSitemap ? 'animate-spin' : ''}`} />
-              <span>{generatingSitemap ? 'Generating XML...' : 'Regenerate Sitemap'}</span>
-            </button>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={handleRegenerateSitemap}
+                disabled={generatingSitemap}
+                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${generatingSitemap ? 'animate-spin' : ''}`} />
+                <span>{generatingSitemap ? 'Generating XML...' : 'Regenerate Sitemap'}</span>
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -448,52 +459,57 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
                 {copiedRobots ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedRobots ? 'Copied' : 'Copy'}</span>
               </button>
-              <button
-                type="button"
-                onClick={handleSaveRobotsTxt}
-                disabled={saving}
-                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>{saving ? 'Saving...' : 'Deploy Robots.txt'}</span>
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={handleSaveRobotsTxt}
+                  disabled={saving}
+                  className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? 'Saving...' : 'Deploy Robots.txt'}</span>
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-600">Quick Directives:</span>
-            <button
-              type="button"
-              onClick={() => {
-                setRobotsTxtContent(
-                  `# Strict E-commerce Protocol for AR Market BD\nUser-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /account/\nDisallow: /*?*search=\n\nSitemap: https://armarket.com/sitemap.xml`
-                );
-                onShowToast('Applied Strict E-commerce template');
-              }}
-              className="px-2.5 py-1 text-[11px] font-medium rounded-lg bg-teal-50 text-teal-800 hover:bg-teal-100 cursor-pointer"
-            >
-              Strict E-commerce Preset
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setRobotsTxtContent(
-                  `# Open Search Optimization for AR Market BD\nUser-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nCrawl-delay: 2\n\nSitemap: https://armarket.com/sitemap.xml`
-                );
-                onShowToast('Applied Crawl Delay template');
-              }}
-              className="px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
-            >
-              Crawl-Delay 2s Preset
-            </button>
-          </div>
+          {canEdit && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-slate-600">Quick Directives:</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setRobotsTxtContent(
+                    `# Strict E-commerce Protocol for AR Market BD\nUser-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /account/\nDisallow: /*?*search=\n\nSitemap: https://armarket.com/sitemap.xml`
+                  );
+                  onShowToast('Applied Strict E-commerce template');
+                }}
+                className="px-2.5 py-1 text-[11px] font-medium rounded-lg bg-teal-50 text-teal-800 hover:bg-teal-100 cursor-pointer"
+              >
+                Strict E-commerce Preset
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRobotsTxtContent(
+                    `# Open Search Optimization for AR Market BD\nUser-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nCrawl-delay: 2\n\nSitemap: https://armarket.com/sitemap.xml`
+                  );
+                  onShowToast('Applied Crawl Delay template');
+                }}
+                className="px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+              >
+                Crawl-Delay 2s Preset
+              </button>
+            </div>
+          )}
 
           <div>
             <textarea
               rows={9}
+              readOnly={!canEdit}
               value={robotsTxtContent}
               onChange={(e) => setRobotsTxtContent(e.target.value)}
-              className="w-full p-4 rounded-xl bg-slate-900 text-teal-300 font-mono text-xs leading-relaxed border border-slate-800 focus:outline-none focus:border-[#008080] resize-y"
+              className="w-full p-4 rounded-xl bg-slate-900 text-teal-300 font-mono text-xs leading-relaxed border border-slate-800 focus:outline-none focus:border-[#008080] resize-y read-only:opacity-80"
               placeholder="# Robots.txt directives..."
             />
           </div>

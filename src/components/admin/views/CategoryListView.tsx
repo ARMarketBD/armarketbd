@@ -19,6 +19,8 @@ import {
 import { CategoryItem, categoryService } from '../../../services/categoryService';
 import { PaginationControl } from '../../PaginationControl';
 import { usePagination } from '../../../hooks/usePagination';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface CategoryListViewProps {
   onNavigateToAdd: () => void;
@@ -31,6 +33,10 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
   onNavigateToEdit,
   onShowToast,
 }) => {
+  const { user } = useAuth();
+  const canCreate = hasModuleActionPermission(user, 'category', 'create');
+  const canEdit = hasModuleActionPermission(user, 'category', 'edit');
+  const canDelete = hasModuleActionPermission(user, 'category', 'delete');
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive' | 'featured'>('all');
@@ -118,14 +124,16 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
             <RotateCcw className="w-4 h-4" />
           </button>
 
-          <button
-            type="button"
-            onClick={onNavigateToAdd}
-            className="px-4 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add New Category</span>
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              onClick={onNavigateToAdd}
+              className="px-4 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add New Category</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -244,13 +252,16 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
                     <td className="py-3.5 px-4">
                       <button
                         type="button"
-                        onClick={() => handleToggleFeatured(cat)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black transition-colors cursor-pointer ${
+                        disabled={!canEdit}
+                        onClick={() => canEdit && handleToggleFeatured(cat)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black transition-colors ${
+                          canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
+                        } ${
                           cat.is_featured
                             ? 'bg-amber-100 text-amber-900 border border-amber-300'
                             : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
                         }`}
-                        title="Click to toggle featured hub"
+                        title={canEdit ? 'Click to toggle featured hub' : 'Featured Hub status'}
                       >
                         <Star className={`w-3 h-3 ${cat.is_featured ? 'fill-amber-500 text-amber-500' : ''}`} />
                         <span>{cat.is_featured ? 'Featured Hub' : 'Standard'}</span>
@@ -261,13 +272,16 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
                     <td className="py-3.5 px-4">
                       <button
                         type="button"
-                        onClick={() => handleToggleActive(cat)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black transition-colors cursor-pointer ${
+                        disabled={!canEdit}
+                        onClick={() => canEdit && handleToggleActive(cat)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black transition-colors ${
+                          canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
+                        } ${
                           cat.is_active
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             : 'bg-rose-50 text-rose-700 border border-rose-200'
                         }`}
-                        title="Click to toggle active status"
+                        title={canEdit ? 'Click to toggle active status' : 'Category status'}
                       >
                         {cat.is_active ? (
                           <>
@@ -295,24 +309,32 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         {/* Edit Button */}
-                        <button
-                          type="button"
-                          onClick={() => onNavigateToEdit(cat.id)}
-                          className="p-1.5 bg-slate-100 hover:bg-[#008080] hover:text-white text-slate-700 rounded-lg transition-colors cursor-pointer"
-                          title="Edit Category Details & SEO"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => onNavigateToEdit(cat.id)}
+                            className="p-1.5 bg-slate-100 hover:bg-[#008080] hover:text-white text-slate-700 rounded-lg transition-colors cursor-pointer"
+                            title="Edit Category Details & SEO"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
 
                         {/* Delete Button */}
-                        <button
-                          type="button"
-                          onClick={() => setDeletingCategory(cat)}
-                          className="p-1.5 bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-700 rounded-lg transition-colors cursor-pointer"
-                          title="Delete Category"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => setDeletingCategory(cat)}
+                            className="p-1.5 bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-700 rounded-lg transition-colors cursor-pointer"
+                            title="Delete Category"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+
+                        {!canEdit && !canDelete && (
+                          <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                        )}
                       </div>
                     </td>
                   </tr>

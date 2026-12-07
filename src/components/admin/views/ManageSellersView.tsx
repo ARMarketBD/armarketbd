@@ -34,12 +34,18 @@ import { adminApi, SellerRecord } from '../../../services/adminApi';
 import { getCommissionFreeStatus } from '../../../utils/commissionFree';
 import { PaginationControl } from '../../PaginationControl';
 import { usePagination } from '../../../hooks/usePagination';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface ManageSellersViewProps {
   onShowToast: (msg: string) => void;
 }
 
 export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToast }) => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'manage-sellers', 'edit');
+  const canDelete = hasModuleActionPermission(user, 'manage-sellers', 'delete');
+  const canExport = hasModuleActionPermission(user, 'manage-sellers', 'export_csv');
   const [sellers, setSellers] = useState<SellerRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -571,15 +577,17 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
           </div>
 
           {/* Export CSV Button (Teal #008080) */}
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-extrabold rounded-xl shadow-md shadow-[#008080]/20 transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
-            title="Download CSV report of current filtered sellers"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export CSV</span>
-          </button>
+          {canExport && (
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-extrabold rounded-xl shadow-md shadow-[#008080]/20 transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+              title="Download CSV report of current filtered sellers"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export CSV</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -742,94 +750,104 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
 
                       {/* 3-Dot Actions Menu */}
                       <td className="py-3.5 px-4 text-right">
-                        <div className="relative inline-block text-left seller-action-menu-container">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setOpenMenuSellerId(isMenuOpen ? null : seller.id);
-                            }}
-                            className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer border border-transparent hover:border-slate-200"
-                            title="Open Action Menu"
-                          >
-                            <MoreVertical className="w-4 h-4 text-slate-700" />
-                          </button>
-
-                          {/* Dropdown Menu Popup with z-50 and smart placement */}
-                          {isMenuOpen && (
-                            <div
-                              className={`absolute right-0 w-52 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 z-50 text-left animate-in fade-in zoom-in-95 duration-100 ${
-                                index >= paginatedSellers.length - 2 && paginatedSellers.length > 2
-                                  ? 'bottom-full mb-1.5'
-                                  : 'top-full mt-1.5'
-                              }`}
+                        {canEdit || canDelete ? (
+                          <div className="relative inline-block text-left seller-action-menu-container">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenMenuSellerId(isMenuOpen ? null : seller.id);
+                              }}
+                              className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer border border-transparent hover:border-slate-200"
+                              title="Open Action Menu"
                             >
-                              {/* Option A: Edit Profile */}
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEditModal(seller)}
-                                className="w-full px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-teal-50 hover:text-[#008080] flex items-center gap-2.5 transition-colors cursor-pointer"
-                              >
-                                <Edit className="w-3.5 h-3.5 text-[#008080]" />
-                                <span>Edit Profile</span>
-                              </button>
+                              <MoreVertical className="w-4 h-4 text-slate-700" />
+                            </button>
 
-                              {/* Option B: Lock / Unlock Account */}
-                              <button
-                                type="button"
-                                onClick={() => handleToggleLock(seller)}
-                                className={`w-full px-3.5 py-2 text-xs font-semibold flex items-center gap-2.5 transition-colors cursor-pointer ${
-                                  seller.is_locked
-                                    ? 'text-emerald-700 hover:bg-emerald-50'
-                                    : 'text-amber-700 hover:bg-amber-50'
+                            {/* Dropdown Menu Popup with z-50 and smart placement */}
+                            {isMenuOpen && (
+                              <div
+                                className={`absolute right-0 w-52 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 z-50 text-left animate-in fade-in zoom-in-95 duration-100 ${
+                                  index >= paginatedSellers.length - 2 && paginatedSellers.length > 2
+                                    ? 'bottom-full mb-1.5'
+                                    : 'top-full mt-1.5'
                                 }`}
                               >
-                                {seller.is_locked ? (
+                                {canEdit && (
                                   <>
-                                    <Unlock className="w-3.5 h-3.5 text-emerald-600" />
-                                    <span>Unlock Account</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Lock className="w-3.5 h-3.5 text-amber-600" />
-                                    <span>Lock Account</span>
+                                    {/* Option A: Edit Profile */}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenEditModal(seller)}
+                                      className="w-full px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-teal-50 hover:text-[#008080] flex items-center gap-2.5 transition-colors cursor-pointer"
+                                    >
+                                      <Edit className="w-3.5 h-3.5 text-[#008080]" />
+                                      <span>Edit Profile</span>
+                                    </button>
+
+                                    {/* Option B: Lock / Unlock Account */}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleLock(seller)}
+                                      className={`w-full px-3.5 py-2 text-xs font-semibold flex items-center gap-2.5 transition-colors cursor-pointer ${
+                                        seller.is_locked
+                                          ? 'text-emerald-700 hover:bg-emerald-50'
+                                          : 'text-amber-700 hover:bg-amber-50'
+                                      }`}
+                                    >
+                                      {seller.is_locked ? (
+                                        <>
+                                          <Unlock className="w-3.5 h-3.5 text-emerald-600" />
+                                          <span>Unlock Account</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Lock className="w-3.5 h-3.5 text-amber-600" />
+                                          <span>Lock Account</span>
+                                        </>
+                                      )}
+                                    </button>
+
+                                    {/* Quick Status Toggle: Approve / Suspend */}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleStatus(seller)}
+                                      className="w-full px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition-colors cursor-pointer"
+                                    >
+                                      {seller.seller_status === 'approved' ? (
+                                        <>
+                                          <Ban className="w-3.5 h-3.5 text-rose-500" />
+                                          <span>Suspend Seller</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                          <span>Approve Seller</span>
+                                        </>
+                                      )}
+                                    </button>
                                   </>
                                 )}
-                              </button>
 
-                              {/* Quick Status Toggle: Approve / Suspend */}
-                              <button
-                                type="button"
-                                onClick={() => handleToggleStatus(seller)}
-                                className="w-full px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition-colors cursor-pointer"
-                              >
-                                {seller.seller_status === 'approved' ? (
-                                  <>
-                                    <Ban className="w-3.5 h-3.5 text-rose-500" />
-                                    <span>Suspend Seller</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                    <span>Approve Seller</span>
-                                  </>
+                                {canEdit && canDelete && <div className="my-1 border-t border-slate-100" />}
+
+                                {/* Option C: Delete Account */}
+                                {canDelete && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenDeleteModal(seller)}
+                                    className="w-full px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition-colors cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                                    <span>Delete Account</span>
+                                  </button>
                                 )}
-                              </button>
-
-                              <div className="my-1 border-t border-slate-100" />
-
-                              {/* Option C: Delete Account */}
-                              <button
-                                type="button"
-                                onClick={() => handleOpenDeleteModal(seller)}
-                                className="w-full px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition-colors cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                                <span>Delete Account</span>
-                              </button>
-                            </div>
-                          )}
-                        </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                        )}
                       </td>
                     </tr>
                   );

@@ -35,6 +35,8 @@ import {
   isDateWithinRange,
   generateExportFileName,
 } from '../../../utils/csvExport';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface OrderManagementViewProps {
   onShowToast: (msg: string) => void;
@@ -43,6 +45,10 @@ interface OrderManagementViewProps {
 type FilterTabKey = 'all' | 'retail' | 'wholesale' | 'import' | 'delivered' | 'cancelled';
 
 export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShowToast }) => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'order-management', 'edit');
+  const canExport = hasModuleActionPermission(user, 'order-management', 'export_csv');
+  const canControlIvr = hasModuleActionPermission(user, 'confirmation-calls', 'edit') || canEdit;
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<FilterTabKey>('all');
@@ -507,6 +513,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
             filteredCount={dateFilteredActionableOrders.length}
             totalAvailableCount={actionableOrders.length}
             sectionName="Orders"
+            canExport={canExport}
           />
 
           <div className="relative flex-1 md:w-72">
@@ -779,62 +786,66 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                           </button>
 
                           {/* Status Dropdown */}
-                          <select
-                            value={ord.status}
-                            disabled={processingId === ord.id}
-                            onChange={(e) => handleUpdateStatus(ord.id, e.target.value as any)}
-                            className="px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white font-medium cursor-pointer focus:outline-none focus:border-[#008080] disabled:opacity-60"
-                          >
-                            {isImport ? (
-                              <>
-                                <option value="confirmed">Confirmed</option>
-                                <option value="import_processing">Import Processing</option>
-                                <option value="packing">Packing</option>
-                                <option value="awaiting_bangladesh_shipment">Awaiting Bangladesh Shipment</option>
-                                <option value="ready_for_bangladesh_delivery">Ready for Bangladesh Delivery</option>
-                                <option value="shipped">Shipped</option>
-                                <option value="delivered">Delivered</option>
-                                <option value="cancelled">Cancelled</option>
-                              </>
-                            ) : isWholesale ? (
-                              /* Wholesaler Order Action Dropdown: Strictly relevant wholesale sequence */
-                              <>
-                                <option value="confirmed">Confirmed</option>
-                                <option value="packing">Packing</option>
-                                <option value="ready_for_shipment">Ready For Shipment</option>
-                                <option value="shipped">Shipped</option>
-                                <option value="delivered">Delivered</option>
-                                <option value="cancelled">Cancelled</option>
-                              </>
-                            ) : (
-                              /* Retail Order Action Dropdown: Strictly relevant statuses only */
-                              <>
-                                {ord.status === 'pending' && <option value="pending">Pending</option>}
-                                <option value="confirmed">Confirmed</option>
-                                <option value="packing">Packing</option>
-                                <option value="ready_for_shipment">Ready For Shipment</option>
-                                <option value="shipped">Shipped</option>
-                                <option value="delivered">Delivered</option>
-                                <option value="cancelled">Cancelled</option>
-                              </>
-                            )}
-                          </select>
+                          {canEdit && (
+                            <select
+                              value={ord.status}
+                              disabled={processingId === ord.id}
+                              onChange={(e) => handleUpdateStatus(ord.id, e.target.value as any)}
+                              className="px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white font-medium cursor-pointer focus:outline-none focus:border-[#008080] disabled:opacity-60"
+                            >
+                              {isImport ? (
+                                <>
+                                  <option value="confirmed">Confirmed</option>
+                                  <option value="import_processing">Import Processing</option>
+                                  <option value="packing">Packing</option>
+                                  <option value="awaiting_bangladesh_shipment">Awaiting Bangladesh Shipment</option>
+                                  <option value="ready_for_bangladesh_delivery">Ready for Bangladesh Delivery</option>
+                                  <option value="shipped">Shipped</option>
+                                  <option value="delivered">Delivered</option>
+                                  <option value="cancelled">Cancelled</option>
+                                </>
+                              ) : isWholesale ? (
+                                /* Wholesaler Order Action Dropdown: Strictly relevant wholesale sequence */
+                                <>
+                                  <option value="confirmed">Confirmed</option>
+                                  <option value="packing">Packing</option>
+                                  <option value="ready_for_shipment">Ready For Shipment</option>
+                                  <option value="shipped">Shipped</option>
+                                  <option value="delivered">Delivered</option>
+                                  <option value="cancelled">Cancelled</option>
+                                </>
+                              ) : (
+                                /* Retail Order Action Dropdown: Strictly relevant statuses only */
+                                <>
+                                  {ord.status === 'pending' && <option value="pending">Pending</option>}
+                                  <option value="confirmed">Confirmed</option>
+                                  <option value="packing">Packing</option>
+                                  <option value="ready_for_shipment">Ready For Shipment</option>
+                                  <option value="shipped">Shipped</option>
+                                  <option value="delivered">Delivered</option>
+                                  <option value="cancelled">Cancelled</option>
+                                </>
+                              )}
+                            </select>
+                          )}
 
                           {/* Manual Override Button: Send To Courier Now */}
-                          <button
-                            type="button"
-                            onClick={() => handleManualSendToCourier(ord)}
-                            disabled={processingId === ord.id}
-                            className="px-2.5 py-1 text-xs font-bold bg-[#008080] hover:bg-[#006666] text-white rounded-lg transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                            title="Manually dispatch to courier immediately"
-                          >
-                            {processingId === ord.id ? (
-                              <RefreshCw className="w-3 h-3 animate-spin" />
-                            ) : (
-                              <Send className="w-3 h-3" />
-                            )}
-                            <span>{isDispatched ? 'Re-send' : 'Send To Courier'}</span>
-                          </button>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => handleManualSendToCourier(ord)}
+                              disabled={processingId === ord.id}
+                              className="px-2.5 py-1 text-xs font-bold bg-[#008080] hover:bg-[#006666] text-white rounded-lg transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              title="Manually dispatch to courier immediately"
+                            >
+                              {processingId === ord.id ? (
+                                <RefreshCw className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Send className="w-3 h-3" />
+                              )}
+                              <span>{isDispatched ? 'Re-send' : 'Send To Courier'}</span>
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -967,82 +978,86 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                 )}
               </div>
 
-              {/* Action 1: Dispatch Outbound Call */}
-              <div className="space-y-2">
-                <span className="font-bold text-slate-800 block text-xs">
-                  1. Dispatch Outbound Call via PBX Trunk:
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleDispatchOrderIvrCall(activeIvrOrder.id, activeIvrOrder.buyer_phone)
-                  }
-                  disabled={ivrActionLoading}
-                  className="w-full py-2.5 px-4 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-50 transition-all"
-                >
-                  {ivrActionLoading ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <PhoneOutgoing className="w-4 h-4" />
-                  )}
-                  <span>Dispatch Outbound IVR Call to {activeIvrOrder.buyer_phone || 'Customer'}</span>
-                </button>
-              </div>
+              {canControlIvr && (
+                <>
+                  {/* Action 1: Dispatch Outbound Call */}
+                  <div className="space-y-2">
+                    <span className="font-bold text-slate-800 block text-xs">
+                      1. Dispatch Outbound Call via PBX Trunk:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleDispatchOrderIvrCall(activeIvrOrder.id, activeIvrOrder.buyer_phone)
+                      }
+                      disabled={ivrActionLoading}
+                      className="w-full py-2.5 px-4 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-50 transition-all"
+                    >
+                      {ivrActionLoading ? (
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <PhoneOutgoing className="w-4 h-4" />
+                      )}
+                      <span>Dispatch Outbound IVR Call to {activeIvrOrder.buyer_phone || 'Customer'}</span>
+                    </button>
+                  </div>
 
-              {/* Action 2: Simulate Keypress / Webhook Callback */}
-              <div className="p-4 bg-amber-50/70 border border-amber-200/80 rounded-2xl space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-amber-950 flex items-center gap-1.5">
-                    <Radio className="w-3.5 h-3.5 text-amber-700" />
-                    2. Webhook Callback & DTMF Keypress Simulator:
-                  </span>
-                  <span className="text-[10px] text-amber-800 font-semibold">
-                    Test Live Verification
-                  </span>
-                </div>
+                  {/* Action 2: Simulate Keypress / Webhook Callback */}
+                  <div className="p-4 bg-amber-50/70 border border-amber-200/80 rounded-2xl space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-amber-950 flex items-center gap-1.5">
+                        <Radio className="w-3.5 h-3.5 text-amber-700" />
+                        2. Webhook Callback & DTMF Keypress Simulator:
+                      </span>
+                      <span className="text-[10px] text-amber-800 font-semibold">
+                        Test Live Verification
+                      </span>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleSimulateKeypress(activeIvrOrder.id, '1')}
-                    disabled={ivrActionLoading}
-                    className="p-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-center text-xs cursor-pointer disabled:opacity-50 transition-colors shadow-2xs flex items-center justify-center gap-1.5"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Press 1: Confirm Order</span>
-                  </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSimulateKeypress(activeIvrOrder.id, '1')}
+                        disabled={ivrActionLoading}
+                        className="p-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-center text-xs cursor-pointer disabled:opacity-50 transition-colors shadow-2xs flex items-center justify-center gap-1.5"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Press 1: Confirm Order</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleSimulateKeypress(activeIvrOrder.id, '2')}
-                    disabled={ivrActionLoading}
-                    className="p-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-center text-xs cursor-pointer disabled:opacity-50 transition-colors shadow-2xs flex items-center justify-center gap-1.5"
-                  >
-                    <XCircle className="w-3.5 h-3.5" />
-                    <span>Press 2: Cancel Order</span>
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSimulateKeypress(activeIvrOrder.id, '2')}
+                        disabled={ivrActionLoading}
+                        className="p-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-center text-xs cursor-pointer disabled:opacity-50 transition-colors shadow-2xs flex items-center justify-center gap-1.5"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>Press 2: Cancel Order</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleSimulateKeypress(activeIvrOrder.id, '9')}
-                    disabled={ivrActionLoading}
-                    className="p-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-center text-xs cursor-pointer disabled:opacity-50 transition-colors shadow-2xs flex items-center justify-center gap-1.5"
-                  >
-                    <PhoneCall className="w-3.5 h-3.5" />
-                    <span>Press 9: Transfer Support</span>
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSimulateKeypress(activeIvrOrder.id, '9')}
+                        disabled={ivrActionLoading}
+                        className="p-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-center text-xs cursor-pointer disabled:opacity-50 transition-colors shadow-2xs flex items-center justify-center gap-1.5"
+                      >
+                        <PhoneCall className="w-3.5 h-3.5" />
+                        <span>Press 9: Transfer Support</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleSimulateKeypress(activeIvrOrder.id, 'unanswered')}
-                    disabled={ivrActionLoading}
-                    className="p-2.5 bg-slate-700 hover:bg-slate-800 text-white font-bold rounded-xl text-center text-xs cursor-pointer disabled:opacity-50 transition-colors shadow-2xs flex items-center justify-center gap-1.5"
-                  >
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>No Answer / Auto-Retry</span>
-                  </button>
-                </div>
-              </div>
+                      <button
+                        type="button"
+                        onClick={() => handleSimulateKeypress(activeIvrOrder.id, 'unanswered')}
+                        disabled={ivrActionLoading}
+                        className="p-2.5 bg-slate-700 hover:bg-slate-800 text-white font-bold rounded-xl text-center text-xs cursor-pointer disabled:opacity-50 transition-colors shadow-2xs flex items-center justify-center gap-1.5"
+                      >
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>No Answer / Auto-Retry</span>
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Modal Footer */}

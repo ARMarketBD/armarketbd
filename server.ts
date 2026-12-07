@@ -7,6 +7,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { authRouter } from './server/routes/authRoutes';
 import { adminRouter } from './server/routes/adminRoutes';
+import { staffRbacRouter } from './server/routes/staffRbacRoutes';
 import { sellerRouter } from './server/routes/sellerRoutes';
 import { userRouter } from './server/routes/userRoutes';
 import { ticketRouter } from './server/routes/ticketRoutes';
@@ -31,6 +32,7 @@ import { getPublicSellerLevelMap } from './server/services/levelService';
 import { parsePaginationQuery, paginateArray } from './server/utils/pagination';
 import { handleCheckout, getServerDeliverySettings } from './server/routes/checkoutRoutes';
 import { ensureLocationsSeeded, locationService } from './server/services/locationService';
+import { startEmployeeSuspensionScheduler } from './server/services/staffRbacService';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -110,6 +112,12 @@ async function startServer() {
       error: 'KYC documents are stored privately and require authorized access.',
     });
   });
+  app.use('/uploads/private', (_req, res) => {
+    res.status(403).json({
+      success: false,
+      error: 'Private staff documents require authenticated RBAC access.',
+    });
+  });
   app.use('/uploads', imageDeliveryMiddleware);
   app.use(
     '/uploads',
@@ -124,6 +132,7 @@ async function startServer() {
   // Mount Custom Authentication & Protected RBAC API Routes
   app.use('/api/auth', authRouter);
   app.use('/api/admin/chat', adminChatRouter);
+  app.use('/api/admin', staffRbacRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/chat', chatRouter);
   app.use('/api/seller', sellerRouter);
@@ -746,6 +755,8 @@ async function startServer() {
     startImageQueueWorker();
     // Start private KYC background Sharp converter, temp sweeper & legacy migration
     startKycBackgroundService();
+    // Start periodic employee temporary suspension expiry sweep
+    startEmployeeSuspensionScheduler();
   });
 
   // Attach Real-Time Live Chat WebSocket Server on /ws/chat

@@ -45,6 +45,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSiteBranding } from '../../hooks/useSiteBranding';
+import {
+  canSeeSidebarModule,
+  hasModuleActionPermission,
+  isFullAdminSubject,
+  resolveEffectivePermissions,
+  SidebarModuleKey,
+} from '../../utils/rbacCatalog';
 
 export type AdminViewKey =
   // Core Analytics
@@ -169,59 +176,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   );
 
   const { user } = useAuth();
-  const normalizedPerms = useMemo(() => {
-    return Array.isArray(user?.permissions)
-      ? user.permissions.map((p: string) => String(p).toLowerCase().trim())
-      : [];
-  }, [user?.permissions]);
+  const normalizedPerms = useMemo(() => resolveEffectivePermissions(user), [user]);
 
-  const isSuperAdminOrGeneral = useMemo(() => {
-    if (!user || user.role !== 'admin') return false;
-    return !user.admin_type || user.admin_type === 'super_admin' || user.admin_type === 'general_admin';
-  }, [user]);
-
-  const canSeeAnalyticsMenu = useMemo(() => {
-    if (!user || user.role !== 'admin') return false;
-    if (isSuperAdminOrGeneral) return true;
-    return (
-      normalizedPerms.includes('all') ||
-      normalizedPerms.includes('super_admin_access') ||
-      normalizedPerms.includes('analytics-reports') ||
-      normalizedPerms.includes('analytics-financial')
-    );
-  }, [user, isSuperAdminOrGeneral, normalizedPerms]);
-
-  const canSeeCommissionSettings = useMemo(() => {
-    if (!user || user.role !== 'admin') return false;
-    if (
-      normalizedPerms.includes('all') ||
-      normalizedPerms.includes('super_admin_access') ||
-      normalizedPerms.includes('commission-settings')
-    ) {
-      return true;
-    }
-    return !user.admin_type || user.admin_type === 'super_admin';
-  }, [user, normalizedPerms]);
-
-  const canSeeLiveChat = useMemo(() => {
-    if (!user || user.role !== 'admin') return false;
-    if (isSuperAdminOrGeneral) return true;
-    return (
-      normalizedPerms.includes('all') ||
-      normalizedPerms.includes('super_admin_access') ||
-      normalizedPerms.includes('live-chat')
-    );
-  }, [user, isSuperAdminOrGeneral, normalizedPerms]);
-
-  const canSeeChatSettings = useMemo(() => {
-    if (!user || user.role !== 'admin') return false;
-    if (isSuperAdminOrGeneral) return true;
-    return (
-      normalizedPerms.includes('all') ||
-      normalizedPerms.includes('super_admin_access') ||
-      normalizedPerms.includes('chat-settings')
-    );
-  }, [user, isSuperAdminOrGeneral, normalizedPerms]);
+  const isSuperAdminOrGeneral = useMemo(() => isFullAdminSubject(user), [user]);
 
   const levelPermissions = useMemo(() => {
     if (!user || user.role !== 'admin') {
@@ -235,16 +192,21 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     }
     if (
       isSuperAdminOrGeneral ||
-      normalizedPerms.includes('all') ||
-      normalizedPerms.includes('super_admin_access')
+      hasModuleActionPermission(user, 'level-management', 'view')
     ) {
-      return {
-        canSeeMenu: true,
-        canSeeOverview: true,
-        canSeeSeller: true,
-        canSeeCustomer: true,
-        canSeeSettings: true,
-      };
+      const hasGranularLegacy = normalizedPerms.some((p) => p.startsWith('level:'));
+      const hasUnifiedModule = normalizedPerms.some((p) =>
+        p.startsWith('module:level-management:')
+      );
+      if (isSuperAdminOrGeneral || hasUnifiedModule || !hasGranularLegacy) {
+        return {
+          canSeeMenu: true,
+          canSeeOverview: true,
+          canSeeSeller: true,
+          canSeeCustomer: true,
+          canSeeSettings: true,
+        };
+      }
     }
     const hasOverview =
       normalizedPerms.includes('level:view_dashboard') ||
@@ -290,10 +252,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     }
     if (
       isSuperAdminOrGeneral ||
-      normalizedPerms.includes('all') ||
-      normalizedPerms.includes('super_admin_access') ||
       normalizedPerms.includes('location:manage') ||
-      normalizedPerms.includes('location-management')
+      normalizedPerms.includes('location-management') ||
+      normalizedPerms.some((p) => p.startsWith('module:location-management:'))
     ) {
       return {
         canSeeMenu: true,
@@ -325,189 +286,289 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     };
   }, [user, isSuperAdminOrGeneral, normalizedPerms]);
 
-  // Define sidebar menu categories matching the user prompt exactly
-  const categories: SidebarCategory[] = useMemo(() => [
-    {
-      title: 'Core Analytics',
-      items: [
-        { key: 'overview', label: 'Dashboard Overview', icon: LayoutDashboard },
-        ...(canSeeAnalyticsMenu
-          ? [{ key: 'analytics-reports' as AdminViewKey, label: 'Analytics & Reports', icon: BarChart3 }]
-          : []),
-        { key: 'activity-logs', label: 'Activity Logs', icon: ScrollText },
-      ],
-    },
-    {
-      title: 'Marketplace & E-commerce',
-      items: [
-        { key: 'advance-payment-settings', label: 'Advance Payment Settings', icon: CreditCard },
-        {
-          key: 'advance-payment-orders',
-          label: 'Advance Payment Orders',
-          icon: ShieldCheck,
-          badge: pendingAdvanceCount > 0 ? pendingAdvanceCount : undefined,
-          badgeColor: 'bg-amber-400 text-slate-900 font-bold',
-        },
-        { key: 'order-management', label: 'Order Management', icon: ShoppingBag },
-        { key: 'manage-feed-post', label: 'Manage Feed Post', icon: MessageSquareShare },
-        {
-          key: 'manage-market-feed',
-          label: 'Manage Market Feed',
-          icon: Rss,
-          badge: pendingFeedReportsCount > 0 ? pendingFeedReportsCount : undefined,
-          badgeColor: 'bg-rose-500 text-white font-bold',
-        },
-        { key: 'special-offers', label: 'Special Offers', icon: Flame },
-        {
-          key: 'seller-verification',
-          label: 'Seller Verification',
-          icon: BadgeCheck,
-          badge: pendingVerificationsCount > 0 ? pendingVerificationsCount : undefined,
-          badgeColor: 'bg-amber-400 text-slate-900 font-bold',
-        },
-        ...(canSeeCommissionSettings
-          ? [{ key: 'commission-settings' as AdminViewKey, label: 'Commission Settings', icon: Percent }]
-          : []),
-        { key: 'delivery-settings', label: 'Delivery Settings', icon: Truck },
-        ...(locationPermissions.canSeeMenu
-          ? [
-              {
-                key: 'location-management' as AdminViewKey,
-                label: 'Location Management',
-                icon: MapPin,
-                subItems: [
-                  ...(locationPermissions.canCountries
-                    ? [{ key: 'location-management-countries' as AdminViewKey, label: 'Country Management', icon: Globe }]
-                    : []),
-                  ...(locationPermissions.canDistricts
-                    ? [{ key: 'location-management-districts' as AdminViewKey, label: 'District Management', icon: Building2 }]
-                    : []),
-                  ...(locationPermissions.canThanas
-                    ? [{ key: 'location-management-thanas' as AdminViewKey, label: 'Thana Management', icon: Navigation }]
-                    : []),
-                  ...(locationPermissions.canDisplay
-                    ? [{ key: 'location-management-display' as AdminViewKey, label: 'Location Display Settings', icon: Sliders }]
-                    : []),
-                ],
-              },
-            ]
-          : []),
-        { key: 'manage-courier', label: 'Manage Courier', icon: Send },
-        {
-          key: 'confirmation-calls',
-          label: 'Confirmation Calls',
-          icon: PhoneCall,
-          badge: liveCallsCount > 0 ? liveCallsCount : undefined,
-          badgeColor: 'bg-blue-600 text-white font-black animate-pulse shadow-xs',
-        },
-        { key: 'category', label: 'Category', icon: FolderTree },
-        { key: 'brand', label: 'Brand Settings', icon: Tag },
-        { key: 'coupon', label: 'Coupon', icon: TicketPercent },
-        { key: 'manage-product', label: 'Manage Product', icon: Package },
-        {
-          key: 'low-stock-products',
-          label: 'Low Stock Products',
-          icon: AlertTriangle,
-          badge: lowStockProductsCount > 0 ? lowStockProductsCount : undefined,
-          badgeColor: 'bg-amber-400 text-slate-900 font-bold',
-        },
-        { key: 'blog-management', label: 'Blog Management', icon: BookOpen },
-        { key: 'marketplace-settings', label: 'Marketplace Settings', icon: Store },
-        ...(levelPermissions.canSeeMenu
-          ? [
-              {
-                key: 'level-management' as AdminViewKey,
-                label: 'Level Management',
-                icon: Trophy,
-                subItems: [
-                  ...(levelPermissions.canSeeOverview
-                    ? [{ key: 'level-management' as AdminViewKey, label: 'Overview', icon: LayoutDashboard }]
-                    : []),
-                  ...(levelPermissions.canSeeSeller
-                    ? [{ key: 'level-management-seller' as AdminViewKey, label: 'Seller Level', icon: Store }]
-                    : []),
-                  ...(levelPermissions.canSeeCustomer
-                    ? [{ key: 'level-management-customer' as AdminViewKey, label: 'Customer Level', icon: Users }]
-                    : []),
-                  ...(levelPermissions.canSeeSettings
-                    ? [{ key: 'level-management-settings' as AdminViewKey, label: 'Level Setting', icon: Sliders }]
-                    : []),
-                ],
-              },
-            ]
-          : []),
-      ],
-    },
-    {
-      title: 'User & Admin Management',
-      items: [
-        {
-          key: 'manage-sellers',
-          label: 'Manage Sellers',
-          icon: Users,
-          badge: newSellersCount > 0 ? newSellersCount : undefined,
-          badgeColor: 'bg-rose-500 text-white font-black animate-pulse shadow-xs',
-        },
-        {
-          key: 'manage-customers',
-          label: 'Manage Customers',
-          icon: UserCheck,
-          badge: newCustomersCount > 0 ? newCustomersCount : undefined,
-          badgeColor: 'bg-rose-500 text-white font-black animate-pulse shadow-xs',
-        },
-        { key: 'role-permission', label: 'Roles & Permissions', icon: ShieldCheck },
-        { key: 'admin-management', label: 'Staff Management', icon: UserCog },
-      ],
-    },
-    {
-      title: 'Platform & System Settings',
-      items: [
-        {
-          key: 'website-seo',
-          label: 'Website & SEO',
-          icon: Globe,
-          subItems: [
-            { key: 'seo-general-identity', label: 'General Identity', icon: Compass },
-            { key: 'seo-xml-sitemap', label: 'XML Sitemap', icon: FileCode },
-            { key: 'seo-robots-txt', label: 'Robots.txt Protocol', icon: ScrollText },
-          ],
-        },
-        {
-          key: 'payment-requests',
-          label: 'Payment Requests',
-          icon: Wallet,
-          badge: pendingWithdrawalsCount > 0 ? pendingWithdrawalsCount : undefined,
-          badgeColor: 'bg-amber-400 text-slate-900 font-bold',
-        },
-        { key: 'ip-number-api', label: 'IP Number API', icon: PhoneCall },
-        ...(canSeeLiveChat
-          ? [
-              {
-                key: 'live-chat' as AdminViewKey,
-                label: 'Live Chat',
-                icon: MessagesSquare,
-                badge: liveChatUnreadCount > 0 ? liveChatUnreadCount : undefined,
-                badgeColor: 'bg-[#008080] text-white font-bold',
-              },
-            ]
-          : []),
-        ...(canSeeChatSettings
-          ? [{ key: 'chat-settings' as AdminViewKey, label: 'Chat Settings', icon: Sliders }]
-          : []),
-        {
-          key: 'social-footer',
-          label: 'Social & Footer',
-          icon: Share2,
-          subItems: [
-            { key: 'slider-settings', label: 'Slider Settings', icon: Sliders },
-            { key: 'social-footer-links', label: 'Social & Footer Links', icon: Share2 },
-          ],
-        },
-        { key: 'review-rating', label: 'Review & Rating Settings', icon: Star },
-        { key: 'support-tickets', label: 'Support Ticket', icon: Ticket },
-      ],
-    },
-  ], [canSeeAnalyticsMenu, canSeeCommissionSettings, canSeeLiveChat, canSeeChatSettings, levelPermissions, locationPermissions, pendingVerificationsCount, newSellersCount, newCustomersCount, liveCallsCount, pendingAdvanceCount, pendingWithdrawalsCount, pendingFeedReportsCount, lowStockProductsCount, liveChatUnreadCount]);
+  const canShow = useMemo(
+    () => (modKey: SidebarModuleKey) => canSeeSidebarModule(user, modKey),
+    [user]
+  );
+
+  // Define all 35 sidebar menu items across 4 categories, dynamically filtered by effective RBAC permissions
+  const categories: SidebarCategory[] = useMemo(() => {
+    const raw: SidebarCategory[] = [
+      {
+        title: 'Core Analytics',
+        items: [
+          ...(canShow('overview')
+            ? [{ key: 'overview' as AdminViewKey, label: 'Dashboard Overview', icon: LayoutDashboard }]
+            : []),
+          ...(canShow('analytics-reports')
+            ? [{ key: 'analytics-reports' as AdminViewKey, label: 'Analytics & Reports', icon: BarChart3 }]
+            : []),
+          ...(canShow('activity-logs')
+            ? [{ key: 'activity-logs' as AdminViewKey, label: 'Activity Logs', icon: ScrollText }]
+            : []),
+        ],
+      },
+      {
+        title: 'Marketplace & E-commerce',
+        items: [
+          ...(canShow('advance-payment-settings')
+            ? [{ key: 'advance-payment-settings' as AdminViewKey, label: 'Advance Payment Settings', icon: CreditCard }]
+            : []),
+          ...(canShow('advance-payment-orders')
+            ? [
+                {
+                  key: 'advance-payment-orders' as AdminViewKey,
+                  label: 'Advance Payment Orders',
+                  icon: ShieldCheck,
+                  badge: pendingAdvanceCount > 0 ? pendingAdvanceCount : undefined,
+                  badgeColor: 'bg-amber-400 text-slate-900 font-bold',
+                },
+              ]
+            : []),
+          ...(canShow('order-management')
+            ? [{ key: 'order-management' as AdminViewKey, label: 'Order Management', icon: ShoppingBag }]
+            : []),
+          ...(canShow('manage-feed-post')
+            ? [{ key: 'manage-feed-post' as AdminViewKey, label: 'Manage Feed Post', icon: MessageSquareShare }]
+            : []),
+          ...(canShow('manage-market-feed')
+            ? [
+                {
+                  key: 'manage-market-feed' as AdminViewKey,
+                  label: 'Manage Market Feed',
+                  icon: Rss,
+                  badge: pendingFeedReportsCount > 0 ? pendingFeedReportsCount : undefined,
+                  badgeColor: 'bg-rose-500 text-white font-bold',
+                },
+              ]
+            : []),
+          ...(canShow('special-offers')
+            ? [{ key: 'special-offers' as AdminViewKey, label: 'Special Offers', icon: Flame }]
+            : []),
+          ...(canShow('seller-verification')
+            ? [
+                {
+                  key: 'seller-verification' as AdminViewKey,
+                  label: 'Seller Verification',
+                  icon: BadgeCheck,
+                  badge: pendingVerificationsCount > 0 ? pendingVerificationsCount : undefined,
+                  badgeColor: 'bg-amber-400 text-slate-900 font-bold',
+                },
+              ]
+            : []),
+          ...(canShow('commission-settings')
+            ? [{ key: 'commission-settings' as AdminViewKey, label: 'Commission Settings', icon: Percent }]
+            : []),
+          ...(canShow('delivery-settings')
+            ? [{ key: 'delivery-settings' as AdminViewKey, label: 'Delivery Settings', icon: Truck }]
+            : []),
+          ...(locationPermissions.canSeeMenu
+            ? [
+                {
+                  key: 'location-management' as AdminViewKey,
+                  label: 'Location Management',
+                  icon: MapPin,
+                  subItems: [
+                    ...(locationPermissions.canCountries
+                      ? [{ key: 'location-management-countries' as AdminViewKey, label: 'Country Management', icon: Globe }]
+                      : []),
+                    ...(locationPermissions.canDistricts
+                      ? [{ key: 'location-management-districts' as AdminViewKey, label: 'District Management', icon: Building2 }]
+                      : []),
+                    ...(locationPermissions.canThanas
+                      ? [{ key: 'location-management-thanas' as AdminViewKey, label: 'Thana Management', icon: Navigation }]
+                      : []),
+                    ...(locationPermissions.canDisplay
+                      ? [{ key: 'location-management-display' as AdminViewKey, label: 'Location Display Settings', icon: Sliders }]
+                      : []),
+                  ],
+                },
+              ]
+            : []),
+          ...(canShow('manage-courier')
+            ? [{ key: 'manage-courier' as AdminViewKey, label: 'Manage Courier', icon: Send }]
+            : []),
+          ...(canShow('confirmation-calls')
+            ? [
+                {
+                  key: 'confirmation-calls' as AdminViewKey,
+                  label: 'Confirmation Calls',
+                  icon: PhoneCall,
+                  badge: liveCallsCount > 0 ? liveCallsCount : undefined,
+                  badgeColor: 'bg-blue-600 text-white font-black animate-pulse shadow-xs',
+                },
+              ]
+            : []),
+          ...(canShow('category')
+            ? [{ key: 'category' as AdminViewKey, label: 'Category', icon: FolderTree }]
+            : []),
+          ...(canShow('brand')
+            ? [{ key: 'brand' as AdminViewKey, label: 'Brand Settings', icon: Tag }]
+            : []),
+          ...(canShow('coupon')
+            ? [{ key: 'coupon' as AdminViewKey, label: 'Coupon', icon: TicketPercent }]
+            : []),
+          ...(canShow('manage-product')
+            ? [{ key: 'manage-product' as AdminViewKey, label: 'Manage Product', icon: Package }]
+            : []),
+          ...(canShow('low-stock-products')
+            ? [
+                {
+                  key: 'low-stock-products' as AdminViewKey,
+                  label: 'Low Stock Products',
+                  icon: AlertTriangle,
+                  badge: lowStockProductsCount > 0 ? lowStockProductsCount : undefined,
+                  badgeColor: 'bg-amber-400 text-slate-900 font-bold',
+                },
+              ]
+            : []),
+          ...(canShow('blog-management')
+            ? [{ key: 'blog-management' as AdminViewKey, label: 'Blog Management', icon: BookOpen }]
+            : []),
+          ...(canShow('marketplace-settings')
+            ? [{ key: 'marketplace-settings' as AdminViewKey, label: 'Marketplace Settings', icon: Store }]
+            : []),
+          ...(levelPermissions.canSeeMenu
+            ? [
+                {
+                  key: 'level-management' as AdminViewKey,
+                  label: 'Level Management',
+                  icon: Trophy,
+                  subItems: [
+                    ...(levelPermissions.canSeeOverview
+                      ? [{ key: 'level-management' as AdminViewKey, label: 'Overview', icon: LayoutDashboard }]
+                      : []),
+                    ...(levelPermissions.canSeeSeller
+                      ? [{ key: 'level-management-seller' as AdminViewKey, label: 'Seller Level', icon: Store }]
+                      : []),
+                    ...(levelPermissions.canSeeCustomer
+                      ? [{ key: 'level-management-customer' as AdminViewKey, label: 'Customer Level', icon: Users }]
+                      : []),
+                    ...(levelPermissions.canSeeSettings
+                      ? [{ key: 'level-management-settings' as AdminViewKey, label: 'Level Setting', icon: Sliders }]
+                      : []),
+                  ],
+                },
+              ]
+            : []),
+        ],
+      },
+      {
+        title: 'User & Admin Management',
+        items: [
+          ...(canShow('manage-sellers')
+            ? [
+                {
+                  key: 'manage-sellers' as AdminViewKey,
+                  label: 'Manage Sellers',
+                  icon: Users,
+                  badge: newSellersCount > 0 ? newSellersCount : undefined,
+                  badgeColor: 'bg-rose-500 text-white font-black animate-pulse shadow-xs',
+                },
+              ]
+            : []),
+          ...(canShow('manage-customers')
+            ? [
+                {
+                  key: 'manage-customers' as AdminViewKey,
+                  label: 'Manage Customers',
+                  icon: UserCheck,
+                  badge: newCustomersCount > 0 ? newCustomersCount : undefined,
+                  badgeColor: 'bg-rose-500 text-white font-black animate-pulse shadow-xs',
+                },
+              ]
+            : []),
+          ...(canShow('role-permission')
+            ? [{ key: 'role-permission' as AdminViewKey, label: 'Roles & Permissions', icon: ShieldCheck }]
+            : []),
+          ...(canShow('admin-management')
+            ? [{ key: 'admin-management' as AdminViewKey, label: 'Staff Management', icon: UserCog }]
+            : []),
+        ],
+      },
+      {
+        title: 'Platform & System Settings',
+        items: [
+          ...(canShow('website-seo')
+            ? [
+                {
+                  key: 'website-seo' as AdminViewKey,
+                  label: 'Website & SEO',
+                  icon: Globe,
+                  subItems: [
+                    { key: 'seo-general-identity' as AdminViewKey, label: 'General Identity', icon: Compass },
+                    { key: 'seo-xml-sitemap' as AdminViewKey, label: 'XML Sitemap', icon: FileCode },
+                    { key: 'seo-robots-txt' as AdminViewKey, label: 'Robots.txt Protocol', icon: ScrollText },
+                  ],
+                },
+              ]
+            : []),
+          ...(canShow('payment-requests')
+            ? [
+                {
+                  key: 'payment-requests' as AdminViewKey,
+                  label: 'Payment Requests',
+                  icon: Wallet,
+                  badge: pendingWithdrawalsCount > 0 ? pendingWithdrawalsCount : undefined,
+                  badgeColor: 'bg-amber-400 text-slate-900 font-bold',
+                },
+              ]
+            : []),
+          ...(canShow('ip-number-api')
+            ? [{ key: 'ip-number-api' as AdminViewKey, label: 'IP Number API', icon: PhoneCall }]
+            : []),
+          ...(canShow('live-chat')
+            ? [
+                {
+                  key: 'live-chat' as AdminViewKey,
+                  label: 'Live Chat',
+                  icon: MessagesSquare,
+                  badge: liveChatUnreadCount > 0 ? liveChatUnreadCount : undefined,
+                  badgeColor: 'bg-[#008080] text-white font-bold',
+                },
+              ]
+            : []),
+          ...(canShow('chat-settings')
+            ? [{ key: 'chat-settings' as AdminViewKey, label: 'Chat Settings', icon: Sliders }]
+            : []),
+          ...(canShow('social-footer')
+            ? [
+                {
+                  key: 'social-footer' as AdminViewKey,
+                  label: 'Social & Footer',
+                  icon: Share2,
+                  subItems: [
+                    { key: 'slider-settings' as AdminViewKey, label: 'Slider Settings', icon: Sliders },
+                    { key: 'social-footer-links' as AdminViewKey, label: 'Social & Footer Links', icon: Share2 },
+                  ],
+                },
+              ]
+            : []),
+          ...(canShow('review-rating')
+            ? [{ key: 'review-rating' as AdminViewKey, label: 'Review & Rating Settings', icon: Star }]
+            : []),
+          ...(canShow('support-tickets')
+            ? [{ key: 'support-tickets' as AdminViewKey, label: 'Support Ticket', icon: Ticket }]
+            : []),
+        ],
+      },
+    ];
+
+    return raw.filter((cat) => cat.items.length > 0);
+  }, [
+    canShow,
+    levelPermissions,
+    locationPermissions,
+    pendingVerificationsCount,
+    newSellersCount,
+    newCustomersCount,
+    liveCallsCount,
+    pendingAdvanceCount,
+    pendingWithdrawalsCount,
+    pendingFeedReportsCount,
+    lowStockProductsCount,
+    liveChatUnreadCount,
+  ]);
 
   // Filter items if user uses sidebar search
   const filteredCategories = useMemo(() => {
@@ -741,12 +802,19 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 };
 
 const AdminSidebarBrandHeader: React.FC<{ onCloseMobile: () => void }> = ({ onCloseMobile }) => {
+  const { user } = useAuth();
   const { dashboardLogoUrl } = useSiteBranding();
   const [logoError, setLogoError] = React.useState(false);
 
   React.useEffect(() => {
     setLogoError(false);
   }, [dashboardLogoUrl]);
+
+  const isFullAdmin = isFullAdminSubject(user);
+  const badgeText = isFullAdmin ? 'Admin' : 'Staff';
+  const hubSubtitle = isFullAdmin
+    ? 'Super Admin Control Hub'
+    : user?.role_name || user?.designation || 'Staff Workspace';
 
   return (
     <div className="p-4 bg-[#008080] text-white flex items-center justify-between gap-2 shadow-xs">
@@ -764,11 +832,11 @@ const AdminSidebarBrandHeader: React.FC<{ onCloseMobile: () => void }> = ({ onCl
                 />
               </div>
               <span className="text-[10px] px-1.5 py-0.5 font-bold bg-white/20 text-white rounded shrink-0 whitespace-nowrap">
-                Admin
+                {badgeText}
               </span>
             </div>
             <p className="text-[11px] text-teal-100 font-medium truncate">
-              Super Admin Control Hub
+              {hubSubtitle}
             </p>
           </div>
         ) : (
@@ -782,11 +850,11 @@ const AdminSidebarBrandHeader: React.FC<{ onCloseMobile: () => void }> = ({ onCl
                   AR Market BD
                 </span>
                 <span className="text-[10px] px-1.5 py-0.5 font-bold bg-white/20 text-white rounded shrink-0 whitespace-nowrap">
-                  Admin
+                  {badgeText}
                 </span>
               </div>
               <p className="text-[11px] text-teal-100 font-medium truncate">
-                Super Admin Control Hub
+                {hubSubtitle}
               </p>
             </div>
           </div>

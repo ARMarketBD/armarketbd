@@ -66,14 +66,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navLinks = [
     { id: 'home', label: 'Home', path: '/', altPath: 'index.html' },
     { id: 'shop', label: 'Shop', path: '/shop', altPath: 'shop.html' },
-    { id: 'categories', label: 'Categories', path: '/categories' },
     { id: 'retail', label: 'Retail', path: '/retail', altPath: 'retail.html', dotColor: 'bg-emerald-500' },
     { id: 'wholesale', label: 'Wholesale', path: '/wholesale', altPath: 'wholesale.html', dotColor: 'bg-amber-500' },
     { id: 'import', label: 'Import', path: '/import', altPath: 'import.html', dotColor: 'bg-[#008080]' },
     { id: 'sellers', label: 'Sellers', path: '/sellers' },
-    { id: 'about', label: 'About Us', path: '/about' },
-    { id: 'contact', label: 'Contact Us', path: '/contact' },
-    { id: 'blog', label: 'Blog', path: '/blog' },
     { id: 'market-feed', label: 'Market Feed', path: '/market-feed', isSpecial: true },
   ];
 

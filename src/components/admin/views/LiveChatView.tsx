@@ -33,6 +33,7 @@ import {
   canEditChatMessage,
 } from '../../../services/liveChatApi';
 import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface LiveChatViewProps {
   onShowToast: (msg: string) => void;
@@ -46,6 +47,8 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
   onUnreadCountChange,
 }) => {
   const { user } = useAuth();
+  const canReply = hasModuleActionPermission(user, 'live-chat', 'reply');
+  const canEdit = hasModuleActionPermission(user, 'live-chat', 'edit');
   const [statusTab, setStatusTab] = useState<'active' | 'closed'>('active');
   const [searchQuery, setSearchQuery] = useState('');
   const [sessions, setSessions] = useState<ChatSession[]>([]);
@@ -722,40 +725,42 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                 </div>
 
                 {/* Action Controls: Assign Chat & Resolve/Reopen */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setAssignModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-teal-50 border border-slate-200 hover:border-[#008080] text-xs font-bold text-slate-800 hover:text-[#008080] transition-colors cursor-pointer"
-                  >
-                    <UserCheck className="w-3.5 h-3.5 text-[#008080]" />
-                    <span>
-                      {selectedSession.assigned_employee_name ? 'Reassign Chat' : 'Assign Chat'}
-                    </span>
-                  </button>
+                {canEdit && (
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setAssignModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-teal-50 border border-slate-200 hover:border-[#008080] text-xs font-bold text-slate-800 hover:text-[#008080] transition-colors cursor-pointer"
+                    >
+                      <UserCheck className="w-3.5 h-3.5 text-[#008080]" />
+                      <span>
+                        {selectedSession.assigned_employee_name ? 'Reassign Chat' : 'Assign Chat'}
+                      </span>
+                    </button>
 
-                  {selectedSession.status === 'active' ? (
-                    <button
-                      type="button"
-                      disabled={updatingStatus}
-                      onClick={() => handleToggleStatus('closed')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-700 transition-colors cursor-pointer disabled:opacity-60"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Resolve</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={updatingStatus}
-                      onClick={() => handleToggleStatus('active')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-xs font-bold text-[#008080] transition-colors cursor-pointer disabled:opacity-60"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Reopen</span>
-                    </button>
-                  )}
-                </div>
+                    {selectedSession.status === 'active' ? (
+                      <button
+                        type="button"
+                        disabled={updatingStatus}
+                        onClick={() => handleToggleStatus('closed')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-700 transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Resolve</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={updatingStatus}
+                        onClick={() => handleToggleStatus('active')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-xs font-bold text-[#008080] transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Reopen</span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Guest Pre-Chat Details Card & Assignment Banner */}
@@ -939,7 +944,7 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                             {msg.edited_at ? ' • Edited' : ''}
                           </span>
 
-                          {isOwnStaffReply && !isEditing && (
+                          {canEdit && isOwnStaffReply && !isEditing && (
                             <button
                               type="button"
                               onClick={() => startEditingMessage(msg)}
@@ -974,33 +979,39 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
 
               {/* Staff Reply Input */}
               <div className="p-3 bg-white border-t border-slate-200">
-                <form onSubmit={handleSendReply} className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={replyText}
-                    onChange={(e) => handleReplyChange(e.target.value)}
-                    onBlur={() => {
-                      if (isLocalTypingRef.current) {
-                        isLocalTypingRef.current = false;
-                        emitStaffTyping(false);
+                {canReply ? (
+                  <form onSubmit={handleSendReply} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={replyText}
+                      onChange={(e) => handleReplyChange(e.target.value)}
+                      onBlur={() => {
+                        if (isLocalTypingRef.current) {
+                          isLocalTypingRef.current = false;
+                          emitStaffTyping(false);
+                        }
+                      }}
+                      placeholder={
+                        selectedSession.status === 'closed'
+                          ? 'Send a reply to reopen and respond...'
+                          : 'Write a reply to the customer...'
                       }
-                    }}
-                    placeholder={
-                      selectedSession.status === 'closed'
-                        ? 'Send a reply to reopen and respond...'
-                        : 'Write a reply to the customer...'
-                    }
-                    className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:border-[#008080]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!replyText.trim() || sendingReply}
-                    className="px-4 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:bg-slate-300 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shrink-0"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>{sendingReply ? 'Sending...' : 'Reply'}</span>
-                  </button>
-                </form>
+                      className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:border-[#008080]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!replyText.trim() || sendingReply}
+                      className="px-4 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:bg-slate-300 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shrink-0"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>{sendingReply ? 'Sending...' : 'Reply'}</span>
+                    </button>
+                  </form>
+                ) : (
+                  <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-500 text-center">
+                    View-only access: You do not have permission to send replies in Live Chat.
+                  </div>
+                )}
               </div>
             </>
           )}

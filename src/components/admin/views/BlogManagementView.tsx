@@ -25,6 +25,7 @@ import { OptimizedImage } from '../../OptimizedImage';
 import { BlogRichTextEditor } from '../BlogRichTextEditor';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface BlogManagementViewProps {
   onShowToast: (msg: string) => void;
@@ -46,6 +47,9 @@ const createInitialFormState = (authorName: string, defaultCat?: BlogCategory): 
 
 export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowToast }) => {
   const { user } = useAuth();
+  const canCreate = hasModuleActionPermission(user, 'blog-management', 'create');
+  const canEdit = hasModuleActionPermission(user, 'blog-management', 'edit');
+  const canDelete = hasModuleActionPermission(user, 'blog-management', 'delete');
   const defaultAuthor = user?.name || 'AR Market Editorial';
 
   const [blogs, setBlogs] = useState<BlogPost[]>([]);
@@ -720,14 +724,16 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleOpenCreateForm}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add New Blog</span>
-        </button>
+        {canCreate && (
+          <button
+            type="button"
+            onClick={handleOpenCreateForm}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add New Blog</span>
+          </button>
+        )}
       </div>
 
       {/* Filter & Search Bar */}
@@ -800,7 +806,7 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                 ? 'Click "Add New Blog" to write your first marketplace guide or announcement.'
                 : 'Try adjusting your search query or publish status filter.'}
             </p>
-            {blogs.length === 0 && (
+            {blogs.length === 0 && canCreate && (
               <button
                 type="button"
                 onClick={handleOpenCreateForm}
@@ -884,46 +890,56 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
 
                       <td className="py-3.5 px-4 whitespace-nowrap text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleStatus(blog)}
-                            disabled={isToggling}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
-                              isPublished
-                                ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                                : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                            }`}
-                            title={isPublished ? 'Unpublish Blog' : 'Publish Blog'}
-                          >
-                            {isToggling ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : isPublished ? (
-                              <EyeOff className="w-3.5 h-3.5" />
-                            ) : (
-                              <Eye className="w-3.5 h-3.5" />
-                            )}
-                            <span>{isPublished ? 'Unpublish' : 'Publish'}</span>
-                          </button>
+                          {canEdit && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleStatus(blog)}
+                                disabled={isToggling}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                                  isPublished
+                                    ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                    : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                }`}
+                                title={isPublished ? 'Unpublish Blog' : 'Publish Blog'}
+                              >
+                                {isToggling ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : isPublished ? (
+                                  <EyeOff className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Eye className="w-3.5 h-3.5" />
+                                )}
+                                <span>{isPublished ? 'Unpublish' : 'Publish'}</span>
+                              </button>
 
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditForm(blog)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-[#008080] hover:text-[#008080] text-[11px] font-bold transition-colors cursor-pointer"
-                            title="Edit Blog"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                            <span>Edit</span>
-                          </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditForm(blog)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-[#008080] hover:text-[#008080] text-[11px] font-bold transition-colors cursor-pointer"
+                                title="Edit Blog"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>Edit</span>
+                              </button>
+                            </>
+                          )}
 
-                          <button
-                            type="button"
-                            onClick={() => setBlogToDelete(blog)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-bold transition-colors cursor-pointer"
-                            title="Delete Blog"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Delete</span>
-                          </button>
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => setBlogToDelete(blog)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-bold transition-colors cursor-pointer"
+                              title="Delete Blog"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete</span>
+                            </button>
+                          )}
+
+                          {!canEdit && !canDelete && (
+                            <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                          )}
                         </div>
                       </td>
                     </tr>

@@ -10,6 +10,21 @@ import { db } from '../db';
 import { sqlite } from '../db/drizzle';
 import { authMiddleware, requireRole } from '../middleware/security';
 import {
+  ALL_GRANULAR_PERMISSION_KEYS,
+  RbacAction,
+  SidebarModuleKey,
+  hasModuleActionPermission,
+  isFullAdminSubject,
+} from '../../src/utils/rbacCatalog';
+import {
+  StaffRbacError,
+  createEmployeeAccount,
+  hydrateUserEffectiveAccess,
+  listAllStaffMembers,
+  permanentlyDeleteEmployeeAccount,
+  updateEmployeeAccount,
+} from '../services/staffRbacService';
+import {
   getIvrSettings,
   saveIvrSettings,
   triggerTestCall,
@@ -91,6 +106,364 @@ export const adminRouter = Router();
 // Protect all admin routes with authentication and 'admin' role check
 adminRouter.use(authMiddleware);
 adminRouter.use(requireRole('admin'));
+
+function hasAnyPerm(
+  user: Express.Request['user'],
+  checks: Array<[SidebarModuleKey, RbacAction]>
+): boolean {
+  return checks.some(([mod, act]) => hasModuleActionPermission(user, mod, act));
+}
+
+function enforceGranularAdminRbac(req: Request, res: Response, next: NextFunction): void {
+  const actor = hydrateUserEffectiveAccess(req.user) || req.user;
+  req.user = actor;
+  if (!actor || actor.role !== 'admin') {
+    res.status(401).json({ success: false, error: 'Unauthorized' });
+    return;
+  }
+  if (isFullAdminSubject(actor)) {
+    next();
+    return;
+  }
+
+  const p = String(req.path || '/');
+  const m = String(req.method || 'GET').toUpperCase();
+  const deny = (needed: string) => {
+    res.status(403).json({
+      success: false,
+      error: `Forbidden: Missing required permission (${needed}).`,
+      code: 'PERMISSION_DENIED',
+    });
+  };
+
+  // Exempt shared notification inbox & explicit sub-module controllers that do their own granular RBAC
+  if (
+    p.startsWith('/notifications') ||
+    p.startsWith('/analytics') ||
+    p.startsWith('/levels') ||
+    p.startsWith('/employees') ||
+    p.startsWith('/marketplace-')
+  ) {
+    next();
+    return;
+  }
+
+  if (p === '/overview-stats') {
+    if (!hasModuleActionPermission(actor, 'overview', 'view')) {
+      deny('overview:view');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p === '/sellers') {
+    if (!hasAnyPerm(actor, [['manage-sellers', 'view'], ['seller-verification', 'view']])) {
+      deny('manage-sellers:view');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (/^\/sellers\/[^/]+\/status$/.test(p)) {
+    if (!hasAnyPerm(actor, [['seller-verification', 'edit'], ['manage-sellers', 'edit']])) {
+      deny('seller-verification:edit');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/sellers/')) {
+    const act: RbacAction = m === 'DELETE' ? 'delete' : 'edit';
+    if (!hasModuleActionPermission(actor, 'manage-sellers', act)) {
+      deny(`manage-sellers:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p === '/customers') {
+    if (!hasModuleActionPermission(actor, 'manage-customers', 'view')) {
+      deny('manage-customers:view');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p === '/orders') {
+    if (!hasAnyPerm(actor, [['order-management', 'view'], ['advance-payment-orders', 'view']])) {
+      deny('order-management:view');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/orders')) {
+    if (p.endsWith('/verify-payment')) {
+      if (!hasAnyPerm(actor, [['advance-payment-orders', 'edit'], ['order-management', 'edit']])) {
+        deny('advance-payment-orders:edit');
+        return;
+      }
+      next();
+      return;
+    }
+    const act: RbacAction = m === 'DELETE' ? 'delete' : 'edit';
+    if (!hasAnyPerm(actor, [['order-management', act], ['confirmation-calls', 'edit']])) {
+      deny(`order-management:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p === '/verify-payment') {
+    if (!hasAnyPerm(actor, [['advance-payment-orders', 'edit'], ['order-management', 'edit']])) {
+      deny('advance-payment-orders:edit');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p === '/platform-settings') {
+    const mods: SidebarModuleKey[] = [
+      'advance-payment-settings',
+      'website-seo',
+      'social-footer',
+      'marketplace-settings',
+      'special-offers',
+      'category',
+      'brand',
+      'overview',
+    ];
+    const allowed =
+      m === 'GET'
+        ? mods.some((mod) => hasModuleActionPermission(actor, mod, 'view'))
+        : mods.some(
+            (mod) =>
+              hasModuleActionPermission(actor, mod, 'edit') ||
+              hasModuleActionPermission(actor, mod, 'create') ||
+              hasModuleActionPermission(actor, mod, 'delete')
+          );
+    if (!allowed) {
+      deny(m === 'GET' ? 'platform-settings:view' : 'platform-settings:edit');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p === '/delivery-settings') {
+    const allowed =
+      m === 'GET'
+        ? hasModuleActionPermission(actor, 'delivery-settings', 'view')
+        : hasAnyPerm(actor, [
+            ['delivery-settings', 'edit'],
+            ['delivery-settings', 'create'],
+            ['delivery-settings', 'delete'],
+          ]);
+    if (!allowed) {
+      deny(m === 'GET' ? 'delivery-settings:view' : 'delivery-settings:edit');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/locations')) {
+    // Allow legacy location:* keys checked inside route handlers, or granular module:location-management:*
+    const perms = Array.isArray(actor.permissions) ? actor.permissions.map((x) => String(x).toLowerCase()) : [];
+    const hasLegacyLoc = perms.some((k) => k === 'location-management' || k.startsWith('location:'));
+    if (!hasLegacyLoc) {
+      const act: RbacAction =
+        m === 'GET' ? 'view' : m === 'POST' ? 'create' : m === 'DELETE' ? 'delete' : 'edit';
+      if (!hasModuleActionPermission(actor, 'location-management', act)) {
+        deny(`location-management:${act}`);
+        return;
+      }
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/ivr/')) {
+    const allowed =
+      m === 'GET'
+        ? hasAnyPerm(actor, [['confirmation-calls', 'view'], ['ip-number-api', 'view']])
+        : hasAnyPerm(actor, [['confirmation-calls', 'edit'], ['ip-number-api', 'edit']]);
+    if (!allowed) {
+      deny(m === 'GET' ? 'confirmation-calls:view' : 'confirmation-calls:edit');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p === '/activity-logs') {
+    const act: RbacAction = m === 'DELETE' ? 'delete' : 'view';
+    if (!hasModuleActionPermission(actor, 'activity-logs', act)) {
+      deny(`activity-logs:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p === '/products/low-stock') {
+    if (!hasAnyPerm(actor, [['low-stock-products', 'view'], ['manage-product', 'view']])) {
+      deny('low-stock-products:view');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (/^\/products\/[^/]+\/low-stock-notify$/.test(p)) {
+    if (!hasModuleActionPermission(actor, 'low-stock-products', 'edit')) {
+      deny('low-stock-products:edit');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (/^\/products\/[^/]+\/courier-status$/.test(p)) {
+    if (!hasAnyPerm(actor, [['manage-courier', 'edit'], ['manage-product', 'edit'], ['order-management', 'edit']])) {
+      deny('manage-courier:edit');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p === '/generate-product-meta') {
+    if (!hasAnyPerm(actor, [['manage-product', 'create'], ['manage-product', 'edit']])) {
+      deny('manage-product:edit');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/products')) {
+    if (m === 'GET') {
+      if (!hasAnyPerm(actor, [['manage-product', 'view'], ['low-stock-products', 'view'], ['order-management', 'view']])) {
+        deny('manage-product:view');
+        return;
+      }
+      next();
+      return;
+    }
+    const act: RbacAction = m === 'POST' ? 'create' : m === 'DELETE' ? 'delete' : 'edit';
+    if (!hasModuleActionPermission(actor, 'manage-product', act)) {
+      deny(`manage-product:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p === '/commission-settings') {
+    const act: RbacAction = m === 'GET' ? 'view' : 'edit';
+    if (!hasModuleActionPermission(actor, 'commission-settings', act)) {
+      deny(`commission-settings:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/coupons')) {
+    const act: RbacAction =
+      m === 'GET' ? 'view' : m === 'POST' ? 'create' : m === 'DELETE' ? 'delete' : 'edit';
+    if (!hasModuleActionPermission(actor, 'coupon', act)) {
+      deny(`coupon:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/reviews')) {
+    let act: RbacAction = 'view';
+    if (m === 'DELETE') act = 'delete';
+    else if (p.endsWith('/reply')) act = 'reply';
+    else if (m !== 'GET') act = 'edit';
+    if (!hasModuleActionPermission(actor, 'review-rating', act)) {
+      deny(`review-rating:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/withdrawals')) {
+    const act: RbacAction = m === 'GET' ? 'view' : 'edit';
+    if (!hasModuleActionPermission(actor, 'payment-requests', act)) {
+      deny(`payment-requests:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/posts')) {
+    const act: RbacAction = m === 'GET' ? 'view' : m === 'DELETE' ? 'delete' : 'edit';
+    if (!hasAnyPerm(actor, [['manage-feed-post', act], ['manage-market-feed', act]])) {
+      deny(`manage-feed-post:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/image-settings')) {
+    const act: RbacAction = m === 'GET' ? 'view' : 'edit';
+    if (!hasModuleActionPermission(actor, 'marketplace-settings', act)) {
+      deny(`marketplace-settings:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/blogs') || p.startsWith('/blog-categories')) {
+    const act: RbacAction =
+      m === 'GET' ? 'view' : m === 'POST' ? 'create' : m === 'DELETE' ? 'delete' : 'edit';
+    if (!hasModuleActionPermission(actor, 'blog-management', act)) {
+      deny(`blog-management:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/market-feed-reports')) {
+    if (m === 'GET') {
+      if (!hasModuleActionPermission(actor, 'manage-market-feed', 'view')) {
+        deny('manage-market-feed:view');
+        return;
+      }
+      next();
+      return;
+    }
+    if (!hasAnyPerm(actor, [['manage-market-feed', 'edit'], ['manage-market-feed', 'delete']])) {
+      deny('manage-market-feed:edit');
+      return;
+    }
+    next();
+    return;
+  }
+
+  next();
+}
+
+adminRouter.use(enforceGranularAdminRbac);
 
 /**
  * GET /api/admin/overview-stats
@@ -3560,14 +3933,7 @@ const badgeUploadMiddleware = multer({
 });
 
 function isSuperAdminActor(user: Express.Request['user'] | undefined): boolean {
-  if (!user || user.role !== 'admin') return false;
-  if (!user.admin_type || user.admin_type === 'super_admin' || user.admin_type === 'general_admin') {
-    return true;
-  }
-  const perms = Array.isArray(user.permissions)
-    ? user.permissions.map((p) => String(p).toLowerCase().trim())
-    : [];
-  return perms.includes('all') || perms.includes('super_admin_access');
+  return isFullAdminSubject(user);
 }
 
 function sendLevelForbidden(res: Response, permission: string) {
@@ -3965,29 +4331,30 @@ const CORE_ADMIN_PERMISSIONS = [
 
 adminRouter.get('/employees', (req: Request, res: Response): void => {
   try {
-    if (!isSuperAdminActor(req.user)) {
+    const actor = hydrateUserEffectiveAccess(req.user) || req.user;
+    if (!hasModuleActionPermission(actor, 'admin-management', 'view')) {
       res.status(403).json({
         success: false,
-        error: 'Only Super Admin can view or manage Employee Smart Access Control.',
+        error: 'Only authorized staff managers or Super Admin can view employee accounts.',
       });
       return;
     }
 
-    const admins = db
-      .getAllUsersSnapshot()
-      .filter((u) => u.role === 'admin')
-      .map((u) => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        phone: u.phone || '',
-        admin_type: u.admin_type || 'super_admin',
-        designation:
-          (u.designation && u.designation.trim()) ||
-          (u.admin_type === 'employee' ? 'Support Specialist' : 'Super Administrator'),
-        permissions: Array.isArray(u.permissions) ? u.permissions : [],
-        created_at: u.created_at,
-      }));
+    const admins = listAllStaffMembers().map((s) => ({
+      id: s.id,
+      employee_id: s.employee_id,
+      name: s.name,
+      email: s.email,
+      phone: s.phone,
+      admin_type: s.admin_type,
+      designation: s.designation,
+      permissions: s.effective_permissions,
+      role_id: s.role_id,
+      role_name: s.role_name,
+      account_status: s.account_status,
+      is_super_admin_protected: s.is_super_admin_protected,
+      created_at: s.created_at,
+    }));
 
     const catalog = [
       ...CORE_ADMIN_PERMISSIONS,
@@ -4007,6 +4374,7 @@ adminRouter.get('/employees', (req: Request, res: Response): void => {
       success: true,
       employees: admins,
       permissionCatalog: catalog,
+      granularKeys: ALL_GRANULAR_PERMISSION_KEYS,
     });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error?.message || 'Failed to load employees.' });
@@ -4015,159 +4383,122 @@ adminRouter.get('/employees', (req: Request, res: Response): void => {
 
 adminRouter.post('/employees', async (req: Request, res: Response): Promise<void> => {
   try {
-    if (!isSuperAdminActor(req.user)) {
+    const actor = hydrateUserEffectiveAccess(req.user) || req.user;
+    if (!actor || !hasModuleActionPermission(actor, 'admin-management', 'create')) {
       res.status(403).json({
         success: false,
-        error: 'Only Super Admin can create employee admin accounts.',
+        error: 'Only Super Admin or authorized staff managers can create employee accounts.',
       });
       return;
     }
 
-    const name = String(req.body?.name || '').trim();
-    const email = String(req.body?.email || '').trim().toLowerCase();
-    const password = String(req.body?.password || '');
-    const designation =
-      String(req.body?.designation || '')
-        .replace(/[<>]/g, '')
-        .trim()
-        .slice(0, 80) || 'Support Specialist';
     const permissions = Array.isArray(req.body?.permissions)
       ? req.body.permissions.map((p: unknown) => String(p).trim()).filter(Boolean)
       : [];
 
-    if (!name || !email || !email.includes('@')) {
-      res.status(400).json({ success: false, error: 'Valid employee name and email are required.' });
-      return;
-    }
-    if (password.length < 6) {
-      res.status(400).json({ success: false, error: 'Employee password must be at least 6 characters.' });
-      return;
-    }
-    const existing = db.findUserByEmailAndRole(email, 'admin');
-    if (existing) {
-      res.status(409).json({ success: false, error: 'An admin account with this email already exists.' });
-      return;
-    }
-
-    const salt = await bcrypt.genSalt(12);
-    const password_hash = await bcrypt.hash(password, salt);
-
-    const created = db.createUser({
-      name,
-      email,
-      password_hash,
-      role: 'admin',
-      admin_type: 'employee',
-      designation,
-      permissions,
-      is_verified: true,
-      verification_token: null,
-      verification_token_expires: null,
-      reset_token_hash: null,
-      reset_token_expires: null,
-      refresh_token_hash: null,
-      two_factor_secret: null,
-      two_factor_enabled: false,
+    const created = await createEmployeeAccount({
+      name: req.body?.name,
+      email: req.body?.email,
+      phone: req.body?.phone || '+8801700000000',
+      designation: req.body?.designation || 'Operations Specialist',
+      nidNumber: req.body?.nid_number || `NID-${Date.now()}`,
+      password: req.body?.password,
+      roleId: req.body?.role_id || null,
+      directPermissions: permissions,
+      actor,
+      ipAddress: req.ip || '127.0.0.1',
     });
 
     res.status(201).json({
       success: true,
       employee: {
         id: created.id,
+        employee_id: created.employee_id,
         name: created.name,
         email: created.email,
         admin_type: created.admin_type,
-        designation: created.designation || designation,
-        permissions: created.permissions || [],
+        designation: created.designation,
+        permissions: created.effective_permissions,
         created_at: created.created_at,
       },
-      message: `Employee account "${created.name}" created with ${permissions.length} assigned permissions.`,
+      message: `Employee account "${created.name}" created with ${created.effective_permissions.length} assigned permissions.`,
     });
   } catch (error: any) {
+    if (error instanceof StaffRbacError) {
+      res.status(error.status).json({ success: false, error: error.message, code: error.code });
+      return;
+    }
     res.status(500).json({ success: false, error: error?.message || 'Failed to create employee.' });
   }
 });
 
-adminRouter.put('/employees/:id/permissions', (req: Request, res: Response): void => {
+adminRouter.put('/employees/:id/permissions', async (req: Request, res: Response): Promise<void> => {
   try {
-    if (!isSuperAdminActor(req.user)) {
+    const actor = hydrateUserEffectiveAccess(req.user) || req.user;
+    if (!actor || !hasModuleActionPermission(actor, 'admin-management', 'edit')) {
       res.status(403).json({
         success: false,
-        error: 'Only Super Admin can update employee permissions.',
+        error: 'Only Super Admin or authorized staff managers can update employee permissions.',
       });
-      return;
-    }
-
-    const target = db.findUserById(req.params.id);
-    if (!target || target.role !== 'admin') {
-      res.status(404).json({ success: false, error: 'Admin employee account not found.' });
       return;
     }
 
     const permissions = Array.isArray(req.body?.permissions)
       ? req.body.permissions.map((p: unknown) => String(p).trim()).filter(Boolean)
-      : [];
-    const nextAdminType =
-      req.body?.admin_type === 'super_admin' || req.body?.admin_type === 'employee'
-        ? req.body.admin_type
-        : target.admin_type || 'employee';
-    const nextDesignation =
-      req.body?.designation !== undefined
-        ? String(req.body.designation)
-            .replace(/[<>]/g, '')
-            .trim()
-            .slice(0, 80) || (nextAdminType === 'employee' ? 'Support Specialist' : 'Super Administrator')
-        : target.designation || (nextAdminType === 'employee' ? 'Support Specialist' : 'Super Administrator');
+      : undefined;
 
-    if (target.id === req.user?.id && nextAdminType !== 'super_admin') {
-      res.status(400).json({ success: false, error: 'You cannot downgrade your own Super Admin role.' });
-      return;
-    }
-
-    const updated = db.updateUser(target.id, {
-      admin_type: nextAdminType,
-      designation: nextDesignation,
-      permissions,
+    const updated = await updateEmployeeAccount({
+      targetUserId: req.params.id,
+      designation: req.body?.designation,
+      roleId: req.body?.role_id,
+      directPermissions: permissions,
+      actor,
+      ipAddress: req.ip || '127.0.0.1',
     });
 
     res.json({
       success: true,
       employee: {
-        id: updated!.id,
-        name: updated!.name,
-        email: updated!.email,
-        admin_type: updated!.admin_type,
-        designation: updated!.designation || nextDesignation,
-        permissions: updated!.permissions || [],
+        id: updated.id,
+        employee_id: updated.employee_id,
+        name: updated.name,
+        email: updated.email,
+        admin_type: updated.admin_type,
+        designation: updated.designation,
+        permissions: updated.effective_permissions,
       },
       message: 'Employee permissions and designation updated successfully.',
     });
   } catch (error: any) {
+    if (error instanceof StaffRbacError) {
+      res.status(error.status).json({ success: false, error: error.message, code: error.code });
+      return;
+    }
     res.status(500).json({ success: false, error: error?.message || 'Failed to update permissions.' });
   }
 });
 
 adminRouter.delete('/employees/:id', (req: Request, res: Response): void => {
   try {
-    if (!isSuperAdminActor(req.user)) {
+    const actor = hydrateUserEffectiveAccess(req.user) || req.user;
+    if (!actor || !hasModuleActionPermission(actor, 'admin-management', 'delete')) {
       res.status(403).json({
         success: false,
-        error: 'Only Super Admin can delete employee admin accounts.',
+        error: 'Only Super Admin or authorized staff managers can delete employee accounts.',
       });
       return;
     }
-    const target = db.findUserById(req.params.id);
-    if (!target || target.role !== 'admin') {
-      res.status(404).json({ success: false, error: 'Employee admin not found.' });
-      return;
-    }
-    if (target.id === req.user?.id || target.admin_type === 'super_admin' || !target.admin_type) {
-      res.status(400).json({ success: false, error: 'Cannot delete Super Admin account.' });
-      return;
-    }
-    sqlite.prepare('DELETE FROM users WHERE id = ?').run(target.id);
+    permanentlyDeleteEmployeeAccount({
+      targetUserId: req.params.id,
+      actor,
+      ipAddress: req.ip || '127.0.0.1',
+    });
     res.json({ success: true, message: 'Employee account removed.' });
   } catch (error: any) {
+    if (error instanceof StaffRbacError) {
+      res.status(error.status).json({ success: false, error: error.message, code: error.code });
+      return;
+    }
     res.status(500).json({ success: false, error: error?.message || 'Failed to delete employee.' });
   }
 });
@@ -4176,22 +4507,14 @@ adminRouter.delete('/employees/:id', (req: Request, res: Response): void => {
 // MARKETPLACE BRANDING & GOVERNANCE SETTINGS ROUTES
 // ============================================================================
 
-export function canManageMarketplaceSettings(user: Express.Request['user'] | undefined): boolean {
-  if (!user || user.role !== 'admin') return false;
-  const adminType = (user as any).admin_type;
-  const perms = Array.isArray(user.permissions)
-    ? user.permissions.map((p) => String(p).toLowerCase().trim())
-    : [];
-  const hasExplicitAccess =
-    perms.includes('all') ||
-    perms.includes('super_admin_access') ||
-    perms.includes('marketplace-settings') ||
-    Boolean((user as any).has_super_admin_access);
-
-  if (adminType === 'general_admin' || adminType === 'employee') {
-    return hasExplicitAccess;
-  }
-  return true;
+export function canManageMarketplaceSettings(
+  user: Express.Request['user'] | undefined,
+  action: 'view' | 'edit' = 'edit'
+): boolean {
+  return (
+    hasModuleActionPermission(user, 'marketplace-settings', action) ||
+    hasModuleActionPermission(user, 'social-footer', action)
+  );
 }
 
 const brandingUploadMiddleware = multer({
@@ -4204,7 +4527,7 @@ const brandingUploadMiddleware = multer({
 
 adminRouter.get('/marketplace-branding', (req: Request, res: Response): void => {
   try {
-    if (!canManageMarketplaceSettings(req.user)) {
+    if (!canManageMarketplaceSettings(req.user, 'view')) {
       res.status(403).json({
         success: false,
         error: 'Access Denied: Only Super Admin & Authorized Staff can access Marketplace Settings.',
@@ -4229,7 +4552,7 @@ adminRouter.get('/marketplace-branding', (req: Request, res: Response): void => 
 adminRouter.post(
   '/marketplace-branding/upload',
   (req: Request, res: Response, next: NextFunction): void => {
-    if (!canManageMarketplaceSettings(req.user)) {
+    if (!canManageMarketplaceSettings(req.user, 'edit')) {
       res.status(403).json({
         success: false,
         error: 'Access Denied: Only Super Admin & Authorized Staff can upload Marketplace logos.',

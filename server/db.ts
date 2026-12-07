@@ -121,8 +121,11 @@ export interface User {
   lock_reason?: string;
   is_suspended?: boolean;
   suspension_reason?: string;
+  suspended_at?: string | null;
+  suspended_until?: string | null;
   is_banned?: boolean;
   ban_reason?: string;
+  banned_at?: string | null;
   feed_restricted?: boolean;
   feed_restriction_reason?: string;
   moderation_warnings?: Array<{
@@ -136,7 +139,12 @@ export interface User {
   notifications?: NotificationItem[];
   admin_type?: 'super_admin' | 'employee' | 'general_admin';
   designation?: string;
+  employee_id?: string;
+  role_id?: string;
   permissions?: string[];
+  individual_permissions_add?: string[];
+  individual_permissions_revoke?: string[];
+  session_version?: number;
   seller_commission_percent?: number;
   seller_commission_active?: boolean;
   commission_free_start_at?: string | null;
@@ -606,8 +614,8 @@ function saveUsersToDisk() {
         reset_token_hash, reset_token_expires, refresh_token_hash, two_factor_secret, two_factor_temp_secret,
         two_factor_enabled, seller_status, business_type, shop_id, customer_id, store_name, store_description,
         phone, avatar, cover_photo, address, bio, is_locked, lock_reason,
-        is_suspended, suspension_reason, is_banned, ban_reason, feed_restricted, feed_restriction_reason, moderation_warnings,
-        admin_type, designation, permissions,
+        is_suspended, suspension_reason, suspended_at, suspended_until, is_banned, ban_reason, banned_at, feed_restricted, feed_restriction_reason, moderation_warnings,
+        admin_type, designation, employee_id, role_id, permissions, individual_permissions_add, individual_permissions_revoke, session_version,
         seller_commission_percent, seller_commission_active,
         commission_free_start_at, commission_free_end_at, commission_free_duration_value, commission_free_duration_unit,
         kyc_data, notifications, addresses, payment_methods,
@@ -618,8 +626,8 @@ function saveUsersToDisk() {
         ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?, ?,
@@ -655,14 +663,22 @@ function saveUsersToDisk() {
         lock_reason = excluded.lock_reason,
         is_suspended = excluded.is_suspended,
         suspension_reason = excluded.suspension_reason,
+        suspended_at = excluded.suspended_at,
+        suspended_until = excluded.suspended_until,
         is_banned = excluded.is_banned,
         ban_reason = excluded.ban_reason,
+        banned_at = excluded.banned_at,
         feed_restricted = excluded.feed_restricted,
         feed_restriction_reason = excluded.feed_restriction_reason,
         moderation_warnings = excluded.moderation_warnings,
         admin_type = excluded.admin_type,
         designation = excluded.designation,
+        employee_id = excluded.employee_id,
+        role_id = excluded.role_id,
         permissions = excluded.permissions,
+        individual_permissions_add = excluded.individual_permissions_add,
+        individual_permissions_revoke = excluded.individual_permissions_revoke,
+        session_version = excluded.session_version,
         seller_commission_percent = excluded.seller_commission_percent,
         seller_commission_active = excluded.seller_commission_active,
         commission_free_start_at = excluded.commission_free_start_at,
@@ -696,13 +712,18 @@ function saveUsersToDisk() {
         u.shop_id || null, u.customer_id || null, u.store_name || null, u.store_description || null,
         u.phone || null, u.avatar || null, u.cover_photo || null, u.address || null, u.bio || null,
         u.is_locked ? 1 : 0, u.lock_reason || null,
-        u.is_suspended ? 1 : 0, u.suspension_reason || null,
-        u.is_banned ? 1 : 0, u.ban_reason || null,
+        u.is_suspended ? 1 : 0, u.suspension_reason || null, u.suspended_at || null, u.suspended_until || null,
+        u.is_banned ? 1 : 0, u.ban_reason || null, u.banned_at || null,
         u.feed_restricted ? 1 : 0, u.feed_restriction_reason || null,
         u.moderation_warnings ? JSON.stringify(u.moderation_warnings) : null,
         u.admin_type || null,
         u.designation || null,
+        u.employee_id || null,
+        u.role_id || null,
         u.permissions ? JSON.stringify(u.permissions) : null,
+        u.individual_permissions_add ? JSON.stringify(u.individual_permissions_add) : null,
+        u.individual_permissions_revoke ? JSON.stringify(u.individual_permissions_revoke) : null,
+        u.session_version ?? 1,
         u.seller_commission_percent ?? null, u.seller_commission_active ? 1 : 0,
         u.commission_free_start_at || null,
         u.commission_free_end_at || null,
@@ -2589,6 +2610,21 @@ export const db = {
     }
 
     return users[index];
+  },
+
+  deleteUser(id: string): boolean {
+    const idx = users.findIndex((u) => u.id === id);
+    if (idx !== -1) {
+      users.splice(idx, 1);
+    }
+    try {
+      const info = sqlite.prepare('DELETE FROM users WHERE id = ?').run(id) as { changes?: number };
+      saveUsersToDisk();
+      return idx !== -1 || Number(info?.changes || 0) > 0;
+    } catch (err) {
+      console.error('Error deleting user from SQLite:', err);
+      return false;
+    }
   },
 
   getAllUsers(): User[] {

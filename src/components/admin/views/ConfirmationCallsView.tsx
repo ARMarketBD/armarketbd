@@ -38,6 +38,8 @@ import {
 } from '../../../services/adminApi';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface ConfirmationCallsViewProps {
   onShowToast: (msg: string) => void;
@@ -46,6 +48,8 @@ interface ConfirmationCallsViewProps {
 type TabType = 'all' | 'active' | 'queue' | 'failed' | 'confirmed';
 
 export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ onShowToast }) => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'confirmation-calls', 'edit');
   const [data, setData] = useState<LiveMonitorResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabType>('all');
@@ -511,51 +515,53 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                     </div>
 
                     {/* ACTION BUTTONS (CONFIRMED, CANCELLED, NO ANSWER, RETRY CALL) */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => handleManualConfirm(call.orderId)}
-                        disabled={actionLoadingId === call.orderId}
-                        className="py-2 px-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
-                        title="Manually Confirm this order immediately"
-                      >
-                        <Check className="w-3.5 h-3.5 shrink-0" />
-                        <span>Confirmed</span>
-                      </button>
+                    {canEdit && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => handleManualConfirm(call.orderId)}
+                          disabled={actionLoadingId === call.orderId}
+                          className="py-2 px-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
+                          title="Manually Confirm this order immediately"
+                        >
+                          <Check className="w-3.5 h-3.5 shrink-0" />
+                          <span>Confirmed</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleManualCancel(call.orderId)}
-                        disabled={actionLoadingId === call.orderId}
-                        className="py-2 px-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
-                        title="Manually Cancel this order"
-                      >
-                        <X className="w-3.5 h-3.5 shrink-0" />
-                        <span>Cancelled</span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleManualCancel(call.orderId)}
+                          disabled={actionLoadingId === call.orderId}
+                          className="py-2 px-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
+                          title="Manually Cancel this order"
+                        >
+                          <X className="w-3.5 h-3.5 shrink-0" />
+                          <span>Cancelled</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleManualUnanswered(call.orderId)}
-                        disabled={actionLoadingId === call.orderId}
-                        className="py-2 px-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
-                        title="Mark Customer Unanswered / Busy (moves to Failed Calls and frees slot)"
-                      >
-                        <PhoneMissed className="w-3.5 h-3.5 shrink-0" />
-                        <span>No Answer</span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleManualUnanswered(call.orderId)}
+                          disabled={actionLoadingId === call.orderId}
+                          className="py-2 px-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
+                          title="Mark Customer Unanswered / Busy (moves to Failed Calls and frees slot)"
+                        >
+                          <PhoneMissed className="w-3.5 h-3.5 shrink-0" />
+                          <span>No Answer</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleManualRetry(call.orderId, call.phone)}
-                        disabled={actionLoadingId === call.orderId}
-                        className="py-2 px-2 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
-                        title="Redial call immediately"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                        <span>Retry Call</span>
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          onClick={() => handleManualRetry(call.orderId, call.phone)}
+                          disabled={actionLoadingId === call.orderId}
+                          className="py-2 px-2 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
+                          title="Redial call immediately"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                          <span>Retry Call</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -623,35 +629,39 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                           {new Date(item.enqueuedAt).toLocaleTimeString()}
                         </td>
                         <td className="py-3 px-3 text-right">
-                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                            <button
-                              type="button"
-                              onClick={() => handleManualConfirm(item.orderId)}
-                              disabled={actionLoadingId === item.orderId}
-                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
-                              title="Confirm order immediately"
-                            >
-                              Confirmed
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleManualCancel(item.orderId)}
-                              disabled={actionLoadingId === item.orderId}
-                              className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
-                              title="Cancel order"
-                            >
-                              Cancelled
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleManualRetry(item.orderId, item.phone)}
-                              disabled={actionLoadingId === item.orderId}
-                              className="px-2.5 py-1 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
-                              title="Prioritize and dial immediately"
-                            >
-                              Retry Call
-                            </button>
-                          </div>
+                          {canEdit ? (
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => handleManualConfirm(item.orderId)}
+                                disabled={actionLoadingId === item.orderId}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                                title="Confirm order immediately"
+                              >
+                                Confirmed
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleManualCancel(item.orderId)}
+                                disabled={actionLoadingId === item.orderId}
+                                className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                                title="Cancel order"
+                              >
+                                Cancelled
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleManualRetry(item.orderId, item.phone)}
+                                disabled={actionLoadingId === item.orderId}
+                                className="px-2.5 py-1 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                                title="Prioritize and dial immediately"
+                              >
+                                Retry Call
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] font-semibold text-slate-400">View Only</span>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -751,36 +761,40 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                           )}
                         </td>
                         <td className="py-3 px-3 text-right">
-                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                            <button
-                              type="button"
-                              onClick={() => handleManualConfirm(item.orderId)}
-                              disabled={actionLoadingId === item.orderId}
-                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
-                              title="Manually confirm order"
-                            >
-                              Confirmed
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleManualCancel(item.orderId)}
-                              disabled={actionLoadingId === item.orderId}
-                              className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
-                              title="Cancel order"
-                            >
-                              Cancelled
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleManualRetry(item.orderId, item.phone)}
-                              disabled={actionLoadingId === item.orderId}
-                              className="px-2.5 py-1 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50 flex items-center gap-1"
-                              title="Redial order immediately"
-                            >
-                              <RotateCcw className="w-3 h-3" />
-                              <span>Retry Call</span>
-                            </button>
-                          </div>
+                          {canEdit ? (
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => handleManualConfirm(item.orderId)}
+                                disabled={actionLoadingId === item.orderId}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                                title="Manually confirm order"
+                              >
+                                Confirmed
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleManualCancel(item.orderId)}
+                                disabled={actionLoadingId === item.orderId}
+                                className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                                title="Cancel order"
+                              >
+                                Cancelled
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleManualRetry(item.orderId, item.phone)}
+                                disabled={actionLoadingId === item.orderId}
+                                className="px-2.5 py-1 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50 flex items-center gap-1"
+                                title="Redial order immediately"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                <span>Retry Call</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] font-semibold text-slate-400">View Only</span>
+                          )}
                         </td>
                       </tr>
                     ))}

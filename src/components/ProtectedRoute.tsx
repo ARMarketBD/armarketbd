@@ -46,17 +46,6 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
             This protected Super Admin Portal is restricted to verified system administrators. Please sign in with your admin credentials to proceed.
           </p>
 
-          <div className="mt-5 p-3.5 bg-teal-50/70 border border-teal-200/80 rounded-xl text-left text-xs text-teal-900">
-            <span className="font-semibold block text-[#008080] mb-1 flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-[#008080]" />
-              Default Super Admin Credentials
-            </span>
-            <div className="font-mono text-[11px] text-slate-700 space-y-0.5 mt-1 bg-white/80 p-2 rounded border border-teal-100">
-              <div><strong className="text-slate-900">Email:</strong> admin@armarket.com</div>
-              <div><strong className="text-slate-900">Password:</strong> Admin@2026#Secure</div>
-            </div>
-          </div>
-
           <div className="mt-6 flex flex-col sm:flex-row gap-3">
             {onOpenAuth && (
               <button

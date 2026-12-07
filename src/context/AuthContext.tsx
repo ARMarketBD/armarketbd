@@ -19,11 +19,19 @@ export interface AuthContextType {
     require2FA?: boolean;
     tempToken?: string;
     error?: string;
+    code?: string;
+    suspended_until?: string | null;
+    suspension_reason?: string;
+    ban_reason?: string;
     user?: AuthUser;
   }>;
   login2FA: (tempToken: string, code: string) => Promise<{
     success: boolean;
     error?: string;
+    code?: string;
+    suspended_until?: string | null;
+    suspension_reason?: string;
+    ban_reason?: string;
     user?: AuthUser;
   }>;
   register: (data: { name: string; store_name?: string; email: string; password: string; role?: string; phone?: string; business_type?: string }) => Promise<{
@@ -209,9 +217,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               is_locked: Boolean(payload.is_locked),
               lock_reason: payload.lock_reason || '',
               is_suspended: Boolean(payload.is_suspended),
+              suspended_at: payload.suspended_at ?? null,
+              suspended_until: payload.suspended_until ?? null,
               suspension_reason: payload.suspension_reason || '',
               is_banned: Boolean(payload.is_banned),
               ban_reason: payload.ban_reason || '',
+              banned_at: payload.banned_at ?? null,
               feed_restricted: Boolean(payload.feed_restricted),
               feed_restriction_reason: payload.feed_restriction_reason || '',
             });

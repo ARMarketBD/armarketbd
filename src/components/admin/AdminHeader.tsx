@@ -18,6 +18,12 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { AdminViewKey } from './AdminSidebar';
 import { adminApi } from '../../services/adminApi';
+import { staffRbacApi } from '../../services/staffRbacApi';
+import {
+  canSeeSidebarModule,
+  isFullAdminSubject,
+  mapViewKeyToModule,
+} from '../../utils/rbacCatalog';
 
 interface AdminNotificationItem {
   id: string;
@@ -51,8 +57,35 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   const { user } = useAuth();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
+  const [avatarObjectUrl, setAvatarObjectUrl] = useState<string | null>(null);
   // Pure Real-Time live notifications (Zero mock/fake data)
   const [notifications, setNotifications] = useState<AdminNotificationItem[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    let createdBlob: string | null = null;
+    if (!user?.photo_url) {
+      setAvatarObjectUrl(null);
+      return;
+    }
+    staffRbacApi
+      .fetchProtectedImageObjectUrl(user.photo_url)
+      .then((url) => {
+        if (!active) {
+          if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
+          return;
+        }
+        if (url && url.startsWith('blob:')) createdBlob = url;
+        setAvatarObjectUrl(url);
+      })
+      .catch(() => {
+        if (active) setAvatarObjectUrl(null);
+      });
+    return () => {
+      active = false;
+      if (createdBlob) URL.revokeObjectURL(createdBlob);
+    };
+  }, [user?.photo_url]);
 
   const loadLiveNotifications = async () => {
     try {
@@ -123,7 +156,20 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
     };
   }, []);
 
-  const unreadCount = notifications.filter((n) => n.unread).length;
+  const visibleNotifications = React.useMemo(() => {
+    return notifications.filter((item) => {
+      if (isFullAdminSubject(user)) return true;
+      const targetMod = mapViewKeyToModule(item.targetView || '') || 'overview';
+      return canSeeSidebarModule(user, targetMod);
+    });
+  }, [notifications, user]);
+
+  const unreadCount = visibleNotifications.filter((n) => n.unread).length;
+  const canViewActivityLogs = canSeeSidebarModule(user, 'activity-logs');
+  const isFullAdmin = isFullAdminSubject(user);
+  const roleBadgeLabel = isFullAdmin
+    ? 'Super Admin'
+    : user?.role_name || user?.designation || 'Staff';
 
   const handleMarkAllAsRead = async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
@@ -353,12 +399,12 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 
                 {/* Notification Items List */}
                 <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 scrollbar-thin scrollbar-thumb-slate-200">
-                  {notifications.length === 0 ? (
+                  {visibleNotifications.length === 0 ? (
                     <div className="p-8 text-center text-xs text-slate-400">
                       No notifications at this time
                     </div>
                   ) : (
-                    notifications.map((item) => {
+                    visibleNotifications.map((item) => {
                       return (
                         <div
                           key={item.id}
@@ -412,21 +458,23 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                 </div>
 
                 {/* Panel Footer: View All Notifications */}
-                <div className="p-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNotificationOpen(false);
-                      if (onNavigateView) {
-                        onNavigateView('activity-logs');
-                      }
-                    }}
-                    className="text-xs font-bold text-[#008080] hover:text-[#006666] flex items-center gap-1.5 transition-colors cursor-pointer py-1 px-3 rounded-lg hover:bg-white"
-                  >
-                    <span>View All Notifications</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                {canViewActivityLogs && (
+                  <div className="p-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotificationOpen(false);
+                        if (onNavigateView) {
+                          onNavigateView('activity-logs');
+                        }
+                      }}
+                      className="text-xs font-bold text-[#008080] hover:text-[#006666] flex items-center gap-1.5 transition-colors cursor-pointer py-1 px-3 rounded-lg hover:bg-white"
+                    >
+                      <span>View All Notifications</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
             </>
           )}
@@ -439,15 +487,19 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
             onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
             className="flex items-center gap-2 p-1 sm:p-1.5 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer border border-transparent hover:border-slate-200"
           >
-            <div className="w-8 h-8 rounded-lg bg-[#004D40] text-teal-200 flex items-center justify-center font-bold text-xs shadow-xs">
-              {user?.name ? user.name.charAt(0).toUpperCase() : 'A'}
+            <div className="w-8 h-8 rounded-lg bg-[#004D40] text-teal-200 flex items-center justify-center font-bold text-xs shadow-xs overflow-hidden">
+              {avatarObjectUrl ? (
+                <img src={avatarObjectUrl} alt={user?.name || 'Staff'} className="w-full h-full object-cover" />
+              ) : (
+                user?.name ? user.name.charAt(0).toUpperCase() : 'A'
+              )}
             </div>
             <div className="hidden md:flex flex-col text-left">
               <span className="text-xs font-semibold text-slate-800 leading-tight">
                 {user?.name || 'AR Super Admin'}
               </span>
               <span className="text-[10px] text-slate-500 font-mono leading-tight">
-                {user?.email || 'admin@armarket.com'}
+                {user?.employee_id ? `${user.employee_id} · ${user.email}` : (user?.email || 'Administrator')}
               </span>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
@@ -462,12 +514,16 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
               <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
                 <div className="px-3.5 py-2 border-b border-slate-100">
                   <p className="text-xs font-bold text-slate-900">{user?.name || 'AR Super Admin'}</p>
-                  <p className="text-[11px] text-slate-500 font-mono truncate">{user?.email || 'admin@armarket.com'}</p>
-                  <div className="mt-1 flex items-center gap-1.5">
+                  <p className="text-[11px] text-slate-500 font-mono truncate">{user?.email || 'Administrator'}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-teal-100 text-teal-800">
-                      Super Admin
+                      {roleBadgeLabel}
                     </span>
-                    <span className="text-[10px] text-slate-600">Full Access</span>
+                    {user?.employee_id ? (
+                      <span className="text-[10px] font-mono text-slate-600">{user.employee_id}</span>
+                    ) : isFullAdmin ? (
+                      <span className="text-[10px] text-slate-600">Full Access</span>
+                    ) : null}
                   </div>
                 </div>
 

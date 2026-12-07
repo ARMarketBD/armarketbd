@@ -18,12 +18,16 @@ import {
 } from '../../../services/deliverySettings';
 import { secureFetch } from '../../../services/authApi';
 import { LOCATION_UPDATED_EVENT, notifyLocationsUpdated } from '../../../services/locationService';
+import { useAuth } from '../../../context/AuthContext';
+import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
 interface DeliverySettingsViewProps {
   onShowToast: (message: string) => void;
 }
 
 export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onShowToast }) => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'delivery-settings', 'edit');
   const [config, setConfig] = useState<DeliverySettingsConfig>(deliverySettingsService.getSettings());
   const [globalExtraPerKg, setGlobalExtraPerKg] = useState<number>(30);
   const [districts, setDistricts] = useState<DistrictDeliveryRate[]>([]);
@@ -221,30 +225,32 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start md:self-auto">
-          <button
-            type="button"
-            onClick={handleResetDefaults}
-            className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset Defaults</span>
-          </button>
+        {canEdit && (
+          <div className="flex items-center gap-2 self-start md:self-auto">
+            <button
+              type="button"
+              onClick={handleResetDefaults}
+              className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Defaults</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={handleSaveSettings}
-            disabled={isSaving}
-            className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-          >
-            {isSaving ? (
-              <RotateCcw className="w-4 h-4 animate-spin" />
-            ) : (
-              <Save className="w-4 h-4" />
-            )}
-            <span>Save Settings</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={handleSaveSettings}
+              disabled={isSaving}
+              className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {isSaving ? (
+                <RotateCcw className="w-4 h-4 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
+              <span>Save Settings</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {unconfiguredCount > 0 && (
@@ -287,9 +293,10 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
                 type="number"
                 min="0"
                 step="1"
+                disabled={!canEdit}
                 value={globalExtraPerKg}
                 onChange={(e) => setGlobalExtraPerKg(Math.max(0, Number(e.target.value)))}
-                className="w-full pl-8 pr-16 py-3 rounded-xl border border-slate-300 font-black text-slate-900 text-sm focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 bg-slate-50/50"
+                className="w-full pl-8 pr-16 py-3 rounded-xl border border-slate-300 font-black text-slate-900 text-sm focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 bg-slate-50/50 disabled:opacity-65"
               />
               <div className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
                 / KG
@@ -368,25 +375,27 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
             </div>
 
             {/* Quick Bulk Setting Presets */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                Quick Presets:
-              </span>
-              <button
-                type="button"
-                onClick={() => handleSetBulkOutsideDhaka(120)}
-                className="px-2.5 py-1 text-xs font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition-colors cursor-pointer"
-              >
-                Outside Dhaka = ৳120
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetBulkOutsideDhaka(130)}
-                className="px-2.5 py-1 text-xs font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition-colors cursor-pointer"
-              >
-                Outside Dhaka = ৳130
-              </button>
-            </div>
+            {canEdit && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                  Quick Presets:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleSetBulkOutsideDhaka(120)}
+                  className="px-2.5 py-1 text-xs font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition-colors cursor-pointer"
+                >
+                  Outside Dhaka = ৳120
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetBulkOutsideDhaka(130)}
+                  className="px-2.5 py-1 text-xs font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition-colors cursor-pointer"
+                >
+                  Outside Dhaka = ৳130
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Filter and Search Bar */}
@@ -482,12 +491,13 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
                             type="number"
                             min="0"
                             step="5"
+                            disabled={!canEdit}
                             placeholder="Not set"
                             value={isUnconfigured ? '' : district.base_charge}
                             onChange={(e) =>
                               handleDistrictChargeInput(district.id, e.target.value)
                             }
-                            className={`w-24 text-right py-1.5 px-2.5 rounded-xl border font-black text-slate-900 focus:outline-none focus:border-[#008080] bg-white focus:bg-teal-50/30 ${
+                            className={`w-24 text-right py-1.5 px-2.5 rounded-xl border font-black text-slate-900 focus:outline-none focus:border-[#008080] bg-white focus:bg-teal-50/30 disabled:opacity-65 ${
                               isUnconfigured ? 'border-amber-400 bg-amber-50/40' : 'border-slate-300'
                             }`}
                           />
@@ -506,15 +516,17 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
           <div>
             Showing <strong>{filteredDistricts.length}</strong> of <strong>{districts.length} Active BD Districts</strong>
           </div>
-          <button
-            type="button"
-            onClick={handleSaveSettings}
-            disabled={isSaving}
-            className="px-5 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>Save Delivery Settings</span>
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={handleSaveSettings}
+              disabled={isSaving}
+              className="px-5 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>Save Delivery Settings</span>
+            </button>
+          )}
         </div>
       </div>
     </div>
