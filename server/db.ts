@@ -16,6 +16,7 @@ import {
   getProductStockCount,
   isProductLowStock,
 } from '../src/utils/inventory';
+import { normalizeProductMediaInput } from './utils/productMedia';
 
 export interface Coupon {
   id: string;
@@ -163,6 +164,9 @@ export interface User {
   cashback_balance?: number;
   reward_points?: number;
   withdrawn_amount?: number;
+  mobile_verified?: boolean;
+  account_active?: boolean;
+  mobile_verified_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -179,6 +183,7 @@ export interface Product {
   stock: number;
   status: 'active' | 'out_of_stock' | 'draft' | 'archived';
   image_url?: string;
+  image_urls?: string[];
   video_url?: string;
   vendor_type?: 'Retailer' | 'Wholesaler' | 'Importer';
   sku?: string;
@@ -620,7 +625,7 @@ function saveUsersToDisk() {
         commission_free_start_at, commission_free_end_at, commission_free_duration_value, commission_free_duration_unit,
         kyc_data, notifications, addresses, payment_methods,
         tickets, following_sellers, reviews, joined_groups, posts, cart, wishlist, cashback_balance, reward_points,
-        withdrawn_amount, created_at, updated_at
+        withdrawn_amount, mobile_verified, account_active, mobile_verified_at, created_at, updated_at
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
@@ -632,7 +637,7 @@ function saveUsersToDisk() {
         ?, ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?
+        ?, ?, ?, ?, ?, ?
       )
       ON CONFLICT(id) DO UPDATE SET
         name = excluded.name,
@@ -699,6 +704,9 @@ function saveUsersToDisk() {
         cashback_balance = excluded.cashback_balance,
         reward_points = excluded.reward_points,
         withdrawn_amount = excluded.withdrawn_amount,
+        mobile_verified = excluded.mobile_verified,
+        account_active = excluded.account_active,
+        mobile_verified_at = excluded.mobile_verified_at,
         updated_at = excluded.updated_at
     `);
 
@@ -742,6 +750,9 @@ function saveUsersToDisk() {
         u.wishlist ? JSON.stringify(u.wishlist) : null,
         Number(u.cashback_balance || 0), Number(u.reward_points || 0),
         Number(u.withdrawn_amount || 0),
+        u.mobile_verified === undefined ? 1 : u.mobile_verified ? 1 : 0,
+        u.account_active === undefined ? 1 : u.account_active ? 1 : 0,
+        u.mobile_verified_at || null,
         u.created_at || new Date().toISOString(), u.updated_at || new Date().toISOString()
       );
     }
@@ -760,7 +771,7 @@ function saveProductsToDisk() {
     const upsert = sqlite.prepare(`
       INSERT INTO products (
         id, seller_id, seller_name, title, description, price, old_price, category,
-        stock, status, image_url, video_url, vendor_type, sku, brand, badge,
+        stock, status, image_url, image_urls, video_url, vendor_type, sku, brand, badge,
         is_featured, special_offer_id, weight_kg, moq, country_source, import_cost_bdt,
         origin_country, packaging_type, unit_weight, carton_weight, pieces_per_carton,
         unit_cbm, carton_cbm, cbm_input_mode, dim_length_cm, dim_width_cm, dim_height_cm,
@@ -772,7 +783,7 @@ function saveProductsToDisk() {
         created_at, updated_at
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
@@ -794,6 +805,7 @@ function saveProductsToDisk() {
         stock = excluded.stock,
         status = excluded.status,
         image_url = excluded.image_url,
+        image_urls = excluded.image_urls,
         video_url = excluded.video_url,
         vendor_type = excluded.vendor_type,
         sku = excluded.sku,
@@ -848,11 +860,17 @@ function saveProductsToDisk() {
       const airMethod = airEnabled ? (p.air_calculation_method || null) : null;
       const seaEnabled = Boolean(p.sea_shipping_enabled);
       const seaMethod = seaEnabled ? (p.sea_calculation_method || null) : null;
+      const normalizedMedia = normalizeProductMediaInput({
+        image_url: p.image_url,
+        image_urls: p.image_urls,
+      });
       upsert.run(
         p.id, p.seller_id || '', p.seller_name || null, p.title || '', p.description || '',
         Number(p.price || 0), p.old_price ? Number(p.old_price) : null,
         p.category || 'General', Number(p.stock || 0), p.status || 'active',
-        p.image_url || null, p.video_url || null, p.vendor_type || null,
+        normalizedMedia.image_url || null,
+        normalizedMedia.image_urls.length > 0 ? JSON.stringify(normalizedMedia.image_urls) : null,
+        p.video_url || null, p.vendor_type || null,
         p.sku || null, p.brand || null, p.badge || null,
         p.is_featured ? 1 : 0, p.special_offer_id || null,
         p.weight_kg ? Number(p.weight_kg) : null, p.moq ? Number(p.moq) : null,
@@ -1405,13 +1423,14 @@ function saveCouponsToDisk() {
     `);
 
     for (const c of coupons) {
+      const isFirstOrder = Boolean(c.first_order_only || c.firstOrderOnly);
       upsert.run(
         c.id,
         c.code.trim().toUpperCase(),
         c.discount_type || c.discountType || 'percentage',
         Number(c.value || 0),
-        c.first_order_only || c.firstOrderOnly ? 1 : 0,
-        c.giftable_system || c.giftableSystem ? 1 : 0,
+        isFirstOrder ? 1 : 0,
+        0,
         c.intention_strategy || c.intentionStrategy || 'Manual Usage',
         c.funded_by || c.fundedBy || 'platform',
         c.seller_type || c.sellerType || 'All Merchants',
@@ -1419,9 +1438,9 @@ function saveCouponsToDisk() {
         Number(c.min_purchase ?? c.minPurchase ?? 0),
         c.max_discount !== undefined && c.max_discount !== null ? Number(c.max_discount) : (c.maxDiscount !== undefined && c.maxDiscount !== null ? Number(c.maxDiscount) : null),
         Number(c.total_usage_limit ?? c.totalUsageLimit ?? 1000),
-        Number(c.per_user_limit ?? c.perUserLimit ?? 1),
-        c.start_date || c.startDate || new Date().toISOString().split('T')[0],
-        c.expiry_date || c.expiryDate || null,
+        1,
+        isFirstOrder ? null : (c.start_date || c.startDate || new Date().toISOString().split('T')[0]),
+        isFirstOrder ? null : (c.expiry_date || c.expiryDate || null),
         c.popup_deadline_hours !== undefined && c.popup_deadline_hours !== null ? Number(c.popup_deadline_hours) : (c.popupDeadlineHours !== undefined && c.popupDeadlineHours !== null ? Number(c.popupDeadlineHours) : null),
         c.promote_banner_popup || c.promoteBannerPopup ? 1 : 0,
         c.banner_image || c.bannerImage || null,
@@ -2558,6 +2577,9 @@ export const db = {
       is_suspended: Boolean(userData.is_suspended),
       is_banned: Boolean(userData.is_banned),
       feed_restricted: Boolean(userData.feed_restricted),
+      mobile_verified: userData.mobile_verified === undefined ? true : Boolean(userData.mobile_verified),
+      account_active: userData.account_active === undefined ? true : Boolean(userData.account_active),
+      mobile_verified_at: userData.mobile_verified_at || null,
       moderation_warnings: Array.isArray(userData.moderation_warnings)
         ? userData.moderation_warnings
         : [],
@@ -3044,9 +3066,15 @@ export const db = {
   createProduct(productData: Omit<Product, 'id' | 'created_at' | 'updated_at'>): Product {
     const id = `prod_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const now = new Date().toISOString();
+    const media = normalizeProductMediaInput({
+      image_url: productData.image_url,
+      image_urls: productData.image_urls,
+    });
     const newProduct: Product = {
       ...productData,
       id,
+      image_url: media.image_url || undefined,
+      image_urls: media.image_urls,
       stock: Math.max(0, Math.floor(Number(productData.stock || 0))),
       status: productData.status || 'active',
       created_at: now,
@@ -3073,6 +3101,16 @@ export const db = {
       ...updates,
       updated_at: new Date().toISOString(),
     };
+
+    if (updates.image_urls !== undefined || updates.image_url !== undefined) {
+      const media = normalizeProductMediaInput({
+        image_url: updates.image_url,
+        image_urls: updates.image_urls,
+        fallbackImageUrl: prevProduct.image_url,
+      });
+      nextProduct.image_url = media.image_url || undefined;
+      nextProduct.image_urls = media.image_urls;
+    }
 
     if (updates.stock !== undefined) {
       const parsedStock = Number(updates.stock);
@@ -4015,6 +4053,32 @@ export const db = {
         });
       }
 
+      // Phase 1.5: Atomic coupon usage lock inside SQLite transaction
+      const txCouponCode = String(orderData.coupon_code || (orderData as any).couponCode || '')
+        .trim()
+        .toUpperCase();
+      if (txCouponCode) {
+        const txUser = orderData.buyer_id ? this.findUserById(orderData.buyer_id) : undefined;
+        const txValidation = this.validateCouponForUser({
+          code: txCouponCode,
+          user: txUser || {
+            id: orderData.buyer_id,
+            customer_id: orderData.buyer_customer_id,
+            phone: orderData.buyer_phone,
+          },
+          buyerPhone: orderData.buyer_phone,
+          items,
+          subtotal: Number(orderData.total_product_price ?? orderData.total_amount ?? 0),
+        });
+        if (!txValidation.valid) {
+          throw new InventoryError(
+            txValidation.error || `Coupon "${txCouponCode}" cannot be applied.`,
+            txValidation.code || 'COUPON_INVALID',
+            400
+          );
+        }
+      }
+
       // Phase 2: Deduct stock and auto-mark 'out_of_stock' if stock hits 0
       for (const entry of matchedProducts) {
         entry.product.stock = entry.nextStock;
@@ -4330,11 +4394,20 @@ export const db = {
   getAllCoupons(): Coupon[] {
     const todayStr = new Date().toISOString().split('T')[0];
     return coupons.map((c) => {
-      const isExpiredByDate = Boolean(c.expiry_date && todayStr > c.expiry_date);
+      const isFirstOrder = Boolean(c.first_order_only || c.firstOrderOnly);
+      const isExpiredByDate = !isFirstOrder && Boolean(c.expiry_date && todayStr > c.expiry_date);
       let computedStatus: 'active' | 'inactive' | 'expired' = c.status || 'active';
       if (isExpiredByDate && computedStatus !== 'inactive') {
         computedStatus = 'expired';
+      } else if (isFirstOrder && computedStatus === 'expired') {
+        computedStatus = 'active';
       }
+      const rawDeadline =
+        c.popup_deadline_hours !== undefined && c.popup_deadline_hours !== null
+          ? Number(c.popup_deadline_hours)
+          : c.popupDeadlineHours !== undefined && c.popupDeadlineHours !== null
+          ? Number(c.popupDeadlineHours)
+          : undefined;
       return {
         ...c,
         id: c.id,
@@ -4342,10 +4415,10 @@ export const db = {
         discountType: c.discount_type || c.discountType || 'percentage',
         discount_type: c.discount_type || c.discountType || 'percentage',
         value: Number(c.value || 0),
-        firstOrderOnly: Boolean(c.first_order_only || c.firstOrderOnly),
-        first_order_only: Boolean(c.first_order_only || c.firstOrderOnly),
-        giftableSystem: Boolean(c.giftable_system || c.giftableSystem),
-        giftable_system: Boolean(c.giftable_system || c.giftableSystem),
+        firstOrderOnly: isFirstOrder,
+        first_order_only: isFirstOrder,
+        giftableSystem: false,
+        giftable_system: false,
         intentionStrategy: c.intention_strategy || c.intentionStrategy || 'Manual Usage',
         intention_strategy: c.intention_strategy || c.intentionStrategy || 'Manual Usage',
         fundedBy: c.funded_by || c.fundedBy || 'Admin (Platform)',
@@ -4360,16 +4433,16 @@ export const db = {
         max_discount: c.max_discount !== undefined && c.max_discount !== null ? Number(c.max_discount) : (c.maxDiscount !== undefined && c.maxDiscount !== null ? Number(c.maxDiscount) : undefined),
         totalUsageLimit: Number(c.total_usage_limit ?? c.totalUsageLimit ?? 1000),
         total_usage_limit: Number(c.total_usage_limit ?? c.totalUsageLimit ?? 1000),
-        perUserLimit: Number(c.per_user_limit ?? c.perUserLimit ?? 1),
-        per_user_limit: Number(c.per_user_limit ?? c.perUserLimit ?? 1),
-        startDate: c.start_date || c.startDate || new Date().toISOString().split('T')[0],
-        start_date: c.start_date || c.startDate || new Date().toISOString().split('T')[0],
-        expiryDate: c.expiry_date || c.expiryDate || '',
-        expiry_date: c.expiry_date || c.expiryDate || '',
-        popupDeadlineHours: c.popup_deadline_hours !== undefined && c.popup_deadline_hours !== null ? Number(c.popup_deadline_hours) : (c.popupDeadlineHours !== undefined && c.popupDeadlineHours !== null ? Number(c.popupDeadlineHours) : 24),
-        popup_deadline_hours: c.popup_deadline_hours !== undefined && c.popup_deadline_hours !== null ? Number(c.popup_deadline_hours) : (c.popupDeadlineHours !== undefined && c.popupDeadlineHours !== null ? Number(c.popupDeadlineHours) : 24),
-        promoteBannerPopup: Boolean(c.promote_banner_popup || c.promoteBannerPopup || c.first_order_only || c.firstOrderOnly),
-        promote_banner_popup: Boolean(c.promote_banner_popup || c.promoteBannerPopup || c.first_order_only || c.firstOrderOnly),
+        perUserLimit: 1,
+        per_user_limit: 1,
+        startDate: isFirstOrder ? '' : (c.start_date || c.startDate || todayStr),
+        start_date: isFirstOrder ? '' : (c.start_date || c.startDate || todayStr),
+        expiryDate: isFirstOrder ? '' : (c.expiry_date || c.expiryDate || ''),
+        expiry_date: isFirstOrder ? '' : (c.expiry_date || c.expiryDate || ''),
+        popupDeadlineHours: rawDeadline !== undefined ? rawDeadline : (isFirstOrder ? 24 : undefined),
+        popup_deadline_hours: rawDeadline !== undefined ? rawDeadline : (isFirstOrder ? 24 : undefined),
+        promoteBannerPopup: Boolean(c.promote_banner_popup || c.promoteBannerPopup),
+        promote_banner_popup: Boolean(c.promote_banner_popup || c.promoteBannerPopup),
         bannerImage: c.banner_image || c.bannerImage || '',
         banner_image: c.banner_image || c.bannerImage || '',
         status: computedStatus,
@@ -4393,20 +4466,58 @@ export const db = {
     return all.find((c) => c.code.trim().toUpperCase() === clean);
   },
 
+  findActiveFirstOrderCoupon(excludeId?: string): Coupon | undefined {
+    const all = this.getAllCoupons();
+    return all.find(
+      (c) =>
+        c.id !== excludeId &&
+        Boolean(c.first_order_only || c.firstOrderOnly) &&
+        c.status === 'active'
+    );
+  },
+
   createCoupon(data: Partial<Coupon>): Coupon {
     const cleanCode = (data.code || '').trim().toUpperCase();
     const id = data.id || `cpn_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const now = new Date().toISOString();
+    const isFirstOrder = Boolean(data.first_order_only || data.firstOrderOnly);
+    let resolvedStatus: 'active' | 'inactive' | 'expired' = (data.status as any) || 'active';
+    if (isFirstOrder && resolvedStatus === 'expired') {
+      resolvedStatus = 'active';
+    }
+    if (isFirstOrder && resolvedStatus === 'active') {
+      const conflict = this.findActiveFirstOrderCoupon();
+      if (conflict) {
+        const err = new Error(
+          `Cannot enable First Order Only: active coupon "${conflict.code}" already has First Order Only enabled. Turn off First Order Only on "${conflict.code}" or set it to Inactive first.`
+        ) as Error & { status?: number; code?: string };
+        err.status = 409;
+        err.code = 'ACTIVE_FIRST_ORDER_EXISTS';
+        throw err;
+      }
+    }
+    const rawDeadline =
+      data.popup_deadline_hours !== undefined && data.popup_deadline_hours !== null
+        ? Number(data.popup_deadline_hours)
+        : data.popupDeadlineHours !== undefined && data.popupDeadlineHours !== null
+        ? Number(data.popupDeadlineHours)
+        : undefined;
+    const startDate = isFirstOrder ? '' : (data.start_date || data.startDate || now.split('T')[0]);
+    const expiryDate = isFirstOrder
+      ? ''
+      : (data.expiry_date || data.expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0]);
+    const promoteBanner = Boolean(data.promote_banner_popup || data.promoteBannerPopup);
+
     const newCoupon: Coupon = {
       id,
       code: cleanCode,
       discount_type: (data.discount_type || data.discountType || 'percentage') as any,
       discountType: (data.discount_type || data.discountType || 'percentage') as any,
       value: Number(data.value || 0),
-      first_order_only: Boolean(data.first_order_only || data.firstOrderOnly),
-      firstOrderOnly: Boolean(data.first_order_only || data.firstOrderOnly),
-      giftable_system: Boolean(data.giftable_system || data.giftableSystem),
-      giftableSystem: Boolean(data.giftable_system || data.giftableSystem),
+      first_order_only: isFirstOrder,
+      firstOrderOnly: isFirstOrder,
+      giftable_system: false,
+      giftableSystem: false,
       intention_strategy: data.intention_strategy || data.intentionStrategy || 'Manual Usage',
       intentionStrategy: data.intention_strategy || data.intentionStrategy || 'Manual Usage',
       funded_by: data.funded_by || data.fundedBy || 'platform',
@@ -4421,19 +4532,19 @@ export const db = {
       maxDiscount: data.max_discount !== undefined && data.max_discount !== null ? Number(data.max_discount) : (data.maxDiscount !== undefined && data.maxDiscount !== null ? Number(data.maxDiscount) : undefined),
       total_usage_limit: Number(data.total_usage_limit ?? data.totalUsageLimit ?? 100),
       totalUsageLimit: Number(data.total_usage_limit ?? data.totalUsageLimit ?? 100),
-      per_user_limit: Number(data.per_user_limit ?? data.perUserLimit ?? 1),
-      perUserLimit: Number(data.per_user_limit ?? data.perUserLimit ?? 1),
-      start_date: data.start_date || data.startDate || now.split('T')[0],
-      startDate: data.start_date || data.startDate || now.split('T')[0],
-      expiry_date: data.expiry_date || data.expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
-      expiryDate: data.expiry_date || data.expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
-      popup_deadline_hours: data.popup_deadline_hours !== undefined && data.popup_deadline_hours !== null ? Number(data.popup_deadline_hours) : (data.popupDeadlineHours !== undefined && data.popupDeadlineHours !== null ? Number(data.popupDeadlineHours) : 24),
-      popupDeadlineHours: data.popup_deadline_hours !== undefined && data.popup_deadline_hours !== null ? Number(data.popup_deadline_hours) : (data.popupDeadlineHours !== undefined && data.popupDeadlineHours !== null ? Number(data.popupDeadlineHours) : 24),
-      promote_banner_popup: Boolean(data.first_order_only || data.firstOrderOnly) ? true : Boolean(data.promote_banner_popup || data.promoteBannerPopup),
-      promoteBannerPopup: Boolean(data.first_order_only || data.firstOrderOnly) ? true : Boolean(data.promote_banner_popup || data.promoteBannerPopup),
+      per_user_limit: 1,
+      perUserLimit: 1,
+      start_date: startDate,
+      startDate,
+      expiry_date: expiryDate,
+      expiryDate,
+      popup_deadline_hours: rawDeadline !== undefined ? Math.max(1, rawDeadline) : (isFirstOrder ? 24 : undefined),
+      popupDeadlineHours: rawDeadline !== undefined ? Math.max(1, rawDeadline) : (isFirstOrder ? 24 : undefined),
+      promote_banner_popup: promoteBanner,
+      promoteBannerPopup: promoteBanner,
       banner_image: data.banner_image || data.bannerImage || '',
       bannerImage: data.banner_image || data.bannerImage || '',
-      status: (data.status as any) || 'active',
+      status: resolvedStatus,
       times_used: 0,
       timesUsed: 0,
       created_at: now,
@@ -4448,15 +4559,64 @@ export const db = {
     const idx = coupons.findIndex((c) => c.id === id);
     if (idx === -1) return undefined;
     const existing = coupons[idx];
+    const nextFirstOrder =
+      updates.first_order_only !== undefined
+        ? Boolean(updates.first_order_only)
+        : updates.firstOrderOnly !== undefined
+        ? Boolean(updates.firstOrderOnly)
+        : Boolean(existing.first_order_only || existing.firstOrderOnly);
+    const nextPromoteBanner =
+      updates.promote_banner_popup !== undefined
+        ? Boolean(updates.promote_banner_popup)
+        : updates.promoteBannerPopup !== undefined
+        ? Boolean(updates.promoteBannerPopup)
+        : Boolean(existing.promote_banner_popup || existing.promoteBannerPopup);
+    const nextStartDate = nextFirstOrder
+      ? ''
+      : (updates.start_date ?? updates.startDate ?? existing.start_date ?? existing.startDate ?? new Date().toISOString().split('T')[0]);
+    const nextExpiryDate = nextFirstOrder
+      ? ''
+      : (updates.expiry_date ?? updates.expiryDate ?? existing.expiry_date ?? existing.expiryDate ?? '');
+    const nextStatus =
+      nextFirstOrder && (updates.status || existing.status) === 'expired'
+        ? 'active'
+        : ((updates.status ?? existing.status) as any);
+
+    if (nextFirstOrder && nextStatus === 'active') {
+      const conflict = this.findActiveFirstOrderCoupon(id);
+      if (conflict) {
+        const err = new Error(
+          `Cannot save active First Order Only coupon: active coupon "${conflict.code}" already has First Order Only enabled. Turn off First Order Only on "${conflict.code}" or set it to Inactive first.`
+        ) as Error & { status?: number; code?: string };
+        err.status = 409;
+        err.code = 'ACTIVE_FIRST_ORDER_EXISTS';
+        throw err;
+      }
+    }
+
     const updated: Coupon = {
       ...existing,
       ...updates,
       code: updates.code ? updates.code.trim().toUpperCase() : existing.code,
+      first_order_only: nextFirstOrder,
+      firstOrderOnly: nextFirstOrder,
+      giftable_system: false,
+      giftableSystem: false,
+      per_user_limit: 1,
+      perUserLimit: 1,
+      start_date: nextStartDate,
+      startDate: nextStartDate,
+      expiry_date: nextExpiryDate,
+      expiryDate: nextExpiryDate,
+      promote_banner_popup: nextPromoteBanner,
+      promoteBannerPopup: nextPromoteBanner,
+      status: nextStatus,
+      created_at: existing.created_at,
       updated_at: new Date().toISOString(),
     };
     coupons[idx] = updated;
     saveCouponsToDisk();
-    return updated;
+    return this.findCouponById(id) || updated;
   },
 
   toggleCouponStatus(id: string): Coupon | undefined {
@@ -4464,10 +4624,22 @@ export const db = {
     if (idx === -1) return undefined;
     const existing = coupons[idx];
     const newStatus = existing.status === 'active' ? 'inactive' : 'active';
+    const isFirstOrder = Boolean(existing.first_order_only || existing.firstOrderOnly);
+    if (newStatus === 'active' && isFirstOrder) {
+      const conflict = this.findActiveFirstOrderCoupon(id);
+      if (conflict) {
+        const err = new Error(
+          `Cannot activate "${existing.code}": active coupon "${conflict.code}" already has First Order Only enabled. Turn off First Order Only on "${conflict.code}" or set it to Inactive first.`
+        ) as Error & { status?: number; code?: string };
+        err.status = 409;
+        err.code = 'ACTIVE_FIRST_ORDER_EXISTS';
+        throw err;
+      }
+    }
     existing.status = newStatus;
     existing.updated_at = new Date().toISOString();
     saveCouponsToDisk();
-    return existing;
+    return this.findCouponById(id) || existing;
   },
 
   deleteCoupon(id: string): boolean {
@@ -4495,6 +4667,277 @@ export const db = {
       return true;
     }
     return false;
+  },
+
+  hasUserPlacedPriorOrder(params: {
+    userId?: string;
+    customerId?: string;
+    phone?: string;
+    buyerPhone?: string;
+  }): boolean {
+    const cleanPhone = (p?: string) => String(p || '').replace(/[\s-]/g, '').trim();
+    const userPhone = cleanPhone(params.phone);
+    const reqPhone = cleanPhone(params.buyerPhone);
+    return orders.some((o: any) => {
+      const status = String(o.status || '').toLowerCase();
+      if (status === 'cancelled') return false;
+      const oPhone = cleanPhone(o.buyer_phone);
+      const oSender = cleanPhone(o.sender_number);
+      return Boolean(
+        (params.userId && o.buyer_id === params.userId) ||
+          (params.customerId && o.buyer_customer_id === params.customerId) ||
+          (userPhone && (oPhone === userPhone || oSender === userPhone)) ||
+          (reqPhone && (oPhone === reqPhone || oSender === reqPhone))
+      );
+    });
+  },
+
+  hasUserUsedCoupon(params: {
+    code: string;
+    userId?: string;
+    customerId?: string;
+    phone?: string;
+    buyerPhone?: string;
+  }): boolean {
+    const cleanCode = String(params.code || '').trim().toUpperCase();
+    if (!cleanCode) return false;
+    const cleanPhone = (p?: string) => String(p || '').replace(/[\s-]/g, '').trim();
+    const userPhone = cleanPhone(params.phone);
+    const reqPhone = cleanPhone(params.buyerPhone);
+    return orders.some((o: any) => {
+      const status = String(o.status || '').toLowerCase();
+      if (status === 'cancelled') return false;
+      const oCode = String(o.coupon_code || o.couponCode || '').trim().toUpperCase();
+      if (oCode !== cleanCode) return false;
+      const oPhone = cleanPhone(o.buyer_phone);
+      const oSender = cleanPhone(o.sender_number);
+      return Boolean(
+        (params.userId && o.buyer_id === params.userId) ||
+          (params.customerId && o.buyer_customer_id === params.customerId) ||
+          (userPhone && (oPhone === userPhone || oSender === userPhone)) ||
+          (reqPhone && (oPhone === reqPhone || oSender === reqPhone))
+      );
+    });
+  },
+
+  validateCouponForUser(params: {
+    code: string;
+    user?: Partial<User> | null;
+    buyerPhone?: string;
+    items?: any[];
+    subtotal?: number;
+  }): {
+    valid: boolean;
+    coupon?: Coupon;
+    discountAmount: number;
+    isFreeShipping: boolean;
+    error?: string;
+    code?: string;
+  } {
+    const cleanCode = String(params.code || '').trim().toUpperCase();
+    if (!cleanCode) {
+      return { valid: false, discountAmount: 0, isFreeShipping: false, error: 'Coupon code is required.', code: 'COUPON_REQUIRED' };
+    }
+
+    const couponObj = this.findCouponByCode(cleanCode);
+    if (!couponObj) {
+      return {
+        valid: false,
+        discountAmount: 0,
+        isFreeShipping: false,
+        error: `Coupon "${cleanCode}" does not exist or has been deleted.`,
+        code: 'COUPON_NOT_FOUND',
+      };
+    }
+
+    if (couponObj.status === 'inactive') {
+      return {
+        valid: false,
+        discountAmount: 0,
+        isFreeShipping: false,
+        error: `Coupon "${cleanCode}" is currently inactive. No discount or free shipping applies.`,
+        code: 'COUPON_INACTIVE',
+      };
+    }
+
+    const isFirstOrder = Boolean(couponObj.first_order_only || couponObj.firstOrderOnly);
+    const todayDateStr = new Date().toISOString().split('T')[0];
+
+    if (!isFirstOrder) {
+      if (couponObj.status === 'expired' || (couponObj.expiryDate && todayDateStr > couponObj.expiryDate)) {
+        return {
+          valid: false,
+          discountAmount: 0,
+          isFreeShipping: false,
+          error: `Coupon "${cleanCode}" has expired.`,
+          code: 'COUPON_EXPIRED',
+        };
+      }
+      if (couponObj.startDate && todayDateStr < couponObj.startDate) {
+        return {
+          valid: false,
+          discountAmount: 0,
+          isFreeShipping: false,
+          error: `Coupon "${cleanCode}" is not active yet (Starts on ${couponObj.startDate}).`,
+          code: 'COUPON_NOT_STARTED',
+        };
+      }
+    }
+
+    const totalLimit = Number(couponObj.total_usage_limit ?? couponObj.totalUsageLimit ?? 0);
+    const timesUsed = Number(couponObj.times_used ?? couponObj.timesUsed ?? 0);
+    if (totalLimit > 0 && timesUsed >= totalLimit) {
+      return {
+        valid: false,
+        discountAmount: 0,
+        isFreeShipping: false,
+        error: `Coupon "${cleanCode}" total usage limit (${totalLimit}) has been reached.`,
+        code: 'COUPON_USAGE_LIMIT_REACHED',
+      };
+    }
+
+    const authUser = params.user;
+    if (authUser) {
+      if (
+        this.hasUserUsedCoupon({
+          code: cleanCode,
+          userId: authUser.id,
+          customerId: authUser.customer_id,
+          phone: authUser.phone,
+          buyerPhone: params.buyerPhone,
+        })
+      ) {
+        return {
+          valid: false,
+          discountAmount: 0,
+          isFreeShipping: false,
+          error: `Coupon "${cleanCode}" has already been redeemed on this account (max 1 use per account).`,
+          code: 'COUPON_ALREADY_USED',
+        };
+      }
+    }
+
+    if (isFirstOrder) {
+      if (!authUser || !authUser.created_at) {
+        return {
+          valid: false,
+          discountAmount: 0,
+          isFreeShipping: false,
+          error: `Coupon "${cleanCode}" is valid for eligible new customer accounts only.`,
+          code: 'FIRST_ORDER_ACCOUNT_REQUIRED',
+        };
+      }
+
+      const userJoinTime = new Date(authUser.created_at).getTime();
+      const couponCreatedTime = new Date(couponObj.created_at).getTime();
+      if (!Number.isFinite(userJoinTime) || !Number.isFinite(couponCreatedTime) || userJoinTime < couponCreatedTime) {
+        return {
+          valid: false,
+          discountAmount: 0,
+          isFreeShipping: false,
+          error: `Coupon "${cleanCode}" is only eligible for new accounts created after this promotion launched.`,
+          code: 'ACCOUNT_CREATED_BEFORE_COUPON',
+        };
+      }
+
+      if (
+        this.hasUserPlacedPriorOrder({
+          userId: authUser.id,
+          customerId: authUser.customer_id,
+          phone: authUser.phone,
+          buyerPhone: params.buyerPhone,
+        })
+      ) {
+        return {
+          valid: false,
+          discountAmount: 0,
+          isFreeShipping: false,
+          error: `Coupon "${cleanCode}" is valid for new customers on their first order only.`,
+          code: 'FIRST_ORDER_ONLY',
+        };
+      }
+
+      const deadlineHours = Number(couponObj.popup_deadline_hours ?? couponObj.popupDeadlineHours ?? 0);
+      if (deadlineHours > 0) {
+        const expiresAtMs = userJoinTime + deadlineHours * 3600 * 1000;
+        if (Date.now() > expiresAtMs) {
+          return {
+            valid: false,
+            discountAmount: 0,
+            isFreeShipping: false,
+            error: `Coupon "${cleanCode}" offer validity window (${deadlineHours} hours) has expired.`,
+            code: 'OFFER_WINDOW_EXPIRED',
+          };
+        }
+      }
+    }
+
+    const restriction = String(couponObj.category_restriction || couponObj.categoryRestriction || 'All Categories').trim();
+    const items = Array.isArray(params.items) ? params.items : [];
+    if (restriction && restriction.toLowerCase() !== 'all categories' && items.length > 0) {
+      const targetCategory = restriction.toLowerCase();
+      const allItemsMatch = items.every((rawItem: any) => {
+        const prod = rawItem?.product || rawItem;
+        const pid = String(prod?.id || rawItem?.product_id || '').trim();
+        const dbProd = pid ? products.find((p) => p.id === pid) : undefined;
+        const itemCategory = String(
+          dbProd?.category ||
+            rawItem?.category ||
+            rawItem?.category_name ||
+            prod?.category ||
+            prod?.category_name ||
+            ''
+        )
+          .trim()
+          .toLowerCase();
+        return Boolean(itemCategory && itemCategory === targetCategory);
+      });
+
+      if (!allItemsMatch) {
+        return {
+          valid: false,
+          discountAmount: 0,
+          isFreeShipping: false,
+          error: `Coupon "${cleanCode}" requires all items in your cart to belong to the ${restriction} category.`,
+          code: 'CATEGORY_MISMATCH',
+        };
+      }
+    }
+
+    const subtotal = Number(params.subtotal ?? 0);
+    const minPurchase = Number(couponObj.min_purchase ?? couponObj.minPurchase ?? 0);
+    if (minPurchase > 0 && subtotal < minPurchase) {
+      return {
+        valid: false,
+        discountAmount: 0,
+        isFreeShipping: false,
+        error: `Coupon "${cleanCode}" requires minimum order subtotal of ৳${minPurchase.toLocaleString()}.`,
+        code: 'MIN_PURCHASE_NOT_MET',
+      };
+    }
+
+    let discountAmount = 0;
+    let isFreeShipping = false;
+    const dType = String(couponObj.discount_type || couponObj.discountType || 'percentage');
+    const cVal = Number(couponObj.value || 0);
+    const maxDisc = Number(couponObj.max_discount ?? couponObj.maxDiscount ?? 0);
+
+    if (dType === 'free_shipping') {
+      isFreeShipping = true;
+    } else if (dType === 'percentage') {
+      let disc = Math.round((subtotal * cVal) / 100);
+      if (maxDisc > 0 && disc > maxDisc) disc = maxDisc;
+      discountAmount = Math.max(0, disc);
+    } else if (dType === 'fixed') {
+      discountAmount = Math.max(0, Math.min(subtotal, cVal));
+    }
+
+    return {
+      valid: true,
+      coupon: couponObj,
+      discountAmount,
+      isFreeShipping,
+    };
   },
 
   // ==========================================

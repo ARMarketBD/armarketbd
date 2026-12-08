@@ -19,7 +19,6 @@ import {
   Zap,
   Tag,
   ArrowRight,
-  Gift,
   Users,
   ShieldCheck,
   Eye,
@@ -27,6 +26,7 @@ import {
   Layers,
   Upload,
   Image as ImageIcon,
+  Lock,
 } from 'lucide-react';
 import { CouponItem, couponService, COUPONS_UPDATED_EVENT } from '../../../services/couponService';
 import { categoryService, CategoryItem } from '../../../services/categoryService';
@@ -48,7 +48,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
   const [coupons, setCoupons] = useState<CouponItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterTab, setFilterTab] = useState<'all' | 'active' | 'first_order' | 'giftable' | 'inactive'>('all');
+  const [filterTab, setFilterTab] = useState<'all' | 'active' | 'first_order' | 'inactive'>('all');
   const [categories, setCategories] = useState<CategoryItem[]>([]);
 
   // Modal State
@@ -57,26 +57,23 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
   const [submitting, setSubmitting] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  // Form State (matching screenshot fields)
+  // Form State
   const [formCode, setFormCode] = useState('');
   const [formDiscountType, setFormDiscountType] = useState<'percentage' | 'fixed' | 'free_shipping'>('percentage');
   const [formValue, setFormValue] = useState<string>('0.00');
 
   // Retention Triggers
   const [formFirstOrderOnly, setFormFirstOrderOnly] = useState(false);
-  const [formGiftableSystem, setFormGiftableSystem] = useState(false);
-  const [formIntentionStrategy, setFormIntentionStrategy] = useState('Manual Usage');
 
   // Funding & Marketplace Logic
   const [formFundedBy, setFormFundedBy] = useState('Admin (Platform)');
   const [formSellerType, setFormSellerType] = useState('All Merchants');
   const [formCategoryRestriction, setFormCategoryRestriction] = useState('All Categories');
 
-  // Usage Limits & Validity
+  // Usage Limits & Validity (Per User Limit is strictly enforced as 1 automatically)
   const [formMinPurchase, setFormMinPurchase] = useState('0');
   const [formMaxDiscount, setFormMaxDiscount] = useState('');
   const [formTotalUsageLimit, setFormTotalUsageLimit] = useState('100');
-  const [formPerUserLimit, setFormPerUserLimit] = useState('1');
   const [formStartDate, setFormStartDate] = useState('');
   const [formExpiryDate, setFormExpiryDate] = useState('');
   const [formPopupDeadlineHours, setFormPopupDeadlineHours] = useState('24');
@@ -132,15 +129,12 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
     setFormDiscountType('percentage');
     setFormValue('0.00');
     setFormFirstOrderOnly(false);
-    setFormGiftableSystem(false);
-    setFormIntentionStrategy('Manual Usage');
     setFormFundedBy('Admin (Platform)');
     setFormSellerType('All Merchants');
     setFormCategoryRestriction('All Categories');
     setFormMinPurchase('0');
     setFormMaxDiscount('');
     setFormTotalUsageLimit('100');
-    setFormPerUserLimit('1');
 
     const todayStr = new Date().toISOString().split('T')[0];
     const expiryStr = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0];
@@ -161,17 +155,16 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
     setFormDiscountType(coupon.discountType);
     setFormValue(coupon.value.toString());
     setFormFirstOrderOnly(coupon.firstOrderOnly);
-    setFormGiftableSystem(coupon.giftableSystem);
-    setFormIntentionStrategy(coupon.intentionStrategy || 'Manual Usage');
     setFormFundedBy(coupon.fundedBy || 'Admin (Platform)');
     setFormSellerType(coupon.sellerType || 'All Merchants');
     setFormCategoryRestriction(coupon.categoryRestriction || 'All Categories');
     setFormMinPurchase(coupon.minPurchase?.toString() || '0');
     setFormMaxDiscount(coupon.maxDiscount !== undefined ? coupon.maxDiscount.toString() : '');
     setFormTotalUsageLimit(coupon.totalUsageLimit?.toString() || '100');
-    setFormPerUserLimit(coupon.perUserLimit?.toString() || '1');
-    setFormStartDate(coupon.startDate || '');
-    setFormExpiryDate(coupon.expiryDate || '');
+    const todayStr = new Date().toISOString().split('T')[0];
+    const expiryStr = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0];
+    setFormStartDate(coupon.startDate || todayStr);
+    setFormExpiryDate(coupon.expiryDate || expiryStr);
     setFormPopupDeadlineHours(coupon.popupDeadlineHours?.toString() || '24');
     setFormPromoteBannerPopup(coupon.promoteBannerPopup || false);
     setFormBannerImage(coupon.bannerImage || '');
@@ -194,25 +187,35 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
       return;
     }
 
+    if (!formFirstOrderOnly && (!formStartDate || !formExpiryDate)) {
+      onShowToast('⚠️ Please provide Start Date and Expiry Date.');
+      return;
+    }
+
+    if (formFirstOrderOnly && formStatus === 'active' && activeFirstOrderCoupon) {
+      onShowToast(
+        `⚠️ Active coupon "${activeFirstOrderCoupon.code}" already has First Order Only enabled. Turn off First Order Only on "${activeFirstOrderCoupon.code}" or set it to Inactive first.`
+      );
+      return;
+    }
+
     setSubmitting(true);
     const payload: Partial<CouponItem> = {
       code: formCode.trim().toUpperCase(),
       discountType: formDiscountType,
       value: parsedVal,
       firstOrderOnly: formFirstOrderOnly,
-      giftableSystem: formGiftableSystem,
-      intentionStrategy: formIntentionStrategy,
       fundedBy: formFundedBy,
       sellerType: formSellerType,
       categoryRestriction: formCategoryRestriction,
       minPurchase: parseFloat(formMinPurchase) || 0,
       maxDiscount: formMaxDiscount ? parseFloat(formMaxDiscount) : undefined,
       totalUsageLimit: parseInt(formTotalUsageLimit, 10) || 100,
-      perUserLimit: parseInt(formPerUserLimit, 10) || 1,
-      startDate: formStartDate,
-      expiryDate: formExpiryDate,
+      perUserLimit: 1,
+      startDate: formFirstOrderOnly ? '' : formStartDate,
+      expiryDate: formFirstOrderOnly ? '' : formExpiryDate,
       popupDeadlineHours: parseInt(formPopupDeadlineHours, 10) || 24,
-      promoteBannerPopup: formFirstOrderOnly ? true : formPromoteBannerPopup,
+      promoteBannerPopup: formPromoteBannerPopup,
       bannerImage: formBannerImage,
       status: formStatus,
     };
@@ -320,15 +323,13 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       const matchCode = c.code.toLowerCase().includes(q);
-      const matchStrat = c.intentionStrategy?.toLowerCase().includes(q);
       const matchCat = c.categoryRestriction?.toLowerCase().includes(q);
       const matchFund = c.fundedBy?.toLowerCase().includes(q);
-      if (!matchCode && !matchStrat && !matchCat && !matchFund) return false;
+      if (!matchCode && !matchCat && !matchFund) return false;
     }
 
     if (filterTab === 'active') return c.status === 'active';
     if (filterTab === 'first_order') return c.firstOrderOnly;
-    if (filterTab === 'giftable') return c.giftableSystem;
     if (filterTab === 'inactive') return c.status === 'inactive' || c.status === 'expired';
     return true;
   });
@@ -342,7 +343,14 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
   // Top Metrics
   const activeCount = coupons.filter((c) => c.status === 'active').length;
   const totalUses = coupons.reduce((sum, c) => sum + (c.timesUsed || 0), 0);
-  const bannerPopupCount = coupons.filter((c) => c.promoteBannerPopup && c.status === 'active').length;
+  const bannerPopupCount = coupons.filter((c) => c.firstOrderOnly && c.promoteBannerPopup && c.status === 'active').length;
+
+  // Single Active "First Order Only" Coupon Rule
+  const activeFirstOrderCoupon = coupons.find(
+    (c) => Boolean(c.firstOrderOnly) && c.status === 'active' && c.id !== editingCoupon?.id
+  );
+  const isFirstOrderToggleLocked = Boolean(activeFirstOrderCoupon) && !formFirstOrderOnly;
+  const isActivateStatusLocked = Boolean(activeFirstOrderCoupon) && formFirstOrderOnly;
 
   return (
     <div className="space-y-6">
@@ -437,7 +445,6 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
             { key: 'all', label: 'All Coupons', count: coupons.length },
             { key: 'active', label: 'Active', count: activeCount },
             { key: 'first_order', label: 'First Order Only', count: coupons.filter((c) => c.firstOrderOnly).length },
-            { key: 'giftable', label: 'Giftable System', count: coupons.filter((c) => c.giftableSystem).length },
             { key: 'inactive', label: 'Inactive / Expired', count: coupons.filter((c) => c.status !== 'active').length },
           ].map((tab) => {
             const isActive = filterTab === tab.key;
@@ -472,7 +479,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search code, strategy, category..."
+            placeholder="Search code, category, funding..."
             className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-teal-500/10 bg-slate-50/50 hover:bg-white transition-all font-medium placeholder:text-slate-400"
           />
           {searchQuery && (
@@ -580,21 +587,16 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     {/* Retention Triggers */}
                     <td className="py-3.5 px-3">
                       <div className="flex flex-wrap gap-1 max-w-xs">
-                        {coupon.firstOrderOnly && (
+                        {coupon.firstOrderOnly ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                             <Trophy className="w-2.5 h-2.5" />
-                            First Order
+                            First Order Only
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                            All Eligible Accounts
                           </span>
                         )}
-                        {coupon.giftableSystem && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
-                            <Gift className="w-2.5 h-2.5" />
-                            Giftable
-                          </span>
-                        )}
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                          {coupon.intentionStrategy || 'Manual Usage'}
-                        </span>
                       </div>
                     </td>
 
@@ -627,17 +629,24 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                         />
                       </div>
                       <div className="text-[10px] text-slate-400 mt-0.5">
-                        Max {coupon.perUserLimit} per buyer
+                        Max 1 per account
                       </div>
                     </td>
 
                     {/* Validity */}
                     <td className="py-3.5 px-3 font-mono text-[11px] text-slate-600">
-                      <div>Start: {coupon.startDate || 'Immediate'}</div>
-                      <div className="text-slate-900 font-bold">Exp: {coupon.expiryDate}</div>
-                      {coupon.popupDeadlineHours && (
-                        <div className="text-[10px] text-teal-800 font-sans font-semibold">
-                          Window: {coupon.popupDeadlineHours}h
+                      {coupon.firstOrderOnly ? (
+                        <div>
+                          <div className="text-emerald-700 font-sans font-bold">Active until disabled</div>
+                          <div className="text-[10px] text-slate-400 font-sans">No calendar expiry</div>
+                          <div className="text-[10px] text-teal-800 font-sans font-semibold mt-0.5">
+                            Window: {coupon.popupDeadlineHours || 24}h
+                          </div>
+                        </div>
+                      ) : (
+                        <div>
+                          <div>Start: {coupon.startDate || 'Immediate'}</div>
+                          <div className="text-slate-900 font-bold">Exp: {coupon.expiryDate}</div>
                         </div>
                       )}
                     </td>
@@ -648,7 +657,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                         <span className="inline-flex items-center text-[10px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
                           Inactive
                         </span>
-                      ) : coupon.promoteBannerPopup ? (
+                      ) : coupon.firstOrderOnly && coupon.promoteBannerPopup ? (
                         <div>
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-[#008080] border border-teal-200">
                             <span className="w-1.5 h-1.5 rounded-full bg-[#008080] animate-ping" />
@@ -852,99 +861,79 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                   </div>
                 )}
 
-                {/* 2. CARD: RETENTION TRIGGERS (Green/Mint border rounded box matching screenshot) */}
+                {/* 2. CARD: RETENTION TRIGGERS */}
                 <div className="rounded-2xl border border-emerald-300/80 bg-emerald-50/20 p-4 space-y-3">
                   <div className="flex items-center gap-1.5 text-emerald-800 font-extrabold text-[11px] uppercase tracking-wider">
                     <Trophy className="w-3.5 h-3.5 text-emerald-600" />
                     <span>RETENTION TRIGGERS</span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
-                    {/* First Order Only Switch */}
-                    <div className="bg-white/90 p-3 rounded-xl border border-emerald-200/70 flex items-center justify-between shadow-2xs">
-                      <div>
-                        <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                          <span>First Order Only</span>
-                          {formFirstOrderOnly && (
-                            <span className="text-[9px] font-black uppercase text-[#008080] bg-teal-50 px-1.5 py-0.5 rounded-full border border-teal-200">
-                              New Customer Popup
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[10px] text-slate-500 font-medium">
-                          Auto-triggers banner popup when new customer creates account
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const nextVal = !formFirstOrderOnly;
-                          setFormFirstOrderOnly(nextVal);
-                          if (nextVal) {
-                            setFormPromoteBannerPopup(true);
-                            if (!formPopupDeadlineHours || formPopupDeadlineHours === '0') {
-                              setFormPopupDeadlineHours('24');
-                            }
-                          }
-                        }}
-                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          formFirstOrderOnly ? 'bg-[#008080]' : 'bg-slate-300'
-                        }`}
-                        title="Auto-trigger welcome banner popup on customer dashboard for new accounts"
-                      >
-                        <span
-                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                            formFirstOrderOnly ? 'translate-x-4' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                    </div>
-
-                    {/* Giftable System Switch */}
-                    <div className="bg-white/90 p-3 rounded-xl border border-emerald-200/70 flex items-center justify-between shadow-2xs">
-                      <div>
-                        <div className="text-xs font-bold text-slate-800">Giftable System</div>
-                        <div className="text-[10px] text-slate-400 font-medium">Transfer to others</div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setFormGiftableSystem(!formGiftableSystem)}
-                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          formGiftableSystem ? 'bg-[#008080]' : 'bg-slate-300'
-                        }`}
-                      >
-                        <span
-                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                            formGiftableSystem ? 'translate-x-4' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                    </div>
-
-                    {/* INTENTION STRATEGY Dropdown */}
+                  {/* First Order Only Switch */}
+                  <div className={`p-3.5 rounded-xl border flex items-center justify-between gap-4 shadow-2xs ${
+                    isFirstOrderToggleLocked
+                      ? 'bg-slate-100/80 border-slate-200'
+                      : 'bg-white/90 border-emerald-200/70'
+                  }`}>
                     <div>
-                      <label className="block text-[10px] font-black uppercase tracking-wider text-emerald-800 mb-1">
-                        INTENTION STRATEGY
-                      </label>
-                      <div className="relative">
-                        <select
-                          value={formIntentionStrategy}
-                          onChange={(e) => setFormIntentionStrategy(e.target.value)}
-                          className="w-full px-3 py-2.5 text-xs font-medium rounded-xl border border-emerald-300/80 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-teal-500/10 bg-white text-slate-800 appearance-none shadow-2xs pr-8 cursor-pointer"
-                        >
-                          <option value="Manual Usage">Manual Usage</option>
-                          <option value="Cart Abandonment">Cart Abandonment</option>
-                          <option value="Exit Intent Popup">Exit Intent Popup</option>
-                          <option value="Welcome Signup Streak">Welcome Signup Streak</option>
-                        </select>
-                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
-                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-                          </svg>
-                        </div>
+                      <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                        <span>First Order Only</span>
+                        {formFirstOrderOnly && (
+                          <span className="text-[9px] font-black uppercase text-[#008080] bg-teal-50 px-1.5 py-0.5 rounded-full border border-teal-200">
+                            New Account Offer
+                          </span>
+                        )}
+                        {isFirstOrderToggleLocked && activeFirstOrderCoupon && (
+                          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded-full border border-amber-200">
+                            <Lock className="w-2.5 h-2.5" />
+                            Locked ({activeFirstOrderCoupon.code} Active)
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                        Valid once for newly registered customer accounts created after this coupon launches. Calendar dates are hidden and the coupon stays active until manually disabled.
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      disabled={isFirstOrderToggleLocked}
+                      aria-disabled={isFirstOrderToggleLocked}
+                      onClick={() => {
+                        if (isFirstOrderToggleLocked) return;
+                        const nextVal = !formFirstOrderOnly;
+                        setFormFirstOrderOnly(nextVal);
+                        if (nextVal && (!formPopupDeadlineHours || formPopupDeadlineHours === '0')) {
+                          setFormPopupDeadlineHours('24');
+                        }
+                      }}
+                      className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                        isFirstOrderToggleLocked
+                          ? 'bg-slate-200 cursor-not-allowed opacity-60'
+                          : formFirstOrderOnly
+                          ? 'bg-[#008080] cursor-pointer'
+                          : 'bg-slate-300 cursor-pointer'
+                      }`}
+                      title={
+                        isFirstOrderToggleLocked && activeFirstOrderCoupon
+                          ? `Locked: Active coupon "${activeFirstOrderCoupon.code}" already has First Order Only enabled.`
+                          : 'Restrict coupon to first orders of new customer accounts created after launch'
+                      }
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          formFirstOrderOnly ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
                   </div>
+
+                  {activeFirstOrderCoupon && (
+                    <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 text-[11px] text-amber-900 flex items-start gap-2">
+                      <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>First Order Only Locked:</strong> Another active coupon (<strong>{activeFirstOrderCoupon.code}</strong>) already has First Order Only enabled. Turn off First Order Only on <strong>{activeFirstOrderCoupon.code}</strong> or set it to Inactive to unlock this option.
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* 3. CARD: FUNDING & MARKETPLACE LOGIC + USAGE LIMITS & VALIDITY */}
@@ -1039,8 +1028,8 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                       <span>USAGE LIMITS & VALIDITY</span>
                     </div>
 
-                    {/* 4 Numbers Row: MIN PURCHASE, MAX DISCOUNT, TOTAL USAGE LIMIT, PER USER LIMIT */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {/* 3 Numbers Row: MIN PURCHASE, MAX DISCOUNT, TOTAL USAGE LIMIT (Per User Limit enforced as 1 automatically) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block text-[10px] font-bold text-slate-700 mb-1 uppercase">
                           MIN PURCHASE
@@ -1083,55 +1072,49 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                           className="w-full px-3 py-2 text-xs font-mono font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900"
                         />
                       </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-700 mb-1 uppercase">
-                          PER USER LIMIT
-                        </label>
-                        <input
-                          type="number"
-                          min="1"
-                          value={formPerUserLimit}
-                          onChange={(e) => setFormPerUserLimit(e.target.value)}
-                          placeholder="1"
-                          required
-                          className="w-full px-3 py-2 text-xs font-mono font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900"
-                        />
-                      </div>
                     </div>
 
-                    {/* 2 Dates Row: Start Date, Expiry Date */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                          Start Date
-                        </label>
-                        <div className="relative">
-                          <input
-                            type="date"
-                            value={formStartDate}
-                            onChange={(e) => setFormStartDate(e.target.value)}
-                            required
-                            className="w-full px-3 py-2 text-xs font-mono font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900"
-                          />
-                        </div>
+                    {/* 2 Dates Row: Hidden when First Order Only is ON */}
+                    {formFirstOrderOnly ? (
+                      <div className="mt-3 p-3 rounded-xl bg-teal-50/70 border border-teal-200/80 text-[11px] text-teal-900 flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#008080] shrink-0" />
+                        <span>
+                          <strong>No Calendar Expiry:</strong> Start Date and Expiry Date are hidden while <strong>First Order Only</strong> is ON. This coupon remains active until manually disabled or deleted by an Admin, and max 1 redemption per account is enforced automatically.
+                        </span>
                       </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                            Start Date
+                          </label>
+                          <div className="relative">
+                            <input
+                              type="date"
+                              value={formStartDate}
+                              onChange={(e) => setFormStartDate(e.target.value)}
+                              required={!formFirstOrderOnly}
+                              className="w-full px-3 py-2 text-xs font-mono font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900"
+                            />
+                          </div>
+                        </div>
 
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                          Expiry Date
-                        </label>
-                        <div className="relative">
-                          <input
-                            type="date"
-                            value={formExpiryDate}
-                            onChange={(e) => setFormExpiryDate(e.target.value)}
-                            required
-                            className="w-full px-3 py-2 text-xs font-mono font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900"
-                          />
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                            Expiry Date
+                          </label>
+                          <div className="relative">
+                            <input
+                              type="date"
+                              value={formExpiryDate}
+                              onChange={(e) => setFormExpiryDate(e.target.value)}
+                              required={!formFirstOrderOnly}
+                              className="w-full px-3 py-2 text-xs font-mono font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900"
+                            />
+                          </div>
                         </div>
                       </div>
-                    </div>
+                    )}
                   </div>
                 </div>
 
@@ -1150,7 +1133,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                         )}
                       </div>
                       <div className="text-[11px] text-slate-500 font-medium mt-0.5">
-                        Trigger an interactive promotional banner popup on customer dashboard for Welcome/First-Order or Giftable system coupons
+                        Show a promotional banner popup with live countdown timer on eligible new customers&apos; dashboards when First Order Only is enabled
                       </div>
                     </div>
 
@@ -1298,41 +1281,56 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                 </div>
 
                 {/* Campaign Status (Active / Inactive) */}
-                <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-800">
-                      Campaign Status
-                    </label>
-                    <p className="text-[10px] text-slate-500">
-                      Active coupons are live across platform. Inactive coupons are removed from customer dashboards and discounts are disabled.
+                <div className="pt-2 border-t border-slate-200/80 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-800">
+                        Campaign Status
+                      </label>
+                      <p className="text-[10px] text-slate-500">
+                        Active coupons are live across platform. Inactive coupons are removed from customer dashboards and discounts are disabled.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={isActivateStatusLocked}
+                        onClick={() => !isActivateStatusLocked && setFormStatus('active')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors flex items-center gap-1.5 ${
+                          isActivateStatusLocked
+                            ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-60'
+                            : formStatus === 'active'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-300 shadow-2xs cursor-pointer'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 cursor-pointer'
+                        }`}
+                        title={
+                          isActivateStatusLocked && activeFirstOrderCoupon
+                            ? `Cannot activate while "${activeFirstOrderCoupon.code}" has First Order Only active.`
+                            : undefined
+                        }
+                      >
+                        <span className={`w-2 h-2 rounded-full ${formStatus === 'active' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`} />
+                        Active
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFormStatus('inactive')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                          formStatus === 'inactive'
+                            ? 'bg-slate-100 text-slate-700 border-slate-300 shadow-2xs'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className={`w-2 h-2 rounded-full ${formStatus === 'inactive' ? 'bg-slate-500' : 'bg-slate-300'}`} />
+                        Inactive
+                      </button>
+                    </div>
+                  </div>
+                  {isActivateStatusLocked && activeFirstOrderCoupon && (
+                    <p className="text-[10px] text-amber-800 font-medium">
+                      Cannot set this First Order Only coupon to Active while <strong>{activeFirstOrderCoupon.code}</strong> is already active. Turn off First Order Only above or deactivate <strong>{activeFirstOrderCoupon.code}</strong> first.
                     </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setFormStatus('active')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
-                        formStatus === 'active'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-300 shadow-2xs'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span className={`w-2 h-2 rounded-full ${formStatus === 'active' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`} />
-                      Active
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormStatus('inactive')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
-                        formStatus === 'inactive'
-                          ? 'bg-slate-100 text-slate-700 border-slate-300 shadow-2xs'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span className={`w-2 h-2 rounded-full ${formStatus === 'inactive' ? 'bg-slate-500' : 'bg-slate-300'}`} />
-                      Inactive
-                    </button>
-                  </div>
+                  )}
                 </div>
 
                 {/* 5. FOOTER BUTTONS: CANCEL & LAUNCH ECOSYSTEM (Matching Screenshot) */}

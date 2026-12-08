@@ -20,6 +20,7 @@ import {
   X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { OtpInputBoxes } from '../components/OtpInputBoxes';
 
 export type SellerCategoryType = 'retailer' | 'wholesaler' | 'importer';
 
@@ -34,7 +35,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
   onNavigatePage,
   onShowToast,
 }) => {
-  const { user, isAuthenticated, register } = useAuth();
+  const { user, isAuthenticated, register, verifyRegistrationOtp, resendOtp } = useAuth();
 
   // Redirect authenticated users away from seller registration form
   React.useEffect(() => {
@@ -92,6 +93,13 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [otpStep, setOtpStep] = useState(false);
+  const [otpPhone, setOtpPhone] = useState('');
+  const [otpPhoneMasked, setOtpPhoneMasked] = useState('');
+  const [otpExpiresIn, setOtpExpiresIn] = useState(15);
+  const [otpCooldown, setOtpCooldown] = useState(60);
+  const [otpResending, setOtpResending] = useState(false);
+  const [otpSuccessMessage, setOtpSuccessMessage] = useState<string | null>(null);
 
   // Password Strength Live Requirements Validation
   const hasMinLength = password.length >= 8;
@@ -162,7 +170,17 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
         business_type: currentCategory.key,
       });
 
-      if (res.success) {
+      if (res.success && res.requiresOtp && res.phone) {
+        setOtpPhone(res.phone);
+        setOtpPhoneMasked(res.phoneMasked || res.phone);
+        setOtpExpiresIn(res.expiresInMinutes || 15);
+        setOtpCooldown(res.cooldownSeconds || 60);
+        setOtpSuccessMessage(res.message || `Verification OTP sent to ${res.phoneMasked || res.phone}.`);
+        setOtpStep(true);
+        if (onShowToast) {
+          onShowToast('Verification OTP sent to your mobile number!');
+        }
+      } else if (res.success) {
         if (onShowToast) {
           onShowToast(`Seller account registered successfully as ${currentCategory.key}! Redirecting to seller dashboard...`);
         }
@@ -176,6 +194,52 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
       setErrorMessage('An unexpected network error occurred during seller registration.');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleVerifySellerOtp = async (otpCode: string) => {
+    setErrorMessage('');
+    setOtpSuccessMessage(null);
+    setIsSubmitting(true);
+    try {
+      const res = await verifyRegistrationOtp(otpPhone, otpCode);
+      if (res.success && res.user) {
+        if (onShowToast) {
+          onShowToast(`Mobile verified! Seller account activated as ${currentCategory.key}.`);
+        }
+        const targetPage = `seller-${category}-dashboard`;
+        const targetUrl = `/seller/${category}/dashboard`;
+        onNavigatePage(targetPage, targetUrl);
+      } else {
+        setErrorMessage(res.error || 'Invalid or expired OTP.');
+      }
+    } catch {
+      setErrorMessage('Network error during OTP verification.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendSellerOtp = async (): Promise<boolean> => {
+    setErrorMessage('');
+    setOtpSuccessMessage(null);
+    setOtpResending(true);
+    try {
+      const res = await resendOtp(otpPhone, 'registration');
+      if (res.success) {
+        setOtpExpiresIn(res.expiresInMinutes || 15);
+        setOtpCooldown(res.cooldownSeconds || 60);
+        setOtpSuccessMessage(res.message || 'A new verification code has been sent.');
+        if (onShowToast) onShowToast('OTP resent successfully.');
+        return true;
+      }
+      setErrorMessage(res.error || 'Unable to resend OTP.');
+      return false;
+    } catch {
+      setErrorMessage('Network error while resending OTP.');
+      return false;
+    } finally {
+      setOtpResending(false);
     }
   };
 
@@ -246,6 +310,28 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
               </div>
             )}
 
+            {otpStep ? (
+              <OtpInputBoxes
+                title={`Verify ${currentCategory.key} Mobile Number`}
+                subtitle="Enter the 6-digit SMS code to verify your mobile number and activate your merchant account."
+                phoneMasked={otpPhoneMasked}
+                expiresInMinutes={otpExpiresIn}
+                initialCooldownSeconds={otpCooldown}
+                loading={isSubmitting}
+                resending={otpResending}
+                errorMessage={null}
+                successMessage={otpSuccessMessage}
+                submitLabel="Verify & Activate Seller Account"
+                onVerify={handleVerifySellerOtp}
+                onResend={handleResendSellerOtp}
+                onBack={() => {
+                  setOtpStep(false);
+                  setErrorMessage('');
+                  setOtpSuccessMessage(null);
+                }}
+                backLabel="Edit merchant details"
+              />
+            ) : (
             <form onSubmit={handleRegisterSubmit} className="space-y-5">
               
               {/* 1. BUSINESS TYPE (LOCKED FIELD) */}
@@ -476,6 +562,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
               </div>
 
             </form>
+            )}
 
             {/* Escrow Footer info */}
             <div className="pt-4 border-t border-slate-100 flex items-center gap-3 text-slate-500 text-xs">

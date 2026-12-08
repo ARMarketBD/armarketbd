@@ -20,6 +20,8 @@ import { parsePaginationQuery, paginateArray } from '../utils/pagination';
 import { getCommissionFreeStatus } from '../../src/utils/commissionFree';
 import { validateImporterProductConfig } from '../../src/utils/importShipping';
 import { isProductLowStock } from '../../src/utils/inventory';
+import { MAX_PRODUCT_IMAGES, normalizeProductMediaInput } from '../utils/productMedia';
+import { dispatchOrderStatusNotifications } from '../services/notificationDispatchService';
 
 export const sellerRouter = Router();
 
@@ -340,6 +342,8 @@ sellerRouter.post('/products', (req: Request, res: Response): void => {
       stock = 10,
       status = 'active',
       image_url,
+      image_urls,
+      images,
       sku,
       brand,
       badge,
@@ -347,7 +351,6 @@ sellerRouter.post('/products', (req: Request, res: Response): void => {
       moq,
       video_url,
       supplier_location,
-      is_featured,
       special_offer_id,
       meta_title,
       meta_keywords,
@@ -407,6 +410,24 @@ sellerRouter.post('/products', (req: Request, res: Response): void => {
 
     const validStatus = ['active', 'draft', 'archived'].includes(status) ? status : 'active';
     const sanitizedAttrs = sanitizeProductAttributes(req.body);
+    const mediaResult = normalizeProductMediaInput({
+      image_url,
+      image_urls,
+      images,
+      fallbackImageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80',
+    });
+    if (mediaResult.exceededLimit) {
+      res.status(400).json({
+        error: `Maximum ${MAX_PRODUCT_IMAGES} product images are allowed.`,
+      });
+      return;
+    }
+    if (mediaResult.invalidUrls.length > 0) {
+      res.status(400).json({
+        error: 'One or more product image URLs are invalid.',
+      });
+      return;
+    }
 
     const newProduct = db.createProduct({
       seller_id: seller.id,
@@ -418,7 +439,8 @@ sellerRouter.post('/products', (req: Request, res: Response): void => {
       category: category.trim(),
       stock: parsedStock,
       status: validStatus as 'active' | 'draft' | 'archived',
-      image_url: image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80',
+      image_url: mediaResult.image_url,
+      image_urls: mediaResult.image_urls,
       sku: sku ? String(sku).trim() : undefined,
       brand: brand ? String(brand).trim() : undefined,
       badge: badge ? String(badge).trim() : undefined,
@@ -426,7 +448,8 @@ sellerRouter.post('/products', (req: Request, res: Response): void => {
       moq: isImporterSeller ? importerNormalized.minimum_order_quantity : (moq ? parseInt(moq, 10) : 1),
       video_url: video_url ? String(video_url).trim() : undefined,
       supplier_location: supplier_location ? String(supplier_location).trim() : undefined,
-      is_featured: Boolean(is_featured),
+      // Featured Product Listing cannot be set from Seller Add Product form; controlled via Manage Products
+      is_featured: false,
       special_offer_id: special_offer_id ? String(special_offer_id).trim() : undefined,
       meta_title: meta_title ? String(meta_title).trim() : undefined,
       meta_keywords: meta_keywords ? String(meta_keywords).trim() : undefined,
@@ -477,6 +500,8 @@ sellerRouter.put('/products/:id', (req: Request, res: Response): void => {
       stock,
       status,
       image_url,
+      image_urls,
+      images,
       sku,
       brand,
       badge,
@@ -516,7 +541,28 @@ sellerRouter.put('/products/:id', (req: Request, res: Response): void => {
     if (status && ['active', 'out_of_stock', 'draft', 'archived'].includes(status)) {
       updates.status = status;
     }
-    if (image_url) updates.image_url = image_url;
+    if (image_urls !== undefined || images !== undefined || image_url !== undefined) {
+      const mediaResult = normalizeProductMediaInput({
+        image_url,
+        image_urls,
+        images,
+        fallbackImageUrl: existingProduct.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80',
+      });
+      if (mediaResult.exceededLimit) {
+        res.status(400).json({
+          error: `Maximum ${MAX_PRODUCT_IMAGES} product images are allowed.`,
+        });
+        return;
+      }
+      if (mediaResult.invalidUrls.length > 0) {
+        res.status(400).json({
+          error: 'One or more product image URLs are invalid.',
+        });
+        return;
+      }
+      updates.image_url = mediaResult.image_url;
+      updates.image_urls = mediaResult.image_urls;
+    }
     if (sku !== undefined) updates.sku = String(sku).trim() || undefined;
     if (brand !== undefined) updates.brand = String(brand).trim() || undefined;
     if (badge !== undefined) updates.badge = String(badge).trim() || undefined;
@@ -1156,17 +1202,16 @@ function executeOrderStatusTransition(
     };
   }
 
+  const previousStatus = String(order.status || 'pending').toLowerCase();
   const updatedOrder = db.updateOrder(order.id, updates);
 
-  // Notify buyer (English)
-  if (updatedOrder?.buyer_id) {
-    const cleanBuyerOrderId = updatedOrder.id.startsWith('#') ? updatedOrder.id : `#${updatedOrder.id}`;
-    db.addUserNotification(
-      updatedOrder.buyer_id,
-      `Your order ${cleanBuyerOrderId} status has been updated to: ${newStatus.toUpperCase()}`,
-      'success',
-      `Order Status: ${newStatus.toUpperCase()}`
-    );
+  if (updatedOrder) {
+    dispatchOrderStatusNotifications({
+      order: updatedOrder,
+      previousStatus,
+      newStatus,
+      actorRole: 'seller',
+    });
   }
 
   // Real-time notification for admin in 100% English

@@ -209,6 +209,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   // Delete Product Confirmation State
   const [productToDelete, setProductToDelete] = useState<any | null>(null);
   const [isDeletingProduct, setIsDeletingProduct] = useState(false);
+  const [togglingFeaturedProductId, setTogglingFeaturedProductId] = useState<string | null>(null);
 
   // Product Table Actions Dropdown State (Floating Fixed Popover)
   const [activeProductDropdownId, setActiveProductDropdownId] = useState<string | null>(null);
@@ -319,6 +320,40 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       onShowToast('Network error deleting product.');
     } finally {
       setIsDeletingProduct(false);
+    }
+  };
+
+  const handleToggleSellerFeatured = async (prod: any) => {
+    if (!prod?.id || togglingFeaturedProductId) return;
+    const nextFeatured = !Boolean(prod.is_featured);
+    setTogglingFeaturedProductId(prod.id);
+    try {
+      const res = await fetch(`/api/seller/products/${prod.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ is_featured: nextFeatured }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSellerProducts((prev) =>
+          prev.map((item) =>
+            item.id === prod.id ? { ...item, ...(data.product || {}), is_featured: nextFeatured } : item
+          )
+        );
+        window.dispatchEvent(new CustomEvent('products-updated'));
+        onShowToast(
+          nextFeatured
+            ? `"${prod.title}" enabled in Featured Product Listing.`
+            : `"${prod.title}" removed from Featured Product Listing.`
+        );
+      } else {
+        onShowToast(data.error || 'Failed to update Featured Product Listing status.');
+      }
+    } catch {
+      onShowToast('Network error updating Featured Product Listing status.');
+    } finally {
+      setTogglingFeaturedProductId(null);
     }
   };
 
@@ -4293,7 +4328,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             <tr key={p.id} className="hover:bg-slate-50/50 transition-colors">
                             <td className="py-3.5 px-4 flex items-center gap-3">
                               <OptimizedImage
-                                src={p.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=80&q=80'}
+                                src={p.image_url || p.image_urls?.[0] || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=80&q=80'}
                                 alt={p.title}
                                 className="w-10 h-10 rounded-lg object-cover bg-slate-100 border border-slate-200 shrink-0"
                               />
@@ -4301,19 +4336,26 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                 <h4 className="font-bold text-slate-900 truncate max-w-[200px]" title={p.title}>
                                   {p.title}
                                 </h4>
-                                <span className={`text-[10px] font-semibold ${
-                                  (parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
-                                    ? 'text-rose-600'
-                                    : (parseInt(String(p.stock), 10) || 0) <= LOW_STOCK_THRESHOLD
-                                    ? 'text-amber-700'
-                                    : 'text-slate-400 capitalize'
-                                }`}>
-                                  {(parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
-                                    ? 'Out of Stock · Hidden'
-                                    : (parseInt(String(p.stock), 10) || 0) <= LOW_STOCK_THRESHOLD
-                                    ? 'Low Stock'
-                                    : p.status || 'active'}
-                                </span>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className={`text-[10px] font-semibold ${
+                                    (parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
+                                      ? 'text-rose-600'
+                                      : (parseInt(String(p.stock), 10) || 0) <= LOW_STOCK_THRESHOLD
+                                      ? 'text-amber-700'
+                                      : 'text-slate-400 capitalize'
+                                  }`}>
+                                    {(parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
+                                      ? 'Out of Stock · Hidden'
+                                      : (parseInt(String(p.stock), 10) || 0) <= LOW_STOCK_THRESHOLD
+                                      ? 'Low Stock'
+                                      : p.status || 'active'}
+                                  </span>
+                                  {(p.image_urls?.length || 0) > 1 && (
+                                    <span className="text-[9px] font-bold text-[#008080] bg-teal-50 px-1.5 py-0.2 rounded">
+                                      {p.image_urls.length} photos
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </td>
                             <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500">
@@ -4355,11 +4397,22 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                     {p.badge}
                                   </span>
                                 )}
-                                {p.is_featured && (
-                                  <span className="inline-flex px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase bg-amber-500 text-white shadow-2xs">
-                                    FEATURED
-                                  </span>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleSellerFeatured(p)}
+                                  disabled={togglingFeaturedProductId === p.id}
+                                  aria-pressed={Boolean(p.is_featured)}
+                                  aria-label={`Toggle Featured Product Listing for ${p.title}`}
+                                  title="Toggle Featured Product Listing"
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-black uppercase border transition-all cursor-pointer disabled:opacity-50 ${
+                                    p.is_featured
+                                      ? 'bg-amber-500 text-white border-amber-600 shadow-2xs hover:bg-amber-600'
+                                      : 'bg-slate-100 text-slate-600 border-slate-200 hover:border-[#008080] hover:text-[#008080] hover:bg-teal-50'
+                                  }`}
+                                >
+                                  <Star className={`w-2.5 h-2.5 ${p.is_featured ? 'fill-white text-white' : ''}`} />
+                                  <span>{p.is_featured ? 'FEATURED ON' : 'SET FEATURED'}</span>
+                                </button>
                               </div>
                             </td>
                             <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -4412,6 +4465,18 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                       >
                                         <Edit2 className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#008080]" />
                                         <span>Edit Product</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setActiveProductDropdownId(null);
+                                          setProductDropdownPosition(null);
+                                          handleToggleSellerFeatured(p);
+                                        }}
+                                        className="w-full px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 flex items-center gap-2 transition-colors cursor-pointer border-t border-slate-100"
+                                      >
+                                        <Star className={`w-3.5 h-3.5 ${p.is_featured ? 'fill-amber-500 text-amber-500' : 'text-slate-500'}`} />
+                                        <span>{p.is_featured ? 'Remove Featured' : 'Featured Listing'}</span>
                                       </button>
                                       <button
                                         type="button"

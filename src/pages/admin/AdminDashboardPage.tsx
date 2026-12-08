@@ -36,6 +36,7 @@ import { RolesPermissionsView } from '../../components/admin/views/RolesPermissi
 import { StaffManagementView } from '../../components/admin/views/StaffManagementView';
 import { LiveChatView } from '../../components/admin/views/LiveChatView';
 import { ChatSettingsView } from '../../components/admin/views/ChatSettingsView';
+import { CommunicationSettingsView } from '../../components/admin/views/CommunicationSettingsView';
 import { GeneralModuleView } from '../../components/admin/views/GeneralModuleView';
 import { useAuth } from '../../context/AuthContext';
 import { adminApi } from '../../services/adminApi';
@@ -130,6 +131,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         if (mod.key === 'location-management') return 'location-management-countries';
         if (mod.key === 'website-seo') return 'seo-general-identity';
         if (mod.key === 'social-footer') return 'slider-settings';
+        if (mod.key === 'communication-settings') return 'communication-sms';
         return mod.key as AdminViewKey;
       }
     }
@@ -757,6 +759,23 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 <ChatSettingsView onShowToast={onShowToast} />
               )}
 
+              {(activeView === 'communication-settings' ||
+                activeView === 'communication-sms' ||
+                activeView === 'communication-email' ||
+                activeView === 'communication-logs') && (
+                <CommunicationSettingsView
+                  mode={
+                    activeView === 'communication-email'
+                      ? 'email'
+                      : activeView === 'communication-logs'
+                      ? 'logs'
+                      : 'sms'
+                  }
+                  onNavigateView={handleSelectView}
+                  onShowToast={onShowToast}
+                />
+              )}
+
               {/* All other modules handled smoothly with specialized controls */}
               {![
                 'overview',
@@ -804,6 +823,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 'admin-management',
                 'live-chat',
                 'chat-settings',
+                'communication-settings',
+                'communication-sms',
+                'communication-email',
+                'communication-logs',
               ].includes(activeView) && (
                 <GeneralModuleView
                   viewKey={activeView}

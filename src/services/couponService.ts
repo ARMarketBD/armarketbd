@@ -6,8 +6,6 @@ export interface CouponItem {
   discountType: 'percentage' | 'fixed' | 'free_shipping';
   value: number;
   firstOrderOnly: boolean;
-  giftableSystem: boolean;
-  intentionStrategy: string;
   fundedBy: string;
   sellerType: string;
   categoryRestriction: string;
@@ -24,6 +22,16 @@ export interface CouponItem {
   timesUsed: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface CouponValidationResult {
+  valid: boolean;
+  coupon?: CouponItem;
+  discountAmount: number;
+  isFreeShipping: boolean;
+  error?: string;
+  code?: string;
+  offlineFallback?: boolean;
 }
 
 const STORAGE_KEY = 'armarket_coupons_cache_v1';
@@ -43,7 +51,12 @@ class CouponService {
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
-          return parsed.filter((c: any) => c && c.code);
+          return parsed
+            .filter((c: any) => c && c.code)
+            .map((c: any) => ({
+              ...c,
+              perUserLimit: 1,
+            }));
         }
       }
     } catch {
@@ -97,6 +110,46 @@ class CouponService {
     return this.getLocalCache();
   }
 
+  async validateCoupon(params: {
+    code: string;
+    items: Array<{ product_id?: string; id?: string; category?: string; category_name?: string; product?: any }>;
+    subtotal: number;
+    buyerPhone?: string;
+  }): Promise<CouponValidationResult> {
+    try {
+      const res = await secureFetch('/api/coupons/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params),
+      });
+      const data = await res.json().catch(() => null);
+      if (data && typeof data.valid === 'boolean') {
+        return {
+          valid: data.valid,
+          coupon: data.coupon,
+          discountAmount: Number(data.discountAmount || 0),
+          isFreeShipping: Boolean(data.isFreeShipping),
+          error: data.error,
+          code: data.code,
+        };
+      }
+    } catch {
+      // Network fallback handled by caller
+    }
+    return {
+      valid: false,
+      discountAmount: 0,
+      isFreeShipping: false,
+      offlineFallback: true,
+    };
+  }
+
+  private findActiveFirstOrderInCache(excludeId?: string): CouponItem | undefined {
+    return this.getLocalCache().find(
+      (c) => c.id !== excludeId && Boolean(c.firstOrderOnly) && c.status === 'active'
+    );
+  }
+
   async createCoupon(couponData: Partial<CouponItem>): Promise<{
     success: boolean;
     coupon?: CouponItem;
@@ -106,27 +159,41 @@ class CouponService {
     const cleanCode = (couponData.code || '').trim().toUpperCase();
     if (!cleanCode) return { success: false, error: 'Coupon code is required' };
 
+    const isFirstOrder = Boolean(couponData.firstOrderOnly);
+    const normalizedPayload: Partial<CouponItem> = {
+      ...couponData,
+      code: cleanCode,
+      firstOrderOnly: isFirstOrder,
+      perUserLimit: 1,
+      startDate: isFirstOrder ? '' : (couponData.startDate || new Date().toISOString().split('T')[0]),
+      expiryDate: isFirstOrder ? '' : (couponData.expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0]),
+      promoteBannerPopup: Boolean(couponData.promoteBannerPopup),
+    };
+
     const fallbackCoupon: CouponItem = {
       id: `cpn_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       code: cleanCode,
-      discountType: couponData.discountType || 'percentage',
-      value: Number(couponData.value) || 0,
-      firstOrderOnly: Boolean(couponData.firstOrderOnly),
-      giftableSystem: Boolean(couponData.giftableSystem),
-      intentionStrategy: couponData.intentionStrategy || 'Manual Usage',
-      fundedBy: couponData.fundedBy || 'Admin (Platform)',
-      sellerType: couponData.sellerType || 'All Merchants',
-      categoryRestriction: couponData.categoryRestriction || 'All Categories',
-      minPurchase: Number(couponData.minPurchase) || 0,
-      maxDiscount: couponData.maxDiscount ? Number(couponData.maxDiscount) : undefined,
-      totalUsageLimit: Number(couponData.totalUsageLimit) || 100,
-      perUserLimit: Number(couponData.perUserLimit) || 1,
-      startDate: couponData.startDate || new Date().toISOString().split('T')[0],
-      expiryDate: couponData.expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
-      popupDeadlineHours: couponData.popupDeadlineHours !== undefined ? Number(couponData.popupDeadlineHours) : 24,
-      promoteBannerPopup: Boolean(couponData.firstOrderOnly) ? true : Boolean(couponData.promoteBannerPopup),
-      bannerImage: couponData.bannerImage || '',
-      status: couponData.status || 'active',
+      discountType: normalizedPayload.discountType || 'percentage',
+      value: Number(normalizedPayload.value) || 0,
+      firstOrderOnly: isFirstOrder,
+      fundedBy: normalizedPayload.fundedBy || 'Admin (Platform)',
+      sellerType: normalizedPayload.sellerType || 'All Merchants',
+      categoryRestriction: normalizedPayload.categoryRestriction || 'All Categories',
+      minPurchase: Number(normalizedPayload.minPurchase) || 0,
+      maxDiscount: normalizedPayload.maxDiscount ? Number(normalizedPayload.maxDiscount) : undefined,
+      totalUsageLimit: Number(normalizedPayload.totalUsageLimit) || 100,
+      perUserLimit: 1,
+      startDate: normalizedPayload.startDate || '',
+      expiryDate: normalizedPayload.expiryDate || '',
+      popupDeadlineHours:
+        normalizedPayload.popupDeadlineHours !== undefined
+          ? Number(normalizedPayload.popupDeadlineHours)
+          : isFirstOrder
+          ? 24
+          : undefined,
+      promoteBannerPopup: Boolean(normalizedPayload.promoteBannerPopup),
+      bannerImage: normalizedPayload.bannerImage || '',
+      status: normalizedPayload.status || 'active',
       timesUsed: 0,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -136,7 +203,7 @@ class CouponService {
       const res = await secureFetch('/api/admin/coupons', {
         method: 'POST',
         headers: ADMIN_HEADERS,
-        body: JSON.stringify(couponData),
+        body: JSON.stringify(normalizedPayload),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success && data.coupon) {
@@ -145,14 +212,23 @@ class CouponService {
         this.setLocalCache(updated);
         return { success: true, coupon: data.coupon, message: data.message };
       }
-      if (res.status === 400 && data.error) {
-        return { success: false, error: data.error };
+      if (res.status >= 400 && res.status < 500) {
+        return { success: false, error: data.error || 'Failed to create coupon.' };
       }
     } catch {
       // Local fallback below
     }
 
-    // Real-Time Local Sync Fallback: Ensure coupon is NEVER lost
+    if (fallbackCoupon.firstOrderOnly && fallbackCoupon.status === 'active') {
+      const conflict = this.findActiveFirstOrderInCache();
+      if (conflict) {
+        return {
+          success: false,
+          error: `Cannot enable First Order Only: active coupon "${conflict.code}" already has First Order Only enabled. Turn off First Order Only on "${conflict.code}" or set it to Inactive first.`,
+        };
+      }
+    }
+
     const current = this.getLocalCache();
     const updated = [fallbackCoupon, ...current.filter((c) => c.code !== cleanCode)];
     this.setLocalCache(updated);
@@ -167,11 +243,17 @@ class CouponService {
     id: string,
     couponData: Partial<CouponItem>
   ): Promise<{ success: boolean; coupon?: CouponItem; error?: string }> {
+    const payload: Partial<CouponItem> = {
+      ...couponData,
+      perUserLimit: 1,
+      ...(couponData.firstOrderOnly ? { startDate: '', expiryDate: '' } : {}),
+    };
+
     try {
       const res = await secureFetch(`/api/admin/coupons/${id}`, {
         method: 'PUT',
         headers: ADMIN_HEADERS,
-        body: JSON.stringify(couponData),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success && data.coupon) {
@@ -180,15 +262,29 @@ class CouponService {
         this.setLocalCache(updated);
         return { success: true, coupon: data.coupon };
       }
-      if (res.status === 400 && data.error) {
-        return { success: false, error: data.error };
+      if (res.status >= 400 && res.status < 500) {
+        return { success: false, error: data.error || 'Failed to update coupon.' };
       }
     } catch {
       // Fallback
     }
 
     const current = this.getLocalCache();
-    const updated = current.map((c) => (c.id === id ? { ...c, ...couponData, updated_at: new Date().toISOString() } : c));
+    const target = current.find((c) => c.id === id);
+    const nextFirstOrder =
+      payload.firstOrderOnly !== undefined ? Boolean(payload.firstOrderOnly) : Boolean(target?.firstOrderOnly);
+    const nextStatus = payload.status ?? target?.status ?? 'active';
+    if (nextFirstOrder && nextStatus === 'active') {
+      const conflict = this.findActiveFirstOrderInCache(id);
+      if (conflict) {
+        return {
+          success: false,
+          error: `Cannot save active First Order Only coupon: active coupon "${conflict.code}" already has First Order Only enabled. Turn off First Order Only on "${conflict.code}" or set it to Inactive first.`,
+        };
+      }
+    }
+
+    const updated = current.map((c) => (c.id === id ? { ...c, ...payload, perUserLimit: 1, updated_at: new Date().toISOString() } : c));
     this.setLocalCache(updated);
     const found = updated.find((c) => c.id === id);
     return { success: true, coupon: found };
@@ -207,11 +303,28 @@ class CouponService {
         this.setLocalCache(updated);
         return { success: true, coupon: data.coupon };
       }
+      if (res.status >= 400 && res.status < 500) {
+        return { success: false, error: data.error || 'Failed to update coupon status.' };
+      }
     } catch {
       // Local fallback
     }
 
     const current = this.getLocalCache();
+    const existing = current.find((c) => c.id === id);
+    if (existing) {
+      const nextStatus = existing.status === 'active' ? 'inactive' : 'active';
+      if (nextStatus === 'active' && existing.firstOrderOnly) {
+        const conflict = this.findActiveFirstOrderInCache(id);
+        if (conflict) {
+          return {
+            success: false,
+            error: `Cannot activate "${existing.code}": active coupon "${conflict.code}" already has First Order Only enabled. Turn off First Order Only on "${conflict.code}" or set it to Inactive first.`,
+          };
+        }
+      }
+    }
+
     let toggled: CouponItem | undefined;
     const updated = current.map((c) => {
       if (c.id === id) {

@@ -22,6 +22,9 @@ export interface AuthUser {
   is_super_admin_protected?: boolean;
   permissions?: string[];
   is_verified: boolean;
+  mobile_verified?: boolean;
+  account_active?: boolean;
+  mobile_verified_at?: string | null;
   two_factor_enabled: boolean;
   seller_status?: string;
   business_type?: string;
@@ -119,8 +122,12 @@ export async function secureFetch(
   const method = (options.method || 'GET').toUpperCase();
   const headers = new Headers(options.headers || {});
 
-  // Add Anti-CSRF token for state-changing requests (exclude login/register where session is not established yet)
-  if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method) && !endpoint.includes('/login') && !endpoint.includes('/register')) {
+  // Add Anti-CSRF token for state-changing requests (skip blocking CSRF lookup only on unauthenticated entry endpoints)
+  const isPreAuthEntry =
+    endpoint === '/api/auth/login' ||
+    endpoint === '/api/auth/register' ||
+    endpoint === '/api/auth/signup';
+  if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method) && !isPreAuthEntry) {
     try {
       const csrf = cachedCsrfToken || (await getCsrfToken());
       if (csrf) {
@@ -129,6 +136,8 @@ export async function secureFetch(
     } catch {
       // CSRF token retrieval non-blocking
     }
+  } else if (cachedCsrfToken && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
+    headers.set('X-CSRF-Token', cachedCsrfToken);
   }
 
   // Ensure JSON content-type if body is provided and header not already set
@@ -198,6 +207,13 @@ export const authApi = {
    */
   async register(data: { name: string; store_name?: string; email: string; password: string; role?: string; phone?: string; business_type?: string }): Promise<{
     success: boolean;
+    requiresOtp?: boolean;
+    phone?: string;
+    phoneMasked?: string;
+    expiresInMinutes?: number;
+    cooldownSeconds?: number;
+    retryAfterSeconds?: number;
+    sandbox?: boolean;
     message?: string;
     error?: string;
     user?: AuthUser;
@@ -209,11 +225,89 @@ export const authApi = {
       });
       const json = await res.json();
       if (!res.ok) {
-        return { success: false, error: json.error || 'Registration failed' };
+        return {
+          success: false,
+          error: json.error || 'Registration failed',
+          retryAfterSeconds: json.retryAfterSeconds,
+        };
+      }
+      if (json.user) {
+        try { sessionStorage.setItem('armarket_auth_user', JSON.stringify(json.user)); } catch {}
+      }
+      return {
+        success: true,
+        requiresOtp: Boolean(json.requiresOtp),
+        phone: json.phone,
+        phoneMasked: json.phoneMasked,
+        expiresInMinutes: json.expiresInMinutes,
+        cooldownSeconds: json.cooldownSeconds,
+        sandbox: Boolean(json.sandbox),
+        message: json.message,
+        user: json.user,
+      };
+    } catch {
+      return { success: false, error: 'Network error. Please try again.' };
+    }
+  },
+
+  async verifyRegistrationOtp(phone: string, otp: string): Promise<{
+    success: boolean;
+    message?: string;
+    error?: string;
+    remainingAttempts?: number;
+    retryAfterSeconds?: number;
+    user?: AuthUser;
+  }> {
+    try {
+      const res = await secureFetch('/api/auth/register/verify-otp', {
+        method: 'POST',
+        body: JSON.stringify({ phone, otp }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        return {
+          success: false,
+          error: json.error || 'OTP verification failed',
+          remainingAttempts: json.remainingAttempts,
+          retryAfterSeconds: json.retryAfterSeconds,
+        };
+      }
+      if (json.user) {
+        try { sessionStorage.setItem('armarket_auth_user', JSON.stringify(json.user)); } catch {}
       }
       return { success: true, message: json.message, user: json.user };
     } catch {
-      return { success: false, error: 'Network error. Please try again.' };
+      return { success: false, error: 'Network error during OTP verification.' };
+    }
+  },
+
+  async resendOtp(phone: string, purpose: 'registration' | 'password_reset'): Promise<{
+    success: boolean;
+    phone?: string;
+    phoneMasked?: string;
+    expiresInMinutes?: number;
+    cooldownSeconds?: number;
+    retryAfterSeconds?: number;
+    sandbox?: boolean;
+    message?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/auth/otp/resend', {
+        method: 'POST',
+        body: JSON.stringify({ phone, purpose }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        return {
+          success: false,
+          error: json.error || 'Failed to resend OTP',
+          retryAfterSeconds: json.retryAfterSeconds,
+        };
+      }
+      return json;
+    } catch {
+      return { success: false, error: 'Network error while resending OTP.' };
     }
   },
 
@@ -231,6 +325,8 @@ export const authApi = {
     suspended_until?: string | null;
     suspension_reason?: string;
     ban_reason?: string;
+    phone?: string;
+    phoneMasked?: string;
     user?: AuthUser;
   }> {
     const normEmail = (credentials.email || '').toLowerCase().trim();
@@ -272,6 +368,8 @@ export const authApi = {
           suspended_until: json.suspended_until ?? null,
           suspension_reason: json.suspension_reason,
           ban_reason: json.ban_reason,
+          phone: json.phone,
+          phoneMasked: json.phoneMasked,
         };
       }
       if (json.user) {
@@ -521,6 +619,85 @@ export const authApi = {
       return { success: true, message: json.message };
     } catch {
       return { success: false, error: 'Network error during password reset' };
+    }
+  },
+
+  async sendForgotPasswordOtp(phone: string): Promise<{
+    success: boolean;
+    phone?: string;
+    phoneMasked?: string;
+    expiresInMinutes?: number;
+    cooldownSeconds?: number;
+    retryAfterSeconds?: number;
+    sandbox?: boolean;
+    message?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/auth/forgot-password/send-otp', {
+        method: 'POST',
+        body: JSON.stringify({ phone }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        return {
+          success: false,
+          error: json.error || 'Failed to dispatch reset OTP',
+          retryAfterSeconds: json.retryAfterSeconds,
+        };
+      }
+      return json;
+    } catch {
+      return { success: false, error: 'Network error while requesting reset OTP.' };
+    }
+  },
+
+  async verifyForgotPasswordOtp(phone: string, otp: string): Promise<{
+    success: boolean;
+    resetToken?: string;
+    phone?: string;
+    remainingAttempts?: number;
+    retryAfterSeconds?: number;
+    message?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/auth/forgot-password/verify-otp', {
+        method: 'POST',
+        body: JSON.stringify({ phone, otp }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        return {
+          success: false,
+          error: json.error || 'Invalid or expired OTP',
+          remainingAttempts: json.remainingAttempts,
+          retryAfterSeconds: json.retryAfterSeconds,
+        };
+      }
+      return json;
+    } catch {
+      return { success: false, error: 'Network error while verifying reset OTP.' };
+    }
+  },
+
+  async resetPasswordWithOtp(phone: string, resetToken: string, newPassword: string): Promise<{
+    success: boolean;
+    message?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/auth/forgot-password/reset', {
+        method: 'POST',
+        body: JSON.stringify({ phone, resetToken, newPassword }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        return { success: false, error: json.error || 'Failed to update password' };
+      }
+      return json;
+    } catch {
+      return { success: false, error: 'Network error while resetting password.' };
     }
   },
 

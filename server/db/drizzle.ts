@@ -192,6 +192,9 @@ export function initializeDatabase() {
       cashback_balance REAL DEFAULT 0,
       reward_points INTEGER DEFAULT 0,
       withdrawn_amount REAL DEFAULT 0,
+      mobile_verified INTEGER NOT NULL DEFAULT 1,
+      account_active INTEGER NOT NULL DEFAULT 1,
+      mobile_verified_at TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       UNIQUE(email, role)
@@ -209,6 +212,7 @@ export function initializeDatabase() {
       stock INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'active',
       image_url TEXT,
+      image_urls TEXT,
       video_url TEXT,
       vendor_type TEXT,
       sku TEXT,
@@ -974,6 +978,9 @@ export function initializeDatabase() {
     if (!productCols.includes('views_count')) {
       sqlite.exec('ALTER TABLE products ADD COLUMN views_count INTEGER NOT NULL DEFAULT 0;');
     }
+    if (!productCols.includes('image_urls')) {
+      sqlite.exec('ALTER TABLE products ADD COLUMN image_urls TEXT;');
+    }
 
     const importerProductCols: Array<[string, string]> = [
       ['origin_country', 'TEXT'],
@@ -1218,6 +1225,15 @@ export function initializeDatabase() {
     }
     if (!userCols.includes('banned_at')) {
       sqlite.exec('ALTER TABLE users ADD COLUMN banned_at TEXT;');
+    }
+    if (!userCols.includes('mobile_verified')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN mobile_verified INTEGER NOT NULL DEFAULT 1;');
+    }
+    if (!userCols.includes('account_active')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN account_active INTEGER NOT NULL DEFAULT 1;');
+    }
+    if (!userCols.includes('mobile_verified_at')) {
+      sqlite.exec('ALTER TABLE users ADD COLUMN mobile_verified_at TEXT;');
     }
   } catch (uWithdrawColErr) {
     console.warn('Users moderation column migration notice:', uWithdrawColErr);
@@ -1493,6 +1509,106 @@ export function initializeDatabase() {
   } catch (empProfileColErr) {
     console.warn('employee_profiles timestamp migration notice:', empProfileColErr);
   }
+
+  // Create Centralized Communication, OTP Verification, Persistent Queue & Logs tables
+  try {
+    sqlite.exec(`
+      CREATE TABLE IF NOT EXISTS communication_settings (
+        id TEXT PRIMARY KEY,
+        sms_enabled INTEGER NOT NULL DEFAULT 0,
+        sms_provider TEXT NOT NULL DEFAULT 'ssl_wireless',
+        sms_api_url TEXT,
+        sms_api_key_enc TEXT,
+        sms_api_secret_enc TEXT,
+        sms_sender_id TEXT,
+        sms_sandbox_mode INTEGER NOT NULL DEFAULT 0,
+        sms_connection_status TEXT NOT NULL DEFAULT 'disconnected',
+        sms_last_tested_at TEXT,
+        sms_last_error TEXT,
+        email_enabled INTEGER NOT NULL DEFAULT 0,
+        email_provider TEXT NOT NULL DEFAULT 'custom_smtp',
+        email_smtp_host TEXT,
+        email_smtp_port INTEGER DEFAULT 587,
+        email_smtp_secure INTEGER NOT NULL DEFAULT 0,
+        email_smtp_user TEXT,
+        email_smtp_pass_enc TEXT,
+        email_api_url TEXT,
+        email_api_key_enc TEXT,
+        email_domain TEXT,
+        email_sender_address TEXT,
+        email_sender_name TEXT NOT NULL DEFAULT 'AR Market BD',
+        email_sandbox_mode INTEGER NOT NULL DEFAULT 0,
+        email_connection_status TEXT NOT NULL DEFAULT 'disconnected',
+        email_last_tested_at TEXT,
+        email_last_error TEXT,
+        updated_by TEXT,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS otp_verifications (
+        id TEXT PRIMARY KEY,
+        user_id TEXT,
+        phone_normalized TEXT NOT NULL,
+        purpose TEXT NOT NULL,
+        otp_salt TEXT NOT NULL,
+        otp_hash TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        resend_count INTEGER NOT NULL DEFAULT 0,
+        last_sent_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        consumed_at TEXT,
+        blocked_until TEXT,
+        reset_token_hash TEXT,
+        reset_token_expires_at TEXT,
+        reset_token_consumed_at TEXT,
+        ip_address TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_otp_phone_purpose ON otp_verifications(phone_normalized, purpose, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_otp_expires ON otp_verifications(expires_at);
+      CREATE INDEX IF NOT EXISTS idx_otp_reset_hash ON otp_verifications(reset_token_hash);
+
+      CREATE TABLE IF NOT EXISTS notification_jobs (
+        id TEXT PRIMARY KEY,
+        idempotency_key TEXT NOT NULL UNIQUE,
+        channel TEXT NOT NULL,
+        category TEXT NOT NULL,
+        recipient_address TEXT NOT NULL,
+        recipient_user_id TEXT,
+        subject TEXT,
+        payload_json TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        attempts INTEGER NOT NULL DEFAULT 0,
+        max_attempts INTEGER NOT NULL DEFAULT 3,
+        next_run_at TEXT NOT NULL,
+        last_error TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_notification_jobs_poll ON notification_jobs(status, next_run_at ASC);
+
+      CREATE TABLE IF NOT EXISTS communication_logs (
+        id TEXT PRIMARY KEY,
+        channel TEXT NOT NULL,
+        category TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        recipient_masked TEXT NOT NULL,
+        status TEXT NOT NULL,
+        error_message TEXT,
+        retry_count INTEGER NOT NULL DEFAULT 0,
+        metadata_json TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_comm_logs_created ON communication_logs(created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_comm_logs_channel_cat ON communication_logs(channel, category, created_at DESC);
+    `);
+  } catch (commSchemaErr) {
+    console.warn('Communication schema initialization notice:', commSchemaErr);
+  }
 }
 
 // Model serialization/deserialization helpers
@@ -1501,6 +1617,9 @@ export function parseUserRow(row: any): any {
   return {
     ...row,
     is_verified: Boolean(row.is_verified),
+    mobile_verified: row.mobile_verified === undefined || row.mobile_verified === null ? true : Boolean(row.mobile_verified),
+    account_active: row.account_active === undefined || row.account_active === null ? true : Boolean(row.account_active),
+    mobile_verified_at: row.mobile_verified_at || undefined,
     two_factor_enabled: Boolean(row.two_factor_enabled),
     is_locked: Boolean(row.is_locked),
     is_suspended: Boolean(row.is_suspended),
@@ -1562,8 +1681,33 @@ export function parseProductRow(row: any): any {
       ? row.sizes
       : [];
   const attributesEnabled = Boolean(row.attributes_enabled) && (parsedColors.length > 0 || parsedSizes.length > 0);
+  const parsedImageUrlsRaw =
+    typeof row.image_urls === 'string'
+      ? safeJsonParse(row.image_urls, [])
+      : Array.isArray(row.image_urls)
+      ? row.image_urls
+      : [];
+  const resolvedImageUrls: string[] = [];
+  const pushValidImg = (val: unknown) => {
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (trimmed && !resolvedImageUrls.includes(trimmed) && resolvedImageUrls.length < 5) {
+        resolvedImageUrls.push(trimmed);
+      }
+    }
+  };
+  if (Array.isArray(parsedImageUrlsRaw)) {
+    parsedImageUrlsRaw.forEach(pushValidImg);
+  }
+  if (resolvedImageUrls.length === 0 && typeof row.image_url === 'string' && row.image_url.trim()) {
+    pushValidImg(row.image_url);
+  }
+  const primaryImageUrl = resolvedImageUrls[0] || (typeof row.image_url === 'string' ? row.image_url.trim() : '') || undefined;
   return {
     ...row,
+    image_url: primaryImageUrl,
+    image_urls: resolvedImageUrls,
+    images: resolvedImageUrls,
     is_featured: Boolean(row.is_featured),
     price: Number(row.price || 0),
     old_price: row.old_price ? Number(row.old_price) : undefined,

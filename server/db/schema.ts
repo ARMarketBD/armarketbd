@@ -66,6 +66,9 @@ export const usersTable = sqliteTable('users', {
   cashback_balance: real('cashback_balance').default(0),
   reward_points: integer('reward_points').default(0),
   withdrawn_amount: real('withdrawn_amount').default(0),
+  mobile_verified: integer('mobile_verified').notNull().default(1),
+  account_active: integer('account_active').notNull().default(1),
+  mobile_verified_at: text('mobile_verified_at'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
 });
@@ -82,6 +85,7 @@ export const productsTable = sqliteTable('products', {
   stock: integer('stock').notNull().default(0),
   status: text('status').notNull().default('active'),
   image_url: text('image_url'),
+  image_urls: text('image_urls'),
   video_url: text('video_url'),
   vendor_type: text('vendor_type'),
   sku: text('sku'),
@@ -273,6 +277,91 @@ export const activityLogsTable = sqliteTable('activity_logs', {
   metadata: text('metadata'),
   created_at: text('created_at').notNull(),
 });
+
+export const communicationSettingsTable = sqliteTable('communication_settings', {
+  id: text('id').primaryKey(), // 'default'
+  sms_enabled: integer('sms_enabled').notNull().default(0),
+  sms_provider: text('sms_provider').notNull().default('ssl_wireless'),
+  sms_api_url: text('sms_api_url'),
+  sms_api_key_enc: text('sms_api_key_enc'),
+  sms_api_secret_enc: text('sms_api_secret_enc'),
+  sms_sender_id: text('sms_sender_id'),
+  sms_sandbox_mode: integer('sms_sandbox_mode').notNull().default(0),
+  sms_connection_status: text('sms_connection_status').notNull().default('disconnected'),
+  sms_last_tested_at: text('sms_last_tested_at'),
+  sms_last_error: text('sms_last_error'),
+  email_enabled: integer('email_enabled').notNull().default(0),
+  email_provider: text('email_provider').notNull().default('custom_smtp'),
+  email_smtp_host: text('email_smtp_host'),
+  email_smtp_port: integer('email_smtp_port').default(587),
+  email_smtp_secure: integer('email_smtp_secure').notNull().default(0),
+  email_smtp_user: text('email_smtp_user'),
+  email_smtp_pass_enc: text('email_smtp_pass_enc'),
+  email_api_url: text('email_api_url'),
+  email_api_key_enc: text('email_api_key_enc'),
+  email_domain: text('email_domain'),
+  email_sender_address: text('email_sender_address'),
+  email_sender_name: text('email_sender_name').notNull().default('AR Market BD'),
+  email_sandbox_mode: integer('email_sandbox_mode').notNull().default(0),
+  email_connection_status: text('email_connection_status').notNull().default('disconnected'),
+  email_last_tested_at: text('email_last_tested_at'),
+  email_last_error: text('email_last_error'),
+  updated_by: text('updated_by'),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const otpVerificationsTable = sqliteTable('otp_verifications', {
+  id: text('id').primaryKey(),
+  user_id: text('user_id'),
+  phone_normalized: text('phone_normalized').notNull(),
+  purpose: text('purpose').notNull(), // 'registration' | 'password_reset'
+  otp_salt: text('otp_salt').notNull(),
+  otp_hash: text('otp_hash').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  resend_count: integer('resend_count').notNull().default(0),
+  last_sent_at: text('last_sent_at').notNull(),
+  expires_at: text('expires_at').notNull(),
+  consumed_at: text('consumed_at'),
+  blocked_until: text('blocked_until'),
+  reset_token_hash: text('reset_token_hash'),
+  reset_token_expires_at: text('reset_token_expires_at'),
+  reset_token_consumed_at: text('reset_token_consumed_at'),
+  ip_address: text('ip_address'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const notificationJobsTable = sqliteTable('notification_jobs', {
+  id: text('id').primaryKey(),
+  idempotency_key: text('idempotency_key').notNull().unique(),
+  channel: text('channel').notNull(), // 'email' | 'sms'
+  category: text('category').notNull(), // 'order_status' | 'seller_status' | 'otp' | 'system'
+  recipient_address: text('recipient_address').notNull(),
+  recipient_user_id: text('recipient_user_id'),
+  subject: text('subject'),
+  payload_json: text('payload_json').notNull(),
+  status: text('status').notNull().default('pending'), // 'pending' | 'processing' | 'sent' | 'failed' | 'permanent_failure'
+  attempts: integer('attempts').notNull().default(0),
+  max_attempts: integer('max_attempts').notNull().default(3),
+  next_run_at: text('next_run_at').notNull(),
+  last_error: text('last_error'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const communicationLogsTable = sqliteTable('communication_logs', {
+  id: text('id').primaryKey(),
+  channel: text('channel').notNull(), // 'sms' | 'email' | 'in_app'
+  category: text('category').notNull(), // 'otp_registration' | 'otp_password_reset' | 'order_status' | 'seller_status' | 'connection_test'
+  provider: text('provider').notNull(),
+  recipient_masked: text('recipient_masked').notNull(),
+  status: text('status').notNull(), // 'sent' | 'queued' | 'retrying' | 'failed' | 'permanent_failure' | 'sandbox'
+  error_message: text('error_message'),
+  retry_count: integer('retry_count').notNull().default(0),
+  metadata_json: text('metadata_json'),
+  created_at: text('created_at').notNull(),
+});
+
 
 export const reviewsTable = sqliteTable('reviews', {
   id: text('id').primaryKey(),

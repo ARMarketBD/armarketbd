@@ -42,6 +42,8 @@ import {
   MapPin,
   Building2,
   Navigation,
+  MessageSquare,
+  Mail,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSiteBranding } from '../../hooks/useSiteBranding';
@@ -106,7 +108,11 @@ export type AdminViewKey =
   | 'slider-settings'
   | 'social-footer-links'
   | 'review-rating'
-  | 'support-tickets';
+  | 'support-tickets'
+  | 'communication-settings'
+  | 'communication-sms'
+  | 'communication-email'
+  | 'communication-logs';
 
 interface SidebarMenuItem {
   key: AdminViewKey;
@@ -173,6 +179,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   );
   const [locationExpanded, setLocationExpanded] = useState(
     activeView.startsWith('location-management')
+  );
+  const [communicationExpanded, setCommunicationExpanded] = useState(
+    activeView.startsWith('communication-')
   );
 
   const { user } = useAuth();
@@ -550,6 +559,26 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           ...(canShow('support-tickets')
             ? [{ key: 'support-tickets' as AdminViewKey, label: 'Support Ticket', icon: Ticket }]
             : []),
+          ...(canShow('communication-settings') || canShow('communication-logs')
+            ? [
+                {
+                  key: 'communication-settings' as AdminViewKey,
+                  label: 'Communication Settings',
+                  icon: MessageSquare,
+                  subItems: [
+                    ...(canShow('communication-settings')
+                      ? [
+                          { key: 'communication-sms' as AdminViewKey, label: 'SMS Gateway Settings', icon: MessageSquare },
+                          { key: 'communication-email' as AdminViewKey, label: 'Email Gateway Settings', icon: Mail },
+                        ]
+                      : []),
+                    ...(canShow('communication-logs') || canShow('communication-settings')
+                      ? [{ key: 'communication-logs' as AdminViewKey, label: 'Communication Logs', icon: ScrollText }]
+                      : []),
+                  ],
+                },
+              ]
+            : []),
         ],
       },
     ];
@@ -616,6 +645,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         setSocialFooterExpanded(next);
         if (next && activeView !== 'slider-settings' && activeView !== 'social-footer-links') {
           onSelectView('slider-settings');
+        }
+      } else if (item.key === 'communication-settings') {
+        const next = !communicationExpanded;
+        setCommunicationExpanded(next);
+        if (next && !activeView.startsWith('communication-')) {
+          onSelectView(item.subItems[0]?.key || 'communication-sms');
         }
       }
     } else {
@@ -695,6 +730,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                       ? seoExpanded
                       : item.key === 'social-footer'
                       ? socialFooterExpanded
+                      : item.key === 'communication-settings'
+                      ? communicationExpanded || activeView.startsWith('communication-')
                       : false;
 
                   const isItemActive =

@@ -181,64 +181,21 @@ export async function handleCheckout(req: Request, res: Response) {
       .trim()
       .toUpperCase();
     if (appliedCouponCode) {
-      try {
-        const couponObj = db.findCouponByCode(appliedCouponCode);
-        if (!couponObj) {
-          return res.status(400).json({
-            success: false,
-            error: `Coupon "${appliedCouponCode}" does not exist or has been deleted.`,
-          });
-        }
-
-        if (couponObj.status === 'inactive') {
-          return res.status(400).json({
-            success: false,
-            error: `Coupon "${appliedCouponCode}" is currently inactive. No discount or free shipping applies.`,
-          });
-        }
-
-        const todayDateStr = new Date().toISOString().split('T')[0];
-        if (couponObj.status === 'expired' || (couponObj.expiryDate && todayDateStr > couponObj.expiryDate)) {
-          return res.status(400).json({
-            success: false,
-            error: `Coupon "${appliedCouponCode}" has expired.`,
-          });
-        }
-
-        if (couponObj.popupDeadlineHours) {
-          const userJoinTime = authUser.created_at ? new Date(authUser.created_at).getTime() : 0;
-          const couponCreatedTime = new Date(couponObj.created_at || Date.now()).getTime();
-          const baseTime = couponObj.firstOrderOnly && userJoinTime ? userJoinTime : couponCreatedTime;
-          const hoursElapsed = (Date.now() - baseTime) / (3600 * 1000);
-          if (hoursElapsed > couponObj.popupDeadlineHours) {
-            return res.status(400).json({
-              success: false,
-              error: `Coupon "${appliedCouponCode}" offer validity window (${couponObj.popupDeadlineHours} hours) has expired.`,
-            });
-          }
-        }
-
-        if (couponObj.firstOrderOnly) {
-          const allOrders = db.getAllOrders();
-          const hasExistingOrder = allOrders.some(
-            (o: any) =>
-              o.buyer_id === authUser.id ||
-              (authUser.customer_id && o.buyer_customer_id === authUser.customer_id) ||
-              o.buyer_phone === buyerPhone ||
-              o.sender_number === buyerPhone
-          );
-          if (hasExistingOrder) {
-            return res.status(400).json({
-              success: false,
-              error: `Coupon "${appliedCouponCode}" is valid for new customers on their first order only.`,
-            });
-          }
-        }
-
-        verifiedCouponObj = couponObj;
-      } catch (couponErr) {
-        console.error('Server-side coupon validation error:', couponErr);
+      const preCheck = db.validateCouponForUser({
+        code: appliedCouponCode,
+        user: authUser,
+        buyerPhone,
+        items: orderItems,
+        subtotal: Number.MAX_SAFE_INTEGER,
+      });
+      if (!preCheck.valid || !preCheck.coupon) {
+        return res.status(400).json({
+          success: false,
+          error: preCheck.error || `Coupon "${appliedCouponCode}" is not valid for this order.`,
+          code: preCheck.code || 'COUPON_INVALID',
+        });
       }
+      verifiedCouponObj = preCheck.coupon;
     }
 
     const resolvedTransactionId = (
@@ -508,25 +465,29 @@ export async function handleCheckout(req: Request, res: Response) {
     let verifiedDiscountAmount = 0;
     let verifiedIsFreeShipping = false;
     if (verifiedCouponObj) {
-      const minPurchase = Number(verifiedCouponObj.min_purchase ?? verifiedCouponObj.minPurchase ?? 0);
-      if (minPurchase > 0 && totalProductPrice < minPurchase) {
+      const authoritativeCheck = db.validateCouponForUser({
+        code: verifiedCouponObj.code,
+        user: authUser,
+        buyerPhone,
+        items: resolvedItemsMeta.map((entry) => ({
+          product_id: entry.authoritativeProd?.id || entry.prod?.id,
+          category:
+            entry.dbProd?.category ||
+            entry.authoritativeProd?.category ||
+            entry.authoritativeProd?.category_name ||
+            '',
+        })),
+        subtotal: totalProductPrice,
+      });
+      if (!authoritativeCheck.valid) {
         return res.status(400).json({
           success: false,
-          error: `Coupon "${verifiedCouponObj.code}" requires minimum order subtotal of ৳${minPurchase.toLocaleString()}.`,
+          error: authoritativeCheck.error || `Coupon "${verifiedCouponObj.code}" is invalid.`,
+          code: authoritativeCheck.code || 'COUPON_INVALID',
         });
       }
-      const dType = String(verifiedCouponObj.discount_type || verifiedCouponObj.discountType || 'percentage');
-      const cVal = Number(verifiedCouponObj.value || 0);
-      const maxDisc = Number(verifiedCouponObj.max_discount ?? verifiedCouponObj.maxDiscount ?? 0);
-      if (dType === 'free_shipping') {
-        verifiedIsFreeShipping = true;
-      } else if (dType === 'percentage') {
-        let disc = Math.round((totalProductPrice * cVal) / 100);
-        if (maxDisc > 0 && disc > maxDisc) disc = maxDisc;
-        verifiedDiscountAmount = disc;
-      } else if (dType === 'fixed') {
-        verifiedDiscountAmount = Math.min(totalProductPrice, cVal);
-      }
+      verifiedDiscountAmount = authoritativeCheck.discountAmount;
+      verifiedIsFreeShipping = authoritativeCheck.isFreeShipping;
     }
 
     const totalImportShippingCost = roundMoney(serverDeliverySummary.totalImportCost);

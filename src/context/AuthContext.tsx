@@ -9,6 +9,7 @@ export interface AuthContextType {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  loginSessionId: string;
   role: 'buyer' | 'seller' | 'admin' | null;
   csrfToken: string | null;
   devEmails: DevEmail[];
@@ -23,6 +24,8 @@ export interface AuthContextType {
     suspended_until?: string | null;
     suspension_reason?: string;
     ban_reason?: string;
+    phone?: string;
+    phoneMasked?: string;
     user?: AuthUser;
   }>;
   login2FA: (tempToken: string, code: string) => Promise<{
@@ -36,9 +39,35 @@ export interface AuthContextType {
   }>;
   register: (data: { name: string; store_name?: string; email: string; password: string; role?: string; phone?: string; business_type?: string }) => Promise<{
     success: boolean;
+    requiresOtp?: boolean;
+    phone?: string;
+    phoneMasked?: string;
+    expiresInMinutes?: number;
+    cooldownSeconds?: number;
+    retryAfterSeconds?: number;
+    sandbox?: boolean;
     message?: string;
     error?: string;
     user?: AuthUser;
+  }>;
+  verifyRegistrationOtp: (phone: string, otp: string) => Promise<{
+    success: boolean;
+    message?: string;
+    error?: string;
+    remainingAttempts?: number;
+    retryAfterSeconds?: number;
+    user?: AuthUser;
+  }>;
+  resendOtp: (phone: string, purpose: 'registration' | 'password_reset') => Promise<{
+    success: boolean;
+    phone?: string;
+    phoneMasked?: string;
+    expiresInMinutes?: number;
+    cooldownSeconds?: number;
+    retryAfterSeconds?: number;
+    sandbox?: boolean;
+    message?: string;
+    error?: string;
   }>;
   verifyEmail: (token: string) => Promise<{
     success: boolean;
@@ -54,6 +83,24 @@ export interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const LOGIN_SESSION_STORAGE_KEY = 'armarket_login_session_id';
+
+function createFreshSessionId(): string {
+  return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function clearCouponPopupDismissalsInSession(): void {
+  try {
+    if (typeof window === 'undefined') return;
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith('armarket_dismissed_coupon_popups_')) {
+        sessionStorage.removeItem(k);
+      }
+    }
+  } catch {}
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(() => {
     if (typeof window !== 'undefined') {
@@ -64,6 +111,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     return null;
   });
+  const [loginSessionId, setLoginSessionId] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const existing = sessionStorage.getItem(LOGIN_SESSION_STORAGE_KEY);
+        if (existing) return existing;
+        const fresh = createFreshSessionId();
+        sessionStorage.setItem(LOGIN_SESSION_STORAGE_KEY, fresh);
+        return fresh;
+      } catch {}
+    }
+    return createFreshSessionId();
+  });
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
   const [devEmails, setDevEmails] = useState<DevEmail[]>([]);
@@ -73,6 +132,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const isAuthenticated = useMemo(() => !!user, [user]);
   const role = useMemo<'buyer' | 'seller' | 'admin' | null>(() => (user ? user.role : null), [user]);
+
+  const rotateLoginSession = useCallback(() => {
+    clearCouponPopupDismissalsInSession();
+    const nextId = createFreshSessionId();
+    try {
+      sessionStorage.setItem(LOGIN_SESSION_STORAGE_KEY, nextId);
+    } catch {}
+    setLoginSessionId(nextId);
+  }, []);
 
   const fetchDevEmails = useCallback(async () => {
     try {
@@ -106,35 +174,55 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (credentials: { email: string; password: string }) => {
       const res = await authApi.login(credentials);
       if (res.success && res.user) {
+        rotateLoginSession();
         setUser(res.user);
       }
       return res;
     },
-    []
+    [rotateLoginSession]
   );
 
   const login2FA = useCallback(
     async (tempToken: string, code: string) => {
       const res = await authApi.login2FA(tempToken, code);
       if (res.success && res.user) {
+        rotateLoginSession();
         setUser(res.user);
       }
       return res;
     },
-    []
+    [rotateLoginSession]
   );
 
   const register = useCallback(
     async (data: { name: string; store_name?: string; email: string; password: string; role?: string; phone?: string; business_type?: string }) => {
       const res = await authApi.register(data);
-      if (res.success && res.user) {
+      if (res.success && res.user && !res.requiresOtp) {
+        rotateLoginSession();
         setUser(res.user);
         await fetchDevEmails();
       }
       return res;
     },
-    [fetchDevEmails]
+    [fetchDevEmails, rotateLoginSession]
   );
+
+  const verifyRegistrationOtp = useCallback(
+    async (phone: string, otp: string) => {
+      const res = await authApi.verifyRegistrationOtp(phone, otp);
+      if (res.success && res.user) {
+        rotateLoginSession();
+        setUser(res.user);
+        await fetchDevEmails();
+      }
+      return res;
+    },
+    [fetchDevEmails, rotateLoginSession]
+  );
+
+  const resendOtp = useCallback(async (phone: string, purpose: 'registration' | 'password_reset') => {
+    return authApi.resendOtp(phone, purpose);
+  }, []);
 
   const verifyEmail = useCallback(
     async (token: string) => {
@@ -157,6 +245,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     setUser(null);
+    rotateLoginSession();
 
     try {
       await authApi.logout();
@@ -168,7 +257,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       isLoggingOutRef.current = false;
     }
-  }, []);
+  }, [rotateLoginSession]);
 
   const updateUserSession = useCallback((updatedFields: Partial<AuthUser>) => {
     if (isLoggingOutRef.current) return;
@@ -276,6 +365,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         isAuthenticated,
         isLoading,
+        loginSessionId,
         role,
         csrfToken,
         devEmails,
@@ -284,6 +374,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         login2FA,
         register,
+        verifyRegistrationOtp,
+        resendOtp,
         verifyEmail,
         refreshUser,
         logout,

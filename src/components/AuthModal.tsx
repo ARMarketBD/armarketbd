@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authApi } from '../services/authApi';
+import { OtpInputBoxes } from './OtpInputBoxes';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -36,7 +37,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   initialMode = 'signin',
   initialToken = '',
 }) => {
-  const { user, login, login2FA, register, verifyEmail, fetchDevEmails } = useAuth();
+  const { user, login, login2FA, register, verifyRegistrationOtp, resendOtp, verifyEmail } = useAuth();
 
   useEffect(() => {
     if (isOpen && user) {
@@ -44,7 +45,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   }, [isOpen, user, onClose]);
 
-  const [mode, setMode] = useState<'signin' | 'register' | '2fa' | 'forgot' | 'reset' | 'verify'>(initialMode);
+  const [mode, setMode] = useState<'signin' | 'register' | 'register_otp' | '2fa' | 'forgot' | 'forgot_otp' | 'reset' | 'verify'>(initialMode);
   const [role, setRole] = useState<'buyer' | 'seller'>('buyer');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -54,7 +55,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [tokenInput, setTokenInput] = useState(initialToken);
+
+  // OTP state
+  const [otpPhone, setOtpPhone] = useState('');
+  const [otpPhoneMasked, setOtpPhoneMasked] = useState('');
+  const [otpExpiresIn, setOtpExpiresIn] = useState(15);
+  const [otpCooldown, setOtpCooldown] = useState(60);
+  const [otpResending, setOtpResending] = useState(false);
+  const [otpResetToken, setOtpResetToken] = useState('');
 
   // 2FA login state
   const [temp2FAToken, setTemp2FAToken] = useState('');
@@ -76,6 +86,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setTemp2FAToken('');
       setPhoneDigits('');
       setConfirmPassword('');
+      setConfirmNewPassword('');
+      setOtpPhone('');
+      setOtpPhoneMasked('');
+      setOtpResetToken('');
 
       if (initialMode === 'verify' && initialToken) {
         handleAutoVerify(initialToken);
@@ -205,7 +219,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const fullPhoneNumber = `+880${phoneDigits.trim()}`;
       const res = await register({ name, email, password, role: 'buyer', phone: fullPhoneNumber });
-      if (res.success && res.user) {
+      if (res.success && res.requiresOtp && res.phone) {
+        setOtpPhone(res.phone);
+        setOtpPhoneMasked(res.phoneMasked || res.phone);
+        setOtpExpiresIn(res.expiresInMinutes || 15);
+        setOtpCooldown(res.cooldownSeconds || 60);
+        setSuccessMessage(res.message || `Verification OTP sent to ${res.phoneMasked || res.phone}.`);
+        setMode('register_otp');
+      } else if (res.success && res.user) {
         onSuccess(res.user);
         onClose();
       } else {
@@ -218,20 +239,96 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  // Handle Forgot Password submission
+  const handleVerifyRegistrationOtp = async (otpCode: string) => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setLoading(true);
+    try {
+      const res = await verifyRegistrationOtp(otpPhone, otpCode);
+      if (res.success && res.user) {
+        onSuccess(res.user);
+        onClose();
+      } else {
+        setErrorMessage(res.error || 'Invalid or expired OTP.');
+      }
+    } catch {
+      setErrorMessage('Network error during OTP verification.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async (purpose: 'registration' | 'password_reset'): Promise<boolean> => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setOtpResending(true);
+    try {
+      const res = await resendOtp(otpPhone, purpose);
+      if (res.success) {
+        setOtpExpiresIn(res.expiresInMinutes || 15);
+        setOtpCooldown(res.cooldownSeconds || 60);
+        setSuccessMessage(res.message || 'A new OTP has been dispatched.');
+        return true;
+      }
+      setErrorMessage(res.error || 'Unable to resend OTP.');
+      return false;
+    } catch {
+      setErrorMessage('Network error while resending OTP.');
+      return false;
+    } finally {
+      setOtpResending(false);
+    }
+  };
+
+  // Handle Forgot Password submission via Mobile OTP
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
-    setLoading(true);
+    setSuccessMessage(null);
 
+    if (!phoneDigits.trim() || phoneDigits.length !== 10) {
+      setErrorMessage('Please enter your registered 10-digit mobile number (e.g. 1712345678).');
+      return;
+    }
+
+    setLoading(true);
     try {
-      const res = await authApi.forgotPassword(email);
-      await fetchDevEmails();
-      setSuccessMessage(
-        res.message || 'If an account exists with that email, a password reset link has been dispatched.'
-      );
+      const fullPhone = `+880${phoneDigits.trim()}`;
+      const res = await authApi.sendForgotPasswordOtp(fullPhone);
+      if (res.success && res.phone) {
+        setOtpPhone(res.phone);
+        setOtpPhoneMasked(res.phoneMasked || res.phone);
+        setOtpExpiresIn(res.expiresInMinutes || 15);
+        setOtpCooldown(res.cooldownSeconds || 60);
+        setSuccessMessage(res.message || 'Password reset OTP sent to your mobile number.');
+        setMode('forgot_otp');
+      } else {
+        setErrorMessage(res.error || 'Failed to send reset OTP.');
+      }
     } catch {
-      setErrorMessage('Failed to send reset link.');
+      setErrorMessage('Network error while sending reset OTP.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyForgotPasswordOtp = async (otpCode: string) => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setLoading(true);
+    try {
+      const res = await authApi.verifyForgotPasswordOtp(otpPhone, otpCode);
+      if (res.success && res.resetToken) {
+        setOtpResetToken(res.resetToken);
+        setNewPassword('');
+        setConfirmNewPassword('');
+        setSuccessMessage(res.message || 'OTP verified! Enter your new password.');
+        setMode('reset');
+      } else {
+        setErrorMessage(res.error || 'Invalid or expired OTP.');
+      }
+    } catch {
+      setErrorMessage('Network error verifying OTP.');
     } finally {
       setLoading(false);
     }
@@ -241,18 +338,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
-    setLoading(true);
+    setSuccessMessage(null);
 
+    if (newPassword !== confirmNewPassword) {
+      setErrorMessage('New Password and Confirm Password do not match.');
+      return;
+    }
+
+    setLoading(true);
     try {
-      const res = await authApi.resetPassword(tokenInput, newPassword);
+      const res = otpResetToken
+        ? await authApi.resetPasswordWithOtp(otpPhone, otpResetToken, newPassword)
+        : await authApi.resetPassword(tokenInput, newPassword);
       if (res.success) {
+        setOtpResetToken('');
+        setTokenInput('');
+        setNewPassword('');
+        setConfirmNewPassword('');
         setSuccessMessage(res.message || 'Password reset successful! You can now sign in.');
         setTimeout(() => {
           setMode('signin');
           setPassword('');
         }, 1500);
       } else {
-        setErrorMessage(res.error || 'Failed to reset password. Link may have expired.');
+        setErrorMessage(res.error || 'Failed to reset password. Session may have expired.');
       }
     } catch {
       setErrorMessage('Error resetting password.');
@@ -302,7 +411,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Modal Header */}
         <div className="text-center mb-4 shrink-0">
           <div className="w-12 h-12 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto mb-2 shadow-xs">
-            {mode === '2fa' ? (
+            {mode === '2fa' || mode === 'register_otp' || mode === 'forgot_otp' ? (
               <KeyRound className="w-6 h-6 text-[#008080]" />
             ) : mode === 'forgot' || mode === 'reset' ? (
               <Lock className="w-6 h-6 text-[#008080]" />
@@ -315,16 +424,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <h2 className="text-xl font-bold text-slate-900 font-display">
             {mode === 'signin' && 'Sign In to Your Account'}
             {mode === 'register' && 'Create AR Market BD Account'}
+            {mode === 'register_otp' && 'Verify Mobile Number'}
             {mode === '2fa' && 'Two-Factor Authentication'}
-            {mode === 'forgot' && 'Reset Your Password'}
+            {mode === 'forgot' && 'Reset Password via Mobile OTP'}
+            {mode === 'forgot_otp' && 'Verify Reset OTP'}
             {mode === 'reset' && 'Create New Password'}
             {mode === 'verify' && 'Email Verification Status'}
           </h2>
           <p className="text-xs text-slate-500 mt-1">
             {mode === 'signin' && 'Access multi-vendor wholesale orders, retail shopping & vendor tools'}
             {mode === 'register' && 'Join thousands of verified retail and wholesale trade partners'}
+            {mode === 'register_otp' && 'Enter the 6-digit SMS code to activate your new account'}
             {mode === '2fa' && 'Enter the 6-digit TOTP code generated by Google Authenticator'}
-            {mode === 'forgot' && 'Enter your registered email and we will send a secure reset link'}
+            {mode === 'forgot' && 'Enter your registered mobile number to receive a 6-digit reset OTP'}
+            {mode === 'forgot_otp' && 'Verify the 6-digit SMS code sent to your mobile number'}
             {mode === 'reset' && 'Choose a strong password with at least 8 characters'}
             {mode === 'verify' && 'Confirming your account email address for marketplace access'}
           </p>
@@ -603,37 +716,68 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   disabled={loading || !isPasswordValid}
                   className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
                 >
-                  <span>{loading ? 'Processing...' : 'Verify & Register'}</span>
+                  <span>{loading ? 'Sending Verification OTP...' : 'Verify & Register'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             </form>
           )}
 
-          {/* 4. FORGOT PASSWORD FORM */}
+          {/* 3B. REGISTER OTP VERIFICATION */}
+          {mode === 'register_otp' && (
+            <OtpInputBoxes
+              title="Verify Your Mobile Number"
+              subtitle="Enter the 6-digit SMS OTP code to activate your account."
+              phoneMasked={otpPhoneMasked}
+              expiresInMinutes={otpExpiresIn}
+              initialCooldownSeconds={otpCooldown}
+              loading={loading}
+              resending={otpResending}
+              submitLabel="Verify & Activate Account"
+              onVerify={handleVerifyRegistrationOtp}
+              onResend={() => handleResendOtp('registration')}
+              onBack={() => {
+                setMode('register');
+                setErrorMessage(null);
+                setSuccessMessage(null);
+              }}
+              backLabel="Edit registration details"
+            />
+          )}
+
+          {/* 4. FORGOT PASSWORD FORM (MOBILE OTP) */}
           {mode === 'forgot' && (
             <form onSubmit={handleForgotPassword} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Registered Email Address</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700">Registered Mobile Number</label>
+                  <span className="text-[10px] font-semibold text-slate-400">{phoneDigits.length}/10 Digits</span>
+                </div>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <div className="absolute left-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
+                    <Phone className="w-4 h-4 text-slate-400" />
+                    <span className="text-[11px] font-extrabold text-[#008080] bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">
+                      BD +880
+                    </span>
+                  </div>
                   <input
-                    type="email"
+                    type="tel"
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@company.com"
-                    className="w-full pl-9 pr-3 py-2.5 text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
+                    maxLength={10}
+                    value={phoneDigits}
+                    onChange={handleMobileNumberChange}
+                    placeholder="1712345678"
+                    className="w-full pl-24 pr-3 py-2.5 text-xs font-mono text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
                   />
                 </div>
               </div>
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || phoneDigits.length !== 10}
                 className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
               >
-                <span>{loading ? 'Dispatching...' : 'Send Password Reset Link'}</span>
+                <span>{loading ? 'Sending Reset OTP...' : 'Send Reset OTP'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
@@ -653,20 +797,44 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </form>
           )}
 
+          {/* 4B. FORGOT PASSWORD OTP VERIFICATION */}
+          {mode === 'forgot_otp' && (
+            <OtpInputBoxes
+              title="Verify Password Reset OTP"
+              subtitle="Enter the 6-digit verification code sent via SMS."
+              phoneMasked={otpPhoneMasked}
+              expiresInMinutes={otpExpiresIn}
+              initialCooldownSeconds={otpCooldown}
+              loading={loading}
+              resending={otpResending}
+              submitLabel="Verify OTP & Continue"
+              onVerify={handleVerifyForgotPasswordOtp}
+              onResend={() => handleResendOtp('password_reset')}
+              onBack={() => {
+                setMode('forgot');
+                setErrorMessage(null);
+                setSuccessMessage(null);
+              }}
+              backLabel="Change mobile number"
+            />
+          )}
+
           {/* 5. RESET PASSWORD FORM */}
           {mode === 'reset' && (
             <form onSubmit={handleResetPassword} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Reset Token</label>
-                <input
-                  type="text"
-                  required
-                  value={tokenInput}
-                  onChange={(e) => setTokenInput(e.target.value)}
-                  placeholder="Paste reset token here"
-                  className="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
-                />
-              </div>
+              {!otpResetToken && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Reset Token</label>
+                  <input
+                    type="text"
+                    required
+                    value={tokenInput}
+                    onChange={(e) => setTokenInput(e.target.value)}
+                    placeholder="Paste reset token here"
+                    className="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">New Password</label>
@@ -690,9 +858,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               </div>
 
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password</label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    required
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="Confirm new password"
+                    className="w-full pl-9 pr-10 py-2.5 text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
               <button
                 type="submit"
-                disabled={loading || newPassword.length < 8}
+                disabled={loading || newPassword.length < 8 || newPassword !== confirmNewPassword}
                 className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
               >
                 <span>{loading ? 'Updating Password...' : 'Save New Password'}</span>

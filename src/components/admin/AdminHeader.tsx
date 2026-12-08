@@ -308,6 +308,13 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         return { category: 'Platform & System Settings', page: 'Review & Rating Settings' };
       case 'support-tickets':
         return { category: 'Platform & System Settings', page: 'Support Ticket' };
+      case 'communication-settings':
+      case 'communication-sms':
+        return { category: 'Platform & System Settings', page: 'Communication Settings / SMS Gateway' };
+      case 'communication-email':
+        return { category: 'Platform & System Settings', page: 'Communication Settings / Email Gateway' };
+      case 'communication-logs':
+        return { category: 'Platform & System Settings', page: 'Communication Settings / Logs' };
       default:
         return { category: 'Admin Panel', page: 'Dashboard Overview' };
     }

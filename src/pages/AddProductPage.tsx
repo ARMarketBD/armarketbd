@@ -39,6 +39,11 @@ import {
 } from '../components/ImportShippingFieldsSection';
 import { validateImporterProductConfig } from '../utils/importShipping';
 import { LOW_STOCK_THRESHOLD } from '../utils/inventory';
+import {
+  MAX_PRODUCT_IMAGES,
+  extractProductImageList,
+  isValidProductImageUrl,
+} from '../utils/productMedia';
 
 export interface AddProductPageProps {
   onBackToDashboard: () => void;
@@ -113,10 +118,8 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
     editProduct?.supplier_location || 'Dhaka, Bangladesh'
   );
   const [videoUrl, setVideoUrl] = useState(editProduct?.video_url || '');
-  const [imageUrl, setImageUrl] = useState(editProduct?.image_url || '');
-
-  // Marketing triggers
-  const [isFeatured, setIsFeatured] = useState(Boolean(editProduct?.is_featured));
+  const [imageUrls, setImageUrls] = useState<string[]>(() => extractProductImageList(editProduct));
+  const [imageUrlInput, setImageUrlInput] = useState('');
 
   // 4. AI Meta Generator States
   const [aiDescription, setAiDescription] = useState(editProduct?.description || '');
@@ -150,8 +153,8 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
       setMoq(editProduct.moq !== undefined ? String(editProduct.moq) : '1');
       setSupplierLocation(editProduct.supplier_location || 'Dhaka, Bangladesh');
       setVideoUrl(editProduct.video_url || '');
-      setImageUrl(editProduct.image_url || '');
-      setIsFeatured(Boolean(editProduct.is_featured));
+      setImageUrls(extractProductImageList(editProduct));
+      setImageUrlInput('');
       setAiDescription(editProduct.description || '');
       setMetaTitle(editProduct.meta_title || '');
       setMetaKeywords(editProduct.meta_keywords || '');
@@ -187,30 +190,115 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
   // Fetch Campaign details for the currently selected campaign
   const activeCampaignObj = specialOffers.find(o => o.id === selectedOfferId);
 
-  // 5. Automatic Server Image Upload & Sharp Optimization Queue
+  // 5. Automatic Server Image Upload & Sharp Optimization Queue (Up to 5 images)
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!isSupportedImageFile(file)) {
-      onShowToast('Please select a valid image file (JPG, PNG, WebP, AVIF, GIF, or SVG).');
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    const remainingSlots = MAX_PRODUCT_IMAGES - imageUrls.length;
+    if (remainingSlots <= 0) {
+      onShowToast(`Maximum ${MAX_PRODUCT_IMAGES} product images allowed. Remove an image to add another.`);
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      onShowToast('Product image must be less than 10MB.');
-      return;
+
+    if (files.length > remainingSlots) {
+      onShowToast(
+        `Maximum ${MAX_PRODUCT_IMAGES} product images allowed. Only ${remainingSlots} more ${
+          remainingSlots === 1 ? 'image' : 'images'
+        } can be added.`
+      );
     }
+
+    const filesToUpload = files.slice(0, remainingSlots);
+    const validFiles: File[] = [];
+    for (const file of filesToUpload) {
+      if (!isSupportedImageFile(file)) {
+        onShowToast(`"${file.name}" is not a supported image format (JPG, PNG, WebP, AVIF, GIF, or SVG).`);
+        continue;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        onShowToast(`"${file.name}" exceeds the 10MB file size limit.`);
+        continue;
+      }
+      validFiles.push(file);
+    }
+
+    if (validFiles.length === 0) return;
+
     setIsUploadingImage(true);
     try {
-      const res = await uploadOptimizedImage(file, 'products');
-      setImageUrl(res.url);
-      onShowToast('Product image uploaded successfully!');
-      triggerAiGenerator(productName, selectedCategory, res.url);
+      const uploadedUrls: string[] = [];
+      for (const file of validFiles) {
+        const res = await uploadOptimizedImage(file, 'products');
+        if (res.url) {
+          uploadedUrls.push(res.url);
+        }
+      }
+      if (uploadedUrls.length > 0) {
+        let nextPrimary = '';
+        setImageUrls((prev) => {
+          const merged = [...prev];
+          for (const url of uploadedUrls) {
+            if (!merged.includes(url) && merged.length < MAX_PRODUCT_IMAGES) {
+              merged.push(url);
+            }
+          }
+          nextPrimary = merged[0] || uploadedUrls[0];
+          return merged;
+        });
+        onShowToast(
+          uploadedUrls.length === 1
+            ? 'Product image uploaded successfully!'
+            : `${uploadedUrls.length} product images uploaded successfully!`
+        );
+        triggerAiGenerator(productName, selectedCategory, nextPrimary || uploadedUrls[0]);
+      }
     } catch (err: any) {
       onShowToast(err?.message || 'Failed to load image file.');
     } finally {
       setIsUploadingImage(false);
     }
+  };
+
+  const handleAddImageUrl = () => {
+    const trimmed = imageUrlInput.trim();
+    if (!trimmed) {
+      onShowToast('Please enter an image URL first.');
+      return;
+    }
+    if (imageUrls.length >= MAX_PRODUCT_IMAGES) {
+      onShowToast(`Maximum ${MAX_PRODUCT_IMAGES} product images allowed.`);
+      return;
+    }
+    if (!isValidProductImageUrl(trimmed)) {
+      onShowToast('Please enter a valid http(s) or uploaded image URL.');
+      return;
+    }
+    if (imageUrls.includes(trimmed)) {
+      onShowToast('This image is already added.');
+      return;
+    }
+    const nextList = [...imageUrls, trimmed];
+    setImageUrls(nextList);
+    setImageUrlInput('');
+    if (nextList.length === 1) {
+      triggerAiGenerator(productName, selectedCategory, trimmed);
+    }
+  };
+
+  const handleRemoveImage = (indexToRemove: number) => {
+    setImageUrls((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  };
+
+  const handleSetPrimaryImage = (indexToPromote: number) => {
+    if (indexToPromote <= 0) return;
+    setImageUrls((prev) => {
+      const target = prev[indexToPromote];
+      if (!target) return prev;
+      return [target, ...prev.filter((_, idx) => idx !== indexToPromote)];
+    });
   };
 
   // 6. AI Generator Trigger Function (Integrates with /api/seller/generate-metadata)
@@ -321,6 +409,20 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
     setIsUploading(true);
     try {
       const hasEffectiveAttributes = attributesEnabled && (selectedColors.length > 0 || selectedSizes.length > 0);
+      const fallbackImage = 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80';
+      const pendingTypedUrl = imageUrlInput.trim();
+      const combinedImages = [...imageUrls];
+      if (
+        pendingTypedUrl &&
+        combinedImages.length < MAX_PRODUCT_IMAGES &&
+        isValidProductImageUrl(pendingTypedUrl) &&
+        !combinedImages.includes(pendingTypedUrl)
+      ) {
+        combinedImages.push(pendingTypedUrl);
+      }
+      const normalizedImages = combinedImages.slice(0, MAX_PRODUCT_IMAGES);
+      const primaryImageUrl = normalizedImages[0] || fallbackImage;
+
       const payload = {
         title: productName.trim(),
         description: aiDescription.trim(),
@@ -329,7 +431,8 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
         category: selectedCategory,
         stock: Math.max(0, Math.floor(Number(stock) || 0)),
         status: 'active',
-        image_url: imageUrl || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80',
+        image_url: primaryImageUrl,
+        image_urls: normalizedImages.length > 0 ? normalizedImages : [primaryImageUrl],
         sku: sku.trim(),
         brand: selectedBrand,
         badge: badge.trim() || undefined,
@@ -337,7 +440,6 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
         moq: isImporter ? importerPayload.minimum_order_quantity : (parseInt(moq, 10) || 1),
         video_url: videoUrl.trim() || undefined,
         supplier_location: supplierLocation.trim(),
-        is_featured: isFeatured,
         special_offer_id: selectedOfferId || undefined,
         meta_title: metaTitle.trim(),
         meta_keywords: metaKeywords.trim(),
@@ -1257,60 +1359,166 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
             
             {/* Card 4: Product Image & Video */}
             <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs space-y-4">
-              <div className="border-b border-slate-100 pb-3 flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center shrink-0">
-                  <ImageIcon className="w-4 h-4" />
+              <div className="border-b border-slate-100 pb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center shrink-0">
+                    <ImageIcon className="w-4 h-4" />
+                  </div>
+                  <h3 className="font-extrabold text-slate-900 text-sm font-display">Product Media</h3>
                 </div>
-                <h3 className="font-extrabold text-slate-900 text-sm font-display">Product Media</h3>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                    imageUrls.length >= MAX_PRODUCT_IMAGES
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-teal-50 text-[#008080] border-teal-200'
+                  }`}
+                >
+                  {imageUrls.length} / {MAX_PRODUCT_IMAGES} Images
+                </span>
               </div>
 
-              {/* Product Image Input & Display */}
+              {/* Product Image Input & Multi-Image Gallery Display */}
               <div className="space-y-3">
-                <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500 block">
-                  Product Image <span className="text-rose-500">*</span>
-                </label>
-                
-                {imageUrl ? (
-                  <div className="relative group rounded-xl overflow-hidden border border-slate-200 aspect-[4/3] bg-slate-50">
-                    <OptimizedImage src={imageUrl} alt="Product Preview" sizes="(max-width: 1024px) 100vw, 400px" className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => setImageUrl('')}
-                      className="absolute top-2 right-2 p-1.5 bg-black/60 hover:bg-black text-white rounded-full transition-all cursor-pointer opacity-0 group-hover:opacity-100 font-bold"
-                    >
-                      &times;
-                    </button>
-                  </div>
-                ) : (
-                  <div className="border-2 border-dashed border-slate-200 hover:border-[#008080] transition-colors rounded-xl p-6 text-center cursor-pointer relative bg-slate-50 group">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageUpload}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    />
-                    <div className="space-y-2">
-                      <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto group-hover:scale-110 transition-transform">
-                        <Upload className="w-5 h-5" />
-                      </div>
-                      <div className="space-y-0.5">
-                        <p className="text-xs font-bold text-slate-900">Upload Product Image</p>
-                        <p className="text-[10px] text-slate-400">JPEG, PNG, WEBP up to 5MB</p>
-                      </div>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500 block">
+                    Product Images (Up to {MAX_PRODUCT_IMAGES}) <span className="text-rose-500">*</span>
+                  </label>
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    First image is Primary / Cover
+                  </span>
+                </div>
+
+                {/* Thumbnail Gallery Preview */}
+                {imageUrls.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="relative group rounded-xl overflow-hidden border border-slate-200 aspect-[4/3] bg-slate-50">
+                      <OptimizedImage
+                        src={imageUrls[0]}
+                        alt="Primary Cover Product Preview"
+                        sizes="(max-width: 1024px) 100vw, 400px"
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-[#008080] text-white text-[10px] font-extrabold uppercase tracking-wider shadow-xs">
+                        Primary / Cover
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Remove product image 1"
+                        onClick={() => handleRemoveImage(0)}
+                        className="absolute top-2 right-2 w-7 h-7 bg-black/65 hover:bg-black text-white rounded-full transition-all cursor-pointer flex items-center justify-center font-bold"
+                        title="Remove image"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-2">
+                      {imageUrls.map((url, idx) => (
+                        <div
+                          key={`${url}-${idx}`}
+                          className={`relative group rounded-lg overflow-hidden border aspect-square bg-slate-50 ${
+                            idx === 0 ? 'border-[#008080] ring-2 ring-[#008080]/20' : 'border-slate-200'
+                          }`}
+                        >
+                          <OptimizedImage
+                            src={url}
+                            alt={`Product thumbnail ${idx + 1}`}
+                            sizes="96px"
+                            className="w-full h-full object-cover"
+                          />
+                          {idx === 0 ? (
+                            <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-[#008080] text-white text-[8px] font-black uppercase">
+                              Cover
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleSetPrimaryImage(idx)}
+                              aria-label={`Set image ${idx + 1} as cover`}
+                              className="absolute bottom-1 left-1 right-1 py-0.5 rounded bg-slate-900/75 hover:bg-[#008080] text-white text-[8px] font-bold opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                            >
+                              Set Cover
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            aria-label={`Remove thumbnail ${idx + 1}`}
+                            onClick={() => handleRemoveImage(idx)}
+                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 hover:bg-rose-600 text-white flex items-center justify-center cursor-pointer transition-colors"
+                            title="Remove image"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}
 
-                {/* Direct Image URL input as fallback */}
-                <div className="space-y-1">
-                  <p className="text-[10px] text-slate-400 font-bold text-center uppercase">Or Enter Direct Image URL</p>
-                  <input
-                    type="text"
-                    placeholder="https://example.com/image.jpg"
-                    value={imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
-                  />
+                {/* Multi-file upload dropzone */}
+                {imageUrls.length < MAX_PRODUCT_IMAGES ? (
+                  <div className="border-2 border-dashed border-slate-200 hover:border-[#008080] transition-colors rounded-xl p-5 text-center cursor-pointer relative bg-slate-50 group">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      disabled={isUploadingImage}
+                      onChange={handleImageUpload}
+                      aria-label="Upload Product Images"
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
+                    />
+                    <div className="space-y-1.5">
+                      <div className="w-9 h-9 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto group-hover:scale-110 transition-transform">
+                        <Upload className="w-4 h-4" />
+                      </div>
+                      <div className="space-y-0.5">
+                        <p className="text-xs font-bold text-slate-900">
+                          {isUploadingImage ? 'Uploading Images...' : 'Upload Product Images (Up to 5)'}
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          JPEG, PNG, WEBP up to 10MB · {MAX_PRODUCT_IMAGES - imageUrls.length}{' '}
+                          {MAX_PRODUCT_IMAGES - imageUrls.length === 1 ? 'slot' : 'slots'} remaining
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-center">
+                    <p className="text-[11px] font-bold text-amber-800">
+                      Maximum {MAX_PRODUCT_IMAGES} images reached (5/5). Remove an image to upload another.
+                    </p>
+                  </div>
+                )}
+
+                {/* Direct Image URL input */}
+                <div className="space-y-1.5">
+                  <p className="text-[10px] text-slate-400 font-bold text-center uppercase">
+                    Or Add Direct Image URL (Max {MAX_PRODUCT_IMAGES})
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="https://example.com/image.jpg"
+                      value={imageUrlInput}
+                      disabled={imageUrls.length >= MAX_PRODUCT_IMAGES}
+                      onChange={(e) => setImageUrlInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddImageUrl();
+                        }
+                      }}
+                      className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddImageUrl}
+                      disabled={imageUrls.length >= MAX_PRODUCT_IMAGES}
+                      className="px-3 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:bg-slate-300 text-white text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed shrink-0"
+                    >
+                      Add URL
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1339,25 +1547,8 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                 <h3 className="font-extrabold text-slate-900 text-sm font-display">Marketing Triggers</h3>
               </div>
 
-              {/* Featured checkbox */}
-              <div className="p-3 bg-slate-50/50 hover:bg-slate-50 transition-colors border border-slate-200/60 rounded-xl flex items-start gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  id="isFeatured"
-                  checked={isFeatured}
-                  onChange={(e) => setIsFeatured(e.target.checked)}
-                  className="mt-1 cursor-pointer accent-[#008080]"
-                />
-                <label htmlFor="isFeatured" className="space-y-0.5 cursor-pointer">
-                  <p className="text-xs font-bold text-slate-900">Featured Product Listing</p>
-                  <p className="text-[10px] text-slate-500 leading-normal">
-                    Check this to display the the product inside the featured and retail showcase sections on the homepage.
-                  </p>
-                </label>
-              </div>
-
               {/* 3. CUSTOM CAMPAIGN DROPDOWN SELECTOR WITH BANNERS */}
-              <div className="space-y-1.5 pt-2 relative">
+              <div className="space-y-1.5 relative">
                 <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500 block">
                   Assign to Special Offer Campaign
                 </label>

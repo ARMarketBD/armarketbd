@@ -41,7 +41,9 @@ export type SidebarModuleKey =
   | 'chat-settings'
   | 'social-footer'
   | 'review-rating'
-  | 'support-tickets';
+  | 'support-tickets'
+  | 'communication-settings'
+  | 'communication-logs';
 
 export interface OverviewCardPermissionItem {
   key: string; // e.g. overview:card:total_customers:view
@@ -388,6 +390,20 @@ export const RBAC_MODULES: RbacModuleDefinition[] = [
     categoryLabel: 'Platform & System Settings',
     actions: ['view', 'reply', 'edit', 'delete'],
   },
+  {
+    key: 'communication-settings',
+    label: 'Communication Settings',
+    category: 'platform-system-settings',
+    categoryLabel: 'Platform & System Settings',
+    actions: ['view', 'edit'],
+  },
+  {
+    key: 'communication-logs',
+    label: 'Communication Logs',
+    category: 'platform-system-settings',
+    categoryLabel: 'Platform & System Settings',
+    actions: ['view', 'export_csv'],
+  },
 ];
 
 export const RBAC_CATEGORIES: Array<{ key: RbacCategoryKey; label: string }> = [
@@ -546,6 +562,10 @@ const SIDEBAR_VIEW_TO_MODULE_MAP: Record<string, SidebarModuleKey> = {
   'social-footer-links': 'social-footer',
   'review-rating': 'review-rating',
   'support-tickets': 'support-tickets',
+  'communication-settings': 'communication-settings',
+  'communication-sms': 'communication-settings',
+  'communication-email': 'communication-settings',
+  'communication-logs': 'communication-logs',
 };
 
 export function mapViewKeyToModule(viewKey: string): SidebarModuleKey | null {

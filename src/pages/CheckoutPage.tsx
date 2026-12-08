@@ -26,11 +26,9 @@ import {
   Clock,
   Printer,
   ChevronRight,
-  PhoneCall,
   Tag,
   X,
   Percent,
-  Sparkles,
   Plane,
   Ship,
 } from 'lucide-react';
@@ -359,15 +357,18 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         return;
       }
       if (appliedCoupon.categoryRestriction && appliedCoupon.categoryRestriction !== 'All Categories') {
-        const matchesCategory = effectiveCart.some((item) => {
-          const cat = (item.product.category || (item.product as any).category_name || '').toLowerCase();
-          return cat === appliedCoupon.categoryRestriction.toLowerCase();
-        });
-        if (!matchesCategory) {
+        const targetCat = appliedCoupon.categoryRestriction.trim().toLowerCase();
+        const allItemsMatch =
+          effectiveCart.length > 0 &&
+          effectiveCart.every((item) => {
+            const cat = (item.product.category || (item.product as any).category_name || '').trim().toLowerCase();
+            return cat === targetCat;
+          });
+        if (!allItemsMatch) {
           setAppliedCoupon(null);
           setDiscountAmount(0);
           setIsFreeShipping(false);
-          setCouponError(`This coupon is only valid for products in the ${appliedCoupon.categoryRestriction} category.`);
+          setCouponError(`Coupon "${appliedCoupon.code}" requires all items in your cart to belong to the ${appliedCoupon.categoryRestriction} category. Coupon removed.`);
           return;
         }
       }
@@ -396,6 +397,26 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
     setIsValidatingCoupon(true);
 
+    // 0. Authoritative Server Validation (checks account creation time, single-use per account, all-items category, window, limits)
+    const serverCheck = await couponService.validateCoupon({
+      code: rawInput,
+      items: effectiveCart.map((item) => ({
+        product_id: item.product.id,
+        category: item.product.category || (item.product as any).category_name || '',
+      })),
+      subtotal: itemsSubtotal,
+      buyerPhone: customerPhone,
+    });
+
+    if (!serverCheck.offlineFallback && !serverCheck.valid) {
+      setIsValidatingCoupon(false);
+      setAppliedCoupon(null);
+      setIsFreeShipping(false);
+      setDiscountAmount(0);
+      setCouponError(serverCheck.error || `⚠️ Coupon "${rawInput}" cannot be applied.`);
+      return;
+    }
+
     let couponsList = availableCoupons;
     try {
       const refreshed = await couponService.getCoupons();
@@ -407,7 +428,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       // Use cached list
     }
 
-    const matchedCoupon = couponsList.find((c) => c.code.trim().toUpperCase() === rawInput);
+    const matchedCoupon = serverCheck.coupon || couponsList.find((c) => c.code.trim().toUpperCase() === rawInput);
 
     if (!matchedCoupon) {
       setIsValidatingCoupon(false);
@@ -418,7 +439,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       return;
     }
 
-    // 1. Inactive Status Check: Inactive coupons cannot be used anywhere on the platform
+    // 1. Inactive Status Check
     if (matchedCoupon.status !== 'active') {
       setIsValidatingCoupon(false);
       setAppliedCoupon(null);
@@ -428,101 +449,114 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       return;
     }
 
-    // 2. Date Expiry Check
-    const todayStr = new Date().toISOString().split('T')[0];
-    if (matchedCoupon.expiryDate && todayStr > matchedCoupon.expiryDate) {
-      setIsValidatingCoupon(false);
-      setCouponError(`⚠️ Coupon expired or invalid for this category`);
-      return;
-    }
-
-    if (matchedCoupon.startDate && todayStr < matchedCoupon.startDate) {
-      setIsValidatingCoupon(false);
-      setCouponError(`⚠️ Coupon "${matchedCoupon.code}" is not active yet (Starts on ${matchedCoupon.startDate}).`);
-      return;
-    }
-
-    // 3. Offer Validity Window (Hours) Check
-    if (matchedCoupon.popupDeadlineHours) {
-      const effectiveUserKey = user?.email || user?.id || user?.customer_id || 'customer_guest';
-      const userWindowKey = `armarket_coupon_window_${effectiveUserKey}_${matchedCoupon.code.trim().toUpperCase()}`;
-      let userStartTime = 0;
-      try {
-        const saved = localStorage.getItem(userWindowKey);
-        if (saved) {
-          userStartTime = parseInt(saved, 10);
-        } else if (user?.created_at) {
-          userStartTime = new Date(user.created_at).getTime();
-        }
-      } catch {
-        // Fallback
-      }
-      if (!userStartTime) {
-        userStartTime = new Date(matchedCoupon.created_at || Date.now()).getTime();
-      }
-
-      const hoursElapsed = (Date.now() - userStartTime) / (3600 * 1000);
-      if (hoursElapsed > matchedCoupon.popupDeadlineHours) {
+    // 2. Date Check (only applies when First Order Only is OFF; First Order Only coupons have no calendar expiry)
+    if (!matchedCoupon.firstOrderOnly) {
+      const todayStr = new Date().toISOString().split('T')[0];
+      if (matchedCoupon.expiryDate && todayStr > matchedCoupon.expiryDate) {
         setIsValidatingCoupon(false);
-        setCouponError(`The offer window (${matchedCoupon.popupDeadlineHours} hours) for this coupon has expired. No discount applies.`);
+        setCouponError(`⚠️ Coupon expired or invalid for this category`);
+        return;
+      }
+      if (matchedCoupon.startDate && todayStr < matchedCoupon.startDate) {
+        setIsValidatingCoupon(false);
+        setCouponError(`⚠️ Coupon "${matchedCoupon.code}" is not active yet (Starts on ${matchedCoupon.startDate}).`);
         return;
       }
     }
 
-    // 4. Usage Limit Check
+    // 3. Usage Limit Check
     if (matchedCoupon.totalUsageLimit && matchedCoupon.timesUsed >= matchedCoupon.totalUsageLimit) {
       setIsValidatingCoupon(false);
       setCouponError(`⚠️ Coupon "${matchedCoupon.code}" usage limit (${matchedCoupon.totalUsageLimit}) has been reached.`);
       return;
     }
 
-    // 5. Category Restriction Check
+    // 4. Strict All-Items Category Restriction Check
     if (matchedCoupon.categoryRestriction && matchedCoupon.categoryRestriction !== 'All Categories') {
-      const matchesCategory = cart.some((item) => {
-        const cat = (item.product.category || (item.product as any).category_name || '').toLowerCase();
-        return cat === matchedCoupon.categoryRestriction.toLowerCase();
-      });
+      const targetCat = matchedCoupon.categoryRestriction.trim().toLowerCase();
+      const allItemsMatch =
+        effectiveCart.length > 0 &&
+        effectiveCart.every((item) => {
+          const cat = (item.product.category || (item.product as any).category_name || '').trim().toLowerCase();
+          return cat === targetCat;
+        });
 
-      if (!matchesCategory) {
+      if (!allItemsMatch) {
         setIsValidatingCoupon(false);
-        setCouponError(`This coupon is only valid for products in the ${matchedCoupon.categoryRestriction} category.`);
+        setCouponError(`Coupon "${matchedCoupon.code}" requires all items in your cart to belong to the ${matchedCoupon.categoryRestriction} category.`);
         return;
       }
     }
 
-    // 6. Minimum Purchase Check
+    // 5. Minimum Purchase Check
     if (matchedCoupon.minPurchase && itemsSubtotal < matchedCoupon.minPurchase) {
       setIsValidatingCoupon(false);
       setCouponError(`⚠️ Minimum order of ৳${matchedCoupon.minPurchase.toLocaleString()} required for coupon "${matchedCoupon.code}". Current subtotal: ৳${itemsSubtotal.toLocaleString()}`);
       return;
     }
 
-    // 7. Strict New Customer Validation (First Order Only)
-    if (matchedCoupon.firstOrderOnly) {
-      if (user?.order_count && user.order_count > 0) {
+    // 6. Strict Account-Level Checks (Single-use per account + First Order Only eligibility & validity window)
+    let userOrders: any[] | null = null;
+    try {
+      const userOrdersRes = await fetch('/api/user/orders', {
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+      });
+      if (userOrdersRes.ok) {
+        const data = await userOrdersRes.json();
+        if (data && Array.isArray(data.orders)) {
+          userOrders = data.orders;
+        }
+      }
+    } catch {
+      // Proceed if offline
+    }
+
+    if (userOrders) {
+      const nonCancelled = userOrders.filter((o: any) => String(o.status || '').toLowerCase() !== 'cancelled');
+      const alreadyUsed = nonCancelled.some(
+        (o: any) => String(o.coupon_code || o.couponCode || '').trim().toUpperCase() === matchedCoupon.code.trim().toUpperCase()
+      );
+      if (alreadyUsed) {
+        setIsValidatingCoupon(false);
+        setCouponError(`Coupon "${matchedCoupon.code}" has already been redeemed on this account (max 1 use per account).`);
+        return;
+      }
+
+      if (matchedCoupon.firstOrderOnly && nonCancelled.length > 0) {
         setIsValidatingCoupon(false);
         setCouponError(`Coupon "${matchedCoupon.code}" is valid for new customers on their first order only.`);
         return;
       }
-      try {
-        const userOrdersRes = await fetch('/api/user/orders', {
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-        });
-        if (userOrdersRes.ok) {
-          const data = await userOrdersRes.json();
-          if (data && Array.isArray(data.orders) && data.orders.length > 0) {
-            setIsValidatingCoupon(false);
-            setCouponError(`Coupon "${matchedCoupon.code}" is valid for new customers on their first order only.`);
-            return;
-          }
+    }
+
+    if (matchedCoupon.firstOrderOnly) {
+      const userJoinTime = user?.created_at ? new Date(user.created_at).getTime() : NaN;
+      const couponCreatedTime = matchedCoupon.created_at ? new Date(matchedCoupon.created_at).getTime() : NaN;
+      if (!Number.isFinite(userJoinTime) || !Number.isFinite(couponCreatedTime) || userJoinTime < couponCreatedTime) {
+        setIsValidatingCoupon(false);
+        setCouponError(`Coupon "${matchedCoupon.code}" is only eligible for new accounts created after this promotion launched.`);
+        return;
+      }
+
+      if (!userOrders && user?.order_count && user.order_count > 0) {
+        setIsValidatingCoupon(false);
+        setCouponError(`Coupon "${matchedCoupon.code}" is valid for new customers on their first order only.`);
+        return;
+      }
+
+      const deadlineHours = Number(matchedCoupon.popupDeadlineHours ?? 24);
+      if (deadlineHours > 0) {
+        const expiresAtMs = userJoinTime + deadlineHours * 3600 * 1000;
+        if (Date.now() > expiresAtMs) {
+          setIsValidatingCoupon(false);
+          setCouponError(`The offer window (${deadlineHours} hours) for this coupon has expired. No discount applies.`);
+          return;
         }
-      } catch {
-        // Proceed if offline
       }
     }
 
-    // 8. Valid Coupon Application & Calculations
+    // 7. Valid Coupon Application & Calculations
     setAppliedCoupon(matchedCoupon);
     setIsValidatingCoupon(false);
 
@@ -807,13 +841,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       checkoutAttemptRef.current = null;
 
       if (appliedCoupon) {
-        try {
-          couponService.updateCoupon(appliedCoupon.id, {
-            timesUsed: (appliedCoupon.timesUsed || 0) + 1,
-          });
-        } catch (err) {
-          console.error('Failed to update coupon usage:', err);
-        }
+        couponService.getCoupons().catch(() => {});
       }
 
       const confirmedOrder = response.order || orderPayload;
@@ -896,25 +924,19 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
-            {!requiresAdvance ? (
-              <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
-                Retail · Zero Advance (COD)
-              </span>
-            ) : composition.isMixedCart ? (
-              <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300">
-                Mixed Cart Order ({activeAdvancePercent}% Advance)
-              </span>
-            ) : (
-              <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-teal-100 text-teal-900 border border-teal-300">
-                {activeAdvancePercent}% Advance Escrow
-              </span>
-            )}
-            <div className="hidden sm:flex items-center gap-1 text-[11px] text-slate-500">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#008080]" />
-              <span>IVR Verification Enabled</span>
+          {requiresAdvance && (
+            <div className="flex items-center gap-2 text-xs">
+              {composition.isMixedCart ? (
+                <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                  Mixed Cart Order ({activeAdvancePercent}% Advance)
+                </span>
+              ) : (
+                <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-teal-100 text-teal-900 border border-teal-300">
+                  {activeAdvancePercent}% Advance Escrow
+                </span>
+              )}
             </div>
-          </div>
+          )}
         </div>
       </div>
 
@@ -925,35 +947,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           {/* LEFT COLUMN: Checkout Form, Delivery, Shipments, Gateways (8 cols)        */}
           {/* ========================================================================= */}
           <div className="lg:col-span-7 xl:col-span-8 space-y-6 text-xs">
-            {/* 1. Policy Banner: Retail Zero Advance vs Wholesale/Import Mandatory Advance */}
-            {!requiresAdvance ? (
-              <div className="p-5 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border-2 border-emerald-300 rounded-3xl space-y-2 shadow-2xs">
-                <div className="flex items-start gap-3.5">
-                  <div className="p-2.5 bg-emerald-600 text-white rounded-2xl shrink-0 mt-0.5 shadow-xs">
-                    <CheckCircle2 className="w-6 h-6" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-xs font-black text-emerald-950 uppercase tracking-wider">
-                        Retail Product Order Flow · Zero Advance Required
-                      </h2>
-                      <span className="px-2 py-0.5 text-[10px] font-extrabold bg-emerald-200 text-emerald-900 rounded-md">
-                        100% Cash on Delivery
-                      </span>
-                    </div>
-
-                    <p className="text-xs font-bold text-emerald-900 mt-2 leading-relaxed">
-                      ✅ Retail products do not require any advance deposit. You will pay the total amount of <strong>৳{grandTotal.toLocaleString()}</strong> upon home delivery at your doorstep.
-                    </p>
-
-                    <p className="text-[11px] text-emerald-800 mt-1 leading-snug flex items-center gap-1.5">
-                      <PhoneCall className="w-3.5 h-3.5 text-emerald-700" />
-                      <span>Instant Verification: Our automated IVR system will call your phone right after placing the order to confirm dispatch.</span>
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ) : (
+            {/* 1. Policy Banner: Wholesale/Import Mandatory Advance */}
+            {requiresAdvance && (
               <div className="p-5 bg-gradient-to-r from-teal-50 via-teal-50/90 to-emerald-50/80 border-2 border-teal-300 rounded-3xl space-y-2 shadow-2xs">
                 <div className="flex items-start gap-3.5">
                   <div className="p-2.5 bg-[#008080] text-white rounded-2xl shrink-0 mt-0.5 shadow-xs">
@@ -1103,7 +1098,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       ) : (
                         configuredDistricts.map((d) => (
                           <option key={d.id} value={d.name}>
-                            {d.name} - Base ৳{d.base_charge}{d.division ? ` (${d.division} Div)` : ''}
+                            {d.name}
                           </option>
                         ))
                       )}
@@ -1159,15 +1154,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
                   />
                 </div>
-              </div>
-
-              <div className="p-3 bg-teal-50/60 rounded-xl border border-teal-100 flex items-center justify-between text-[11px] text-teal-900">
-                <span>
-                  Selected District Base Delivery Rate: <strong>৳{calcResult.totalBaseCharge > 0 ? (calcResult.shipmentGroups[0]?.baseCharge || 60) : 60}</strong> (First 1.0 KG included).
-                </span>
-                <span className="font-bold">
-                  Extra: ৳{calcResult.extraPerKgRate}/KG
-                </span>
               </div>
             </div>
 
@@ -1804,39 +1790,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         <span className="flex-1">{couponError}</span>
                       </div>
                     )}
-
-                    {/* Quick Available Deals chips */}
-                    {availableCoupons.filter((c) => c.status === 'active').length > 0 && (
-                      <div className="pt-0.5">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1">
-                          <Sparkles className="w-2.5 h-2.5 text-[#008080]" />
-                          <span>Available Coupons:</span>
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {availableCoupons
-                            .filter((c) => c.status === 'active')
-                            .slice(0, 4)
-                            .map((c) => (
-                              <button
-                                key={c.id}
-                                type="button"
-                                onClick={() => {
-                                  setCouponCodeInput(c.code);
-                                  handleApplyCoupon(c.code);
-                                }}
-                                className="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-[#008080] text-[10px] font-mono font-bold flex items-center gap-1 transition-colors cursor-pointer group"
-                                title={`${c.discountType === 'free_shipping' ? 'Free Shipping (0 ৳)' : c.discountType === 'percentage' ? `${c.value}% Off` : `৳${c.value} Off`} • ${c.categoryRestriction}`}
-                              >
-                                <Tag className="w-2.5 h-2.5 text-[#008080]" />
-                                <span>{c.code}</span>
-                                <span className="text-[9px] text-teal-700 font-sans font-normal opacity-90">
-                                  ({c.discountType === 'free_shipping' ? 'Free 0৳' : c.discountType === 'percentage' ? `${c.value}%` : `৳${c.value}`})
-                                </span>
-                              </button>
-                            ))}
-                        </div>
-                      </div>
-                    )}
                   </div>
                 ) : (
                   /* Applied Coupon Card */
@@ -2023,14 +1976,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 )}
               </button>
 
-              <div className="flex items-center justify-center gap-2 text-[11px] text-slate-500 pt-1">
-                <ShieldCheck className="w-4 h-4 text-[#008080]" />
-                <span>
-                  {!requiresAdvance
-                    ? 'Instant Automated IVR Confirmation'
-                    : 'Multi-Vendor Escrow & Advance Verification'}
-                </span>
-              </div>
+              {requiresAdvance && (
+                <div className="flex items-center justify-center gap-2 text-[11px] text-slate-500 pt-1">
+                  <ShieldCheck className="w-4 h-4 text-[#008080]" />
+                  <span>Multi-Vendor Escrow & Advance Verification</span>
+                </div>
+              )}
             </div>
           </div>
         </div>

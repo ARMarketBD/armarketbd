@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { db, Order } from '../db';
+import { dispatchOrderStatusNotifications } from './notificationDispatchService';
 
 function isSyntheticOrTestOrderId(orderId?: string): boolean {
   const upper = String(orderId || '').trim().toUpperCase();
@@ -435,13 +436,23 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
 
   // 1. Customer Pressed 1: CONFIRM ORDER
   if (key === '1' || event === 'confirm') {
+    const prevOrderStatus = String(order.status || 'pending').toLowerCase();
     const nextStatus = 'confirmed';
-    db.updateOrder(order_id, {
+    const updatedOrder = db.updateOrder(order_id, {
       status: nextStatus,
       ivr_status: 'confirmed',
       ivr_notes: `✅ Confirmed by customer via IVR (Key 1 pressed). Call duration: ${duration_seconds || 18}s.`,
       updated_at: nowIso,
     });
+    if (updatedOrder) {
+      dispatchOrderStatusNotifications({
+        order: updatedOrder,
+        previousStatus: prevOrderStatus,
+        newStatus: nextStatus,
+        actorRole: 'ivr',
+        skipInApp: true,
+      });
+    }
 
     // Notify Super Admin
     db.notifyAdmins(
@@ -507,13 +518,23 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
 
   // 2. Customer Pressed 2: CANCEL ORDER
   if (key === '2' || event === 'cancel') {
-    db.updateOrder(order_id, {
+    const prevOrderStatus = String(order.status || 'pending').toLowerCase();
+    const updatedOrder = db.updateOrder(order_id, {
       status: 'cancelled',
       ivr_status: 'cancelled',
       cancellation_reason: 'Customer cancelled via IVR (Key 2 pressed)',
       ivr_notes: `❌ Cancelled by customer via IVR (Key 2 pressed). Call duration: ${duration_seconds || 12}s.`,
       updated_at: nowIso,
     });
+    if (updatedOrder) {
+      dispatchOrderStatusNotifications({
+        order: updatedOrder,
+        previousStatus: prevOrderStatus,
+        newStatus: 'cancelled',
+        actorRole: 'ivr',
+        skipInApp: true,
+      });
+    }
 
     // Notify Super Admin
     db.notifyAdmins(
@@ -1061,6 +1082,7 @@ export function manualConfirmOrder(orderId: string) {
   const order = db.findOrderById(orderId);
   if (!order) return { success: false, error: 'Order not found' };
 
+  const prevOrderStatus = String(order.status || 'pending').toLowerCase();
   const nextStatus = 'confirmed';
   const updated = db.updateOrder(orderId, {
     status: nextStatus,
@@ -1068,6 +1090,15 @@ export function manualConfirmOrder(orderId: string) {
     ivr_notes: '✅ Manually Confirmed by Super Admin in Live Confirmation Calls Monitor.',
     updated_at: new Date().toISOString(),
   });
+  if (updated) {
+    dispatchOrderStatusNotifications({
+      order: updated,
+      previousStatus: prevOrderStatus,
+      newStatus: nextStatus,
+      actorRole: 'ivr',
+      skipInApp: true,
+    });
+  }
 
   db.notifyAdmins(
     'Order Manually Confirmed',
@@ -1120,6 +1151,7 @@ export function manualCancelOrder(orderId: string, reason?: string) {
   const order = db.findOrderById(orderId);
   if (!order) return { success: false, error: 'Order not found' };
 
+  const prevOrderStatus = String(order.status || 'pending').toLowerCase();
   const cancelReason = reason || 'Manually Cancelled by Super Admin in Live Confirmation Calls Monitor';
   const updated = db.updateOrder(orderId, {
     status: 'cancelled',
@@ -1128,6 +1160,15 @@ export function manualCancelOrder(orderId: string, reason?: string) {
     ivr_notes: `❌ ${cancelReason}`,
     updated_at: new Date().toISOString(),
   });
+  if (updated) {
+    dispatchOrderStatusNotifications({
+      order: updated,
+      previousStatus: prevOrderStatus,
+      newStatus: 'cancelled',
+      actorRole: 'ivr',
+      skipInApp: true,
+    });
+  }
 
   db.notifyAdmins(
     'Order Manually Cancelled',

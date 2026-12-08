@@ -33,11 +33,13 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
     expect(found).toBeDefined();
     expect(found?.code).toBe(code);
     expect(found?.status).toBe('active');
+
+    db.deleteCoupon(newCoupon.id);
   });
 
   it('2. Expired Coupons: remain in admin table as Expired and are tracked', () => {
     const expiredCode = `EXPIRED_${Date.now()}`;
-    db.createCoupon({
+    const expiredCoupon = db.createCoupon({
       code: expiredCode,
       discount_type: 'fixed',
       value: 50,
@@ -49,6 +51,8 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
     const foundExpired = allCoupons.find((c) => c.code === expiredCode);
     expect(foundExpired).toBeDefined();
     expect(foundExpired?.status).toBe('expired');
+
+    db.deleteCoupon(expiredCoupon.id);
   });
 
   it('3. Persistent User Accounts: customer and seller accounts persist across re-initialization', () => {

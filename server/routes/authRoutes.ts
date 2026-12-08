@@ -5,6 +5,10 @@ import qrcode from 'qrcode';
 import { db, User } from '../db';
 import { tokenService } from '../services/tokenService';
 import { emailService } from '../services/emailService';
+import { otpService } from '../services/otpService';
+import { normalizeMobileNumber } from '../services/smsService';
+import { getCommunicationRuntimeConfig } from '../services/communicationSettingsService';
+import { maskPhoneNumber } from '../services/cryptoService';
 import { getCookieOptions, getCsrfCookieOptions } from '../config';
 import { subscribeUserStatusSseClient } from '../services/marketFeedReportService';
 import { getCommissionFreeStatus } from '../../src/utils/commissionFree';
@@ -12,6 +16,7 @@ import { getRoleById, hydrateUserEffectiveAccess } from '../services/staffRbacSe
 import { isProtectedSuperAdminSubject } from '../../src/utils/rbacCatalog';
 import {
   authRateLimiter,
+  otpRateLimiter,
   passwordResetRateLimiter,
   validateRegistration,
   validateLogin,
@@ -68,6 +73,9 @@ function sanitizeUser(rawUser: User) {
     customer_id: user.customer_id || undefined,
     shop_id: user.shop_id || undefined,
     is_verified: user.is_verified,
+    mobile_verified: user.mobile_verified !== false,
+    account_active: user.account_active !== false,
+    mobile_verified_at: user.mobile_verified_at || null,
     two_factor_enabled: user.two_factor_enabled,
     seller_status: user.seller_status || (user.role === 'seller' ? 'unverified' : undefined),
     business_type: user.business_type || (user.role === 'seller' ? 'Retailer' : undefined),
@@ -113,104 +121,315 @@ authRouter.get('/csrf-token', (req: Request, res: Response) => {
 const handleRegister = async (req: Request, res: Response): Promise<void> => {
   try {
     const { name, store_name, email, password, role = 'buyer', phone, business_type = 'Retailer' } = req.body;
+    const targetRole: 'buyer' | 'seller' = role === 'seller' ? 'seller' : 'buyer';
+    const accountType = targetRole === 'seller' ? 'Seller' : 'Customer';
+    const normalizedPhone = normalizeMobileNumber(String(phone || ''));
 
-    // Uniqueness rule: Allow max 1 Seller and 1 Customer account per email and phone
-    const accountType = role === 'seller' ? 'Seller' : 'Customer';
-    
-    const existingEmailRole = db.findUserByEmailAndRole(email, role);
-    if (existingEmailRole) {
+    if (!normalizedPhone) {
+      res.status(400).json({
+        success: false,
+        error: 'Please enter a valid mobile number (e.g. +8801712345678).',
+      });
+      return;
+    }
+
+    // Fail honestly BEFORE creating/retaining account if SMS gateway is unconfigured and Sandbox is off
+    const commCfg = getCommunicationRuntimeConfig();
+    if (!commCfg.sms_sandbox_mode && !commCfg.sms_enabled) {
+      res.status(503).json({
+        success: false,
+        error:
+          'SMS verification service is not active yet. Please contact Super Admin to enable SMS Gateway or Sandbox Test Mode in Communication Settings.',
+      });
+      return;
+    }
+
+    // Uniqueness rule: Allow max 1 active Seller and 1 active Customer account per email and phone.
+    // Pending unverified signups (account_active === false) can cleanly re-issue OTP on retry.
+    const existingEmailRole = db.findUserByEmailAndRole(email, targetRole);
+    if (existingEmailRole && existingEmailRole.account_active !== false) {
       res.status(409).json({
+        success: false,
         error: `This Email Address is already registered for a ${accountType} account.`,
       });
       return;
     }
 
-    if (phone && phone.trim()) {
-      const existingPhoneRole = db.findUserByPhoneAndRole(phone, role);
-      if (existingPhoneRole) {
-        res.status(409).json({
-          error: `This Mobile Number is already registered for a ${accountType} account.`,
-        });
-        return;
-      }
+    const existingPhoneRole = db.findUserByPhoneAndRole(normalizedPhone, targetRole);
+    if (existingPhoneRole && existingPhoneRole.account_active !== false) {
+      res.status(409).json({
+        success: false,
+        error: `This Mobile Number is already registered for a ${accountType} account.`,
+      });
+      return;
     }
 
-    // Password hashing using bcrypt with cost factor 12
+    if (existingEmailRole && existingPhoneRole && existingEmailRole.id !== existingPhoneRole.id) {
+      // Remove stale inactive conflict record belonging to different pair
+      db.deleteUser(existingPhoneRole.id);
+    }
+
     const salt = await bcrypt.genSalt(12);
     const password_hash = await bcrypt.hash(password, salt);
-
-    // Generate verification token (expires in 24 hours)
     const verification_token = tokenService.generateRandomString(32);
     const verification_token_expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
-    const user = db.createUser({
-      name: name || store_name,
-      email,
-      password_hash,
-      role: role as 'buyer' | 'seller',
-      phone: phone || '',
-      business_type: role === 'seller' ? business_type : undefined,
-      seller_status: role === 'seller' ? 'unverified' : undefined,
-      store_name: role === 'seller' ? (store_name || name) : undefined,
-      is_verified: false,
-      verification_token,
-      verification_token_expires,
-      reset_token_hash: null,
-      reset_token_expires: null,
-      refresh_token_hash: null,
-      two_factor_secret: null,
-      two_factor_enabled: false,
-    });
+    let pendingUser: User;
+    let createdFreshly = false;
+    const reusablePending = existingEmailRole || existingPhoneRole;
 
-    // Send verification email via Nodemailer
-    await emailService.sendVerificationEmail(user.email, verification_token, user.name);
-
-    // Real-time Admin Notification & Sidebar Badge Alert for new registrations
-    if (role === 'seller') {
-      const storeOrName = user.store_name || user.name;
-      db.notifyAdmins(
-        `New Seller Registration: ${storeOrName}`,
-        `New merchant account registered: ${storeOrName} (${user.business_type || 'Retailer'}). Shop ID: ${user.shop_id || 'Pending'}.`,
-        'verification',
-        'manage-sellers'
-      );
-    } else if (role === 'buyer') {
-      db.notifyAdmins(
-        `New Customer Account Created: ${user.name}`,
-        `New customer account registered: ${user.name} (${user.email}). Customer ID: ${user.customer_id || 'Assigned'}.`,
-        'alert',
-        'manage-customers'
-      );
+    if (reusablePending && reusablePending.account_active === false) {
+      pendingUser =
+        db.updateUser(reusablePending.id, {
+          name: name || store_name,
+          email: String(email).trim().toLowerCase(),
+          password_hash,
+          phone: normalizedPhone,
+          business_type: targetRole === 'seller' ? business_type : undefined,
+          store_name: targetRole === 'seller' ? store_name || name : undefined,
+          verification_token,
+          verification_token_expires,
+          mobile_verified: false,
+          account_active: false,
+          mobile_verified_at: null,
+        }) || reusablePending;
+    } else {
+      pendingUser = db.createUser({
+        name: name || store_name,
+        email,
+        password_hash,
+        role: targetRole,
+        phone: normalizedPhone,
+        business_type: targetRole === 'seller' ? business_type : undefined,
+        seller_status: targetRole === 'seller' ? 'unverified' : undefined,
+        store_name: targetRole === 'seller' ? (store_name || name) : undefined,
+        is_verified: false,
+        mobile_verified: false,
+        account_active: false,
+        mobile_verified_at: null,
+        verification_token,
+        verification_token_expires,
+        reset_token_hash: null,
+        reset_token_expires: null,
+        refresh_token_hash: null,
+        two_factor_secret: null,
+        two_factor_enabled: false,
+      });
+      createdFreshly = true;
     }
 
-    // Issue Access & Refresh session tokens immediately for Auto-Login
-    const tokenPayload = { userId: user.id, email: user.email, role: user.role };
-    const accessToken = tokenService.generateAccessToken(tokenPayload);
-    const refreshToken = tokenService.generateRefreshToken(tokenPayload);
+    const otpResult = await otpService.issueOtp({
+      phone: normalizedPhone,
+      purpose: 'registration',
+      userId: pendingUser.id,
+      ipAddress: req.ip,
+    });
 
-    const refreshTokenHash = tokenService.hashToken(refreshToken);
-    db.updateUser(user.id, { refresh_token_hash: refreshTokenHash });
+    if (!otpResult.success) {
+      if (createdFreshly) {
+        db.deleteUser(pendingUser.id);
+      }
+      res.status(otpResult.statusCode || 503).json({
+        success: false,
+        error: otpResult.error || 'Failed to send verification OTP.',
+        retryAfterSeconds: otpResult.retryAfterSeconds,
+      });
+      return;
+    }
 
-    res.cookie('access_token', accessToken, getCookieOptions(req, false));
-    res.cookie('refresh_token', refreshToken, getCookieOptions(req, true));
-
+    // Account stays inactive until OTP is verified — do NOT issue JWT session cookies yet
     res.status(201).json({
       success: true,
-      message: 'Account created successfully! Auto-login complete.',
-      user: sanitizeUser(user),
+      requiresOtp: true,
+      phone: otpResult.phone,
+      phoneMasked: otpResult.phoneMasked,
+      expiresInMinutes: otpResult.expiresInMinutes,
+      cooldownSeconds: otpResult.cooldownSeconds,
+      sandbox: otpResult.sandbox,
+      message: `Verification OTP sent to ${otpResult.phoneMasked}. Please enter the 6-digit code to activate your account.`,
     });
   } catch (err: any) {
     console.error('Registration error:', err);
-    res.status(500).json({ error: 'Failed to create account. Please try again later.' });
+    res.status(500).json({ success: false, error: 'Failed to create account. Please try again later.' });
   }
 };
 
 /**
  * POST /api/auth/register & /api/auth/signup
- * Registers a new user account with hashed password and saves directly to SQLite database
+ * Creates inactive pending user and dispatches 6-digit Mobile OTP
  */
 authRouter.post('/register', authRateLimiter, csrfProtection, validateRegistration, checkValidation, handleRegister);
 authRouter.post('/signup', authRateLimiter, csrfProtection, validateRegistration, checkValidation, handleRegister);
+
+/**
+ * POST /api/auth/register/verify-otp & /api/auth/otp/verify-registration
+ * Verifies Mobile OTP, activates account, triggers admin notification & issues JWT cookies
+ */
+const handleVerifyRegistrationOtp = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { phone, otp } = req.body || {};
+    if (!phone || !otp) {
+      res.status(400).json({ success: false, error: 'Mobile number and 6-digit OTP are required.' });
+      return;
+    }
+
+    const verifyResult = otpService.verifyOtp({
+      phone: String(phone),
+      otp: String(otp),
+      purpose: 'registration',
+    });
+
+    if (!verifyResult.success) {
+      res.status(verifyResult.statusCode || 400).json({
+        success: false,
+        error: verifyResult.error,
+        remainingAttempts: verifyResult.remainingAttempts,
+        retryAfterSeconds: verifyResult.retryAfterSeconds,
+      });
+      return;
+    }
+
+    let user = verifyResult.userId ? db.findUserById(verifyResult.userId) : undefined;
+    if (!user && verifyResult.phoneNormalized) {
+      user = findCandidatesByPhone(verifyResult.phoneNormalized).find((u) => u.account_active === false);
+    }
+
+    if (!user) {
+      res.status(404).json({
+        success: false,
+        error: 'Pending registration account was not found. Please register again.',
+      });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const activatedUser =
+      db.updateUser(user.id, {
+        mobile_verified: true,
+        account_active: true,
+        mobile_verified_at: nowIso,
+        phone: verifyResult.phoneNormalized || user.phone,
+      }) || user;
+
+    if (activatedUser.role === 'seller') {
+      const storeOrName = activatedUser.store_name || activatedUser.name;
+      db.notifyAdmins(
+        `New Seller Registration: ${storeOrName}`,
+        `New verified merchant account registered: ${storeOrName} (${activatedUser.business_type || 'Retailer'}). Shop ID: ${activatedUser.shop_id || 'Pending'}.`,
+        'verification',
+        'manage-sellers'
+      );
+    } else if (activatedUser.role === 'buyer') {
+      db.notifyAdmins(
+        `New Customer Account Created: ${activatedUser.name}`,
+        `New verified customer account registered: ${activatedUser.name} (${activatedUser.email}). Customer ID: ${activatedUser.customer_id || 'Assigned'}.`,
+        'alert',
+        'manage-customers'
+      );
+    }
+
+    if (activatedUser.verification_token) {
+      emailService
+        .sendVerificationEmail(activatedUser.email, activatedUser.verification_token, activatedUser.name)
+        .catch(() => {});
+    }
+
+    const tokenPayload = {
+      userId: activatedUser.id,
+      email: activatedUser.email,
+      role: activatedUser.role,
+      sessionVersion: Number(activatedUser.session_version || 1),
+    };
+    const accessToken = tokenService.generateAccessToken(tokenPayload);
+    const refreshToken = tokenService.generateRefreshToken(tokenPayload);
+    const refreshTokenHash = tokenService.hashToken(refreshToken);
+
+    const finalUser = db.updateUser(activatedUser.id, { refresh_token_hash: refreshTokenHash }) || activatedUser;
+
+    res.cookie('access_token', accessToken, getCookieOptions(req, false));
+    res.cookie('refresh_token', refreshToken, getCookieOptions(req, true));
+
+    res.json({
+      success: true,
+      message: 'Mobile number verified and account activated!',
+      user: sanitizeUser(finalUser),
+    });
+  } catch (err: any) {
+    console.error('Verify registration OTP error:', err);
+    res.status(500).json({ success: false, error: 'Failed to verify OTP.' });
+  }
+};
+
+authRouter.post('/register/verify-otp', otpRateLimiter, csrfProtection, handleVerifyRegistrationOtp);
+authRouter.post('/otp/verify-registration', otpRateLimiter, csrfProtection, handleVerifyRegistrationOtp);
+
+/**
+ * POST /api/auth/otp/resend
+ * Resends OTP with strict 60s cooldown and max resend guard per (phone, purpose)
+ */
+authRouter.post('/otp/resend', otpRateLimiter, csrfProtection, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { phone, purpose = 'registration' } = req.body || {};
+    if (purpose !== 'registration' && purpose !== 'password_reset') {
+      res.status(400).json({ success: false, error: 'Invalid OTP purpose.' });
+      return;
+    }
+
+    const normalized = normalizeMobileNumber(String(phone || ''));
+    if (!normalized) {
+      res.status(400).json({ success: false, error: 'Valid mobile number is required.' });
+      return;
+    }
+
+    const candidates = findCandidatesByPhone(normalized);
+    const matchedUser =
+      purpose === 'registration'
+        ? candidates.find((u) => u.account_active === false)
+        : candidates.find((u) => u.account_active !== false && !u.is_banned);
+
+    if (!matchedUser) {
+      res.status(404).json({
+        success: false,
+        error:
+          purpose === 'registration'
+            ? 'No pending unverified registration found for this mobile number.'
+            : 'No active account found with this mobile number.',
+      });
+      return;
+    }
+
+    const issueRes = await otpService.issueOtp({
+      phone: normalized,
+      purpose,
+      userId: matchedUser.id,
+      ipAddress: req.ip,
+      isResend: true,
+    });
+
+    if (!issueRes.success) {
+      res.status(issueRes.statusCode || 400).json({
+        success: false,
+        error: issueRes.error,
+        retryAfterSeconds: issueRes.retryAfterSeconds,
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      phone: issueRes.phone,
+      phoneMasked: issueRes.phoneMasked,
+      expiresInMinutes: issueRes.expiresInMinutes,
+      cooldownSeconds: issueRes.cooldownSeconds,
+      resendCount: issueRes.resendCount,
+      sandbox: issueRes.sandbox,
+      message: `A new verification OTP has been sent to ${issueRes.phoneMasked}.`,
+    });
+  } catch (err: any) {
+    console.error('OTP resend error:', err);
+    res.status(500).json({ success: false, error: 'Failed to resend OTP.' });
+  }
+});
 
 /**
  * POST /api/auth/login
@@ -346,6 +565,17 @@ authRouter.post(
       }
 
       user = hydrateUserEffectiveAccess(matchedUser) || matchedUser;
+
+      // Block newly registered accounts that have not verified Mobile OTP yet (existing accounts have account_active !== false)
+      if (!isProtectedSuperAdminSubject(user) && user.account_active === false) {
+        res.status(403).json({
+          error: 'Please verify your mobile number via OTP to activate your account before signing in.',
+          code: 'MOBILE_OTP_REQUIRED',
+          phone: user.phone || '',
+          phoneMasked: user.phone ? maskPhoneNumber(user.phone) : '',
+        });
+        return;
+      }
 
       // Banned non-admin accounts stay rejected at login; banned/suspended employees sign in
       // solely to render the locked status screen while every non-auth route stays blocked (403).
@@ -650,8 +880,210 @@ authRouter.post('/verify-email', csrfProtection, async (req: Request, res: Respo
 });
 
 /**
+ * POST /api/auth/forgot-password/send-otp
+ * Initiates Mobile OTP password reset flow for active accounts
+ */
+authRouter.post(
+  '/forgot-password/send-otp',
+  otpRateLimiter,
+  csrfProtection,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const rawPhone = String(req.body?.phone || req.body?.mobile || '').trim();
+      const normalizedPhone = normalizeMobileNumber(rawPhone);
+      if (!normalizedPhone) {
+        res.status(400).json({
+          success: false,
+          error: 'Please enter a valid registered mobile number (e.g. +8801712345678).',
+        });
+        return;
+      }
+
+      const commCfg = getCommunicationRuntimeConfig();
+      if (!commCfg.sms_sandbox_mode && !commCfg.sms_enabled) {
+        res.status(503).json({
+          success: false,
+          error:
+            'SMS password reset service is unavailable because SMS Gateway is disabled. Enable SMS Gateway or Sandbox Test Mode in Super Admin Communication Settings.',
+        });
+        return;
+      }
+
+      const activeCandidates = findCandidatesByPhone(normalizedPhone).filter(
+        (u) => u.account_active !== false && !u.is_banned
+      );
+      const targetUser = activeCandidates[0];
+      if (!targetUser) {
+        res.status(404).json({
+          success: false,
+          error: 'No active account found with this mobile number.',
+        });
+        return;
+      }
+
+      const issueRes = await otpService.issueOtp({
+        phone: normalizedPhone,
+        purpose: 'password_reset',
+        userId: targetUser.id,
+        ipAddress: req.ip,
+      });
+
+      if (!issueRes.success) {
+        res.status(issueRes.statusCode || 503).json({
+          success: false,
+          error: issueRes.error,
+          retryAfterSeconds: issueRes.retryAfterSeconds,
+        });
+        return;
+      }
+
+      res.json({
+        success: true,
+        phone: issueRes.phone,
+        phoneMasked: issueRes.phoneMasked,
+        expiresInMinutes: issueRes.expiresInMinutes,
+        cooldownSeconds: issueRes.cooldownSeconds,
+        sandbox: issueRes.sandbox,
+        message: `Password reset OTP sent to ${issueRes.phoneMasked}.`,
+      });
+    } catch (err: any) {
+      console.error('Forgot password OTP error:', err);
+      res.status(500).json({ success: false, error: 'Failed to send password reset OTP.' });
+    }
+  }
+);
+
+/**
+ * POST /api/auth/forgot-password/verify-otp
+ * Verifies Mobile OTP for password_reset and issues a short-lived single-use resetToken
+ */
+authRouter.post(
+  '/forgot-password/verify-otp',
+  otpRateLimiter,
+  csrfProtection,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { phone, otp } = req.body || {};
+      if (!phone || !otp) {
+        res.status(400).json({ success: false, error: 'Mobile number and 6-digit OTP are required.' });
+        return;
+      }
+
+      const verifyRes = otpService.verifyOtp({
+        phone: String(phone),
+        otp: String(otp),
+        purpose: 'password_reset',
+      });
+
+      if (!verifyRes.success || !verifyRes.resetToken) {
+        res.status(verifyRes.statusCode || 400).json({
+          success: false,
+          error: verifyRes.error,
+          remainingAttempts: verifyRes.remainingAttempts,
+          retryAfterSeconds: verifyRes.retryAfterSeconds,
+        });
+        return;
+      }
+
+      res.json({
+        success: true,
+        resetToken: verifyRes.resetToken,
+        phone: verifyRes.phoneNormalized,
+        message: 'OTP verified successfully. Please set your new password.',
+      });
+    } catch (err: any) {
+      console.error('Verify forgot-password OTP error:', err);
+      res.status(500).json({ success: false, error: 'Failed to verify reset OTP.' });
+    }
+  }
+);
+
+/**
+ * POST /api/auth/forgot-password/reset
+ * Consumes single-use resetToken, updates bcrypt password, and revokes all active sessions
+ */
+authRouter.post(
+  '/forgot-password/reset',
+  passwordResetRateLimiter,
+  csrfProtection,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { phone, resetToken, newPassword } = req.body || {};
+      const pw = String(newPassword || '');
+      if (
+        pw.length < 8 ||
+        !/[A-Z]/.test(pw) ||
+        !/[a-z]/.test(pw) ||
+        !/[0-9]/.test(pw)
+      ) {
+        res.status(400).json({
+          success: false,
+          error: 'Password must be at least 8 characters and include uppercase, lowercase, and a number.',
+        });
+        return;
+      }
+
+      const consumeRes = otpService.verifyAndConsumeResetToken({
+        phone: phone ? String(phone) : undefined,
+        resetToken: String(resetToken || ''),
+      });
+
+      if (!consumeRes.success) {
+        res.status(consumeRes.statusCode || 400).json({
+          success: false,
+          error: consumeRes.error,
+        });
+        return;
+      }
+
+      const targetUsers: User[] = [];
+      if (consumeRes.userId) {
+        const u = db.findUserById(consumeRes.userId);
+        if (u) targetUsers.push(u);
+      }
+      if (consumeRes.phoneNormalized) {
+        for (const u of findCandidatesByPhone(consumeRes.phoneNormalized)) {
+          if (u.account_active !== false && !targetUsers.some((t) => t.id === u.id)) {
+            targetUsers.push(u);
+          }
+        }
+      }
+
+      if (targetUsers.length === 0) {
+        res.status(404).json({ success: false, error: 'Account not found.' });
+        return;
+      }
+
+      const salt = await bcrypt.genSalt(12);
+      const newPasswordHash = await bcrypt.hash(pw, salt);
+
+      for (const u of targetUsers) {
+        db.updateUser(u.id, {
+          password_hash: newPasswordHash,
+          reset_token_hash: null,
+          reset_token_expires: null,
+          refresh_token_hash: null,
+          session_version: Number(u.session_version || 1) + 1,
+        });
+      }
+
+      res.clearCookie('access_token', { path: '/' });
+      res.clearCookie('refresh_token', { path: '/' });
+
+      res.json({
+        success: true,
+        message: 'Password updated successfully! Please sign in with your new password.',
+      });
+    } catch (err: any) {
+      console.error('Forgot password reset error:', err);
+      res.status(500).json({ success: false, error: 'Failed to update password.' });
+    }
+  }
+);
+
+/**
  * POST /api/auth/forgot-password
- * Initiates secure password reset by sending a short-lived reset link
+ * Legacy email reset link initiation (retained for backwards compatibility)
  */
 authRouter.post(
   '/forgot-password',
@@ -733,6 +1165,7 @@ authRouter.post(
         reset_token_hash: null,
         reset_token_expires: null,
         refresh_token_hash: null, // Forces relogin across all devices
+        session_version: Number(user.session_version || 1) + 1,
       });
 
       // Clear cookies if logged in

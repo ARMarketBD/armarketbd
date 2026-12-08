@@ -1245,6 +1245,140 @@ export const adminApi = {
       return { success: false, error: err?.message || 'Failed to send low stock notification' };
     }
   },
+
+  async getCommunicationSettings(): Promise<{
+    success: boolean;
+    settings?: CommunicationSettingsMasked;
+    queueStats?: CommunicationQueueStats;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/communication/settings');
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to fetch communication settings.' };
+    }
+  },
+
+  async saveSmsSettings(payload: Record<string, any>): Promise<{
+    success: boolean;
+    settings?: CommunicationSettingsMasked;
+    message?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/communication/sms', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to save SMS Gateway settings.' };
+    }
+  },
+
+  async saveEmailSettings(payload: Record<string, any>): Promise<{
+    success: boolean;
+    settings?: CommunicationSettingsMasked;
+    message?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/communication/email', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to save Email Gateway settings.' };
+    }
+  },
+
+  async testSmsConnection(testPhone: string): Promise<{
+    success: boolean;
+    status?: string;
+    provider?: string;
+    message?: string;
+    error?: string;
+    settings?: CommunicationSettingsMasked;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/communication/sms/test', {
+        method: 'POST',
+        body: JSON.stringify({ testPhone }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, status: 'error', error: err?.message || 'Failed to test SMS connection.' };
+    }
+  },
+
+  async testEmailConnection(testEmail: string): Promise<{
+    success: boolean;
+    status?: string;
+    provider?: string;
+    message?: string;
+    error?: string;
+    settings?: CommunicationSettingsMasked;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/communication/email/test', {
+        method: 'POST',
+        body: JSON.stringify({ testEmail }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, status: 'error', error: err?.message || 'Failed to test Email connection.' };
+    }
+  },
+
+  async getCommunicationLogs(params?: {
+    channel?: string;
+    category?: string;
+    status?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{
+    success: boolean;
+    logs?: CommunicationLogItem[];
+    total?: number;
+    queueStats?: CommunicationQueueStats;
+    error?: string;
+  }> {
+    try {
+      const qs = new URLSearchParams();
+      if (params?.channel && params.channel !== 'all') qs.set('channel', params.channel);
+      if (params?.category && params.category !== 'all') qs.set('category', params.category);
+      if (params?.status && params.status !== 'all') qs.set('status', params.status);
+      if (params?.search) qs.set('search', params.search);
+      if (params?.limit) qs.set('limit', String(params.limit));
+      if (params?.offset) qs.set('offset', String(params.offset));
+      const res = await secureFetch(`/api/admin/communication/logs?${qs.toString()}`);
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to load communication logs.' };
+    }
+  },
+
+  async flushNotificationQueue(): Promise<{
+    success: boolean;
+    processed?: number;
+    sent?: number;
+    failed?: number;
+    queueStats?: CommunicationQueueStats;
+    error?: string;
+  }> {
+    try {
+      const res = await secureFetch('/api/admin/communication/queue/flush', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to flush notification queue.' };
+    }
+  },
 };
 
 export interface LowStockProductRecord {
@@ -1398,4 +1532,59 @@ export interface LiveMonitorResponse {
     audioCodec: string;
     concurrentLimit: number;
   };
+}
+
+export interface CommunicationQueueStats {
+  pending: number;
+  failed: number;
+  permanent_failure: number;
+  sent: number;
+}
+
+export interface CommunicationSettingsMasked {
+  sms_enabled: boolean;
+  sms_provider: 'ssl_wireless' | 'bulksmsbd' | 'twilio' | 'custom_http';
+  sms_api_url: string;
+  has_sms_api_key: boolean;
+  sms_api_key_masked: string;
+  has_sms_api_secret: boolean;
+  sms_api_secret_masked: string;
+  sms_sender_id: string;
+  sms_sandbox_mode: boolean;
+  sms_connection_status: string;
+  sms_last_tested_at: string | null;
+  sms_last_error: string | null;
+  email_enabled: boolean;
+  email_provider: 'custom_smtp' | 'sendgrid' | 'mailgun' | 'resend';
+  email_smtp_host: string;
+  email_smtp_port: number;
+  email_smtp_secure: boolean;
+  email_smtp_user: string;
+  has_email_smtp_pass: boolean;
+  email_smtp_pass_masked: string;
+  email_api_url: string;
+  has_email_api_key: boolean;
+  email_api_key_masked: string;
+  email_domain: string;
+  email_sender_address: string;
+  email_sender_name: string;
+  email_sandbox_mode: boolean;
+  email_connection_status: string;
+  email_last_tested_at: string | null;
+  email_last_error: string | null;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface CommunicationLogItem {
+  id: string;
+  channel: 'sms' | 'email' | 'in_app';
+  category: string;
+  provider: string;
+  recipient_masked: string;
+  status: string;
+  error_message: string | null;
+  retry_count: number;
+  metadata_json: string | null;
+  created_at: string;
 }

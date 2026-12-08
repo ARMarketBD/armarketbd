@@ -2,6 +2,460 @@
   {
     "seller_id": "sel_many_attr",
     "seller_name": "Many Attr Store",
+    "title": "Many Attr Product 1796748909250",
+    "description": "Lots of variants",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 900,
+    "stock": 50,
+    "status": "active",
+    "sku": "SKU-MANY-1796748909250",
+    "attributes_enabled": true,
+    "colors": [
+      {
+        "name": "Palette 1",
+        "hex": "#205580"
+      },
+      {
+        "name": "Palette 2",
+        "hex": "#235580"
+      },
+      {
+        "name": "Palette 3",
+        "hex": "#265580"
+      },
+      {
+        "name": "Palette 4",
+        "hex": "#295580"
+      },
+      {
+        "name": "Palette 5",
+        "hex": "#325580"
+      },
+      {
+        "name": "Palette 6",
+        "hex": "#355580"
+      },
+      {
+        "name": "Palette 7",
+        "hex": "#385580"
+      },
+      {
+        "name": "Palette 8",
+        "hex": "#415580"
+      },
+      {
+        "name": "Palette 9",
+        "hex": "#445580"
+      },
+      {
+        "name": "Palette 10",
+        "hex": "#475580"
+      },
+      {
+        "name": "Palette 11",
+        "hex": "#505580"
+      },
+      {
+        "name": "Palette 12",
+        "hex": "#535580"
+      },
+      {
+        "name": "Palette 13",
+        "hex": "#565580"
+      },
+      {
+        "name": "Palette 14",
+        "hex": "#595580"
+      },
+      {
+        "name": "Palette 15",
+        "hex": "#625580"
+      },
+      {
+        "name": "Palette 16",
+        "hex": "#655580"
+      },
+      {
+        "name": "Palette 17",
+        "hex": "#685580"
+      },
+      {
+        "name": "Palette 18",
+        "hex": "#715580"
+      },
+      {
+        "name": "Palette 19",
+        "hex": "#745580"
+      },
+      {
+        "name": "Palette 20",
+        "hex": "#775580"
+      },
+      {
+        "name": "Palette 21",
+        "hex": "#805580"
+      },
+      {
+        "name": "Palette 22",
+        "hex": "#835580"
+      },
+      {
+        "name": "Palette 23",
+        "hex": "#865580"
+      },
+      {
+        "name": "Palette 24",
+        "hex": "#895580"
+      },
+      {
+        "name": "Palette 25",
+        "hex": "#925580"
+      },
+      {
+        "name": "Palette 26",
+        "hex": "#955580"
+      },
+      {
+        "name": "Palette 27",
+        "hex": "#985580"
+      },
+      {
+        "name": "Palette 28",
+        "hex": "#115580"
+      }
+    ],
+    "sizes": [
+      "Size-1",
+      "Size-2",
+      "Size-3",
+      "Size-4",
+      "Size-5",
+      "Size-6",
+      "Size-7",
+      "Size-8",
+      "Size-9",
+      "Size-10",
+      "Size-11",
+      "Size-12",
+      "Size-13",
+      "Size-14",
+      "Size-15",
+      "Size-16",
+      "Size-17",
+      "Size-18",
+      "Size-19",
+      "Size-20",
+      "Size-21",
+      "Size-22",
+      "Size-23",
+      "Size-24",
+      "Size-25",
+      "Size-26",
+      "Size-27",
+      "Size-28"
+    ],
+    "id": "prod_1796748909250_i1seu",
+    "image_urls": [],
+    "created_at": "2026-12-08T16:55:09.250Z",
+    "updated_at": "2026-12-08T16:55:09.250Z"
+  },
+  {
+    "seller_id": "sel_attr_order",
+    "seller_name": "Order Attr Store",
+    "title": "Variant Hoodie 1796748909174",
+    "description": "Fleece hoodie with attributes",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 1500,
+    "stock": 8,
+    "status": "active",
+    "sku": "SKU-VAR-1796748909174",
+    "attributes_enabled": true,
+    "colors": [
+      {
+        "name": "Black",
+        "hex": "#0F172A"
+      },
+      {
+        "name": "Teal",
+        "hex": "#008080"
+      }
+    ],
+    "sizes": [
+      "M",
+      "L"
+    ],
+    "id": "prod_1796748909174_508nx",
+    "image_urls": [],
+    "created_at": "2026-12-08T16:55:09.174Z",
+    "updated_at": "2026-12-08T16:55:09.219Z"
+  },
+  {
+    "seller_id": "sel_attr_test",
+    "seller_name": "Attr Store",
+    "title": "Attr Shirt 1796748909141",
+    "description": "Premium cotton shirt",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 1200,
+    "stock": 40,
+    "status": "active",
+    "sku": "SKU-ATTR-1796748909141",
+    "attributes_enabled": true,
+    "colors": [],
+    "sizes": [
+      "42"
+    ],
+    "id": "prod_1796748909141_c974w",
+    "image_urls": [],
+    "created_at": "2026-12-08T16:55:09.141Z",
+    "updated_at": "2026-12-08T16:55:09.160Z"
+  },
+  {
+    "seller_id": "usr_1796748887328_pie5s8p",
+    "seller_name": "Media Test Store",
+    "title": "5 Image Smartwatch",
+    "description": "",
+    "price": 3200,
+    "category": "General",
+    "stock": 20,
+    "status": "active",
+    "image_url": "https://cdn.example.com/watch-1.jpg",
+    "image_urls": [
+      "https://cdn.example.com/watch-1.jpg",
+      "https://cdn.example.com/watch-2.jpg",
+      "https://cdn.example.com/watch-3.jpg",
+      "https://cdn.example.com/watch-4.jpg",
+      "https://cdn.example.com/watch-5.jpg"
+    ],
+    "weight_kg": 0.4,
+    "moq": 1,
+    "is_featured": false,
+    "vendor_type": "Retailer",
+    "attributes_enabled": false,
+    "colors": [],
+    "sizes": [],
+    "id": "prod_1796748887674_6a72o",
+    "created_at": "2026-12-08T16:54:47.674Z",
+    "updated_at": "2026-12-08T16:54:47.714Z"
+  },
+  {
+    "seller_id": "sel_many_attr",
+    "seller_name": "Many Attr Store",
+    "title": "Many Attr Product 1796748815621",
+    "description": "Lots of variants",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 900,
+    "stock": 50,
+    "status": "active",
+    "sku": "SKU-MANY-1796748815621",
+    "attributes_enabled": true,
+    "colors": [
+      {
+        "name": "Palette 1",
+        "hex": "#205580"
+      },
+      {
+        "name": "Palette 2",
+        "hex": "#235580"
+      },
+      {
+        "name": "Palette 3",
+        "hex": "#265580"
+      },
+      {
+        "name": "Palette 4",
+        "hex": "#295580"
+      },
+      {
+        "name": "Palette 5",
+        "hex": "#325580"
+      },
+      {
+        "name": "Palette 6",
+        "hex": "#355580"
+      },
+      {
+        "name": "Palette 7",
+        "hex": "#385580"
+      },
+      {
+        "name": "Palette 8",
+        "hex": "#415580"
+      },
+      {
+        "name": "Palette 9",
+        "hex": "#445580"
+      },
+      {
+        "name": "Palette 10",
+        "hex": "#475580"
+      },
+      {
+        "name": "Palette 11",
+        "hex": "#505580"
+      },
+      {
+        "name": "Palette 12",
+        "hex": "#535580"
+      },
+      {
+        "name": "Palette 13",
+        "hex": "#565580"
+      },
+      {
+        "name": "Palette 14",
+        "hex": "#595580"
+      },
+      {
+        "name": "Palette 15",
+        "hex": "#625580"
+      },
+      {
+        "name": "Palette 16",
+        "hex": "#655580"
+      },
+      {
+        "name": "Palette 17",
+        "hex": "#685580"
+      },
+      {
+        "name": "Palette 18",
+        "hex": "#715580"
+      },
+      {
+        "name": "Palette 19",
+        "hex": "#745580"
+      },
+      {
+        "name": "Palette 20",
+        "hex": "#775580"
+      },
+      {
+        "name": "Palette 21",
+        "hex": "#805580"
+      },
+      {
+        "name": "Palette 22",
+        "hex": "#835580"
+      },
+      {
+        "name": "Palette 23",
+        "hex": "#865580"
+      },
+      {
+        "name": "Palette 24",
+        "hex": "#895580"
+      },
+      {
+        "name": "Palette 25",
+        "hex": "#925580"
+      },
+      {
+        "name": "Palette 26",
+        "hex": "#955580"
+      },
+      {
+        "name": "Palette 27",
+        "hex": "#985580"
+      },
+      {
+        "name": "Palette 28",
+        "hex": "#115580"
+      }
+    ],
+    "sizes": [
+      "Size-1",
+      "Size-2",
+      "Size-3",
+      "Size-4",
+      "Size-5",
+      "Size-6",
+      "Size-7",
+      "Size-8",
+      "Size-9",
+      "Size-10",
+      "Size-11",
+      "Size-12",
+      "Size-13",
+      "Size-14",
+      "Size-15",
+      "Size-16",
+      "Size-17",
+      "Size-18",
+      "Size-19",
+      "Size-20",
+      "Size-21",
+      "Size-22",
+      "Size-23",
+      "Size-24",
+      "Size-25",
+      "Size-26",
+      "Size-27",
+      "Size-28"
+    ],
+    "id": "prod_1796748815621_8o7sp",
+    "image_urls": [],
+    "created_at": "2026-12-08T16:53:35.621Z",
+    "updated_at": "2026-12-08T16:53:35.621Z"
+  },
+  {
+    "seller_id": "sel_attr_order",
+    "seller_name": "Order Attr Store",
+    "title": "Variant Hoodie 1796748815555",
+    "description": "Fleece hoodie with attributes",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 1500,
+    "stock": 8,
+    "status": "active",
+    "sku": "SKU-VAR-1796748815555",
+    "attributes_enabled": true,
+    "colors": [
+      {
+        "name": "Black",
+        "hex": "#0F172A"
+      },
+      {
+        "name": "Teal",
+        "hex": "#008080"
+      }
+    ],
+    "sizes": [
+      "M",
+      "L"
+    ],
+    "id": "prod_1796748815555_qrxo9",
+    "image_urls": [],
+    "created_at": "2026-12-08T16:53:35.555Z",
+    "updated_at": "2026-12-08T16:53:35.593Z"
+  },
+  {
+    "seller_id": "sel_attr_test",
+    "seller_name": "Attr Store",
+    "title": "Attr Shirt 1796748815533",
+    "description": "Premium cotton shirt",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 1200,
+    "stock": 40,
+    "status": "active",
+    "sku": "SKU-ATTR-1796748815533",
+    "attributes_enabled": true,
+    "colors": [],
+    "sizes": [
+      "42"
+    ],
+    "id": "prod_1796748815533_ier34",
+    "image_urls": [],
+    "created_at": "2026-12-08T16:53:35.533Z",
+    "updated_at": "2026-12-08T16:53:35.545Z"
+  },
+  {
+    "seller_id": "sel_many_attr",
+    "seller_name": "Many Attr Store",
     "title": "Many Attr Product 1796664573972",
     "description": "Lots of variants",
     "category": "Fashion",

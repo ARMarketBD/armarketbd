@@ -25,10 +25,16 @@ import {
   DollarSign,
   Scale,
   ChevronDown,
+  Star,
 } from 'lucide-react';
 import { adminApi } from '../../../services/adminApi';
 import { categoryService } from '../../../services/categoryService';
 import { uploadOptimizedImage, isSupportedImageFile } from '../../../services/imageUploadService';
+import {
+  MAX_PRODUCT_IMAGES,
+  extractProductImageList,
+  isValidProductImageUrl,
+} from '../../../utils/productMedia';
 import { CategorySelectDropdown } from '../CategorySelectDropdown';
 import { BrandSelectDropdown } from '../BrandSelectDropdown';
 import {
@@ -63,6 +69,7 @@ export interface ProductItem {
   stock: number;
   status: 'active' | 'out_of_stock' | 'draft' | 'archived';
   image_url?: string;
+  image_urls?: string[];
   video_url?: string;
   vendor_type?: 'Retailer' | 'Wholesaler' | 'Importer';
   sku?: string;
@@ -133,7 +140,8 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
   const [oldPrice, setOldPrice] = useState<string>('');
   const [stock, setStock] = useState<string>('50');
   const [badge, setBadge] = useState<string>('');
-  const [imageUrl, setImageUrl] = useState('');
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [imageUrlInput, setImageUrlInput] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
   const [supplierLocation, setSupplierLocation] = useState('Dhaka Metro');
 
@@ -148,6 +156,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
   // Marketing & Logistics
   const [isFeatured, setIsFeatured] = useState<boolean>(false);
+  const [togglingFeaturedId, setTogglingFeaturedId] = useState<string | null>(null);
   const [specialOfferId, setSpecialOfferId] = useState<string>('');
   const [availableOffers, setAvailableOffers] = useState<SpecialOfferItem[]>([]);
   const [isOfferDropdownOpen, setIsOfferDropdownOpen] = useState(false);
@@ -215,7 +224,8 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
     setOldPrice('1800');
     setStock('50');
     setBadge('NEW');
-    setImageUrl('');
+    setImageUrls([]);
+    setImageUrlInput('');
     setVideoUrl('');
     setWeightKg('0.5');
     setMoq('1');
@@ -247,7 +257,8 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
     setOldPrice(p.old_price ? String(p.old_price) : '');
     setStock(String(p.stock || '0'));
     setBadge(p.badge || '');
-    setImageUrl(p.image_url || '');
+    setImageUrls(extractProductImageList(p));
+    setImageUrlInput('');
     setVideoUrl(p.video_url || '');
     setWeightKg(String(p.weight_kg || '0.5'));
     setMoq(String(p.moq || '1'));
@@ -314,7 +325,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
         category,
         vendor_type: vendorType,
         brand,
-        image_url: imageUrl,
+        image_url: imageUrls[0] || imageUrlInput.trim() || '',
         extra_context: `Price: ৳${price}, Location: ${supplierLocation}`,
       });
 
@@ -335,23 +346,120 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
     }
   };
 
-  // Image Upload Preview Handler (Server Sharp Queue)
+  // Multi-Image Upload Preview Handler (Server Sharp Queue, Up to 5 images)
   const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!isSupportedImageFile(file)) {
-      onShowToast('Invalid image format. Please choose JPG, PNG, WebP, AVIF, or SVG.');
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    const remainingSlots = MAX_PRODUCT_IMAGES - imageUrls.length;
+    if (remainingSlots <= 0) {
+      onShowToast(`Maximum ${MAX_PRODUCT_IMAGES} product images allowed.`);
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      onShowToast('Image size must be under 10MB');
-      return;
+    if (files.length > remainingSlots) {
+      onShowToast(
+        `Maximum ${MAX_PRODUCT_IMAGES} product images allowed. Only ${remainingSlots} more can be added.`
+      );
     }
+
+    const toUpload = files.slice(0, remainingSlots);
+    const validFiles: File[] = [];
+    for (const file of toUpload) {
+      if (!isSupportedImageFile(file)) {
+        onShowToast(`"${file.name}" is not a valid image format (JPG, PNG, WebP, AVIF, or SVG).`);
+        continue;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        onShowToast(`"${file.name}" exceeds 10MB limit.`);
+        continue;
+      }
+      validFiles.push(file);
+    }
+    if (validFiles.length === 0) return;
+
     try {
-      const res = await uploadOptimizedImage(file, 'products');
-      setImageUrl(res.url);
+      const uploadedUrls: string[] = [];
+      for (const file of validFiles) {
+        const res = await uploadOptimizedImage(file, 'products');
+        if (res.url) uploadedUrls.push(res.url);
+      }
+      if (uploadedUrls.length > 0) {
+        setImageUrls((prev) => {
+          const next = [...prev];
+          for (const url of uploadedUrls) {
+            if (!next.includes(url) && next.length < MAX_PRODUCT_IMAGES) {
+              next.push(url);
+            }
+          }
+          return next;
+        });
+      }
     } catch (err: any) {
       onShowToast(err?.message || 'Failed to upload image.');
+    }
+  };
+
+  const handleAddAdminImageUrl = () => {
+    const trimmed = imageUrlInput.trim();
+    if (!trimmed) {
+      onShowToast('Please enter an image URL first.');
+      return;
+    }
+    if (imageUrls.length >= MAX_PRODUCT_IMAGES) {
+      onShowToast(`Maximum ${MAX_PRODUCT_IMAGES} product images allowed.`);
+      return;
+    }
+    if (!isValidProductImageUrl(trimmed)) {
+      onShowToast('Please enter a valid http(s) or uploaded image URL.');
+      return;
+    }
+    if (imageUrls.includes(trimmed)) {
+      onShowToast('This image is already added.');
+      return;
+    }
+    setImageUrls((prev) => [...prev, trimmed]);
+    setImageUrlInput('');
+  };
+
+  const handleRemoveAdminImage = (idx: number) => {
+    setImageUrls((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSetAdminPrimaryImage = (idx: number) => {
+    if (idx <= 0) return;
+    setImageUrls((prev) => {
+      const target = prev[idx];
+      if (!target) return prev;
+      return [target, ...prev.filter((_, i) => i !== idx)];
+    });
+  };
+
+  const handleToggleFeaturedProduct = async (p: ProductItem) => {
+    if (!canEdit || togglingFeaturedId) return;
+    const nextFeatured = !Boolean(p.is_featured);
+    setTogglingFeaturedId(p.id);
+    try {
+      const res = await adminApi.updateProduct(p.id, { is_featured: nextFeatured });
+      if (res.success) {
+        setProducts((prev) =>
+          prev.map((item) =>
+            item.id === p.id ? { ...item, is_featured: nextFeatured } : item
+          )
+        );
+        window.dispatchEvent(new CustomEvent('products-updated'));
+        onShowToast(
+          nextFeatured
+            ? `"${p.title}" enabled in Featured Product Listing.`
+            : `"${p.title}" removed from Featured Product Listing.`
+        );
+      } else {
+        onShowToast(res.error || 'Failed to update featured status.');
+      }
+    } catch {
+      onShowToast('Error updating featured product listing status.');
+    } finally {
+      setTogglingFeaturedId(null);
     }
   };
 
@@ -388,6 +496,19 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
     setIsSaving(true);
     try {
+      const pendingUrl = imageUrlInput.trim();
+      const combinedUrls = [...imageUrls];
+      if (
+        pendingUrl &&
+        combinedUrls.length < MAX_PRODUCT_IMAGES &&
+        isValidProductImageUrl(pendingUrl) &&
+        !combinedUrls.includes(pendingUrl)
+      ) {
+        combinedUrls.push(pendingUrl);
+      }
+      const normalizedImages = combinedUrls.slice(0, MAX_PRODUCT_IMAGES);
+      const primaryImage = normalizedImages[0] || '';
+
       const payload = {
         seller_id: sellerId,
         title: title.trim(),
@@ -396,7 +517,8 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
         old_price: oldPrice ? Number(oldPrice) : undefined,
         category,
         stock: Number(stock) || 0,
-        image_url: imageUrl,
+        image_url: primaryImage,
+        image_urls: normalizedImages,
         video_url: videoUrl,
         vendor_type: vendorType,
         sku,
@@ -614,8 +736,8 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
                         <div className="w-12 h-12 rounded-xl border border-slate-200 bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
-                          {p.image_url?.trim() ? (
-                            <img src={p.image_url.trim()} alt={p.title} className="w-full h-full object-cover" />
+                          {(p.image_url?.trim() || p.image_urls?.[0]?.trim()) ? (
+                            <img src={(p.image_url || p.image_urls?.[0] || '').trim()} alt={p.title} className="w-full h-full object-cover" />
                           ) : (
                             <Package className="w-6 h-6 text-slate-400" />
                           )}
@@ -630,6 +752,12 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                               <>
                                 <span>•</span>
                                 <span>{p.brand}</span>
+                              </>
+                            )}
+                            {(p.image_urls?.length || 0) > 1 && (
+                              <>
+                                <span>•</span>
+                                <span className="text-slate-600 font-bold">{p.image_urls!.length} photos</span>
                               </>
                             )}
                           </div>
@@ -687,18 +815,35 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        {p.is_featured && (
-                          <span className="px-2 py-0.5 rounded-md text-[9px] font-extrabold bg-amber-500 text-white shadow-2xs">
-                            ★ Featured
+                        {canEdit ? (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleFeaturedProduct(p)}
+                            disabled={togglingFeaturedId === p.id}
+                            aria-pressed={Boolean(p.is_featured)}
+                            aria-label={`Toggle Featured Product Listing for ${p.title}`}
+                            title="Toggle Featured Product Listing (Homepage Featured Products)"
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition-all cursor-pointer disabled:opacity-50 ${
+                              p.is_featured
+                                ? 'bg-amber-500 text-white border-amber-600 shadow-2xs hover:bg-amber-600'
+                                : 'bg-slate-100 text-slate-600 border-slate-200 hover:border-[#008080] hover:text-[#008080] hover:bg-teal-50/70'
+                            }`}
+                          >
+                            <Star className={`w-3 h-3 ${p.is_featured ? 'fill-white text-white' : ''}`} />
+                            <span>{p.is_featured ? 'Featured ON' : 'Set Featured'}</span>
+                          </button>
+                        ) : p.is_featured ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-extrabold bg-amber-500 text-white shadow-2xs">
+                            <Star className="w-2.5 h-2.5 fill-white" />
+                            <span>Featured</span>
                           </span>
+                        ) : (
+                          <span className="text-[10px] text-slate-400">Standard</span>
                         )}
                         {p.badge && (
                           <span className="px-2 py-0.5 rounded-md text-[9px] font-extrabold bg-rose-500 text-white">
                             {p.badge}
                           </span>
-                        )}
-                        {!p.is_featured && !p.badge && (
-                          <span className="text-[10px] text-slate-400">Standard</span>
                         )}
                       </div>
                     </td>
@@ -1106,7 +1251,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                         className="w-4 h-4 rounded text-[#008080] focus:ring-[#008080]"
                       />
                       <span className="font-bold text-slate-900 text-xs">
-                        Mark as Featured Product (Pin to Frontpage 'Best Products' carousel)
+                        Featured Product Listing (Display in Homepage Featured Products section)
                       </span>
                     </label>
 
@@ -1193,28 +1338,93 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                   </div>
                 </div>
 
-                {/* 6. Media & Image Upload */}
+                {/* 6. Media & Image Upload (Up to 5 images) */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block font-bold text-slate-800 mb-1">Product Image (File or URL)</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block font-bold text-slate-800">
+                        Product Images (Up to {MAX_PRODUCT_IMAGES})
+                      </label>
+                      <span className="text-[10px] font-extrabold text-[#008080]">
+                        {imageUrls.length} / {MAX_PRODUCT_IMAGES}
+                      </span>
+                    </div>
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
-                        <label className="px-3.5 py-2 bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] border border-[#008080]/30 rounded-xl font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0">
-                          <Upload className="w-3.5 h-3.5 text-[#008080]" />
-                          <span>Browse Image</span>
-                          <input type="file" accept="image/*" onChange={handleImageFileChange} className="hidden" />
+                        <label
+                          className={`px-3.5 py-2 rounded-xl font-bold transition-colors inline-flex items-center gap-1.5 shrink-0 ${
+                            imageUrls.length >= MAX_PRODUCT_IMAGES
+                              ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                              : 'bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] border border-[#008080]/30 cursor-pointer'
+                          }`}
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>Browse Images</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            disabled={imageUrls.length >= MAX_PRODUCT_IMAGES}
+                            onChange={handleImageFileChange}
+                            className="hidden"
+                          />
                         </label>
                         <input
                           type="text"
-                          value={imageUrl}
-                          onChange={(e) => setImageUrl(e.target.value)}
+                          value={imageUrlInput}
+                          disabled={imageUrls.length >= MAX_PRODUCT_IMAGES}
+                          onChange={(e) => setImageUrlInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddAdminImageUrl();
+                            }
+                          }}
                           placeholder="or paste Image URL..."
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-slate-800"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-slate-800 disabled:bg-slate-100"
                         />
+                        <button
+                          type="button"
+                          onClick={handleAddAdminImageUrl}
+                          disabled={imageUrls.length >= MAX_PRODUCT_IMAGES}
+                          className="px-3 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:bg-slate-300 text-white font-bold shrink-0 cursor-pointer"
+                        >
+                          Add
+                        </button>
                       </div>
-                      {imageUrl?.trim() && (
-                        <div className="w-20 h-20 rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
-                          <img src={imageUrl.trim()} alt="Preview" className="w-full h-full object-cover" />
+                      {imageUrls.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {imageUrls.map((url, idx) => (
+                            <div
+                              key={`${url}-${idx}`}
+                              className={`relative group w-16 h-16 rounded-xl border overflow-hidden bg-slate-50 ${
+                                idx === 0 ? 'border-[#008080] ring-2 ring-[#008080]/20' : 'border-slate-200'
+                              }`}
+                            >
+                              <img src={url} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
+                              {idx === 0 ? (
+                                <span className="absolute bottom-0.5 left-0.5 px-1 rounded bg-[#008080] text-white text-[8px] font-black uppercase">
+                                  Cover
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSetAdminPrimaryImage(idx)}
+                                  className="absolute bottom-0.5 left-0.5 px-1 rounded bg-slate-900/75 text-white text-[8px] font-bold opacity-0 group-hover:opacity-100 cursor-pointer"
+                                >
+                                  Cover
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveAdminImage(idx)}
+                                className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 hover:bg-rose-600 text-white flex items-center justify-center text-[10px] cursor-pointer"
+                                title="Remove image"
+                              >
+                                &times;
+                              </button>
+                            </div>
+                          ))}
                         </div>
                       )}
                     </div>

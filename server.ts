@@ -33,6 +33,10 @@ import { parsePaginationQuery, paginateArray } from './server/utils/pagination';
 import { handleCheckout, getServerDeliverySettings } from './server/routes/checkoutRoutes';
 import { ensureLocationsSeeded, locationService } from './server/services/locationService';
 import { startEmployeeSuspensionScheduler } from './server/services/staffRbacService';
+import {
+  startNotificationQueueWorker,
+  stopNotificationQueueWorker,
+} from './server/services/notificationQueueService';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -150,6 +154,53 @@ async function startServer() {
     } catch (err) {
       console.error('Error fetching public coupons:', err);
       return res.json({ success: true, coupons: [] });
+    }
+  });
+
+  // Authoritative coupon validation endpoint for checkout & customer dashboard cart
+  app.post('/api/coupons/validate', (req, res) => {
+    try {
+      const token =
+        req.cookies?.access_token ||
+        (req.headers['authorization']?.startsWith('Bearer ')
+          ? req.headers['authorization'].substring(7)
+          : undefined);
+      let authUser = null;
+      if (token) {
+        const payload = tokenService.verifyAccessToken(token);
+        if (payload) {
+          authUser = db.findUserById(payload.userId) || null;
+        }
+      }
+
+      const { code, items = [], subtotal = 0, buyerPhone = '' } = req.body || {};
+      const result = db.validateCouponForUser({
+        code: String(code || ''),
+        user: authUser,
+        buyerPhone: String(buyerPhone || ''),
+        items: Array.isArray(items) ? items : [],
+        subtotal: Number(subtotal || 0),
+      });
+
+      if (!result.valid) {
+        return res.status(400).json({
+          success: false,
+          valid: false,
+          error: result.error,
+          code: result.code,
+        });
+      }
+
+      return res.json({
+        success: true,
+        valid: true,
+        coupon: result.coupon,
+        discountAmount: result.discountAmount,
+        isFreeShipping: result.isFreeShipping,
+      });
+    } catch (err) {
+      console.error('Error validating coupon:', err);
+      return res.status(500).json({ success: false, valid: false, error: 'Failed to validate coupon.' });
     }
   });
 
@@ -757,6 +808,8 @@ async function startServer() {
     startKycBackgroundService();
     // Start periodic employee temporary suspension expiry sweep
     startEmployeeSuspensionScheduler();
+    // Start persistent SQLite background Email/SMS notification queue worker
+    startNotificationQueueWorker();
   });
 
   // Attach Real-Time Live Chat WebSocket Server on /ws/chat
@@ -770,6 +823,8 @@ async function startServer() {
       process.exit(1);
     }, 2000);
     forceTimer.unref();
+
+    stopNotificationQueueWorker();
 
     try {
       if (viteInstance && typeof viteInstance.close === 'function') {

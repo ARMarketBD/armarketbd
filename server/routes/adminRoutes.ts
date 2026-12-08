@@ -24,6 +24,7 @@ import {
   permanentlyDeleteEmployeeAccount,
   updateEmployeeAccount,
 } from '../services/staffRbacService';
+import { MAX_PRODUCT_IMAGES, normalizeProductMediaInput } from '../utils/productMedia';
 import {
   getIvrSettings,
   saveIvrSettings,
@@ -100,6 +101,19 @@ import {
   LocationValidationError,
   canAccessLocationSection,
 } from '../services/locationService';
+import {
+  dispatchOrderStatusNotifications,
+  dispatchSellerStatusEmail,
+} from '../services/notificationDispatchService';
+import {
+  getCommunicationSettingsMasked,
+  listCommunicationLogs,
+  saveEmailGatewaySettings,
+  saveSmsGatewaySettings,
+} from '../services/communicationSettingsService';
+import { smsService } from '../services/smsService';
+import { emailService } from '../services/emailService';
+import { notificationQueueService } from '../services/notificationQueueService';
 
 export const adminRouter = Router();
 
@@ -460,6 +474,25 @@ function enforceGranularAdminRbac(req: Request, res: Response, next: NextFunctio
     return;
   }
 
+  if (p === '/communication/logs') {
+    if (!hasAnyPerm(actor, [['communication-logs', 'view'], ['communication-settings', 'view']])) {
+      deny('communication-logs:view');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/communication')) {
+    const act: RbacAction = m === 'GET' ? 'view' : 'edit';
+    if (!hasModuleActionPermission(actor, 'communication-settings', act)) {
+      deny(`communication-settings:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
   next();
 }
 
@@ -581,37 +614,57 @@ adminRouter.patch('/sellers/:id/status', (req: Request, res: Response): void => 
       return;
     }
 
+    const prevSellerStatus = String(seller.seller_status || 'pending');
+    const reasonText = typeof req.body?.reason === 'string' ? req.body.reason.trim() : undefined;
     const updatedSeller = db.updateSellerStatus(id, status);
 
-    // Send notification according to status update rule
-    let notifTitle = 'KYC Update';
-    let notifMsg = '';
-    let notifType: 'success' | 'warning' | 'error' | 'info' = 'info';
+    if (prevSellerStatus !== status) {
+      // Send notification according to status update rule
+      let notifTitle = 'KYC Update';
+      let notifMsg = '';
+      let notifType: 'success' | 'warning' | 'error' | 'info' = 'info';
 
-    if (status === 'approved') {
-      notifTitle = 'KYC Approved';
-      notifMsg = 'Congratulations! Your KYC has been verified successfully. Your seller account is now approved and ready to use.';
-      notifType = 'success';
-    } else if (status === 'need_docs') {
-      notifTitle = 'KYC Documents Required';
-      notifMsg = 'Additional documents are required to complete your KYC verification. Please upload the requested documents from your seller dashboard.';
-      notifType = 'warning';
-    } else if (status === 'rejected') {
-      notifTitle = 'KYC Rejected';
-      notifMsg = 'Your KYC verification could not be approved. Please review your documents, make the necessary corrections, and submit your KYC again.';
-      notifType = 'error';
-    } else if (status === 'suspended') {
-      notifTitle = 'Account Suspended';
-      notifMsg = 'Your seller account has been suspended by the AR Market BD authority due to a policy or verification issue. Please contact support.';
-      notifType = 'error';
-    } else if (status === 'pending') {
-      notifTitle = 'KYC Under Review';
-      notifMsg = 'Your seller account suspension has been lifted. Your account status is now set to Pending Verification.';
-      notifType = 'info';
-    }
+      if (status === 'approved') {
+        notifTitle = 'KYC Approved';
+        notifMsg = 'Congratulations! Your KYC has been verified successfully. Your seller account is now approved and ready to use.';
+        notifType = 'success';
+      } else if (status === 'need_docs') {
+        notifTitle = 'KYC Documents Required';
+        notifMsg = reasonText
+          ? `Additional documents are required to complete your KYC verification (${reasonText}). Please upload the requested documents from your seller dashboard.`
+          : 'Additional documents are required to complete your KYC verification. Please upload the requested documents from your seller dashboard.';
+        notifType = 'warning';
+      } else if (status === 'rejected') {
+        notifTitle = 'KYC Rejected';
+        notifMsg = reasonText
+          ? `Your KYC verification could not be approved (${reasonText}). Please review your documents, make the necessary corrections, and submit your KYC again.`
+          : 'Your KYC verification could not be approved. Please review your documents, make the necessary corrections, and submit your KYC again.';
+        notifType = 'error';
+      } else if (status === 'suspended') {
+        notifTitle = 'Account Suspended';
+        notifMsg = reasonText
+          ? `Your seller account has been suspended (${reasonText}). Please contact support.`
+          : 'Your seller account has been suspended by the AR Market BD authority due to a policy or verification issue. Please contact support.';
+        notifType = 'error';
+      } else if (status === 'pending') {
+        notifTitle = prevSellerStatus === 'suspended' ? 'Account Unsuspended' : 'KYC Under Review';
+        notifMsg =
+          prevSellerStatus === 'suspended'
+            ? 'Your seller account suspension has been lifted. Your account status is now set to Pending Verification.'
+            : 'Your seller account application is currently Pending Verification.';
+        notifType = 'info';
+      }
 
-    if (notifMsg) {
-      db.addUserNotification(id, notifMsg, notifType, notifTitle);
+      if (notifMsg) {
+        db.addUserNotification(id, notifMsg, notifType, notifTitle);
+      }
+
+      dispatchSellerStatusEmail({
+        seller: updatedSeller || seller,
+        previousStatus: prevSellerStatus,
+        newStatus: status,
+        reason: reasonText,
+      });
     }
 
     res.json({
@@ -694,21 +747,33 @@ adminRouter.patch('/sellers/:id/lock', (req: Request, res: Response): void => {
       return;
     }
 
+    const prevLocked = Boolean(seller.is_locked);
     const locked = Boolean(is_locked);
     const updated = db.lockSellerAccount(id, locked, reason);
 
-    if (locked) {
-      db.addUserNotification(
-        id,
-        'Your seller profile has been locked by the AR Market BD authority. Access to seller features has been restricted.',
-        'error'
-      );
-    } else {
-      db.addUserNotification(
-        id,
-        'Your seller profile has been unlocked by the AR Market BD authority. Full access has been restored.',
-        'success'
-      );
+    if (prevLocked !== locked) {
+      if (locked) {
+        db.addUserNotification(
+          id,
+          'Your seller profile has been locked by the AR Market BD authority. Access to seller features has been restricted.',
+          'error',
+          'Account Locked'
+        );
+      } else {
+        db.addUserNotification(
+          id,
+          'Your seller profile has been unlocked by the AR Market BD authority. Full access has been restored.',
+          'success',
+          'Account Unlocked'
+        );
+      }
+
+      dispatchSellerStatusEmail({
+        seller: updated || seller,
+        previousStatus: prevLocked ? 'locked' : 'unlocked',
+        newStatus: locked ? 'locked' : 'unlocked',
+        reason,
+      });
     }
 
     res.json({
@@ -738,6 +803,7 @@ adminRouter.put('/sellers/:id', (req: Request, res: Response): void => {
       return;
     }
 
+    const prevSellerStatus = String(seller.seller_status || 'pending');
     const updated = db.updateSellerAdmin(id, {
       name,
       store_name,
@@ -757,6 +823,15 @@ adminRouter.put('/sellers/:id', (req: Request, res: Response): void => {
       'Your seller profile details have been updated by the platform administrator.',
       'info'
     );
+
+    if (seller_status && String(seller_status).trim() !== prevSellerStatus) {
+      dispatchSellerStatusEmail({
+        seller: updated || seller,
+        previousStatus: prevSellerStatus,
+        newStatus: String(seller_status).trim(),
+        reason: typeof req.body?.reason === 'string' ? req.body.reason.trim() : undefined,
+      });
+    }
 
     res.json({
       success: true,
@@ -873,6 +948,8 @@ const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
       normalizedStatus = 'ready_for_bangladesh_delivery';
     }
 
+    const previousStatus = String(order.status || 'pending').trim().toLowerCase();
+
     // Update order status in database & SQLite
     let updated = db.updateOrderStatus(order.id, normalizedStatus);
     if (!updated) {
@@ -889,19 +966,14 @@ const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
       updated = db.updateOrder(order.id, { courier_dispatch }) || updated;
     }
 
-    // Real-time notification for buyer (Strictly Standard English)
-    if (updated.buyer_id) {
-      const cleanOrderId = updated.id.startsWith('#') ? updated.id : `#${updated.id}`;
-      const statusFormatted = normalizedStatus.replace(/_/g, ' ').toUpperCase();
-      db.addUserNotification(
-        updated.buyer_id,
-        `Your order ${cleanOrderId} status has been updated to: ${statusFormatted}`,
-        normalizedStatus === 'cancelled' ? 'warning' : 'success',
-        `Order Status: ${statusFormatted}`
-      );
-    }
+    // Post-commit Customer & Seller in-app notifications + Email queue (suppressed automatically if status unchanged)
+    dispatchOrderStatusNotifications({
+      order: updated,
+      previousStatus,
+      newStatus: normalizedStatus,
+      actorRole: 'admin',
+    });
 
-    // Real-time notification for item sellers (Strictly Standard English)
     const sellerIds = new Set<string>();
     if ((updated as any).seller_id) {
       sellerIds.add((updated as any).seller_id);
@@ -910,17 +982,6 @@ const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
       const prod = db.getAllProducts().find((p) => p.id === item.product_id);
       const sId = prod?.seller_id || item.seller_id;
       if (sId) sellerIds.add(sId);
-    });
-
-    sellerIds.forEach((sId) => {
-      const cleanOrderId = updated!.id.startsWith('#') ? updated!.id : `#${updated!.id}`;
-      const statusFormatted = normalizedStatus.replace(/_/g, ' ').toUpperCase();
-      db.addUserNotification(
-        sId,
-        `Order ${cleanOrderId} status has been updated to: ${statusFormatted}`,
-        normalizedStatus === 'cancelled' ? 'warning' : 'info',
-        `Order Status: ${statusFormatted}`
-      );
     });
 
     invalidateAnalyticsCache();
@@ -2081,6 +2142,8 @@ adminRouter.post('/products', (req: Request, res: Response): void => {
       stock,
       status,
       image_url,
+      image_urls,
+      images,
       video_url,
       vendor_type,
       sku,
@@ -2125,6 +2188,20 @@ adminRouter.post('/products', (req: Request, res: Response): void => {
       importerNormalized = impValidation.normalized;
     }
 
+    const mediaResult = normalizeProductMediaInput({
+      image_url,
+      image_urls,
+      images,
+    });
+    if (mediaResult.exceededLimit) {
+      res.status(400).json({ error: `Maximum ${MAX_PRODUCT_IMAGES} product images are allowed.` });
+      return;
+    }
+    if (mediaResult.invalidUrls.length > 0) {
+      res.status(400).json({ error: 'One or more product image URLs are invalid.' });
+      return;
+    }
+
     const newProduct = db.createProduct({
       seller_id: seller_id || req.user!.id,
       seller_name,
@@ -2135,7 +2212,8 @@ adminRouter.post('/products', (req: Request, res: Response): void => {
       category: category || 'General',
       stock: Number(stock) || 0,
       status: status || 'active',
-      image_url: image_url || '',
+      image_url: mediaResult.image_url,
+      image_urls: mediaResult.image_urls,
       video_url: video_url || '',
       vendor_type: resolvedVendorType,
       sku: sku || `ARM-${(resolvedVendorType || 'RTL').toUpperCase().slice(0, 3)}-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -2189,6 +2267,28 @@ adminRouter.put('/products/:id', (req: Request, res: Response): void => {
         return;
       }
       payload.stock = Math.floor(parsedStock);
+    }
+
+    if (
+      req.body.image_urls !== undefined ||
+      req.body.images !== undefined ||
+      req.body.image_url !== undefined
+    ) {
+      const mediaResult = normalizeProductMediaInput({
+        image_url: req.body.image_url,
+        image_urls: req.body.image_urls,
+        images: req.body.images,
+      });
+      if (mediaResult.exceededLimit) {
+        res.status(400).json({ error: `Maximum ${MAX_PRODUCT_IMAGES} product images are allowed.` });
+        return;
+      }
+      if (mediaResult.invalidUrls.length > 0) {
+        res.status(400).json({ error: 'One or more product image URLs are invalid.' });
+        return;
+      }
+      payload.image_url = mediaResult.image_url;
+      payload.image_urls = mediaResult.image_urls;
     }
 
     const importConfigKeys = [
@@ -2725,15 +2825,12 @@ adminRouter.post('/coupons', (req: Request, res: Response): void => {
       discountType,
       value,
       firstOrderOnly,
-      giftableSystem,
-      intentionStrategy,
       fundedBy,
       sellerType,
       categoryRestriction,
       minPurchase,
       maxDiscount,
       totalUsageLimit,
-      perUserLimit,
       startDate,
       expiryDate,
       popupDeadlineHours,
@@ -2756,17 +2853,31 @@ adminRouter.post('/coupons', (req: Request, res: Response): void => {
       return;
     }
 
+    const isFirstOrder = Boolean(firstOrderOnly);
+    const resolvedStatus = status || 'active';
+    if (isFirstOrder && resolvedStatus === 'active') {
+      const activeFirstOrder = db.findActiveFirstOrderCoupon();
+      if (activeFirstOrder) {
+        res.status(409).json({
+          success: false,
+          code: 'ACTIVE_FIRST_ORDER_EXISTS',
+          error: `Cannot enable First Order Only: active coupon "${activeFirstOrder.code}" already has First Order Only enabled. Turn off First Order Only on "${activeFirstOrder.code}" or set it to Inactive first.`,
+        });
+        return;
+      }
+    }
+
     const newCoupon = db.createCoupon({
       code: cleanCode,
       discount_type: discountType || 'percentage',
       discountType: discountType || 'percentage',
       value: Number(value) || 0,
-      first_order_only: Boolean(firstOrderOnly),
-      firstOrderOnly: Boolean(firstOrderOnly),
-      giftable_system: Boolean(giftableSystem),
-      giftableSystem: Boolean(giftableSystem),
-      intention_strategy: intentionStrategy || 'Manual Usage',
-      intentionStrategy: intentionStrategy || 'Manual Usage',
+      first_order_only: isFirstOrder,
+      firstOrderOnly: isFirstOrder,
+      giftable_system: false,
+      giftableSystem: false,
+      intention_strategy: 'Manual Usage',
+      intentionStrategy: 'Manual Usage',
       funded_by: fundedBy || 'Admin (Platform)',
       fundedBy: fundedBy || 'Admin (Platform)',
       seller_type: sellerType || 'All Merchants',
@@ -2779,19 +2890,19 @@ adminRouter.post('/coupons', (req: Request, res: Response): void => {
       maxDiscount: maxDiscount ? Number(maxDiscount) : undefined,
       total_usage_limit: Number(totalUsageLimit) || 100,
       totalUsageLimit: Number(totalUsageLimit) || 100,
-      per_user_limit: Number(perUserLimit) || 1,
-      perUserLimit: Number(perUserLimit) || 1,
-      start_date: startDate || new Date().toISOString().split('T')[0],
-      startDate: startDate || new Date().toISOString().split('T')[0],
-      expiry_date: expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
-      expiryDate: expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
-      popup_deadline_hours: popupDeadlineHours !== undefined ? Number(popupDeadlineHours) : 24,
-      popupDeadlineHours: popupDeadlineHours !== undefined ? Number(popupDeadlineHours) : 24,
-      promote_banner_popup: Boolean(firstOrderOnly) ? true : Boolean(promoteBannerPopup),
-      promoteBannerPopup: Boolean(firstOrderOnly) ? true : Boolean(promoteBannerPopup),
+      per_user_limit: 1,
+      perUserLimit: 1,
+      start_date: isFirstOrder ? '' : (startDate || new Date().toISOString().split('T')[0]),
+      startDate: isFirstOrder ? '' : (startDate || new Date().toISOString().split('T')[0]),
+      expiry_date: isFirstOrder ? '' : (expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0]),
+      expiryDate: isFirstOrder ? '' : (expiryDate || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0]),
+      popup_deadline_hours: popupDeadlineHours !== undefined && popupDeadlineHours !== null && popupDeadlineHours !== '' ? Number(popupDeadlineHours) : (isFirstOrder ? 24 : undefined),
+      popupDeadlineHours: popupDeadlineHours !== undefined && popupDeadlineHours !== null && popupDeadlineHours !== '' ? Number(popupDeadlineHours) : (isFirstOrder ? 24 : undefined),
+      promote_banner_popup: Boolean(promoteBannerPopup),
+      promoteBannerPopup: Boolean(promoteBannerPopup),
       banner_image: bannerImage || '',
       bannerImage: bannerImage || '',
-      status: status || 'active',
+      status: resolvedStatus,
     });
 
     res.json({
@@ -2799,7 +2910,11 @@ adminRouter.post('/coupons', (req: Request, res: Response): void => {
       message: `Coupon "${cleanCode}" launched into ecosystem successfully!`,
       coupon: newCoupon,
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.status === 409 || error?.code === 'ACTIVE_FIRST_ORDER_EXISTS') {
+      res.status(409).json({ success: false, code: 'ACTIVE_FIRST_ORDER_EXISTS', error: error.message });
+      return;
+    }
     console.error('Error creating coupon:', error);
     res.status(500).json({ success: false, error: 'Failed to create coupon' });
   }
@@ -2818,15 +2933,55 @@ adminRouter.put('/coupons/:id', (req: Request, res: Response): void => {
       return;
     }
 
+    const nextFirstOrder =
+      req.body.firstOrderOnly !== undefined
+        ? Boolean(req.body.firstOrderOnly)
+        : Boolean(existing.first_order_only || existing.firstOrderOnly);
+    const nextStatus =
+      nextFirstOrder && (req.body.status || existing.status) === 'expired'
+        ? 'active'
+        : (req.body.status ?? existing.status);
+
+    if (nextFirstOrder && nextStatus === 'active') {
+      const activeFirstOrder = db.findActiveFirstOrderCoupon(id);
+      if (activeFirstOrder) {
+        res.status(409).json({
+          success: false,
+          code: 'ACTIVE_FIRST_ORDER_EXISTS',
+          error: `Cannot save active First Order Only coupon: active coupon "${activeFirstOrder.code}" already has First Order Only enabled. Turn off First Order Only on "${activeFirstOrder.code}" or set it to Inactive first.`,
+        });
+        return;
+      }
+    }
+
+    const nextPromoteBanner =
+      req.body.promoteBannerPopup !== undefined
+        ? Boolean(req.body.promoteBannerPopup)
+        : Boolean(existing.promote_banner_popup || existing.promoteBannerPopup);
+
     const updated = db.updateCoupon(id, {
       ...req.body,
       code: req.body.code ? req.body.code.trim().toUpperCase() : existing.code,
-      promote_banner_popup: req.body.firstOrderOnly ? true : (req.body.promoteBannerPopup !== undefined ? Boolean(req.body.promoteBannerPopup) : existing.promote_banner_popup),
-      promoteBannerPopup: req.body.firstOrderOnly ? true : (req.body.promoteBannerPopup !== undefined ? Boolean(req.body.promoteBannerPopup) : existing.promoteBannerPopup),
+      first_order_only: nextFirstOrder,
+      firstOrderOnly: nextFirstOrder,
+      giftable_system: false,
+      giftableSystem: false,
+      per_user_limit: 1,
+      perUserLimit: 1,
+      start_date: nextFirstOrder ? '' : (req.body.startDate ?? req.body.start_date ?? existing.start_date),
+      startDate: nextFirstOrder ? '' : (req.body.startDate ?? req.body.start_date ?? existing.startDate),
+      expiry_date: nextFirstOrder ? '' : (req.body.expiryDate ?? req.body.expiry_date ?? existing.expiry_date),
+      expiryDate: nextFirstOrder ? '' : (req.body.expiryDate ?? req.body.expiry_date ?? existing.expiryDate),
+      promote_banner_popup: nextPromoteBanner,
+      promoteBannerPopup: nextPromoteBanner,
     });
 
     res.json({ success: true, message: 'Coupon updated successfully.', coupon: updated });
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.status === 409 || error?.code === 'ACTIVE_FIRST_ORDER_EXISTS') {
+      res.status(409).json({ success: false, code: 'ACTIVE_FIRST_ORDER_EXISTS', error: error.message });
+      return;
+    }
     console.error('Error updating coupon:', error);
     res.status(500).json({ success: false, error: 'Failed to update coupon' });
   }
@@ -2850,7 +3005,11 @@ adminRouter.patch('/coupons/:id/toggle', (req: Request, res: Response): void => 
       message: `Coupon status changed to ${toggled.status.toUpperCase()}.`,
       coupon: toggled,
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.status === 409 || error?.code === 'ACTIVE_FIRST_ORDER_EXISTS') {
+      res.status(409).json({ success: false, code: 'ACTIVE_FIRST_ORDER_EXISTS', error: error.message });
+      return;
+    }
     console.error('Error toggling coupon status:', error);
     res.status(500).json({ success: false, error: 'Failed to toggle coupon status' });
   }
@@ -4765,6 +4924,181 @@ adminRouter.post('/marketplace-settings', (req: Request, res: Response): void =>
     res.status(500).json({
       success: false,
       error: error?.message || 'Failed to save marketplace settings.',
+    });
+  }
+});
+
+// ==========================================
+// CENTRALIZED COMMUNICATION SETTINGS & LOGS
+// ==========================================
+
+adminRouter.get('/communication/settings', (_req: Request, res: Response): void => {
+  try {
+    res.json({
+      success: true,
+      settings: getCommunicationSettingsMasked(),
+      queueStats: notificationQueueService.getJobStats(),
+    });
+  } catch (error: any) {
+    console.error('Error retrieving communication settings:', error);
+    res.status(500).json({
+      success: false,
+      error: error?.message || 'Failed to retrieve communication settings.',
+    });
+  }
+});
+
+adminRouter.put('/communication/sms', (req: Request, res: Response): void => {
+  try {
+    const settings = saveSmsGatewaySettings(req.body || {}, {
+      id: req.user?.id,
+      name: req.user?.name,
+      email: req.user?.email,
+      role: req.user?.admin_type || req.user?.role,
+      ip: req.ip || '127.0.0.1',
+    });
+    res.json({
+      success: true,
+      settings,
+      message: 'SMS Gateway settings saved successfully.',
+    });
+  } catch (error: any) {
+    res.status(400).json({
+      success: false,
+      error: error?.message || 'Failed to save SMS Gateway settings.',
+    });
+  }
+});
+
+adminRouter.put('/communication/email', (req: Request, res: Response): void => {
+  try {
+    const settings = saveEmailGatewaySettings(req.body || {}, {
+      id: req.user?.id,
+      name: req.user?.name,
+      email: req.user?.email,
+      role: req.user?.admin_type || req.user?.role,
+      ip: req.ip || '127.0.0.1',
+    });
+    res.json({
+      success: true,
+      settings,
+      message: 'Email Gateway settings saved successfully.',
+    });
+  } catch (error: any) {
+    res.status(400).json({
+      success: false,
+      error: error?.message || 'Failed to save Email Gateway settings.',
+    });
+  }
+});
+
+adminRouter.post('/communication/sms/test', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const testPhone = typeof req.body?.testPhone === 'string' ? req.body.testPhone : '';
+    const result = await smsService.testSmsConnection({
+      testPhone,
+      actor: {
+        id: req.user?.id,
+        name: req.user?.name,
+        email: req.user?.email,
+        role: req.user?.admin_type || req.user?.role,
+        ip: req.ip || '127.0.0.1',
+      },
+    });
+    res.status(result.success ? 200 : 400).json({
+      success: result.success,
+      status: result.status,
+      provider: result.provider,
+      message: result.message,
+      error: result.error,
+      settings: getCommunicationSettingsMasked(),
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      success: false,
+      status: 'error',
+      error: error?.message || 'Failed to run SMS connection test.',
+      settings: getCommunicationSettingsMasked(),
+    });
+  }
+});
+
+adminRouter.post('/communication/email/test', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const testEmail = typeof req.body?.testEmail === 'string' ? req.body.testEmail : '';
+    const result = await emailService.testEmailConnection({
+      testEmail,
+      actor: {
+        id: req.user?.id,
+        name: req.user?.name,
+        email: req.user?.email,
+        role: req.user?.admin_type || req.user?.role,
+        ip: req.ip || '127.0.0.1',
+      },
+    });
+    res.status(result.success ? 200 : 400).json({
+      success: result.success,
+      status: result.status,
+      provider: result.provider,
+      message: result.message,
+      error: result.error,
+      settings: getCommunicationSettingsMasked(),
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      success: false,
+      status: 'error',
+      error: error?.message || 'Failed to run Email connection test.',
+      settings: getCommunicationSettingsMasked(),
+    });
+  }
+});
+
+adminRouter.get('/communication/logs', (req: Request, res: Response): void => {
+  try {
+    const channel = typeof req.query?.channel === 'string' ? req.query.channel : undefined;
+    const category = typeof req.query?.category === 'string' ? req.query.category : undefined;
+    const status = typeof req.query?.status === 'string' ? req.query.status : undefined;
+    const search = typeof req.query?.search === 'string' ? req.query.search : undefined;
+    const limit = req.query?.limit ? Number(req.query.limit) : 50;
+    const offset = req.query?.offset ? Number(req.query.offset) : 0;
+
+    const { logs, total } = listCommunicationLogs({
+      channel,
+      category,
+      status,
+      search,
+      limit,
+      offset,
+    });
+
+    res.json({
+      success: true,
+      logs,
+      total,
+      queueStats: notificationQueueService.getJobStats(),
+    });
+  } catch (error: any) {
+    console.error('Error listing communication logs:', error);
+    res.status(500).json({
+      success: false,
+      error: error?.message || 'Failed to load communication logs.',
+    });
+  }
+});
+
+adminRouter.post('/communication/queue/flush', async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const result = await notificationQueueService.processPendingJobs(25, false);
+    res.json({
+      success: true,
+      ...result,
+      queueStats: notificationQueueService.getJobStats(),
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      success: false,
+      error: error?.message || 'Failed to flush notification queue.',
     });
   }
 });

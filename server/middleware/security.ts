@@ -36,11 +36,21 @@ export const authRateLimiter = rateLimit({
 
 export const passwordResetRateLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour window
-  max: 5, // 5 password reset attempts per hour per IP
+  max: 15, // 15 password reset attempts per hour per IP
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     error: 'Too many password reset requests. Please try again later.',
+  },
+});
+
+export const otpRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes window
+  max: 60, // IP-level abuse throttle alongside per-phone OTP attempt/cooldown enforcement
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many OTP verification requests from this IP. Please try again later.',
   },
 });
 
@@ -153,12 +163,19 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction):
     return next();
   }
 
-  // Exempt auth entry routes (/login, /register, /forgot-password, /reset-password) from strict CSRF
+  // Exempt pre-auth entry routes (/login, /register, /signup, /otp/*, /forgot-password*, /reset-password)
   // because cookies might not be initialized yet in cross-site iframe environments
   if (
     req.path === '/login' ||
     req.path === '/register' ||
+    req.path === '/signup' ||
+    req.path === '/register/verify-otp' ||
+    req.path === '/otp/verify-registration' ||
+    req.path === '/otp/resend' ||
     req.path === '/forgot-password' ||
+    req.path === '/forgot-password/send-otp' ||
+    req.path === '/forgot-password/verify-otp' ||
+    req.path === '/forgot-password/reset' ||
     req.path === '/reset-password'
   ) {
     return next();
@@ -219,6 +236,15 @@ function checkAndBlockAccountStatus(
       suspension_reason: user.suspension_reason || '',
       suspended_at: user.suspended_at || null,
       suspended_until: user.suspended_until || null,
+    });
+    return null;
+  }
+
+  if (user.account_active === false) {
+    if (isExempt) return user;
+    res.status(403).json({
+      error: 'Mobile OTP verification is required before accessing this account.',
+      code: 'MOBILE_OTP_REQUIRED',
     });
     return null;
   }
