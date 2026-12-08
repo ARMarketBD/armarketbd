@@ -358,7 +358,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs">
         <div>
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#008080] mb-1">
             <ShieldCheck className="w-4 h-4" />
@@ -370,52 +370,6 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
             Manage centralized SMS OTP gateways, transactional Email delivery, and encrypted dispatch audit logs.
           </p>
-        </div>
-
-        {/* Submenu Switcher */}
-        <div className="flex flex-wrap items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
-          {canViewSettings && (
-            <button
-              type="button"
-              onClick={() => switchTab('sms')}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'sms'
-                  ? 'bg-[#008080] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-[#008080] hover:bg-white'
-              }`}
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>SMS Gateway</span>
-            </button>
-          )}
-          {canViewSettings && (
-            <button
-              type="button"
-              onClick={() => switchTab('email')}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'email'
-                  ? 'bg-[#008080] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-[#008080] hover:bg-white'
-              }`}
-            >
-              <Mail className="w-3.5 h-3.5" />
-              <span>Email Gateway</span>
-            </button>
-          )}
-          {canViewLogs && (
-            <button
-              type="button"
-              onClick={() => switchTab('logs')}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'logs'
-                  ? 'bg-[#008080] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-[#008080] hover:bg-white'
-              }`}
-            >
-              <ScrollText className="w-3.5 h-3.5" />
-              <span>Communication Logs</span>
-            </button>
-          )}
         </div>
       </div>
 

@@ -29,6 +29,8 @@ import { OrderTrackingPage } from './pages/OrderTrackingPage';
 import { BlogListPage } from './pages/BlogListPage';
 import { BlogDetailPage } from './pages/BlogDetailPage';
 import { UserProfilePage } from './pages/UserProfilePage';
+import { TrendingProductsPage } from './pages/TrendingProductsPage';
+import { BestProductsPage } from './pages/BestProductsPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 // Drawers & Modals
@@ -85,6 +87,8 @@ export default function App() {
     if (clean.includes('register/wholesaler')) return 'register-wholesaler';
     if (clean.includes('register/importer')) return 'register-importer';
     if (clean.includes('categories')) return 'categories';
+    if (clean.includes('trending-products')) return 'trending-products';
+    if (clean.includes('best-products')) return 'best-products';
     if (clean.includes('shop')) return 'shop';
     if (clean.includes('retail')) return 'retail';
     if (clean.includes('wholesale')) return 'wholesale';
@@ -502,6 +506,10 @@ export default function App() {
         ? selectedProfileId
           ? `/profile/${encodeURIComponent(selectedProfileId)}`
           : '/profile'
+        : pageId === 'trending-products'
+        ? '/trending-products'
+        : pageId === 'best-products'
+        ? '/best-products'
         : pageId === 'shop'
         ? '/shop'
         : pageId === 'retail'
@@ -1079,6 +1087,40 @@ export default function App() {
               handleNavigatePage('shop', '/shop');
             }}
             onNavigatePage={handleNavigatePage}
+          />
+        )}
+
+        {activePage === 'trending-products' && (
+          <TrendingProductsPage
+            onAddToCart={handleAddToCart}
+            onBuyNow={handleBuyNow}
+            onToggleWishlist={handleToggleWishlist}
+            wishlistIds={wishlistIds}
+            onQuickView={(prod) => {
+              setSelectedProductId(prod.id);
+              handleNavigatePage('product-detail', `/product/${prod.id}`);
+            }}
+            onNavigatePage={handleNavigatePage}
+            searchQuery={searchQuery}
+            selectedCategory={selectedFilterCategory}
+            onSelectCategory={setSelectedFilterCategory}
+          />
+        )}
+
+        {activePage === 'best-products' && (
+          <BestProductsPage
+            onAddToCart={handleAddToCart}
+            onBuyNow={handleBuyNow}
+            onToggleWishlist={handleToggleWishlist}
+            wishlistIds={wishlistIds}
+            onQuickView={(prod) => {
+              setSelectedProductId(prod.id);
+              handleNavigatePage('product-detail', `/product/${prod.id}`);
+            }}
+            onNavigatePage={handleNavigatePage}
+            searchQuery={searchQuery}
+            selectedCategory={selectedFilterCategory}
+            onSelectCategory={setSelectedFilterCategory}
           />
         )}
 

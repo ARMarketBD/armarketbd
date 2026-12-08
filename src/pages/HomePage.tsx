@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { HeroSlider } from '../components/HeroSlider';
 import { PopularCategories } from '../components/PopularCategories';
 import { SpecialOfferSection } from '../components/SpecialOfferSection';
@@ -45,18 +45,30 @@ export const HomePage: React.FC<HomePageProps> = ({
   onVisitSeller,
 }) => {
   const [isAIAssistantOpen, setIsAIAssistantOpen] = useState(false);
+  const [trendingIds, setTrendingIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    fetch('/api/products/trending')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.products)) {
+          setTrendingIds(data.products.slice(0, 8).map((p: Product) => p.id));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <div className="w-full max-w-full">
       {/* 1. HERO SECTION & 5-COLUMN TRUST BADGES */}
       <HeroSlider
-        onShopNow={() => onNavigatePage('shop')}
-        onExploreWholesale={() => onNavigatePage('wholesale')}
-        onExploreImports={() => onNavigatePage('import')}
+        onShopNow={() => onNavigatePage('shop', '/shop')}
+        onExploreWholesale={() => onNavigatePage('wholesale', '/wholesale')}
+        onExploreImports={() => onNavigatePage('import', '/import')}
         onOpenAIAssistant={() => setIsAIAssistantOpen(true)}
       />
 
-      {/* 2. SHOP BY CATEGORY GRID SECTION (Left Banner + 10-Card Grid) */}
+      {/* 2. SHOP BY CATEGORY GRID SECTION */}
       <PopularCategories
         onSelectCategory={(catName) => {
           onSelectCategory(catName);
@@ -65,17 +77,17 @@ export const HomePage: React.FC<HomePageProps> = ({
         onBrowseAllCategories={() => onNavigatePage('categories', '/categories')}
       />
 
-      {/* 3. SPECIAL OFFER & MEGA DEAL BANNER (Interactive Carousel + 4 Deal Cards) */}
+      {/* 3. SPECIAL OFFER & MEGA DEAL BANNER */}
       <SpecialOfferSection
         allProducts={products}
         onNavigateToOffer={(offerId) => {
           onNavigatePage('special-offer-detail', `/special-offers/${offerId}`);
         }}
         onShopNow={(targetSegment) => {
-          if (targetSegment === 'wholesale') onNavigatePage('wholesale');
-          else if (targetSegment === 'import') onNavigatePage('import');
-          else if (targetSegment === 'retail') onNavigatePage('retail');
-          else onNavigatePage('shop');
+          if (targetSegment === 'wholesale') onNavigatePage('wholesale', '/wholesale');
+          else if (targetSegment === 'import') onNavigatePage('import', '/import');
+          else if (targetSegment === 'retail') onNavigatePage('retail', '/retail');
+          else onNavigatePage('shop', '/shop');
         }}
         onAddToCart={onAddToCart}
         onQuickView={onQuickView}
@@ -89,9 +101,10 @@ export const HomePage: React.FC<HomePageProps> = ({
         onToggleWishlist={onToggleWishlist}
         wishlistIds={wishlistIds}
         onQuickView={onQuickView}
+        onSeeMore={() => onNavigatePage('trending-products', '/trending-products')}
       />
 
-      {/* FEATURED PRODUCTS SECTION (Dynamically visible only if featured products exist) */}
+      {/* FEATURED PRODUCTS SECTION */}
       <FeaturedProducts
         products={products}
         onAddToCart={onAddToCart}
@@ -101,7 +114,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         onQuickView={onQuickView}
       />
 
-      {/* 5. BEST PRODUCTS SECTION */}
+      {/* 5. BEST PRODUCTS SECTION (Mutual Exclusivity: excludes trendingIds) */}
       <BestProducts
         products={products}
         onAddToCart={onAddToCart}
@@ -109,18 +122,20 @@ export const HomePage: React.FC<HomePageProps> = ({
         onToggleWishlist={onToggleWishlist}
         wishlistIds={wishlistIds}
         onQuickView={onQuickView}
+        onSeeMore={() => onNavigatePage('best-products', '/best-products')}
+        excludedProductIds={trendingIds}
       />
 
       {/* 6. POPULAR BRANDS */}
       <PopularBrands
         onSelectBrand={(brandName) => {
           onSelectBrand(brandName);
-          onNavigatePage('shop');
+          onNavigatePage('shop', '/shop');
         }}
         onBrowseAllBrands={onOpenBrandsModal}
       />
 
-      {/* 7. PRODUCT SEGMENTS (Retail, Wholesale, Import) */}
+      {/* 7. PRODUCT SEGMENTS */}
       <ProductSegments
         products={products}
         onAddToCart={onAddToCart}
@@ -129,9 +144,9 @@ export const HomePage: React.FC<HomePageProps> = ({
         wishlistIds={wishlistIds}
         onQuickView={onQuickView}
         onNavigateFile={(filename) => {
-          if (filename.includes('retail')) onNavigatePage('retail');
-          else if (filename.includes('wholesale')) onNavigatePage('wholesale');
-          else if (filename.includes('import')) onNavigatePage('import');
+          if (filename.includes('retail')) onNavigatePage('retail', '/retail');
+          else if (filename.includes('wholesale')) onNavigatePage('wholesale', '/wholesale');
+          else if (filename.includes('import')) onNavigatePage('import', '/import');
         }}
       />
 
@@ -141,7 +156,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         onViewProfile={(seller) =>
           onNavigatePage('user-profile', `/profile/${encodeURIComponent(seller.id)}`)
         }
-        onBrowseAllSellers={() => onNavigatePage('sellers')}
+        onBrowseAllSellers={() => onNavigatePage('sellers', '/sellers')}
       />
 
       {/* SOB AI SHOPPING ASSISTANT DRAWER */}
@@ -151,7 +166,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         onNavigateShop={(cat) => {
           setIsAIAssistantOpen(false);
           if (cat) onSelectCategory(cat);
-          onNavigatePage('shop');
+          onNavigatePage('shop', '/shop');
         }}
       />
     </div>

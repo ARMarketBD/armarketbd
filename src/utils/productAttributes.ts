@@ -248,3 +248,82 @@ export function resolveColorSwatchHex(colorName?: string, source?: any): string 
 
   return '#64748B';
 }
+
+export function normalizeRawProductToFrontend(p: any): Product {
+  if (!p) return {} as Product;
+  let segment: 'retail' | 'wholesale' | 'import' = 'retail';
+  const vType = String(p.vendor_type || p.segment || '').toLowerCase();
+  if (vType.includes('wholesal')) {
+    segment = 'wholesale';
+  } else if (vType.includes('import')) {
+    segment = 'import';
+  }
+
+  const numericStock = Math.max(0, Number(p.stock ?? 0));
+  const normalizedStatus = p.status || (numericStock > 0 ? 'active' : 'out_of_stock');
+
+  const uploadedGallery: string[] = [];
+  const pushImg = (val: unknown) => {
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (trimmed && !uploadedGallery.includes(trimmed)) {
+        uploadedGallery.push(trimmed);
+      }
+    }
+  };
+  pushImg(p.image);
+  pushImg(p.image_url);
+  if (Array.isArray(p.images)) p.images.forEach(pushImg);
+  if (Array.isArray(p.gallery_images)) p.gallery_images.forEach(pushImg);
+  if (Array.isArray(p.image_urls)) p.image_urls.forEach(pushImg);
+
+  const sellerObj = p.seller && typeof p.seller === 'object' ? p.seller : {};
+  const sellerName = sellerObj.name || p.seller_name || 'Verified Merchant';
+  const sellerId = sellerObj.id || p.seller_id || '';
+  const sellerBadge =
+    sellerObj.badge ||
+    p.badge ||
+    (segment === 'wholesale'
+      ? 'Verified Wholesaler'
+      : segment === 'import'
+      ? 'Certified Importer'
+      : 'Verified Retailer');
+  const sellerLevel = sellerObj.level || p.seller_level || undefined;
+  const sellerLevelLabel = sellerObj.levelLabel || p.seller_level_label || undefined;
+  const sellerBadgeUrl = sellerObj.badgeUrl || p.seller_badge_url || undefined;
+
+  return {
+    id: p.id,
+    title: p.title || 'Product',
+    segment,
+    category: p.category || 'General',
+    price: Number(p.price) || 0,
+    originalPrice: p.old_price || p.originalPrice ? Number(p.old_price || p.originalPrice) : undefined,
+    rating: Number(p.rating) || 5.0,
+    reviewsCount: Number(p.reviewsCount || p.reviews_count) || 0,
+    image: uploadedGallery[0] || p.image || p.image_url || '',
+    images: uploadedGallery.length > 0 ? uploadedGallery : p.images || [],
+    seller: {
+      id: sellerId,
+      name: sellerName,
+      badge: sellerBadge,
+      verified: Boolean(sellerObj.verified),
+      level: sellerLevel,
+      levelLabel: sellerLevelLabel,
+      badgeUrl: sellerBadgeUrl,
+    },
+    moq: p.moq ? Number(p.moq) : undefined,
+    originCountry: p.origin_country || p.originCountry || undefined,
+    supplierCity: p.supplier_city || p.supplierCity || undefined,
+    supplierCountry: p.supplier_country || p.supplierCountry || undefined,
+    inStock: numericStock > 0 && normalizedStatus !== 'out_of_stock',
+    stock: numericStock,
+    status: normalizedStatus,
+    isTrending: Boolean(p.isTrending || p.is_trending),
+    isBestProduct: Boolean(p.isBestProduct || p.is_best_product),
+    isFeatured: Boolean(p.isFeatured || p.is_featured),
+    description: p.description || '',
+    colors: p.colors || [],
+    sizes: p.sizes || [],
+  };
+}

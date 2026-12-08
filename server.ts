@@ -37,6 +37,10 @@ import {
   startNotificationQueueWorker,
   stopNotificationQueueWorker,
 } from './server/services/notificationQueueService';
+import {
+  getTrendingProducts,
+  getTopRatedProducts,
+} from './server/services/productRankingService';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -215,6 +219,28 @@ async function startServer() {
     } catch (err) {
       console.error('Error fetching public products:', err);
       res.status(500).json({ success: false, error: 'Failed to fetch public products.' });
+    }
+  });
+
+  // Public endpoint for Trending Products
+  app.get('/api/products/trending', (_req, res) => {
+    try {
+      const trending = getTrendingProducts(50);
+      res.json({ success: true, products: trending });
+    } catch (err) {
+      console.error('Error fetching trending products:', err);
+      res.status(500).json({ success: false, error: 'Failed to fetch trending products.' });
+    }
+  });
+
+  // Public endpoint for Top Rated Products (Best Products)
+  app.get('/api/products/top-rated', (_req, res) => {
+    try {
+      const topRated = getTopRatedProducts(50);
+      res.json({ success: true, products: topRated });
+    } catch (err) {
+      console.error('Error fetching top rated products:', err);
+      res.status(500).json({ success: false, error: 'Failed to fetch top rated products.' });
     }
   });
 

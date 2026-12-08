@@ -2,6 +2,1089 @@
   {
     "seller_id": "sel_many_attr",
     "seller_name": "Many Attr Store",
+    "title": "Many Attr Product 1796761820309",
+    "description": "Lots of variants",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 900,
+    "stock": 50,
+    "status": "active",
+    "sku": "SKU-MANY-1796761820309",
+    "attributes_enabled": true,
+    "colors": [
+      {
+        "name": "Palette 1",
+        "hex": "#205580"
+      },
+      {
+        "name": "Palette 2",
+        "hex": "#235580"
+      },
+      {
+        "name": "Palette 3",
+        "hex": "#265580"
+      },
+      {
+        "name": "Palette 4",
+        "hex": "#295580"
+      },
+      {
+        "name": "Palette 5",
+        "hex": "#325580"
+      },
+      {
+        "name": "Palette 6",
+        "hex": "#355580"
+      },
+      {
+        "name": "Palette 7",
+        "hex": "#385580"
+      },
+      {
+        "name": "Palette 8",
+        "hex": "#415580"
+      },
+      {
+        "name": "Palette 9",
+        "hex": "#445580"
+      },
+      {
+        "name": "Palette 10",
+        "hex": "#475580"
+      },
+      {
+        "name": "Palette 11",
+        "hex": "#505580"
+      },
+      {
+        "name": "Palette 12",
+        "hex": "#535580"
+      },
+      {
+        "name": "Palette 13",
+        "hex": "#565580"
+      },
+      {
+        "name": "Palette 14",
+        "hex": "#595580"
+      },
+      {
+        "name": "Palette 15",
+        "hex": "#625580"
+      },
+      {
+        "name": "Palette 16",
+        "hex": "#655580"
+      },
+      {
+        "name": "Palette 17",
+        "hex": "#685580"
+      },
+      {
+        "name": "Palette 18",
+        "hex": "#715580"
+      },
+      {
+        "name": "Palette 19",
+        "hex": "#745580"
+      },
+      {
+        "name": "Palette 20",
+        "hex": "#775580"
+      },
+      {
+        "name": "Palette 21",
+        "hex": "#805580"
+      },
+      {
+        "name": "Palette 22",
+        "hex": "#835580"
+      },
+      {
+        "name": "Palette 23",
+        "hex": "#865580"
+      },
+      {
+        "name": "Palette 24",
+        "hex": "#895580"
+      },
+      {
+        "name": "Palette 25",
+        "hex": "#925580"
+      },
+      {
+        "name": "Palette 26",
+        "hex": "#955580"
+      },
+      {
+        "name": "Palette 27",
+        "hex": "#985580"
+      },
+      {
+        "name": "Palette 28",
+        "hex": "#115580"
+      }
+    ],
+    "sizes": [
+      "Size-1",
+      "Size-2",
+      "Size-3",
+      "Size-4",
+      "Size-5",
+      "Size-6",
+      "Size-7",
+      "Size-8",
+      "Size-9",
+      "Size-10",
+      "Size-11",
+      "Size-12",
+      "Size-13",
+      "Size-14",
+      "Size-15",
+      "Size-16",
+      "Size-17",
+      "Size-18",
+      "Size-19",
+      "Size-20",
+      "Size-21",
+      "Size-22",
+      "Size-23",
+      "Size-24",
+      "Size-25",
+      "Size-26",
+      "Size-27",
+      "Size-28"
+    ],
+    "id": "prod_1796761820309_u20qv",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:30:20.309Z",
+    "updated_at": "2026-12-08T20:30:20.309Z"
+  },
+  {
+    "seller_id": "sel_attr_order",
+    "seller_name": "Order Attr Store",
+    "title": "Variant Hoodie 1796761820231",
+    "description": "Fleece hoodie with attributes",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 1500,
+    "stock": 8,
+    "status": "active",
+    "sku": "SKU-VAR-1796761820231",
+    "attributes_enabled": true,
+    "colors": [
+      {
+        "name": "Black",
+        "hex": "#0F172A"
+      },
+      {
+        "name": "Teal",
+        "hex": "#008080"
+      }
+    ],
+    "sizes": [
+      "M",
+      "L"
+    ],
+    "id": "prod_1796761820231_5zen6",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:30:20.231Z",
+    "updated_at": "2026-12-08T20:30:20.272Z"
+  },
+  {
+    "seller_id": "sel_attr_test",
+    "seller_name": "Attr Store",
+    "title": "Attr Shirt 1796761820206",
+    "description": "Premium cotton shirt",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 1200,
+    "stock": 40,
+    "status": "active",
+    "sku": "SKU-ATTR-1796761820206",
+    "attributes_enabled": true,
+    "colors": [],
+    "sizes": [
+      "42"
+    ],
+    "id": "prod_1796761820206_azsa7",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:30:20.206Z",
+    "updated_at": "2026-12-08T20:30:20.220Z"
+  },
+  {
+    "seller_id": "usr_1796761792077_2ar1nwx",
+    "seller_name": "Media Test Store",
+    "title": "5 Image Smartwatch",
+    "description": "",
+    "price": 3200,
+    "category": "General",
+    "stock": 20,
+    "status": "active",
+    "image_url": "https://cdn.example.com/watch-1.jpg",
+    "image_urls": [
+      "https://cdn.example.com/watch-1.jpg",
+      "https://cdn.example.com/watch-2.jpg",
+      "https://cdn.example.com/watch-3.jpg",
+      "https://cdn.example.com/watch-4.jpg",
+      "https://cdn.example.com/watch-5.jpg"
+    ],
+    "weight_kg": 0.4,
+    "moq": 1,
+    "is_featured": false,
+    "vendor_type": "Retailer",
+    "attributes_enabled": false,
+    "colors": [],
+    "sizes": [],
+    "id": "prod_1796761792506_uczd2",
+    "created_at": "2026-12-08T20:29:52.506Z",
+    "updated_at": "2026-12-08T20:29:52.544Z"
+  },
+  {
+    "seller_id": "usr_1796761786087_n6esf06",
+    "seller_name": "Global Import Hub",
+    "title": "Air/Sea Snapshot Coffee Machine",
+    "description": "Commercial espresso machines per carton",
+    "category": "Appliances",
+    "vendor_type": "Importer",
+    "price": 99000,
+    "stock": 12,
+    "status": "active",
+    "origin_country": "Germany",
+    "country_source": "Germany",
+    "packaging_type": "per_carton",
+    "pieces_per_carton": 8,
+    "carton_weight": 20,
+    "weight_kg": 20,
+    "cbm_input_mode": "direct",
+    "minimum_order_quantity": 5,
+    "minimum_order_unit": "cartons",
+    "moq": 5,
+    "air_shipping_enabled": false,
+    "air_calculation_method": null,
+    "sea_shipping_enabled": true,
+    "sea_calculation_method": "fixed",
+    "sea_fixed_cost": 9500,
+    "id": "prod_1796761786526_cxsxk",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:29:46.526Z",
+    "updated_at": "2026-12-08T20:29:46.790Z"
+  },
+  {
+    "seller_id": "usr_1796761786087_n6esf06",
+    "seller_name": "Global Import Hub",
+    "title": "Shenzhen Carton LED Projector",
+    "description": "High lumen LED projector sold per carton",
+    "price": 25000,
+    "category": "Electronics",
+    "stock": 20,
+    "status": "active",
+    "image_url": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80"
+    ],
+    "weight_kg": 10,
+    "moq": 2,
+    "is_featured": false,
+    "vendor_type": "Importer",
+    "attributes_enabled": false,
+    "colors": [],
+    "sizes": [],
+    "origin_country": "China",
+    "country_source": "China",
+    "packaging_type": "per_carton",
+    "carton_weight": 10,
+    "pieces_per_carton": 10,
+    "carton_cbm": 0.1,
+    "cbm_input_mode": "dimensions",
+    "dim_length_cm": 50,
+    "dim_width_cm": 40,
+    "dim_height_cm": 50,
+    "minimum_order_quantity": 2,
+    "minimum_order_unit": "cartons",
+    "air_shipping_enabled": true,
+    "air_calculation_method": "kg",
+    "air_rate_per_kg": 800,
+    "sea_shipping_enabled": true,
+    "sea_calculation_method": "cbm",
+    "sea_rate_per_cbm": 25000,
+    "id": "prod_1796761786483_ramsk",
+    "created_at": "2026-12-08T20:29:46.483Z",
+    "updated_at": "2026-12-08T20:29:46.483Z"
+  },
+  {
+    "seller_id": "usr_1796761760570_ohnw24k",
+    "seller_name": "Loc Test Store",
+    "title": "Central Location Test Shirt",
+    "description": "Test product for central location checkout verification.",
+    "category": "Fashion",
+    "price": 1000,
+    "stock": 49,
+    "weight_kg": 1,
+    "vendor_type": "Retailer",
+    "status": "active",
+    "id": "prod_1796761760841_6ws7p",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:29:20.841Z",
+    "updated_at": "2026-12-08T20:29:21.116Z"
+  },
+  {
+    "seller_id": "usr_1796761748414_y9ito3v",
+    "seller_name": "Zero Comm Seller 1796761747434_glzkj",
+    "title": "CF Test Item 1796761747434_glzkj",
+    "description": "Commission-free test item",
+    "category": "Fashion & Apparel",
+    "price": 10000,
+    "stock": 19,
+    "status": "active",
+    "image_url": "/uploads/item.jpg",
+    "id": "prod_1796761748536_s9lmi",
+    "image_urls": [
+      "/uploads/item.jpg"
+    ],
+    "created_at": "2026-12-08T20:29:08.536Z",
+    "updated_at": "2026-12-08T20:29:08.548Z"
+  },
+  {
+    "seller_id": "usr_1796761686118_844krxa",
+    "seller_name": "Level Studio 1796761686110_n0r5",
+    "title": "Level Item 1796761686110_n0r5",
+    "description": "Test product for level metrics",
+    "price": 600,
+    "category": "Electronics",
+    "stock": 50,
+    "status": "active",
+    "vendor_type": "Retailer",
+    "id": "prod_1796761686655_juzmk",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:28:06.655Z",
+    "updated_at": "2026-12-08T20:28:06.655Z"
+  },
+  {
+    "seller_id": "sel_many_attr",
+    "seller_name": "Many Attr Store",
+    "title": "Many Attr Product 1796761260309",
+    "description": "Lots of variants",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 900,
+    "stock": 50,
+    "status": "active",
+    "sku": "SKU-MANY-1796761260309",
+    "attributes_enabled": true,
+    "colors": [
+      {
+        "name": "Palette 1",
+        "hex": "#205580"
+      },
+      {
+        "name": "Palette 2",
+        "hex": "#235580"
+      },
+      {
+        "name": "Palette 3",
+        "hex": "#265580"
+      },
+      {
+        "name": "Palette 4",
+        "hex": "#295580"
+      },
+      {
+        "name": "Palette 5",
+        "hex": "#325580"
+      },
+      {
+        "name": "Palette 6",
+        "hex": "#355580"
+      },
+      {
+        "name": "Palette 7",
+        "hex": "#385580"
+      },
+      {
+        "name": "Palette 8",
+        "hex": "#415580"
+      },
+      {
+        "name": "Palette 9",
+        "hex": "#445580"
+      },
+      {
+        "name": "Palette 10",
+        "hex": "#475580"
+      },
+      {
+        "name": "Palette 11",
+        "hex": "#505580"
+      },
+      {
+        "name": "Palette 12",
+        "hex": "#535580"
+      },
+      {
+        "name": "Palette 13",
+        "hex": "#565580"
+      },
+      {
+        "name": "Palette 14",
+        "hex": "#595580"
+      },
+      {
+        "name": "Palette 15",
+        "hex": "#625580"
+      },
+      {
+        "name": "Palette 16",
+        "hex": "#655580"
+      },
+      {
+        "name": "Palette 17",
+        "hex": "#685580"
+      },
+      {
+        "name": "Palette 18",
+        "hex": "#715580"
+      },
+      {
+        "name": "Palette 19",
+        "hex": "#745580"
+      },
+      {
+        "name": "Palette 20",
+        "hex": "#775580"
+      },
+      {
+        "name": "Palette 21",
+        "hex": "#805580"
+      },
+      {
+        "name": "Palette 22",
+        "hex": "#835580"
+      },
+      {
+        "name": "Palette 23",
+        "hex": "#865580"
+      },
+      {
+        "name": "Palette 24",
+        "hex": "#895580"
+      },
+      {
+        "name": "Palette 25",
+        "hex": "#925580"
+      },
+      {
+        "name": "Palette 26",
+        "hex": "#955580"
+      },
+      {
+        "name": "Palette 27",
+        "hex": "#985580"
+      },
+      {
+        "name": "Palette 28",
+        "hex": "#115580"
+      }
+    ],
+    "sizes": [
+      "Size-1",
+      "Size-2",
+      "Size-3",
+      "Size-4",
+      "Size-5",
+      "Size-6",
+      "Size-7",
+      "Size-8",
+      "Size-9",
+      "Size-10",
+      "Size-11",
+      "Size-12",
+      "Size-13",
+      "Size-14",
+      "Size-15",
+      "Size-16",
+      "Size-17",
+      "Size-18",
+      "Size-19",
+      "Size-20",
+      "Size-21",
+      "Size-22",
+      "Size-23",
+      "Size-24",
+      "Size-25",
+      "Size-26",
+      "Size-27",
+      "Size-28"
+    ],
+    "id": "prod_1796761260309_fa7ir",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:21:00.309Z",
+    "updated_at": "2026-12-08T20:21:00.309Z"
+  },
+  {
+    "seller_id": "sel_attr_order",
+    "seller_name": "Order Attr Store",
+    "title": "Variant Hoodie 1796761260223",
+    "description": "Fleece hoodie with attributes",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 1500,
+    "stock": 8,
+    "status": "active",
+    "sku": "SKU-VAR-1796761260223",
+    "attributes_enabled": true,
+    "colors": [
+      {
+        "name": "Black",
+        "hex": "#0F172A"
+      },
+      {
+        "name": "Teal",
+        "hex": "#008080"
+      }
+    ],
+    "sizes": [
+      "M",
+      "L"
+    ],
+    "id": "prod_1796761260223_8oub1",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:21:00.223Z",
+    "updated_at": "2026-12-08T20:21:00.273Z"
+  },
+  {
+    "seller_id": "sel_attr_test",
+    "seller_name": "Attr Store",
+    "title": "Attr Shirt 1796761260192",
+    "description": "Premium cotton shirt",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 1200,
+    "stock": 40,
+    "status": "active",
+    "sku": "SKU-ATTR-1796761260192",
+    "attributes_enabled": true,
+    "colors": [],
+    "sizes": [
+      "42"
+    ],
+    "id": "prod_1796761260192_6d8w0",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:21:00.193Z",
+    "updated_at": "2026-12-08T20:21:00.211Z"
+  },
+  {
+    "seller_id": "usr_1796761231584_bbf9t0v",
+    "seller_name": "Media Test Store",
+    "title": "5 Image Smartwatch",
+    "description": "",
+    "price": 3200,
+    "category": "General",
+    "stock": 20,
+    "status": "active",
+    "image_url": "https://cdn.example.com/watch-1.jpg",
+    "image_urls": [
+      "https://cdn.example.com/watch-1.jpg",
+      "https://cdn.example.com/watch-2.jpg",
+      "https://cdn.example.com/watch-3.jpg",
+      "https://cdn.example.com/watch-4.jpg",
+      "https://cdn.example.com/watch-5.jpg"
+    ],
+    "weight_kg": 0.4,
+    "moq": 1,
+    "is_featured": false,
+    "vendor_type": "Retailer",
+    "attributes_enabled": false,
+    "colors": [],
+    "sizes": [],
+    "id": "prod_1796761232057_1abj3",
+    "created_at": "2026-12-08T20:20:32.057Z",
+    "updated_at": "2026-12-08T20:20:32.095Z"
+  },
+  {
+    "seller_id": "usr_1796761223005_pkwbnj0",
+    "seller_name": "Global Import Hub",
+    "title": "Air/Sea Snapshot Coffee Machine",
+    "description": "Commercial espresso machines per carton",
+    "category": "Appliances",
+    "vendor_type": "Importer",
+    "price": 99000,
+    "stock": 12,
+    "status": "active",
+    "origin_country": "Germany",
+    "country_source": "Germany",
+    "packaging_type": "per_carton",
+    "pieces_per_carton": 8,
+    "carton_weight": 20,
+    "weight_kg": 20,
+    "cbm_input_mode": "direct",
+    "minimum_order_quantity": 5,
+    "minimum_order_unit": "cartons",
+    "moq": 5,
+    "air_shipping_enabled": false,
+    "air_calculation_method": null,
+    "sea_shipping_enabled": true,
+    "sea_calculation_method": "fixed",
+    "sea_fixed_cost": 9500,
+    "id": "prod_1796761223452_sm6sw",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:20:23.452Z",
+    "updated_at": "2026-12-08T20:20:23.739Z"
+  },
+  {
+    "seller_id": "usr_1796761223005_pkwbnj0",
+    "seller_name": "Global Import Hub",
+    "title": "Shenzhen Carton LED Projector",
+    "description": "High lumen LED projector sold per carton",
+    "price": 25000,
+    "category": "Electronics",
+    "stock": 20,
+    "status": "active",
+    "image_url": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80"
+    ],
+    "weight_kg": 10,
+    "moq": 2,
+    "is_featured": false,
+    "vendor_type": "Importer",
+    "attributes_enabled": false,
+    "colors": [],
+    "sizes": [],
+    "origin_country": "China",
+    "country_source": "China",
+    "packaging_type": "per_carton",
+    "carton_weight": 10,
+    "pieces_per_carton": 10,
+    "carton_cbm": 0.1,
+    "cbm_input_mode": "dimensions",
+    "dim_length_cm": 50,
+    "dim_width_cm": 40,
+    "dim_height_cm": 50,
+    "minimum_order_quantity": 2,
+    "minimum_order_unit": "cartons",
+    "air_shipping_enabled": true,
+    "air_calculation_method": "kg",
+    "air_rate_per_kg": 800,
+    "sea_shipping_enabled": true,
+    "sea_calculation_method": "cbm",
+    "sea_rate_per_cbm": 25000,
+    "id": "prod_1796761223414_j8rsx",
+    "created_at": "2026-12-08T20:20:23.414Z",
+    "updated_at": "2026-12-08T20:20:23.414Z"
+  },
+  {
+    "seller_id": "usr_1796761191404_kjqdbmq",
+    "seller_name": "Zero Comm Seller 1796761190332_vpzbt",
+    "title": "CF Test Item 1796761190332_vpzbt",
+    "description": "Commission-free test item",
+    "category": "Fashion & Apparel",
+    "price": 10000,
+    "stock": 19,
+    "status": "active",
+    "image_url": "/uploads/item.jpg",
+    "id": "prod_1796761191543_yapse",
+    "image_urls": [
+      "/uploads/item.jpg"
+    ],
+    "created_at": "2026-12-08T20:19:51.543Z",
+    "updated_at": "2026-12-08T20:19:51.556Z"
+  },
+  {
+    "seller_id": "usr_1796761179533_8rgu31e",
+    "seller_name": "Loc Test Store",
+    "title": "Central Location Test Shirt",
+    "description": "Test product for central location checkout verification.",
+    "category": "Fashion",
+    "price": 1000,
+    "stock": 49,
+    "weight_kg": 1,
+    "vendor_type": "Retailer",
+    "status": "active",
+    "id": "prod_1796761179810_orbow",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:19:39.810Z",
+    "updated_at": "2026-12-08T20:19:40.083Z"
+  },
+  {
+    "seller_id": "usr_1796761114247_myp7dug",
+    "seller_name": "Level Studio 1796761114238_6eui",
+    "title": "Level Item 1796761114238_6eui",
+    "description": "Test product for level metrics",
+    "price": 600,
+    "category": "Electronics",
+    "stock": 50,
+    "status": "active",
+    "vendor_type": "Retailer",
+    "id": "prod_1796761114797_v8bwv",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:18:34.797Z",
+    "updated_at": "2026-12-08T20:18:34.797Z"
+  },
+  {
+    "seller_id": "sel_many_attr",
+    "seller_name": "Many Attr Store",
+    "title": "Many Attr Product 1796760968082",
+    "description": "Lots of variants",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 900,
+    "stock": 50,
+    "status": "active",
+    "sku": "SKU-MANY-1796760968082",
+    "attributes_enabled": true,
+    "colors": [
+      {
+        "name": "Palette 1",
+        "hex": "#205580"
+      },
+      {
+        "name": "Palette 2",
+        "hex": "#235580"
+      },
+      {
+        "name": "Palette 3",
+        "hex": "#265580"
+      },
+      {
+        "name": "Palette 4",
+        "hex": "#295580"
+      },
+      {
+        "name": "Palette 5",
+        "hex": "#325580"
+      },
+      {
+        "name": "Palette 6",
+        "hex": "#355580"
+      },
+      {
+        "name": "Palette 7",
+        "hex": "#385580"
+      },
+      {
+        "name": "Palette 8",
+        "hex": "#415580"
+      },
+      {
+        "name": "Palette 9",
+        "hex": "#445580"
+      },
+      {
+        "name": "Palette 10",
+        "hex": "#475580"
+      },
+      {
+        "name": "Palette 11",
+        "hex": "#505580"
+      },
+      {
+        "name": "Palette 12",
+        "hex": "#535580"
+      },
+      {
+        "name": "Palette 13",
+        "hex": "#565580"
+      },
+      {
+        "name": "Palette 14",
+        "hex": "#595580"
+      },
+      {
+        "name": "Palette 15",
+        "hex": "#625580"
+      },
+      {
+        "name": "Palette 16",
+        "hex": "#655580"
+      },
+      {
+        "name": "Palette 17",
+        "hex": "#685580"
+      },
+      {
+        "name": "Palette 18",
+        "hex": "#715580"
+      },
+      {
+        "name": "Palette 19",
+        "hex": "#745580"
+      },
+      {
+        "name": "Palette 20",
+        "hex": "#775580"
+      },
+      {
+        "name": "Palette 21",
+        "hex": "#805580"
+      },
+      {
+        "name": "Palette 22",
+        "hex": "#835580"
+      },
+      {
+        "name": "Palette 23",
+        "hex": "#865580"
+      },
+      {
+        "name": "Palette 24",
+        "hex": "#895580"
+      },
+      {
+        "name": "Palette 25",
+        "hex": "#925580"
+      },
+      {
+        "name": "Palette 26",
+        "hex": "#955580"
+      },
+      {
+        "name": "Palette 27",
+        "hex": "#985580"
+      },
+      {
+        "name": "Palette 28",
+        "hex": "#115580"
+      }
+    ],
+    "sizes": [
+      "Size-1",
+      "Size-2",
+      "Size-3",
+      "Size-4",
+      "Size-5",
+      "Size-6",
+      "Size-7",
+      "Size-8",
+      "Size-9",
+      "Size-10",
+      "Size-11",
+      "Size-12",
+      "Size-13",
+      "Size-14",
+      "Size-15",
+      "Size-16",
+      "Size-17",
+      "Size-18",
+      "Size-19",
+      "Size-20",
+      "Size-21",
+      "Size-22",
+      "Size-23",
+      "Size-24",
+      "Size-25",
+      "Size-26",
+      "Size-27",
+      "Size-28"
+    ],
+    "id": "prod_1796760968082_3lccu",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:16:08.082Z",
+    "updated_at": "2026-12-08T20:16:08.082Z"
+  },
+  {
+    "seller_id": "sel_attr_order",
+    "seller_name": "Order Attr Store",
+    "title": "Variant Hoodie 1796760968013",
+    "description": "Fleece hoodie with attributes",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 1500,
+    "stock": 8,
+    "status": "active",
+    "sku": "SKU-VAR-1796760968013",
+    "attributes_enabled": true,
+    "colors": [
+      {
+        "name": "Black",
+        "hex": "#0F172A"
+      },
+      {
+        "name": "Teal",
+        "hex": "#008080"
+      }
+    ],
+    "sizes": [
+      "M",
+      "L"
+    ],
+    "id": "prod_1796760968013_8lru2",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:16:08.013Z",
+    "updated_at": "2026-12-08T20:16:08.052Z"
+  },
+  {
+    "seller_id": "sel_attr_test",
+    "seller_name": "Attr Store",
+    "title": "Attr Shirt 1796760967987",
+    "description": "Premium cotton shirt",
+    "category": "Fashion",
+    "vendor_type": "Retailer",
+    "price": 1200,
+    "stock": 40,
+    "status": "active",
+    "sku": "SKU-ATTR-1796760967987",
+    "attributes_enabled": true,
+    "colors": [],
+    "sizes": [
+      "42"
+    ],
+    "id": "prod_1796760967988_x6bjd",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:16:07.988Z",
+    "updated_at": "2026-12-08T20:16:08.002Z"
+  },
+  {
+    "seller_id": "usr_1796760935484_2y3epyu",
+    "seller_name": "Media Test Store",
+    "title": "5 Image Smartwatch",
+    "description": "",
+    "price": 3200,
+    "category": "General",
+    "stock": 20,
+    "status": "active",
+    "image_url": "https://cdn.example.com/watch-1.jpg",
+    "image_urls": [
+      "https://cdn.example.com/watch-1.jpg",
+      "https://cdn.example.com/watch-2.jpg",
+      "https://cdn.example.com/watch-3.jpg",
+      "https://cdn.example.com/watch-4.jpg",
+      "https://cdn.example.com/watch-5.jpg"
+    ],
+    "weight_kg": 0.4,
+    "moq": 1,
+    "is_featured": false,
+    "vendor_type": "Retailer",
+    "attributes_enabled": false,
+    "colors": [],
+    "sizes": [],
+    "id": "prod_1796760935858_efa9u",
+    "created_at": "2026-12-08T20:15:35.858Z",
+    "updated_at": "2026-12-08T20:15:35.894Z"
+  },
+  {
+    "seller_id": "usr_1796760916767_48cwzjo",
+    "seller_name": "Level Studio 1796760916760_79ip",
+    "title": "Level Item 1796760916760_79ip",
+    "description": "Test product for level metrics",
+    "price": 600,
+    "category": "Electronics",
+    "stock": 50,
+    "status": "active",
+    "vendor_type": "Retailer",
+    "id": "prod_1796760917267_jiosc",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:15:17.267Z",
+    "updated_at": "2026-12-08T20:15:17.267Z"
+  },
+  {
+    "seller_id": "usr_1796760867585_g52w8mp",
+    "seller_name": "Zero Comm Seller 1796760866704_2vgll",
+    "title": "CF Test Item 1796760866704_2vgll",
+    "description": "Commission-free test item",
+    "category": "Fashion & Apparel",
+    "price": 10000,
+    "stock": 19,
+    "status": "active",
+    "image_url": "/uploads/item.jpg",
+    "id": "prod_1796760867711_11ghs",
+    "image_urls": [
+      "/uploads/item.jpg"
+    ],
+    "created_at": "2026-12-08T20:14:27.711Z",
+    "updated_at": "2026-12-08T20:14:27.723Z"
+  },
+  {
+    "seller_id": "usr_1796760840466_7ohuu4t",
+    "seller_name": "Loc Test Store",
+    "title": "Central Location Test Shirt",
+    "description": "Test product for central location checkout verification.",
+    "category": "Fashion",
+    "price": 1000,
+    "stock": 49,
+    "weight_kg": 1,
+    "vendor_type": "Retailer",
+    "status": "active",
+    "id": "prod_1796760840773_qgo26",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:14:00.773Z",
+    "updated_at": "2026-12-08T20:14:01.108Z"
+  },
+  {
+    "seller_id": "usr_1796760809117_qp0kxj4",
+    "seller_name": "Global Import Hub",
+    "title": "Air/Sea Snapshot Coffee Machine",
+    "description": "Commercial espresso machines per carton",
+    "category": "Appliances",
+    "vendor_type": "Importer",
+    "price": 99000,
+    "stock": 12,
+    "status": "active",
+    "origin_country": "Germany",
+    "country_source": "Germany",
+    "packaging_type": "per_carton",
+    "pieces_per_carton": 8,
+    "carton_weight": 20,
+    "weight_kg": 20,
+    "cbm_input_mode": "direct",
+    "minimum_order_quantity": 5,
+    "minimum_order_unit": "cartons",
+    "moq": 5,
+    "air_shipping_enabled": false,
+    "air_calculation_method": null,
+    "sea_shipping_enabled": true,
+    "sea_calculation_method": "fixed",
+    "sea_fixed_cost": 9500,
+    "id": "prod_1796760809538_gwgr2",
+    "image_urls": [],
+    "created_at": "2026-12-08T20:13:29.538Z",
+    "updated_at": "2026-12-08T20:13:29.800Z"
+  },
+  {
+    "seller_id": "usr_1796760809117_qp0kxj4",
+    "seller_name": "Global Import Hub",
+    "title": "Shenzhen Carton LED Projector",
+    "description": "High lumen LED projector sold per carton",
+    "price": 25000,
+    "category": "Electronics",
+    "stock": 20,
+    "status": "active",
+    "image_url": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80",
+    "image_urls": [
+      "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80"
+    ],
+    "weight_kg": 10,
+    "moq": 2,
+    "is_featured": false,
+    "vendor_type": "Importer",
+    "attributes_enabled": false,
+    "colors": [],
+    "sizes": [],
+    "origin_country": "China",
+    "country_source": "China",
+    "packaging_type": "per_carton",
+    "carton_weight": 10,
+    "pieces_per_carton": 10,
+    "carton_cbm": 0.1,
+    "cbm_input_mode": "dimensions",
+    "dim_length_cm": 50,
+    "dim_width_cm": 40,
+    "dim_height_cm": 50,
+    "minimum_order_quantity": 2,
+    "minimum_order_unit": "cartons",
+    "air_shipping_enabled": true,
+    "air_calculation_method": "kg",
+    "air_rate_per_kg": 800,
+    "sea_shipping_enabled": true,
+    "sea_calculation_method": "cbm",
+    "sea_rate_per_cbm": 25000,
+    "id": "prod_1796760809497_8dg5c",
+    "created_at": "2026-12-08T20:13:29.497Z",
+    "updated_at": "2026-12-08T20:13:29.497Z"
+  },
+  {
+    "seller_id": "sel_many_attr",
+    "seller_name": "Many Attr Store",
     "title": "Many Attr Product 1796748909250",
     "description": "Lots of variants",
     "category": "Fashion",

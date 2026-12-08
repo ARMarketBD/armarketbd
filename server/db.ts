@@ -4228,6 +4228,19 @@ export const db = {
         this.restoreOrderInventory(order.id);
       }
     }
+
+    try {
+      // Automatic Deduction Lifecycle Hooks
+      const { sellerDeductionService } = require('./services/sellerDeductionService');
+      if (s === 'confirmed') {
+        sellerDeductionService.scheduleAutomaticDeductionsForConfirmedOrder(order.id);
+      } else if (s === 'cancelled' || s === 'returned' || s === 'rto') {
+        sellerDeductionService.cancelScheduledDeductionsForOrder(order.id, `Order transitioned to ${s}`);
+      } else if (s === 'delivered' || s === 'completed') {
+        sellerDeductionService.onOrderDeliveredSettleOutstanding(order.id);
+      }
+    } catch {}
+
     saveOrdersToDisk();
     return order;
   },

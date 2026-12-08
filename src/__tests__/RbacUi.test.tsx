@@ -133,8 +133,8 @@ describe('Granular RBAC & Staff Management Frontend Suite', () => {
     expect(latest).not.toContain('module:order-management:edit');
   });
 
-  it('AdminSidebar renders all 35 exact labels for Super Admin without Group Settings, and hides unpermitted menus/categories for employees', () => {
-    expect(RBAC_MODULES.length).toBe(35);
+  it('AdminSidebar renders all exact labels for Super Admin without Group Settings, and hides unpermitted menus/categories for employees', () => {
+    expect(RBAC_MODULES.length).toBe(37);
 
     const { rerender } = render(
       <AdminSidebar

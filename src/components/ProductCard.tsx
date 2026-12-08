@@ -42,6 +42,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     ? `৳${product.originalPrice.toLocaleString()}`
     : null;
 
+  const sellerName = product.seller?.name || (product as any).seller_name || 'Verified Merchant';
+  const sellerId = product.seller?.id || (product as any).seller_id || '';
+  const sellerLevel = product.seller?.level || (product as any).seller_level;
+  const sellerLevelLabel = product.seller?.levelLabel || (product as any).seller_level_label;
+  const sellerBadgeUrl = product.seller?.badgeUrl || (product as any).seller_badge_url;
+  const productImage = product.image || (product as any).image_url || ((product as any).images && (product as any).images[0]) || '';
+
   // =========================================================================
   // LIST VIEW LAYOUT (Horizontal Row Card - No Action Buttons)
   // =========================================================================
@@ -54,14 +61,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {/* Product Image Section */}
         <div className="relative w-full sm:w-60 md:w-64 lg:w-72 h-44 sm:h-auto shrink-0 bg-white overflow-hidden">
           {/* Fallback only on image error */}
-          {imageError || !product.image ? (
+          {imageError || !productImage ? (
             <div className="absolute inset-0 bg-slate-100 flex items-center justify-center">
               <Package className="w-8 h-8 sm:w-10 sm:h-10 text-slate-400" />
             </div>
           ) : (
             <OptimizedImage
               src={
-                product.image ||
+                productImage ||
                 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
               }
               alt={product.title}
@@ -129,12 +136,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 {product.category}
               </span>
               <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-medium text-slate-600 truncate">
-                <span>Seller: <strong className="text-slate-800">{product.seller.name}</strong></span>
+                <span>Seller: <strong className="text-slate-800">{sellerName}</strong></span>
                 <SellerLevelBadge
-                  sellerId={product.seller.id}
-                  level={product.seller.level}
-                  label={product.seller.levelLabel}
-                  badgeUrl={product.seller.badgeUrl}
+                  sellerId={sellerId}
+                  level={sellerLevel}
+                  label={sellerLevelLabel}
+                  badgeUrl={sellerBadgeUrl}
                   size="xs"
                 />
               </span>
@@ -232,14 +239,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       {/* Product Image Section */}
       <div className="relative aspect-[4/3] w-full bg-white overflow-hidden">
         {/* Fallback only on image error */}
-        {imageError || !product.image ? (
+        {imageError || !productImage ? (
           <div className="absolute inset-0 bg-slate-100 flex items-center justify-center">
             <Package className="w-7 h-7 sm:w-10 sm:h-10 text-slate-400" />
           </div>
         ) : (
           <OptimizedImage
             src={
-              product.image ||
+              productImage ||
               'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=80'
             }
             alt={product.title}
@@ -311,12 +318,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               {product.category}
             </span>
             <span className="inline-flex items-center gap-0.5 sm:gap-1 text-[9px] sm:text-[11px] font-medium text-slate-600 truncate max-w-[95px] sm:max-w-[140px]">
-              <span className="truncate">{product.seller.name}</span>
+              <span className="truncate">{sellerName}</span>
               <SellerLevelBadge
-                sellerId={product.seller.id}
-                level={product.seller.level}
-                label={product.seller.levelLabel}
-                badgeUrl={product.seller.badgeUrl}
+                sellerId={sellerId}
+                level={sellerLevel}
+                label={sellerLevelLabel}
+                badgeUrl={sellerBadgeUrl}
                 size="xs"
               />
             </span>
