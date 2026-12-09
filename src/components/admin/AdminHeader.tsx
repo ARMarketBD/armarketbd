@@ -272,6 +272,19 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         return { category: 'Marketplace & E-commerce', page: 'Level Management / Customer Level' };
       case 'level-management-settings':
         return { category: 'Marketplace & E-commerce', page: 'Level Management / Level Setting' };
+      case 'seller-deduction-management':
+      case 'seller-deduction-dashboard':
+        return { category: 'Marketplace & E-commerce', page: 'Seller Deduction Management / Dashboard' };
+      case 'seller-deduction-auto':
+        return { category: 'Marketplace & E-commerce', page: 'Seller Deduction Management / Automatic Settings' };
+      case 'seller-deduction-manual':
+        return { category: 'Marketplace & E-commerce', page: 'Seller Deduction Management / Manual Penalty' };
+      case 'seller-deduction-records':
+        return { category: 'Marketplace & E-commerce', page: 'Seller Deduction Management / Seller Records' };
+      case 'seller-deduction-history':
+        return { category: 'Marketplace & E-commerce', page: 'Seller Deduction Management / Deduction History' };
+      case 'seller-deduction-invoices':
+        return { category: 'Marketplace & E-commerce', page: 'Seller Deduction Management / Deduction Invoices' };
 
       case 'manage-sellers':
         return { category: 'User & Admin Management', page: 'Manage Sellers' };

@@ -20,6 +20,8 @@ import {
   ANALYTICS_MODULE_PERMISSIONS,
   ANALYTICS_VIEW_KEYS,
   ANALYTICS_EXPORT_CSV_KEY,
+  DEDUCTION_PERMISSIONS,
+  DEDUCTION_PERMISSION_KEYS,
   ALL_GRANULAR_PERMISSION_KEYS,
   makeModulePermKey,
   RbacCategoryKey,
@@ -56,6 +58,7 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
   });
   const [overviewCardsExpanded, setOverviewCardsExpanded] = useState(true);
   const [analyticsModulesExpanded, setAnalyticsModulesExpanded] = useState(true);
+  const [deductionPermsExpanded, setDeductionPermsExpanded] = useState(true);
 
   const normalizedRoleSet = useMemo(() => {
     if (props.mode !== 'employee') return new Set<string>();
@@ -164,6 +167,12 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
     !allAnalyticsModulesChecked && ANALYTICS_VIEW_KEYS.some((k) => isKeyChecked(k));
   const analyticsSelectedCount = ANALYTICS_VIEW_KEYS.filter((k) => isKeyChecked(k)).length;
 
+  // Master toggle for Seller Deduction Management (15 Permissions)
+  const allDeductionPermsChecked = DEDUCTION_PERMISSION_KEYS.every((k) => isKeyChecked(k));
+  const someDeductionPermsChecked =
+    !allDeductionPermsChecked && DEDUCTION_PERMISSION_KEYS.some((k) => isKeyChecked(k));
+  const deductionSelectedCount = DEDUCTION_PERMISSION_KEYS.filter((k) => isKeyChecked(k)).length;
+
   const toggleAllCategories = (expand: boolean) => {
     setExpandedCategories({
       'core-analytics': expand,
@@ -173,6 +182,7 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
     });
     setOverviewCardsExpanded(expand);
     setAnalyticsModulesExpanded(expand);
+    setDeductionPermsExpanded(expand);
   };
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -187,6 +197,9 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
         }
         if (m.key === 'analytics-reports') {
           return ANALYTICS_MODULE_PERMISSIONS.some((a) => a.label.toLowerCase().includes(normalizedQuery));
+        }
+        if (m.key === 'seller-deduction-management') {
+          return DEDUCTION_PERMISSIONS.some((d) => d.label.toLowerCase().includes(normalizedQuery));
         }
         return false;
       });
@@ -529,6 +542,80 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                                       </span>
                                     )}
                                     {renderBadge(aMod.key)}
+                                  </label>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
+
+                    // Special Granular Module 3: Seller Deduction & Penalty Management (15 Permissions)
+                    if (mod.key === 'seller-deduction-management') {
+                      const items = DEDUCTION_PERMISSIONS.filter(
+                        (d) =>
+                          !normalizedQuery ||
+                          d.label.toLowerCase().includes(normalizedQuery) ||
+                          mod.label.toLowerCase().includes(normalizedQuery)
+                      );
+                      return (
+                        <div key={mod.key} className="p-4 bg-teal-50/15 space-y-3">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Shield className="w-4 h-4 text-[#008080]" />
+                              <div>
+                                <h4 className="text-xs font-bold text-slate-900">{mod.label}</h4>
+                                <p className="text-[11px] text-slate-500">
+                                  Control all 15 deduction, penalty, invoice, and reversal permissions independently ({deductionSelectedCount}/15 selected)
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-3">
+                              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-[#008080]/30 text-xs font-bold text-[#008080] cursor-pointer shadow-2xs">
+                                <input
+                                  type="checkbox"
+                                  disabled={readOnly}
+                                  checked={allDeductionPermsChecked}
+                                  ref={(el) => {
+                                    if (el) el.indeterminate = someDeductionPermsChecked;
+                                  }}
+                                  onChange={() =>
+                                    applyBatchKeys(DEDUCTION_PERMISSION_KEYS, !allDeductionPermsChecked)
+                                  }
+                                  className="w-3.5 h-3.5 accent-[#008080] rounded cursor-pointer"
+                                />
+                                <span>Full Deduction Management Access</span>
+                              </label>
+
+                              <button
+                                type="button"
+                                onClick={() => setDeductionPermsExpanded((p) => !p)}
+                                className="text-[11px] font-bold text-[#008080] hover:underline cursor-pointer"
+                              >
+                                {deductionPermsExpanded ? 'Hide 15 Permissions' : 'Show 15 Permissions'}
+                              </button>
+                            </div>
+                          </div>
+
+                          {deductionPermsExpanded && (
+                            <div className="bg-white rounded-xl border border-slate-200 p-3">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                {items.map((perm) => (
+                                  <label
+                                    key={perm.key}
+                                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-100 hover:border-[#008080]/40 hover:bg-teal-50/30 text-xs text-slate-700 cursor-pointer transition-colors"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      disabled={readOnly}
+                                      checked={isKeyChecked(perm.key)}
+                                      onChange={() => toggleSingleKey(perm.key)}
+                                      className="w-3.5 h-3.5 accent-[#008080] rounded cursor-pointer shrink-0"
+                                    />
+                                    <span className="truncate font-medium">{perm.label}</span>
+                                    {renderBadge(perm.key)}
                                   </label>
                                 ))}
                               </div>

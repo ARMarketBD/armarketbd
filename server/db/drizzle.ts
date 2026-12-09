@@ -56,30 +56,58 @@ function configureSqlitePragmas(instance: DatabaseSync) {
   instance.exec('PRAGMA foreign_keys = ON;');
 }
 
+function validateSqliteSchemaAndTables(instance: DatabaseSync) {
+  const integrityRow = instance.prepare('PRAGMA integrity_check(1)').get() as
+    | { integrity_check?: string }
+    | undefined;
+  if (integrityRow?.integrity_check !== 'ok') {
+    console.warn(
+      '⚠️ SQLite integrity issue detected, attempting REINDEX recovery:',
+      integrityRow?.integrity_check
+    );
+    instance.exec('REINDEX;');
+    const recheckRow = instance.prepare('PRAGMA integrity_check(1)').get() as
+      | { integrity_check?: string }
+      | undefined;
+    if (recheckRow?.integrity_check !== 'ok') {
+      throw new Error(`SQLite integrity check failed after REINDEX: ${recheckRow?.integrity_check}`);
+    }
+  }
+
+  const orphanIndexes = instance
+    .prepare(
+      `SELECT name, tbl_name FROM sqlite_master
+       WHERE type = 'index'
+         AND name NOT LIKE 'sqlite_autoindex_%'
+         AND NOT EXISTS (
+           SELECT 1 FROM sqlite_master t WHERE t.type = 'table' AND t.name = sqlite_master.tbl_name
+         )`
+    )
+    .all() as Array<{ name: string; tbl_name: string }>;
+
+  if (orphanIndexes.length > 0) {
+    throw new Error(
+      `Detected orphan SQLite indexes without parent table: ${orphanIndexes.map((i) => `${i.name}->${i.tbl_name}`).join(', ')}`
+    );
+  }
+
+  const firstTable = instance
+    .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' LIMIT 1`)
+    .get() as { name?: string } | undefined;
+  if (firstTable?.name) {
+    const safeName = firstTable.name.replace(/"/g, '""');
+    instance.prepare(`SELECT 1 FROM "${safeName}" LIMIT 1`).get();
+  } else {
+    instance.prepare('SELECT count(*) AS cnt FROM sqlite_master').get();
+  }
+}
+
 function openHealthySqlite(): DatabaseSync {
   let instance: DatabaseSync | null = null;
   try {
     instance = new DatabaseSync(dbPath);
     configureSqlitePragmas(instance);
-
-    const integrityRow = instance.prepare('PRAGMA integrity_check(1)').get() as
-      | { integrity_check?: string }
-      | undefined;
-    if (integrityRow?.integrity_check !== 'ok') {
-      console.warn(
-        '⚠️ SQLite integrity issue detected, attempting REINDEX recovery:',
-        integrityRow?.integrity_check
-      );
-      instance.exec('REINDEX;');
-      const recheckRow = instance.prepare('PRAGMA integrity_check(1)').get() as
-        | { integrity_check?: string }
-        | undefined;
-      if (recheckRow?.integrity_check !== 'ok') {
-        throw new Error(`SQLite integrity check failed after REINDEX: ${recheckRow?.integrity_check}`);
-      }
-    }
-
-    instance.prepare('SELECT count(*) AS cnt FROM sqlite_master').get();
+    validateSqliteSchemaAndTables(instance);
     return instance;
   } catch (err: any) {
     console.warn('⚠️ Detected corrupted or malformed SQLite database, reinitializing clean database file:', err?.message || err);
@@ -94,6 +122,15 @@ function openHealthySqlite(): DatabaseSync {
 }
 
 export const sqlite = openHealthySqlite();
+
+export function closeHealthySqlite(): void {
+  try {
+    sqlite.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+  } catch {}
+  try {
+    sqlite.close();
+  } catch {}
+}
 
 if (isVitestWorker && typeof process !== 'undefined') {
   process.once('exit', () => {
@@ -1606,8 +1643,32 @@ export function initializeDatabase() {
       CREATE INDEX IF NOT EXISTS idx_comm_logs_created ON communication_logs(created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_comm_logs_channel_cat ON communication_logs(channel, category, created_at DESC);
     `);
-  } catch (commSchemaErr) {
+  } catch (commSchemaErr: any) {
     console.warn('Communication schema initialization notice:', commSchemaErr);
+    if (String(commSchemaErr?.message || '').includes('malformed database schema')) {
+      try {
+        sqlite.exec(`
+          DROP INDEX IF EXISTS idx_comm_logs_created;
+          DROP INDEX IF EXISTS idx_comm_logs_channel_cat;
+          CREATE TABLE IF NOT EXISTS communication_logs (
+            id TEXT PRIMARY KEY,
+            channel TEXT NOT NULL,
+            category TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            recipient_masked TEXT NOT NULL,
+            status TEXT NOT NULL,
+            error_message TEXT,
+            retry_count INTEGER NOT NULL DEFAULT 0,
+            metadata_json TEXT,
+            created_at TEXT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_comm_logs_created ON communication_logs(created_at DESC);
+          CREATE INDEX IF NOT EXISTS idx_comm_logs_channel_cat ON communication_logs(channel, category, created_at DESC);
+        `);
+      } catch (repairErr) {
+        console.error('Communication schema repair failed:', repairErr);
+      }
+    }
   }
 }
 

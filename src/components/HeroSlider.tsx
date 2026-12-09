@@ -472,7 +472,28 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
         {/* ========================================================================= */}
         {/* 3. VALUE PROPOSITION TRUST BADGES                                          */}
         {/* ========================================================================= */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5">
+        {/* Mobile View: 4-Column Marketplace Service Highlights Card */}
+        <div className="block md:hidden bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+          <div className="grid grid-cols-4 divide-x divide-slate-100 text-center py-2.5 px-1">
+            {trustBadges.slice(0, 4).map((badge) => {
+              const IconComponent = badge.icon;
+              return (
+                <div key={badge.id} className="px-1 flex flex-col items-center justify-center">
+                  <IconComponent className="w-4 h-4 text-[#008080] mb-1" />
+                  <h3 className="font-bold text-[10px] text-slate-800 leading-tight truncate w-full">
+                    {badge.title}
+                  </h3>
+                  <p className="text-[8px] text-slate-400 font-medium leading-tight truncate w-full mt-0.5">
+                    {badge.subtitle}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Desktop View: 5-Column Grid */}
+        <div className="hidden md:grid md:grid-cols-5 gap-2 sm:gap-2.5">
           {trustBadges.map((badge) => {
             const IconComponent = badge.icon;
             return (

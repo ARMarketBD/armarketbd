@@ -17,6 +17,7 @@ import { kycDocumentRouter } from './server/routes/kycDocumentRoutes';
 import { chatRouter, adminChatRouter } from './server/routes/chatRoutes';
 import { attachChatWebSocketServer } from './server/services/chatWebSocketHub';
 import { db } from './server/db';
+import { closeHealthySqlite } from './server/db/drizzle';
 import { tokenService } from './server/services/tokenService';
 import { PORT } from './server/config';
 import { checkoutRateLimiter } from './server/middleware/security';
@@ -41,6 +42,10 @@ import {
   getTrendingProducts,
   getTopRatedProducts,
 } from './server/services/productRankingService';
+import {
+  startSellerDeductionScheduler,
+  stopSellerDeductionScheduler,
+} from './server/services/sellerDeductionService';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -836,6 +841,8 @@ async function startServer() {
     startEmployeeSuspensionScheduler();
     // Start persistent SQLite background Email/SMS notification queue worker
     startNotificationQueueWorker();
+    // Start 15-minute Seller Automatic Deduction scheduler
+    startSellerDeductionScheduler();
   });
 
   // Attach Real-Time Live Chat WebSocket Server on /ws/chat
@@ -851,6 +858,7 @@ async function startServer() {
     forceTimer.unref();
 
     stopNotificationQueueWorker();
+    stopSellerDeductionScheduler();
 
     try {
       if (viteInstance && typeof viteInstance.close === 'function') {
@@ -864,6 +872,7 @@ async function startServer() {
 
     server.close(() => {
       clearTimeout(forceTimer);
+      closeHealthySqlite();
       console.log('[AR Market BD Server] HTTP server closed.');
       process.exit(0);
     });

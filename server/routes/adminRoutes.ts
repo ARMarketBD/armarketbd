@@ -114,6 +114,7 @@ import {
 import { smsService } from '../services/smsService';
 import { emailService } from '../services/emailService';
 import { notificationQueueService } from '../services/notificationQueueService';
+import { adminDeductionRouter } from './deductionRoutes';
 
 export const adminRouter = Router();
 
@@ -156,7 +157,8 @@ function enforceGranularAdminRbac(req: Request, res: Response, next: NextFunctio
     p.startsWith('/analytics') ||
     p.startsWith('/levels') ||
     p.startsWith('/employees') ||
-    p.startsWith('/marketplace-')
+    p.startsWith('/marketplace-') ||
+    p.startsWith('/deductions')
   ) {
     next();
     return;
@@ -5102,6 +5104,8 @@ adminRouter.post('/communication/queue/flush', async (_req: Request, res: Respon
     });
   }
 });
+
+adminRouter.use('/deductions', adminDeductionRouter);
 
 
 

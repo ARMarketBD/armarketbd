@@ -64,7 +64,8 @@ import {
 import { trackAnalyticsEvent } from './services/analyticsApi';
 import { useSiteBranding } from './hooks/useSiteBranding';
 import { applyFaviconAndSiteIcon } from './utils/seo';
-import { CheckCircle2, X, Mail, Home, ShoppingBag, Heart, ShoppingCart, User, Lock } from 'lucide-react';
+import { SobaiAIDrawer } from './components/SobaiAIDrawer';
+import { CheckCircle2, X, Mail, Home, ShoppingBag, Heart, ShoppingCart, User, Lock, Store, PhoneCall, MessageCircle } from 'lucide-react';
 
 export default function App() {
   // Routing Helper to parse initial path
@@ -359,6 +360,7 @@ export default function App() {
   const [isDiscussionOpen, setIsDiscussionOpen] = useState(false);
   const [selectedDiscussionPost, setSelectedDiscussionPost] = useState<MarketFeedPost | null>(null);
   const [taxonomyModalType, setTaxonomyModalType] = useState<'categories' | 'brands' | null>(null);
+  const [isChatAssistantOpen, setIsChatAssistantOpen] = useState(false);
 
   // Check URL query parameters for verification or reset tokens
   useEffect(() => {
@@ -1012,7 +1014,7 @@ export default function App() {
       )}
 
       {/* Main Page Rendering Based on Active Route */}
-      <main className="flex-1">
+      <main className="flex-1 pb-16 md:pb-0">
         {activePage === 'product-detail' && (
           <ProductDetailsPage
             productId={selectedProductId}
@@ -1544,89 +1546,107 @@ export default function App() {
         }}
       />
 
-      {/* Mobile Bottom Navigation Bar for Marketplace */}
+      <SobaiAIDrawer
+        isOpen={isChatAssistantOpen}
+        onClose={() => setIsChatAssistantOpen(false)}
+        onNavigateShop={(cat) => {
+          setIsChatAssistantOpen(false);
+          if (cat) setSelectedFilterCategory(cat);
+          handleNavigatePage('shop', '/shop');
+        }}
+      />
+
+      {/* Mobile Fixed Bottom Navigation Bar matching reference image (Shop removed, exactly Home, Wishlist, Account, Chat) */}
       {activePage !== 'customer-dashboard' &&
         !activePage.includes('seller-') &&
-        activePage !== 'seller-dashboard' && (
-        <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
-          <button
-            type="button"
-            onClick={() => handleNavigatePage('home', '/')}
-            className={`flex flex-col items-center justify-center p-1.5 rounded-lg transition-colors cursor-pointer ${
-              activePage === 'home' ? 'text-[#008080]' : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <Home className="w-5 h-5" />
-            <span className="text-[10px] font-semibold mt-0.5">Home</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleNavigatePage('shop', '/shop')}
-            className={`flex flex-col items-center justify-center p-1.5 rounded-lg transition-colors cursor-pointer ${
-              activePage === 'shop' ? 'text-[#008080]' : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <ShoppingBag className="w-5 h-5" />
-            <span className="text-[10px] font-semibold mt-0.5">Shop</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsWishlistOpen(true)}
-            className="relative flex flex-col items-center justify-center p-1.5 rounded-lg text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
-          >
-            <Heart className="w-5 h-5" />
-            {wishlistIds.length > 0 && (
-              <span className="absolute top-0.5 right-2 w-4 h-4 bg-rose-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
-                {wishlistIds.length}
+        activePage !== 'seller-dashboard' &&
+        activePage !== 'admin' && (
+        <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] py-1.5 px-2">
+          <div className="grid grid-cols-4 items-center">
+            {/* 1. Home */}
+            <button
+              type="button"
+              onClick={() => {
+                handleNavigatePage('home', '/');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="flex flex-col items-center justify-center py-1 transition-colors cursor-pointer relative group"
+            >
+              <Home className={`w-5 h-5 ${activePage === 'home' || activePage === '' ? 'text-[#008080]' : 'text-slate-600'}`} />
+              <span className={`text-[11px] font-semibold mt-1 leading-none ${activePage === 'home' || activePage === '' ? 'text-[#008080] font-bold' : 'text-slate-600'}`}>
+                Home
               </span>
-            )}
-            <span className="text-[10px] font-semibold mt-0.5">Wishlist</span>
-          </button>
+              {(activePage === 'home' || activePage === '') && (
+                <span className="w-7 h-0.5 bg-[#008080] rounded-full mt-1" />
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setIsCartOpen(true)}
-            className="relative flex flex-col items-center justify-center p-1.5 rounded-lg text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
-          >
-            <ShoppingCart className="w-5 h-5" />
-            {cart.length > 0 && (
-              <span className="absolute top-0.5 right-2 w-4 h-4 bg-[#008080] text-white text-[9px] font-bold rounded-full flex items-center justify-center">
-                {cart.reduce((sum, item) => sum + item.quantity, 0)}
+            {/* 2. Wishlist */}
+            <button
+              type="button"
+              onClick={() => setIsWishlistOpen(true)}
+              className="flex flex-col items-center justify-center py-1 border-l border-slate-200/60 transition-colors cursor-pointer relative group"
+            >
+              <div className="relative">
+                <Heart className={`w-5 h-5 ${isWishlistOpen ? 'text-[#008080]' : 'text-slate-600'}`} />
+                {wishlistIds.length > 0 && (
+                  <span className="absolute -top-1 -right-1.5 w-3.5 h-3.5 bg-rose-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center tabular-nums">
+                    {wishlistIds.length}
+                  </span>
+                )}
+              </div>
+              <span className={`text-[11px] font-semibold mt-1 leading-none ${isWishlistOpen ? 'text-[#008080] font-bold' : 'text-slate-600'}`}>
+                Wishlist
               </span>
-            )}
-            <span className="text-[10px] font-semibold mt-0.5">Cart</span>
-          </button>
+              {isWishlistOpen && (
+                <span className="w-7 h-0.5 bg-[#008080] rounded-full mt-1" />
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (user) {
-                if (user.role === 'admin') {
-                  handleNavigatePage('admin', '/admin');
-                } else if (user.role === 'seller') {
-                  const catKey = (user.business_type || 'Retailer').toLowerCase();
-                  handleNavigatePage(`seller-${catKey}-dashboard`, `/seller/${catKey}/dashboard`);
+            {/* 3. Account */}
+            <button
+              type="button"
+              onClick={() => {
+                if (!user) {
+                  setAuthModalMode('signin');
+                  setIsAuthOpen(true);
                 } else {
-                  handleNavigatePage('customer-dashboard', '/customer-dashboard');
+                  if (user.role === 'admin') {
+                    handleNavigatePage('admin', '/admin');
+                  } else if (user.role === 'seller') {
+                    const catKey = (user.business_type || 'Retailer').toLowerCase();
+                    handleNavigatePage(`seller-${catKey}-dashboard`, `/seller/${catKey}/dashboard`);
+                  } else {
+                    handleNavigatePage('customer-dashboard', '/customer-dashboard');
+                  }
                 }
-              } else {
-                setAuthModalMode('signin');
-                setIsAuthOpen(true);
-              }
-            }}
-            className={`flex flex-col items-center justify-center p-1.5 rounded-lg transition-colors cursor-pointer ${
-              activePage === 'customer-dashboard' || activePage.includes('seller-')
-                ? 'text-[#008080]'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <User className="w-5 h-5" />
-            <span className="text-[10px] font-semibold mt-0.5">
-              {user ? 'Account' : 'Login'}
-            </span>
-          </button>
+              }}
+              className="flex flex-col items-center justify-center py-1 border-l border-slate-200/60 transition-colors cursor-pointer relative group"
+            >
+              <User className={`w-5 h-5 ${activePage === 'customer-dashboard' || activePage === 'seller-dashboard' || activePage === 'admin' ? 'text-[#008080]' : 'text-slate-600'}`} />
+              <span className={`text-[11px] font-semibold mt-1 leading-none ${activePage === 'customer-dashboard' || activePage === 'seller-dashboard' || activePage === 'admin' ? 'text-[#008080] font-bold' : 'text-slate-600'}`}>
+                Account
+              </span>
+              {(activePage === 'customer-dashboard' || activePage === 'seller-dashboard' || activePage === 'admin') && (
+                <span className="w-7 h-0.5 bg-[#008080] rounded-full mt-1" />
+              )}
+            </button>
+
+            {/* 4. Chat */}
+            <button
+              type="button"
+              onClick={() => setIsChatAssistantOpen(true)}
+              className="flex flex-col items-center justify-center py-1 border-l border-slate-200/60 transition-colors cursor-pointer relative group"
+            >
+              <MessageCircle className={`w-5 h-5 ${isChatAssistantOpen ? 'text-[#008080]' : 'text-slate-600'}`} />
+              <span className={`text-[11px] font-semibold mt-1 leading-none ${isChatAssistantOpen ? 'text-[#008080] font-bold' : 'text-slate-600'}`}>
+                Chat
+              </span>
+              {isChatAssistantOpen && (
+                <span className="w-7 h-0.5 bg-[#008080] rounded-full mt-1" />
+              )}
+            </button>
+          </div>
         </div>
       )}
     </div>

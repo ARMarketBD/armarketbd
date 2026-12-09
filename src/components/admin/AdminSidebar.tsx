@@ -44,11 +44,16 @@ import {
   Navigation,
   MessageSquare,
   Mail,
+  Receipt,
+  History,
+  FileSpreadsheet,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSiteBranding } from '../../hooks/useSiteBranding';
 import {
   canSeeSidebarModule,
+  hasDeductionPermission,
   hasModuleActionPermission,
   isFullAdminSubject,
   resolveEffectivePermissions,
@@ -90,6 +95,13 @@ export type AdminViewKey =
   | 'location-management-districts'
   | 'location-management-thanas'
   | 'location-management-display'
+  | 'seller-deduction-management'
+  | 'seller-deduction-dashboard'
+  | 'seller-deduction-auto'
+  | 'seller-deduction-manual'
+  | 'seller-deduction-records'
+  | 'seller-deduction-history'
+  | 'seller-deduction-invoices'
   // User & Admin Management
   | 'manage-sellers'
   | 'manage-customers'
@@ -182,6 +194,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   );
   const [communicationExpanded, setCommunicationExpanded] = useState(
     activeView.startsWith('communication-')
+  );
+  const [deductionExpanded, setDeductionExpanded] = useState(
+    activeView.startsWith('seller-deduction-')
   );
 
   const { user } = useAuth();
@@ -299,6 +314,61 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     () => (modKey: SidebarModuleKey) => canSeeSidebarModule(user, modKey),
     [user]
   );
+
+  const deductionPermissions = useMemo(() => {
+    if (!user || user.role !== 'admin') {
+      return {
+        canSeeMenu: false,
+        canDashboard: false,
+        canAuto: false,
+        canManual: false,
+        canRecords: false,
+        canHistory: false,
+        canInvoices: false,
+      };
+    }
+    if (isSuperAdminOrGeneral || normalizedPerms.includes('seller-deduction-management')) {
+      return {
+        canSeeMenu: true,
+        canDashboard: true,
+        canAuto: true,
+        canManual: true,
+        canRecords: true,
+        canHistory: true,
+        canInvoices: true,
+      };
+    }
+    const canDashboard = hasDeductionPermission(user, 'deduction:dashboard:view');
+    const canAuto =
+      hasDeductionPermission(user, 'deduction:auto_settings:view') ||
+      hasDeductionPermission(user, 'deduction:auto_settings:create') ||
+      hasDeductionPermission(user, 'deduction:auto_settings:edit') ||
+      hasDeductionPermission(user, 'deduction:auto_settings:toggle');
+    const canManual =
+      hasDeductionPermission(user, 'deduction:manual:view') ||
+      hasDeductionPermission(user, 'deduction:manual:create');
+    const canRecords =
+      hasDeductionPermission(user, 'deduction:records:view') ||
+      hasDeductionPermission(user, 'deduction:financial_details:view') ||
+      hasDeductionPermission(user, 'deduction:outstanding:view') ||
+      hasDeductionPermission(user, 'deduction:outstanding:manage') ||
+      hasDeductionPermission(user, 'deduction:reverse');
+    const canHistory = hasDeductionPermission(user, 'deduction:history:view');
+    const canInvoices =
+      hasDeductionPermission(user, 'deduction:invoices:view') ||
+      hasDeductionPermission(user, 'deduction:invoices:download');
+
+    return {
+      canSeeMenu:
+        canDashboard || canAuto || canManual || canRecords || canHistory || canInvoices,
+      canDashboard,
+      canAuto,
+      canManual,
+      canRecords,
+      canHistory,
+      canInvoices,
+    };
+  }, [user, isSuperAdminOrGeneral, normalizedPerms]);
 
   // Define all 35 sidebar menu items across 4 categories, dynamically filtered by effective RBAC permissions
   const categories: SidebarCategory[] = useMemo(() => {
@@ -460,6 +530,35 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 },
               ]
             : []),
+          ...(deductionPermissions.canSeeMenu
+            ? [
+                {
+                  key: 'seller-deduction-management' as AdminViewKey,
+                  label: 'Seller Deduction Management',
+                  icon: Receipt,
+                  subItems: [
+                    ...(deductionPermissions.canDashboard
+                      ? [{ key: 'seller-deduction-dashboard' as AdminViewKey, label: 'Deduction Dashboard', icon: LayoutDashboard }]
+                      : []),
+                    ...(deductionPermissions.canAuto
+                      ? [{ key: 'seller-deduction-auto' as AdminViewKey, label: 'Automatic Deduction Settings', icon: SlidersHorizontal }]
+                      : []),
+                    ...(deductionPermissions.canManual
+                      ? [{ key: 'seller-deduction-manual' as AdminViewKey, label: 'Manual Penalty Settings', icon: AlertTriangle }]
+                      : []),
+                    ...(deductionPermissions.canRecords
+                      ? [{ key: 'seller-deduction-records' as AdminViewKey, label: 'Seller Deduction Records', icon: FileSpreadsheet }]
+                      : []),
+                    ...(deductionPermissions.canHistory
+                      ? [{ key: 'seller-deduction-history' as AdminViewKey, label: 'Deduction History', icon: History }]
+                      : []),
+                    ...(deductionPermissions.canInvoices
+                      ? [{ key: 'seller-deduction-invoices' as AdminViewKey, label: 'Deduction Invoices', icon: ScrollText }]
+                      : []),
+                  ],
+                },
+              ]
+            : []),
         ],
       },
       {
@@ -588,6 +687,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     canShow,
     levelPermissions,
     locationPermissions,
+    deductionPermissions,
     pendingVerificationsCount,
     newSellersCount,
     newCustomersCount,
@@ -651,6 +751,17 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         setCommunicationExpanded(next);
         if (next && !activeView.startsWith('communication-')) {
           onSelectView(item.subItems[0]?.key || 'communication-sms');
+        }
+      } else if (item.key === 'seller-deduction-management') {
+        const defaultTarget = item.subItems[0]?.key || 'seller-deduction-dashboard';
+        setDeductionExpanded((prev) =>
+          activeView.startsWith('seller-deduction-') ? !prev : true
+        );
+        if (!activeView.startsWith('seller-deduction-')) {
+          onSelectView(defaultTarget);
+        }
+        if (window.innerWidth < 1024) {
+          onCloseMobile();
         }
       }
     } else {
@@ -732,6 +843,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                       ? socialFooterExpanded
                       : item.key === 'communication-settings'
                       ? communicationExpanded || activeView.startsWith('communication-')
+                      : item.key === 'seller-deduction-management'
+                      ? deductionExpanded || activeView.startsWith('seller-deduction-')
                       : false;
 
                   const isItemActive =

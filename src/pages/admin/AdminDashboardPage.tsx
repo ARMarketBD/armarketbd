@@ -37,6 +37,12 @@ import { StaffManagementView } from '../../components/admin/views/StaffManagemen
 import { LiveChatView } from '../../components/admin/views/LiveChatView';
 import { ChatSettingsView } from '../../components/admin/views/ChatSettingsView';
 import { CommunicationSettingsView } from '../../components/admin/views/CommunicationSettingsView';
+import { DeductionDashboardView } from '../../components/admin/views/deductions/DeductionDashboardView';
+import { AutomaticDeductionSettingsView } from '../../components/admin/views/deductions/AutomaticDeductionSettingsView';
+import { ManualPenaltySettingsView } from '../../components/admin/views/deductions/ManualPenaltySettingsView';
+import { SellerDeductionRecordsView } from '../../components/admin/views/deductions/SellerDeductionRecordsView';
+import { DeductionHistoryView } from '../../components/admin/views/deductions/DeductionHistoryView';
+import { DeductionInvoicesView } from '../../components/admin/views/deductions/DeductionInvoicesView';
 import { GeneralModuleView } from '../../components/admin/views/GeneralModuleView';
 import { useAuth } from '../../context/AuthContext';
 import { adminApi } from '../../services/adminApi';
@@ -45,9 +51,12 @@ import { liveChatApi, buildChatWsUrl, ChatWsEvent } from '../../services/liveCha
 import {
   RBAC_MODULES,
   canSeeSidebarModule,
+  hasDeductionPermission,
   hasModuleActionPermission,
+  isFullAdminSubject,
   isProtectedSuperAdminSubject,
   mapViewKeyToModule,
+  resolveEffectivePermissions,
 } from '../../utils/rbacCatalog';
 import { ShieldAlert } from 'lucide-react';
 
@@ -80,6 +89,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       if (p.includes('/admin/locations/display')) return 'location-management-display';
       if (p.includes('/admin/locations')) return 'location-management-countries';
       if (p.includes('/admin/low-stock')) return 'low-stock-products';
+      if (p.includes('/admin/deductions/auto')) return 'seller-deduction-auto';
+      if (p.includes('/admin/deductions/manual')) return 'seller-deduction-manual';
+      if (p.includes('/admin/deductions/records')) return 'seller-deduction-records';
+      if (p.includes('/admin/deductions/history')) return 'seller-deduction-history';
+      if (p.includes('/admin/deductions/invoices')) return 'seller-deduction-invoices';
+      if (p.includes('/admin/deductions')) return 'seller-deduction-dashboard';
     }
     return 'overview';
   });
@@ -124,6 +139,58 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     } catch {}
   };
 
+  const isSpecificViewPermitted = React.useCallback(
+    (view: AdminViewKey): boolean => {
+      if (!user || user.role !== 'admin') return false;
+      const modKey = mapViewKeyToModule(view);
+      if (!modKey || !canSeeSidebarModule(user, modKey)) return false;
+
+      if (modKey === 'seller-deduction-management') {
+        const perms = resolveEffectivePermissions(user);
+        if (isFullAdminSubject(user) || perms.includes('seller-deduction-management')) {
+          return true;
+        }
+        if (view === 'seller-deduction-dashboard' || view === 'seller-deduction-management') {
+          return hasDeductionPermission(user, 'deduction:dashboard:view');
+        }
+        if (view === 'seller-deduction-auto') {
+          return (
+            hasDeductionPermission(user, 'deduction:auto_settings:view') ||
+            hasDeductionPermission(user, 'deduction:auto_settings:create') ||
+            hasDeductionPermission(user, 'deduction:auto_settings:edit') ||
+            hasDeductionPermission(user, 'deduction:auto_settings:toggle')
+          );
+        }
+        if (view === 'seller-deduction-manual') {
+          return (
+            hasDeductionPermission(user, 'deduction:manual:view') ||
+            hasDeductionPermission(user, 'deduction:manual:create')
+          );
+        }
+        if (view === 'seller-deduction-records') {
+          return (
+            hasDeductionPermission(user, 'deduction:records:view') ||
+            hasDeductionPermission(user, 'deduction:financial_details:view') ||
+            hasDeductionPermission(user, 'deduction:outstanding:view') ||
+            hasDeductionPermission(user, 'deduction:outstanding:manage') ||
+            hasDeductionPermission(user, 'deduction:reverse')
+          );
+        }
+        if (view === 'seller-deduction-history') {
+          return hasDeductionPermission(user, 'deduction:history:view');
+        }
+        if (view === 'seller-deduction-invoices') {
+          return (
+            hasDeductionPermission(user, 'deduction:invoices:view') ||
+            hasDeductionPermission(user, 'deduction:invoices:download')
+          );
+        }
+      }
+      return true;
+    },
+    [user]
+  );
+
   const firstPermittedView = React.useMemo<AdminViewKey | null>(() => {
     if (!user || user.role !== 'admin') return null;
     for (const mod of RBAC_MODULES) {
@@ -132,18 +199,26 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         if (mod.key === 'website-seo') return 'seo-general-identity';
         if (mod.key === 'social-footer') return 'slider-settings';
         if (mod.key === 'communication-settings') return 'communication-sms';
+        if (mod.key === 'seller-deduction-management') {
+          const candidates: AdminViewKey[] = [
+            'seller-deduction-dashboard',
+            'seller-deduction-auto',
+            'seller-deduction-manual',
+            'seller-deduction-records',
+            'seller-deduction-history',
+            'seller-deduction-invoices',
+          ];
+          return candidates.find((c) => isSpecificViewPermitted(c)) || 'seller-deduction-dashboard';
+        }
         return mod.key as AdminViewKey;
       }
     }
     return null;
-  }, [user]);
+  }, [user, isSpecificViewPermitted]);
 
   const isActiveViewAllowed = React.useMemo(() => {
-    if (!user || user.role !== 'admin') return false;
-    const modKey = mapViewKeyToModule(activeView);
-    if (!modKey) return false;
-    return canSeeSidebarModule(user, modKey);
-  }, [user, activeView]);
+    return isSpecificViewPermitted(activeView);
+  }, [isSpecificViewPermitted, activeView]);
 
   useEffect(() => {
     if (user && user.role === 'admin' && !isActiveViewAllowed && firstPermittedView && firstPermittedView !== activeView) {
@@ -420,8 +495,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
   const handleSelectView = (view: AdminViewKey) => {
     if (isEmployeeLocked) return;
-    const targetMod = mapViewKeyToModule(view);
-    if (user && targetMod && !canSeeSidebarModule(user, targetMod)) {
+    if (user && !isSpecificViewPermitted(view)) {
       onShowToast('Access Denied: You do not have permission to view this module.');
       return;
     }
@@ -776,6 +850,34 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 />
               )}
 
+              {(activeView === 'seller-deduction-management' ||
+                activeView === 'seller-deduction-dashboard') && (
+                <DeductionDashboardView
+                  onShowToast={onShowToast}
+                  onNavigateView={handleSelectView}
+                />
+              )}
+
+              {activeView === 'seller-deduction-auto' && (
+                <AutomaticDeductionSettingsView onShowToast={onShowToast} />
+              )}
+
+              {activeView === 'seller-deduction-manual' && (
+                <ManualPenaltySettingsView onShowToast={onShowToast} />
+              )}
+
+              {activeView === 'seller-deduction-records' && (
+                <SellerDeductionRecordsView onShowToast={onShowToast} />
+              )}
+
+              {activeView === 'seller-deduction-history' && (
+                <DeductionHistoryView onShowToast={onShowToast} />
+              )}
+
+              {activeView === 'seller-deduction-invoices' && (
+                <DeductionInvoicesView onShowToast={onShowToast} />
+              )}
+
               {/* All other modules handled smoothly with specialized controls */}
               {![
                 'overview',
@@ -827,6 +929,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 'communication-sms',
                 'communication-email',
                 'communication-logs',
+                'seller-deduction-management',
+                'seller-deduction-dashboard',
+                'seller-deduction-auto',
+                'seller-deduction-manual',
+                'seller-deduction-records',
+                'seller-deduction-history',
+                'seller-deduction-invoices',
               ].includes(activeView) && (
                 <GeneralModuleView
                   viewKey={activeView}

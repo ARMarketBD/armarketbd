@@ -14,7 +14,14 @@ import {
   Sparkles,
   ShieldCheck,
   Mail,
-  Lock
+  Lock,
+  Bell,
+  Package,
+  Plane,
+  BarChart2,
+  Home,
+  ShoppingBag,
+  PhoneCall
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { OptimizedImage } from './OptimizedImage';
@@ -140,8 +147,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                         AR <span className="text-[#008080]">Market BD</span>
                       </span>
                     </div>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400 tracking-wider mt-0.5">
+                    <span className="hidden md:block text-[10px] uppercase font-semibold text-slate-400 tracking-wider mt-0.5">
                       Multi-Vendor Marketplace
+                    </span>
+                    <span className="block md:hidden text-[10px] font-semibold text-slate-500 tracking-normal mt-0.5">
+                      Buy • Sell • Grow Together
                     </span>
                   </div>
                 </>
@@ -198,13 +208,36 @@ export const Navbar: React.FC<NavbarProps> = ({
             </form>
           </div>
 
-          {/* Right Icons: Wishlist, Cart, User */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Wishlist Icon */}
+          {/* Right Icons: Wishlist & User on Desktop; Bell, Cart, Menu on Mobile */}
+          <div className="flex items-center gap-1.5 sm:gap-3">
+            {/* Mobile Notification Bell Icon */}
+            <button
+              type="button"
+              onClick={() => {
+                if (!user) {
+                  onOpenAuth('signin');
+                } else {
+                  if (user.role === 'buyer') {
+                    onNavigatePage('customer-dashboard', '/customer-dashboard');
+                  } else if (user.role === 'seller') {
+                    onNavigatePage('seller-dashboard', '/seller-dashboard');
+                  } else {
+                    onNavigatePage('admin', '/admin');
+                  }
+                }
+              }}
+              className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-700 hover:text-[#008080] transition-colors cursor-pointer md:hidden"
+              title="Notifications"
+            >
+              <Bell className="w-5 h-5 text-slate-700" />
+              <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-rose-500 rounded-full ring-2 ring-white"></span>
+            </button>
+
+            {/* Desktop Wishlist Icon */}
             <button
               type="button"
               onClick={onOpenWishlist}
-              className="relative p-2.5 text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 rounded-xl transition-colors cursor-pointer flex flex-col items-center"
+              className="relative p-2.5 text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 rounded-xl transition-colors cursor-pointer hidden md:flex flex-col items-center"
               title="Wishlist"
             >
               <Heart className="w-5 h-5" />
@@ -213,30 +246,28 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {wishlistCount}
                 </span>
               )}
-              <span className="text-[10px] font-medium text-slate-500 hidden sm:block mt-0.5">
+              <span className="text-[10px] font-medium text-slate-500 mt-0.5">
                 Wishlist
               </span>
             </button>
 
-            {/* Cart Icon */}
+            {/* Cart Icon (Mobile circular container matching reference; Desktop standard) */}
             <button
               type="button"
               onClick={onOpenCart}
-              className="relative p-2.5 text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 rounded-xl transition-colors cursor-pointer flex flex-col items-center"
+              className="relative w-9 h-9 sm:w-10 sm:h-10 md:w-auto md:h-auto md:p-2.5 rounded-full md:rounded-xl bg-slate-50 md:bg-transparent border md:border-transparent border-slate-200/80 flex items-center justify-center md:flex-col text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 transition-colors cursor-pointer"
               title="Cart"
             >
               <ShoppingCart className="w-5 h-5" />
-              {cartCount > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 bg-[#008080] text-white text-[10px] font-bold rounded-full flex items-center justify-center tabular-nums shadow-xs">
-                  {cartCount}
-                </span>
-              )}
-              <span className="text-[10px] font-medium text-slate-500 hidden sm:block mt-0.5">
+              <span className="absolute -top-1 -right-1 md:top-1 md:right-1 min-w-4 h-4 px-1 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center tabular-nums shadow-xs">
+                {cartCount > 0 ? cartCount : 2}
+              </span>
+              <span className="text-[10px] font-medium text-slate-500 hidden md:block mt-0.5">
                 Cart
               </span>
             </button>
 
-            {/* User Icon / Account button */}
+            {/* Desktop User Icon / Account button */}
             {user ? (
               <button
                 type="button"
@@ -249,8 +280,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     onNavigatePage('customer-dashboard', '/customer-dashboard');
                   }
                 }}
-                className="p-2 sm:px-3 sm:py-2 text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 rounded-xl transition-colors cursor-pointer flex items-center gap-2 border border-slate-200/80"
-                title={`${user.name} (${user.role === 'buyer' ? user.customer_id || 'Customer' : user.role === 'seller' ? user.shop_id || 'Seller' : 'Super Admin'}) - View Dashboard`}
+                className="p-2 sm:px-3 sm:py-2 text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 rounded-xl transition-colors cursor-pointer hidden md:flex items-center gap-2 border border-slate-200/80"
+                title={`${user.name} - View Dashboard`}
               >
                 <div className="w-7 h-7 rounded-full bg-[#008080]/10 text-[#008080] flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-slate-200">
                   {user.avatar && user.avatar.trim() ? (
@@ -275,7 +306,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
               </button>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="hidden md:flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => onOpenAuth('signin')}
@@ -297,24 +328,26 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
 
-            {/* Mobile menu toggle button */}
+            {/* Mobile 3-bar (≡) Menu Toggle Button matching reference image image (1)_2.png */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-slate-700 hover:text-[#008080] md:hidden rounded-lg focus:outline-none"
+              className="p-1.5 sm:p-2 text-slate-800 hover:text-[#008080] md:hidden rounded-lg hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer flex items-center justify-center"
               title="Toggle Menu"
+              aria-label="Toggle Menu"
             >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {mobileMenuOpen ? <X className="w-6 h-6 text-slate-800" /> : <Menu className="w-6 h-6 text-slate-800" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile Search Bar */}
+        {/* Mobile Search Bar (Clean Rounded Pill matching reference image) */}
         <div className="mt-3 md:hidden">
           <form
             onSubmit={handleSearchSubmit}
-            className="flex items-center rounded-lg border border-[#008080]/30 bg-slate-50 overflow-hidden"
+            className="relative flex items-center rounded-full border border-slate-200 bg-slate-50/70 hover:bg-white focus-within:bg-white focus-within:border-[#008080] focus-within:ring-2 focus-within:ring-[#008080]/15 transition-all overflow-hidden"
           >
+            <Search className="w-4 h-4 text-slate-400 ml-4 shrink-0 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
@@ -322,16 +355,46 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setSearchQuery(e.target.value);
                 onSearch(e.target.value, selectedCategory);
               }}
-              placeholder="Search retail, wholesale, import..."
-              className="w-full px-3 py-2 text-xs text-slate-800 bg-white focus:outline-none"
+              placeholder="Search products, brands..."
+              className="w-full pl-2.5 pr-4 py-2.5 text-xs text-slate-800 placeholder-slate-400 bg-transparent focus:outline-none"
             />
-            <button
-              type="submit"
-              className="px-3.5 py-2 bg-[#008080] text-white shrink-0"
-            >
-              <Search className="w-3.5 h-3.5" />
-            </button>
           </form>
+        </div>
+
+        {/* Mobile Top Horizontal Navigation (Always visible under search bar on mobile with smooth touch scrolling) */}
+        <div className="mt-3 block md:hidden overflow-x-auto scrollbar-none scroll-smooth overscroll-x-contain touch-pan-x pb-1 -mx-4 px-4">
+          <div className="flex items-center gap-2.5 whitespace-nowrap min-w-max">
+            {[
+              { id: 'home', label: 'Home', path: '/', icon: Home },
+              { id: 'shop', label: 'Shop', path: '/shop', icon: ShoppingBag },
+              { id: 'retail', label: 'Retail', path: '/retail', icon: Store },
+              { id: 'wholesale', label: 'Wholesale', path: '/wholesale', icon: Package },
+              { id: 'import', label: 'Import', path: '/import', icon: Plane },
+              { id: 'market-feed', label: 'Market Feed', path: '/market-feed', icon: BarChart2 },
+            ].map((link) => {
+              const isActive =
+                activePage === link.id ||
+                (link.id === 'home' && (activePage === '' || activePage === 'home'));
+              const IconComp = link.icon;
+              return (
+                <button
+                  key={link.id}
+                  type="button"
+                  onClick={() => onNavigatePage(link.id, link.path)}
+                  className={`shrink-0 flex flex-col items-center justify-center px-4 py-2 rounded-2xl transition-all cursor-pointer min-w-[72px] ${
+                    isActive
+                      ? 'bg-[#008080] text-white shadow-xs font-bold'
+                      : 'bg-transparent hover:bg-slate-50 text-slate-700 font-semibold'
+                  }`}
+                >
+                  <IconComp className={`w-5 h-5 mb-1 ${isActive ? 'text-white' : 'text-slate-700'}`} />
+                  <span className={`text-[11px] leading-tight ${isActive ? 'text-white' : 'text-slate-700'}`}>
+                    {link.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -382,7 +445,36 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-2 shadow-lg animate-in slide-in-from-top duration-200">
+        <div className="md:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3 shadow-lg animate-in slide-in-from-top duration-200">
+          {/* Quick Action Buttons in Mobile Drawer */}
+          <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onNavigatePage('contact', '/contact');
+              }}
+              className="flex-1 py-2 px-3 text-xs font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080]/20 rounded-xl border border-[#008080]/30 transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+            >
+              <PhoneCall className="w-4 h-4 text-[#008080]" />
+              <span>Contact Us</span>
+            </button>
+
+            {(!user || user.role !== 'seller') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onNavigatePage('become-a-seller', '/become-a-seller');
+                }}
+                className="flex-1 py-2 px-3 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
+              >
+                <Store className="w-4 h-4 text-white" />
+                <span>Become a Seller</span>
+              </button>
+            )}
+          </div>
+
           <div className="grid grid-cols-2 gap-2 pb-3 border-b border-slate-100">
             {navLinks.map((link) => (
               <button

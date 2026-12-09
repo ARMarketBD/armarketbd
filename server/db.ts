@@ -2366,6 +2366,19 @@ export function getReviewsBySellerId(sellerId: string): Review[] {
   );
 }
 
+export interface OrderDeductionHooks {
+  onOrderConfirmed?: (orderId: string) => void;
+  onOrderCancelled?: (orderId: string, reason?: string) => void;
+  onOrderDelivered?: (orderId: string) => void;
+  onOrderStatusChanged?: (orderId: string, newStatus: string, prevStatus: string) => void;
+}
+
+let orderDeductionHooks: OrderDeductionHooks = {};
+
+export function registerOrderDeductionHooks(hooks: OrderDeductionHooks): void {
+  orderDeductionHooks = { ...orderDeductionHooks, ...hooks };
+}
+
 export const db = {
   drizzle: drizzleDb,
   sqlite,
@@ -3353,6 +3366,7 @@ export const db = {
       buyerName: string;
       itemsCount: number;
       amount: number;
+      netAmount?: number;
       status: string;
     }> = [];
 
@@ -3497,6 +3511,7 @@ export const db = {
             ? sellerItems.reduce((acc, it) => acc + Number(it.quantity || 1), 0)
             : order.items.length,
         amount: Number(orderGross.toFixed(2)),
+        netAmount: orderNet,
         status: order.status,
       });
     }
@@ -3504,7 +3519,26 @@ export const db = {
     const totalSales = Math.round(totalDeliveredSales * 100) / 100;
     const netRevenue = Math.round(netRevenueAccum * 100) / 100;
     const withdrawnAmount = Number(sellerUser?.withdrawn_amount || 0);
-    const currentAmount = Math.max(0, Math.round((netRevenue - withdrawnAmount) * 100) / 100);
+
+    let totalDeductionsPaid = 0;
+    let totalOutstandingDeduction = 0;
+    let totalAdjustedDeduction = 0;
+    try {
+      const dedRow = sqlite
+        .prepare(
+          'SELECT total_outstanding, total_deducted_amount, total_adjusted_amount FROM seller_outstanding_balances WHERE seller_id = ?'
+        )
+        .get(sellerId) as { total_outstanding?: number; total_deducted_amount?: number; total_adjusted_amount?: number } | undefined;
+      if (dedRow) {
+        totalOutstandingDeduction = Number(dedRow.total_outstanding || 0);
+        totalAdjustedDeduction = Number(dedRow.total_adjusted_amount || 0);
+        totalDeductionsPaid = Math.round((Number(dedRow.total_deducted_amount || 0) + totalAdjustedDeduction) * 100) / 100;
+      }
+    } catch {
+      // Deduction tables might not exist during initial bootstrap
+    }
+
+    const currentAmount = Math.max(0, Math.round((netRevenue - withdrawnAmount - totalDeductionsPaid) * 100) / 100);
     escrowLockedAmount = Math.round(escrowLockedAmount * 100) / 100;
     totalCommissionDeducted = Math.round(totalCommissionDeducted * 100) / 100;
     totalCodFeeDeducted = Math.round(totalCodFeeDeducted * 100) / 100;
@@ -3537,6 +3571,9 @@ export const db = {
       totalSales,
       netRevenue,
       withdrawnAmount,
+      totalDeductionsPaid,
+      totalOutstandingDeduction,
+      totalAdjustedDeduction,
       currentAmount,
       escrowLockedAmount,
       escrowOrdersCount,
@@ -3566,6 +3603,9 @@ export const db = {
       netRevenue: snap.netRevenue,
       currentAmount: snap.currentAmount,
       withdrawnAmount: snap.withdrawnAmount,
+      totalDeductionsPaid: snap.totalDeductionsPaid,
+      totalOutstandingDeduction: snap.totalOutstandingDeduction,
+      totalAdjustedDeduction: snap.totalAdjustedDeduction,
       escrowLockedAmount: snap.escrowLockedAmount,
       escrowOrdersCount: snap.escrowOrdersCount,
       totalCommissionDeducted: snap.totalCommissionDeducted,
@@ -3925,9 +3965,9 @@ export const db = {
       cancellation_reason: orderData.cancellation_reason || undefined,
       status_history: {
         ordered_at: orderData.created_at || now,
-        confirmed_at: undefined,
+        confirmed_at: String(orderData.status || '').toLowerCase() === 'confirmed' ? (orderData.created_at || now) : undefined,
         processing_at: undefined,
-        shipped_at: undefined,
+        shipped_at: String(orderData.status || '').toLowerCase() === 'shipped' ? (orderData.created_at || now) : undefined,
         delivered_at: undefined,
         ...(orderData.status_history || {}),
       },
@@ -3937,6 +3977,13 @@ export const db = {
     };
     orders.unshift(newOrder);
     saveOrdersToDisk();
+    if (String(newOrder.status || '').toLowerCase() === 'confirmed') {
+      try {
+        orderDeductionHooks.onOrderConfirmed?.(newOrder.id);
+      } catch (hookErr) {
+        console.error('Order deduction create-confirmed hook error:', hookErr);
+      }
+    }
     return newOrder;
   },
 
@@ -4181,9 +4228,32 @@ export const db = {
     );
     if (!order) return undefined;
     const prevStatus = String(order.status || '').toLowerCase();
+    const prevHistory = { ...(order.status_history || {}) };
     Object.assign(order, updates);
-    order.updated_at = new Date().toISOString();
+    const now = new Date().toISOString();
+    order.updated_at = now;
+
     const nextStatus = String(order.status || '').toLowerCase();
+    order.status_history = {
+      ordered_at: prevHistory.ordered_at || order.created_at || now,
+      ...prevHistory,
+      ...(updates.status_history || {}),
+    };
+    if (nextStatus && nextStatus !== prevStatus) {
+      order.status_history[`${nextStatus}_at`] = order.status_history[`${nextStatus}_at`] || now;
+      if (nextStatus === 'confirmed' && !order.status_history.confirmed_at) {
+        order.status_history.confirmed_at = now;
+      } else if (nextStatus === 'shipped' && !order.status_history.shipped_at) {
+        order.status_history.shipped_at = now;
+      } else if ((nextStatus === 'delivered' || nextStatus === 'completed') && !order.status_history.delivered_at) {
+        order.status_history.delivered_at = now;
+      } else if (nextStatus === 'cancelled' && !order.status_history.cancelled_at) {
+        order.status_history.cancelled_at = now;
+      } else if ((nextStatus === 'returned' || nextStatus === 'rto') && !order.status_history.returned_at) {
+        order.status_history.returned_at = now;
+      }
+    }
+
     const shouldRestore =
       (nextStatus === 'cancelled' || nextStatus === 'returned' || nextStatus === 'rto') &&
       prevStatus !== 'cancelled' &&
@@ -4193,6 +4263,29 @@ export const db = {
       this.restoreOrderInventory(order.id);
     }
     saveOrdersToDisk();
+
+    if (nextStatus && nextStatus !== prevStatus) {
+      try {
+        if (nextStatus === 'confirmed') {
+          orderDeductionHooks.onOrderConfirmed?.(order.id);
+        } else if (
+          nextStatus === 'cancelled' ||
+          nextStatus === 'rejected' ||
+          nextStatus === 'returned' ||
+          nextStatus === 'rto'
+        ) {
+          orderDeductionHooks.onOrderCancelled?.(order.id, `Order transitioned to ${nextStatus}`);
+        } else if (nextStatus === 'delivered' || nextStatus === 'completed') {
+          orderDeductionHooks.onOrderDelivered?.(order.id);
+          orderDeductionHooks.onOrderStatusChanged?.(order.id, nextStatus, prevStatus);
+        } else {
+          orderDeductionHooks.onOrderStatusChanged?.(order.id, nextStatus, prevStatus);
+        }
+      } catch (hookErr) {
+        console.error('Order deduction lifecycle hook error:', hookErr);
+      }
+    }
+
     return order;
   },
 
@@ -4207,41 +4300,57 @@ export const db = {
       order.status_history = { ordered_at: order.created_at || now };
     }
     const s = String(status || '').toLowerCase();
-    order.status_history[`${s}_at`] = now;
+    order.status_history[`${s}_at`] = order.status_history[`${s}_at`] || now;
     if (s === 'confirmed') {
-      order.status_history.confirmed_at = now;
+      order.status_history.confirmed_at = order.status_history.confirmed_at || now;
     } else if (s === 'processing' || s === 'packing' || s === 'import_processing') {
-      order.status_history.processing_at = now;
-      if (s === 'packing') order.status_history.packing_at = now;
-      if (s === 'import_processing') order.status_history.import_processing_at = now;
-    } else if (s === 'shipped' || s === 'ready_for_shipment' || s === 'ready_for_bangladesh_delivery' || s === 'awaiting_bangladesh_shipment') {
-      order.status_history.shipped_at = now;
-      if (s === 'ready_for_shipment') order.status_history.ready_for_shipment_at = now;
-      if (s === 'ready_for_bangladesh_delivery') order.status_history.ready_for_bangladesh_delivery_at = now;
-      if (s === 'awaiting_bangladesh_shipment') order.status_history.awaiting_bangladesh_shipment_at = now;
+      order.status_history.processing_at = order.status_history.processing_at || now;
+      if (s === 'packing') order.status_history.packing_at = order.status_history.packing_at || now;
+      if (s === 'import_processing') order.status_history.import_processing_at = order.status_history.import_processing_at || now;
+    } else if (s === 'shipped') {
+      order.status_history.shipped_at = order.status_history.shipped_at || now;
+    } else if (s === 'ready_for_shipment') {
+      order.status_history.ready_for_shipment_at = order.status_history.ready_for_shipment_at || now;
+    } else if (s === 'ready_for_bangladesh_delivery') {
+      order.status_history.ready_for_bangladesh_delivery_at = order.status_history.ready_for_bangladesh_delivery_at || now;
+    } else if (s === 'awaiting_bangladesh_shipment') {
+      order.status_history.awaiting_bangladesh_shipment_at = order.status_history.awaiting_bangladesh_shipment_at || now;
     } else if (s === 'delivered' || s === 'completed') {
-      order.status_history.delivered_at = now;
-    } else if (s === 'cancelled' || s === 'returned' || s === 'rto') {
-      if (s === 'cancelled') order.status_history.cancelled_at = now;
-      else order.status_history.returned_at = now;
-      if (prevStatus !== 'cancelled' && prevStatus !== 'returned' && prevStatus !== 'rto') {
+      order.status_history.delivered_at = order.status_history.delivered_at || now;
+    } else if (s === 'cancelled' || s === 'rejected' || s === 'returned' || s === 'rto') {
+      if (s === 'cancelled' || s === 'rejected') {
+        order.status_history[`${s}_at`] = order.status_history[`${s}_at`] || now;
+      } else {
+        order.status_history.returned_at = order.status_history.returned_at || now;
+      }
+      if (
+        (s === 'cancelled' || s === 'returned' || s === 'rto') &&
+        prevStatus !== 'cancelled' &&
+        prevStatus !== 'returned' &&
+        prevStatus !== 'rto'
+      ) {
         this.restoreOrderInventory(order.id);
       }
     }
 
-    try {
-      // Automatic Deduction Lifecycle Hooks
-      const { sellerDeductionService } = require('./services/sellerDeductionService');
-      if (s === 'confirmed') {
-        sellerDeductionService.scheduleAutomaticDeductionsForConfirmedOrder(order.id);
-      } else if (s === 'cancelled' || s === 'returned' || s === 'rto') {
-        sellerDeductionService.cancelScheduledDeductionsForOrder(order.id, `Order transitioned to ${s}`);
-      } else if (s === 'delivered' || s === 'completed') {
-        sellerDeductionService.onOrderDeliveredSettleOutstanding(order.id);
-      }
-    } catch {}
-
     saveOrdersToDisk();
+
+    try {
+      // Automatic Deduction Lifecycle Hooks (ESM-safe registered callbacks)
+      if (s === 'confirmed' && prevStatus !== 'confirmed') {
+        orderDeductionHooks.onOrderConfirmed?.(order.id);
+      } else if (s === 'cancelled' || s === 'rejected' || s === 'returned' || s === 'rto') {
+        orderDeductionHooks.onOrderCancelled?.(order.id, `Order transitioned to ${s}`);
+      } else if ((s === 'delivered' || s === 'completed') && prevStatus !== 'delivered' && prevStatus !== 'completed') {
+        orderDeductionHooks.onOrderDelivered?.(order.id);
+        orderDeductionHooks.onOrderStatusChanged?.(order.id, s, prevStatus);
+      } else if (s !== prevStatus) {
+        orderDeductionHooks.onOrderStatusChanged?.(order.id, s, prevStatus);
+      }
+    } catch (hookErr) {
+      console.error('Order deduction lifecycle hook error:', hookErr);
+    }
+
     return order;
   },
 
@@ -5207,7 +5316,26 @@ export const db = {
     }
 
     const previousWithdrawn = Number(seller.withdrawn_amount || 0);
-    const availableBalance = Math.max(0, Number(params.availableNetRevenue || 0) - previousWithdrawn);
+    let totalDeductionsPaid = 0;
+    let totalOutstanding = 0;
+    try {
+      const dedRow = sqlite
+        .prepare('SELECT total_outstanding, total_deducted_amount, total_adjusted_amount FROM seller_outstanding_balances WHERE seller_id = ?')
+        .get(params.sellerId) as { total_outstanding?: number; total_deducted_amount?: number; total_adjusted_amount?: number } | undefined;
+      if (dedRow) {
+        totalOutstanding = Number(dedRow.total_outstanding || 0);
+        totalDeductionsPaid = Math.round((Number(dedRow.total_deducted_amount || 0) + Number(dedRow.total_adjusted_amount || 0)) * 100) / 100;
+      }
+    } catch {}
+
+    if (totalOutstanding > 0) {
+      return {
+        success: false,
+        error: `Withdrawal blocked: you have ৳${totalOutstanding.toLocaleString()} in outstanding deductions that will be adjusted automatically from upcoming delivered earnings.`,
+      };
+    }
+
+    const availableBalance = Math.max(0, Math.round((Number(params.availableNetRevenue || 0) - previousWithdrawn - totalDeductionsPaid) * 100) / 100);
 
     if (requestedAmount > availableBalance) {
       return {
@@ -5245,7 +5373,7 @@ export const db = {
     };
 
     const newWithdrawnAmount = Math.round((previousWithdrawn + requestedAmount) * 100) / 100;
-    const newCurrentAmount = Math.max(0, Math.round((Number(params.availableNetRevenue || 0) - newWithdrawnAmount) * 100) / 100);
+    const newCurrentAmount = Math.max(0, Math.round((Number(params.availableNetRevenue || 0) - newWithdrawnAmount - totalDeductionsPaid) * 100) / 100);
 
     // Atomic SQLite transaction updating both user balance and inserting withdrawal record
     try {
@@ -5310,7 +5438,16 @@ export const db = {
     } else if (wasRejected && !willBeRejected) {
       if (sellerIndex !== -1 && typeof params.availableNetRevenue === 'number') {
         const prevWithdrawn = Number(users[sellerIndex].withdrawn_amount || 0);
-        const currentAvailable = Math.max(0, params.availableNetRevenue - prevWithdrawn);
+        let dedPaid = 0;
+        try {
+          const dedRow = sqlite
+            .prepare('SELECT total_deducted_amount, total_adjusted_amount FROM seller_outstanding_balances WHERE seller_id = ?')
+            .get(existing.seller_id) as { total_deducted_amount?: number; total_adjusted_amount?: number } | undefined;
+          if (dedRow) {
+            dedPaid = Number(dedRow.total_deducted_amount || 0) + Number(dedRow.total_adjusted_amount || 0);
+          }
+        } catch {}
+        const currentAvailable = Math.max(0, params.availableNetRevenue - prevWithdrawn - dedPaid);
         if (reqAmount > currentAvailable) {
           return {
             success: false,

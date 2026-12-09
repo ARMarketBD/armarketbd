@@ -78,6 +78,7 @@ import {
   SellerWithdrawalModal,
   SellerWithdrawalRecord,
 } from '../components/seller/SellerWithdrawalModal';
+import { SellerDeductionsView } from '../components/seller/SellerDeductionsView';
 import { CustomerGroupsView } from '../components/customer/CustomerGroupsView';
 import { categoryService } from '../services/categoryService';
 import { brandService } from '../services/brandService';
@@ -748,6 +749,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     }
   };
 
+  const [pendingDeductionInvoiceNumber, setPendingDeductionInvoiceNumber] = useState<string | null>(null);
+
   // Real-time Header Notifications (strictly database-backed; zero hardcoded dummy entries)
   const [notifications, setNotifications] = useState<
     Array<{
@@ -760,6 +763,9 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       product_id?: string;
       product_title?: string;
       current_stock?: number;
+      invoice_number?: string;
+      transaction_id?: string;
+      target_tab?: string;
       source?: string;
     }>
   >([]);
@@ -819,6 +825,9 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             product_id: n.product_id,
             product_title: n.product_title,
             current_stock: n.current_stock,
+            invoice_number: n.invoice_number,
+            transaction_id: n.transaction_id,
+            target_tab: n.target_tab,
             source: n.source,
           };
         });
@@ -896,6 +905,9 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     pendingCount: number;
     paidAmount: number;
     paidCount: number;
+    totalDeductionsPaid?: number;
+    totalOutstandingDeduction?: number;
+    totalAdjustedDeduction?: number;
     totalCustomers: number;
     confirmedOrdersCount: number;
     deliveredOrdersCount: number;
@@ -982,6 +994,9 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             pendingCount: Number(data.pendingCount ?? 0),
             paidAmount: Number(data.paidAmount ?? 0),
             paidCount: Number(data.paidCount ?? 0),
+            totalDeductionsPaid: Number(data.totalDeductionsPaid ?? 0),
+            totalOutstandingDeduction: Number(data.totalOutstandingDeduction ?? 0),
+            totalAdjustedDeduction: Number(data.totalAdjustedDeduction ?? 0),
             totalCustomers: Number(data.totalCustomers ?? 0),
             confirmedOrdersCount: Number(data.orderStatusCounts?.confirmed ?? 0),
             deliveredOrdersCount: deliveredCount,
@@ -1692,6 +1707,13 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       locked: !isApproved,
     },
     {
+      key: 'deductions',
+      label: 'Deductions & Penalties',
+      icon: AlertTriangle,
+      subItems: ['Deduction Ledger', 'Outstanding Balance', 'Official Invoices'],
+      locked: !isApproved,
+    },
+    {
       key: 'reviews',
       label: 'Reviews & Ratings',
       icon: Star,
@@ -2267,12 +2289,21 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           notifications.map((n) => {
                             const isStockAlert =
                               (n.category === 'low_stock' || n.category === 'out_of_stock') && Boolean(n.product_id);
+                            const isDeductionAlert =
+                              n.category === 'deduction' || n.target_tab === 'deductions';
                             return (
                               <div
                                 key={n.id}
                                 onClick={() => {
                                   if (isStockAlert && n.product_id) {
                                     handleOpenProductStockEditor(n.product_id, n.id);
+                                  } else if (isDeductionAlert) {
+                                    if (!n.read) handleMarkSellerNotificationsRead(n.id);
+                                    if (n.invoice_number) {
+                                      setPendingDeductionInvoiceNumber(n.invoice_number);
+                                    }
+                                    setIsNotificationsOpen(false);
+                                    setActiveTab('deductions');
                                   } else if (!n.read) {
                                     handleMarkSellerNotificationsRead(n.id);
                                   }
@@ -2282,6 +2313,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                     ? n.category === 'out_of_stock'
                                       ? 'bg-rose-50/70 border-rose-200 hover:bg-rose-50'
                                       : 'bg-amber-50/80 border-amber-200 hover:bg-amber-50'
+                                    : isDeductionAlert
+                                    ? 'bg-amber-50/60 border-amber-200 hover:bg-amber-50'
                                     : n.read
                                     ? 'bg-slate-50 border-slate-100'
                                     : 'bg-teal-50/60 border-teal-200/80'
@@ -2299,6 +2332,16 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                     </span>
                                     <span className="text-[10px] font-extrabold text-[#008080]">
                                       Update Stock &rarr;
+                                    </span>
+                                  </div>
+                                )}
+                                {isDeductionAlert && (
+                                  <div className="pt-1 flex items-center justify-between">
+                                    <span className="text-[10px] font-bold text-amber-800">
+                                      {n.invoice_number ? `Invoice ${n.invoice_number}` : 'Deduction Ledger'}
+                                    </span>
+                                    <span className="text-[10px] font-extrabold text-[#008080]">
+                                      View / Download Invoice &rarr;
                                     </span>
                                   </div>
                                 )}
@@ -3501,7 +3544,19 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-slate-500">Current Amount</span>
-                      {overviewStats.escrowLockedAmount > 0 && (
+                      {Number(overviewStats.totalOutstandingDeduction || 0) > 0 ? (
+                        <span
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveTab('deductions');
+                          }}
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md font-mono tabular-nums whitespace-nowrap shrink-0 cursor-pointer"
+                          title="Click to view Outstanding Deduction Ledger"
+                        >
+                          <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+                          <span>Due ৳ {Number(overviewStats.totalOutstandingDeduction).toLocaleString('en-BD')}</span>
+                        </span>
+                      ) : overviewStats.escrowLockedAmount > 0 ? (
                         <span
                           className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md font-mono tabular-nums whitespace-nowrap shrink-0"
                           title="Pre-delivery order funds are securely locked in escrow until marked Delivered"
@@ -3509,7 +3564,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           <Lock className="w-2.5 h-2.5 shrink-0" />
                           <span>Escrow ৳ {overviewStats.escrowLockedAmount.toLocaleString('en-BD')}</span>
                         </span>
-                      )}
+                      ) : null}
                     </div>
                     <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight tabular-nums">
                       ৳ {overviewStats.currentAmount.toLocaleString('en-BD')}
@@ -5208,16 +5263,24 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   {notifications.map((n) => {
                     const isStockAlert =
                       (n.category === 'low_stock' || n.category === 'out_of_stock') && Boolean(n.product_id);
+                    const isDeductionAlert =
+                      n.category === 'deduction' || n.target_tab === 'deductions';
                     return (
                       <div
                         key={n.id}
                         onClick={() => {
                           if (isStockAlert && n.product_id) {
                             handleOpenProductStockEditor(n.product_id, n.id);
+                          } else if (isDeductionAlert) {
+                            if (!n.read) handleMarkSellerNotificationsRead(n.id);
+                            if (n.invoice_number) {
+                              setPendingDeductionInvoiceNumber(n.invoice_number);
+                            }
+                            setActiveTab('deductions');
                           }
                         }}
                         className={`p-4 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                          isStockAlert
+                          isStockAlert || isDeductionAlert
                             ? 'bg-amber-50/40 hover:bg-amber-50/80 cursor-pointer'
                             : 'hover:bg-slate-50/80'
                         }`}
@@ -5227,12 +5290,16 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             className={`p-2.5 rounded-xl mt-0.5 shrink-0 ${
                               n.category === 'out_of_stock'
                                 ? 'bg-rose-50 text-rose-600'
-                                : n.category === 'low_stock'
+                                : n.category === 'low_stock' || isDeductionAlert
                                 ? 'bg-amber-100 text-amber-700'
                                 : 'bg-teal-50 text-[#008080]'
                             }`}
                           >
-                            {isStockAlert ? <AlertTriangle className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+                            {isStockAlert || isDeductionAlert ? (
+                              <AlertTriangle className="w-4 h-4" />
+                            ) : (
+                              <Bell className="w-4 h-4" />
+                            )}
                           </div>
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
@@ -5257,6 +5324,22 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                               className="px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                             >
                               Update Stock
+                            </button>
+                          )}
+                          {isDeductionAlert && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!n.read) handleMarkSellerNotificationsRead(n.id);
+                                if (n.invoice_number) {
+                                  setPendingDeductionInvoiceNumber(n.invoice_number);
+                                }
+                                setActiveTab('deductions');
+                              }}
+                              className="px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              {n.invoice_number ? 'View / Download Invoice' : 'View Deductions'}
                             </button>
                           )}
                           <span className="text-[11px] text-slate-400 whitespace-nowrap">{n.time}</span>
@@ -5782,8 +5865,17 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             />
           )}
 
+          {/* 5.5 Deductions & Penalties View */}
+          {activeTab === 'deductions' && isApproved && (
+            <SellerDeductionsView
+              initialInvoiceNumber={pendingDeductionInvoiceNumber}
+              onClearInitialInvoice={() => setPendingDeductionInvoiceNumber(null)}
+              onShowToast={onShowToast}
+            />
+          )}
+
           {/* Fallback view for other unlocked tabs */}
-          {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && activeTab !== 'notifications_tab' && activeTab !== 'payment_methods' && activeTab !== 'earnings' && activeTab !== 'reviews' && activeTab !== 'groups' && activeTab !== 'support' && isApproved && (
+          {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && activeTab !== 'notifications_tab' && activeTab !== 'payment_methods' && activeTab !== 'earnings' && activeTab !== 'deductions' && activeTab !== 'reviews' && activeTab !== 'groups' && activeTab !== 'support' && isApproved && (
             <div className="space-y-4 py-8 text-center">
               <div className="w-12 h-12 rounded-2xl bg-[#008080]/10 text-[#008080] flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />

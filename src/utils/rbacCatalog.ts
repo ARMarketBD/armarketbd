@@ -43,7 +43,8 @@ export type SidebarModuleKey =
   | 'review-rating'
   | 'support-tickets'
   | 'communication-settings'
-  | 'communication-logs';
+  | 'communication-logs'
+  | 'seller-deduction-management';
 
 export interface OverviewCardPermissionItem {
   key: string; // e.g. overview:card:total_customers:view
@@ -59,13 +60,36 @@ export interface AnalyticsModulePermissionItem {
   isFinancial?: boolean;
 }
 
+export interface DeductionPermissionItem {
+  key: DeductionPermissionKey;
+  label: string;
+  group: 'dashboard_rules' | 'manual_records' | 'invoices_ledger';
+}
+
+export type DeductionPermissionKey =
+  | 'deduction:dashboard:view'
+  | 'deduction:auto_settings:view'
+  | 'deduction:auto_settings:create'
+  | 'deduction:auto_settings:edit'
+  | 'deduction:auto_settings:toggle'
+  | 'deduction:manual:view'
+  | 'deduction:manual:create'
+  | 'deduction:records:view'
+  | 'deduction:financial_details:view'
+  | 'deduction:history:view'
+  | 'deduction:invoices:view'
+  | 'deduction:invoices:download'
+  | 'deduction:outstanding:view'
+  | 'deduction:outstanding:manage'
+  | 'deduction:reverse';
+
 export interface RbacModuleDefinition {
   key: SidebarModuleKey;
   label: string;
   category: RbacCategoryKey;
   categoryLabel: string;
   actions: RbacAction[];
-  hasGranularCards?: 'overview' | 'analytics';
+  hasGranularCards?: 'overview' | 'analytics' | 'deductions';
 }
 
 export const RBAC_ACTION_LABELS: Record<RbacAction, string> = {
@@ -134,6 +158,26 @@ export const ANALYTICS_MODULE_PERMISSIONS: AnalyticsModulePermissionItem[] = [
 
 export const ANALYTICS_VIEW_KEYS = ANALYTICS_MODULE_PERMISSIONS.map((m) => m.key);
 export const ANALYTICS_EXPORT_CSV_KEY = 'analytics:export_csv';
+
+export const DEDUCTION_PERMISSIONS: DeductionPermissionItem[] = [
+  { key: 'deduction:dashboard:view', label: 'View Deduction Dashboard', group: 'dashboard_rules' },
+  { key: 'deduction:auto_settings:view', label: 'View Automatic Deduction Settings', group: 'dashboard_rules' },
+  { key: 'deduction:auto_settings:create', label: 'Create Automatic Deduction Settings', group: 'dashboard_rules' },
+  { key: 'deduction:auto_settings:edit', label: 'Edit Automatic Deduction Settings', group: 'dashboard_rules' },
+  { key: 'deduction:auto_settings:toggle', label: 'Enable / Disable Automatic Deduction', group: 'dashboard_rules' },
+  { key: 'deduction:manual:view', label: 'View Manual Penalty Settings', group: 'manual_records' },
+  { key: 'deduction:manual:create', label: 'Create Manual Penalty', group: 'manual_records' },
+  { key: 'deduction:records:view', label: 'View Seller Deduction Records', group: 'manual_records' },
+  { key: 'deduction:financial_details:view', label: 'View Seller Financial Details', group: 'manual_records' },
+  { key: 'deduction:history:view', label: 'View Deduction History', group: 'manual_records' },
+  { key: 'deduction:invoices:view', label: 'View Deduction Invoices', group: 'invoices_ledger' },
+  { key: 'deduction:invoices:download', label: 'Download Deduction Invoices', group: 'invoices_ledger' },
+  { key: 'deduction:outstanding:view', label: 'View Outstanding Deductions', group: 'invoices_ledger' },
+  { key: 'deduction:outstanding:manage', label: 'Manage Outstanding Adjustments', group: 'invoices_ledger' },
+  { key: 'deduction:reverse', label: 'Reverse / Cancel Deduction', group: 'invoices_ledger' },
+];
+
+export const DEDUCTION_PERMISSION_KEYS = DEDUCTION_PERMISSIONS.map((d) => d.key);
 
 export const RBAC_MODULES: RbacModuleDefinition[] = [
   // 1. Core Analytics (3)
@@ -302,6 +346,14 @@ export const RBAC_MODULES: RbacModuleDefinition[] = [
     categoryLabel: 'Marketplace & E-commerce',
     actions: ['view', 'edit', 'create', 'delete'],
   },
+  {
+    key: 'seller-deduction-management',
+    label: 'Seller Deduction Management',
+    category: 'marketplace-ecommerce',
+    categoryLabel: 'Marketplace & E-commerce',
+    actions: [],
+    hasGranularCards: 'deductions',
+  },
 
   // 3. User & Admin Management (4)
   {
@@ -425,8 +477,9 @@ export function getAllGranularPermissionKeys(): string[] {
   keys.add(OVERVIEW_EXPORT_CSV_KEY);
   for (const modKey of ANALYTICS_VIEW_KEYS) keys.add(modKey);
   keys.add(ANALYTICS_EXPORT_CSV_KEY);
+  for (const dedKey of DEDUCTION_PERMISSION_KEYS) keys.add(dedKey);
   for (const mod of RBAC_MODULES) {
-    if (mod.key === 'overview' || mod.key === 'analytics-reports') continue;
+    if (mod.key === 'overview' || mod.key === 'analytics-reports' || mod.key === 'seller-deduction-management') continue;
     for (const action of mod.actions) {
       keys.add(makeModulePermKey(mod.key, action));
     }
@@ -566,6 +619,13 @@ const SIDEBAR_VIEW_TO_MODULE_MAP: Record<string, SidebarModuleKey> = {
   'communication-sms': 'communication-settings',
   'communication-email': 'communication-settings',
   'communication-logs': 'communication-logs',
+  'seller-deduction-management': 'seller-deduction-management',
+  'seller-deduction-dashboard': 'seller-deduction-management',
+  'seller-deduction-auto': 'seller-deduction-management',
+  'seller-deduction-manual': 'seller-deduction-management',
+  'seller-deduction-records': 'seller-deduction-management',
+  'seller-deduction-history': 'seller-deduction-management',
+  'seller-deduction-invoices': 'seller-deduction-management',
 };
 
 export function mapViewKeyToModule(viewKey: string): SidebarModuleKey | null {
@@ -612,6 +672,13 @@ export function hasModuleActionPermission(
       perms.includes('analytics-reports') ||
       perms.includes('analytics-financial') ||
       ANALYTICS_VIEW_KEYS.some((k) => perms.includes(k))
+    );
+  }
+
+  if (moduleKey === 'seller-deduction-management') {
+    return (
+      perms.includes('seller-deduction-management') ||
+      DEDUCTION_PERMISSION_KEYS.some((k) => perms.includes(k))
     );
   }
 
@@ -668,6 +735,16 @@ export function hasAnalyticsModulePermission(subject: RbacSubject | null | undef
     return perms.includes('analytics-financial');
   }
   return perms.includes('analytics-reports');
+}
+
+export function hasDeductionPermission(
+  subject: RbacSubject | null | undefined,
+  permKey: DeductionPermissionKey
+): boolean {
+  if (!subject || subject.role !== 'admin') return false;
+  if (isFullAdminSubject(subject)) return true;
+  const perms = resolveEffectivePermissions(subject);
+  return perms.includes(permKey);
 }
 
 export interface StarterRoleTemplate {

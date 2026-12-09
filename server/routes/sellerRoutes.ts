@@ -22,6 +22,7 @@ import { validateImporterProductConfig } from '../../src/utils/importShipping';
 import { isProductLowStock } from '../../src/utils/inventory';
 import { MAX_PRODUCT_IMAGES, normalizeProductMediaInput } from '../utils/productMedia';
 import { dispatchOrderStatusNotifications } from '../services/notificationDispatchService';
+import { sellerDeductionRouter } from './deductionRoutes';
 
 export const sellerRouter = Router();
 
@@ -49,6 +50,7 @@ const kycImageUpload = multer({
 // Protect all seller endpoints with authentication and 'seller' role check
 sellerRouter.use(authMiddleware);
 sellerRouter.use(requireRole('seller'));
+sellerRouter.use('/deductions', sellerDeductionRouter);
 
 /**
  * POST /api/seller/kyc/upload-image

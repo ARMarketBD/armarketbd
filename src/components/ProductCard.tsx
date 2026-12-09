@@ -260,23 +260,21 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {/* Top Badges (Segment) */}
         <div className="absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 flex flex-col gap-1 z-10 pointer-events-none max-w-[70%]">
           {product.segment === 'wholesale' && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100 rounded sm:rounded-md shadow-xs truncate">
-              <Package className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-700 shrink-0" />
-              <span className="truncate">MOQ {product.moq || 50}</span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold tracking-wide text-white bg-[#3b82f6] rounded-full shadow-xs truncate">
+              Wholesale
             </span>
           )}
           {product.segment === 'import' && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-teal-900 bg-teal-100 rounded sm:rounded-md shadow-xs truncate">
-              <Globe className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#008080] shrink-0" />
-              <span className="truncate">{product.originCountry || 'Import'}</span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold tracking-wide text-white bg-[#a855f7] rounded-full shadow-xs truncate">
+              Import
             </span>
           )}
           {isOutOfStock ? (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-rose-900 bg-rose-100 rounded sm:rounded-md shadow-xs truncate">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold tracking-wide text-white bg-rose-500 rounded-full shadow-xs truncate">
               Out of Stock
             </span>
-          ) : product.segment === 'retail' ? (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-900 bg-emerald-100 rounded sm:rounded-md shadow-xs truncate">
+          ) : (product.segment === 'retail' || !product.segment) ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-bold tracking-wide text-white bg-[#10b981] rounded-full shadow-xs truncate">
               Retail
             </span>
           ) : null}

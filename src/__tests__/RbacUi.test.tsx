@@ -134,7 +134,7 @@ describe('Granular RBAC & Staff Management Frontend Suite', () => {
   });
 
   it('AdminSidebar renders all exact labels for Super Admin without Group Settings, and hides unpermitted menus/categories for employees', () => {
-    expect(RBAC_MODULES.length).toBe(37);
+    expect(RBAC_MODULES.length).toBe(38);
 
     const { rerender } = render(
       <AdminSidebar

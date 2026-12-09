@@ -68,16 +68,16 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
     }, 4500);
     return () => clearInterval(timer);
   }, [categoryBanners.length]);
-  // Mobile 8 Circular Categories (4 cols x 2 rows)
+  // Mobile 8 Categories (4 cols x 2 rows) matching reference image
   const mobileCategories = [
-    { id: 'fashion', name: 'Fashion', fullName: 'Fashion & Apparel', icon: Shirt },
-    { id: 'electronics', name: 'Electronics', fullName: 'Electronics & Tech', icon: Smartphone },
-    { id: 'home', name: 'Home & Living', fullName: 'Home & Living', icon: Home },
-    { id: 'beauty', name: 'Beauty', fullName: 'Beauty & Health', icon: Sparkles },
-    { id: 'sports', name: 'Sports', fullName: 'Sports & Outdoors', icon: Activity },
-    { id: 'toys', name: 'Toys & Games', fullName: 'Toys & Games', icon: Gamepad2 },
-    { id: 'books', name: 'Books', fullName: 'Books & Stationery', icon: BookOpen },
-    { id: 'more', name: 'More', fullName: 'All Categories', icon: LayoutGrid, isMore: true },
+    { id: 'fashion', name: 'Fashion', fullName: 'Fashion & Apparel', icon: Shirt, count: '(12+ products)' },
+    { id: 'electronics', name: 'Electronics', fullName: 'Electronics & Tech', icon: Smartphone, count: '(8k+ products)' },
+    { id: 'home', name: 'Home & Living', fullName: 'Home & Living', icon: Home, count: '(5k+ products)' },
+    { id: 'beauty', name: 'Beauty & Health', fullName: 'Beauty & Health', icon: Sparkles, count: '(6k+ products)' },
+    { id: 'books', name: 'Books & Stationery', fullName: 'Books & Stationery', icon: BookOpen, count: '(2k+ products)' },
+    { id: 'automotive', name: 'Automotive', fullName: 'Automotive & Tools', icon: Car, count: '(1k+ products)' },
+    { id: 'tools', name: 'Tools & Hardware', fullName: 'Tools & Hardware', icon: Wrench, count: '(2k+ products)' },
+    { id: 'more', name: 'More', fullName: 'All Categories', icon: Plus, count: '(10+ categories)', isMore: true },
   ];
 
   // Desktop 11 Categories matching screenshot (6 in row 1, 5 in row 2 + More)
@@ -171,24 +171,37 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
         {/* ========================================================================= */}
         {/* MOBILE VIEW: 4-Column Circular Category Badges Grid                       */}
         {/* ========================================================================= */}
-        <div className="block md:hidden">
-          {/* Header Row */}
-          <div className="flex items-center justify-between pb-2">
-            <h2 className="text-base font-black text-slate-900 tracking-tight font-display">
-              Categories
-            </h2>
-            <button
-              type="button"
-              onClick={onBrowseAllCategories}
-              className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0f766e] hover:text-[#064e3b] cursor-pointer"
-            >
-              <span>View All</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+        <div className="block md:hidden space-y-3">
+          {/* Shop by Category Banner matching reference image */}
+          <div
+            onClick={onBrowseAllCategories}
+            className="w-full bg-gradient-to-r from-[#004d4d] via-[#006666] to-[#008080] text-white p-4 rounded-2xl relative overflow-hidden shadow-xs border border-teal-700/40 cursor-pointer flex items-center justify-between min-h-[110px]"
+          >
+            {/* Background Image / Product Accents */}
+            <OptimizedImage
+              src={categoryBanners[0]?.imageUrl || categoryBannerImg}
+              alt="Shop by Category"
+              sizes="(max-width: 768px) 100vw, 33vw"
+              className="absolute inset-0 w-full h-full object-cover object-right opacity-35 z-0"
+            />
+            <div className="relative z-10 max-w-[65%] space-y-1">
+              <h2 className="text-base font-black text-white tracking-tight font-display leading-tight">
+                Shop by Category
+              </h2>
+              <p className="text-[11px] text-teal-100 font-medium leading-tight">
+                Find what you need, all in one place.
+              </p>
+              <div className="pt-1">
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-white hover:bg-slate-50 text-[#008080] text-[11px] font-extrabold rounded-full shadow-xs">
+                  <span>Browse All</span>
+                  <ArrowRight className="w-3 h-3 text-[#008080]" />
+                </span>
+              </div>
+            </div>
           </div>
 
-          {/* 4-Column Circular Grid */}
-          <div className="grid grid-cols-4 gap-2.5 sm:gap-3 text-center pt-1.5">
+          {/* 8 Category Rectangular Cards (4 cols x 2 rows) matching reference image */}
+          <div className="grid grid-cols-4 gap-2 text-center">
             {mobileCategories.map((cat) => {
               const IconComponent = cat.icon;
               return (
@@ -202,15 +215,22 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
                       onSelectCategory(cat.fullName);
                     }
                   }}
-                  className="flex flex-col items-center justify-start group cursor-pointer focus:outline-hidden"
+                  className="bg-white rounded-xl border border-slate-100/90 hover:border-teal-300 p-2 sm:p-2.5 flex flex-col items-center justify-center text-center shadow-2xs group cursor-pointer transition-all active:scale-95"
                 >
-                  {/* Circular Soft Mint Badge */}
-                  <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-teal-50/90 border border-teal-200/70 flex items-center justify-center text-[#0f766e] group-hover:bg-[#0f766e] group-hover:text-white transition-all shadow-2xs group-active:scale-95">
-                    <IconComponent className="w-5 h-5 sm:w-6 sm:h-6" />
+                  <div className="w-8 h-8 rounded-lg flex items-center justify-center text-[#008080] group-hover:scale-110 transition-transform">
+                    {cat.isMore ? (
+                      <div className="w-6 h-6 rounded-full bg-[#008080] text-white flex items-center justify-center font-bold">
+                        <Plus className="w-3.5 h-3.5 text-white" />
+                      </div>
+                    ) : (
+                      <IconComponent className="w-5 h-5 text-[#008080]" />
+                    )}
                   </div>
-                  {/* Label */}
-                  <span className="text-[11px] font-bold text-slate-800 group-hover:text-[#0f766e] transition-colors line-clamp-1 mt-1.5 leading-tight">
+                  <span className="text-[11px] font-bold text-slate-800 line-clamp-1 mt-1 leading-tight group-hover:text-[#008080]">
                     {cat.name}
+                  </span>
+                  <span className="text-[9px] text-slate-400 font-medium leading-none mt-0.5">
+                    {cat.count}
                   </span>
                 </button>
               );

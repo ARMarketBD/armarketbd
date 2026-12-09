@@ -139,6 +139,7 @@ function sanitizePermissionsList(input: unknown): string[] {
       k.startsWith('module:') ||
       k.startsWith('overview:') ||
       k.startsWith('analytics:') ||
+      k.startsWith('deduction:') ||
       [
         'overview',
         'analytics-reports',

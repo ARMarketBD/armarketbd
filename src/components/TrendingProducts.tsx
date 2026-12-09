@@ -46,17 +46,17 @@ export const TrendingProducts: React.FC<TrendingProductsProps> = ({
   return (
     <section id="trending" className="py-8 sm:py-10 bg-[#F8FAFA] border-b border-slate-100">
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6 sm:mb-8">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center shadow-xs">
+        {/* Header matching reference image */}
+        <div className="flex items-center justify-between mb-4 sm:mb-8">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center shadow-xs">
               <Flame className="w-5 h-5 text-[#008080]" />
             </div>
             <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-[#008080]">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#008080] hidden sm:block">
                 Hot Picks This Week (7-Day Activity)
               </div>
-              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight font-display">
+              <h2 className="text-lg sm:text-3xl font-black text-slate-900 tracking-tight font-display">
                 Trending Products
               </h2>
             </div>
@@ -65,10 +65,10 @@ export const TrendingProducts: React.FC<TrendingProductsProps> = ({
           <button
             type="button"
             onClick={onSeeMore}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold text-[#008080] hover:text-[#006666] bg-teal-50 hover:bg-teal-100 rounded-xl transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold text-[#008080] hover:text-[#006666] bg-teal-50 hover:bg-teal-100 rounded-xl transition-colors cursor-pointer"
           >
-            <span>See More Products</span>
-            <ArrowRight className="w-4 h-4" />
+            <span>See More</span>
+            <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
         </div>
 
