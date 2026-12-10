@@ -51,6 +51,7 @@ The following is the proposed application structure. It separates business logic
 | `database/seeders/` | Seed data; `database/migrations/` is the drizzle-kit output |
 | `routes/` | Express routers (`*Routes.ts`) |
 | `src/` | React + Vite frontend (unchanged location) |
+| `src/components/ui/`, `src/lib/utils.ts` | shadcn/ui components (`bunx shadcn@latest add <name>`) and the `cn()` helper; config in `components.json` |
 | `tests/server`, `tests/frontend`, `tests/e2e` | Vitest server tests, Vitest UI tests, Playwright specs |
 | `storage/data` | SQLite database and JSON snapshots |
 | `storage/uploads` | Public uploads, served at the `/uploads` URL prefix |
