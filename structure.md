@@ -35,3 +35,25 @@ The following is the proposed application structure. It separates business logic
 ├── docker/               # Docker-related files
 └── compose.yml           # Docker Compose
 ```
+
+### Where things live (TypeScript mapping)
+
+| Folder | Contents |
+| --- | --- |
+| `bootstrap/server.ts` | Express app entry point (`bun run dev` / `start`) |
+| `app/Services/` | Domain services (`*Service.ts`) |
+| `app/Repositories/db.ts` | JSON + SQLite backed data access layer |
+| `app/Models/schema.ts` | Drizzle table schema |
+| `app/Http/Middleware/` | Express middleware |
+| `app/Support/` | Shared helpers (pagination, product media) |
+| `config/` | `app.ts` (env/app settings), `filesystems.ts` (FlyDrive disks), `paths.ts` (runtime storage paths) |
+| `database/drizzle.ts` | SQLite connection, initialization, row parsers |
+| `database/seeders/` | Seed data; `database/migrations/` is the drizzle-kit output |
+| `routes/` | Express routers (`*Routes.ts`) |
+| `src/` | React + Vite frontend (unchanged location) |
+| `tests/server`, `tests/frontend`, `tests/e2e` | Vitest server tests, Vitest UI tests, Playwright specs |
+| `storage/data` | SQLite database and JSON snapshots |
+| `storage/uploads` | Public uploads, served at the `/uploads` URL prefix |
+| `storage/private` | Private files (KYC, temp staging); never served, git-ignored |
+
+Empty folders hold a `.gitkeep` until code is added to them.

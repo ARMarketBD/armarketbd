@@ -3,7 +3,7 @@
 ## Project stack
 
 - TypeScript / Node.js
-- Express server in `server.ts` and `server/`
+- Express server: entry `bootstrap/server.ts`, code in `app/`, `routes/`, `config/`, `database/` (layout in [structure.md](structure.md))
 - React + Vite frontend
 - Drizzle ORM with SQLite/libSQL
 - FlyDrive storage abstraction
