@@ -4,16 +4,16 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
+    "dev": "tsx bootstrap/server.ts",
     "build": "vite build",
-    "start": "tsx server.ts",
+    "start": "tsx bootstrap/server.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test:e2e": "npx playwright install chromium && npx playwright test",
-    "test": "vitest run src server",
-    "test:unit": "vitest run src",
-    "test:server": "vitest run server"
+    "test": "vitest run tests/frontend tests/server",
+    "test:unit": "vitest run tests/frontend",
+    "test:server": "vitest run tests/server"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1185.0",

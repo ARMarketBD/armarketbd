@@ -17,8 +17,8 @@ FILESYSTEM_PUBLIC_DISK="local"
 FILESYSTEM_PRIVATE_DISK="private"
 
 # Local storage root paths
-FILESYSTEM_LOCAL_ROOT="uploads"
-FILESYSTEM_PRIVATE_ROOT="private_storage"
+FILESYSTEM_LOCAL_ROOT="storage/uploads"
+FILESYSTEM_PRIVATE_ROOT="storage/private"
 FILESYSTEM_LOCAL_URL="/uploads"
 
 # S3 / S3-Compatible Object Storage (AWS S3, Cloudflare R2, MinIO)
@@ -41,7 +41,7 @@ S3_VISIBILITY="public"
 ### 1. Basic Disk Operations (Laravel Storage Style)
 
 ```typescript
-import { storage } from '../server/services/storageService';
+import { storage } from '../app/Services/storageService';
 
 // Write to default configured disk
 await storage.put('uploads/categories/banner.jpg', imageBuffer);
@@ -69,7 +69,7 @@ const url = await storage.disk('s3').signedUrl('vault/seller-nid.avif', { expire
 ### 3. Testing with `storage.fake()` (Zero Real Network Calls)
 
 ```typescript
-import { storage } from '../server/services/storageService';
+import { storage } from '../app/Services/storageService';
 
 // Swap disk with isolated temporary fake storage
 const fakeDisk = storage.fake('local');

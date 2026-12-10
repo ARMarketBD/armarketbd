@@ -1,10 +1,10 @@
 import { defineConfig } from 'drizzle-kit';
 
 export default defineConfig({
-  schema: './server/db/schema.ts',
-  out: './server/db/migrations',
+  schema: './app/Models/schema.ts',
+  out: './database/migrations',
   dialect: 'sqlite',
   dbCredentials: {
-    url: 'file:data/sqlite.db',
+    url: 'file:storage/data/sqlite.db',
   },
 });
