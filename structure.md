@@ -2,8 +2,6 @@
 
 ## Development
 
-### Project structure
-
 The following is the proposed application structure. It separates business logic, infrastructure adapters, HTTP delivery, configuration, and operational resources so that components remain testable and replaceable.
 
 ```txt
