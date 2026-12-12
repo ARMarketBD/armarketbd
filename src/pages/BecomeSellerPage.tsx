@@ -23,9 +23,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { OtpInputBoxes } from '../components/OtpInputBoxes';
-import retailerSellerImage from '../assets/images/seller_welcome_3d_1793354534831.jpg';
-import wholesalerSellerImage from '../assets/images/wholesale_bulk_supplies_1790256947667.jpg';
-import importerSellerImage from '../assets/images/special_offer_global_imports_1790627775866.jpg';
 
 interface BecomeSellerPageProps {
   onNavigatePage: (pageId: string, urlPath?: string) => void;
