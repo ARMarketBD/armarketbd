@@ -187,7 +187,7 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
       </section>
 
       {/* Main Brands Directory Grid */}
-      <main className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7">
+      <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7">
         {/* Toolbar & Sort Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-5 border-b border-slate-200/80">
           <div className="flex items-center gap-2 text-slate-800 font-extrabold text-sm sm:text-base">
