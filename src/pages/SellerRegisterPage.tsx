@@ -376,7 +376,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                           <button
                             key={type}
                             type="button"
-                            onClick={() => onNavigatePage(`seller-register-${type}`, `/register/${type}`)}
+                            onClick={() => onNavigatePage(`register-${type}`, `/register/${type}`)}
                             aria-pressed={isSelected}
                             className={`min-h-[54px] rounded-2xl border px-2 text-sm font-bold transition ${isSelected ? 'border-[#078F85] bg-[#DDF7F2] text-[#087C75] shadow-sm' : 'border-[#BFE5DF] bg-white text-slate-600 hover:border-[#078F85] hover:text-[#07877E]'}`}
                           >
