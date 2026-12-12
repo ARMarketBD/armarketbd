@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { OtpInputBoxes } from '../components/OtpInputBoxes';
+import sellerWelcomeImage from '../assets/images/seller_welcome_3d_1793354534831.jpg';
 
 export type SellerCategoryType = 'retailer' | 'wholesaler' | 'importer';
 
@@ -306,22 +307,13 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
 
             <div className="relative mt-auto flex min-h-[230px] items-end justify-center pt-8 sm:min-h-[270px] lg:min-h-[300px]">
               <div className="absolute bottom-3 h-32 w-[85%] rounded-[50%] bg-[#A8E4DA]/70 blur-2xl" />
-              <div className="relative z-10 w-full max-w-[430px] overflow-hidden rounded-[26px] border border-white/80 bg-white/65 p-3 shadow-[0_18px_45px_rgba(0,105,96,0.12)] backdrop-blur-sm">
-                <div className="flex items-center gap-3 rounded-2xl bg-white/90 px-4 py-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#E3F7F3] text-[#008078]">
-                    <CategoryIcon className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-extrabold text-slate-800">Your Store</div>
-                    <div className="text-xs font-medium text-slate-500">Your Platform to Grow</div>
-                  </div>
-                  <ShieldCheck className="ml-auto h-6 w-6 text-[#008C82]" />
-                </div>
-                <div className="mt-3 grid grid-cols-3 gap-2">
-                  <div className="h-16 rounded-xl bg-gradient-to-br from-[#DDF7F2] to-[#BCEAE3]" />
-                  <div className="h-16 rounded-xl bg-gradient-to-br from-[#F1FBF9] to-[#CDEFE9]" />
-                  <div className="h-16 rounded-xl bg-gradient-to-br from-[#D5F2ED] to-[#A9E2D9]" />
-                </div>
+              <div className="relative z-10 w-full overflow-hidden rounded-[26px] border border-white/80 bg-white/65 p-2 shadow-[0_18px_45px_rgba(0,105,96,0.12)] backdrop-blur-sm">
+                <img
+                  src={sellerWelcomeImage}
+                  alt="AR Market BD seller storefront"
+                  className="h-[230px] w-full rounded-[20px] object-cover object-center sm:h-[270px] lg:h-[300px]"
+                  loading="lazy"
+                />
               </div>
             </div>
             <div className="pointer-events-none absolute bottom-0 left-0 h-2 w-full bg-gradient-to-r from-[#42C8BA] via-[#008C82] to-[#B5EEE6]" />
@@ -546,38 +538,9 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                 </div>
               </div>
 
-              {/* Live Password Requirements Checklist */}
-              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-1.5">
-                <span className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                  Password Security Requirements:
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                  <div className={`flex items-center gap-1.5 ${hasMinLength ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
-                    {hasMinLength ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <X className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-                    <span>Minimum 8 characters in length</span>
-                  </div>
-
-                  <div className={`flex items-center gap-1.5 ${hasUppercase ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
-                    {hasUppercase ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <X className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-                    <span>At least 1 uppercase letter (A-Z)</span>
-                  </div>
-
-                  <div className={`flex items-center gap-1.5 ${hasLowercase ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
-                    {hasLowercase ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <X className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-                    <span>At least 1 lowercase letter (a-z)</span>
-                  </div>
-
-                  <div className={`flex items-center gap-1.5 ${hasNumber ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
-                    {hasNumber ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <X className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-                    <span>At least 1 number (0-9)</span>
-                  </div>
-
-                  <div className={`flex items-center gap-1.5 sm:col-span-2 ${hasSpecialChar ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
-                    {hasSpecialChar ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <X className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-                    <span>At least 1 special character (@, #, $, %, etc.)</span>
-                  </div>
-                </div>
-              </div>
+              <p className="text-[11px] leading-5 text-slate-400">
+                Use at least 8 characters with uppercase, lowercase, number and special character.
+              </p>
 
               {/* 8. Verify & Register Button */}
               <div className="pt-2">
