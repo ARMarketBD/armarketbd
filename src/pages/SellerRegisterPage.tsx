@@ -307,12 +307,11 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
               </div>
             </div>
 
-            <div className="relative z-10 mt-auto flex min-h-[330px] items-end justify-center pt-10 sm:min-h-[390px] lg:min-h-[430px]">
-              <div className="absolute bottom-5 h-24 w-[90%] rounded-[50%] bg-[#79D2C6]/50 blur-3xl" />
+            <div className="relative z-10 mt-auto -mx-7 flex min-h-[360px] items-end justify-center overflow-hidden pt-6 sm:-mx-10 sm:min-h-[420px] lg:-mx-12 lg:min-h-[470px]">
               <img
                 src="/assets/seller-storefront.webp"
                 alt="AR Market BD storefront with growth chart"
-                className="relative z-10 h-[340px] w-full max-w-[560px] object-contain drop-shadow-[0_20px_22px_rgba(0,105,96,0.16)] sm:h-[420px] lg:h-[480px]"
+                className="block h-[360px] w-full max-w-none object-cover object-center sm:h-[420px] lg:h-[470px] [mask-image:linear-gradient(to_bottom,transparent_0%,black_12%,black_100%)]"
               />
             </div>
             <div className="pointer-events-none absolute bottom-0 left-0 h-3 w-full bg-gradient-to-r from-[#5BD1C4] via-[#008D83] to-[#B5EEE6]" />
