@@ -245,13 +245,13 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
   };
 
   return (
-    <div className="relative min-h-[calc(100vh-70px)] overflow-hidden bg-[#F4FBF9] py-6 sm:py-10 font-sans">
+    <div className="relative min-h-[calc(100vh-70px)] overflow-hidden bg-[#F2FBF8] py-3 sm:py-4 font-sans">
       <div className="pointer-events-none absolute -left-28 -top-28 h-80 w-80 rounded-full bg-[#DDF6F1] blur-3xl" />
       <div className="pointer-events-none absolute -bottom-36 -right-24 h-96 w-96 rounded-full bg-[#DDF6F1]/80 blur-3xl" />
 
-      <div className="relative mx-auto max-w-[1440px] px-3 sm:px-6 lg:px-8">
+      <div className="relative mx-auto max-w-[736px] px-3 sm:px-4">
         {/* Breadcrumb and category navigation */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 px-1">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
             <button onClick={() => onNavigatePage('home', '/')} className="transition-colors hover:text-[#008080]">Home</button>
             <span className="text-slate-300">/</span>
@@ -269,35 +269,35 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
         </div>
 
         {/* Seller registration mockup-inspired split card */}
-        <div className="grid overflow-hidden rounded-[30px] border border-[#D8EFEB] bg-white shadow-[0_22px_70px_rgba(15,91,83,0.12)] lg:min-h-[790px] lg:grid-cols-[0.92fr_1.08fr]">
+        <div className="mx-auto grid w-full max-w-[688px] overflow-hidden rounded-[16px] border border-[#D8EFEB] bg-white shadow-[0_12px_36px_rgba(15,91,83,0.10)] lg:min-h-[588px] lg:grid-cols-[0.46fr_0.54fr]">
           {/* Brand / visual panel */}
-          <section className="relative isolate flex min-h-[390px] flex-col overflow-hidden bg-gradient-to-br from-[#F2FCFA] via-[#E7F8F5] to-[#CFF1EC] px-7 py-8 sm:px-10 sm:py-10 lg:min-h-full lg:px-12 lg:py-12">
+          <section className="relative isolate flex min-h-[330px] flex-col overflow-hidden bg-gradient-to-br from-[#F0FBF8] via-[#E5F7F3] to-[#D8F3EE] px-5 py-6 sm:px-6 sm:py-6 lg:min-h-full lg:px-6 lg:py-6">
             <div className="pointer-events-none absolute -left-20 -top-24 h-72 w-72 rounded-full border-[34px] border-[#BCEAE3]/70" />
             <div className="pointer-events-none absolute -right-20 top-24 h-64 w-64 rounded-full bg-white/50 blur-2xl" />
             <div className="relative z-10 flex items-center gap-3">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#00A69A] to-[#006F6B] text-white shadow-lg shadow-[#008080]/20">
-                <ShoppingBag className="h-7 w-7" />
+              <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#00A69A] to-[#006F6B] text-white shadow-lg shadow-[#008080]/20">
+                <ShoppingBag className="h-4 w-4" />
               </div>
               <div>
-                <div className="text-xl font-extrabold tracking-tight text-[#006F6B] sm:text-2xl">AR Market BD</div>
-                <div className="text-xs font-semibold tracking-[0.18em] text-[#438C85]">BUY · SELL · GROW</div>
+                <div className="text-[14px] font-extrabold tracking-tight text-[#006F6B]">AR Market BD</div>
+                <div className="text-[7px] font-semibold tracking-[0.16em] text-[#438C85]">BUY · SELL · GROW</div>
               </div>
             </div>
 
-            <div className="relative z-10 mt-10 max-w-lg lg:mt-14">
-              <p className="mb-2 text-xs font-extrabold uppercase tracking-[0.2em] text-[#008C82]">Grow with us</p>
-              <h1 className="font-display text-5xl font-black leading-[0.98] tracking-tight text-[#10283B] sm:text-6xl">
+            <div className="relative z-10 mt-7 max-w-[230px] lg:mt-7">
+              <p className="mb-1 text-[8px] font-extrabold uppercase tracking-[0.18em] text-[#008C82]">Grow with us</p>
+              <h1 className="font-display text-[30px] font-black leading-[0.98] tracking-tight text-[#10283B]">
                 Become a
                 <span className="mt-1 block bg-gradient-to-r from-[#00A69A] to-[#006F6B] bg-clip-text text-transparent">Seller</span>
               </h1>
-              <p className="mt-5 max-w-sm text-base leading-7 text-slate-600">
+              <p className="mt-3 max-w-[190px] text-[9px] leading-[1.5] text-slate-600">
                 Grow your business with AR Market BD.
               </p>
-              <div className="mt-6 space-y-3 text-sm font-semibold text-slate-700">
+              <div className="mt-4 space-y-2 text-[9px] font-semibold text-slate-700">
                 {['Reach More Customers', 'Grow Your Brand', 'Sell with Confidence'].map((item) => (
                   <div key={item} className="flex items-center gap-3">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#00998F] text-white shadow-sm">
-                      <Check className="h-4 w-4" />
+                    <span className="flex h-3 w-3 items-center justify-center rounded-full bg-[#00998F] text-white shadow-sm">
+                      <Check className="h-2 w-2" />
                     </span>
                     {item}
                   </div>
@@ -305,13 +305,13 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
               </div>
             </div>
 
-            <div className="relative mt-auto flex min-h-[230px] items-end justify-center pt-8 sm:min-h-[270px] lg:min-h-[300px]">
-              <div className="absolute bottom-3 h-32 w-[85%] rounded-[50%] bg-[#A8E4DA]/70 blur-2xl" />
-              <div className="relative z-10 w-full overflow-hidden rounded-[26px] border border-white/80 bg-white/65 p-2 shadow-[0_18px_45px_rgba(0,105,96,0.12)] backdrop-blur-sm">
+            <div className="relative mt-auto flex min-h-[165px] items-end justify-center pt-4 sm:min-h-[165px] lg:min-h-[165px]">
+              <div className="absolute bottom-2 h-20 w-[85%] rounded-[50%] bg-[#A8E4DA]/70 blur-2xl" />
+              <div className="relative z-10 w-full overflow-hidden rounded-[14px] border border-white/80 bg-white/65 p-1.5 shadow-[0_18px_45px_rgba(0,105,96,0.12)] backdrop-blur-sm">
                 <img
                   src={sellerWelcomeImage}
                   alt="AR Market BD seller storefront"
-                  className="h-[230px] w-full rounded-[20px] object-cover object-center sm:h-[270px] lg:h-[300px]"
+                  className="h-[150px] w-full rounded-[10px] object-cover object-center sm:h-[150px] lg:h-[150px]"
                   loading="lazy"
                 />
               </div>
@@ -320,14 +320,14 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
           </section>
 
           {/* Registration form panel */}
-          <section className="relative bg-white px-5 py-8 sm:px-9 sm:py-10 lg:px-12 lg:py-12">
-            <div className="mx-auto max-w-[560px]">
-              <div className="mb-7 text-center">
-                <div className="mx-auto mb-4 flex h-[76px] w-[76px] items-center justify-center rounded-full border-[6px] border-[#E7F8F5] bg-[#D9F5F0] text-[#007F78] shadow-sm">
-                  <Store className="h-9 w-9" />
+          <section className="relative bg-white px-5 py-6 sm:px-7 sm:py-6 lg:px-7 lg:py-6">
+            <div className="mx-auto max-w-[280px]">
+              <div className="mb-4 text-center">
+                <div className="mx-auto mb-2 flex h-[40px] w-[40px] items-center justify-center rounded-full border-[4px] border-[#E7F8F5] bg-[#D9F5F0] text-[#007F78] shadow-sm">
+                  <Store className="h-5 w-5" />
                 </div>
-                <h2 className="font-display text-3xl font-extrabold tracking-tight text-[#10283B] sm:text-[34px]">Seller Registration</h2>
-                <p className="mt-2 text-sm text-slate-500">Fill in the details to start selling on AR Market BD</p>
+                <h2 className="font-display inline-block bg-[#007F78] px-2 py-0.5 text-[20px] font-extrabold leading-tight tracking-tight text-white">Seller Registration</h2>
+                <p className="mt-1 inline-block bg-[#007F78] px-1.5 py-0.5 text-[8px] text-white">Fill in the details to start selling on AR Market BD</p>
                 <div className="mx-auto mt-4 h-px w-4/5 bg-gradient-to-r from-transparent via-[#BCEAE3] to-transparent" />
               </div>
 
@@ -360,15 +360,15 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                 backLabel="Edit merchant details"
               />
             ) : (
-            <form onSubmit={handleRegisterSubmit} className="space-y-4">
+            <form onSubmit={handleRegisterSubmit} className="space-y-2">
               
               {/* 1. BUSINESS TYPE (LOCKED FIELD) */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                  <label className="block text-[8px] font-extrabold uppercase tracking-wider text-slate-700">
                     BUSINESS TYPE <span className="text-rose-500">*</span>
                   </label>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                  <span className="inline-flex items-center gap-1 text-[7px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
                     <Lock className="w-3 h-3 text-amber-600" />
                     <span>LOCKED & VERIFIED</span>
                   </span>
@@ -380,11 +380,11 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                     readOnly
                     disabled
                     value={`${currentCategory.key} (${currentCategory.badge})`}
-                    className="w-full rounded-full border border-[#D7ECE9] bg-[#F8FCFB] px-5 py-4 pr-12 text-sm font-bold text-slate-800 cursor-not-allowed select-none shadow-sm"
+                    className="w-full rounded-full border border-[#D7ECE9] bg-[#F8FCFB] px-3 py-2 pr-8 text-[9px] font-bold text-slate-800 cursor-not-allowed select-none shadow-sm"
                   />
                   <Lock className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1.5 flex items-center gap-1">
+                <p className="text-[7px] text-slate-500 mt-1 flex items-center gap-1">
                   <span>To change business type, click</span>
                   <button
                     type="button"
@@ -399,18 +399,18 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
 
               {/* 2. Store / Company Name */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                <label className="block text-[8px] font-bold text-slate-700 mb-1">
                   Store / Company Name <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
-                  <Store className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Store className="w-3 h-3 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     required
                     value={storeName}
                     onChange={(e) => setStoreName(e.target.value)}
                     placeholder={`e.g. ${currentCategory.key} BD Trading Ltd.`}
-                    className="w-full rounded-full border border-[#D7ECE9] bg-[#FBFEFD] py-4 pl-12 pr-5 text-sm text-slate-800 placeholder:text-slate-400 shadow-sm transition-all focus:border-[#008080] focus:outline-none focus:ring-2 focus:ring-[#008080]/10"
+                    className="w-full rounded-full border border-[#D7ECE9] bg-[#FBFEFD] py-2 pl-8 pr-3 text-[9px] text-slate-800 placeholder:text-slate-400 shadow-sm transition-all focus:border-[#008080] focus:outline-none focus:ring-2 focus:ring-[#008080]/10"
                   />
                 </div>
               </div>
@@ -464,7 +464,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
                     <Phone className="w-4 h-4 text-slate-400" />
-                    <span className="text-xs font-extrabold text-[#008080] bg-teal-50 px-2 py-0.5 rounded-lg border border-teal-200 shadow-2xs">
+                    <span className="text-[8px] font-extrabold text-[#008080] bg-teal-50 px-1.5 py-0.5 rounded-lg border border-teal-200 shadow-2xs">
                       880
                     </span>
                   </div>
@@ -475,16 +475,16 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                     value={phoneDigits}
                     onChange={handlePhoneChange}
                     placeholder="1712345678"
-                    className="w-full rounded-full border border-[#D7ECE9] bg-[#FBFEFD] py-4 pl-28 pr-5 text-sm font-mono font-semibold text-slate-800 shadow-sm transition-all focus:border-[#008080] focus:outline-none focus:ring-2 focus:ring-[#008080]/10"
+                    className="w-full rounded-full border border-[#D7ECE9] bg-[#FBFEFD] py-2 pl-20 pr-3 text-[9px] font-mono font-semibold text-slate-800 shadow-sm transition-all focus:border-[#008080] focus:outline-none focus:ring-2 focus:ring-[#008080]/10"
                   />
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-[7px] text-slate-500 mt-1">
                   Prefix +880 is locked. Type remaining 10 digits (e.g. 1712345678).
                 </p>
               </div>
 
               {/* 6 & 7. Set Password & Confirm Password (With Show/Hide Toggle) */}
-              <div className="grid grid-cols-1 gap-4">
+              <div className="grid grid-cols-1 gap-2">
                 {/* Set Password */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -498,7 +498,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full rounded-full border border-[#D7ECE9] bg-[#FBFEFD] py-4 pl-12 pr-11 text-sm text-slate-800 shadow-sm transition-all focus:border-[#008080] focus:outline-none focus:ring-2 focus:ring-[#008080]/10"
+                      className="w-full rounded-full border border-[#D7ECE9] bg-[#FBFEFD] py-2 pl-8 pr-9 text-[9px] text-slate-800 shadow-sm transition-all focus:border-[#008080] focus:outline-none focus:ring-2 focus:ring-[#008080]/10"
                     />
                     <button
                       type="button"
@@ -547,7 +547,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmitting || !isPasswordValid}
-                  className="w-full rounded-full bg-gradient-to-r from-[#00A69A] to-[#006F6B] px-6 py-4 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,128,128,0.22)] transition-all hover:-translate-y-0.5 hover:shadow-[0_14px_28px_rgba(0,128,128,0.28)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full rounded-full bg-gradient-to-r from-[#00A69A] to-[#006F6B] px-4 py-2.5 text-[9px] font-extrabold text-white shadow-[0_10px_24px_rgba(0,128,128,0.22)] transition-all hover:-translate-y-0.5 hover:shadow-[0_14px_28px_rgba(0,128,128,0.28)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? (
                     <span>Verifying & Registering Account...</span>
@@ -565,8 +565,8 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
 
 
 
-              <div className="mt-7 flex items-center gap-3 border-t border-[#E7F1EF] pt-5 text-xs leading-5 text-slate-500">
-                <ShieldCheck className="h-5 w-5 shrink-0 text-[#008C82]" />
+              <div className="mt-3 flex items-center gap-2 border-t border-[#E7F1EF] pt-3 text-[8px] leading-4 text-slate-500">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#008C82]" />
                 <span>Protected with AR Market BD secure registration and encrypted account verification.</span>
               </div>
             </div>
