@@ -230,22 +230,16 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
       key: 'Retailer',
       title: 'Retailer',
       icon: ShoppingBag,
-      image: retailerSellerImage,
-      imageAlt: 'Retail shopping experience',
     },
     {
       key: 'Wholesaler',
       title: 'Wholesaler',
       icon: Building2,
-      image: wholesalerSellerImage,
-      imageAlt: 'Wholesale warehouse and bulk supplies',
     },
     {
       key: 'Importer',
       title: 'Importer',
       icon: Globe,
-      image: importerSellerImage,
-      imageAlt: 'International import and shipping',
     },
   ];
 
