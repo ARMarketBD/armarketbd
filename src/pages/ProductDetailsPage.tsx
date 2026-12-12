@@ -33,7 +33,6 @@ import {
   Users,
   UserPlus,
   UserCheck,
-  BadgeCheck,
 } from 'lucide-react';
 import { Product } from '../types/marketplace';
 import { ProductReviews } from '../components/ProductReviews';
