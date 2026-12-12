@@ -21,7 +21,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { OtpInputBoxes } from '../components/OtpInputBoxes';
-import sellerWelcomeImage from '../assets/images/seller_welcome_3d_1793354534831.jpg';
 
 export type SellerCategoryType = 'retailer' | 'wholesaler' | 'importer';
 
@@ -274,7 +273,12 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
             <div className="pointer-events-none absolute bottom-0 left-0 h-[42%] w-full bg-gradient-to-t from-[#A8E5DC]/55 to-transparent" />
             <div className="relative z-10 flex items-center gap-4">
               <div className="flex h-[58px] w-[58px] items-center justify-center rounded-[18px] bg-gradient-to-br from-[#16A99E] to-[#00736D] text-white shadow-[0_10px_24px_rgba(0,128,128,0.22)]">
-                <ShoppingBag className="h-8 w-8" strokeWidth={2.4} />
+                <svg viewBox="0 0 48 48" className="h-9 w-9" fill="none" aria-hidden="true">
+                  <path d="M13 17.5h22l2.8 24H10.2l2.8-24Z" fill="white" fillOpacity=".16" stroke="white" strokeWidth="2.6" strokeLinejoin="round"/>
+                  <path d="M17 19v-5.2a7 7 0 0 1 14 0V19" stroke="white" strokeWidth="3" strokeLinecap="round"/>
+                  <path d="M18 25.5c1.6 2.3 3.6 3.5 6 3.5s4.4-1.2 6-3.5" stroke="white" strokeWidth="2.2" strokeLinecap="round"/>
+                  <path d="m14 18 20 0" stroke="white" strokeWidth="1.4" strokeLinecap="round" opacity=".75"/>
+                </svg>
               </div>
               <div>
                 <div className="text-[27px] font-extrabold leading-tight tracking-tight text-[#087C75] sm:text-[30px]">AR Market BD</div>
@@ -305,12 +309,55 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
 
             <div className="relative z-10 mt-auto flex min-h-[330px] items-end justify-center pt-10 sm:min-h-[390px] lg:min-h-[430px]">
               <div className="absolute bottom-5 h-24 w-[90%] rounded-[50%] bg-[#79D2C6]/50 blur-3xl" />
-              <img
-                src={sellerWelcomeImage}
-                alt="AR Market BD seller storefront"
-                className="relative z-10 h-[320px] w-full rounded-[22px] object-contain object-bottom drop-shadow-[0_20px_22px_rgba(0,105,96,0.14)] sm:h-[380px] lg:h-[420px]"
-                loading="lazy"
-              />
+              <svg
+                viewBox="0 0 640 500"
+                role="img"
+                aria-label="AR Market BD storefront illustration with growth chart"
+                className="relative z-10 h-[320px] w-full drop-shadow-[0_20px_22px_rgba(0,105,96,0.16)] sm:h-[380px] lg:h-[420px]"
+              >
+                <defs>
+                  <linearGradient id="shopBase" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#FFFFFF"/><stop offset="1" stopColor="#D9F3EF"/></linearGradient>
+                  <linearGradient id="shopWall" x1="0" y1="0" x2="0.9" y2="1"><stop stopColor="#FFFFFF"/><stop offset="1" stopColor="#BFEAE3"/></linearGradient>
+                  <linearGradient id="shopTeal" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#21B8AA"/><stop offset="1" stopColor="#00786F"/></linearGradient>
+                  <linearGradient id="shopGlass" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#B8EDE5"/><stop offset=".45" stopColor="#174E50"/><stop offset="1" stopColor="#0B343B"/></linearGradient>
+                  <filter id="shopShadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="9" stdDeviation="8" floodColor="#087F78" floodOpacity=".2"/></filter>
+                </defs>
+                <ellipse cx="324" cy="452" rx="270" ry="30" fill="#69CFC2" opacity=".28"/>
+                <path d="M55 384c55-45 96-48 143-25 43-62 92-64 137-26 48-50 107-42 151-4 39-18 73-12 112 12v100H55Z" fill="#A6E7DE" opacity=".58"/>
+                <path d="M74 360V290h18v70m18-95h19v95m18-122h20v122m18-82h19v82" fill="#B9EDE5" opacity=".6"/>
+                <path d="M78 365 150 316l54 18 72-93" stroke="#078F85" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+                <path d="m254 243 26-7-7 27" stroke="#078F85" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+                <g filter="url(#shopShadow)">
+                  <path d="M114 374h414l-20 63H134Z" fill="url(#shopBase)" stroke="#9DDDD4" strokeWidth="3"/>
+                  <path d="M150 214 193 170h262l47 44v169H150Z" fill="url(#shopWall)" stroke="#83D3C9" strokeWidth="3"/>
+                  <path d="M182 206h281v-29H182Z" fill="#E9FAF7"/>
+                  <path d="M170 214h313l-18 36H187Z" fill="#0D827A"/>
+                  <path d="M170 214h313l-18 36H187Z" fill="none" stroke="#087F78" strokeWidth="3"/>
+                  <rect x="260" y="143" width="190" height="63" rx="10" fill="#F8FFFE" stroke="#0B9A8E" strokeWidth="5"/>
+                  <rect x="269" y="151" width="172" height="47" rx="6" fill="#E7F8F5"/>
+                  <path d="M292 181v-14h16v14m-20-14 8-10h17l8 10" stroke="#07877E" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+                  <text x="333" y="171" fontSize="17" fontWeight="800" fill="#075E59">Your Store</text>
+                  <text x="333" y="190" fontSize="17" fontWeight="800" fill="#075E59">Our Platform</text>
+                  <path d="M179 250h285v-17H179Z" fill="#FFFFFF"/>
+                  <path d="M179 250h285l-8 34H187Z" fill="#0B8F85"/>
+                  <path d="M179 250h41v34h-33Zm82 0h41v34h-41Zm82 0h41v34h-41Zm82 0h33l-8 34h-33Z" fill="#F8FFFE"/>
+                  <path d="M179 250h285" stroke="#FFFFFF" strokeWidth="4"/>
+                  <rect x="191" y="285" width="263" height="111" rx="5" fill="url(#shopGlass)" stroke="#0A6E68" strokeWidth="7"/>
+                  <path d="M278 286v109m89-109v109" stroke="#D3F7F1" strokeWidth="5" opacity=".85"/>
+                  <path d="M197 343h251M197 367h251" stroke="#D5F5EF" strokeWidth="3" opacity=".55"/>
+                  <g fill="#F8DCA7"><rect x="207" y="319" width="25" height="19" rx="2"/><rect x="239" y="319" width="26" height="19" rx="2"/><rect x="294" y="319" width="27" height="19" rx="2"/><rect x="330" y="319" width="27" height="19" rx="2"/><rect x="378" y="319" width="27" height="19" rx="2"/><rect x="414" y="319" width="25" height="19" rx="2"/></g>
+                  <g fill="#F2C98E"><rect x="210" y="352" width="34" height="25" rx="3"/><rect x="249" y="352" width="24" height="25" rx="3"/><rect x="296" y="352" width="32" height="25" rx="3"/><rect x="335" y="352" width="32" height="25" rx="3"/><rect x="382" y="352" width="28" height="25" rx="3"/><rect x="416" y="352" width="25" height="25" rx="3"/></g>
+                  <path d="M188 285h278" stroke="#FFFFFF" strokeWidth="6"/>
+                  <path d="M151 396h348" stroke="#07877E" strokeWidth="5" opacity=".5"/>
+                </g>
+                <g fill="#0C9B8F">
+                  <path d="M99 400c-24-34-18-57 6-66 11 23 10 43-6 66Zm20 9c4-35 23-50 45-42-2 25-17 41-45 42Zm-34 3c-20-29-15-48 6-57 10 20 8 38-6 57Z"/>
+                  <path d="M516 392c-21-34-15-54 7-63 10 22 8 41-7 63Zm18 11c4-33 22-47 42-39-2 23-16 38-42 39Zm-31 4c-18-27-13-45 6-53 9 19 8 35-6 53Z"/>
+                </g>
+                <g fill="#087F78" opacity=".95"><rect x="83" y="414" width="17" height="29" rx="3"/><rect x="107" y="402" width="17" height="41" rx="3"/><rect x="131" y="389" width="17" height="54" rx="3"/><rect x="155" y="377" width="17" height="66" rx="3"/></g>
+                <path d="M85 405 131 377l30 8 46-59" stroke="#078F85" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+                <path d="m193 325 15 1-4 16" stroke="#078F85" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+              </svg>
             </div>
             <div className="pointer-events-none absolute bottom-0 left-0 h-3 w-full bg-gradient-to-r from-[#5BD1C4] via-[#008D83] to-[#B5EEE6]" />
           </section>
@@ -320,7 +367,13 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
             <div className="mx-auto w-full max-w-[490px]">
               <div className="mb-8 text-center sm:mb-9">
                 <div className="mx-auto mb-4 flex h-[92px] w-[92px] items-center justify-center rounded-full border-[7px] border-[#E5F8F5] bg-[#D8F5F0] text-[#087F78] shadow-[0_8px_22px_rgba(0,128,128,0.10)]">
-                  <Store className="h-12 w-12" strokeWidth={2.6} />
+                  <svg viewBox="0 0 64 64" className="h-14 w-14" fill="none" aria-hidden="true">
+                    <path d="M13 27h38v26H13V27Z" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round"/>
+                    <path d="M9 25 14 12h36l5 13" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round"/>
+                    <path d="M9 25c0 5 8 7 11 1 3 6 10 6 12 0 3 6 10 6 12 0 3 6 11 4 11-1" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round"/>
+                    <path d="M25 53V38h14v15M18 34h5m18 0h5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+                    <path d="M17 12V8h30v4" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
+                  </svg>
                 </div>
                 <h2 className="font-display text-[32px] font-extrabold leading-tight tracking-tight text-[#10283B] sm:text-[36px]">Seller Registration</h2>
                 <p className="mt-2 text-[16px] text-slate-600 sm:text-[17px]">Fill in the details to start selling on AR Market BD</p>
