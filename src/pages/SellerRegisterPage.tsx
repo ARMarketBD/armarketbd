@@ -367,21 +367,23 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                 <form onSubmit={handleRegisterSubmit} className="space-y-4">
                   {/* BUSINESS TYPE */}
                   <div>
-                    <div className="mb-2 flex items-center justify-between px-1">
-                      <label className="text-[14px] font-bold text-[#172B3D]">BUSINESS TYPE <span className="text-rose-500">*</span></label>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#D5E9B8] bg-[#F7FBEF] px-2.5 py-1 text-[10px] font-bold text-[#718B35]">
-                        <Lock className="h-3 w-3" /> LOCKED & VERIFIED
-                      </span>
-                    </div>
-                    <div className="flex min-h-[76px] items-center overflow-hidden rounded-[28px] border border-[#BFE5DF] bg-[#FCFEFE] shadow-[0_2px_7px_rgba(0,90,80,0.04)]">
-                      <div className="flex h-[74px] w-[82px] shrink-0 items-center justify-center rounded-[24px] bg-[#DDF7F2] text-[#07877E]">
-                        <CategoryIcon className="h-9 w-9" />
-                      </div>
-                      <div className="min-w-0 flex-1 px-5">
-                        <div className="text-[16px] font-semibold text-[#26384A]">{currentCategory.key} ({currentCategory.badge})</div>
-                        <div className="mt-1 text-[13px] text-slate-500">Selected from your seller category</div>
-                      </div>
-                      <Lock className="mr-6 h-5 w-5 shrink-0 text-slate-400" />
+                    <label className="mb-2 block px-1 text-[14px] font-bold text-[#172B3D]">BUSINESS TYPE <span className="text-rose-500">*</span></label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(['retailer', 'wholesaler', 'importer'] as const).map((type) => {
+                        const isSelected = category === type;
+                        const label = type.charAt(0).toUpperCase() + type.slice(1);
+                        return (
+                          <button
+                            key={type}
+                            type="button"
+                            onClick={() => onNavigatePage(`seller-register-${type}`, `/register/${type}`)}
+                            aria-pressed={isSelected}
+                            className={`min-h-[54px] rounded-2xl border px-2 text-sm font-bold transition ${isSelected ? 'border-[#078F85] bg-[#DDF7F2] text-[#087C75] shadow-sm' : 'border-[#BFE5DF] bg-white text-slate-600 hover:border-[#078F85] hover:text-[#07877E]'}`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
