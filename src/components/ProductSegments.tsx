@@ -32,37 +32,31 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
       <section id="retail-section" className="scroll-mt-24">
         <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
           {/* Section Header */}
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 mb-6 border-b-2 border-[#008080]/20">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 border border-emerald-200">
-                <ShoppingBag className="w-5 h-5 text-emerald-600" />
+          <div className="flex items-center justify-between gap-2 sm:gap-4 pb-3 sm:pb-4 mb-4 sm:mb-6 border-b-2 border-[#008080]/20">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 border border-emerald-200">
+                <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded">
-                    Segment 01 · Ready to Ship
-                  </span>
-                  <span className="text-[11px] text-slate-400">No Minimum Order</span>
-                </div>
-                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-0.5 font-display">
+              <div className="min-w-0">
+                <h2 className="text-base sm:text-2xl font-black sm:font-bold text-slate-900 tracking-tight font-display leading-snug">
                   Retail Products Section
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5 max-w-xl">
-                  Individual consumer items ready for immediate dispatch with guaranteed 30-day hassle-free returns.
-                </p>
               </div>
             </div>
 
-            {/* 'View All' Link to retail.php */}
+            {/* 'See More' (mobile when >4) / 'View All' (desktop) Link to retail.php */}
             <a
               href="retail.php"
               onClick={(e) => {
                 e.preventDefault();
                 onNavigateFile('retail.php');
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-xs transition-all cursor-pointer shrink-0 self-start sm:self-auto group"
+              className={`${
+                retailProducts.length > 4 ? 'inline-flex' : 'hidden md:inline-flex'
+              } items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-xs transition-all cursor-pointer shrink-0 group`}
             >
-              <span>View All Retail</span>
+              <span className="md:hidden">See More</span>
+              <span className="hidden md:inline">View All Retail</span>
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </a>
           </div>
@@ -88,37 +82,31 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
       <section id="wholesale-section" className="scroll-mt-24 py-8 bg-[#F8FAFA] border-y border-slate-100">
         <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
           {/* Section Header */}
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 mb-6 border-b-2 border-amber-500/20">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0 border border-amber-200">
-                <Package className="w-5 h-5 text-amber-600" />
+          <div className="flex items-center justify-between gap-2 sm:gap-4 pb-3 sm:pb-4 mb-4 sm:mb-6 border-b-2 border-amber-500/20">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0 border border-amber-200">
+                <Package className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100/90 px-2 py-0.5 rounded">
-                    Segment 02 · B2B Factory Direct
-                  </span>
-                  <span className="text-[11px] text-slate-500">Volume Discounts & MOQ</span>
-                </div>
-                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-0.5 font-display">
+              <div className="min-w-0">
+                <h2 className="text-base sm:text-2xl font-black sm:font-bold text-slate-900 tracking-tight font-display leading-snug">
                   Wholesale Products Section
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5 max-w-xl">
-                  Bulk lots, crate packaging, and commercial supplies directly from manufacturers with clear MOQ tiering.
-                </p>
               </div>
             </div>
 
-            {/* 'View All' Link to wholesale.php */}
+            {/* 'See More' (mobile when >4) / 'View All' (desktop) Link to wholesale.php */}
             <a
               href="wholesale.php"
               onClick={(e) => {
                 e.preventDefault();
                 onNavigateFile('wholesale.php');
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-xs transition-all cursor-pointer shrink-0 self-start sm:self-auto group"
+              className={`${
+                wholesaleProducts.length > 4 ? 'inline-flex' : 'hidden md:inline-flex'
+              } items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-xs transition-all cursor-pointer shrink-0 group`}
             >
-              <span>View All Wholesale</span>
+              <span className="md:hidden">See More</span>
+              <span className="hidden md:inline">View All Wholesale</span>
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </a>
           </div>
@@ -144,37 +132,31 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
       <section id="import-section" className="scroll-mt-24">
         <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
           {/* Section Header */}
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 mb-6 border-b-2 border-[#008080]/30">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center shrink-0 border border-teal-200">
-                <Globe className="w-5 h-5 text-[#008080]" />
+          <div className="flex items-center justify-between gap-2 sm:gap-4 pb-3 sm:pb-4 mb-4 sm:mb-6 border-b-2 border-[#008080]/30">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center shrink-0 border border-teal-200">
+                <Globe className="w-4 h-4 sm:w-5 sm:h-5 text-[#008080]" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-teal-900 bg-teal-100/90 px-2 py-0.5 rounded">
-                    Segment 03 · Cross-Border Direct
-                  </span>
-                  <span className="text-[11px] text-slate-500">Customs Cleared & Duty Paid</span>
-                </div>
-                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-0.5 font-display">
+              <div className="min-w-0">
+                <h2 className="text-base sm:text-2xl font-black sm:font-bold text-slate-900 tracking-tight font-display leading-snug">
                   Import Products Section
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5 max-w-xl">
-                  Curated international direct imports with all duties pre-cleared for smooth delivery across Bangladesh.
-                </p>
               </div>
             </div>
 
-            {/* 'View All' Link to import.php */}
+            {/* 'See More' (mobile when >4) / 'View All' (desktop) Link to import.php */}
             <a
               href="import.php"
               onClick={(e) => {
                 e.preventDefault();
                 onNavigateFile('import.php');
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-xs transition-all cursor-pointer shrink-0 self-start sm:self-auto group"
+              className={`${
+                importProducts.length > 4 ? 'inline-flex' : 'hidden md:inline-flex'
+              } items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-xs transition-all cursor-pointer shrink-0 group`}
             >
-              <span>View All Imports</span>
+              <span className="md:hidden">See More</span>
+              <span className="hidden md:inline">View All Imports</span>
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </a>
           </div>

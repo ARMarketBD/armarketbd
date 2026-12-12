@@ -1,0 +1,138 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { createStorageService, StorageService, PathTraversalError } from '../services/storageService';
+import fs from 'fs';
+import path from 'path';
+
+describe('Laravel-Like Multi-Driver Filesystem (FlyDrive)', () => {
+  let storage: StorageService;
+  const testRoot = path.resolve(process.cwd(), 'private_storage', '.test-storage-root');
+
+  beforeEach(() => {
+    if (fs.existsSync(testRoot)) {
+      fs.rmSync(testRoot, { recursive: true, force: true });
+    }
+    storage = createStorageService({
+      FILESYSTEM_DISK: 'local',
+      FILESYSTEM_LOCAL_ROOT: testRoot,
+      FILESYSTEM_PRIVATE_ROOT: path.join(testRoot, 'private'),
+    });
+  });
+
+  afterEach(() => {
+    storage.restoreAll();
+    if (fs.existsSync(testRoot)) {
+      try {
+        fs.rmSync(testRoot, { recursive: true, force: true });
+      } catch {
+        // ignore
+      }
+    }
+  });
+
+  it('performs basic CRUD operations (put, get, exists, delete) on local disk', async () => {
+    const disk = storage.disk('local');
+    const key = 'uploads/categories/test-cat.txt';
+    const content = 'Hello FlyDrive Storage!';
+
+    expect(await disk.exists(key)).toBe(false);
+
+    await disk.put(key, content);
+    expect(await disk.exists(key)).toBe(true);
+
+    const readStr = await disk.get(key);
+    expect(readStr).toBe(content);
+
+    const meta = await disk.metadata(key);
+    expect(meta.contentLength).toBe(Buffer.byteLength(content));
+
+    await disk.delete(key);
+    expect(await disk.exists(key)).toBe(false);
+  });
+
+  it('supports copy and move operations', async () => {
+    const disk = storage.disk('local');
+    const srcKey = 'uploads/products/source.txt';
+    const destKey = 'uploads/products/destination.txt';
+
+    await disk.put(srcKey, 'Copy and move content');
+    expect(await disk.exists(srcKey)).toBe(true);
+
+    await disk.copy(srcKey, destKey);
+    expect(await disk.exists(srcKey)).toBe(true);
+    expect(await disk.exists(destKey)).toBe(true);
+    expect(await disk.get(destKey)).toBe('Copy and move content');
+
+    const moveKey = 'uploads/products/moved.txt';
+    await disk.move(destKey, moveKey);
+    expect(await disk.exists(destKey)).toBe(false);
+    expect(await disk.exists(moveKey)).toBe(true);
+    expect(await disk.get(moveKey)).toBe('Copy and move content');
+  });
+
+  it('strictly protects against path traversal attacks', async () => {
+    const disk = storage.disk('local');
+    const traversalKeys = [
+      '../outside.txt',
+      'foo/../../bar.txt',
+      '/absolute/path.txt',
+      'foo\\bar.txt',
+      'foo\0bar.txt',
+    ];
+
+    for (const badKey of traversalKeys) {
+      await expect(disk.put(badKey, 'hack')).rejects.toThrow(PathTraversalError);
+      await expect(disk.exists(badKey)).rejects.toThrow(PathTraversalError);
+    }
+  });
+
+  it('supports Storage::fake() testing with assertions and cleanup', async () => {
+    const fakeDisk = storage.fake('local');
+    const testKey = 'uploads/badges/badge-gold.txt';
+
+    fakeDisk.assertMissing(testKey);
+
+    await fakeDisk.put(testKey, 'Gold Badge Content');
+    fakeDisk.assertExists(testKey);
+
+    fakeDisk.clear();
+    fakeDisk.assertMissing(testKey);
+
+    storage.restore('local');
+  });
+
+  it('supports custom driver extension without touching core application code', async () => {
+    const customDriverMock = {
+      exists: async () => true,
+      get: async () => 'mock custom content',
+      getStream: async () => {
+        throw new Error('Not implemented');
+      },
+      getBytes: async () => new Uint8Array(),
+      getMetaData: async () => ({ contentLength: 19, etag: 'mock', lastModified: new Date() }),
+      getVisibility: async () => 'public' as const,
+      getUrl: async () => 'https://mock.custom/file',
+      getSignedUrl: async () => 'https://mock.custom/signed',
+      getSignedUploadUrl: async () => 'https://mock.custom/upload',
+      setVisibility: async () => {},
+      put: async () => {},
+      putStream: async () => {},
+      copy: async () => {},
+      move: async () => {},
+      delete: async () => {},
+      deleteAll: async () => {},
+      listAll: async () => ({ objects: [] }),
+      bucket: function () {
+        return this;
+      },
+    };
+
+    storage.extend('memory-mock', () => customDriverMock as any, {
+      diskName: 'memoryDisk',
+      visibility: 'public',
+    });
+
+    const disk = storage.disk('memoryDisk');
+    expect(await disk.get('any.txt')).toBe('mock custom content');
+    expect(await disk.exists('any.txt')).toBe(true);
+  });
+});

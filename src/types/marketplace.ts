@@ -18,6 +18,7 @@ export interface Product {
   reviewsCount: number;
   image: string;
   images?: string[];
+  brand?: string;
   seller: {
     id: string;
     name: string;
@@ -104,9 +105,20 @@ export interface Category {
 export interface Brand {
   id: string;
   name: string;
+  slug?: string;
   logo: string;
+  wordmark?: string;
+  logo_url?: string;
   origin: string;
+  category?: string;
+  description?: string;
   productsCount: number;
+  activeProductsCount?: number;
+  soldQuantity?: number;
+  orderCount?: number;
+  salesRevenue?: number;
+  is_active?: boolean;
+  is_featured?: boolean;
 }
 
 export interface MarketFeedComment {
@@ -126,6 +138,26 @@ export interface MarketFeedComment {
   };
   content: string;
   timeAgo: string;
+}
+
+export interface MarketFeedPollOption {
+  id: string;
+  text: string;
+  votesCount: number;
+  percentage: number;
+}
+
+export interface MarketFeedPoll {
+  question: string;
+  options: MarketFeedPollOption[];
+  totalVotes: number;
+  userSelectedOptionId: string | null;
+  allowMultiple?: false;
+  durationLabel?: string;
+  startsAt?: string;
+  endsAt?: string;
+  closedAt?: string;
+  isClosed?: boolean;
 }
 
 export interface MarketFeedPost {
@@ -148,18 +180,28 @@ export interface MarketFeedPost {
   title: string;
   preview: string;
   content?: string;
+  contentType?: string;
   repliesCount: number;
   likesCount: number;
+  sharesCount?: number;
+  savesCount?: number;
+  viewsCount?: number;
   timeAgo: string;
   tag: string;
   mediaUrl?: string;
   mediaUrls?: string[];
-  mediaType?: 'image' | 'video';
+  videoUrl?: string;
+  mediaType?: 'image' | 'video' | 'mixed' | 'none';
+  poll?: MarketFeedPoll;
   isLiked?: boolean;
   isFollowing?: boolean;
   isSaved?: boolean;
+  isRecycled?: boolean;
+  linkedProductId?: string;
+  productSegment?: ProductSegment;
   sourceType?: 'own' | 'seller' | 'community';
   group?: string; // Optional: The community group where this was originally posted
+  groupId?: string;
   status?: 'published' | 'unpublished';
   isPinned?: boolean;
   createdAt?: string;
@@ -167,6 +209,90 @@ export interface MarketFeedPost {
 }
 
 export type GroupPost = MarketFeedPost;
+
+export interface FeedNotificationItem {
+  id: string;
+  userId: string;
+  actorId?: string | null;
+  actorName?: string | null;
+  actorAvatar?: string | null;
+  eventType:
+    | 'like'
+    | 'comment'
+    | 'reply'
+    | 'share'
+    | 'follow'
+    | 'poll_vote'
+    | 'poll_ended_creator'
+    | 'poll_ended_voter'
+    | 'group_post_interaction'
+    | 'group_activity';
+  title: string;
+  body: string;
+  targetType?: string | null;
+  targetId?: string | null;
+  targetUrl?: string | null;
+  postId?: string | null;
+  isRead: boolean;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export interface DiscoverProductItem {
+  id: string;
+  title: string;
+  segment: ProductSegment;
+  category: string;
+  price: number;
+  originalPrice?: number;
+  moq?: number;
+  originCountry?: string;
+  image: string;
+  inStock: boolean;
+  stock: number;
+  seller: {
+    id: string;
+    name: string;
+    badge: string;
+    level?: LevelTierKey;
+    levelLabel?: string;
+    badgeUrl?: string | null;
+  };
+  relevanceScore?: number;
+}
+
+export interface ProfileConnectionItem {
+  id: string;
+  name: string;
+  store_name?: string;
+  avatar?: string;
+  role: string;
+  business_type?: string;
+  seller_level?: LevelTierKey;
+  seller_level_label?: string;
+  seller_badge_url?: string | null;
+  shop_id?: string;
+  customer_id?: string;
+  followed_at?: string;
+}
+
+export interface FeedCarouselConfig {
+  productIntervalMin: number;
+  productIntervalMax: number;
+  groupIntervalMin: number;
+  groupIntervalMax: number;
+}
+
+export interface RankedFeedResponse {
+  success: boolean;
+  posts: any[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  totalAvailable: number;
+  filterCounts: Record<'all' | 'sellers' | 'community' | 'own' | 'saved', number>;
+  carouselConfig?: FeedCarouselConfig;
+  moderationState?: any;
+}
 
 export interface CartItem {
   product: Product;

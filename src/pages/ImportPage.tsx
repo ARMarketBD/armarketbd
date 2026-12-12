@@ -11,21 +11,11 @@ import {
   formatSellerLevelDisplayName,
 } from '../utils/sellerLevelFilter';
 import {
-  usePublicLocations,
   doesProductMatchLocationFilter,
 } from '../services/locationService';
 import {
-  Globe,
-  Plane,
-  ShieldCheck,
-  ChevronDown,
-  CheckCircle2,
-  MapPin,
-  Clock,
   Filter,
-  X,
-  RotateCcw,
-  ShoppingBag
+  X
 } from 'lucide-react';
 
 interface ImportPageProps {
@@ -52,19 +42,14 @@ export const ImportPage: React.FC<ImportPageProps> = ({
   const [priceMin, setPriceMin] = useState<number>(0);
   const [priceMax, setPriceMax] = useState<number>(10000);
   const [selectedBrand, setSelectedBrand] = useState<string>('');
-  const { locations } = usePublicLocations();
-  const showCountryQuickPills = locations.displaySettings?.import?.show_country !== false;
   const [selectedCountry, setSelectedCountry] = useState<string>('');
   const [selectedCity, setSelectedCity] = useState<string>('');
   const [selectedThana, setSelectedThana] = useState<string>('');
   const [minRating, setMinRating] = useState<number | null>(null);
   const [selectedSellerLevel, setSelectedSellerLevel] = useState<SellerLevelFilterValue>('all');
-  const [inStockOnly, setInStockOnly] = useState<boolean>(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
-  const [moqRange, setMoqRange] = useState<string>('all');
 
-  // Sorting & View Mode States
-  const [sortBy, setSortBy] = useState<'featured' | 'price-low' | 'price-high' | 'rating'>('featured');
+  // View Mode & Pagination States
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [pageSize, setPageSize] = useState<number>(16);
   const [visibleCount, setVisibleCount] = useState<number>(16);
@@ -129,38 +114,16 @@ export const ImportPage: React.FC<ImportPageProps> = ({
       );
     }
 
-    // 7. MOQ Range filter
-    if (moqRange === 'low') {
-      list = list.filter((p) => (p.moq || 50) <= 50);
-    } else if (moqRange === 'medium') {
-      list = list.filter((p) => (p.moq || 50) > 50 && (p.moq || 50) <= 150);
-    } else if (moqRange === 'high') {
-      list = list.filter((p) => (p.moq || 50) > 150);
-    }
-
-    // 8. In stock filter
-    if (inStockOnly) {
-      list = list.filter((p) => p.inStock);
-    }
-
-    // 9. Search query filter
+    // 8. Search query filter
     if (searchQuery) {
       list = list.filter(
         (p) =>
           p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
           p.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (p.brand && p.brand.toLowerCase().includes(searchQuery.toLowerCase())) ||
           (p.originCountry && p.originCountry.toLowerCase().includes(searchQuery.toLowerCase())) ||
           p.seller.name.toLowerCase().includes(searchQuery.toLowerCase())
       );
-    }
-
-    // 10. Sorting
-    if (sortBy === 'price-low') {
-      list.sort((a, b) => a.price - b.price);
-    } else if (sortBy === 'price-high') {
-      list.sort((a, b) => b.price - a.price);
-    } else if (sortBy === 'rating') {
-      list.sort((a, b) => b.rating - a.rating);
     }
 
     return list;
@@ -175,10 +138,7 @@ export const ImportPage: React.FC<ImportPageProps> = ({
     selectedThana,
     minRating,
     selectedSellerLevel,
-    moqRange,
-    inStockOnly,
     searchQuery,
-    sortBy,
   ]);
 
   // Clear all filters handler
@@ -192,8 +152,6 @@ export const ImportPage: React.FC<ImportPageProps> = ({
     setSelectedThana('');
     setMinRating(null);
     setSelectedSellerLevel('all');
-    setMoqRange('all');
-    setInStockOnly(false);
   };
 
   // Active filters count for badges
@@ -207,10 +165,8 @@ export const ImportPage: React.FC<ImportPageProps> = ({
     if (selectedThana) count++;
     if (minRating !== null) count++;
     if (selectedSellerLevel !== 'all') count++;
-    if (moqRange !== 'all') count++;
-    if (inStockOnly) count++;
     return count;
-  }, [selectedCategory, priceMin, priceMax, selectedBrand, selectedCountry, selectedCity, selectedThana, minRating, selectedSellerLevel, moqRange, inStockOnly]);
+  }, [selectedCategory, priceMin, priceMax, selectedBrand, selectedCountry, selectedCity, selectedThana, minRating, selectedSellerLevel]);
 
   // Reset pagination when any filter or setting changes
   useEffect(() => {
@@ -225,10 +181,7 @@ export const ImportPage: React.FC<ImportPageProps> = ({
     selectedThana,
     minRating,
     selectedSellerLevel,
-    moqRange,
-    inStockOnly,
     searchQuery,
-    sortBy,
     pageSize,
   ]);
 
@@ -237,58 +190,20 @@ export const ImportPage: React.FC<ImportPageProps> = ({
     return importProducts.slice(0, visibleCount);
   }, [importProducts, visibleCount]);
 
-  // Unique list of active origin countries for quick pills (synced with Central Location DB)
-  const originCountries = useMemo(() => {
-    const activeNames = new Set(locations.countries.map((c) => c.name.toLowerCase()));
-    const allImports = products.filter((p) => p.segment === 'import');
-    const countries = allImports
-      .map((p) => p.originCountry)
-      .filter((c): c is string => Boolean(c))
-      .filter((c) => activeNames.size === 0 || activeNames.has(c.toLowerCase()));
-    return Array.from(new Set(countries));
-  }, [products, locations.countries]);
-
   return (
     <div className="py-6 sm:py-8 bg-[#F8FAFA] min-h-[calc(100vh-200px)]">
       <div className="max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-4">
-        {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
-          <span>Home</span>
-          <span>/</span>
-          <span className="text-[#008080] font-semibold">Direct Imports (import.html)</span>
-        </div>
-
-        {/* Hero Banner for Import Page */}
-        <div className="bg-gradient-to-r from-teal-950 via-slate-900 to-[#008080] rounded-3xl p-6 sm:p-10 text-white shadow-lg mb-8 relative overflow-hidden">
-          <div className="relative z-10 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-500/20 text-teal-300 text-xs font-bold uppercase tracking-wider mb-3 border border-teal-400/30">
-              <Globe className="w-3.5 h-3.5" />
-              <span>Global Import Division · Bonded Customs Cleared</span>
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-extrabold font-display tracking-tight text-white leading-tight">
-              Cross-Border Direct Foreign Imports
-            </h1>
-            <p className="mt-2 text-xs sm:text-sm text-slate-200 leading-relaxed">
-              Procure certified authentic goods directly imported from China, Switzerland, Germany, Japan, South Korea, and Italy. Pre-cleared import tariffs, authentic certificates, and rapid air express shipping to your door.
-            </p>
-
-            <div className="mt-6 flex flex-wrap items-center gap-4 text-xs">
-              <div className="flex items-center gap-1.5 text-teal-300">
-                <Plane className="w-4 h-4" />
-                <span>Express Air Transit (3–7 Days)</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-teal-300">
-                <ShieldCheck className="w-4 h-4" />
-                <span>Customs & Tariff Pre-Paid</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-teal-300">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>100% Genuine Origin Authenticated</span>
-              </div>
-            </div>
+        {/* Breadcrumb & Clean Page Heading */}
+        <div className="mb-4 sm:mb-6">
+          <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+            <span>Home</span>
+            <span>/</span>
+            <span className="text-[#008080] font-semibold">Import Store</span>
           </div>
 
-          <div className="absolute right-0 bottom-0 top-0 w-1/3 bg-teal-500/10 blur-3xl rounded-full pointer-events-none" />
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-tight">
+            Explore All Import Products
+          </h1>
         </div>
 
         {/* ========================================================================= */}
@@ -335,87 +250,25 @@ export const ImportPage: React.FC<ImportPageProps> = ({
 
           {/* MAIN CATALOG CONTENT AREA */}
           <div className="lg:col-span-9 space-y-5">
-            {/* Top Toolbar: Mobile Filter Trigger, Origin pills, Sort, Show Limit, Grid/List */}
-            <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Mobile Filter Button */}
-                <button
-                  type="button"
-                  onClick={() => setIsMobileDrawerOpen(true)}
-                  className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 text-[#008080] font-bold cursor-pointer hover:bg-teal-100 transition-colors"
-                >
-                  <Filter className="w-3.5 h-3.5" />
-                  <span>Filters</span>
-                  {activeFiltersCount > 0 && (
-                    <span className="w-4.5 h-4.5 rounded-full bg-[#008080] text-white text-[10px] flex items-center justify-center font-bold">
-                      {activeFiltersCount}
-                    </span>
-                  )}
-                </button>
-
-                {/* In stock toggle */}
-                <label className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-100 text-slate-700 select-none">
-                  <input
-                    type="checkbox"
-                    checked={inStockOnly}
-                    onChange={(e) => setInStockOnly(e.target.checked)}
-                    className="rounded text-[#008080] focus:ring-[#008080] h-3.5 w-3.5"
-                  />
-                  <span>In Stock Only</span>
-                </label>
-
-                {/* Reset button if active filters exist */}
+            {/* Top Toolbar: Mobile Filters Button, Show Limit Selector & Grid/List View Toggle */}
+            <div className="bg-white rounded-xl border border-slate-200/80 p-3 sm:p-3.5 flex items-center justify-between gap-3 text-xs shadow-2xs">
+              {/* Mobile Filter Button (visible only on small/medium screens) */}
+              <button
+                type="button"
+                onClick={() => setIsMobileDrawerOpen(true)}
+                className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 text-[#008080] font-bold cursor-pointer hover:bg-teal-100 transition-colors shrink-0"
+              >
+                <Filter className="w-3.5 h-3.5" />
+                <span>Filters</span>
                 {activeFiltersCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleClearAllFilters}
-                    className="flex items-center gap-1 px-3 py-2 text-[#008080] hover:text-[#006666] font-semibold hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reset All ({activeFiltersCount})</span>
-                  </button>
+                  <span className="w-4.5 h-4.5 rounded-full bg-[#008080] text-white text-[10px] flex items-center justify-center font-bold">
+                    {activeFiltersCount}
+                  </span>
                 )}
-              </div>
+              </button>
 
-              {/* Right Controls: MOQ + Sort By + Show Limit + Grid/List View Toggle */}
-              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 ml-auto">
-                {/* MOQ Dropdown Filter */}
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <span className="text-slate-400 font-medium hidden sm:inline">MOQ:</span>
-                  <div className="relative">
-                    <select
-                      value={moqRange}
-                      onChange={(e) => setMoqRange(e.target.value)}
-                      className="appearance-none pl-3 pr-8 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-none focus:border-[#008080] cursor-pointer text-xs"
-                    >
-                      <option value="all">All MOQs</option>
-                      <option value="low">MOQ ≤ 50 pcs</option>
-                      <option value="medium">MOQ 51–150 pcs</option>
-                      <option value="high">MOQ &gt; 150 pcs</option>
-                    </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
-                </div>
-
-                {/* Sort Dropdown */}
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <span className="text-slate-400 font-medium hidden sm:inline">Sort:</span>
-                  <div className="relative">
-                    <select
-                      value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value as any)}
-                      className="appearance-none pl-3 pr-8 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-none focus:border-[#008080] cursor-pointer text-xs"
-                    >
-                      <option value="featured">Featured Picks</option>
-                      <option value="price-low">Price: Low to High</option>
-                      <option value="price-high">Price: High to Low</option>
-                      <option value="rating">Top Rated</option>
-                    </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
-                </div>
-
-                {/* Show Limit Selector & Grid/List View Switcher */}
+              {/* Right Controls: Show Limit Selector & Grid/List View Toggle */}
+              <div className="flex items-center gap-2.5 sm:gap-3 ml-auto">
                 <ProductToolbarControls
                   viewMode={viewMode}
                   onViewModeChange={setViewMode}
@@ -427,49 +280,6 @@ export const ImportPage: React.FC<ImportPageProps> = ({
                 />
               </div>
             </div>
-
-            {/* Quick Origin Country Selection Row */}
-            {showCountryQuickPills && originCountries.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 py-1">
-                <span className="text-slate-400 font-semibold text-xs flex items-center gap-1 mr-1">
-                  <MapPin className="w-3.5 h-3.5 text-[#008080]" />
-                  Popular Origins:
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCountry('');
-                    setSelectedCity('');
-                    setSelectedThana('');
-                  }}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    !selectedCountry
-                      ? 'bg-[#008080] text-white shadow-2xs'
-                      : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/80'
-                  }`}
-                >
-                  All Countries
-                </button>
-                {originCountries.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => {
-                      setSelectedCountry(selectedCountry === c ? '' : c);
-                      setSelectedCity('');
-                      setSelectedThana('');
-                    }}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                      selectedCountry.toLowerCase() === c.toLowerCase()
-                        ? 'bg-[#008080] text-white shadow-2xs'
-                        : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/80'
-                    }`}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
-            )}
 
             {/* Active Filter Chips */}
             {activeFiltersCount > 0 && (
@@ -583,45 +393,11 @@ export const ImportPage: React.FC<ImportPageProps> = ({
                     </button>
                   </span>
                 )}
-                {moqRange !== 'all' && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
-                    <span>
-                      MOQ:{' '}
-                      {moqRange === 'low'
-                        ? '≤ 50 pcs'
-                        : moqRange === 'medium'
-                        ? '51–150 pcs'
-                        : '> 150 pcs'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setMoqRange('all')}
-                      className="hover:text-rose-600 cursor-pointer"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                )}
               </div>
             )}
 
             {/* Import Products Grid / List */}
-            {importProducts.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center">
-                <Globe className="w-12 h-12 text-slate-300 mb-3" />
-                <h3 className="text-base font-bold text-slate-800">No imported goods match filters</h3>
-                <p className="text-xs text-slate-400 mt-1 max-w-sm">
-                  Try adjusting your country of origin, price range, or category filter to find products.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleClearAllFilters}
-                  className="mt-4 px-5 py-2.5 text-xs font-extrabold text-white bg-[#008080] hover:bg-[#006666] rounded-xl cursor-pointer transition-colors"
-                >
-                  Clear All Filters
-                </button>
-              </div>
-            ) : (
+            {importProducts.length > 0 && (
               <>
                 {viewMode === 'grid' ? (
                   <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-3 gap-2.5 sm:gap-4 lg:gap-5">

@@ -12,14 +12,7 @@ import {
 } from '../utils/sellerLevelFilter';
 import { doesProductMatchLocationFilter } from '../services/locationService';
 import {
-  SlidersHorizontal,
-  ChevronDown,
   ShoppingBag,
-  Package,
-  Globe,
-  Grid,
-  Sparkles,
-  RotateCcw,
   X,
   Filter
 } from 'lucide-react';
@@ -34,6 +27,8 @@ interface ShopPageProps {
   searchQuery: string;
   selectedCategory: string | null;
   onSelectCategory: (cat: string | null) => void;
+  selectedBrand?: string;
+  onSelectBrand?: (brand: string) => void;
   initialSegment?: 'all' | ProductSegment;
 }
 
@@ -47,16 +42,18 @@ export const ShopPage: React.FC<ShopPageProps> = ({
   searchQuery,
   selectedCategory,
   onSelectCategory,
+  selectedBrand: selectedBrandProp,
+  onSelectBrand: onSelectBrandProp,
   initialSegment = 'all',
 }) => {
   const [activeSegment, setActiveSegment] = useState<'all' | ProductSegment>(initialSegment);
-  const [sortBy, setSortBy] = useState<'featured' | 'price-low' | 'price-high' | 'rating'>('featured');
-  const [inStockOnly, setInStockOnly] = useState(false);
 
-  // New Sidebar Filter States matching screenshot
+  // Sidebar Filter States
   const [priceMin, setPriceMin] = useState<number>(0);
   const [priceMax, setPriceMax] = useState<number>(10000);
-  const [selectedBrand, setSelectedBrand] = useState<string>('');
+  const [localSelectedBrand, setLocalSelectedBrand] = useState<string>('');
+  const selectedBrand = selectedBrandProp !== undefined ? selectedBrandProp : localSelectedBrand;
+  const setSelectedBrand = onSelectBrandProp || setLocalSelectedBrand;
   const [selectedCountry, setSelectedCountry] = useState<string>('');
   const [selectedCity, setSelectedCity] = useState<string>('');
   const [selectedThana, setSelectedThana] = useState<string>('');
@@ -106,11 +103,15 @@ export const ShopPage: React.FC<ShopPageProps> = ({
       const matchPrice = p.price >= priceMin && p.price <= priceMax;
 
       // 4. Brand filter
+      const brandLower = selectedBrand.trim().toLowerCase();
       const matchBrand =
-        !selectedBrand ||
-        (p.seller?.name && p.seller.name.toLowerCase().includes(selectedBrand.toLowerCase())) ||
-        p.title.toLowerCase().includes(selectedBrand.toLowerCase()) ||
-        (p.description && p.description.toLowerCase().includes(selectedBrand.toLowerCase()));
+        !brandLower ||
+        (p.brand &&
+          (p.brand.toLowerCase() === brandLower ||
+            p.brand.toLowerCase().includes(brandLower))) ||
+        (p.seller?.name && p.seller.name.toLowerCase().includes(brandLower)) ||
+        p.title.toLowerCase().includes(brandLower) ||
+        (p.description && p.description.toLowerCase().includes(brandLower));
 
       // 5 & 6. Supplier location / Country, District & optional Thana filter
       const matchLocation = doesProductMatchLocationFilter(
@@ -130,14 +131,13 @@ export const ShopPage: React.FC<ShopPageProps> = ({
       );
 
       // 9. Search keyword
+      const qLower = searchQuery.toLowerCase();
       const matchSearch =
         !searchQuery ||
-        p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.seller.name.toLowerCase().includes(searchQuery.toLowerCase());
-
-      // 10. Stock availability
-      const matchStock = !inStockOnly || p.inStock;
+        p.title.toLowerCase().includes(qLower) ||
+        p.category.toLowerCase().includes(qLower) ||
+        (p.brand && p.brand.toLowerCase().includes(qLower)) ||
+        p.seller.name.toLowerCase().includes(qLower);
 
       return (
         matchSegment &&
@@ -147,19 +147,9 @@ export const ShopPage: React.FC<ShopPageProps> = ({
         matchLocation &&
         matchRating &&
         matchSellerLevel &&
-        matchSearch &&
-        matchStock
+        matchSearch
       );
     });
-
-    // Sorting
-    if (sortBy === 'price-low') {
-      result.sort((a, b) => a.price - b.price);
-    } else if (sortBy === 'price-high') {
-      result.sort((a, b) => b.price - a.price);
-    } else if (sortBy === 'rating') {
-      result.sort((a, b) => b.rating - a.rating);
-    }
 
     return result;
   }, [
@@ -175,8 +165,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     minRating,
     selectedSellerLevel,
     searchQuery,
-    inStockOnly,
-    sortBy,
   ]);
 
   // Automatically reset visibleCount back to pageSize when any filter, search, or pageSize changes
@@ -194,8 +182,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     minRating,
     selectedSellerLevel,
     searchQuery,
-    inStockOnly,
-    sortBy,
     pageSize,
   ]);
 
@@ -203,15 +189,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
   const displayedProducts = useMemo(() => {
     return filteredProducts.slice(0, visibleCount);
   }, [filteredProducts, visibleCount]);
-
-  const segmentCounts = useMemo(() => {
-    return {
-      all: products.length,
-      retail: products.filter((p) => p.segment === 'retail').length,
-      wholesale: products.filter((p) => p.segment === 'wholesale').length,
-      import: products.filter((p) => p.segment === 'import').length,
-    };
-  }, [products]);
 
   // Clear all filters handler
   const handleClearAllFilters = () => {
@@ -225,7 +202,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     setMinRating(null);
     setSelectedSellerLevel('all');
     setActiveSegment('all');
-    setInStockOnly(false);
   };
 
   const activeFiltersCount = useMemo(() => {
@@ -239,7 +215,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     if (minRating !== null) count++;
     if (selectedSellerLevel !== 'all') count++;
     if (activeSegment !== 'all') count++;
-    if (inStockOnly) count++;
     return count;
   }, [
     selectedCategory,
@@ -252,153 +227,22 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     minRating,
     selectedSellerLevel,
     activeSegment,
-    inStockOnly,
   ]);
 
   return (
     <div className="py-6 sm:py-8 bg-[#F8FAFA] min-h-[calc(100vh-200px)]">
       <div className="max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-4">
-        {/* Breadcrumb & Header Banner */}
-        <div className="mb-6">
+        {/* Breadcrumb & Clean Page Heading */}
+        <div className="mb-4 sm:mb-6">
           <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
             <span>Home</span>
             <span>/</span>
             <span className="text-[#008080] font-semibold">Shop Catalog</span>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 shadow-xs">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#008080] bg-teal-50 px-2.5 py-1 rounded-md mb-2">
-                  <Sparkles className="w-3.5 h-3.5 text-[#008080]" />
-                  <span>Multi-Vendor Unified Catalog</span>
-                </div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-tight">
-                  Explore All Products
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
-                  Filter effortlessly between retail single items, B2B wholesale bulk crates with volume pricing, and pre-cleared direct imports.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <span className="font-bold text-slate-900 tabular-nums text-lg">
-                  {filteredProducts.length}
-                </span>
-                <span>products found</span>
-              </div>
-            </div>
-
-            {/* Segment Quick Filter Pills */}
-            <div className="mt-5 pt-5 border-t border-slate-100">
-              <div className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#008080]" />
-                <span>Filter by Product Segment</span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {/* All */}
-                <button
-                  type="button"
-                  onClick={() => setActiveSegment('all')}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border font-semibold text-xs transition-all cursor-pointer ${
-                    activeSegment === 'all'
-                      ? 'bg-[#008080] text-white border-[#008080] shadow-sm'
-                      : 'bg-slate-50 hover:bg-teal-50/50 text-slate-700 border-slate-200/80'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <Grid className="w-3.5 h-3.5" />
-                    <span>All Products</span>
-                  </div>
-                  <span
-                    className={`text-[11px] px-2 py-0.5 rounded-full font-bold tabular-nums ${
-                      activeSegment === 'all'
-                        ? 'bg-white/20 text-white'
-                        : 'bg-slate-200 text-slate-700'
-                    }`}
-                  >
-                    {segmentCounts.all}
-                  </span>
-                </button>
-
-                {/* Retail Only */}
-                <button
-                  type="button"
-                  onClick={() => setActiveSegment('retail')}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border font-semibold text-xs transition-all cursor-pointer ${
-                    activeSegment === 'retail'
-                      ? 'bg-[#008080] text-white border-[#008080] shadow-sm'
-                      : 'bg-slate-50 hover:bg-emerald-50/50 text-slate-700 border-slate-200/80'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <ShoppingBag className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>Retail Only</span>
-                  </div>
-                  <span
-                    className={`text-[11px] px-2 py-0.5 rounded-full font-bold tabular-nums ${
-                      activeSegment === 'retail'
-                        ? 'bg-white/20 text-white'
-                        : 'bg-emerald-100 text-emerald-800'
-                    }`}
-                  >
-                    {segmentCounts.retail}
-                  </span>
-                </button>
-
-                {/* Wholesale Only */}
-                <button
-                  type="button"
-                  onClick={() => setActiveSegment('wholesale')}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border font-semibold text-xs transition-all cursor-pointer ${
-                    activeSegment === 'wholesale'
-                      ? 'bg-[#008080] text-white border-[#008080] shadow-sm'
-                      : 'bg-slate-50 hover:bg-amber-50/50 text-slate-700 border-slate-200/80'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <Package className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Wholesale Only</span>
-                  </div>
-                  <span
-                    className={`text-[11px] px-2 py-0.5 rounded-full font-bold tabular-nums ${
-                      activeSegment === 'wholesale'
-                        ? 'bg-white/20 text-white'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {segmentCounts.wholesale}
-                  </span>
-                </button>
-
-                {/* Import Only */}
-                <button
-                  type="button"
-                  onClick={() => setActiveSegment('import')}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border font-semibold text-xs transition-all cursor-pointer ${
-                    activeSegment === 'import'
-                      ? 'bg-[#008080] text-white border-[#008080] shadow-sm'
-                      : 'bg-slate-50 hover:bg-teal-50/50 text-slate-700 border-slate-200/80'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <Globe className="w-3.5 h-3.5 text-[#008080]" />
-                    <span>Import Only</span>
-                  </div>
-                  <span
-                    className={`text-[11px] px-2 py-0.5 rounded-full font-bold tabular-nums ${
-                      activeSegment === 'import'
-                        ? 'bg-white/20 text-white'
-                        : 'bg-teal-100 text-teal-800'
-                    }`}
-                  >
-                    {segmentCounts.import}
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-tight">
+            Explore All Products
+          </h1>
         </div>
 
         {/* ========================================================================= */}
@@ -446,69 +290,25 @@ export const ShopPage: React.FC<ShopPageProps> = ({
 
           {/* MAIN CATALOG CONTENT AREA */}
           <div className="lg:col-span-9 space-y-5">
-            {/* Top Toolbar: Mobile Filter Trigger, In-stock toggle, and Sort selector */}
-            <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Mobile Filter Button (visible only on small/medium screens) */}
-                <button
-                  type="button"
-                  onClick={() => setIsMobileDrawerOpen(true)}
-                  className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 text-[#008080] font-bold cursor-pointer hover:bg-teal-100 transition-colors"
-                >
-                  <Filter className="w-3.5 h-3.5" />
-                  <span>Filters</span>
-                  {activeFiltersCount > 0 && (
-                    <span className="w-4.5 h-4.5 rounded-full bg-[#008080] text-white text-[10px] flex items-center justify-center font-bold">
-                      {activeFiltersCount}
-                    </span>
-                  )}
-                </button>
-
-                {/* In stock toggle */}
-                <label className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-100 text-slate-700 select-none">
-                  <input
-                    type="checkbox"
-                    checked={inStockOnly}
-                    onChange={(e) => setInStockOnly(e.target.checked)}
-                    className="rounded text-[#008080] focus:ring-[#008080] h-3.5 w-3.5"
-                  />
-                  <span>In Stock Only</span>
-                </label>
-
-                {/* Reset button if active filters exist */}
+            {/* Top Toolbar: Mobile Filters Button, Show Limit Selector & Grid/List View Toggle */}
+            <div className="bg-white rounded-xl border border-slate-200/80 p-3 sm:p-3.5 flex items-center justify-between gap-3 text-xs shadow-2xs">
+              {/* Mobile Filter Button (visible only on small/medium screens) */}
+              <button
+                type="button"
+                onClick={() => setIsMobileDrawerOpen(true)}
+                className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 text-[#008080] font-bold cursor-pointer hover:bg-teal-100 transition-colors shrink-0"
+              >
+                <Filter className="w-3.5 h-3.5" />
+                <span>Filters</span>
                 {activeFiltersCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleClearAllFilters}
-                    className="flex items-center gap-1 px-3 py-2 text-[#008080] hover:text-[#006666] font-semibold hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reset All ({activeFiltersCount})</span>
-                  </button>
+                  <span className="w-4.5 h-4.5 rounded-full bg-[#008080] text-white text-[10px] flex items-center justify-center font-bold">
+                    {activeFiltersCount}
+                  </span>
                 )}
-              </div>
+              </button>
 
-              {/* Right Controls: Sort By + Show Limit + Grid/List View Toggle */}
-              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 ml-auto">
-                {/* Sort By Dropdown */}
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <span className="text-slate-400 font-medium hidden sm:inline">Sort by:</span>
-                  <div className="relative">
-                    <select
-                      value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value as any)}
-                      className="appearance-none pl-3 pr-8 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-none focus:border-[#008080] cursor-pointer text-xs"
-                    >
-                      <option value="featured">Featured Picks</option>
-                      <option value="price-low">Price: Low to High</option>
-                      <option value="price-high">Price: High to Low</option>
-                      <option value="rating">Highest Rated</option>
-                    </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
-                </div>
-
-                {/* Show Limit Selector & Grid/List View Toggle */}
+              {/* Right Controls: Show Limit Selector & Grid/List View Toggle */}
+              <div className="flex items-center gap-2.5 sm:gap-3 ml-auto">
                 <ProductToolbarControls
                   viewMode={viewMode}
                   onViewModeChange={setViewMode}

@@ -58,12 +58,15 @@ export const FeaturedSellers: React.FC<FeaturedSellersProps> = ({
           const data = await res.json();
           if (active && data.success && Array.isArray(data.sellers)) {
             const mapped = data.sellers.map(mapPublicSellerRecord);
-            // Sort by rating & reviews descending (highest rated & reviewed first)
+            // Sort by rating & reviews descending (highest rated & reviewed first), then real sales & active products
             const sorted = [...mapped].sort((a, b) => {
               const scoreA = (a.rating || 0) * 100 + (a.reviewsCount || 0);
               const scoreB = (b.rating || 0) * 100 + (b.reviewsCount || 0);
               if (scoreB !== scoreA) return scoreB - scoreA;
-              return (b.salesCount || 0) - (a.salesCount || 0);
+              if ((b.salesCount || 0) !== (a.salesCount || 0)) {
+                return (b.salesCount || 0) - (a.salesCount || 0);
+              }
+              return (b.productsCount || 0) - (a.productsCount || 0);
             });
             // Prioritize sellers with actual reviews/ratings; fallback cleanly if none have reviews yet
             const ratedSellers = sorted.filter(
@@ -349,22 +352,16 @@ export const FeaturedSellers: React.FC<FeaturedSellersProps> = ({
     <section id="sellers" className="py-10 sm:py-12 bg-[#f5f9f9] border-b border-slate-100">
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-9">
+        <div className="flex items-center justify-between gap-2 sm:gap-4 mb-5 sm:mb-9">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-[#008080]">
-              Verified Merchant Network
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mt-1 font-display">
+            <h2 className="text-lg sm:text-2xl md:text-3xl font-black sm:font-bold text-slate-900 tracking-tight font-display">
               Featured Sellers
             </h2>
-            <p className="text-sm text-slate-500 mt-1">
-              Top merchant profiles maintaining verified credentials and direct marketplace inventory
-            </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+          <div className="flex items-center gap-2 shrink-0">
             {canScroll && (
-              <div className="flex items-center gap-1.5 mr-1">
+              <div className="hidden sm:flex items-center gap-1.5 mr-1">
                 <button
                   type="button"
                   onClick={() => handleGlideBy(-374)}
@@ -387,7 +384,7 @@ export const FeaturedSellers: React.FC<FeaturedSellersProps> = ({
             <button
               type="button"
               onClick={onBrowseAllSellers}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#008080] hover:text-white bg-white hover:bg-[#008080] rounded-lg transition-colors border border-teal-200/80 cursor-pointer"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-semibold text-[#008080] hover:text-white bg-white hover:bg-[#008080] rounded-lg transition-colors border border-teal-200/80 cursor-pointer"
             >
               <span>View All Sellers</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -428,7 +425,7 @@ export const FeaturedSellers: React.FC<FeaturedSellersProps> = ({
               isHoveringRef.current = false;
               manualPauseUntilRef.current = performance.now() + INTERACTION_RESUME_DELAY_MS;
             }}
-            className={`flex flex-nowrap overflow-x-auto overflow-y-hidden gap-6 pb-4 pt-1 px-1 no-scrollbar select-none ${
+            className={`flex flex-nowrap overflow-x-auto overflow-y-hidden gap-3.5 sm:gap-6 pb-3 sm:pb-4 pt-1 px-1 no-scrollbar select-none ${
               isDragging ? 'cursor-grabbing' : 'cursor-grab'
             }`}
             style={{
@@ -436,10 +433,11 @@ export const FeaturedSellers: React.FC<FeaturedSellersProps> = ({
             }}
           >
             {sellersList.map((seller: Seller) => (
-              <div key={seller.id} className="w-[300px] sm:w-[340px] lg:w-[350px] shrink-0">
+              <div key={seller.id} className="w-[240px] sm:w-[340px] lg:w-[350px] shrink-0">
                 <SellerProfileCard
                   seller={seller}
                   onViewProfile={handleOpenProfile}
+                  compactMobile
                 />
               </div>
             ))}

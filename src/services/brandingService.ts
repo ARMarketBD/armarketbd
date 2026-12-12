@@ -77,7 +77,7 @@ export const DEFAULT_FOOTER_LEGAL_LINKS: FooterLegalLinkItem[] = [
 ];
 
 export const DEFAULT_FOOTER_COPYRIGHT_TEXT =
-  '© 2026 AR Market BD. All rights reserved. Teal (#008080) & White Multi-Vendor Architecture.';
+  '© 2026 AR Market BD. All rights reserved. | Built with ♥ for Bangladesh';
 
 export const DEFAULT_FOOTER_BRAND_DESCRIPTION =
   'The premier unified multi-vendor platform connecting direct retail shoppers, wholesale B2B bulk buyers, and international bonded importers under verified quality standards.';

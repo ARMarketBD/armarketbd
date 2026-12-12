@@ -13,6 +13,7 @@ import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
 import { FooterInfoPage } from './pages/FooterInfoPage';
 import { MarketFeedPage } from './pages/MarketFeedPage';
+import { MarketFeedSearchPage } from './pages/MarketFeedSearchPage';
 import { AuthPage } from './pages/AuthPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { isProtectedSuperAdminSubject } from './utils/rbacCatalog';
@@ -22,6 +23,7 @@ import { BecomeSellerPage } from './pages/BecomeSellerPage';
 import { SellerRegisterPage } from './pages/SellerRegisterPage';
 import { SpecialOfferPage } from './pages/SpecialOfferPage';
 import { CategoriesPage } from './pages/CategoriesPage';
+import { BrandsPage } from './pages/BrandsPage';
 import { AddProductPage } from './pages/AddProductPage';
 import { ProductDetailsPage } from './pages/ProductDetailsPage';
 import { CheckoutPage } from './pages/CheckoutPage';
@@ -65,7 +67,7 @@ import { trackAnalyticsEvent } from './services/analyticsApi';
 import { useSiteBranding } from './hooks/useSiteBranding';
 import { applyFaviconAndSiteIcon } from './utils/seo';
 import { SobaiAIDrawer } from './components/SobaiAIDrawer';
-import { CheckCircle2, X, Mail, Home, ShoppingBag, Heart, ShoppingCart, User, Lock, Store, PhoneCall, MessageCircle } from 'lucide-react';
+import { CheckCircle2, X, Mail, Home, ShoppingBag, Heart, ShoppingCart, User, Lock, Store, PhoneCall, MessageCircle, LayoutGrid } from 'lucide-react';
 
 export default function App() {
   // Routing Helper to parse initial path
@@ -87,6 +89,7 @@ export default function App() {
     if (clean.includes('register/retailer')) return 'register-retailer';
     if (clean.includes('register/wholesaler')) return 'register-wholesaler';
     if (clean.includes('register/importer')) return 'register-importer';
+    if (clean === 'brands' || clean.startsWith('brands/')) return 'brands';
     if (clean.includes('categories')) return 'categories';
     if (clean.includes('trending-products')) return 'trending-products';
     if (clean.includes('best-products')) return 'best-products';
@@ -102,6 +105,7 @@ export default function App() {
     if (clean.includes('seller')) return 'sellers';
     if (clean.includes('about')) return 'about';
     if (clean.includes('contact')) return 'contact';
+    if (clean.includes('market-feed/search')) return 'market-feed-search';
     if (clean.includes('market-feed') || clean.includes('group')) return 'market-feed';
     if (clean.includes('admin')) return 'admin';
     if (clean.includes('login')) return 'login';
@@ -179,9 +183,10 @@ export default function App() {
     return '';
   });
 
-  // Search & Category Filter State
+  // Search, Category & Brand Filter State
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilterCategory, setSelectedFilterCategory] = useState<string | null>(null);
+  const [selectedFilterBrand, setSelectedFilterBrand] = useState<string>('');
 
   // 100% Real Database Products List State (Zero mock data fallback)
   const [productsList, setProductsList] = useState<Product[]>([]);
@@ -233,6 +238,7 @@ export default function App() {
             return {
               id: p.id,
               title: p.title,
+              brand: p.brand ? String(p.brand).trim() : undefined,
               segment,
               category: p.category || 'General',
               price: Number(p.price) || 0,
@@ -508,6 +514,10 @@ export default function App() {
         ? selectedProfileId
           ? `/profile/${encodeURIComponent(selectedProfileId)}`
           : '/profile'
+        : pageId === 'categories'
+        ? '/categories'
+        : pageId === 'brands'
+        ? '/brands'
         : pageId === 'trending-products'
         ? '/trending-products'
         : pageId === 'best-products'
@@ -1042,14 +1052,17 @@ export default function App() {
             onNavigatePage={handleNavigatePage}
             onSelectCategory={(catName) => {
               setSelectedFilterCategory(catName);
+              setSelectedFilterBrand('');
               handleNavigatePage('shop', '/shop');
             }}
             onSelectBrand={(brandName) => {
-              setSearchQuery(brandName);
+              setSelectedFilterBrand(brandName);
+              setSelectedFilterCategory(null);
+              setSearchQuery('');
               handleNavigatePage('shop', '/shop');
             }}
             onOpenCategoriesModal={() => handleNavigatePage('categories', '/categories')}
-            onOpenBrandsModal={() => setTaxonomyModalType('brands')}
+            onOpenBrandsModal={() => handleNavigatePage('brands', '/brands')}
             onJoinDiscussion={() => {
               setSelectedDiscussionPost(null);
               setIsDiscussionOpen(true);
@@ -1086,6 +1099,19 @@ export default function App() {
           <CategoriesPage
             onSelectCategory={(catName) => {
               setSelectedFilterCategory(catName);
+              setSelectedFilterBrand('');
+              handleNavigatePage('shop', '/shop');
+            }}
+            onNavigatePage={handleNavigatePage}
+          />
+        )}
+
+        {activePage === 'brands' && (
+          <BrandsPage
+            onSelectBrand={(brandName) => {
+              setSelectedFilterBrand(brandName);
+              setSelectedFilterCategory(null);
+              setSearchQuery('');
               handleNavigatePage('shop', '/shop');
             }}
             onNavigatePage={handleNavigatePage}
@@ -1140,6 +1166,8 @@ export default function App() {
             searchQuery={searchQuery}
             selectedCategory={selectedFilterCategory}
             onSelectCategory={setSelectedFilterCategory}
+            selectedBrand={selectedFilterBrand}
+            onSelectBrand={setSelectedFilterBrand}
             initialSegment="all"
           />
         )}
@@ -1265,6 +1293,11 @@ export default function App() {
         {(activePage === 'market-feed' || activePage === 'group') && (
           <MarketFeedPage
             products={productsList}
+            onNavigatePage={handleNavigatePage}
+            onSelectProfile={(userId: string) => {
+              setSelectedProfileId(userId);
+              handleNavigatePage('user-profile', `/profile/${encodeURIComponent(userId)}`);
+            }}
             onSelectProduct={(product) => {
               setSelectedProductId(product.id);
               handleNavigatePage('product-detail', `/product/${product.id}`);
@@ -1297,6 +1330,17 @@ export default function App() {
             onOpenAuth={(mode = 'signin') => {
               setAuthModalMode(mode);
               setIsAuthOpen(true);
+            }}
+            onShowToast={showToast}
+          />
+        )}
+
+        {activePage === 'market-feed-search' && (
+          <MarketFeedSearchPage
+            onNavigatePage={handleNavigatePage}
+            onSelectProfile={(userId) => {
+              setSelectedProfileId(userId);
+              handleNavigatePage('user-profile', `/profile/${encodeURIComponent(userId)}`);
             }}
             onShowToast={showToast}
           />
@@ -1538,10 +1582,13 @@ export default function App() {
         onClose={() => setTaxonomyModalType(null)}
         onSelectCategory={(catName) => {
           setSelectedFilterCategory(catName);
+          setSelectedFilterBrand('');
           handleNavigatePage('shop', '/shop');
         }}
         onSelectBrand={(brandName) => {
-          setSearchQuery(brandName);
+          setSelectedFilterBrand(brandName);
+          setSelectedFilterCategory(null);
+          setSearchQuery('');
           handleNavigatePage('shop', '/shop');
         }}
       />
@@ -1556,12 +1603,15 @@ export default function App() {
         }}
       />
 
-      {/* Mobile Fixed Bottom Navigation Bar matching reference image (Shop removed, exactly Home, Wishlist, Account, Chat) */}
+      {/* Mobile Fixed Bottom Navigation Bar: Home, Category, Wishlist, Chat */}
       {activePage !== 'customer-dashboard' &&
         !activePage.includes('seller-') &&
         activePage !== 'seller-dashboard' &&
         activePage !== 'admin' && (
-        <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] py-1.5 px-2">
+        <div
+          data-testid="mobile-bottom-nav"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] py-1.5 px-2"
+        >
           <div className="grid grid-cols-4 items-center">
             {/* 1. Home */}
             <button
@@ -1581,7 +1631,22 @@ export default function App() {
               )}
             </button>
 
-            {/* 2. Wishlist */}
+            {/* 2. Category (replaces previous Wishlist slot) */}
+            <button
+              type="button"
+              onClick={() => handleNavigatePage('categories', '/categories')}
+              className="flex flex-col items-center justify-center py-1 border-l border-slate-200/60 transition-colors cursor-pointer relative group"
+            >
+              <LayoutGrid className={`w-5 h-5 ${activePage === 'categories' ? 'text-[#008080]' : 'text-slate-600'}`} />
+              <span className={`text-[11px] font-semibold mt-1 leading-none ${activePage === 'categories' ? 'text-[#008080] font-bold' : 'text-slate-600'}`}>
+                Category
+              </span>
+              {activePage === 'categories' && (
+                <span className="w-7 h-0.5 bg-[#008080] rounded-full mt-1" />
+              )}
+            </button>
+
+            {/* 3. Wishlist (replaces previous Account slot) */}
             <button
               type="button"
               onClick={() => setIsWishlistOpen(true)}
@@ -1599,35 +1664,6 @@ export default function App() {
                 Wishlist
               </span>
               {isWishlistOpen && (
-                <span className="w-7 h-0.5 bg-[#008080] rounded-full mt-1" />
-              )}
-            </button>
-
-            {/* 3. Account */}
-            <button
-              type="button"
-              onClick={() => {
-                if (!user) {
-                  setAuthModalMode('signin');
-                  setIsAuthOpen(true);
-                } else {
-                  if (user.role === 'admin') {
-                    handleNavigatePage('admin', '/admin');
-                  } else if (user.role === 'seller') {
-                    const catKey = (user.business_type || 'Retailer').toLowerCase();
-                    handleNavigatePage(`seller-${catKey}-dashboard`, `/seller/${catKey}/dashboard`);
-                  } else {
-                    handleNavigatePage('customer-dashboard', '/customer-dashboard');
-                  }
-                }
-              }}
-              className="flex flex-col items-center justify-center py-1 border-l border-slate-200/60 transition-colors cursor-pointer relative group"
-            >
-              <User className={`w-5 h-5 ${activePage === 'customer-dashboard' || activePage === 'seller-dashboard' || activePage === 'admin' ? 'text-[#008080]' : 'text-slate-600'}`} />
-              <span className={`text-[11px] font-semibold mt-1 leading-none ${activePage === 'customer-dashboard' || activePage === 'seller-dashboard' || activePage === 'admin' ? 'text-[#008080] font-bold' : 'text-slate-600'}`}>
-                Account
-              </span>
-              {(activePage === 'customer-dashboard' || activePage === 'seller-dashboard' || activePage === 'admin') && (
                 <span className="w-7 h-0.5 bg-[#008080] rounded-full mt-1" />
               )}
             </button>
