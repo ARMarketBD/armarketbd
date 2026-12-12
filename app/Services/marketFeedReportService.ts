@@ -2,6 +2,17 @@ import crypto from 'crypto';
 import type { Response } from 'express';
 import { sqlite } from '../../database/drizzle';
 import { db, User } from '../Repositories/db';
+import {
+  validateFeedPostText,
+  FeedLinkValidationContext,
+  POST_RESTRICTION_ERROR,
+} from '../../src/utils/feedPostValidation';
+import { createFeedNotification } from './marketFeedNotificationService';
+import {
+  deleteFeedPostRecord,
+  updatePostEngagementCounters,
+} from './marketFeedSyncService';
+import { invalidateFeedRankingCache, recordUserInterestSignal } from './marketFeedRankingService';
 
 export type ReportType = 'post' | 'comment';
 export type ReportStatus = 'pending' | 'resolved' | 'dismissed' | 'escalated';
@@ -480,6 +491,7 @@ export const marketFeedReportService = {
     postId: string;
     user: User;
     content: string;
+    linkContext?: FeedLinkValidationContext;
   }): FeedCommentRecord {
     const cleanPostId = String(params.postId || '').trim();
     const cleanContent = String(params.content || '').trim();
@@ -492,6 +504,15 @@ export const marketFeedReportService = {
     }
     if (cleanContent.length > 2000) {
       throw new Error('Comment must be 2000 characters or fewer.');
+    }
+
+    const contentCheck = validateFeedPostText(cleanContent, params.linkContext);
+    if (!contentCheck.valid) {
+      const err: any = new Error(contentCheck.error || POST_RESTRICTION_ERROR);
+      err.statusCode = 400;
+      err.code = 'CONTENT_POLICY_VIOLATION';
+      err.reason = contentCheck.reason;
+      throw err;
     }
 
     if (params.user.is_banned) {
@@ -553,6 +574,36 @@ export const marketFeedReportService = {
         now
       );
 
+    updatePostEngagementCounters(cleanPostId);
+    const postOwner = db.findPostById(cleanPostId);
+    recordUserInterestSignal(params.user.id, 'interaction', 'comment', 1.5);
+    if (postOwner?.post?.tag) {
+      recordUserInterestSignal(params.user.id, 'tag', String(postOwner.post.tag), 1.4);
+    }
+    if (postOwner?.user?.id) {
+      recordUserInterestSignal(params.user.id, 'seller', `seller:${postOwner.user.id}`, 1.2);
+    }
+    invalidateFeedRankingCache(params.user.id);
+
+    if (postOwner?.user && postOwner.user.id !== params.user.id) {
+      const actorDisplay =
+        params.user.role === 'seller' ? params.user.store_name || params.user.name : params.user.name;
+      const isGroupPost = Boolean(postOwner.post.group && String(postOwner.post.group).trim() !== 'General Discussion');
+      createFeedNotification({
+        userId: postOwner.user.id,
+        actorId: params.user.id,
+        actorName: actorDisplay,
+        actorAvatar: params.user.avatar || null,
+        eventType: isGroupPost ? 'group_post_interaction' : 'comment',
+        title: isGroupPost ? 'New Comment on Group Post' : 'New Comment on Your Post',
+        body: `${actorDisplay} commented: "${cleanContent.slice(0, 90)}"`,
+        targetType: 'post',
+        targetId: cleanPostId,
+        targetUrl: `/market-feed#post-${encodeURIComponent(cleanPostId)}`,
+        postId: cleanPostId,
+      });
+    }
+
     return this.getCommentById(id)!;
   },
 
@@ -593,7 +644,12 @@ export const marketFeedReportService = {
     const result = sqlite
       .prepare('DELETE FROM feed_comments WHERE id = ?')
       .run(String(commentId));
-    return (result?.changes || 0) > 0;
+    if ((result?.changes || 0) > 0) {
+      updatePostEngagementCounters(existing.post_id);
+      invalidateFeedRankingCache();
+      return true;
+    }
+    return false;
   },
 
   getPublicModerationState(): {
@@ -984,6 +1040,9 @@ export const marketFeedReportService = {
             moderation_status: 'removed',
           });
           setTargetOverride('post', report.post_id, 'removed', adminId, note || report.reason);
+          sqlite
+            .prepare("UPDATE feed_posts SET status = 'unpublished', moderation_status = 'removed', updated_at = ? WHERE id = ?")
+            .run(now, report.post_id);
         } else if (targetId) {
           sqlite
             .prepare(
@@ -991,7 +1050,9 @@ export const marketFeedReportService = {
             )
             .run(now, adminId, note || report.reason, now, targetId);
           setTargetOverride('comment', targetId, 'removed', adminId, note || report.reason);
+          updatePostEngagementCounters(report.post_id);
         }
+        invalidateFeedRankingCache();
         nextContentStatus = 'removed';
         syncMatchingTargetReportsContentStatus('removed');
         actionLabel = 'Removed Content';
@@ -1014,6 +1075,9 @@ export const marketFeedReportService = {
             moderation_status: 'suspended',
           });
           setTargetOverride('post', report.post_id, 'suspended', adminId, note || report.reason);
+          sqlite
+            .prepare("UPDATE feed_posts SET status = 'unpublished', moderation_status = 'suspended', updated_at = ? WHERE id = ?")
+            .run(now, report.post_id);
         } else if (targetId) {
           sqlite
             .prepare(
@@ -1021,7 +1085,9 @@ export const marketFeedReportService = {
             )
             .run(now, adminId, note || report.reason, now, targetId);
           setTargetOverride('comment', targetId, 'suspended', adminId, note || report.reason);
+          updatePostEngagementCounters(report.post_id);
         }
+        invalidateFeedRankingCache();
         nextContentStatus = 'suspended';
         syncMatchingTargetReportsContentStatus('suspended');
         actionLabel = 'Suspended Content';
@@ -1044,6 +1110,9 @@ export const marketFeedReportService = {
             moderation_status: 'published',
           });
           setTargetOverride('post', report.post_id, 'published', adminId, note || 'Restored by Admin');
+          sqlite
+            .prepare("UPDATE feed_posts SET status = 'published', moderation_status = 'published', updated_at = ? WHERE id = ?")
+            .run(now, report.post_id);
         } else if (targetId) {
           sqlite
             .prepare(
@@ -1051,7 +1120,9 @@ export const marketFeedReportService = {
             )
             .run(now, adminId, now, targetId);
           setTargetOverride('comment', targetId, 'published', adminId, note || 'Restored by Admin');
+          updatePostEngagementCounters(report.post_id);
         }
+        invalidateFeedRankingCache();
         nextContentStatus = 'published';
         syncMatchingTargetReportsContentStatus('published');
         actionLabel = 'Restored Content';
@@ -1066,11 +1137,14 @@ export const marketFeedReportService = {
         if (targetType === 'post') {
           db.deleteFeedPost(report.post_id);
           sqlite.prepare('DELETE FROM feed_comments WHERE post_id = ?').run(report.post_id);
+          deleteFeedPostRecord(report.post_id);
           setTargetOverride('post', report.post_id, 'deleted', adminId, note || report.reason);
         } else if (targetId) {
           sqlite.prepare('DELETE FROM feed_comments WHERE id = ?').run(targetId);
           setTargetOverride('comment', targetId, 'deleted', adminId, note || report.reason);
+          updatePostEngagementCounters(report.post_id);
         }
+        invalidateFeedRankingCache();
         nextContentStatus = 'deleted';
         syncMatchingTargetReportsContentStatus('deleted');
         actionLabel = 'Deleted Permanently';

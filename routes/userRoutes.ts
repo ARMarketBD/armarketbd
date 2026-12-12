@@ -6,6 +6,7 @@ import { db, User, Review } from '../app/Repositories/db';
 import { authMiddleware } from '../app/Http/Middleware/security';
 import {
   validateFeedPostText,
+  validateFeedPollInput,
   isSafeFeedImageSrc,
   POST_RESTRICTION_ERROR,
 } from '../src/utils/feedPostValidation';
@@ -20,8 +21,24 @@ import {
   ALLOWED_IMAGE_MIME_TYPES,
 } from '../app/Services/imageOptimizationService';
 import { marketFeedReportService } from '../app/Services/marketFeedReportService';
+import {
+  resolveAllowedLinkContextFromRequest,
+  hydratePollStateForPosts,
+  castPollVote,
+} from '../app/Services/marketFeedPollService';
 import { evaluateUserLevel, getCustomerLevelProgress } from '../app/Services/levelService';
 import { parsePaginationQuery, paginateArray } from '../app/Support/pagination';
+import { sqlite } from '../database/drizzle';
+import { classifyFeedContentType } from '../src/utils/feedContentClassifier';
+import { createFeedNotification } from '../app/Services/marketFeedNotificationService';
+import {
+  upsertFeedPostRecord,
+  deleteFeedPostRecord,
+  updatePostEngagementCounters,
+  syncUserFollowRecord,
+  syncGroupMembershipRecord,
+} from '../app/Services/marketFeedSyncService';
+import { invalidateFeedRankingCache, recordUserInterestSignal } from '../app/Services/marketFeedRankingService';
 
 const ticketsUploadDir = ensureScopeDir('tickets');
 
@@ -812,7 +829,7 @@ userRouter.get('/following', (req: Request, res: Response): void => {
   }
 });
 
-// POST /api/user/following - Follows a seller or community member
+// POST /api/user/following - Mutual-free 4-way follow (Seller↔Seller, Seller→Customer, Customer→Seller, Customer→Customer)
 userRouter.post('/following', (req: Request, res: Response): void => {
   try {
     const user = db.findUserById(req.user!.id);
@@ -843,6 +860,9 @@ userRouter.post('/following', (req: Request, res: Response): void => {
       return entryId === target.id || (target.shop_id && entryId === target.shop_id);
     });
 
+    syncUserFollowRecord(user.id, target.id, 'follow');
+    invalidateFeedRankingCache(user.id);
+
     if (alreadyFollowing) {
       res.json({ success: true, following: existing });
       return;
@@ -855,18 +875,40 @@ userRouter.post('/following', (req: Request, res: Response): void => {
       avatar: target.avatar || '',
       role: target.business_type || target.role,
       shop_id: target.shop_id || '',
+      customer_id: target.customer_id || '',
       followed_at: new Date().toISOString(),
     };
     const updated = [newEntry, ...existing];
     db.updateUser(user.id, { following_sellers: updated });
+
+    recordUserInterestSignal(user.id, 'seller', `seller:${target.id}`, 2.5);
+    if (target.business_type) {
+      recordUserInterestSignal(user.id, 'topic', target.business_type, 1.4);
+    }
+
+    const actorDisplay = user.role === 'seller' ? user.store_name || user.name : user.name;
+    createFeedNotification({
+      userId: target.id,
+      actorId: user.id,
+      actorName: actorDisplay,
+      actorAvatar: user.avatar || null,
+      eventType: 'follow',
+      title: 'New Follower',
+      body: `${actorDisplay} started following your Market Feed updates.`,
+      targetType: 'profile',
+      targetId: user.id,
+      targetUrl: `/profile/${encodeURIComponent(user.id)}`,
+      idempotencyKey: `follow:${user.id}:${target.id}`,
+    });
+
     res.json({ success: true, following: updated });
   } catch (error) {
-    console.error('Error following seller:', error);
+    console.error('Error following user:', error);
     res.status(500).json({ success: false, error: 'Failed to follow account.' });
   }
 });
 
-// DELETE /api/user/following/:id - Unfollows a seller
+// DELETE /api/user/following/:id - Unfollows a seller or customer
 userRouter.delete('/following/:id', (req: Request, res: Response): void => {
   try {
     const user = db.findUserById(req.user!.id);
@@ -875,7 +917,7 @@ userRouter.delete('/following/:id', (req: Request, res: Response): void => {
       return;
     }
     const { id } = req.params;
-    const target = db.findUserById(id);
+    const target = db.findUserById(id) || db.getAllUsers().find((u) => u.shop_id === id || u.customer_id === id);
     const existing = Array.isArray(user.following_sellers) ? user.following_sellers : [];
     const updated = existing.filter((s: any) => {
       const entryId = typeof s === 'string' ? s : String(s?.id || s?.seller_id || '');
@@ -884,10 +926,12 @@ userRouter.delete('/following/:id', (req: Request, res: Response): void => {
       return true;
     });
     db.updateUser(user.id, { following_sellers: updated });
+    syncUserFollowRecord(user.id, target?.id || String(id), 'unfollow');
+    invalidateFeedRankingCache(user.id);
     res.json({ success: true, following: updated });
   } catch (error) {
-    console.error('Error unfollowing seller:', error);
-    res.status(500).json({ success: false, error: 'Failed to unfollow seller.' });
+    console.error('Error unfollowing user:', error);
+    res.status(500).json({ success: false, error: 'Failed to unfollow user.' });
   }
 });
 
@@ -1154,10 +1198,39 @@ userRouter.post('/groups', (req: Request, res: Response): void => {
 
     const updated = [...existing, newGroup];
     db.updateUser(user.id, { joined_groups: updated });
+
+    const syncedGroupId = syncGroupMembershipRecord(user.id, newGroup, 'join');
+    recordUserInterestSignal(user.id, 'group', cleanName, 3.0);
+    if (newGroup.category) {
+      recordUserInterestSignal(user.id, 'topic', String(newGroup.category), 2.0);
+    }
+    invalidateFeedRankingCache(user.id);
+
+    if (syncedGroupId && !isNewGroup) {
+      const grpRow = sqlite.prepare('SELECT created_by FROM feed_groups WHERE id = ?').get(syncedGroupId) as { created_by?: string } | undefined;
+      if (grpRow?.created_by && grpRow.created_by !== user.id) {
+        const actorDisplay = user.role === 'seller' ? user.store_name || user.name : user.name;
+        createFeedNotification({
+          userId: grpRow.created_by,
+          actorId: user.id,
+          actorName: actorDisplay,
+          actorAvatar: user.avatar || null,
+          eventType: 'group_activity',
+          title: 'New Member Joined Group',
+          body: `${actorDisplay} joined "${cleanName}".`,
+          targetType: 'group',
+          targetId: syncedGroupId,
+          targetUrl: `/market-feed#group-${encodeURIComponent(syncedGroupId)}`,
+          groupId: syncedGroupId,
+          idempotencyKey: `group_join:${syncedGroupId}:${user.id}`,
+        });
+      }
+    }
+
     res.json({
       success: true,
       message: isNewGroup ? 'Community group created successfully!' : 'Joined group successfully!',
-      group: newGroup,
+      group: { ...newGroup, id: syncedGroupId || newGroup.id },
       groups: updated,
     });
   } catch (error) {
@@ -1192,6 +1265,13 @@ userRouter.delete('/groups/:id', (req: Request, res: Response): void => {
     const updated = existing.filter((g: any) => String(g.id) !== String(groupId) && g.name !== groupId);
     db.updateUser(user.id, { joined_groups: updated });
 
+    syncGroupMembershipRecord(
+      user.id,
+      { id: String(targetGroup?.id || groupId), name: String(targetGroup?.name || groupId) },
+      isPermanent ? 'delete' : 'leave'
+    );
+    invalidateFeedRankingCache(user.id);
+
     // Also remove from all other users if deleted permanently
     if (isPermanent && targetGroup) {
       try {
@@ -1225,7 +1305,7 @@ userRouter.delete('/groups/:id', (req: Request, res: Response): void => {
 userRouter.get('/posts', (req: Request, res: Response): void => {
   try {
     const user = db.findUserById(req.user!.id);
-    const posts = Array.isArray(user?.posts)
+    const rawPosts = Array.isArray(user?.posts)
       ? user!.posts.map((p: any) => ({
           ...p,
           status:
@@ -1235,6 +1315,7 @@ userRouter.get('/posts', (req: Request, res: Response): void => {
           is_pinned: Boolean(p?.is_pinned),
         }))
       : [];
+    const posts = hydratePollStateForPosts(rawPosts, user?.id);
     res.json({
       success: true,
       posts,
@@ -1281,7 +1362,21 @@ userRouter.post('/posts', (req: Request, res: Response): void => {
       });
       return;
     }
-    const { group, tag, content, image_url, image_urls, video_url, article_title, status } = req.body;
+    const {
+      group,
+      tag,
+      content,
+      image_url,
+      image_urls,
+      video_url,
+      article_title,
+      status,
+      poll,
+      linked_product_id,
+      product_segment,
+      content_type,
+    } = req.body;
+    const linkContext = resolveAllowedLinkContextFromRequest(req);
     const cleanContent = String(content || '').trim();
     const cleanTitle = article_title ? String(article_title).trim() : '';
     const cleanGroup = typeof group === 'string' && group.trim() && group.trim() !== 'General Discussion'
@@ -1292,6 +1387,39 @@ userRouter.post('/posts', (req: Request, res: Response): void => {
       : cleanGroup || 'Community Feed';
     const normalizedStatus: 'published' | 'unpublished' =
       String(status || 'published').toLowerCase() === 'unpublished' ? 'unpublished' : 'published';
+
+    // Validate optional poll payload (with preset durations or custom end date)
+    let normalizedPoll:
+      | {
+          question: string;
+          options: Array<{ id: string; text: string }>;
+          allowMultiple: false;
+          durationLabel?: string;
+          startsAt?: string;
+          endsAt?: string;
+          isClosed: boolean;
+        }
+      | undefined;
+    if (poll !== undefined && poll !== null) {
+      const pollCheck = validateFeedPollInput(poll, linkContext);
+      if (!pollCheck.valid) {
+        res.status(400).json({
+          success: false,
+          error: pollCheck.error || POST_RESTRICTION_ERROR,
+          code: 'CONTENT_POLICY_VIOLATION',
+        });
+        return;
+      }
+      normalizedPoll = {
+        question: pollCheck.question,
+        options: pollCheck.options,
+        allowMultiple: false,
+        durationLabel: pollCheck.durationLabel,
+        startsAt: pollCheck.startsAt,
+        endsAt: pollCheck.endsAt,
+        isClosed: false,
+      };
+    }
 
     // Collect & validate attached images
     const rawImages: string[] = [];
@@ -1309,9 +1437,27 @@ userRouter.post('/posts', (req: Request, res: Response): void => {
       }
     }
 
+    const cleanVideoUrl = typeof video_url === 'string' && video_url.trim() ? video_url.trim() : '';
+    if (cleanVideoUrl) {
+      // Allow strictly safe own-origin /uploads/ video paths; reject 3rd-party video links
+      const isSafeLocalVideo =
+        cleanVideoUrl.startsWith('/uploads/') && /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(cleanVideoUrl);
+      if (!isSafeLocalVideo) {
+        res.status(400).json({
+          success: false,
+          error: 'Only platform-hosted MP4/WebM video uploads or image uploads are permitted.',
+        });
+        return;
+      }
+    }
+
     const hasImages = rawImages.length > 0;
-    if (!cleanContent && !hasImages) {
-      res.status(400).json({ success: false, error: 'Please enter some text or upload at least one image.' });
+    const hasVideo = Boolean(cleanVideoUrl);
+    if (!cleanContent && !hasImages && !hasVideo && !normalizedPoll) {
+      res.status(400).json({
+        success: false,
+        error: 'Please enter some text, upload media, or create a poll.',
+      });
       return;
     }
 
@@ -1326,34 +1472,45 @@ userRouter.post('/posts', (req: Request, res: Response): void => {
     }
 
     if (cleanContent) {
-      // Strict validation: Block phone numbers & external links in text/headline
-      const contentCheck = validateFeedPostText(cleanContent);
+      // Strict validation: Block phone numbers & external 3rd-party links in text
+      const contentCheck = validateFeedPostText(cleanContent, linkContext);
       if (!contentCheck.valid) {
         res.status(400).json({
           success: false,
           error: contentCheck.error || POST_RESTRICTION_ERROR,
+          code: 'CONTENT_POLICY_VIOLATION',
         });
         return;
       }
     }
     if (cleanTitle) {
-      const titleCheck = validateFeedPostText(cleanTitle);
+      const titleCheck = validateFeedPostText(cleanTitle, linkContext);
       if (!titleCheck.valid) {
         res.status(400).json({
           success: false,
           error: titleCheck.error || POST_RESTRICTION_ERROR,
+          code: 'CONTENT_POLICY_VIOLATION',
         });
         return;
       }
     }
 
-    if (video_url && String(video_url).trim()) {
-      res.status(400).json({
-        success: false,
-        error: 'Only image uploads are allowed on feed posts. Video links or files are not permitted.',
-      });
-      return;
-    }
+    const resolvedContentType =
+      typeof content_type === 'string' && content_type.trim()
+        ? content_type.trim()
+        : classifyFeedContentType({
+            content: cleanContent,
+            title: cleanTitle,
+            tag: cleanTag,
+            group: cleanGroup,
+            linked_product_id: linked_product_id || null,
+            product_segment: product_segment || null,
+            author_role: user.role,
+            author_business_type: user.business_type,
+            has_images: hasImages,
+            has_video: hasVideo,
+            has_poll: Boolean(normalizedPoll),
+          });
 
     const now = new Date().toISOString();
     const newPost = {
@@ -1361,13 +1518,18 @@ userRouter.post('/posts', (req: Request, res: Response): void => {
       group: cleanGroup,
       tag: cleanTag,
       content: cleanContent,
+      content_type: resolvedContentType,
+      linked_product_id: linked_product_id ? String(linked_product_id) : undefined,
+      product_segment: product_segment ? String(product_segment) : undefined,
       author_id: user.id,
-      author_name: user.name || 'Customer',
+      author_name: user.role === 'seller' ? (user.store_name || user.name || 'Seller') : (user.name || 'Customer'),
       author_avatar: user.avatar || '',
       author_role: user.role,
       image_url: rawImages[0] || undefined,
       image_urls: rawImages.length > 0 ? rawImages : undefined,
+      video_url: cleanVideoUrl || undefined,
       article_title: cleanTitle || undefined,
+      poll: normalizedPoll,
       status: normalizedStatus,
       is_pinned: false,
       created_at: now,
@@ -1376,7 +1538,12 @@ userRouter.post('/posts', (req: Request, res: Response): void => {
     const existing = Array.isArray(user.posts) ? user.posts : [];
     const updated = [newPost, ...existing];
     db.updateUser(user.id, { posts: updated });
-    res.json({ success: true, post: newPost, posts: updated });
+    upsertFeedPostRecord(newPost, user);
+    recordUserInterestSignal(user.id, 'tag', cleanTag, 1.2);
+    invalidateFeedRankingCache();
+
+    const [hydratedPost] = hydratePollStateForPosts([newPost], user.id);
+    res.json({ success: true, post: hydratedPost || newPost, posts: updated });
   } catch (error) {
     console.error('Error creating post:', error);
     res.status(500).json({ success: false, error: 'Failed to create post.' });
@@ -1407,9 +1574,57 @@ userRouter.put('/posts/:id', (req: Request, res: Response): void => {
       return;
     }
 
-    const { content, image_url, image_urls, article_title } = req.body;
+    const { content, image_url, image_urls, article_title, poll } = req.body;
+    const linkContext = resolveAllowedLinkContextFromRequest(req);
     const cleanContent = String(content || '').trim();
     const cleanTitle = article_title ? String(article_title).trim() : '';
+
+    const existingPosts = Array.isArray(found.user.posts) ? [...found.user.posts] : [];
+    const currentPost = existingPosts[found.index];
+
+    let normalizedPoll:
+      | {
+          question: string;
+          options: Array<{ id: string; text: string }>;
+          allowMultiple: false;
+          durationLabel?: string;
+          startsAt?: string;
+          endsAt?: string;
+          isClosed?: boolean;
+        }
+      | null
+      | undefined;
+
+    if (poll === null) {
+      normalizedPoll = null;
+    } else if (poll !== undefined) {
+      const pollCheck = validateFeedPollInput(
+        {
+          ...poll,
+          startsAt: poll.startsAt || currentPost?.poll?.startsAt,
+          endsAt: poll.endsAt || (!poll.durationPreset && !poll.customEndDate ? currentPost?.poll?.endsAt : undefined),
+          durationLabel: poll.durationLabel || currentPost?.poll?.durationLabel,
+        },
+        linkContext
+      );
+      if (!pollCheck.valid) {
+        res.status(400).json({
+          success: false,
+          error: pollCheck.error || POST_RESTRICTION_ERROR,
+          code: 'CONTENT_POLICY_VIOLATION',
+        });
+        return;
+      }
+      normalizedPoll = {
+        question: pollCheck.question,
+        options: pollCheck.options,
+        allowMultiple: false,
+        durationLabel: pollCheck.durationLabel,
+        startsAt: pollCheck.startsAt,
+        endsAt: pollCheck.endsAt,
+        isClosed: Boolean(currentPost?.poll?.isClosed),
+      };
+    }
 
     const rawImages: string[] = [];
     if (Array.isArray(image_urls)) {
@@ -1426,9 +1641,16 @@ userRouter.put('/posts/:id', (req: Request, res: Response): void => {
       }
     }
 
+    const effectivePoll =
+      normalizedPoll === null ? undefined : normalizedPoll || currentPost?.poll;
+
     const hasImages = rawImages.length > 0;
-    if (!cleanContent && !hasImages) {
-      res.status(400).json({ success: false, error: 'Please enter some text or upload at least one image.' });
+    const hasVideo = Boolean(currentPost?.video_url);
+    if (!cleanContent && !hasImages && !hasVideo && !effectivePoll) {
+      res.status(400).json({
+        success: false,
+        error: 'Please enter some text, upload an image, or create a poll.',
+      });
       return;
     }
 
@@ -1440,45 +1662,75 @@ userRouter.put('/posts/:id', (req: Request, res: Response): void => {
     }
 
     if (cleanContent) {
-      const contentCheck = validateFeedPostText(cleanContent);
+      const contentCheck = validateFeedPostText(cleanContent, linkContext);
       if (!contentCheck.valid) {
-        res.status(400).json({ success: false, error: contentCheck.error || POST_RESTRICTION_ERROR });
+        res.status(400).json({
+          success: false,
+          error: contentCheck.error || POST_RESTRICTION_ERROR,
+          code: 'CONTENT_POLICY_VIOLATION',
+        });
         return;
       }
     }
     if (cleanTitle) {
-      const titleCheck = validateFeedPostText(cleanTitle);
+      const titleCheck = validateFeedPostText(cleanTitle, linkContext);
       if (!titleCheck.valid) {
-        res.status(400).json({ success: false, error: titleCheck.error || POST_RESTRICTION_ERROR });
+        res.status(400).json({
+          success: false,
+          error: titleCheck.error || POST_RESTRICTION_ERROR,
+          code: 'CONTENT_POLICY_VIOLATION',
+        });
         return;
       }
     }
 
-    const existingPosts = Array.isArray(found.user.posts) ? [...found.user.posts] : [];
-    const currentPost = existingPosts[found.index];
     const now = new Date().toISOString();
+    const resolvedContentType = classifyFeedContentType({
+      content: cleanContent,
+      title: cleanTitle,
+      tag: currentPost?.tag,
+      group: currentPost?.group,
+      linked_product_id: currentPost?.linked_product_id || null,
+      product_segment: currentPost?.product_segment || null,
+      author_role: found.user.role,
+      author_business_type: found.user.business_type,
+      has_images: hasImages,
+      has_video: hasVideo,
+      has_poll: Boolean(effectivePoll),
+    });
 
     const updatedPost = {
       ...currentPost,
       content: cleanContent,
+      content_type: resolvedContentType,
       article_title: cleanTitle || undefined,
       image_url: rawImages[0] || undefined,
       image_urls: rawImages.length > 0 ? rawImages : undefined,
+      poll: effectivePoll,
       updated_at: now,
     };
 
     existingPosts[found.index] = updatedPost;
     db.updateUser(found.user.id, { posts: existingPosts });
+    upsertFeedPostRecord({ ...updatedPost, author_id: found.user.id }, found.user);
+    invalidateFeedRankingCache();
+
+    const [hydratedUpdated] = hydratePollStateForPosts(
+      [
+        {
+          ...updatedPost,
+          author_id: found.user.id,
+          author_name: found.user.name,
+          author_avatar: found.user.avatar || '',
+          author_role: found.user.role,
+        },
+      ],
+      user.id
+    );
 
     res.json({
       success: true,
-      post: {
-        ...updatedPost,
-        author_id: found.user.id,
-        author_name: found.user.name,
-        author_avatar: found.user.avatar || '',
-        author_role: found.user.role,
-      },
+      post: hydratedUpdated,
     });
   } catch (error) {
     console.error('Error updating post:', error);
@@ -1508,6 +1760,8 @@ userRouter.delete('/posts/:id', (req: Request, res: Response): void => {
     }
 
     const deleted = db.deleteFeedPost(postId);
+    deleteFeedPostRecord(postId);
+    invalidateFeedRankingCache();
     if (deleted) {
       res.json({ success: true, message: 'Post deleted successfully.' });
     } else {
@@ -1520,8 +1774,213 @@ userRouter.delete('/posts/:id', (req: Request, res: Response): void => {
 });
 
 /**
+ * POST /api/user/posts/:postId/react
+ * Toggles like reaction on a Market Feed post with feed notification & cache invalidation
+ */
+userRouter.post('/posts/:postId/react', (req: Request, res: Response): void => {
+  try {
+    const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found.' });
+      return;
+    }
+    const postId = String(req.params.postId || '').trim();
+    const existing = sqlite
+      .prepare('SELECT post_id FROM feed_reactions WHERE post_id = ? AND user_id = ?')
+      .get(postId, user.id);
+
+    let liked = false;
+    if (existing) {
+      sqlite.prepare('DELETE FROM feed_reactions WHERE post_id = ? AND user_id = ?').run(postId, user.id);
+      liked = false;
+    } else {
+      sqlite
+        .prepare('INSERT OR IGNORE INTO feed_reactions (post_id, user_id, reaction_type, created_at) VALUES (?, ?, ?, ?)')
+        .run(postId, user.id, 'like', new Date().toISOString());
+      liked = true;
+
+      const found = db.findPostById(postId);
+      recordUserInterestSignal(user.id, 'interaction', 'like', 1.2);
+      if (found?.post?.tag) recordUserInterestSignal(user.id, 'tag', String(found.post.tag), 1.4);
+      if (found?.user?.id) recordUserInterestSignal(user.id, 'seller', `seller:${found.user.id}`, 1.1);
+
+      if (found?.user && found.user.id !== user.id) {
+        const actorDisplay = user.role === 'seller' ? user.store_name || user.name : user.name;
+        const isGroupPost = Boolean(found.post.group && String(found.post.group).trim() !== 'General Discussion');
+        createFeedNotification({
+          userId: found.user.id,
+          actorId: user.id,
+          actorName: actorDisplay,
+          actorAvatar: user.avatar || null,
+          eventType: isGroupPost ? 'group_post_interaction' : 'like',
+          title: isGroupPost ? 'Reaction on Group Post' : 'New Like on Your Post',
+          body: `${actorDisplay} liked your Market Feed post.`,
+          targetType: 'post',
+          targetId: postId,
+          targetUrl: `/market-feed#post-${encodeURIComponent(postId)}`,
+          postId,
+          idempotencyKey: `like:${postId}:${user.id}`,
+        });
+      }
+    }
+
+    updatePostEngagementCounters(postId);
+    invalidateFeedRankingCache(user.id);
+    const cntRow = sqlite.prepare('SELECT COUNT(*) as cnt FROM feed_reactions WHERE post_id = ?').get(postId) as { cnt?: number };
+    res.json({ success: true, liked, likes_count: Number(cntRow?.cnt || 0) });
+  } catch (error) {
+    console.error('Error toggling post reaction:', error);
+    res.status(500).json({ success: false, error: 'Failed to update reaction.' });
+  }
+});
+
+/**
+ * POST /api/user/posts/:postId/save
+ * Toggles bookmark save state on a Market Feed post
+ */
+userRouter.post('/posts/:postId/save', (req: Request, res: Response): void => {
+  try {
+    const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found.' });
+      return;
+    }
+    const postId = String(req.params.postId || '').trim();
+    const existing = sqlite
+      .prepare('SELECT post_id FROM feed_saves WHERE post_id = ? AND user_id = ?')
+      .get(postId, user.id);
+
+    let saved = false;
+    if (existing) {
+      sqlite.prepare('DELETE FROM feed_saves WHERE post_id = ? AND user_id = ?').run(postId, user.id);
+      saved = false;
+    } else {
+      sqlite
+        .prepare('INSERT OR IGNORE INTO feed_saves (post_id, user_id, created_at) VALUES (?, ?, ?)')
+        .run(postId, user.id, new Date().toISOString());
+      saved = true;
+      const found = db.findPostById(postId);
+      if (found?.post?.tag) recordUserInterestSignal(user.id, 'tag', String(found.post.tag), 2.0);
+      if (found?.user?.id) recordUserInterestSignal(user.id, 'seller', `seller:${found.user.id}`, 1.6);
+    }
+
+    updatePostEngagementCounters(postId);
+    invalidateFeedRankingCache(user.id);
+    res.json({ success: true, saved });
+  } catch (error) {
+    console.error('Error toggling saved post:', error);
+    res.status(500).json({ success: false, error: 'Failed to save post.' });
+  }
+});
+
+/**
+ * POST /api/user/posts/:postId/share
+ * Records post share telemetry and triggers feed notification
+ */
+userRouter.post('/posts/:postId/share', (req: Request, res: Response): void => {
+  try {
+    const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found.' });
+      return;
+    }
+    const postId = String(req.params.postId || '').trim();
+    const shareId = `fsh_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+    sqlite
+      .prepare('INSERT INTO feed_shares (id, post_id, user_id, created_at) VALUES (?, ?, ?, ?)')
+      .run(shareId, postId, user.id, new Date().toISOString());
+
+    updatePostEngagementCounters(postId);
+    invalidateFeedRankingCache(user.id);
+
+    const found = db.findPostById(postId);
+    if (found?.post?.tag) recordUserInterestSignal(user.id, 'tag', String(found.post.tag), 1.8);
+    if (found?.user && found.user.id !== user.id) {
+      const actorDisplay = user.role === 'seller' ? user.store_name || user.name : user.name;
+      const isGroupPost = Boolean(found.post.group && String(found.post.group).trim() !== 'General Discussion');
+      createFeedNotification({
+        userId: found.user.id,
+        actorId: user.id,
+        actorName: actorDisplay,
+        actorAvatar: user.avatar || null,
+        eventType: isGroupPost ? 'group_post_interaction' : 'share',
+        title: isGroupPost ? 'Group Post Shared' : 'Your Post Was Shared',
+        body: `${actorDisplay} shared your Market Feed post.`,
+        targetType: 'post',
+        targetId: postId,
+        targetUrl: `/market-feed#post-${encodeURIComponent(postId)}`,
+        postId,
+        idempotencyKey: `share:${postId}:${user.id}`,
+      });
+    }
+
+    const cntRow = sqlite.prepare('SELECT COUNT(*) as cnt FROM feed_shares WHERE post_id = ?').get(postId) as { cnt?: number };
+    res.json({ success: true, shares_count: Number(cntRow?.cnt || 0) });
+  } catch (error) {
+    console.error('Error recording share:', error);
+    res.status(500).json({ success: false, error: 'Failed to record share.' });
+  }
+});
+
+/**
+ * POST /api/user/posts/:postId/hide
+ * Hides a post permanently from this viewer's feed
+ */
+userRouter.post('/posts/:postId/hide', (req: Request, res: Response): void => {
+  try {
+    const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found.' });
+      return;
+    }
+    const postId = String(req.params.postId || '').trim();
+    sqlite
+      .prepare('INSERT OR IGNORE INTO feed_hides (post_id, user_id, created_at) VALUES (?, ?, ?)')
+      .run(postId, user.id, new Date().toISOString());
+    invalidateFeedRankingCache(user.id);
+    res.json({ success: true, hidden: true });
+  } catch (error) {
+    console.error('Error hiding post:', error);
+    res.status(500).json({ success: false, error: 'Failed to hide post.' });
+  }
+});
+
+/**
+ * POST /api/user/posts/:postId/poll-vote
+ * Casts or switches a single-choice vote on a Market Feed poll
+ */
+userRouter.post('/posts/:postId/poll-vote', (req: Request, res: Response): void => {
+  try {
+    const user = db.findUserById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found.' });
+      return;
+    }
+
+    const optionId = String(req.body?.optionId || req.body?.option_id || '').trim();
+    const poll = castPollVote({
+      postId: req.params.postId,
+      user,
+      optionId,
+    });
+
+    res.json({
+      success: true,
+      poll,
+    });
+  } catch (error: any) {
+    const statusCode = Number(error?.statusCode) || 500;
+    res.status(statusCode).json({
+      success: false,
+      error: error?.message || 'Failed to record poll vote.',
+      code: error?.code,
+    });
+  }
+});
+
+/**
  * POST /api/user/posts/:postId/comments
- * Persists a comment on a Market Feed post (blocks feed_restricted users)
+ * Persists a comment on a Market Feed post (blocks feed_restricted users, phone numbers & external links)
  */
 userRouter.post('/posts/:postId/comments', (req: Request, res: Response): void => {
   try {
@@ -1532,10 +1991,12 @@ userRouter.post('/posts/:postId/comments', (req: Request, res: Response): void =
     }
 
     const content = String(req.body?.content || '').trim();
+    const linkContext = resolveAllowedLinkContextFromRequest(req);
     const comment = marketFeedReportService.createComment({
       postId: req.params.postId,
       user,
       content,
+      linkContext,
     });
 
     res.status(201).json({

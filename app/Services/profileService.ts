@@ -1,3 +1,5 @@
+import crypto from 'crypto';
+import { sqlite } from '../../database/drizzle';
 import { db, User, Product } from '../Repositories/db';
 import { marketFeedReportService } from './marketFeedReportService';
 import { getPublicSellerLevelInfo, getPublicSellerLevelMap, LevelTierKey } from './levelService';
@@ -45,6 +47,7 @@ export interface ProfilePayload {
     followingCount: number;
     postsCount: number;
     productsCount: number;
+    profileViewsCount: number;
   };
   followers: ProfileConnectionItem[];
   following: ProfileConnectionItem[];
@@ -52,6 +55,62 @@ export interface ProfilePayload {
   isOwnProfile: boolean;
   posts: any[];
   products: Product[];
+}
+
+export function getProfileViewsCount(profileUserId: string): number {
+  const uid = String(profileUserId || '').trim();
+  if (!uid) return 0;
+  try {
+    const row = sqlite
+      .prepare('SELECT COUNT(*) as cnt FROM profile_views WHERE profile_user_id = ?')
+      .get(uid) as { cnt?: number } | undefined;
+    return Number(row?.cnt || 0);
+  } catch {
+    return 0;
+  }
+}
+
+export function recordProfileView(
+  profileUserId: string,
+  viewerId?: string | null,
+  sessionKey?: string | null
+): boolean {
+  const targetId = String(profileUserId || '').trim();
+  const cleanViewerId = viewerId ? String(viewerId).trim() : null;
+  const cleanSessionKey = sessionKey ? String(sessionKey).trim().slice(0, 120) : null;
+
+  if (!targetId) return false;
+  if (cleanViewerId && cleanViewerId === targetId) return false;
+
+  try {
+    const cutoffIso = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    if (cleanViewerId) {
+      const recent = sqlite
+        .prepare(
+          'SELECT id FROM profile_views WHERE profile_user_id = ? AND viewer_id = ? AND created_at >= ? LIMIT 1'
+        )
+        .get(targetId, cleanViewerId, cutoffIso);
+      if (recent) return false;
+    } else if (cleanSessionKey) {
+      const recent = sqlite
+        .prepare(
+          'SELECT id FROM profile_views WHERE profile_user_id = ? AND viewer_id IS NULL AND session_key = ? AND created_at >= ? LIMIT 1'
+        )
+        .get(targetId, cleanSessionKey, cutoffIso);
+      if (recent) return false;
+    }
+
+    const id = `pv_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    sqlite
+      .prepare(
+        'INSERT INTO profile_views (id, profile_user_id, viewer_id, session_key, created_at) VALUES (?, ?, ?, ?, ?)'
+      )
+      .run(id, targetId, cleanViewerId, cleanSessionKey, new Date().toISOString());
+    return true;
+  } catch (err) {
+    console.error('[ProfileService] Failed recording profile view:', err);
+    return false;
+  }
 }
 
 function extractFollowingEntryId(entry: any): string {
@@ -120,8 +179,23 @@ export function buildPublicProfilePayload(
       .map((v) => v.trim().toLowerCase())
   );
 
-  // 1. Compute real Followers dynamically from DB users' following_sellers
+  // 1. Compute real Followers dynamically from user_follows + DB users' following_sellers
   const followersMap = new Map<string, ProfileConnectionItem>();
+  try {
+    const dbFollowerRows = sqlite
+      .prepare('SELECT follower_id, created_at FROM user_follows WHERE following_id = ?')
+      .all(target.id) as Array<{ follower_id: string; created_at: string }>;
+    for (const row of dbFollowerRows) {
+      const followerUser = db.findUserById(String(row.follower_id));
+      if (followerUser && followerUser.id !== target.id && !followerUser.is_banned) {
+        followersMap.set(
+          followerUser.id,
+          toConnectionItem(followerUser, sellerLevels, row.created_at)
+        );
+      }
+    }
+  } catch {}
+
   for (const candidate of allUsers) {
     if (!candidate || candidate.id === target.id || candidate.is_banned) continue;
     if (!Array.isArray(candidate.following_sellers)) continue;
@@ -145,8 +219,23 @@ export function buildPublicProfilePayload(
   }
   const followers = Array.from(followersMap.values());
 
-  // 2. Compute real Following list from target.following_sellers enriched with live DB records
+  // 2. Compute real Following list from user_follows + target.following_sellers enriched with live DB records
   const followingMap = new Map<string, ProfileConnectionItem>();
+  try {
+    const dbFollowingRows = sqlite
+      .prepare('SELECT following_id, created_at FROM user_follows WHERE follower_id = ?')
+      .all(target.id) as Array<{ following_id: string; created_at: string }>;
+    for (const row of dbFollowingRows) {
+      const followedUser = db.findUserById(String(row.following_id));
+      if (followedUser && followedUser.id !== target.id && !followedUser.is_banned) {
+        followingMap.set(
+          followedUser.id,
+          toConnectionItem(followedUser, sellerLevels, row.created_at)
+        );
+      }
+    }
+  } catch {}
+
   if (Array.isArray(target.following_sellers)) {
     for (const entry of target.following_sellers) {
       const entryId = extractFollowingEntryId(entry);
@@ -300,6 +389,7 @@ export function buildPublicProfilePayload(
       followingCount: following.length,
       postsCount: userPosts.length,
       productsCount: userProducts.length,
+      profileViewsCount: getProfileViewsCount(target.id),
     },
     followers,
     following,

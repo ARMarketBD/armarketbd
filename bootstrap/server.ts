@@ -42,17 +42,25 @@ import {
 import {
   getTrendingProducts,
   getTopRatedProducts,
+  getPopularBrands,
 } from '../app/Services/productRankingService';
+import { buildPublicSellersDirectory } from '../app/Services/publicSellerService';
 import {
   startSellerDeductionScheduler,
   stopSellerDeductionScheduler,
 } from '../app/Services/sellerDeductionService';
+import { ensureMarketFeedSynced } from '../app/Services/marketFeedSyncService';
+import {
+  startMarketFeedWorker,
+  stopMarketFeedWorker,
+} from '../app/Services/marketFeedNotificationService';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function startServer() {
   ensureLocationsSeeded();
+  ensureMarketFeedSynced();
   const app = express();
 
   // Trust proxy for secure cookie handling in Cloud Run / reverse proxies
@@ -250,103 +258,6 @@ async function startServer() {
     }
   });
 
-  // Public endpoint for approved sellers directory
-  app.get('/api/sellers/public', (_req, res) => {
-    try {
-      const approvedSellers = db
-        .getAllSellers()
-        .filter((s) => s.seller_status === 'approved' && !s.is_banned);
-      const { sellerLevels } = getPublicSellerLevelMap();
-      const allProducts = db.getAllProducts();
-      const allOrders = db.getAllOrders();
-      const allReviews = db.getAllReviews();
-
-      const productsById = new Map(allProducts.map((p) => [p.id, p]));
-
-      const enrichedSellers = approvedSellers.map((seller) => {
-        const activeProducts = allProducts.filter(
-          (p) =>
-            p.seller_id === seller.id &&
-            p.status !== 'draft' &&
-            p.status !== 'archived'
-        );
-
-        const categoryCounts = new Map<string, number>();
-        for (const prod of activeProducts) {
-          const cat = prod.category || 'General';
-          categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
-        }
-        let primaryCategory = 'General Marketplace';
-        let maxCount = -1;
-        for (const [cat, count] of categoryCounts.entries()) {
-          if (count > maxCount) {
-            maxCount = count;
-            primaryCategory = cat;
-          }
-        }
-
-        const sellerOrders = allOrders.filter(
-          (o) =>
-            Array.isArray(o.items) &&
-            o.items.some((item: any) => {
-              const prod = productsById.get(item.product_id);
-              return prod && prod.seller_id === seller.id;
-            }) &&
-            o.status !== 'cancelled' &&
-            o.status !== 'refunded'
-        );
-
-        const totalRevenue = sellerOrders.reduce((sum, o) => {
-          const matchingItems = (o.items || []).filter((item: any) => {
-            const prod = productsById.get(item.product_id);
-            return prod && prod.seller_id === seller.id;
-          });
-          const itemSubtotal = matchingItems.reduce(
-            (sub: number, it: any) => sub + Number(it.price || 0) * Number(it.quantity || 1),
-            0
-          );
-          return sum + itemSubtotal;
-        }, 0);
-
-        const sellerReviews = allReviews.filter((r) => {
-          if (r.seller_id === seller.id) return true;
-          const prod = r.product_id ? productsById.get(r.product_id) : undefined;
-          return prod && prod.seller_id === seller.id;
-        });
-
-        const avgRating =
-          sellerReviews.length > 0
-            ? Number(
-                (
-                  sellerReviews.reduce((acc, r) => acc + Number(r.rating || 5), 0) /
-                  sellerReviews.length
-                ).toFixed(1)
-              )
-            : 4.9;
-
-        const levelInfo = sellerLevels[seller.id];
-        const sellerAny = seller as any;
-        return {
-          ...seller,
-          primary_category: primaryCategory,
-          total_products: activeProducts.length,
-          total_orders: sellerOrders.length,
-          total_sales: totalRevenue,
-          rating: avgRating,
-          reviews_count: sellerReviews.length,
-          seller_level: levelInfo?.level || sellerAny.seller_level || 'Bronze',
-          seller_level_label: levelInfo?.label || 'Bronze Merchant',
-          seller_badge_url: levelInfo?.badgeUrl || sellerAny.seller_badge_url || null,
-        };
-      });
-
-      res.json({ success: true, sellers: enrichedSellers });
-    } catch (err) {
-      console.error('Error fetching public sellers:', err);
-      res.status(500).json({ success: false, error: 'Failed to fetch public sellers.' });
-    }
-  });
-
   // Public endpoint for Seller Level badge assets & seller tier map (strictly non-PII, no KYC data, no Customer levels)
   app.get('/api/levels/public-badges', (_req, res) => {
     try {
@@ -404,116 +315,7 @@ async function startServer() {
   // Public endpoint for all approved sellers in the database with real marketplace metrics
   app.get('/api/sellers/public', (req, res) => {
     try {
-      const approvedSellers = db
-        .getAllSellers()
-        .filter((s) => s.seller_status === 'approved' && !s.is_banned);
-      const { sellerLevels } = getPublicSellerLevelMap();
-      const allProducts = db.getAllProducts();
-      const allOrders = db.getAllOrders();
-      const allReviews = db.getAllReviews();
-
-      const productsById = new Map(allProducts.map((p) => [p.id, p]));
-
-      const enrichedSellers = approvedSellers.map((seller) => {
-        const activeProducts = allProducts.filter(
-          (p) =>
-            p.seller_id === seller.id &&
-            p.status !== 'draft' &&
-            p.status !== 'archived'
-        );
-
-        // Determine primary product category for clean storefront sub-label
-        const categoryCounts = new Map<string, number>();
-        for (const prod of activeProducts) {
-          const cat = String(prod.category || '').trim();
-          if (cat) {
-            categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
-          }
-        }
-        let primaryCategory = '';
-        let maxCatCount = 0;
-        for (const [cat, count] of categoryCounts.entries()) {
-          if (count > maxCatCount) {
-            maxCatCount = count;
-            primaryCategory = cat;
-          }
-        }
-
-        // Count real non-cancelled, non-returned orders involving this seller
-        let salesCount = 0;
-        for (const order of allOrders) {
-          const st = String(order.status || '').trim().toLowerCase();
-          const ivr = String((order as any).ivr_status || '').trim().toLowerCase();
-          const courierSt = String((order as any).courier_dispatch?.courier_status || '')
-            .trim()
-            .toLowerCase();
-          const isExcluded =
-            st === 'cancelled' ||
-            st === 'canceled' ||
-            st === 'rejected' ||
-            st === 'returned' ||
-            st === 'rto' ||
-            ivr === 'cancelled' ||
-            courierSt === 'cancelled';
-          if (isExcluded) continue;
-
-          const isDirectSeller = (order as any).seller_id === seller.id;
-          const hasMatchingItem =
-            Array.isArray(order.items) &&
-            order.items.some((item) => {
-              if (item.seller_id === seller.id) return true;
-              const prod = productsById.get(item.product_id);
-              return prod?.seller_id === seller.id || (isDirectSeller && !item.seller_id);
-            });
-
-          if (hasMatchingItem || isDirectSeller) {
-            salesCount += 1;
-          }
-        }
-
-        // Compute real published rating and review count for this seller's catalog
-        const sellerReviews = allReviews.filter((rev) => {
-          if (rev.status === 'unpublished') return false;
-          if (rev.seller_id === seller.id) return true;
-          const prod = productsById.get(rev.product_id);
-          return prod?.seller_id === seller.id;
-        });
-
-        const reviewsCount = sellerReviews.length;
-        const avgRating =
-          reviewsCount > 0
-            ? Number(
-                (
-                  sellerReviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) /
-                  reviewsCount
-                ).toFixed(1)
-              )
-            : 0;
-
-        const levelInfo = sellerLevels[seller.id];
-        return {
-          id: seller.id,
-          name: seller.name,
-          store_name: seller.store_name,
-          store_description: seller.store_description,
-          business_type: seller.business_type,
-          seller_status: seller.seller_status,
-          seller_level: levelInfo?.level || 'unqualified',
-          seller_level_label: levelInfo?.label || 'Bronze – Not Qualified',
-          seller_badge_url: levelInfo?.badgeUrl || null,
-          is_locked: Boolean(seller.is_locked),
-          shop_id: seller.shop_id,
-          avatar: seller.avatar,
-          address: seller.address,
-          created_at: seller.created_at,
-          productCount: activeProducts.length,
-          salesCount,
-          totalSalesAmount: seller.totalSalesAmount,
-          rating: avgRating,
-          reviewsCount,
-          primaryCategory,
-        };
-      });
+      const enrichedSellers = buildPublicSellersDirectory();
 
       const pq = parsePaginationQuery(req);
       if (pq.isPaginated) {
@@ -593,6 +395,22 @@ async function startServer() {
       res.json({ success: true, brands: dbBrands });
     } catch (err) {
       res.status(500).json({ error: 'Failed to retrieve brands' });
+    }
+  });
+
+  // Public endpoint for Popular Brands sorted descending by sales / order popularity with safe fallback
+  app.get('/api/brands/popular', (req, res) => {
+    try {
+      const rawLimit = req.query.limit !== undefined ? Number(req.query.limit) : undefined;
+      const limit =
+        rawLimit !== undefined && Number.isFinite(rawLimit) && rawLimit > 0
+          ? Math.min(100, Math.floor(rawLimit))
+          : undefined;
+      const popularBrands = getPopularBrands(limit);
+      res.json({ success: true, brands: popularBrands });
+    } catch (err) {
+      console.error('Error fetching popular brands:', err);
+      res.status(500).json({ success: false, error: 'Failed to retrieve popular brands' });
     }
   });
 
@@ -844,6 +662,8 @@ async function startServer() {
     startNotificationQueueWorker();
     // Start 15-minute Seller Automatic Deduction scheduler
     startSellerDeductionScheduler();
+    // Start 30-second Market Feed poll expiry & notification worker
+    startMarketFeedWorker();
   });
 
   // Attach Real-Time Live Chat WebSocket Server on /ws/chat
@@ -860,6 +680,7 @@ async function startServer() {
 
     stopNotificationQueueWorker();
     stopSellerDeductionScheduler();
+    stopMarketFeedWorker();
 
     try {
       if (viteInstance && typeof viteInstance.close === 'function') {

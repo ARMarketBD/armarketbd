@@ -307,3 +307,424 @@ export function getTopRatedProducts(limit = 20): Product[] {
 
   return result.slice(0, limit);
 }
+
+export interface PopularBrandRecord {
+  id: string;
+  name: string;
+  slug: string;
+  logo: string;
+  wordmark: string;
+  logo_url?: string;
+  origin: string;
+  category: string;
+  description: string;
+  productsCount: number;
+  activeProductsCount: number;
+  soldQuantity: number;
+  orderCount: number;
+  salesRevenue: number;
+  is_active: boolean;
+  is_featured: boolean;
+}
+
+const DEFAULT_BRAND_CATALOG: Array<{
+  id: string;
+  name: string;
+  slug: string;
+  wordmark: string;
+  origin: string;
+  category: string;
+  description: string;
+  productsCount: number;
+  logo_url?: string;
+  is_featured?: boolean;
+  aliases?: string[];
+}> = [
+  {
+    id: 'brand-samsung',
+    name: 'Samsung',
+    slug: 'samsung-global',
+    wordmark: 'SAMSUNG',
+    origin: 'South Korea',
+    category: 'Electronics & Mobiles',
+    description: 'Global technological leader delivering premium smartphones, televisions, and smart eco-devices.',
+    productsCount: 1120,
+    is_featured: true,
+    aliases: ['samsung'],
+  },
+  {
+    id: 'brand-bosch',
+    name: 'Bosch B2B',
+    slug: 'bosch-b2b',
+    wordmark: 'BOSCH',
+    origin: 'Germany',
+    category: 'Industrial & Tools',
+    description: 'Precision German industrial power tools, commercial appliances, and B2B engineering equipment.',
+    productsCount: 940,
+    is_featured: true,
+    aliases: ['bosch', 'bosch b2b'],
+  },
+  {
+    id: 'brand-walton',
+    name: 'Walton',
+    slug: 'walton-bd',
+    wordmark: 'WALTON',
+    origin: 'Bangladesh',
+    category: 'Electronics & Gadgets',
+    description: 'Pioneering electronics and smart home appliances enterprise with official Bangladesh warranty.',
+    productsCount: 890,
+    is_featured: true,
+    aliases: ['walton'],
+  },
+  {
+    id: 'brand-sony',
+    name: 'Sony',
+    slug: 'sony-global',
+    wordmark: 'SONY',
+    origin: 'Japan',
+    category: 'Audio & Cameras',
+    description: 'Celebrated leader in audio fidelity, mirrorless Alpha cameras, and PlayStation gaming gear.',
+    productsCount: 890,
+    is_featured: true,
+    aliases: ['sony'],
+  },
+  {
+    id: 'brand-apple',
+    name: 'Apple',
+    slug: 'apple-official-store',
+    wordmark: 'APPLE',
+    origin: 'USA',
+    category: 'Tech & Laptops',
+    description: 'Iconic consumer electronics powerhouse known for iPhones, MacBooks, iPads, and Watch gear.',
+    productsCount: 750,
+    is_featured: true,
+    aliases: ['apple'],
+  },
+  {
+    id: 'brand-nike',
+    name: 'Nike',
+    slug: 'nike-bd',
+    wordmark: 'NIKE',
+    origin: 'USA',
+    category: 'Sports & Sneakers',
+    description: 'World benchmark in athletic performance footwear, sports apparel, and training accessories.',
+    productsCount: 640,
+    is_featured: true,
+    aliases: ['nike'],
+  },
+  {
+    id: 'brand-aarong',
+    name: 'Aarong',
+    slug: 'aarong-craft-bd',
+    wordmark: 'AARONG',
+    origin: 'Bangladesh',
+    category: 'Fashion & Handloom',
+    description: 'World-famous fair-trade social enterprise showcasing handcrafted traditional Bangladeshi textiles and attire.',
+    productsCount: 640,
+    is_featured: true,
+    aliases: ['aarong'],
+  },
+  {
+    id: 'brand-philips',
+    name: 'Philips Global',
+    slug: 'philips-global',
+    wordmark: 'PHILIPS',
+    origin: 'Netherlands',
+    category: 'Home & Personal Care',
+    description: 'Trusted Dutch consumer lifestyle, healthcare, and personal grooming electronics.',
+    productsCount: 610,
+    is_featured: true,
+    aliases: ['philips', 'philips global'],
+  },
+  {
+    id: 'brand-adidas',
+    name: 'Adidas',
+    slug: 'adidas-bd',
+    wordmark: 'ADIDAS',
+    origin: 'Germany',
+    category: 'Athletic Gear',
+    description: 'Iconic three-stripes performance athletics and street lifestyle footwear collection.',
+    productsCount: 520,
+    is_featured: false,
+    aliases: ['adidas'],
+  },
+  {
+    id: 'brand-bata',
+    name: 'Bata',
+    slug: 'bata-shoes-bd',
+    wordmark: 'BATA',
+    origin: 'Bangladesh / Global',
+    category: 'Shoes & Accessories',
+    description: 'Renowned worldwide shoe collection tailored for comfort, durability, and daily elegance.',
+    productsCount: 510,
+    is_featured: true,
+    aliases: ['bata'],
+  },
+  {
+    id: 'brand-xiaomi',
+    name: 'Xiaomi',
+    slug: 'xiaomi-global',
+    wordmark: 'XIAOMI',
+    origin: 'China',
+    category: 'Smart Gadgets & Eco',
+    description: 'High-value smart ecosystems spanning smartphones, smartwatches, and smart home IoT.',
+    productsCount: 470,
+    is_featured: true,
+    aliases: ['xiaomi', 'redmi'],
+  },
+  {
+    id: 'brand-lg',
+    name: 'LG Electronics',
+    slug: 'lg-electronics-bd',
+    wordmark: 'LG',
+    origin: 'South Korea',
+    category: 'Home Appliances',
+    description: 'Intelligent life technologies including OLED TVs, inverter refrigerators, and washer appliances.',
+    productsCount: 430,
+    is_featured: false,
+    aliases: ['lg', 'lg electronics'],
+  },
+  {
+    id: 'brand-ar-craft',
+    name: 'AR Craft',
+    slug: 'ar-craft-bd',
+    wordmark: 'AR CRAFT',
+    origin: 'Bangladesh',
+    category: 'Ceramics & Handcrafts',
+    description: 'Premier heritage Bangladeshi handcrafted ceramics, terracotta, and artisan home decor.',
+    productsCount: 420,
+    is_featured: true,
+    aliases: ['ar craft'],
+  },
+  {
+    id: 'brand-apex',
+    name: 'Apex',
+    slug: 'apex-footwear-bd',
+    wordmark: 'APEX',
+    origin: 'Bangladesh',
+    category: 'Footwear & Leather',
+    description: 'Leading authentic leather footwear and modern lifestyle accessories manufacturer in Bangladesh.',
+    productsCount: 380,
+    is_featured: true,
+    aliases: ['apex'],
+  },
+];
+
+function slugifyBrandName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/[^\w\s-]/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function getPopularBrands(limit?: number): PopularBrandRecord[] {
+  const brandMap = new Map<string, PopularBrandRecord>();
+  const aliasToKey = new Map<string, string>();
+  const orderIdsByBrand = new Map<string, Set<string>>();
+
+  const registerAlias = (alias: string, key: string) => {
+    const clean = alias.trim().toLowerCase();
+    if (clean) aliasToKey.set(clean, key);
+  };
+
+  for (const b of DEFAULT_BRAND_CATALOG) {
+    const key = b.name.toLowerCase();
+    brandMap.set(key, {
+      id: b.id,
+      name: b.name,
+      slug: b.slug,
+      logo: b.wordmark,
+      wordmark: b.wordmark,
+      logo_url: b.logo_url,
+      origin: b.origin,
+      category: b.category,
+      description: b.description,
+      productsCount: b.productsCount,
+      activeProductsCount: 0,
+      soldQuantity: 0,
+      orderCount: 0,
+      salesRevenue: 0,
+      is_active: true,
+      is_featured: Boolean(b.is_featured),
+    });
+    registerAlias(b.name, key);
+    registerAlias(b.wordmark, key);
+    for (const al of b.aliases || []) registerAlias(al, key);
+  }
+
+  // Merge persisted rows from SQLite brands table if present
+  try {
+    const dbBrandRows = sqlite.prepare('SELECT * FROM brands').all() as Array<{
+      id: string;
+      name: string;
+      slug: string;
+      logo_url?: string | null;
+      is_active?: number | null;
+    }>;
+    for (const row of dbBrandRows) {
+      const cleanName = String(row?.name || '').trim();
+      if (!cleanName) continue;
+      const resolvedKey = aliasToKey.get(cleanName.toLowerCase()) || cleanName.toLowerCase();
+      const existing = brandMap.get(resolvedKey);
+      if (existing) {
+        if (row.logo_url) existing.logo_url = row.logo_url;
+        if (row.is_active === 0) existing.is_active = false;
+      } else {
+        brandMap.set(resolvedKey, {
+          id: row.id || `brand-${slugifyBrandName(cleanName)}`,
+          name: cleanName,
+          slug: row.slug || `${slugifyBrandName(cleanName)}-bd`,
+          logo: cleanName.toUpperCase(),
+          wordmark: cleanName.toUpperCase(),
+          logo_url: row.logo_url || undefined,
+          origin: 'Bangladesh',
+          category: 'Marketplace Brand',
+          description: `Authentic ${cleanName} products on AR Market BD.`,
+          productsCount: 0,
+          activeProductsCount: 0,
+          soldQuantity: 0,
+          orderCount: 0,
+          salesRevenue: 0,
+          is_active: row.is_active !== 0,
+          is_featured: false,
+        });
+        registerAlias(cleanName, resolvedKey);
+      }
+    }
+  } catch {
+    // Ignore if brands table is unavailable
+  }
+
+  const ensureBrandEntry = (rawBrandName: string): string | null => {
+    const clean = String(rawBrandName || '').trim();
+    if (!clean) return null;
+    const lower = clean.toLowerCase();
+    const existingKey = aliasToKey.get(lower);
+    if (existingKey && brandMap.has(existingKey)) {
+      return existingKey;
+    }
+    const slug = slugifyBrandName(clean);
+    brandMap.set(lower, {
+      id: `brand-${slug || Date.now()}`,
+      name: clean,
+      slug: `${slug || 'brand'}-bd`,
+      logo: clean.toUpperCase(),
+      wordmark: clean.toUpperCase(),
+      origin: 'Global',
+      category: 'Verified Brand',
+      description: `Authentic ${clean} collection on AR Market BD.`,
+      productsCount: 0,
+      activeProductsCount: 0,
+      soldQuantity: 0,
+      orderCount: 0,
+      salesRevenue: 0,
+      is_active: true,
+      is_featured: false,
+    });
+    registerAlias(clean, lower);
+    return lower;
+  };
+
+  // Compile safe whole-word patterns for title fallback matching when product.brand is unset
+  const titleMatchers = Array.from(aliasToKey.entries())
+    .filter(([alias]) => alias.length >= 2)
+    .sort((a, b) => b[0].length - a[0].length)
+    .map(([alias, key]) => ({
+      key,
+      regex: new RegExp(`\\b${escapeRegExp(alias)}\\b`, 'i'),
+    }));
+
+  const resolveBrandKey = (explicitBrand?: unknown, title?: unknown): string | null => {
+    const cleanExplicit = String(explicitBrand || '').trim();
+    if (cleanExplicit) {
+      return ensureBrandEntry(cleanExplicit);
+    }
+    const cleanTitle = String(title || '').trim();
+    if (cleanTitle) {
+      for (const m of titleMatchers) {
+        if (m.regex.test(cleanTitle)) {
+          return m.key;
+        }
+      }
+    }
+    return null;
+  };
+
+  const allProducts = db.getAllProducts();
+  const productsById = new Map<string, Product>();
+  for (const p of allProducts) {
+    if (!p?.id) continue;
+    productsById.set(p.id, p);
+    const st = String(p.status || '').trim().toLowerCase();
+    if (st === 'draft' || st === 'archived') continue;
+    const bKey = resolveBrandKey((p as any).brand, p.title);
+    if (bKey) {
+      const entry = brandMap.get(bKey);
+      if (entry) {
+        entry.activeProductsCount += 1;
+        entry.productsCount = Math.max(entry.productsCount, entry.activeProductsCount);
+      }
+    }
+  }
+
+  const allOrders = db.getAllOrders();
+  for (const order of allOrders) {
+    if (!order) continue;
+    const st = String(order.status || '').trim().toLowerCase();
+    if (st === 'cancelled' || st === 'returned' || st === 'r0' || st === 'refunded') continue;
+
+    for (const item of order.items || []) {
+      if (!item) continue;
+      const prod = item.product_id ? productsById.get(item.product_id) : undefined;
+      const bKey = resolveBrandKey((item as any).brand || (prod as any)?.brand, (item as any).title || prod?.title);
+      if (!bKey) continue;
+      const entry = brandMap.get(bKey);
+      if (!entry) continue;
+
+      const rawQty = Number(item.quantity);
+      const qty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 1;
+      const rawPrice = Number(item.price ?? prod?.price ?? 0);
+      const revenue = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice * qty : 0;
+
+      entry.soldQuantity += qty;
+      entry.salesRevenue = Number((entry.salesRevenue + revenue).toFixed(2));
+
+      let orderSet = orderIdsByBrand.get(bKey);
+      if (!orderSet) {
+        orderSet = new Set<string>();
+        orderIdsByBrand.set(bKey, orderSet);
+      }
+      if (order.id) {
+        orderSet.add(order.id);
+      }
+    }
+  }
+
+  for (const [bKey, orderSet] of orderIdsByBrand.entries()) {
+    const entry = brandMap.get(bKey);
+    if (entry) {
+      entry.orderCount = orderSet.size;
+    }
+  }
+
+  const sorted = Array.from(brandMap.values())
+    .filter((b) => b.is_active !== false)
+    .sort((a, b) => {
+      if (b.soldQuantity !== a.soldQuantity) return b.soldQuantity - a.soldQuantity;
+      if (b.orderCount !== a.orderCount) return b.orderCount - a.orderCount;
+      if (b.salesRevenue !== a.salesRevenue) return b.salesRevenue - a.salesRevenue;
+      if (b.activeProductsCount !== a.activeProductsCount) {
+        return b.activeProductsCount - a.activeProductsCount;
+      }
+      if (b.productsCount !== a.productsCount) return b.productsCount - a.productsCount;
+      return a.name.localeCompare(b.name);
+    });
+
+  return typeof limit === 'number' && limit > 0 ? sorted.slice(0, limit) : sorted;
+}

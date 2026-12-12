@@ -105,6 +105,10 @@ describe('FeaturedSellers Home Page Section', () => {
     // Clicking View Profile navigates to the selected seller's profile
     const profileButtons = screen.getAllByRole('button', { name: 'View Profile' });
     expect(profileButtons.length).toBe(2);
+    const firstCard = screen.getByTestId('featured-seller-card-seller_verified_1');
+    expect(firstCard.className).toContain('p-4 sm:p-7');
+    expect(firstCard.parentElement?.className).toContain('w-[240px] sm:w-[340px]');
+
     fireEvent.click(profileButtons[0]);
 
     await waitFor(() => {
