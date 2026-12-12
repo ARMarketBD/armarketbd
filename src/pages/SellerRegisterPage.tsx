@@ -376,15 +376,22 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                           <button
                             key={type}
                             type="button"
-                            onClick={() => onNavigatePage(`register-${type}`, `/register/${type}`)}
+                            disabled
                             aria-pressed={isSelected}
-                            className={`min-h-[54px] rounded-2xl border px-2 text-sm font-bold transition ${isSelected ? 'border-[#078F85] bg-[#DDF7F2] text-[#087C75] shadow-sm' : 'border-[#BFE5DF] bg-white text-slate-600 hover:border-[#078F85] hover:text-[#07877E]'}`}
+                            aria-label={`${label} business type (locked)`}
+                            className={`min-h-[54px] cursor-not-allowed rounded-2xl border px-2 text-sm font-bold opacity-100 ${isSelected ? 'border-[#078F85] bg-[#DDF7F2] text-[#087C75] shadow-sm' : 'border-slate-200 bg-slate-50 text-slate-400'}`}
                           >
-                            {label}
+                            <span className="inline-flex items-center justify-center gap-1.5">
+                              {label}
+                              {isSelected && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
+                            </span>
                           </button>
                         );
                       })}
                     </div>
+                    <p className="mt-2 px-1 text-xs text-slate-500">
+                      Business type is locked after selection. To choose a different type, use “Change Category” above.
+                    </p>
                   </div>
 
                   {/* STORE NAME */}
