@@ -23,6 +23,9 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { OtpInputBoxes } from '../components/OtpInputBoxes';
+import retailerSellerImage from '../assets/images/seller_welcome_3d_1793354534831.jpg';
+import wholesalerSellerImage from '../assets/images/wholesale_bulk_supplies_1790256947667.jpg';
+import importerSellerImage from '../assets/images/special_offer_global_imports_1790627775866.jpg';
 
 interface BecomeSellerPageProps {
   onNavigatePage: (pageId: string, urlPath?: string) => void;
@@ -229,172 +232,100 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
     {
       key: 'Retailer',
       title: 'Retailer',
-      subtitle: 'Individual items to consumers',
-      badge: 'B2C Direct Sales',
       icon: ShoppingBag,
-      accentColor: 'from-teal-600 to-teal-800',
-      badgeBg: 'bg-teal-50 text-teal-800 border-teal-200',
-      description:
-        'Ideal for individual artisans, boutiques, and retail brand owners selling single units directly to consumers across Bangladesh.',
-      features: [
-        'Direct-to-consumer digital storefront',
-        'Flexible single-unit pricing & instant checkout',
-        'Automated nationwide courier logistics integration',
-        'Standard Escrow Payment Protection on delivery',
-      ],
+      image: retailerSellerImage,
+      imageAlt: 'Retail shopping experience',
     },
     {
       key: 'Wholesaler',
       title: 'Wholesaler',
-      subtitle: 'Bulk quantities to businesses',
-      badge: 'B2B Wholesale & Factory',
       icon: Building2,
-      accentColor: 'from-[#008080] to-[#004D40]',
-      badgeBg: 'bg-teal-100/80 text-[#008080] border-teal-300',
-      description:
-        'Designed for manufacturers, mills, and large-scale distributors offering bulk volume pricing and Minimum Order Quantity (MOQ) controls.',
-      features: [
-        'Custom Minimum Order Quantity (MOQ) rules',
-        'Tiered volume pricing & bulk quote requests',
-        'Verified corporate & merchant buyer inquiries',
-        'Milestone-based Escrow payment protection',
-      ],
+      image: wholesalerSellerImage,
+      imageAlt: 'Wholesale warehouse and bulk supplies',
     },
     {
       key: 'Importer',
       title: 'Importer',
-      subtitle: 'Supply international goods locally',
-      badge: 'Cross-Border & Imports',
       icon: Globe,
-      accentColor: 'from-slate-800 to-slate-950',
-      badgeBg: 'bg-slate-100 text-slate-800 border-slate-300',
-      description:
-        'Tailored for international trade agents, foreign suppliers, and customs-cleared distributors bringing imported goods to local markets.',
-      features: [
-        'Verified Customs-Cleared Vendor Badge',
-        'Foreign trade license verification badge',
-        'Bulk regional distribution channel access',
-        'Multi-currency price listing & port logistics support',
-      ],
+      image: importerSellerImage,
+      imageAlt: 'International import and shipping',
     },
   ];
 
   return (
-    <div className="py-12 bg-[#F8FAFA] min-h-[calc(100vh-200px)] font-sans">
-      <div className="max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-4 space-y-10">
-        
+    <div className="relative min-h-[calc(100vh-200px)] overflow-hidden bg-[#F8FBFA] py-8 sm:py-10 font-sans">
+      {/* Soft, restrained background accents */}
+      <div className="pointer-events-none absolute -left-28 -top-28 h-80 w-80 rounded-full bg-[#DDF5F1]/70 blur-2xl" />
+      <div className="pointer-events-none absolute -right-28 top-20 h-80 w-80 rounded-full bg-[#E8F7F5]/80 blur-3xl" />
+
+      <div className="relative mx-auto max-w-[1600px] space-y-8 px-4 sm:px-6 lg:px-10">
         {/* Navigation Breadcrumb */}
         <div className="flex items-center gap-2 text-xs text-slate-500">
           <button
             onClick={() => onNavigatePage('home', '/')}
-            className="hover:text-[#008080] transition-colors cursor-pointer flex items-center gap-1"
+            className="flex cursor-pointer items-center gap-1 transition-colors hover:text-[#008080]"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5" />
             <span>Home</span>
           </button>
-          <span>/</span>
-          <span className="text-[#008080] font-semibold">Become a Seller</span>
+          <span className="text-slate-300">/</span>
+          <span className="font-semibold text-[#008080]">Become a Seller</span>
         </div>
 
-        {/* Hero Section */}
-        <div className="text-center max-w-3xl mx-auto space-y-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#008080]/10 border border-[#008080]/20 text-[#008080] text-xs font-bold uppercase tracking-wider">
-            <Sparkles className="w-4 h-4 text-[#008080]" />
+        {/* Minimal seller-program heading */}
+        <div className="mx-auto max-w-3xl space-y-5 pb-1 text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#008080]/25 bg-white/80 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#008080] shadow-sm shadow-[#008080]/5">
+            <ShieldCheck className="h-4 w-4" />
             <span>AR Market BD Seller Program</span>
           </div>
-
-          <h1 className="text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight font-display leading-tight">
-            Choose Seller Category
+          <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-5xl">
+            Choose <span className="bg-gradient-to-r from-[#006B68] to-[#00A39A] bg-clip-text text-transparent">Seller Category</span>
           </h1>
-
-          <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl mx-auto">
-            Select your vendor business model to unlock specialized marketplace features, bulk wholesale pricing tools, or customs-cleared trade badges.
-          </p>
+          <div className="mx-auto h-1 w-20 rounded-full bg-[#009B91]" />
         </div>
 
-        {/* Category Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        {/* Three visual-first category cards */}
+        <div className="mx-auto grid max-w-[1480px] grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 lg:gap-7">
           {categories.map((cat) => {
             const IconComp = cat.icon;
             return (
-              <div
+              <button
                 key={cat.key}
-                className="bg-white rounded-3xl border border-slate-200/90 hover:border-[#008080] shadow-sm hover:shadow-2xl transition-all duration-300 flex flex-col justify-between overflow-hidden group"
+                type="button"
+                onClick={() => handleGetStarted(cat.key)}
+                aria-label={`Get started as ${cat.title}`}
+                className="group relative isolate flex min-h-[390px] w-full cursor-pointer flex-col overflow-hidden rounded-[28px] border border-[#DCEBE8] bg-white text-left shadow-[0_8px_26px_rgba(12,75,70,0.07)] transition-all duration-300 hover:-translate-y-1 hover:border-[#8CCBC3] hover:shadow-[0_18px_38px_rgba(12,75,70,0.13)] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#008080]/20 sm:min-h-[410px]"
               >
-                <div>
-                  {/* Card Header Banner */}
-                  <div className={`p-6 bg-gradient-to-br ${cat.accentColor} text-white relative overflow-hidden`}>
-                    <div className="absolute top-0 right-0 -mt-4 -mr-4 w-28 h-28 bg-white/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-500" />
-                    
-                    <div className="flex items-start justify-between gap-4 mb-4 relative z-10">
-                      <div className="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center text-white ring-1 ring-white/20 shadow-inner">
-                        <IconComp className="w-6 h-6" />
-                      </div>
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/20 text-white border border-white/30 backdrop-blur-sm">
-                        {cat.badge}
-                      </span>
-                    </div>
-
-                    <h3 className="text-2xl font-bold font-display leading-snug">{cat.title}</h3>
-                    <p className="text-xs text-white/80 font-medium mt-1">{cat.subtitle}</p>
+                <div className="relative min-h-[310px] flex-1 overflow-hidden bg-[#EAF6F4]">
+                  <img
+                    src={cat.image}
+                    alt={cat.imageAlt}
+                    className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.045]"
+                    loading="lazy"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#064E4A]/35 via-transparent to-white/10" />
+                  <div className="absolute left-5 top-5 flex h-14 w-14 items-center justify-center rounded-full border border-white/80 bg-white/90 text-[#007F78] shadow-[0_6px_22px_rgba(0,90,82,0.14)] backdrop-blur-sm sm:left-6 sm:top-6 sm:h-16 sm:w-16">
+                    <IconComp className="h-7 w-7 stroke-[1.8]" />
                   </div>
-
-                  {/* Card Content */}
-                  <div className="p-6 space-y-6">
-                    <p className="text-xs text-slate-600 leading-relaxed">
-                      {cat.description}
-                    </p>
-
-                    <div className="space-y-2.5 pt-2 border-t border-slate-100">
-                      <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                        Key Capabilities:
-                      </span>
-                      {cat.features.map((feat, idx) => (
-                        <div key={idx} className="flex items-start gap-2 text-xs text-slate-700">
-                          <CheckCircle2 className="w-4 h-4 text-[#008080] shrink-0 mt-0.5" />
-                          <span>{feat}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  <div className="absolute bottom-0 left-0 right-0 h-28 bg-gradient-to-t from-white via-white/95 to-transparent" />
+                  <div className="absolute -bottom-10 -right-8 h-32 w-44 rotate-[-12deg] rounded-[55%] bg-[#008F86]/15 blur-[1px]" />
                 </div>
 
-                {/* Get Started Button */}
-                <div className="p-6 pt-0">
-                  <button
-                    onClick={() => handleGetStarted(cat.key)}
-                    className="w-full py-3.5 px-4 bg-[#008080] hover:bg-[#006666] text-white font-bold text-sm rounded-xl shadow-md shadow-[#008080]/20 hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer group-hover:scale-[1.01]"
-                  >
-                    <span>Get Started</span>
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                  </button>
+                <div className="relative flex min-h-[88px] items-center justify-between gap-4 bg-white px-6 pb-5 pt-2 sm:px-7">
+                  <div>
+                    <h2 className="font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[27px]">
+                      {cat.title}
+                    </h2>
+                    <div className="mt-2 h-[3px] w-10 rounded-full bg-[#008F86] transition-all duration-300 group-hover:w-16" />
+                  </div>
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#D6ECE8] bg-[#F3FAF8] text-[#007F78] shadow-sm transition-all duration-300 group-hover:border-[#008078] group-hover:bg-[#008078] group-hover:text-white">
+                    <ArrowRight className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" />
+                  </span>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
-
-        {/* Value Proposition Strip */}
-        <div className="bg-gradient-to-r from-teal-950 via-slate-900 to-[#008080] rounded-3xl p-8 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center text-teal-300 shrink-0">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="font-bold text-lg text-white">Guaranteed Escrow Security & Fast Payouts</h4>
-              <p className="text-xs text-teal-100/80 mt-1">
-                Every merchant account is protected with automated escrow settlement and verified banking integration.
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => handleGetStarted('Retailer')}
-            className="px-6 py-3 bg-teal-400 hover:bg-teal-300 text-slate-950 font-bold text-xs rounded-xl transition-all shadow-md shrink-0 cursor-pointer"
-          >
-            Register Merchant Account
-          </button>
-        </div>
-
       </div>
 
       {/* Seller Category Registration Form Modal */}
