@@ -1,4 +1,5 @@
 import { secureFetch } from './authApi';
+import type { MarketFeedPoll } from '../types/marketplace';
 
 export type FeedReportType = 'post' | 'comment';
 export type FeedReportStatus = 'pending' | 'resolved' | 'dismissed' | 'escalated';
@@ -199,6 +200,42 @@ export const marketFeedReportApi = {
       return { success: true };
     } catch (err: any) {
       return { success: false, error: err?.message || 'Failed to delete comment.' };
+    }
+  },
+
+  async voteOnPoll(
+    postId: string,
+    optionId: string,
+    userId?: string
+  ): Promise<{
+    success: boolean;
+    poll?: MarketFeedPoll;
+    error?: string;
+    code?: string;
+  }> {
+    try {
+      const res = await secureFetch(`/api/user/posts/${encodeURIComponent(postId)}/poll-vote`, {
+        method: 'POST',
+        headers: userId ? { 'x-user-id': userId } : undefined,
+        body: JSON.stringify({ optionId }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          success: false,
+          error: json.error || 'Failed to submit poll vote.',
+          code: json.code,
+        };
+      }
+      return {
+        success: true,
+        poll: json.poll,
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Network error submitting poll vote.',
+      };
     }
   },
 

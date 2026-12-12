@@ -53,10 +53,10 @@ export const TrendingProducts: React.FC<TrendingProductsProps> = ({
               <Flame className="w-5 h-5 text-[#008080]" />
             </div>
             <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-[#008080] hidden sm:block">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#008080] hidden md:block">
                 Hot Picks This Week (7-Day Activity)
               </div>
-              <h2 className="text-lg sm:text-3xl font-black text-slate-900 tracking-tight font-display">
+              <h2 className="text-lg md:text-3xl font-black text-slate-900 tracking-tight font-display">
                 Trending Products
               </h2>
             </div>
@@ -65,19 +65,21 @@ export const TrendingProducts: React.FC<TrendingProductsProps> = ({
           <button
             type="button"
             onClick={onSeeMore}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold text-[#008080] hover:text-[#006666] bg-teal-50 hover:bg-teal-100 rounded-xl transition-colors cursor-pointer"
+            className={`${
+              trendingList.length > 4 ? 'inline-flex' : 'hidden md:inline-flex'
+            } items-center gap-1 sm:gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold text-[#008080] hover:text-[#006666] bg-teal-50 hover:bg-teal-100 rounded-xl transition-colors cursor-pointer shrink-0`}
           >
             <span>See More</span>
             <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
         </div>
 
-        {/* Product Grid: Max 4 on mobile, Max 8 on desktop */}
+        {/* Product Grid: Max 4 on mobile (2x2), Max 8 on desktop */}
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5 lg:gap-6">
           {displayProducts.map((product, idx) => (
             <div
               key={product.id}
-              className={idx >= 4 ? 'hidden sm:block' : ''}
+              className={idx >= 4 ? 'hidden md:block' : ''}
             >
               <ProductCard
                 product={product}

@@ -40,6 +40,9 @@ import {
   POST_RESTRICTION_ERROR,
 } from '../utils/feedPostValidation';
 import { SellerLevelBadge } from '../components/SellerLevelBadge';
+import { renderTextWithMentions, MentionInput } from '../utils/mentions';
+import { PostImageLightbox } from '../components/PostImageLightbox';
+import { getGuestSessionId } from '../services/marketFeedApi';
 
 interface ProfileSummary {
   id: string;
@@ -169,6 +172,11 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
   const [openCommentsPostId, setOpenCommentsPostId] = useState<Record<string, boolean>>({});
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
   const [submittingCommentPostId, setSubmittingCommentPostId] = useState<string | null>(null);
+  const [lightboxState, setLightboxState] = useState<{
+    images: string[];
+    initialIndex: number;
+    caption?: string;
+  } | null>(null);
 
   // Market Feed post composer & post action menu state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
@@ -240,7 +248,10 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
     setErrorMsg(null);
 
     try {
-      const headers: Record<string, string> = { Accept: 'application/json' };
+      const headers: Record<string, string> = {
+        Accept: 'application/json',
+        'x-guest-session-id': getGuestSessionId(),
+      };
       if (user?.id) {
         headers['x-user-id'] = user.id;
       }
@@ -259,6 +270,9 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
       }
 
       setProfile(data.profile);
+      if (data.profile.role !== 'seller') {
+        setActiveTab('post');
+      }
       setFollowers(Array.isArray(data.followers) ? data.followers : []);
       setFollowing(Array.isArray(data.following) ? data.following : []);
       setIsFollowingByViewer(Boolean(data.isFollowingByViewer));
@@ -1174,47 +1188,65 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
             )}
           </div>
 
-          {/* 2 Main Tabs: Post & Store */}
+          {/* Main Tabs: Store & Post for Sellers, only Post for Customers */}
           <div
             role="tablist"
             aria-label="Profile sections"
             className="border-t border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center gap-6 bg-white"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'post'}
-              onClick={() => setActiveTab('post')}
-              className={`py-3.5 px-1 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
-                activeTab === 'post'
-                  ? 'border-[#008080] text-[#008080]'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <FileText className="w-4 h-4" />
-              <span>Post</span>
-              <span className="text-xs font-semibold opacity-80 tabular-nums">
-                ({posts.length})
-              </span>
-            </button>
+            {profile.role === 'seller' ? (
+              <>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'store'}
+                  onClick={() => setActiveTab('store')}
+                  className={`py-3.5 px-1 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
+                    activeTab === 'store'
+                      ? 'border-[#008080] text-[#008080]'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <Store className="w-4 h-4" />
+                  <span>Store</span>
+                  <span className="text-xs font-semibold opacity-80 tabular-nums">
+                    ({mappedProducts.length})
+                  </span>
+                </button>
 
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'store'}
-              onClick={() => setActiveTab('store')}
-              className={`py-3.5 px-1 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
-                activeTab === 'store'
-                  ? 'border-[#008080] text-[#008080]'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <Store className="w-4 h-4" />
-              <span>Store</span>
-              <span className="text-xs font-semibold opacity-80 tabular-nums">
-                ({mappedProducts.length})
-              </span>
-            </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'post'}
+                  onClick={() => setActiveTab('post')}
+                  className={`py-3.5 px-1 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
+                    activeTab === 'post'
+                      ? 'border-[#008080] text-[#008080]'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>Post</span>
+                  <span className="text-xs font-semibold opacity-80 tabular-nums">
+                    ({posts.length})
+                  </span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={true}
+                onClick={() => setActiveTab('post')}
+                className="py-3.5 px-1 text-xs sm:text-sm font-bold border-b-2 border-[#008080] text-[#008080] transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+              >
+                <FileText className="w-4 h-4" />
+                <span>Post</span>
+                <span className="text-xs font-semibold opacity-80 tabular-nums">
+                  ({posts.length})
+                </span>
+              </button>
+            )}
           </div>
         </section>
 
@@ -1483,8 +1515,8 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                         {fullText && (
                           <div className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
                             {shouldTruncate && !isExpanded
-                              ? `${fullText.slice(0, 240)}... `
-                              : fullText}
+                              ? renderTextWithMentions(`${fullText.slice(0, 240)}... `, (id) => onNavigatePage('user-profile', `/profile/${encodeURIComponent(id)}`))
+                              : renderTextWithMentions(fullText, (id) => onNavigatePage('user-profile', `/profile/${encodeURIComponent(id)}`))}
                             {shouldTruncate && (
                               <button
                                 type="button"
@@ -1509,9 +1541,18 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                           {gallery.slice(0, 4).map((imgSrc, imgIdx) => {
                             const extraCount = gallery.length - 4;
                             return (
-                              <div
+                              <button
                                 key={imgIdx}
-                                className={`relative overflow-hidden bg-slate-900 ${
+                                type="button"
+                                onClick={() =>
+                                  setLightboxState({
+                                    images: gallery,
+                                    initialIndex: imgIdx,
+                                    caption: post.article_title || displayName,
+                                  })
+                                }
+                                aria-label={`View post photo ${imgIdx + 1} in full view`}
+                                className={`relative overflow-hidden bg-slate-900 cursor-zoom-in text-left block w-full ${
                                   gallery.length === 3 && imgIdx === 0
                                     ? 'col-span-2 max-h-72'
                                     : 'h-56'
@@ -1528,19 +1569,30 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                                     +{extraCount}
                                   </div>
                                 )}
-                              </div>
+                              </button>
                             );
                           })}
                         </div>
                       ) : gallery.length === 1 ? (
-                        <div className="relative bg-slate-950 overflow-hidden max-h-[460px] border-y border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLightboxState({
+                              images: [gallery[0]],
+                              initialIndex: 0,
+                              caption: post.article_title || displayName,
+                            })
+                          }
+                          aria-label="View post photo in full view"
+                          className="block w-full relative bg-slate-950 overflow-hidden max-h-[460px] border-y border-slate-100 cursor-zoom-in"
+                        >
                           <OptimizedImage
                             src={gallery[0]}
                             alt={post.article_title || 'Post photo'}
                             sizes="(max-width: 1024px) 100vw, 980px"
                             className="w-full h-full object-cover max-h-[460px]"
                           />
-                        </div>
+                        </button>
                       ) : null}
 
                       {/* Engagement Summary & Action Row */}
@@ -1647,22 +1699,23 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                                       )}
                                     </div>
                                   </div>
-                                  <p className="text-xs text-slate-700 mt-0.5 break-words">
-                                    {comment.content}
-                                  </p>
+                                  <div className="text-xs text-slate-700 mt-0.5 break-words">
+                                    {renderTextWithMentions(comment.content, (id) => onNavigatePage('user-profile', `/profile/${encodeURIComponent(id)}`))}
+                                  </div>
                                 </div>
                               </div>
                             );
                           })}
 
                           <div className="flex items-center gap-2 pt-1">
-                            <input
-                              type="text"
+                            <MentionInput
+                              isSingleLine={true}
+                              dropdownPosition="above"
                               value={commentInputs[post.id] || ''}
-                              onChange={(e) =>
+                              onChange={(val) =>
                                 setCommentInputs((prev) => ({
                                   ...prev,
-                                  [post.id]: e.target.value,
+                                  [post.id]: val,
                                 }))
                               }
                               onKeyDown={(e) => {
@@ -1945,15 +1998,15 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
               )}
 
               <div>
-                <textarea
+                <MentionInput
                   rows={5}
                   value={newContent}
-                  onChange={(e) => {
-                    setNewContent(e.target.value);
+                  onChange={(val) => {
+                    setNewContent(val);
                     if (postValidationError) setPostValidationError(null);
                   }}
                   placeholder="What do you want to talk about? Share trade updates or sourcing requests..."
-                  className="w-full text-sm text-slate-800 placeholder-slate-400 border border-slate-200 rounded-xl p-3.5 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/15 resize-y"
+                  className="w-full text-sm text-slate-800 placeholder-slate-400 border border-slate-200 rounded-xl p-3.5 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/15 resize-y bg-white"
                 />
               </div>
 
@@ -2198,6 +2251,15 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
             </form>
           </div>
         </div>
+      )}
+
+      {lightboxState && (
+        <PostImageLightbox
+          images={lightboxState.images}
+          initialIndex={lightboxState.initialIndex}
+          caption={lightboxState.caption}
+          onClose={() => setLightboxState(null)}
+        />
       )}
     </div>
   );

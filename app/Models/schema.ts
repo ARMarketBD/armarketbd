@@ -801,6 +801,153 @@ export const employeeAuditLogsTable = sqliteTable('employee_audit_logs', {
   created_at: text('created_at').notNull(),
 });
 
+export const feedPostsTable = sqliteTable('feed_posts', {
+  id: text('id').primaryKey(),
+  author_id: text('author_id').notNull(),
+  author_role: text('author_role').notNull().default('buyer'),
+  content_type: text('content_type').notNull().default('general'),
+  title: text('title'),
+  content: text('content').notNull().default(''),
+  tag: text('tag').notNull().default('Community Feed'),
+  group_id: text('group_id'),
+  group_name: text('group_name'),
+  linked_product_id: text('linked_product_id'),
+  product_segment: text('product_segment'),
+  media_type: text('media_type').notNull().default('none'),
+  media_urls_json: text('media_urls_json'),
+  video_url: text('video_url'),
+  poll_question: text('poll_question'),
+  poll_options_json: text('poll_options_json'),
+  poll_duration_label: text('poll_duration_label'),
+  poll_starts_at: text('poll_starts_at'),
+  poll_ends_at: text('poll_ends_at'),
+  poll_closed_at: text('poll_closed_at'),
+  is_closed: integer('is_closed').notNull().default(0),
+  quality_score: real('quality_score').notNull().default(0.5),
+  engagement_score: real('engagement_score').notNull().default(0),
+  likes_count: integer('likes_count').notNull().default(0),
+  comments_count: integer('comments_count').notNull().default(0),
+  shares_count: integer('shares_count').notNull().default(0),
+  saves_count: integer('saves_count').notNull().default(0),
+  views_count: integer('views_count').notNull().default(0),
+  status: text('status').notNull().default('published'),
+  moderation_status: text('moderation_status').notNull().default('published'),
+  is_pinned: integer('is_pinned').notNull().default(0),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const feedReactionsTable = sqliteTable('feed_reactions', {
+  post_id: text('post_id').notNull(),
+  user_id: text('user_id').notNull(),
+  reaction_type: text('reaction_type').notNull().default('like'),
+  created_at: text('created_at').notNull(),
+});
+
+export const feedSavesTable = sqliteTable('feed_saves', {
+  post_id: text('post_id').notNull(),
+  user_id: text('user_id').notNull(),
+  created_at: text('created_at').notNull(),
+});
+
+export const feedSharesTable = sqliteTable('feed_shares', {
+  id: text('id').primaryKey(),
+  post_id: text('post_id').notNull(),
+  user_id: text('user_id').notNull(),
+  channel: text('channel').notNull().default('copy_link'),
+  created_at: text('created_at').notNull(),
+});
+
+export const feedHidesTable = sqliteTable('feed_hides', {
+  post_id: text('post_id').notNull(),
+  user_id: text('user_id').notNull(),
+  created_at: text('created_at').notNull(),
+});
+
+export const feedImpressionsTable = sqliteTable('feed_impressions', {
+  user_id: text('user_id').notNull(),
+  post_id: text('post_id').notNull(),
+  view_count: integer('view_count').notNull().default(1),
+  last_seen_at: text('last_seen_at').notNull(),
+  clicked: integer('clicked').notNull().default(0),
+  dwell_ms: integer('dwell_ms').notNull().default(0),
+});
+
+export const userFollowsTable = sqliteTable('user_follows', {
+  follower_id: text('follower_id').notNull(),
+  following_id: text('following_id').notNull(),
+  created_at: text('created_at').notNull(),
+});
+
+export const profileViewsTable = sqliteTable('profile_views', {
+  id: text('id').primaryKey(),
+  profile_user_id: text('profile_user_id').notNull(),
+  viewer_id: text('viewer_id'),
+  session_key: text('session_key'),
+  created_at: text('created_at').notNull(),
+});
+
+export const userInterestsTable = sqliteTable('user_interests', {
+  user_id: text('user_id').notNull(),
+  interest_type: text('interest_type').notNull(),
+  interest_key: text('interest_key').notNull(),
+  weight: real('weight').notNull().default(1),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const feedGroupsTable = sqliteTable('feed_groups', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  slug: text('slug').notNull().unique(),
+  description: text('description'),
+  category: text('category'),
+  image_url: text('image_url'),
+  privacy: text('privacy').notNull().default('public'),
+  status: text('status').notNull().default('active'),
+  is_blocked: integer('is_blocked').notNull().default(0),
+  members_count: integer('members_count').notNull().default(1),
+  created_by: text('created_by'),
+  created_by_name: text('created_by_name'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const feedGroupMembersTable = sqliteTable('feed_group_members', {
+  group_id: text('group_id').notNull(),
+  user_id: text('user_id').notNull(),
+  role: text('role').notNull().default('member'),
+  joined_at: text('joined_at').notNull(),
+});
+
+export const feedNotificationsTable = sqliteTable('feed_notifications', {
+  id: text('id').primaryKey(),
+  user_id: text('user_id').notNull(),
+  actor_id: text('actor_id'),
+  actor_name: text('actor_name'),
+  actor_avatar: text('actor_avatar'),
+  event_type: text('event_type').notNull(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  target_type: text('target_type').notNull(),
+  target_id: text('target_id').notNull(),
+  target_url: text('target_url').notNull(),
+  post_id: text('post_id'),
+  group_id: text('group_id'),
+  is_read: integer('is_read').notNull().default(0),
+  idempotency_key: text('idempotency_key').unique(),
+  created_at: text('created_at').notNull(),
+});
+
+export const feedRankingConfigTable = sqliteTable('feed_ranking_config', {
+  id: text('id').primaryKey(),
+  weights_json: text('weights_json').notNull(),
+  recycling_config_json: text('recycling_config_json').notNull(),
+  carousel_config_json: text('carousel_config_json').notNull(),
+  updated_by: text('updated_by'),
+  updated_at: text('updated_at').notNull(),
+});
+
+
 
 
 

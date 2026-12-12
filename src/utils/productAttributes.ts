@@ -295,6 +295,7 @@ export function normalizeRawProductToFrontend(p: any): Product {
   return {
     id: p.id,
     title: p.title || 'Product',
+    brand: p.brand ? String(p.brand).trim() : undefined,
     segment,
     category: p.category || 'General',
     price: Number(p.price) || 0,

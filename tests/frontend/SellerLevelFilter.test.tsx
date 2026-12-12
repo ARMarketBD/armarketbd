@@ -281,8 +281,8 @@ describe('Seller Level Normalization & Multi-Page Filtering (Bronze, Silver, Gol
     fireEvent.click(screen.getByTestId('seller-level-option-bronze'));
     expect(screen.queryByText('Wholesale Gold Lot')).toBeNull();
     expect(screen.queryByText('Wholesale Silver Lot')).toBeNull();
-    expect(screen.getByText('No wholesale lots match criteria')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Clear All Filters' })[0]);
+    expect(screen.queryByText('No wholesale lots match criteria')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear All Filters' }));
     expect(screen.getByText('Wholesale Gold Lot')).toBeTruthy();
     expect(screen.getByText('Wholesale Silver Lot')).toBeTruthy();
   });

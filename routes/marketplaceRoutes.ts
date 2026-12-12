@@ -2,12 +2,36 @@ import { Router, Request, Response } from 'express';
 import { db } from '../app/Repositories/db';
 import { blogService } from '../app/Services/blogService';
 import { marketFeedReportService } from '../app/Services/marketFeedReportService';
-import { buildPublicProfilePayload } from '../app/Services/profileService';
+import { buildPublicProfilePayload, recordProfileView, getProfileViewsCount } from '../app/Services/profileService';
 import { tokenService } from '../app/Services/tokenService';
 import { invalidateAnalyticsCache } from '../app/Services/analyticsService';
 import { getPublicSellerLevelMap } from '../app/Services/levelService';
 import { getSiteBranding } from '../app/Services/brandingService';
+import { hydratePollStateForPosts } from '../app/Services/marketFeedPollService';
 import { parsePaginationQuery, paginateArray } from '../app/Support/pagination';
+import { sqlite } from '../database/drizzle';
+import {
+  ensureMarketFeedSynced,
+  getFeedAlgorithmConfig,
+  saveFeedAlgorithmConfig,
+} from '../app/Services/marketFeedSyncService';
+import {
+  getRankedMarketFeed,
+  getDiscoverProductsForFeed,
+  getDiscoverGroupsForFeed,
+  getUserFeedSidebarSummary,
+  getMarketFeedTrends,
+  trackFeedImpressions,
+  recordUserInterestSignal,
+  invalidateFeedRankingCache,
+  FeedFilterMode,
+} from '../app/Services/marketFeedRankingService';
+import {
+  listFeedNotifications,
+  getFeedUnreadCount,
+  markFeedNotificationRead,
+  markAllFeedNotificationsRead,
+} from '../app/Services/marketFeedNotificationService';
 
 export const marketplaceRouter = Router();
 
@@ -69,6 +93,16 @@ marketplaceRouter.get(['/profile', '/profile/:userId'], (req: Request, res: Resp
         error: 'Profile not found.',
       });
       return;
+    }
+
+    if (!payload.isOwnProfile && req.query.trackView !== '0') {
+      const sessionKey =
+        (typeof req.headers['x-guest-session-id'] === 'string' && req.headers['x-guest-session-id'].trim()) ||
+        (req.ip ? String(req.ip) : null);
+      const recorded = recordProfileView(payload.profile.id, viewer?.id || null, sessionKey);
+      if (recorded) {
+        payload.stats.profileViewsCount = getProfileViewsCount(payload.profile.id);
+      }
     }
 
     res.json({
@@ -153,9 +187,12 @@ marketplaceRouter.get('/posts', (req: Request, res: Response): void => {
           comments,
         };
       });
+    const viewer = resolveOptionalViewer(req);
+    const hydratedPosts = hydratePollStateForPosts(publishedPosts, viewer?.id || null);
+
     const pq = parsePaginationQuery(req);
     if (pq.isPaginated) {
-      const { items, pagination } = paginateArray(publishedPosts, pq);
+      const { items, pagination } = paginateArray(hydratedPosts, pq);
       res.json({
         success: true,
         posts: items,
@@ -166,12 +203,237 @@ marketplaceRouter.get('/posts', (req: Request, res: Response): void => {
     }
     res.json({
       success: true,
-      posts: publishedPosts,
+      posts: hydratedPosts,
       moderationState,
     });
   } catch (error) {
     console.error('Error fetching all posts:', error);
     res.status(500).json({ success: false, error: 'Failed to fetch community posts.' });
+  }
+});
+
+// GET /api/market-feed - Personalized Smart Feed with keyset/cursor pagination & non-empty recycling
+marketplaceRouter.get('/market-feed', (req: Request, res: Response): void => {
+  try {
+    ensureMarketFeedSynced();
+    const viewer = resolveOptionalViewer(req);
+    const rawFilter = String(req.query.filter || 'all').trim().toLowerCase();
+    const filter: FeedFilterMode =
+      rawFilter === 'sellers' ||
+      rawFilter === 'community' ||
+      rawFilter === 'own' ||
+      rawFilter === 'saved'
+        ? rawFilter
+        : 'all';
+
+    const tag = typeof req.query.tag === 'string' && req.query.tag.trim() ? req.query.tag.trim() : null;
+    const search = typeof req.query.search === 'string' && req.query.search.trim() ? req.query.search.trim() : null;
+    const cursor = typeof req.query.cursor === 'string' && req.query.cursor.trim() ? req.query.cursor.trim() : null;
+    const limit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 10;
+    const sessionKey = typeof req.headers['x-guest-session-id'] === 'string' ? req.headers['x-guest-session-id'] : null;
+
+    const payload = getRankedMarketFeed({
+      viewer,
+      filter,
+      tag,
+      search,
+      cursor,
+      limit,
+      sessionKey,
+    });
+
+    res.json({
+      success: true,
+      ...payload,
+    });
+  } catch (error) {
+    console.error('Error building ranked market feed:', error);
+    res.status(500).json({ success: false, error: 'Failed to load Market Feed.' });
+  }
+});
+
+// GET /api/market-feed/discover-products - Personalized mixed Retail, Wholesale & Import active products
+marketplaceRouter.get('/market-feed/discover-products', (req: Request, res: Response): void => {
+  try {
+    ensureMarketFeedSynced();
+    const viewer = resolveOptionalViewer(req);
+    const limit = typeof req.query.limit === 'string' ? Math.min(24, Math.max(4, Number.parseInt(req.query.limit, 10) || 12)) : 12;
+    const products = getDiscoverProductsForFeed(viewer?.id || null, limit);
+    res.json({ success: true, products });
+  } catch (error) {
+    console.error('Error fetching discover products:', error);
+    res.status(500).json({ success: false, error: 'Failed to load product discovery strip.' });
+  }
+});
+
+// GET /api/market-feed/discover-groups - Active public unjoined groups matched to viewer interest
+marketplaceRouter.get('/market-feed/discover-groups', (req: Request, res: Response): void => {
+  try {
+    ensureMarketFeedSynced();
+    const viewer = resolveOptionalViewer(req);
+    const groups = getDiscoverGroupsForFeed(viewer?.id || null);
+    res.json({ success: true, groups });
+  } catch (error) {
+    console.error('Error fetching discover groups:', error);
+    res.status(500).json({ success: false, error: 'Failed to load discover groups.' });
+  }
+});
+
+// GET /api/market-feed/sidebar-summary - Real DB-computed Profile Summary Card metrics for current user
+marketplaceRouter.get('/market-feed/sidebar-summary', (req: Request, res: Response): void => {
+  try {
+    ensureMarketFeedSynced();
+    const viewer = resolveOptionalViewer(req);
+    const summary = getUserFeedSidebarSummary(viewer?.id || null);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ success: true, summary });
+  } catch (error) {
+    console.error('Error computing sidebar summary:', error);
+    res.status(500).json({ success: false, error: 'Failed to load profile summary metrics.' });
+  }
+});
+
+// GET /api/market-feed/trends - Real DB-computed hashtag counts from active/non-deleted feed posts
+marketplaceRouter.get('/market-feed/trends', (req: Request, res: Response): void => {
+  try {
+    ensureMarketFeedSynced();
+    const limit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 6;
+    const trends = getMarketFeedTrends(limit);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ success: true, trends });
+  } catch (error) {
+    console.error('Error computing market trends:', error);
+    res.status(500).json({ success: false, error: 'Failed to load market trends.' });
+  }
+});
+
+// POST /api/market-feed/track - Lightweight impression, post click, and interest signal tracker
+marketplaceRouter.post('/market-feed/track', (req: Request, res: Response): void => {
+  try {
+    const viewer = resolveOptionalViewer(req);
+    const guestSid =
+      typeof req.headers['x-guest-session-id'] === 'string'
+        ? req.headers['x-guest-session-id'].trim().slice(0, 80)
+        : '';
+    const trackerId = viewer?.id || (guestSid ? `guest:${guestSid}` : '');
+    if (!trackerId) {
+      res.json({ success: true, tracked: false });
+      return;
+    }
+
+    const impressions = Array.isArray(req.body?.impressions) ? req.body.impressions : [];
+    if (impressions.length > 0) {
+      trackFeedImpressions(trackerId, impressions);
+    }
+
+    if (viewer?.id) {
+      const signalType = typeof req.body?.signalType === 'string' ? req.body.signalType.trim() : '';
+      const signalKey = typeof req.body?.signalKey === 'string' ? req.body.signalKey.trim() : '';
+      const signalWeight = Number(req.body?.weight) || 1;
+      if (signalType && signalKey) {
+        recordUserInterestSignal(viewer.id, signalType, signalKey, signalWeight);
+      }
+    }
+
+    res.json({ success: true, tracked: true });
+  } catch (error) {
+    console.error('Error tracking feed interaction:', error);
+    res.status(500).json({ success: false, error: 'Failed to record feed signal.' });
+  }
+});
+
+// GET /api/market-feed/notifications - Dedicated isolated Market Feed notification inbox
+marketplaceRouter.get('/market-feed/notifications', (req: Request, res: Response): void => {
+  try {
+    const viewer = resolveOptionalViewer(req);
+    if (!viewer?.id) {
+      res.status(401).json({ success: false, error: 'Authentication required for Market Feed notifications.' });
+      return;
+    }
+    const cursor = typeof req.query.cursor === 'string' ? req.query.cursor : null;
+    const limit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 15;
+    const unreadOnly = req.query.unreadOnly === 'true';
+
+    const payload = listFeedNotifications(viewer.id, { cursor, limit, unreadOnly });
+    res.json({ success: true, ...payload });
+  } catch (error) {
+    console.error('Error listing Market Feed notifications:', error);
+    res.status(500).json({ success: false, error: 'Failed to load Market Feed notifications.' });
+  }
+});
+
+// GET /api/market-feed/notifications/unread-count - Dedicated unread badge count
+marketplaceRouter.get('/market-feed/notifications/unread-count', (req: Request, res: Response): void => {
+  try {
+    const viewer = resolveOptionalViewer(req);
+    if (!viewer?.id) {
+      res.status(401).json({ success: false, error: 'Authentication required.' });
+      return;
+    }
+    const unreadCount = getFeedUnreadCount(viewer.id);
+    res.json({ success: true, unreadCount });
+  } catch (error) {
+    console.error('Error counting unread Market Feed notifications:', error);
+    res.status(500).json({ success: false, error: 'Failed to count unread notifications.' });
+  }
+});
+
+// PATCH /api/market-feed/notifications/:id/read - Marks a single Market Feed notification as read
+marketplaceRouter.patch('/market-feed/notifications/:id/read', (req: Request, res: Response): void => {
+  try {
+    const viewer = resolveOptionalViewer(req);
+    if (!viewer?.id) {
+      res.status(401).json({ success: false, error: 'Authentication required.' });
+      return;
+    }
+    const updated = markFeedNotificationRead(viewer.id, String(req.params.id));
+    const unreadCount = getFeedUnreadCount(viewer.id);
+    res.json({ success: true, updated, unreadCount });
+  } catch (error) {
+    console.error('Error marking Market Feed notification read:', error);
+    res.status(500).json({ success: false, error: 'Failed to mark notification as read.' });
+  }
+});
+
+// POST /api/market-feed/notifications/read-all - Marks all Market Feed notifications read
+marketplaceRouter.post('/market-feed/notifications/read-all', (req: Request, res: Response): void => {
+  try {
+    const viewer = resolveOptionalViewer(req);
+    if (!viewer?.id) {
+      res.status(401).json({ success: false, error: 'Authentication required.' });
+      return;
+    }
+    const count = markAllFeedNotificationsRead(viewer.id);
+    res.json({ success: true, updatedCount: count, unreadCount: 0 });
+  } catch (error) {
+    console.error('Error marking all Market Feed notifications read:', error);
+    res.status(500).json({ success: false, error: 'Failed to mark all notifications as read.' });
+  }
+});
+
+// GET /api/market-feed/ranking-config - Returns configurable ranking weights & carousel rules
+marketplaceRouter.get('/market-feed/ranking-config', (_req: Request, res: Response): void => {
+  try {
+    ensureMarketFeedSynced();
+    res.json({ success: true, config: getFeedAlgorithmConfig() });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to load ranking config.' });
+  }
+});
+
+// PUT /api/market-feed/ranking-config - Admin-only live tuning of feed ranking weights & intervals
+marketplaceRouter.put('/market-feed/ranking-config', (req: Request, res: Response): void => {
+  try {
+    const viewer = resolveOptionalViewer(req);
+    if (!viewer?.id || viewer.role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required to modify feed ranking config.' });
+      return;
+    }
+    const config = saveFeedAlgorithmConfig(req.body || {}, viewer.id);
+    invalidateFeedRankingCache();
+    res.json({ success: true, config });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to save ranking config.' });
   }
 });
 
@@ -200,6 +462,7 @@ marketplaceRouter.delete('/posts/:id', (req: Request, res: Response): void => {
     }
     const deleted = db.deleteFeedPost(postId);
     if (deleted) {
+      invalidateFeedRankingCache();
       res.json({ success: true, message: 'Post deleted successfully.' });
     } else {
       res.status(400).json({ success: false, error: 'Failed to delete post.' });
@@ -254,51 +517,30 @@ const DEFAULT_SUGGESTED_GROUPS = [
   },
 ];
 
-// GET /api/groups/public - Returns all public suggested and user-created community groups
+// GET /api/groups/public - Returns active, non-blocked public community groups from DB
 marketplaceRouter.get('/groups/public', (_req: Request, res: Response): void => {
   try {
-    const allUsers = db.getAllUsers();
-    const groupMap = new Map<string, any>();
+    ensureMarketFeedSynced();
+    const rows = sqlite
+      .prepare(
+        `SELECT * FROM feed_groups
+         WHERE privacy = 'public' AND status = 'active' AND is_blocked = 0
+         ORDER BY members_count DESC, created_at DESC`
+      )
+      .all() as any[];
 
-    // Add default groups
-    for (const g of DEFAULT_SUGGESTED_GROUPS) {
-      groupMap.set(g.name.trim().toLowerCase(), g);
-    }
-
-    // Add user-created public groups from all users
-    for (const u of allUsers) {
-      if (Array.isArray(u.joined_groups)) {
-        for (const g of u.joined_groups) {
-          if (g && g.name) {
-            const key = g.name.trim().toLowerCase();
-            if (!groupMap.has(key)) {
-              groupMap.set(key, {
-                id: g.id || `grp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-                name: g.name.trim(),
-                members: g.members || 1,
-                description: g.description || 'Community discussion and trade group.',
-                image_url: g.image_url,
-                created_by: g.created_by || u.id,
-                created_by_name: g.created_by_name || u.name || 'Member',
-                isCreator: g.isCreator,
-                created_at: g.created_at || new Date().toISOString(),
-              });
-            } else {
-              // Merge details if user group has updated image or members
-              const existing = groupMap.get(key);
-              if (g.image_url && !existing.image_url) {
-                existing.image_url = g.image_url;
-              }
-              if (g.members && g.members > existing.members) {
-                existing.members = g.members;
-              }
-            }
-          }
-        }
-      }
-    }
-
-    const groupsList = Array.from(groupMap.values());
+    const groupsList = rows.map((g) => ({
+      id: String(g.id),
+      name: String(g.name),
+      slug: String(g.slug),
+      members: Number(g.members_count || 1),
+      category: String(g.category || 'General Discussion'),
+      description: String(g.description || 'Community discussion and trade group.'),
+      image_url: g.image_url || undefined,
+      created_by: g.created_by || undefined,
+      created_by_name: g.created_by_name || undefined,
+      created_at: g.created_at || new Date().toISOString(),
+    }));
     res.json({ success: true, groups: groupsList });
   } catch (error) {
     console.error('Error fetching public groups:', error);
@@ -382,6 +624,99 @@ marketplaceRouter.get('/marketplace-branding', (_req: Request, res: Response): v
     res.status(500).json({ success: false, error: 'Failed to load marketplace branding.' });
   }
 });
+
+// GET /api/market-feed/search-all - Search across posts, profiles, and groups
+marketplaceRouter.get('/market-feed/search-all', (req: Request, res: Response): void => {
+  try {
+    ensureMarketFeedSynced();
+    const q = String(req.query.q || '').trim().toLowerCase();
+    if (!q) {
+      res.json({ success: true, posts: [], profiles: [], groups: [] });
+      return;
+    }
+
+    const allPosts = db.getAllPosts({ status: 'published' });
+    const matchedPosts = allPosts.filter(
+      (p) =>
+        String(p.content || '').toLowerCase().includes(q) ||
+        String(p.article_title || '').toLowerCase().includes(q) ||
+        String(p.tag || '').toLowerCase().includes(q) ||
+        String(p.author_name || '').toLowerCase().includes(q)
+    );
+
+    const allUsers = db.getAllUsers();
+    const matchedProfiles = allUsers
+      .filter(
+        (u) =>
+          !u.is_banned &&
+          (String(u.name || '').toLowerCase().includes(q) ||
+            String(u.store_name || '').toLowerCase().includes(q) ||
+            String(u.shop_id || '').toLowerCase().includes(q) ||
+            String(u.customer_id || '').toLowerCase().includes(q) ||
+            String(u.email || '').toLowerCase().includes(q))
+      )
+      .map((u) => ({
+        id: u.id,
+        name: u.role === 'seller' ? u.store_name || u.name : u.name,
+        store_name: u.store_name || '',
+        avatar: u.avatar || '',
+        role: u.role,
+        business_type: u.business_type || '',
+        shop_id: u.shop_id || '',
+        customer_id: u.customer_id || '',
+      }));
+
+    const groupRows = sqlite
+      .prepare(
+        `SELECT * FROM feed_groups
+         WHERE privacy = 'public' AND status = 'active' AND is_blocked = 0
+         AND (LOWER(name) LIKE ? OR LOWER(description) LIKE ? OR LOWER(category) LIKE ?)`
+      )
+      .all(`%${q}%`, `%${q}%`, `%${q}%`) as any[];
+
+    const matchedGroups = groupRows.map((g) => ({
+      id: String(g.id),
+      name: String(g.name),
+      slug: String(g.slug),
+      members: Number(g.members_count || 1),
+      category: String(g.category || 'General'),
+      description: String(g.description || ''),
+      image_url: g.image_url || undefined,
+    }));
+
+    res.json({
+      success: true,
+      posts: matchedPosts,
+      profiles: matchedProfiles,
+      groups: matchedGroups,
+    });
+  } catch (error) {
+    console.error('Error executing comprehensive search:', error);
+    res.status(500).json({ success: false, error: 'Search failed.' });
+  }
+});
+
+// GET /api/market-feed/users-list - List users/sellers for @ mention autocomplete
+marketplaceRouter.get('/market-feed/users-list', (_req: Request, res: Response): void => {
+  try {
+    const allUsers = db.getAllUsers();
+    const list = allUsers
+      .filter((u) => !u.is_banned)
+      .map((u) => ({
+        id: u.id,
+        name: u.role === 'seller' ? u.store_name || u.name : u.name,
+        store_name: u.store_name || '',
+        avatar: u.avatar || '',
+        role: u.role,
+        shop_id: u.shop_id || '',
+        customer_id: u.customer_id || '',
+      }));
+    res.json({ success: true, users: list });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to fetch users list.' });
+  }
+});
+
 
 
 

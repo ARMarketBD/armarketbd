@@ -12,15 +12,7 @@ import {
   Layers,
   Users2,
   Sparkles,
-  ShieldCheck,
-  Mail,
   Lock,
-  Bell,
-  Package,
-  Plane,
-  BarChart2,
-  Home,
-  ShoppingBag,
   PhoneCall
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -60,10 +52,120 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [logoError, setLogoError] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileAccountMenuOpen, setMobileAccountMenuOpen] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
+  const [isNavDragging, setIsNavDragging] = useState(false);
+  const headerRef = React.useRef<HTMLElement | null>(null);
+  const drawerRef = React.useRef<HTMLDivElement | null>(null);
+  const accountContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const navScrollRef = React.useRef<HTMLDivElement | null>(null);
+  const navDidDragRef = React.useRef(false);
+  const navDragStateRef = React.useRef<{ startX: number; startScrollLeft: number }>({
+    startX: 0,
+    startScrollLeft: 0,
+  });
+  const isSellerLoggedIn = user?.role === 'seller';
 
   React.useEffect(() => {
     setLogoError(false);
   }, [storefrontLogoUrl]);
+
+  React.useEffect(() => {
+    setAvatarError(false);
+    if (user) {
+      setMobileAccountMenuOpen(false);
+    }
+  }, [user]);
+
+  React.useEffect(() => {
+    if (!mobileMenuOpen && !mobileAccountMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node;
+      if (mobileMenuOpen) {
+        const inHeader = headerRef.current?.contains(target);
+        const inDrawer = drawerRef.current?.contains(target);
+        if (!inHeader && !inDrawer) {
+          setMobileMenuOpen(false);
+        }
+      }
+      if (mobileAccountMenuOpen) {
+        const inAccount = accountContainerRef.current?.contains(target);
+        if (!inAccount) {
+          setMobileAccountMenuOpen(false);
+        }
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setMobileAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileMenuOpen, mobileAccountMenuOpen]);
+
+  React.useEffect(() => {
+    if (!isNavDragging) return;
+
+    const handleNavMouseMove = (e: MouseEvent) => {
+      const el = navScrollRef.current;
+      if (!el) return;
+      const deltaX = e.clientX - navDragStateRef.current.startX;
+      if (Math.abs(deltaX) > 4) {
+        navDidDragRef.current = true;
+      }
+      el.scrollLeft = navDragStateRef.current.startScrollLeft - deltaX;
+    };
+
+    const handleNavMouseUp = () => {
+      setIsNavDragging(false);
+      setTimeout(() => {
+        navDidDragRef.current = false;
+      }, 50);
+    };
+
+    window.addEventListener('mousemove', handleNavMouseMove);
+    window.addEventListener('mouseup', handleNavMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleNavMouseMove);
+      window.removeEventListener('mouseup', handleNavMouseUp);
+    };
+  }, [isNavDragging]);
+
+  const handleNavMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const el = navScrollRef.current;
+    if (!el) return;
+    navDidDragRef.current = false;
+    setIsNavDragging(true);
+    navDragStateRef.current = {
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+    };
+  };
+
+  const handleNavClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (navDidDragRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      navDidDragRef.current = false;
+    }
+  };
+
+  const handleNavWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    const el = navScrollRef.current;
+    if (!el) return;
+    if (e.shiftKey && e.deltaX === 0 && e.deltaY !== 0) {
+      el.scrollLeft += e.deltaY;
+    }
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,13 +177,14 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'shop', label: 'Shop', path: '/shop', altPath: 'shop.html' },
     { id: 'retail', label: 'Retail', path: '/retail', altPath: 'retail.html', dotColor: 'bg-emerald-500' },
     { id: 'wholesale', label: 'Wholesale', path: '/wholesale', altPath: 'wholesale.html', dotColor: 'bg-amber-500' },
-    { id: 'import', label: 'Import', path: '/import', altPath: 'import.html', dotColor: 'bg-[#008080]' },
+    { id: 'import', label: 'Import', path: '/import', altPath: 'import.html', dotColor: 'bg-teal-300' },
     { id: 'sellers', label: 'Sellers', path: '/sellers' },
     { id: 'market-feed', label: 'Market Feed', path: '/market-feed', isSpecial: true },
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white shadow-[0_2px_12px_rgba(0,128,128,0.06)] border-b border-slate-100">
+    <>
+    <header ref={headerRef} className="sticky top-0 z-40 w-full bg-white shadow-[0_2px_12px_rgba(0,128,128,0.06)] border-b border-slate-100">
       {/* Top Banner Bar for Trust / Multi-Vendor highlight */}
       <div className="bg-[#008080] text-white text-[12px] py-1.5 px-4 sm:px-6 lg:px-8 hidden md:block">
         <div className="max-w-[1720px] mx-auto flex items-center justify-between">
@@ -208,36 +311,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             </form>
           </div>
 
-          {/* Right Icons: Wishlist & User on Desktop; Bell, Cart, Menu on Mobile */}
+          {/* Right Icons: Wishlist, Cart, User on Desktop; Cart, Account, 3-bar Menu on Mobile */}
           <div className="flex items-center gap-1.5 sm:gap-3">
-            {/* Mobile Notification Bell Icon */}
-            <button
-              type="button"
-              onClick={() => {
-                if (!user) {
-                  onOpenAuth('signin');
-                } else {
-                  if (user.role === 'buyer') {
-                    onNavigatePage('customer-dashboard', '/customer-dashboard');
-                  } else if (user.role === 'seller') {
-                    onNavigatePage('seller-dashboard', '/seller-dashboard');
-                  } else {
-                    onNavigatePage('admin', '/admin');
-                  }
-                }
-              }}
-              className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-700 hover:text-[#008080] transition-colors cursor-pointer md:hidden"
-              title="Notifications"
-            >
-              <Bell className="w-5 h-5 text-slate-700" />
-              <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-rose-500 rounded-full ring-2 ring-white"></span>
-            </button>
-
             {/* Desktop Wishlist Icon */}
             <button
               type="button"
               onClick={onOpenWishlist}
-              className="relative p-2.5 text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 rounded-xl transition-colors cursor-pointer hidden md:flex flex-col items-center"
+              className="md:order-1 relative p-2.5 text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 rounded-xl transition-colors cursor-pointer hidden md:flex flex-col items-center"
               title="Wishlist"
             >
               <Heart className="w-5 h-5" />
@@ -251,11 +331,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               </span>
             </button>
 
-            {/* Cart Icon (Mobile circular container matching reference; Desktop standard) */}
+            {/* Cart Icon (1st action icon on Mobile; 2nd on Desktop) */}
             <button
               type="button"
               onClick={onOpenCart}
-              className="relative w-9 h-9 sm:w-10 sm:h-10 md:w-auto md:h-auto md:p-2.5 rounded-full md:rounded-xl bg-slate-50 md:bg-transparent border md:border-transparent border-slate-200/80 flex items-center justify-center md:flex-col text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 transition-colors cursor-pointer"
+              aria-label="Cart"
+              className="order-1 md:order-2 relative w-9 h-9 sm:w-10 sm:h-10 md:w-auto md:h-auto md:p-2.5 rounded-full md:rounded-xl bg-slate-50 md:bg-transparent border md:border-transparent border-slate-200/80 flex items-center justify-center md:flex-col text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 transition-colors cursor-pointer"
               title="Cart"
             >
               <ShoppingCart className="w-5 h-5" />
@@ -266,6 +347,92 @@ export const Navbar: React.FC<NavbarProps> = ({
                 Cart
               </span>
             </button>
+
+            {/* Mobile Account Icon (2nd action icon on Mobile, right after Cart) */}
+            <div ref={accountContainerRef} className="order-2 md:hidden relative">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!user) {
+                    setMobileMenuOpen(false);
+                    setMobileAccountMenuOpen((prev) => !prev);
+                  } else {
+                    setMobileAccountMenuOpen(false);
+                    if (user.role === 'admin') {
+                      onNavigatePage('admin', '/admin');
+                    } else if (user.role === 'seller') {
+                      onNavigatePage('seller-dashboard', '/seller-dashboard');
+                    } else {
+                      onNavigatePage('customer-dashboard', '/customer-dashboard');
+                    }
+                  }
+                }}
+                className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full border flex items-center justify-center transition-colors cursor-pointer overflow-hidden ${
+                  user
+                    ? 'bg-[#008080]/10 border-[#008080]/30 text-[#008080] font-bold text-sm'
+                    : 'bg-slate-50 border-slate-200/80 text-slate-700 hover:text-[#008080]'
+                }`}
+                title={user ? `${user.name} - Account` : 'Account'}
+                aria-label="Account"
+                aria-expanded={!user ? mobileAccountMenuOpen : undefined}
+              >
+                {user ? (
+                  user.avatar && user.avatar.trim() && !avatarError ? (
+                    <OptimizedImage
+                      src={user.avatar}
+                      alt={user.role === 'seller' ? (user.store_name || user.name) : user.name}
+                      sizes="40px"
+                      onError={() => setAvatarError(true)}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span>
+                      {(user.role === 'seller'
+                        ? (user.store_name || user.name || user.email || 'S')
+                        : (user.name || user.email || 'U')
+                      )
+                        .trim()
+                        .charAt(0)
+                        .toUpperCase()}
+                    </span>
+                  )
+                ) : (
+                  <User className="w-5 h-5 text-slate-700" />
+                )}
+              </button>
+
+              {!user && mobileAccountMenuOpen && (
+                <div
+                  data-testid="mobile-account-popover"
+                  role="menu"
+                  aria-label="Account Options"
+                  className="absolute right-0 top-full mt-2 w-44 bg-white rounded-2xl shadow-xl border border-slate-200/90 p-2 flex flex-col gap-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileAccountMenuOpen(false);
+                      onOpenAuth('signin');
+                    }}
+                    className="w-full py-2 px-3 text-xs font-bold text-slate-700 hover:text-[#008080] bg-slate-50 hover:bg-[#008080]/10 rounded-xl border border-slate-200/70 transition-colors cursor-pointer flex items-center gap-2"
+                  >
+                    <User className="w-3.5 h-3.5 text-[#008080]" />
+                    <span>Login</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileAccountMenuOpen(false);
+                      onOpenAuth('register');
+                    }}
+                    className="w-full py-2 px-3 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-colors cursor-pointer flex items-center gap-2 shadow-xs"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-white" />
+                    <span>Sign Up</span>
+                  </button>
+                </div>
+              )}
+            </div>
 
             {/* Desktop User Icon / Account button */}
             {user ? (
@@ -280,7 +447,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     onNavigatePage('customer-dashboard', '/customer-dashboard');
                   }
                 }}
-                className="p-2 sm:px-3 sm:py-2 text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 rounded-xl transition-colors cursor-pointer hidden md:flex items-center gap-2 border border-slate-200/80"
+                className="md:order-3 p-2 sm:px-3 sm:py-2 text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 rounded-xl transition-colors cursor-pointer hidden md:flex items-center gap-2 border border-slate-200/80"
                 title={`${user.name} - View Dashboard`}
               >
                 <div className="w-7 h-7 rounded-full bg-[#008080]/10 text-[#008080] flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-slate-200">
@@ -306,7 +473,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
               </button>
             ) : (
-              <div className="hidden md:flex items-center gap-2">
+              <div className="hidden md:flex md:order-3 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => onOpenAuth('signin')}
@@ -328,13 +495,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
 
-            {/* Mobile 3-bar (≡) Menu Toggle Button matching reference image image (1)_2.png */}
+            {/* Mobile 3-bar (≡) Menu Toggle Button (3rd action icon on Mobile) */}
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-1.5 sm:p-2 text-slate-800 hover:text-[#008080] md:hidden rounded-lg hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer flex items-center justify-center"
+              onClick={() => {
+                setMobileAccountMenuOpen(false);
+                setMobileMenuOpen((prev) => !prev);
+              }}
+              className="order-3 p-1.5 sm:p-2 text-slate-800 hover:text-[#008080] md:hidden rounded-lg hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer flex items-center justify-center"
               title="Toggle Menu"
               aria-label="Toggle Menu"
+              aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X className="w-6 h-6 text-slate-800" /> : <Menu className="w-6 h-6 text-slate-800" />}
             </button>
@@ -360,52 +531,29 @@ export const Navbar: React.FC<NavbarProps> = ({
             />
           </form>
         </div>
-
-        {/* Mobile Top Horizontal Navigation (Always visible under search bar on mobile with smooth touch scrolling) */}
-        <div className="mt-3 block md:hidden overflow-x-auto scrollbar-none scroll-smooth overscroll-x-contain touch-pan-x pb-1 -mx-4 px-4">
-          <div className="flex items-center gap-2.5 whitespace-nowrap min-w-max">
-            {[
-              { id: 'home', label: 'Home', path: '/', icon: Home },
-              { id: 'shop', label: 'Shop', path: '/shop', icon: ShoppingBag },
-              { id: 'retail', label: 'Retail', path: '/retail', icon: Store },
-              { id: 'wholesale', label: 'Wholesale', path: '/wholesale', icon: Package },
-              { id: 'import', label: 'Import', path: '/import', icon: Plane },
-              { id: 'market-feed', label: 'Market Feed', path: '/market-feed', icon: BarChart2 },
-            ].map((link) => {
-              const isActive =
-                activePage === link.id ||
-                (link.id === 'home' && (activePage === '' || activePage === 'home'));
-              const IconComp = link.icon;
-              return (
-                <button
-                  key={link.id}
-                  type="button"
-                  onClick={() => onNavigatePage(link.id, link.path)}
-                  className={`shrink-0 flex flex-col items-center justify-center px-4 py-2 rounded-2xl transition-all cursor-pointer min-w-[72px] ${
-                    isActive
-                      ? 'bg-[#008080] text-white shadow-xs font-bold'
-                      : 'bg-transparent hover:bg-slate-50 text-slate-700 font-semibold'
-                  }`}
-                >
-                  <IconComp className={`w-5 h-5 mb-1 ${isActive ? 'text-white' : 'text-slate-700'}`} />
-                  <span className={`text-[11px] leading-tight ${isActive ? 'text-white' : 'text-slate-700'}`}>
-                    {link.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </div>
 
-      {/* Navigation Menu Below Main Row */}
-      <nav className="bg-gradient-to-r from-[#042f24] via-[#064e3b] to-[#0f766e] shadow-md hidden md:block border-t border-teal-600/30">
-        <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
+      {/* Navigation Menu Below Main Row (Shared Dark Teal Bar on Mobile & Desktop) */}
+      <nav
+        aria-label="Primary Navigation"
+        className="bg-gradient-to-r from-[#042f24] via-[#064e3b] to-[#0f766e] shadow-md border-t border-teal-600/30"
+      >
+        <div className="max-w-[1720px] mx-auto px-3 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-1 lg:space-x-1.5 py-2">
+            <div
+              ref={navScrollRef}
+              data-testid="primary-nav-track"
+              onMouseDown={handleNavMouseDown}
+              onClickCapture={handleNavClickCapture}
+              onWheel={handleNavWheel}
+              className={`flex flex-nowrap items-center gap-1 lg:gap-1.5 py-2 overflow-x-auto overflow-y-hidden no-scrollbar touch-pan-x whitespace-nowrap select-none w-full md:w-auto md:overflow-visible ${
+                isNavDragging ? 'cursor-grabbing' : 'cursor-grab md:cursor-default'
+              }`}
+            >
               {navLinks.map((link) => {
                 const isActive =
                   activePage === link.id ||
+                  (link.id === 'home' && (activePage === '' || activePage === 'home')) ||
                   (link.id === 'blog' && activePage === 'blog-detail');
                 return (
                   <button
@@ -414,15 +562,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                     onClick={() => {
                       onNavigatePage(link.id, link.path);
                     }}
-                    className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                      link.isSpecial
-                        ? 'text-white bg-teal-500/30 hover:bg-teal-500/50 border border-teal-400/50 shadow-2xs'
-                        : isActive
+                    className={`shrink-0 px-3 sm:px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                      isActive
                         ? 'text-[#0f766e] bg-white font-black shadow-md'
+                        : link.isSpecial
+                        ? 'text-white bg-teal-500/30 hover:bg-teal-500/50 border border-teal-400/50 shadow-2xs'
                         : 'text-emerald-100 hover:text-white hover:bg-white/15 border border-transparent'
                     }`}
                   >
-                    {link.isSpecial && <Users2 className="w-3.5 h-3.5 text-teal-200" />}
+                    {link.isSpecial && (
+                      <Users2 className={`w-3.5 h-3.5 ${isActive ? 'text-[#0f766e]' : 'text-teal-200'}`} />
+                    )}
                     {link.dotColor && !isActive && (
                       <span className={`w-1.5 h-1.5 rounded-full ${link.dotColor === 'bg-teal-500' ? 'bg-teal-300' : link.dotColor} inline-block`} />
                     )}
@@ -443,137 +593,79 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </nav>
 
-      {/* Mobile Drawer Menu */}
-      {mobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3 shadow-lg animate-in slide-in-from-top duration-200">
-          {/* Quick Action Buttons in Mobile Drawer */}
-          <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+    </header>
+
+    {/* Mobile Side Drawer Panel (opens on 3-bar ≡ click) */}
+    {mobileMenuOpen && (
+      <div className="md:hidden fixed inset-0 z-50">
+        {/* Subtle Backdrop */}
+        <div
+          className="fixed inset-0 bg-slate-900/35 backdrop-blur-[1px]"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+
+        {/* Right-side White Panel */}
+        <div
+          ref={drawerRef}
+          data-testid="mobile-menu-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile Menu"
+          className="fixed top-0 right-0 bottom-0 z-[60] w-72 max-w-[82vw] bg-white shadow-2xl border-l border-slate-200 flex flex-col animate-in slide-in-from-right duration-200"
+        >
+          {/* Panel Header with Close (×) button */}
+          <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-[#008080] text-white flex items-center justify-center shadow-2xs">
+                <Store className="w-4 h-4 text-white" />
+              </div>
+              <span className="text-sm font-black tracking-tight text-slate-900">
+                AR <span className="text-[#008080]">Market BD</span>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              aria-label="Close Menu"
+              title="Close Menu"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Vertically Stacked Options: Contact Us & Become a Seller only */}
+          <div className="p-4 flex flex-col gap-3">
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 onNavigatePage('contact', '/contact');
               }}
-              className="flex-1 py-2 px-3 text-xs font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080]/20 rounded-xl border border-[#008080]/30 transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+              className="w-full py-3 px-4 text-sm font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080]/20 rounded-xl border border-[#008080]/30 transition-colors cursor-pointer flex items-center gap-2.5 shadow-2xs"
             >
-              <PhoneCall className="w-4 h-4 text-[#008080]" />
+              <PhoneCall className="w-4 h-4 text-[#008080] shrink-0" />
               <span>Contact Us</span>
             </button>
 
-            {(!user || user.role !== 'seller') && (
+            {!isSellerLoggedIn && (
               <button
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   onNavigatePage('become-a-seller', '/become-a-seller');
                 }}
-                className="flex-1 py-2 px-3 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
+                className="w-full py-3 px-4 text-sm font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-colors cursor-pointer flex items-center gap-2.5 shadow-xs"
               >
-                <Store className="w-4 h-4 text-white" />
+                <Store className="w-4 h-4 text-white shrink-0" />
                 <span>Become a Seller</span>
               </button>
             )}
           </div>
-
-          <div className="grid grid-cols-2 gap-2 pb-3 border-b border-slate-100">
-            {navLinks.map((link) => (
-              <button
-                key={link.id}
-                type="button"
-                onClick={() => {
-                  onNavigatePage(link.id, link.path);
-                  setMobileMenuOpen(false);
-                }}
-                className={`text-left px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 ${
-                  activePage === link.id || (link.id === 'blog' && activePage === 'blog-detail')
-                    ? 'bg-[#008080] text-white'
-                    : 'bg-slate-50 text-slate-800 hover:bg-slate-100'
-                }`}
-              >
-                {link.dotColor && !activePage && (
-                  <span className={`w-1.5 h-1.5 rounded-full ${link.dotColor} inline-block`} />
-                )}
-                <span>{link.label}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="pt-3 flex flex-col gap-2.5 text-xs">
-            {user ? (
-              <div className="flex items-center justify-between p-2 rounded-xl bg-teal-50/60 border border-teal-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    if (user.role === 'admin') {
-                      onNavigatePage('admin', '/admin');
-                    } else if (user.role === 'seller') {
-                      const catKey = (user.business_type || 'Retailer').toLowerCase();
-                      onNavigatePage(`seller-${catKey}-dashboard`, `/seller/${catKey}/dashboard`);
-                    } else {
-                      onNavigatePage('customer-dashboard', '/customer-dashboard');
-                    }
-                  }}
-                  className="text-[#008080] font-bold flex items-center gap-2 cursor-pointer"
-                >
-                  <div className="w-6 h-6 rounded-full bg-[#008080]/15 text-[#008080] flex items-center justify-center font-bold text-[11px] overflow-hidden">
-                    {user.avatar && user.avatar.trim() ? (
-                      <OptimizedImage src={user.avatar} alt="Avatar" sizes="24px" className="w-full h-full object-cover" />
-                    ) : (
-                      (user.role === 'seller' ? (user.store_name || user.name) : user.name).charAt(0).toUpperCase()
-                    )}
-                  </div>
-                  <span>{user.role === 'seller' ? (user.store_name || user.name) : `My Account (${user.name.split(' ')[0]})`}</span>
-                </button>
-                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#008080] text-white uppercase">
-                  {user.role}
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-2 pt-1">
-                <div className="flex items-center gap-2 flex-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      onOpenAuth('signin');
-                    }}
-                    className="flex-1 py-2 text-center text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-                  >
-                    <User className="w-3.5 h-3.5 text-[#008080]" />
-                    <span>Login</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      onOpenAuth('register');
-                    }}
-                    className="flex-1 py-2 text-center text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-white" />
-                    <span>Sign Up</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {!user && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onNavigatePage('become-a-seller', '/become-a-seller');
-                }}
-                className="w-full py-2 px-3 text-center text-xs font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080]/20 rounded-xl border border-[#008080]/20 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-              >
-                <Store className="w-3.5 h-3.5" />
-                <span>Become a Verified Seller</span>
-              </button>
-            )}
-          </div>
         </div>
-      )}
-    </header>
+      </div>
+    )}
+    </>
   );
 };

@@ -19,6 +19,7 @@ interface DiscoverGroupsCarouselProps {
   onViewGroup: (group: UnjoinedGroupItem) => void;
   loadingGroupName?: string | null;
   onScrolledToEnd?: () => void;
+  onSeeAllGroups?: () => void;
 }
 
 export const DiscoverGroupsCarousel: React.FC<DiscoverGroupsCarouselProps> = ({
@@ -27,6 +28,7 @@ export const DiscoverGroupsCarousel: React.FC<DiscoverGroupsCarouselProps> = ({
   onViewGroup,
   loadingGroupName,
   onScrolledToEnd,
+  onSeeAllGroups,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -141,6 +143,7 @@ export const DiscoverGroupsCarousel: React.FC<DiscoverGroupsCarouselProps> = ({
 
   return (
     <section
+      aria-label="Discover Groups"
       className="bg-gradient-to-br from-teal-50/70 via-white to-slate-50/80 rounded-2xl border border-teal-100/80 p-4 sm:p-5 shadow-xs transition-all relative overflow-hidden"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => {
@@ -160,9 +163,9 @@ export const DiscoverGroupsCarousel: React.FC<DiscoverGroupsCarouselProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight font-display">
-                Discover Communities
+                Discover Groups
               </h3>
-              <span className="text-[10px] font-bold text-[#008080] bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200/70">
+              <span className="text-[10px] font-bold text-[#008080] bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200/70 tabular-nums">
                 {groups.length} Unjoined
               </span>
             </div>
@@ -172,8 +175,18 @@ export const DiscoverGroupsCarousel: React.FC<DiscoverGroupsCarouselProps> = ({
           </div>
         </div>
 
-        {/* Carousel Arrow Controls */}
+        {/* Carousel Arrow Controls & See All */}
         <div className="flex items-center gap-1.5">
+          {onSeeAllGroups && (
+            <button
+              type="button"
+              onClick={onSeeAllGroups}
+              className="text-[11px] font-bold text-[#008080] hover:text-[#006666] inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-teal-50/80 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>See All Groups</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          )}
           <button
             type="button"
             disabled={!canScrollLeft}
@@ -203,7 +216,7 @@ export const DiscoverGroupsCarousel: React.FC<DiscoverGroupsCarouselProps> = ({
         onMouseUp={handleMouseUpOrLeave}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="flex items-stretch gap-3 overflow-x-auto no-scrollbar scroll-smooth py-1 px-0.5 cursor-grab active:cursor-grabbing select-none"
+        className="flex items-stretch gap-3 overflow-x-auto custom-scrollbar scroll-smooth py-1 pb-2 px-0.5 cursor-grab active:cursor-grabbing select-none"
         style={{ scrollSnapType: 'x mandatory' }}
       >
         {groups.map((group) => {

@@ -15,7 +15,7 @@ describe('SellersPage (/sellers) Directory', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders Top Marketplace Vendors & Importers with reference-matched seller cards, real metrics, Seller Level badge (no public KYC badge), and View Profile profile navigation', async () => {
+  it('keeps Verified Sellers Directory breadcrumb, removes the hero banner texts, and renders reference-matched seller cards with View Profile navigation', async () => {
     const sellersResponseBody = JSON.stringify({
       success: true,
       sellers: [
@@ -75,7 +75,11 @@ describe('SellersPage (/sellers) Directory', () => {
       />
     );
 
-    expect(screen.getByText('Top Marketplace Vendors & Importers')).toBeTruthy();
+    expect(screen.getByText('Home')).toBeTruthy();
+    expect(screen.getByText('Verified Sellers Directory')).toBeTruthy();
+    expect(screen.queryByText(/Verified Merchant Network/i)).toBeNull();
+    expect(screen.queryByText(/Top Marketplace Vendors & Importers/i)).toBeNull();
+    expect(screen.queryByText(/undergoes background vetting/i)).toBeNull();
 
     await screen.findByText('Jane Wholesaler');
     expect(screen.getByText('Mike Importer')).toBeTruthy();
@@ -104,6 +108,11 @@ describe('SellersPage (/sellers) Directory', () => {
     expect(screen.getByText('Approved')).toBeTruthy();
     expect(screen.getByText('In Stock')).toBeTruthy();
 
+    // Compact mobile sizing on SellersPage while preserving sm:/desktop sizing
+    const firstCard = screen.getByTestId('featured-seller-card-seller_dir_1');
+    expect(firstCard.className).toContain('p-4 sm:p-7');
+    expect(firstCard.parentElement?.className).toContain('gap-3.5 sm:gap-5');
+
     // Full-width View Profile navigation goes directly to seller profile route
     const viewProfileBtns = screen.getAllByRole('button', { name: 'View Profile' });
     expect(viewProfileBtns.length).toBe(2);
@@ -131,5 +140,44 @@ describe('SellersPage (/sellers) Directory', () => {
 
     render(<SellersPage onNavigatePage={vi.fn()} />);
     await screen.findByText('No Approved Sellers Found');
+  });
+
+  it('never renders fake default 4.9 rating when seller has 0 reviews', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/sellers/public')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            sellers: [
+              {
+                id: 'seller_no_rev',
+                name: 'Fresh Vendor',
+                store_name: 'Fresh Vendor Store',
+                business_type: 'Retailer',
+                seller_level: 'unqualified',
+                productCount: 4,
+                salesCount: 2,
+                rating: 4.9,
+                reviewsCount: 0,
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(JSON.stringify({ success: false }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    render(<SellersPage onNavigatePage={vi.fn()} />);
+    await screen.findByText('Fresh Vendor Store');
+
+    expect(screen.getByTestId('seller-stat-products-seller_no_rev').textContent).toBe('4');
+    expect(screen.getByTestId('seller-stat-sales-seller_no_rev').textContent).toBe('2');
+    expect(screen.getByTestId('seller-stat-rating-seller_no_rev').textContent).toBe('0');
+    expect(screen.getByTestId('seller-stat-reviews-seller_no_rev').textContent).toBe('0');
   });
 });

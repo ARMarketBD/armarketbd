@@ -408,14 +408,68 @@ describe('View Profile Dropdown & Facebook-Style Profile Page', () => {
         json: async () => ({
           success: true,
           profile: {
-            id: 'usr_buyer_empty',
-            name: 'Nadia Karim',
-            store_name: '',
+            id: 'usr_seller_empty',
+            name: 'Nadia Karim Studio',
+            store_name: 'Nadia Craft Studio',
             store_description: '',
             bio: '',
             avatar: '',
             cover_photo: '',
             address: '',
+            role: 'seller',
+            business_type: 'Retailer',
+            seller_status: 'approved',
+            is_verified: true,
+            is_locked: false,
+            shop_id: 'SH-10099',
+            customer_id: '',
+            created_at: '2026-01-01T00:00:00.000Z',
+          },
+          stats: { followersCount: 0, followingCount: 0, postsCount: 0, productsCount: 0 },
+          followers: [],
+          following: [],
+          isFollowingByViewer: false,
+          isOwnProfile: false,
+          posts: [],
+          products: [],
+        }),
+      })
+    );
+
+    render(
+      <UserProfilePage
+        profileId="usr_seller_empty"
+        onNavigatePage={vi.fn()}
+        onSelectProduct={vi.fn()}
+        onToggleWishlist={vi.fn()}
+        wishlistIds={[]}
+        onOpenAuth={vi.fn()}
+        onShowToast={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText('No Market Feed posts yet')).toBeTruthy();
+    expect(screen.queryByTestId('profile-post-composer')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /Store/i }));
+    expect(await screen.findByText('No products listed in Store yet')).toBeTruthy();
+  });
+
+  it('renders only Post tab and hides Store tab for customer profiles', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          success: true,
+          profile: {
+            id: 'usr_buyer_empty',
+            name: 'Nadia Karim',
+            store_name: '',
+            store_description: '',
+            bio: 'Wholesale buyer from Chittagong',
+            avatar: '',
+            cover_photo: '',
+            address: 'Chittagong',
             role: 'buyer',
             business_type: '',
             seller_status: 'unverified',
@@ -425,7 +479,7 @@ describe('View Profile Dropdown & Facebook-Style Profile Page', () => {
             customer_id: 'CUST-10099',
             created_at: '2026-01-01T00:00:00.000Z',
           },
-          stats: { followersCount: 0, followingCount: 0, postsCount: 0, productsCount: 0 },
+          stats: { followersCount: 2, followingCount: 5, postsCount: 0, productsCount: 0 },
           followers: [],
           following: [],
           isFollowingByViewer: false,
@@ -449,9 +503,8 @@ describe('View Profile Dropdown & Facebook-Style Profile Page', () => {
     );
 
     expect(await screen.findByText('No Market Feed posts yet')).toBeTruthy();
-    expect(screen.queryByTestId('profile-post-composer')).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: /Store/i }));
-    expect(await screen.findByText('No products listed in Store yet')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Post/i })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: /Store/i })).toBeNull();
   });
 
   it('supports editing and deleting posts via the 3-dot menu on own profile and updates Post count', async () => {

@@ -5250,6 +5250,16 @@ export const db = {
     existingPosts[found.index] = updatedRawPost;
     this.updateUser(found.user.id, { posts: existingPosts });
 
+    try {
+      sqlite
+        .prepare(
+          `UPDATE feed_posts
+           SET status = ?, moderation_status = ?, is_pinned = ?, updated_at = ?
+           WHERE id = ?`
+        )
+        .run(nextStatus, nextModerationStatus, nextPinned ? 1 : 0, now, String(postId));
+    } catch {}
+
     return {
       ...updatedRawPost,
       id: String(updatedRawPost.id),
@@ -5269,6 +5279,16 @@ export const db = {
     const existingPosts = Array.isArray(found.user.posts) ? [...found.user.posts] : [];
     existingPosts.splice(found.index, 1);
     this.updateUser(found.user.id, { posts: existingPosts });
+
+    try {
+      sqlite.prepare('DELETE FROM feed_posts WHERE id = ?').run(String(postId));
+      sqlite.prepare('DELETE FROM feed_reactions WHERE post_id = ?').run(String(postId));
+      sqlite.prepare('DELETE FROM feed_saves WHERE post_id = ?').run(String(postId));
+      sqlite.prepare('DELETE FROM feed_shares WHERE post_id = ?').run(String(postId));
+      sqlite.prepare('DELETE FROM feed_hides WHERE post_id = ?').run(String(postId));
+      sqlite.prepare('DELETE FROM feed_impressions WHERE post_id = ?').run(String(postId));
+    } catch {}
+
     return true;
   },
 

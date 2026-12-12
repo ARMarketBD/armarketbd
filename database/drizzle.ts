@@ -54,10 +54,15 @@ function removeSqliteFiles(targetPath: string) {
 function configureSqlitePragmas(instance: DatabaseSync) {
   instance.exec('PRAGMA busy_timeout = 5000;');
   instance.exec('PRAGMA journal_mode = WAL;');
+  instance.exec('PRAGMA synchronous = NORMAL;');
   instance.exec('PRAGMA foreign_keys = ON;');
 }
 
 function validateSqliteSchemaAndTables(instance: DatabaseSync) {
+  try {
+    instance.exec('PRAGMA wal_checkpoint(PASSIVE);');
+  } catch {}
+
   const integrityRow = instance.prepare('PRAGMA integrity_check(1)').get() as
     | { integrity_check?: string }
     | undefined;
@@ -111,32 +116,99 @@ function openHealthySqlite(): DatabaseSync {
     validateSqliteSchemaAndTables(instance);
     return instance;
   } catch (err: any) {
-    console.warn('⚠️ Detected corrupted or malformed SQLite database, reinitializing clean database file:', err?.message || err);
+    console.warn('⚠️ Detected corrupted or malformed SQLite database, attempting recovery:', err?.message || err);
     try {
       instance?.close();
     } catch (_) {}
-    removeSqliteFiles(dbPath);
-    const fresh = new DatabaseSync(dbPath);
-    configureSqlitePragmas(fresh);
-    return fresh;
+
+    // First attempt recovery by clearing stale lock/shm/wal files without destroying data
+    try {
+      for (const suffix of ['-shm', '-wal']) {
+        const lockFile = `${dbPath}${suffix}`;
+        if (fs.existsSync(lockFile)) {
+          fs.unlinkSync(lockFile);
+        }
+      }
+      const retryInstance = new DatabaseSync(dbPath);
+      configureSqlitePragmas(retryInstance);
+      validateSqliteSchemaAndTables(retryInstance);
+      return retryInstance;
+    } catch (_) {
+      // If recovery failed, reinitialize pristine database file
+      removeSqliteFiles(dbPath);
+      const fresh = new DatabaseSync(dbPath);
+      configureSqlitePragmas(fresh);
+      return fresh;
+    }
   }
 }
 
-export const sqlite = openHealthySqlite();
+let activeSqliteInstance: DatabaseSync = openHealthySqlite();
+
+export function reconnectSqlite(): DatabaseSync {
+  try {
+    activeSqliteInstance.close();
+  } catch {}
+  activeSqliteInstance = openHealthySqlite();
+  try {
+    initializeDatabase();
+  } catch (initErr) {
+    console.warn('[SQLite] Reconnect initializeDatabase warning:', initErr);
+  }
+  return activeSqliteInstance;
+}
+
+export const sqlite: DatabaseSync = new Proxy({} as DatabaseSync, {
+  get(_target, prop) {
+    if (prop === 'reconnect') return reconnectSqlite;
+    if (prop === 'rawInstance') return activeSqliteInstance;
+    const value = Reflect.get(activeSqliteInstance, prop, activeSqliteInstance);
+    if (typeof value === 'function') {
+      return function (...args: any[]) {
+        try {
+          return value.apply(activeSqliteInstance, args);
+        } catch (err: any) {
+          const errMsg = String(err?.message || '');
+          const isDbError =
+            errMsg.includes('file is not a database') ||
+            errMsg.includes('database is closed') ||
+            errMsg.includes('disk I/O error') ||
+            err?.code === 'ERR_SQLITE_ERROR';
+          if (isDbError) {
+            console.warn(`[SQLite] Caught recoverable database error: "${errMsg}". Reconnecting healthy SQLite instance...`);
+            const fresh = reconnectSqlite();
+            const refreshedValue = Reflect.get(fresh, prop, fresh);
+            if (typeof refreshedValue === 'function') {
+              return refreshedValue.apply(fresh, args);
+            }
+          }
+          throw err;
+        }
+      };
+    }
+    return value;
+  },
+  set(_target, prop, value) {
+    return Reflect.set(activeSqliteInstance, prop, value, activeSqliteInstance);
+  },
+  has(_target, prop) {
+    return Reflect.has(activeSqliteInstance, prop);
+  },
+});
 
 export function closeHealthySqlite(): void {
   try {
     sqlite.exec('PRAGMA wal_checkpoint(TRUNCATE);');
   } catch {}
   try {
-    sqlite.close();
+    activeSqliteInstance.close();
   } catch {}
 }
 
 if (isVitestWorker && typeof process !== 'undefined') {
   process.once('exit', () => {
     try {
-      sqlite.close();
+      activeSqliteInstance.close();
     } catch {}
     removeSqliteFiles(dbPath);
   });
@@ -590,6 +662,17 @@ export function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_feed_comments_post ON feed_comments(post_id, created_at ASC);
     CREATE INDEX IF NOT EXISTS idx_feed_comments_status ON feed_comments(status);
 
+    CREATE TABLE IF NOT EXISTS feed_poll_votes (
+      post_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      option_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (post_id, user_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feed_poll_votes_post ON feed_poll_votes(post_id, option_id);
+
     CREATE TABLE IF NOT EXISTS feed_reports (
       id TEXT PRIMARY KEY,
       report_type TEXT NOT NULL,
@@ -633,6 +716,186 @@ export function initializeDatabase() {
       reason TEXT,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS feed_posts (
+      id TEXT PRIMARY KEY,
+      author_id TEXT NOT NULL,
+      author_role TEXT NOT NULL DEFAULT 'buyer',
+      content_type TEXT NOT NULL DEFAULT 'general',
+      title TEXT,
+      content TEXT NOT NULL DEFAULT '',
+      tag TEXT NOT NULL DEFAULT 'Community Feed',
+      group_id TEXT,
+      group_name TEXT,
+      linked_product_id TEXT,
+      product_segment TEXT,
+      media_type TEXT NOT NULL DEFAULT 'none',
+      media_urls_json TEXT,
+      video_url TEXT,
+      poll_question TEXT,
+      poll_options_json TEXT,
+      poll_duration_label TEXT,
+      poll_starts_at TEXT,
+      poll_ends_at TEXT,
+      poll_closed_at TEXT,
+      is_closed INTEGER NOT NULL DEFAULT 0,
+      quality_score REAL NOT NULL DEFAULT 0.5,
+      engagement_score REAL NOT NULL DEFAULT 0,
+      likes_count INTEGER NOT NULL DEFAULT 0,
+      comments_count INTEGER NOT NULL DEFAULT 0,
+      shares_count INTEGER NOT NULL DEFAULT 0,
+      saves_count INTEGER NOT NULL DEFAULT 0,
+      views_count INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'published',
+      moderation_status TEXT NOT NULL DEFAULT 'published',
+      is_pinned INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feed_posts_status_created ON feed_posts(status, moderation_status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_feed_posts_author ON feed_posts(author_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_feed_posts_group ON feed_posts(group_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_feed_posts_type ON feed_posts(content_type, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_feed_posts_poll_expiry ON feed_posts(is_closed, poll_ends_at);
+
+    CREATE TABLE IF NOT EXISTS feed_reactions (
+      post_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      reaction_type TEXT NOT NULL DEFAULT 'like',
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (post_id, user_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feed_reactions_user ON feed_reactions(user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS feed_saves (
+      post_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (post_id, user_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feed_saves_user ON feed_saves(user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS feed_shares (
+      id TEXT PRIMARY KEY,
+      post_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      channel TEXT NOT NULL DEFAULT 'copy_link',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feed_shares_post ON feed_shares(post_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS feed_hides (
+      post_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (post_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS feed_impressions (
+      user_id TEXT NOT NULL,
+      post_id TEXT NOT NULL,
+      view_count INTEGER NOT NULL DEFAULT 1,
+      last_seen_at TEXT NOT NULL,
+      clicked INTEGER NOT NULL DEFAULT 0,
+      dwell_ms INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, post_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feed_impressions_user ON feed_impressions(user_id, last_seen_at DESC);
+
+    CREATE TABLE IF NOT EXISTS user_follows (
+      follower_id TEXT NOT NULL,
+      following_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (follower_id, following_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_follows_following ON user_follows(following_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS profile_views (
+      id TEXT PRIMARY KEY,
+      profile_user_id TEXT NOT NULL,
+      viewer_id TEXT,
+      session_key TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_profile_views_target ON profile_views(profile_user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS user_interests (
+      user_id TEXT NOT NULL,
+      interest_type TEXT NOT NULL,
+      interest_key TEXT NOT NULL,
+      weight REAL NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, interest_type, interest_key)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_interests_user ON user_interests(user_id, weight DESC);
+
+    CREATE TABLE IF NOT EXISTS feed_groups (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      slug TEXT NOT NULL UNIQUE,
+      description TEXT,
+      category TEXT,
+      image_url TEXT,
+      privacy TEXT NOT NULL DEFAULT 'public',
+      status TEXT NOT NULL DEFAULT 'active',
+      is_blocked INTEGER NOT NULL DEFAULT 0,
+      members_count INTEGER NOT NULL DEFAULT 1,
+      created_by TEXT,
+      created_by_name TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feed_groups_public ON feed_groups(privacy, status, is_blocked);
+
+    CREATE TABLE IF NOT EXISTS feed_group_members (
+      group_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'member',
+      joined_at TEXT NOT NULL,
+      PRIMARY KEY (group_id, user_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feed_group_members_user ON feed_group_members(user_id, joined_at DESC);
+
+    CREATE TABLE IF NOT EXISTS feed_notifications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      actor_id TEXT,
+      actor_name TEXT,
+      actor_avatar TEXT,
+      event_type TEXT NOT NULL,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      target_type TEXT NOT NULL,
+      target_id TEXT NOT NULL,
+      target_url TEXT NOT NULL,
+      post_id TEXT,
+      group_id TEXT,
+      is_read INTEGER NOT NULL DEFAULT 0,
+      idempotency_key TEXT UNIQUE,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feed_notif_user_read_created ON feed_notifications(user_id, is_read, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS feed_ranking_config (
+      id TEXT PRIMARY KEY,
+      weights_json TEXT NOT NULL,
+      recycling_config_json TEXT NOT NULL,
+      carousel_config_json TEXT NOT NULL,
+      updated_by TEXT,
+      updated_at TEXT NOT NULL
+    );
+
 
     CREATE TABLE IF NOT EXISTS kyc_documents (
       id TEXT PRIMARY KEY,

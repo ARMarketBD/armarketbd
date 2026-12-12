@@ -62,6 +62,7 @@ export interface AuthUser {
   order_count?: number;
   cashback_balance?: number;
   reward_points?: number;
+  following_sellers?: any[];
   joined_groups?: any[];
   commission_free_start_at?: string | null;
   commission_free_end_at?: string | null;

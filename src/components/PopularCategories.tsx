@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Shirt,
   Smartphone,
@@ -37,6 +37,74 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
     return sliderService.getCategoryBanners().filter((b) => b.isActive);
   });
   const [currentCatIndex, setCurrentCatIndex] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const mobileScrollRef = useRef<HTMLDivElement>(null);
+  const isDraggingRef = useRef(false);
+  const didDragRef = useRef(false);
+  const dragStateRef = useRef<{ startX: number; startScrollLeft: number }>({
+    startX: 0,
+    startScrollLeft: 0,
+  });
+
+  useEffect(() => {
+    if (!isDragging) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const el = mobileScrollRef.current;
+      if (!el) return;
+      const deltaX = e.clientX - dragStateRef.current.startX;
+      if (Math.abs(deltaX) > 4) {
+        didDragRef.current = true;
+      }
+      el.scrollLeft = dragStateRef.current.startScrollLeft - deltaX;
+    };
+
+    const handleMouseUp = () => {
+      isDraggingRef.current = false;
+      setIsDragging(false);
+      setTimeout(() => {
+        didDragRef.current = false;
+      }, 50);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging]);
+
+  const handleMobileMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const el = mobileScrollRef.current;
+    if (!el) return;
+
+    didDragRef.current = false;
+    isDraggingRef.current = true;
+    setIsDragging(true);
+    dragStateRef.current = {
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+    };
+  };
+
+  const handleMobileClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (didDragRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      didDragRef.current = false;
+    }
+  };
+
+  const handleMobileWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    const el = mobileScrollRef.current;
+    if (!el) return;
+    if (e.shiftKey && e.deltaX === 0 && e.deltaY !== 0) {
+      el.scrollLeft += e.deltaY;
+    }
+  };
 
   useEffect(() => {
     const syncCategoryBanners = () => {
@@ -200,10 +268,21 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
             </div>
           </div>
 
-          {/* 8 Category Rectangular Cards (4 cols x 2 rows) matching reference image */}
-          <div className="grid grid-cols-4 gap-2 text-center">
+          {/* Single-row horizontal scrollable Categories track (touch & mouse drag) */}
+          <div
+            ref={mobileScrollRef}
+            data-testid="mobile-categories-track"
+            onMouseDown={handleMobileMouseDown}
+            onClickCapture={handleMobileClickCapture}
+            onWheel={handleMobileWheel}
+            className={`flex flex-nowrap overflow-x-auto overflow-y-hidden no-scrollbar touch-pan-x gap-2.5 pb-1 -mx-4 px-4 text-center select-none ${
+              isDragging ? 'cursor-grabbing' : 'cursor-grab'
+            }`}
+          >
             {mobileCategories.map((cat) => {
               const IconComponent = cat.icon;
+              const isSelected = activeCategory === cat.name || activeCategory === cat.fullName;
+              const cleanCount = cat.count.replace(/^\(|\)$/g, '');
               return (
                 <button
                   key={cat.id}
@@ -215,9 +294,38 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
                       onSelectCategory(cat.fullName);
                     }
                   }}
-                  className="bg-white rounded-xl border border-slate-100/90 hover:border-teal-300 p-2 sm:p-2.5 flex flex-col items-center justify-center text-center shadow-2xs group cursor-pointer transition-all active:scale-95"
+                  className={`relative overflow-hidden shrink-0 w-[112px] rounded-2xl border p-2.5 flex flex-col items-center justify-between text-center group cursor-pointer transition-all duration-200 active:scale-95 ${
+                    isSelected
+                      ? 'bg-[#F1FBF9] border-[#008080] ring-1 ring-[#008080]/30 shadow-[0_6px_16px_rgba(0,128,128,0.12)]'
+                      : 'bg-white border-[#D6EFECE6] hover:border-[#008080]/50 shadow-[0_3px_12px_rgba(0,128,128,0.06)] hover:shadow-[0_6px_16px_rgba(0,128,128,0.12)]'
+                  }`}
                 >
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center text-[#008080] group-hover:scale-110 transition-transform">
+                  {/* Subtle Light Teal/Mint Flowing Wave Accents */}
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 160 120"
+                    preserveAspectRatio="none"
+                    className="pointer-events-none select-none absolute inset-0 w-full h-full opacity-90 group-hover:opacity-100 transition-opacity duration-300"
+                  >
+                    <path
+                      d="M95,-10 C125,8 148,26 168,60 L168,-10 Z"
+                      fill="#D8F6F3"
+                      fillOpacity="0.6"
+                    />
+                    <path
+                      d="M-8,84 C36,108 98,64 168,94 L168,128 L-8,128 Z"
+                      fill="#E8FBF9"
+                      fillOpacity="0.85"
+                    />
+                    <path
+                      d="M66,128 C98,96 130,90 168,100 L168,128 Z"
+                      fill="#CCF2EE"
+                      fillOpacity="0.45"
+                    />
+                  </svg>
+
+                  {/* Unchanged Small Outline Category Icon */}
+                  <div className="relative z-10 w-8 h-8 rounded-lg flex items-center justify-center text-[#008080] group-hover:scale-110 transition-transform">
                     {cat.isMore ? (
                       <div className="w-6 h-6 rounded-full bg-[#008080] text-white flex items-center justify-center font-bold">
                         <Plus className="w-3.5 h-3.5 text-white" />
@@ -226,12 +334,21 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
                       <IconComponent className="w-5 h-5 text-[#008080]" />
                     )}
                   </div>
-                  <span className="text-[11px] font-bold text-slate-800 line-clamp-1 mt-1 leading-tight group-hover:text-[#008080]">
+
+                  {/* Category Name */}
+                  <span className="relative z-10 text-[11px] font-bold text-slate-900 line-clamp-1 mt-1 leading-tight group-hover:text-[#008080] transition-colors">
                     {cat.name}
                   </span>
-                  <span className="text-[9px] text-slate-400 font-medium leading-none mt-0.5">
-                    {cat.count}
-                  </span>
+
+                  {/* Bottom Pill Badge + Teal Circular Arrow */}
+                  <div className="relative z-10 w-full flex items-center justify-between gap-1 mt-1.5">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#E1F7F5] text-[#0E5E5E] text-[8.5px] font-semibold leading-none truncate">
+                      {cleanCount}
+                    </span>
+                    <span className="shrink-0 w-4 h-4 rounded-full bg-[#008080] group-hover:bg-[#006666] text-white flex items-center justify-center shadow-2xs transition-colors">
+                      <ArrowRight className="w-2.5 h-2.5 text-white" strokeWidth={2.5} aria-hidden="true" />
+                    </span>
+                  </div>
                 </button>
               );
             })}
@@ -316,10 +433,14 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
           </div>
 
           {/* RIGHT: Category Cards Grid (6 cols on top row, 5 cols on bottom row, 8 Cols on LG) */}
-          <div className="md:col-span-8 grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-2.5">
+          <div
+            data-testid="desktop-categories-grid"
+            className="md:col-span-8 grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-2.5"
+          >
             {desktopCategoriesList.map((cat) => {
               const IconComponent = cat.icon;
               const isSelected = activeCategory === cat.name || activeCategory === cat.fullName;
+              const cleanItemCount = cat.itemCount.replace(/^\(|\)$/g, '');
 
               return (
                 <button
@@ -332,15 +453,39 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
                       onSelectCategory(cat.fullName);
                     }
                   }}
-                  className={`flex flex-col items-center justify-center p-2 rounded-xl sm:rounded-2xl border transition-all duration-200 cursor-pointer text-center group ${
+                  className={`relative overflow-hidden flex flex-col items-center justify-between p-2.5 sm:px-3 sm:py-2.5 rounded-xl sm:rounded-2xl border transition-all duration-200 cursor-pointer text-center group ${
                     isSelected
-                      ? 'bg-teal-50/90 border-[#0f766e] ring-1 ring-[#0f766e]/30 shadow-2xs'
-                      : 'bg-white hover:bg-teal-50/40 border-slate-100 hover:border-teal-300 hover:shadow-xs hover:-translate-y-0.5'
+                      ? 'bg-[#F1FBF9] border-[#008080] ring-1 ring-[#008080]/30 shadow-[0_6px_18px_rgba(0,128,128,0.14)]'
+                      : 'bg-white border-[#D6EFECE6] hover:border-[#008080]/55 shadow-[0_3px_14px_rgba(0,128,128,0.06)] hover:shadow-[0_10px_24px_rgba(0,128,128,0.14)] hover:-translate-y-0.5'
                   }`}
                 >
-                  {/* Category Icon Badge */}
+                  {/* Subtle Light Teal/Mint Flowing Gradient Waves */}
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 200 140"
+                    preserveAspectRatio="none"
+                    className="pointer-events-none select-none absolute inset-0 w-full h-full opacity-90 group-hover:opacity-100 transition-opacity duration-300"
+                  >
+                    <path
+                      d="M118,-12 C152,10 180,32 210,72 L210,-12 Z"
+                      fill="#D8F6F3"
+                      fillOpacity="0.6"
+                    />
+                    <path
+                      d="M-10,96 C44,124 122,74 210,110 L210,150 L-10,150 Z"
+                      fill="#E8FBF9"
+                      fillOpacity="0.85"
+                    />
+                    <path
+                      d="M84,150 C122,110 164,102 210,116 L210,150 Z"
+                      fill="#CCF2EE"
+                      fillOpacity="0.45"
+                    />
+                  </svg>
+
+                  {/* Category Icon Badge (Unchanged Design, Size, Color, Stroke & Top Position) */}
                   <div
-                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition-all duration-200 mb-1.5 ${
+                    className={`relative z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition-all duration-200 mb-1.5 ${
                       cat.isMore
                         ? 'bg-[#0f766e] text-white shadow-2xs'
                         : isSelected
@@ -352,14 +497,23 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
                   </div>
 
                   {/* Category Title */}
-                  <h3 className="font-bold text-[11px] sm:text-xs text-slate-800 group-hover:text-[#0f766e] transition-colors leading-tight line-clamp-1">
+                  <h3 className="relative z-10 font-bold text-[11px] sm:text-xs text-slate-900 group-hover:text-[#008080] transition-colors leading-tight line-clamp-1">
                     {cat.name}
                   </h3>
 
-                  {/* Item Count */}
-                  <span className="text-[9px] sm:text-[10px] font-semibold text-teal-700/70 group-hover:text-teal-800 transition-colors mt-0.5">
-                    {cat.itemCount}
-                  </span>
+                  {/* Bottom Row: Light Teal Pill Product Count Badge + Teal Circular Arrow Button */}
+                  <div className="relative z-10 w-full flex items-center justify-between gap-1 mt-1.5">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#E1F7F5] text-[#0E5E5E] group-hover:bg-[#CCF1EE] group-hover:text-[#006666] text-[9px] sm:text-[10px] font-semibold leading-tight truncate transition-colors">
+                      {cleanItemCount}
+                    </span>
+                    <span className="shrink-0 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#008080] group-hover:bg-[#006666] text-white flex items-center justify-center shadow-xs transition-all duration-200 group-hover:scale-105">
+                      <ArrowRight
+                        className="w-3 h-3 text-white transition-transform duration-200 group-hover:translate-x-0.5"
+                        strokeWidth={2.5}
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </div>
                 </button>
               );
             })}

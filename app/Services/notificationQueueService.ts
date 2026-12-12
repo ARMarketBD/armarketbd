@@ -146,17 +146,27 @@ export const notificationQueueService = {
 
     try {
       const nowIso = new Date().toISOString();
-      const dueJobs = sqlite
-        .prepare(
-          forceDueCheck
-            ? `SELECT * FROM notification_jobs
-               WHERE status IN ('pending', 'failed') AND next_run_at <= ?
-               ORDER BY created_at ASC LIMIT ?`
-            : `SELECT * FROM notification_jobs
-               WHERE status IN ('pending', 'failed')
-               ORDER BY created_at ASC LIMIT ?`
-        )
-        .all(...(forceDueCheck ? [nowIso, limit] : [limit])) as unknown as NotificationJobRecord[];
+      let dueJobs: NotificationJobRecord[] = [];
+      try {
+        dueJobs = sqlite
+          .prepare(
+            forceDueCheck
+              ? `SELECT * FROM notification_jobs
+                 WHERE status IN ('pending', 'failed') AND next_run_at <= ?
+                 ORDER BY created_at ASC LIMIT ?`
+              : `SELECT * FROM notification_jobs
+                 WHERE status IN ('pending', 'failed')
+                 ORDER BY created_at ASC LIMIT ?`
+          )
+          .all(...(forceDueCheck ? [nowIso, limit] : [limit])) as unknown as NotificationJobRecord[];
+      } catch (queryErr: any) {
+        const queryMsg = String(queryErr?.message || '');
+        if (queryMsg.includes('file is not a database') || queryErr?.code === 'ERR_SQLITE_ERROR') {
+          console.warn('[NotificationQueue] Transient database lock/format warning, skipping tick:', queryMsg);
+          return { processed: 0, sent: 0, failed: 0 };
+        }
+        throw queryErr;
+      }
 
       for (const job of dueJobs) {
         const claim = sqlite
@@ -272,7 +282,12 @@ export function startNotificationQueueWorker(): void {
   if (!NOTIFICATION_QUEUE_ENABLED || queueTimer) return;
   queueTimer = setInterval(() => {
     notificationQueueService.processPendingJobs(15).catch((err) => {
-      console.error('[NotificationQueue] Worker tick error:', err);
+      const errMsg = String(err?.message || '');
+      if (errMsg.includes('file is not a database') || err?.code === 'ERR_SQLITE_ERROR') {
+        console.warn('[NotificationQueue] Worker caught transient database warning, will retry on next tick:', errMsg);
+      } else {
+        console.error('[NotificationQueue] Worker tick error:', err);
+      }
     });
   }, 5000);
   if (typeof queueTimer.unref === 'function') {

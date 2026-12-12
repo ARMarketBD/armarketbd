@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Star, X, ChevronDown, Check, Layers, MapPin } from 'lucide-react';
 import { ProductSegment } from '../types/marketplace';
-import { brandService, BrandItem } from '../services/brandService';
+import { brandService } from '../services/brandService';
 import { categoryService, CategoryItem } from '../services/categoryService';
+import { BRANDS } from '../data/mockData';
+import { mergeAndSortBrands, RankedBrand } from '../utils/brandRanking';
 import {
   usePublicLocations,
   resolveDistrictsForCountryName,
@@ -80,9 +82,9 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
     return categoryService.getCategories().filter((c) => c.is_active !== false);
   });
 
-  // Live Brands State synced with Admin Panel & API
-  const [brands, setBrands] = useState<BrandItem[]>(() => {
-    return brandService.getBrands().filter((b) => b.is_active !== false);
+  // Live Brands State synced with Admin Panel & Canonical Brands
+  const [brands, setBrands] = useState<RankedBrand[]>(() => {
+    return mergeAndSortBrands([], brandService.getBrands(), BRANDS);
   });
 
   // Real-time synchronization with Admin Dashboard & background API updates
@@ -93,7 +95,7 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
     };
 
     const handleBrandSync = () => {
-      const live = brandService.getBrands().filter((b) => b.is_active !== false);
+      const live = mergeAndSortBrands([], brandService.getBrands(), BRANDS);
       setBrands(live);
     };
 
@@ -407,6 +409,10 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
             className="w-full appearance-none px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 cursor-pointer pr-9 transition-colors"
           >
             <option value="">All Brands</option>
+            {selectedBrand &&
+              !brands.some((b) => b.name.toLowerCase() === selectedBrand.toLowerCase()) && (
+                <option value={selectedBrand}>{selectedBrand}</option>
+              )}
             {brands.map((brand) => (
               <option key={brand.id} value={brand.name}>
                 {brand.name}

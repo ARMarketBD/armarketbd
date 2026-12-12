@@ -13,12 +13,6 @@ import {
 import { doesProductMatchLocationFilter } from '../services/locationService';
 import {
   ShoppingBag,
-  ShieldCheck,
-  Truck,
-  RotateCcw,
-  Sparkles,
-  ChevronDown,
-  CheckCircle2,
   Filter,
   X
 } from 'lucide-react';
@@ -52,11 +46,9 @@ export const RetailPage: React.FC<RetailPageProps> = ({
   const [selectedThana, setSelectedThana] = useState<string>('');
   const [minRating, setMinRating] = useState<number | null>(null);
   const [selectedSellerLevel, setSelectedSellerLevel] = useState<SellerLevelFilterValue>('all');
-  const [inStockOnly, setInStockOnly] = useState<boolean>(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
 
-  // Sorting & View Mode States
-  const [sortBy, setSortBy] = useState<'featured' | 'price-low' | 'price-high' | 'rating'>('featured');
+  // View Mode & Pagination States
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [pageSize, setPageSize] = useState<number>(16);
   const [visibleCount, setVisibleCount] = useState<number>(16);
@@ -121,28 +113,15 @@ export const RetailPage: React.FC<RetailPageProps> = ({
       );
     }
 
-    // 7. In stock filter
-    if (inStockOnly) {
-      list = list.filter((p) => p.inStock);
-    }
-
     // 8. Search query filter
     if (searchQuery) {
       list = list.filter(
         (p) =>
           p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
           p.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (p.brand && p.brand.toLowerCase().includes(searchQuery.toLowerCase())) ||
           p.seller.name.toLowerCase().includes(searchQuery.toLowerCase())
       );
-    }
-
-    // 9. Sorting
-    if (sortBy === 'price-low') {
-      list.sort((a, b) => a.price - b.price);
-    } else if (sortBy === 'price-high') {
-      list.sort((a, b) => b.price - a.price);
-    } else if (sortBy === 'rating') {
-      list.sort((a, b) => b.rating - a.rating);
     }
 
     return list;
@@ -157,9 +136,7 @@ export const RetailPage: React.FC<RetailPageProps> = ({
     selectedThana,
     minRating,
     selectedSellerLevel,
-    inStockOnly,
     searchQuery,
-    sortBy,
   ]);
 
   // Clear all filters handler
@@ -173,7 +150,6 @@ export const RetailPage: React.FC<RetailPageProps> = ({
     setSelectedThana('');
     setMinRating(null);
     setSelectedSellerLevel('all');
-    setInStockOnly(false);
   };
 
   // Active filters count for badges
@@ -187,11 +163,10 @@ export const RetailPage: React.FC<RetailPageProps> = ({
     if (selectedThana) count++;
     if (minRating !== null) count++;
     if (selectedSellerLevel !== 'all') count++;
-    if (inStockOnly) count++;
     return count;
-  }, [selectedCategory, priceMin, priceMax, selectedBrand, selectedCountry, selectedCity, selectedThana, minRating, selectedSellerLevel, inStockOnly]);
+  }, [selectedCategory, priceMin, priceMax, selectedBrand, selectedCountry, selectedCity, selectedThana, minRating, selectedSellerLevel]);
 
-  // Reset pagination when any filter, search, sort, or pageSize changes
+  // Reset pagination when any filter, search, or pageSize changes
   useEffect(() => {
     setVisibleCount(pageSize);
   }, [
@@ -204,9 +179,7 @@ export const RetailPage: React.FC<RetailPageProps> = ({
     selectedThana,
     minRating,
     selectedSellerLevel,
-    inStockOnly,
     searchQuery,
-    sortBy,
     pageSize,
   ]);
 
@@ -218,44 +191,17 @@ export const RetailPage: React.FC<RetailPageProps> = ({
   return (
     <div className="py-6 sm:py-8 bg-[#F8FAFA] min-h-[calc(100vh-200px)]">
       <div className="max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-4">
-        {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
-          <span>Home</span>
-          <span>/</span>
-          <span className="text-[#008080] font-semibold">Retail Store (retail.html)</span>
-        </div>
-
-        {/* Hero Banner for Retail Page */}
-        <div className="bg-gradient-to-r from-emerald-950 via-slate-900 to-[#008080] rounded-3xl p-6 sm:p-10 text-white shadow-lg mb-8 relative overflow-hidden">
-          <div className="relative z-10 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold uppercase tracking-wider mb-3 border border-emerald-400/30">
-              <ShoppingBag className="w-3.5 h-3.5" />
-              <span>Retail Department · Zero MOQ</span>
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-extrabold font-display tracking-tight text-white leading-tight">
-              Retail Department: Single Piece Orders
-            </h1>
-            <p className="mt-2 text-xs sm:text-sm text-slate-200 leading-relaxed">
-              Buy directly for personal use or small scale business. Guaranteed in-stock availability, no minimum purchase restrictions, cash on delivery, and 30-day effortless returns.
-            </p>
-
-            <div className="mt-6 flex flex-wrap items-center gap-4 text-xs">
-              <div className="flex items-center gap-1.5 text-emerald-300">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>MOQ: 1 Unit Only</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-emerald-300">
-                <Truck className="w-4 h-4" />
-                <span>24–48h Dispatch</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-emerald-300">
-                <ShieldCheck className="w-4 h-4" />
-                <span>100% Genuine Guaranteed</span>
-              </div>
-            </div>
+        {/* Breadcrumb & Clean Page Heading */}
+        <div className="mb-4 sm:mb-6">
+          <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+            <span>Home</span>
+            <span>/</span>
+            <span className="text-[#008080] font-semibold">Retail Store</span>
           </div>
 
-          <div className="absolute right-0 bottom-0 top-0 w-1/3 bg-emerald-500/10 blur-3xl rounded-full pointer-events-none" />
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-tight">
+            Explore All Retail Products
+          </h1>
         </div>
 
         {/* ========================================================================= */}
@@ -302,69 +248,25 @@ export const RetailPage: React.FC<RetailPageProps> = ({
 
           {/* MAIN CATALOG CONTENT AREA */}
           <div className="lg:col-span-9 space-y-5">
-            {/* Top Toolbar: Mobile Filter Trigger, In-stock toggle, Reset, Sort, Show Limit, Grid/List */}
-            <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Mobile Filter Button */}
-                <button
-                  type="button"
-                  onClick={() => setIsMobileDrawerOpen(true)}
-                  className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 text-[#008080] font-bold cursor-pointer hover:bg-teal-100 transition-colors"
-                >
-                  <Filter className="w-3.5 h-3.5" />
-                  <span>Filters</span>
-                  {activeFiltersCount > 0 && (
-                    <span className="w-4.5 h-4.5 rounded-full bg-[#008080] text-white text-[10px] flex items-center justify-center font-bold">
-                      {activeFiltersCount}
-                    </span>
-                  )}
-                </button>
-
-                {/* In stock toggle */}
-                <label className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-100 text-slate-700 select-none">
-                  <input
-                    type="checkbox"
-                    checked={inStockOnly}
-                    onChange={(e) => setInStockOnly(e.target.checked)}
-                    className="rounded text-[#008080] focus:ring-[#008080] h-3.5 w-3.5"
-                  />
-                  <span>In Stock Only</span>
-                </label>
-
-                {/* Reset button if active filters exist */}
+            {/* Top Toolbar: Mobile Filters Button, Show Limit Selector & Grid/List View Toggle */}
+            <div className="bg-white rounded-xl border border-slate-200/80 p-3 sm:p-3.5 flex items-center justify-between gap-3 text-xs shadow-2xs">
+              {/* Mobile Filter Button (visible only on small/medium screens) */}
+              <button
+                type="button"
+                onClick={() => setIsMobileDrawerOpen(true)}
+                className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 text-[#008080] font-bold cursor-pointer hover:bg-teal-100 transition-colors shrink-0"
+              >
+                <Filter className="w-3.5 h-3.5" />
+                <span>Filters</span>
                 {activeFiltersCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleClearAllFilters}
-                    className="flex items-center gap-1 px-3 py-2 text-[#008080] hover:text-[#006666] font-semibold hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reset All ({activeFiltersCount})</span>
-                  </button>
+                  <span className="w-4.5 h-4.5 rounded-full bg-[#008080] text-white text-[10px] flex items-center justify-center font-bold">
+                    {activeFiltersCount}
+                  </span>
                 )}
-              </div>
+              </button>
 
-              {/* Right Controls: Sort By + Show Limit + Grid/List View Toggle */}
-              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 ml-auto">
-                {/* Sort Dropdown */}
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <span className="text-slate-400 font-medium hidden sm:inline">Sort:</span>
-                  <div className="relative">
-                    <select
-                      value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value as any)}
-                      className="appearance-none pl-3 pr-8 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-none focus:border-[#008080] cursor-pointer text-xs"
-                    >
-                      <option value="featured">Featured Picks</option>
-                      <option value="price-low">Price: Low to High</option>
-                      <option value="price-high">Price: High to Low</option>
-                      <option value="rating">Top Rated</option>
-                    </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
-                </div>
-
-                {/* Show Limit Selector & Grid/List View Switcher */}
+              {/* Right Controls: Show Limit Selector & Grid/List View Toggle */}
+              <div className="flex items-center gap-2.5 sm:gap-3 ml-auto">
                 <ProductToolbarControls
                   viewMode={viewMode}
                   onViewModeChange={setViewMode}

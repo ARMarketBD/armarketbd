@@ -12,18 +12,8 @@ import {
 } from '../utils/sellerLevelFilter';
 import { doesProductMatchLocationFilter } from '../services/locationService';
 import {
-  Package,
-  Boxes,
-  Truck,
-  ShieldCheck,
-  ChevronDown,
-  CheckCircle2,
-  Send,
-  FileText,
-  BadgePercent,
   Filter,
-  X,
-  RotateCcw
+  X
 } from 'lucide-react';
 
 interface WholesalePageProps {
@@ -55,12 +45,9 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
   const [selectedThana, setSelectedThana] = useState<string>('');
   const [minRating, setMinRating] = useState<number | null>(null);
   const [selectedSellerLevel, setSelectedSellerLevel] = useState<SellerLevelFilterValue>('all');
-  const [inStockOnly, setInStockOnly] = useState<boolean>(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
 
-  // Wholesale-Specific Filters (MOQ, Sort, View Mode, Pagination)
-  const [moqRange, setMoqRange] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<'featured' | 'price-low' | 'price-high' | 'moq-low'>('featured');
+  // View Mode & Pagination States
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [pageSize, setPageSize] = useState<number>(16);
   const [visibleCount, setVisibleCount] = useState<number>(16);
@@ -125,37 +112,15 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
       );
     }
 
-    // 7. MOQ Range filter
-    if (moqRange === 'low') {
-      list = list.filter((p) => (p.moq || 50) <= 50);
-    } else if (moqRange === 'medium') {
-      list = list.filter((p) => (p.moq || 50) > 50 && (p.moq || 50) <= 150);
-    } else if (moqRange === 'high') {
-      list = list.filter((p) => (p.moq || 50) > 150);
-    }
-
-    // 8. In stock filter
-    if (inStockOnly) {
-      list = list.filter((p) => p.inStock);
-    }
-
-    // 9. Search query filter
+    // 8. Search query filter
     if (searchQuery) {
       list = list.filter(
         (p) =>
           p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
           p.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (p.brand && p.brand.toLowerCase().includes(searchQuery.toLowerCase())) ||
           p.seller.name.toLowerCase().includes(searchQuery.toLowerCase())
       );
-    }
-
-    // 10. Sorting
-    if (sortBy === 'price-low') {
-      list.sort((a, b) => a.price - b.price);
-    } else if (sortBy === 'price-high') {
-      list.sort((a, b) => b.price - a.price);
-    } else if (sortBy === 'moq-low') {
-      list.sort((a, b) => (a.moq || 50) - (b.moq || 50));
     }
 
     return list;
@@ -170,10 +135,7 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
     selectedThana,
     minRating,
     selectedSellerLevel,
-    moqRange,
-    inStockOnly,
     searchQuery,
-    sortBy,
   ]);
 
   // Clear all filters handler
@@ -187,8 +149,6 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
     setSelectedThana('');
     setMinRating(null);
     setSelectedSellerLevel('all');
-    setMoqRange('all');
-    setInStockOnly(false);
   };
 
   // Active filters count for badges
@@ -202,10 +162,8 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
     if (selectedThana) count++;
     if (minRating !== null) count++;
     if (selectedSellerLevel !== 'all') count++;
-    if (moqRange !== 'all') count++;
-    if (inStockOnly) count++;
     return count;
-  }, [selectedCategory, priceMin, priceMax, selectedBrand, selectedCountry, selectedCity, selectedThana, minRating, selectedSellerLevel, moqRange, inStockOnly]);
+  }, [selectedCategory, priceMin, priceMax, selectedBrand, selectedCountry, selectedCity, selectedThana, minRating, selectedSellerLevel]);
 
   // Reset pagination when any filter or setting changes
   useEffect(() => {
@@ -220,10 +178,7 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
     selectedThana,
     minRating,
     selectedSellerLevel,
-    moqRange,
-    inStockOnly,
     searchQuery,
-    sortBy,
     pageSize,
   ]);
 
@@ -235,44 +190,17 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
   return (
     <div className="py-6 sm:py-8 bg-[#F8FAFA] min-h-[calc(100vh-200px)]">
       <div className="max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-4">
-        {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
-          <span>Home</span>
-          <span>/</span>
-          <span className="text-[#008080] font-semibold">Wholesale B2B (wholesale.html)</span>
-        </div>
-
-        {/* Hero Banner for Wholesale Page */}
-        <div className="bg-gradient-to-r from-amber-950 via-slate-900 to-[#008080] rounded-3xl p-6 sm:p-10 text-white shadow-lg mb-8 relative overflow-hidden">
-          <div className="relative z-10 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-wider mb-3 border border-amber-400/30">
-              <Boxes className="w-3.5 h-3.5" />
-              <span>Wholesale & B2B Market · Factory Bulk</span>
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-extrabold font-display tracking-tight text-white leading-tight">
-              Wholesale B2B Bulk Inventory & MOQs
-            </h1>
-            <p className="mt-2 text-xs sm:text-sm text-slate-200 leading-relaxed">
-              Connect directly with verified industrial manufacturers and bulk distributors. Transparent Minimum Order Quantities (MOQ), volume tier discounts, commercial invoicing, and container freight support.
-            </p>
-
-            <div className="mt-6 flex flex-wrap items-center gap-4 text-xs">
-              <div className="flex items-center gap-1.5 text-amber-300">
-                <BadgePercent className="w-4 h-4" />
-                <span>Save 25%–50% Bulk Margin</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-amber-300">
-                <FileText className="w-4 h-4" />
-                <span>Commercial Tax Invoice</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-amber-300">
-                <Truck className="w-4 h-4" />
-                <span>Freight Logistics Consolidated</span>
-              </div>
-            </div>
+        {/* Breadcrumb & Clean Page Heading */}
+        <div className="mb-4 sm:mb-6">
+          <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+            <span>Home</span>
+            <span>/</span>
+            <span className="text-[#008080] font-semibold">Wholesale Store</span>
           </div>
 
-          <div className="absolute right-0 bottom-0 top-0 w-1/3 bg-amber-500/10 blur-3xl rounded-full pointer-events-none" />
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-tight">
+            Explore All Wholesale Products
+          </h1>
         </div>
 
         {/* ========================================================================= */}
@@ -319,81 +247,25 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
 
           {/* MAIN CATALOG CONTENT AREA */}
           <div className="lg:col-span-9 space-y-5">
-            {/* Top Toolbar: Mobile Filter Trigger, In-stock toggle, Reset, MOQ, Sort, Show Limit, Grid/List */}
-            <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Mobile Filter Button */}
-                <button
-                  type="button"
-                  onClick={() => setIsMobileDrawerOpen(true)}
-                  className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 text-[#008080] font-bold cursor-pointer hover:bg-teal-100 transition-colors"
-                >
-                  <Filter className="w-3.5 h-3.5" />
-                  <span>Filters</span>
-                  {activeFiltersCount > 0 && (
-                    <span className="w-4.5 h-4.5 rounded-full bg-[#008080] text-white text-[10px] flex items-center justify-center font-bold">
-                      {activeFiltersCount}
-                    </span>
-                  )}
-                </button>
-
-                {/* In stock toggle */}
-                <label className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-100 text-slate-700 select-none">
-                  <input
-                    type="checkbox"
-                    checked={inStockOnly}
-                    onChange={(e) => setInStockOnly(e.target.checked)}
-                    className="rounded text-[#008080] focus:ring-[#008080] h-3.5 w-3.5"
-                  />
-                  <span>In Stock Only</span>
-                </label>
-
-                {/* Reset button if active filters exist */}
+            {/* Top Toolbar: Mobile Filters Button, Show Limit Selector & Grid/List View Toggle */}
+            <div className="bg-white rounded-xl border border-slate-200/80 p-3 sm:p-3.5 flex items-center justify-between gap-3 text-xs shadow-2xs">
+              {/* Mobile Filter Button (visible only on small/medium screens) */}
+              <button
+                type="button"
+                onClick={() => setIsMobileDrawerOpen(true)}
+                className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 text-[#008080] font-bold cursor-pointer hover:bg-teal-100 transition-colors shrink-0"
+              >
+                <Filter className="w-3.5 h-3.5" />
+                <span>Filters</span>
                 {activeFiltersCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleClearAllFilters}
-                    className="flex items-center gap-1 px-3 py-2 text-[#008080] hover:text-[#006666] font-semibold hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reset All ({activeFiltersCount})</span>
-                  </button>
+                  <span className="w-4.5 h-4.5 rounded-full bg-[#008080] text-white text-[10px] flex items-center justify-center font-bold">
+                    {activeFiltersCount}
+                  </span>
                 )}
-              </div>
+              </button>
 
-              {/* Right Controls: MOQ + Sort + Show Limit + Grid/List View Toggle */}
-              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 ml-auto">
-                {/* MOQ filter */}
-                <div className="flex items-center gap-1.5">
-                  <span className="text-slate-400 font-medium hidden sm:inline">MOQ:</span>
-                  <select
-                    value={moqRange}
-                    onChange={(e) => setMoqRange(e.target.value)}
-                    className="appearance-none pl-2.5 pr-6 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-none focus:border-[#008080] cursor-pointer text-xs"
-                  >
-                    <option value="all">All MOQs</option>
-                    <option value="low">MOQ ≤ 50 pcs</option>
-                    <option value="medium">MOQ 51–150 pcs</option>
-                    <option value="high">MOQ &gt; 150 pcs</option>
-                  </select>
-                </div>
-
-                {/* Sort */}
-                <div className="flex items-center gap-1.5">
-                  <span className="text-slate-400 font-medium hidden sm:inline">Sort:</span>
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as any)}
-                    className="appearance-none pl-2.5 pr-6 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-none focus:border-[#008080] cursor-pointer text-xs"
-                  >
-                    <option value="featured">Featured Picks</option>
-                    <option value="moq-low">Lowest MOQ First</option>
-                    <option value="price-low">Price: Low to High</option>
-                    <option value="price-high">Price: High to Low</option>
-                  </select>
-                </div>
-
-                {/* Show Limit & Grid/List View Switcher */}
+              {/* Right Controls: Show Limit Selector & Grid/List View Toggle */}
+              <div className="flex items-center gap-2.5 sm:gap-3 ml-auto">
                 <ProductToolbarControls
                   viewMode={viewMode}
                   onViewModeChange={setViewMode}
@@ -518,38 +390,11 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
                     </button>
                   </span>
                 )}
-                {moqRange !== 'all' && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 border border-amber-200 text-amber-800">
-                    <span>MOQ: {moqRange === 'low' ? '≤ 50 pcs' : moqRange === 'medium' ? '51–150 pcs' : '> 150 pcs'}</span>
-                    <button
-                      type="button"
-                      onClick={() => setMoqRange('all')}
-                      className="hover:text-rose-600 cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </span>
-                )}
               </div>
             )}
 
             {/* Wholesale Products Grid / List */}
-            {wholesaleProducts.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center">
-                <Package className="w-12 h-12 text-slate-300 mb-3" />
-                <h3 className="text-base font-bold text-slate-800">No wholesale lots match criteria</h3>
-                <p className="text-xs text-slate-400 mt-1 max-w-sm">
-                  Try broadening your MOQ range, adjusting price, or clearing some filters.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleClearAllFilters}
-                  className="mt-4 px-5 py-2.5 text-xs font-extrabold text-white bg-[#008080] hover:bg-[#006666] rounded-xl cursor-pointer transition-colors"
-                >
-                  Clear All Filters
-                </button>
-              </div>
-            ) : (
+            {wholesaleProducts.length > 0 && (
               <>
                 {viewMode === 'grid' ? (
                   <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-3 gap-2.5 sm:gap-4 lg:gap-5">
@@ -592,35 +437,6 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
                 />
               </>
             )}
-
-            {/* B2B RFQ Assistance Callout */}
-            <div className="mt-8 bg-white rounded-2xl border border-amber-200/80 p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-xs">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0 border border-amber-200">
-                  <FileText className="w-6 h-6 text-amber-600" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    Need Custom OEM / Private Label or Container Loads?
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Our multi-vendor enterprise team facilitates custom factory orders, contracts, and letter of credit (LC) terms.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  window.dispatchEvent(
-                    new CustomEvent('toast-notify', { detail: 'Wholesale RFQ Desk: Email wholesale@armarketbd.com or contact vendor.' })
-                  );
-                }}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-xs transition-colors shrink-0 cursor-pointer"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>Request Custom B2B Quote</span>
-              </button>
-            </div>
           </div>
         </div>
       </div>
