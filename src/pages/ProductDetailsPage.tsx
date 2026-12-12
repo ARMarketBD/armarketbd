@@ -1058,8 +1058,15 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <h3 className="truncate text-sm font-extrabold text-slate-900">{sellerProfile?.profile?.store_name || product.seller.name || 'Marketplace Store'}</h3>
-                        {sellerProfile?.profile?.seller_status === 'approved' && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f8f2] px-2 py-0.5 text-[10px] font-bold text-[#087f69]"><BadgeCheck className="h-3.5 w-3.5" /> Verified</span>
+                        {sellerProfile?.profile?.role === 'seller' && (
+                          <SellerLevelBadge
+                            sellerId={product.seller.id}
+                            level={sellerProfile?.profile?.seller_level}
+                            label={sellerProfile?.profile?.seller_level_label}
+                            badgeUrl={sellerProfile?.profile?.seller_badge_url}
+                            size="sm"
+                            testId="pdp-seller-verification-badge"
+                          />
                         )}
                       </div>
                       <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
@@ -1075,7 +1082,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                         {isStoreFollowLoading ? 'Updating...' : sellerProfile?.isFollowingByViewer ? 'Following' : 'Follow Store'}
                       </button>
                     )}
-                    <button type="button" onClick={() => onNavigatePage('profile', `/profile/${encodeURIComponent(product.seller.id)}`)} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#b9e5de] bg-white px-3.5 py-2 text-xs font-extrabold text-[#007e73] transition-colors hover:bg-[#effbf8] sm:flex-none">
+                    <button type="button" onClick={() => onNavigatePage('user-profile', `/profile/${encodeURIComponent(product.seller.id)}`)} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#b9e5de] bg-white px-3.5 py-2 text-xs font-extrabold text-[#007e73] transition-colors hover:bg-[#effbf8] sm:flex-none">
                       <Store className="h-4 w-4" /> View Store
                     </button>
                   </div>
