@@ -317,12 +317,20 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
               },
             }[cat.title];
             return (
-              <button
+              <div
                 key={cat.key}
-                type="button"
-                onClick={() => handleGetStarted(cat.key)}
-                aria-label={`Get started as ${cat.title}`}
-                className="group flex min-h-[388px] w-full cursor-pointer flex-col overflow-hidden rounded-[20px] border border-[#D9E4E8] bg-white text-left shadow-[0_2px_5px_rgba(15,40,55,0.07)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(15,75,70,0.13)] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#008080]/20"
+                role="button"
+                tabIndex={0}
+                onClick={() => setSelectedCategory(cat.key)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedCategory(cat.key);
+                  }
+                }}
+                aria-label={`Select ${cat.title} seller category`}
+                aria-pressed={selectedCategory === cat.key}
+                className={`group flex min-h-[388px] w-full cursor-pointer flex-col overflow-hidden rounded-[20px] border bg-white text-left shadow-[0_2px_5px_rgba(15,40,55,0.07)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(15,75,70,0.13)] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#008080]/20 ${selectedCategory === cat.key ? 'border-[#008080] ring-2 ring-[#008080]/20' : 'border-[#D9E4E8]'}` }
               >
                 <div className={`relative min-h-[132px] w-full bg-gradient-to-br ${details.header} px-5 pb-5 pt-5 text-white sm:px-6`}>
                   <div className="flex items-start justify-between gap-3">
@@ -357,12 +365,19 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
                       </li>
                     ))}
                   </ul>
-                  <span className="mt-auto inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[10px] bg-[#008A83] px-4 text-[11px] font-bold text-white shadow-sm transition-colors group-hover:bg-[#006F69]">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleGetStarted(cat.key);
+                    }}
+                    className={`mt-auto inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[10px] px-4 text-[11px] font-bold text-white shadow-sm transition-colors ${selectedCategory === cat.key ? 'bg-[#006F69]' : 'bg-[#008A83] group-hover:bg-[#006F69]'}`}
+                  >
                     Get Started
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                  </span>
+                  </button>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
