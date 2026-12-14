@@ -51,7 +51,8 @@ export function triggerCsvDownload(filename: string, csvContent: string): void {
 
 /**
  * Checks if a record's created_at or date timestamp falls inclusively
- * within the specified local YYYY-MM-DD date range.
+ * within the specified YYYY-MM-DD date range.
+ * Range boundaries are evaluated as UTC day bounds for consistent behavior.
  */
 export function isDateWithinRange(
   recordDate: string | undefined | null,
@@ -71,14 +72,14 @@ export function isDateWithinRange(
   }
 
   if (range.startDate) {
-    const startObj = new Date(`${range.startDate}T00:00:00.000`);
+    const startObj = new Date(`${range.startDate}T00:00:00.000Z`);
     if (!isNaN(startObj.getTime()) && time < startObj.getTime()) {
       return false;
     }
   }
 
   if (range.endDate) {
-    const endObj = new Date(`${range.endDate}T23:59:59.999`);
+    const endObj = new Date(`${range.endDate}T23:59:59.999Z`);
     if (!isNaN(endObj.getTime()) && time > endObj.getTime()) {
       return false;
     }
