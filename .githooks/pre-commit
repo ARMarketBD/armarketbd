@@ -1,0 +1,10 @@
+#!/bin/sh
+
+branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+
+if [ "$branch" = "main" ]; then
+  echo "Commit blocked: do not commit directly on main. Create a working branch and open a pull request."
+  exit 1
+fi
+
+exit 0

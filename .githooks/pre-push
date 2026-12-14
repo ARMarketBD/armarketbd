@@ -1,0 +1,19 @@
+#!/bin/sh
+
+branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+
+if [ "$branch" = "main" ]; then
+  echo "Push blocked: do not push directly from main. Create a working branch and open a pull request."
+  exit 1
+fi
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main)
+      echo "Push blocked: direct pushes to main are not allowed. Open a pull request instead."
+      exit 1
+      ;;
+  esac
+done
+
+exit 0
