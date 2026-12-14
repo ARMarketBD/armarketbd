@@ -24,6 +24,8 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { OtpInputBoxes } from '../components/OtpInputBoxes';
 
+
+
 interface BecomeSellerPageProps {
   onNavigatePage: (pageId: string, urlPath?: string) => void;
   onOpenAuthModal?: (mode?: 'signin' | 'register', role?: 'buyer' | 'seller') => void;
@@ -230,16 +232,19 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
       key: 'Retailer',
       title: 'Retailer',
       icon: ShoppingBag,
+      image: '/assets/seller-retailer.webp',
     },
     {
       key: 'Wholesaler',
       title: 'Wholesaler',
       icon: Building2,
+      image: '/assets/seller-wholesaler.webp',
     },
     {
       key: 'Importer',
       title: 'Importer',
       icon: Globe,
+      image: '/assets/seller-importer.webp',
     },
   ] as const;
 
@@ -286,106 +291,42 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
   };
 
   return (
-    <div className="relative min-h-[calc(100vh-200px)] overflow-hidden bg-[#F8FBFA] py-8 sm:py-10 font-sans">
-      {/* Soft, restrained background accents */}
-      <div className="pointer-events-none absolute -left-28 -top-28 h-80 w-80 rounded-full bg-[#DDF5F1]/70 blur-2xl" />
-      <div className="pointer-events-none absolute -right-28 top-20 h-80 w-80 rounded-full bg-[#E8F7F5]/80 blur-3xl" />
+    <div className="relative min-h-[calc(100vh-200px)] overflow-hidden bg-[#F7FCFB] py-10 font-sans sm:py-12">
+      <div className="pointer-events-none absolute -left-[270px] -top-[300px] h-[720px] w-[720px] rounded-full border-[42px] border-[#B8EFE8]/80" />
+      <div className="pointer-events-none absolute -left-[215px] -top-[245px] h-[610px] w-[610px] rounded-full border-[34px] border-[#D5F7F2]/90" />
+      <div className="pointer-events-none absolute -right-[270px] -top-[310px] h-[720px] w-[720px] rounded-full border-[42px] border-[#B8EFE8]/80" />
+      <div className="pointer-events-none absolute -bottom-[440px] -right-[260px] h-[760px] w-[760px] rounded-full border-[48px] border-[#B8EFE8]/80" />
+      <div className="pointer-events-none absolute right-[4.5%] top-[14%] h-36 w-44 opacity-70 [background-image:radial-gradient(#65D3C9_2.7px,transparent_2.7px)] [background-size:26px_26px]" />
+      <div className="pointer-events-none absolute bottom-[7%] left-[4%] h-28 w-44 opacity-70 [background-image:radial-gradient(#65D3C9_2.7px,transparent_2.7px)] [background-size:26px_26px]" />
 
-      <div className="relative mx-auto max-w-[1600px] space-y-8 px-4 sm:px-6 lg:px-10">
-        {/* Navigation Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs text-slate-500">
-          <button
-            onClick={() => onNavigatePage('home', '/')}
-            className="flex cursor-pointer items-center gap-1 transition-colors hover:text-[#008080]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Home</span>
-          </button>
-          <span className="text-slate-300">/</span>
-          <span className="font-semibold text-[#008080]">Become a Seller</span>
-        </div>
-
-        {/* Seller program heading */}
-        <div className="mx-auto max-w-3xl space-y-4 pb-1 text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#8BD8CE] bg-[#E5F5F2] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#007F78]">
-            <Sparkles className="h-4 w-4" />
+      <div className="relative mx-auto max-w-[1600px] px-5 sm:px-7 lg:px-10">
+        <div className="mx-auto mb-10 max-w-3xl text-center sm:mb-12">
+          <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#20B9AA] bg-white/95 px-5 py-2 text-[12px] font-extrabold uppercase tracking-[0.015em] text-[#087F78] shadow-[0_2px_8px_rgba(0,128,120,0.06)]">
+            <ShieldCheck className="h-5 w-5 fill-[#0AA995] text-white" strokeWidth={2.5} />
             <span>AR MARKET BD SELLER PROGRAM</span>
           </div>
-          <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-[#10283B] sm:text-[40px]">
+          <h1 className="mt-5 font-display text-[36px] font-extrabold leading-[1.12] tracking-[-0.035em] text-[#164B6A] sm:text-[48px] lg:text-[58px]">
             Choose Seller Category
           </h1>
-          <p className="mx-auto max-w-[560px] text-sm leading-6 text-slate-600">
-            Select your vendor business model to unlock specialized marketplace features, bulk wholesale pricing tools, or customs-cleared trade badges.
-          </p>
         </div>
 
-        {/* Three seller category cards */}
-        <div className="mx-auto grid max-w-[1350px] grid-cols-1 items-stretch gap-6 pb-2 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7">
+        <div className="mx-auto grid max-w-[1490px] grid-cols-1 gap-6 pb-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7">
           {categories.map((cat) => {
-            const IconComp = cat.icon;
-            const details = categoryDetails[cat.key];
             return (
-              <div
+              <button
                 key={cat.key}
-                role="button"
-                tabIndex={0}
-                onClick={() => setSelectedCategory(cat.key)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setSelectedCategory(cat.key);
-                  }
-                }}
-                aria-label={`Select ${cat.title} seller category`}
-                aria-pressed={selectedCategory === cat.key}
-                className={`group flex min-h-[388px] w-full cursor-pointer flex-col overflow-hidden rounded-[20px] border bg-white text-left shadow-[0_2px_5px_rgba(15,40,55,0.07)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(15,75,70,0.13)] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#008080]/20 ${selectedCategory === cat.key ? 'border-[#008080] ring-2 ring-[#008080]/20' : 'border-[#D9E4E8]'}` }
+                type="button"
+                onClick={() => handleGetStarted(cat.key)}
+                aria-label={`Continue as ${cat.title}`}
+                className="group relative aspect-[1.13/1] min-h-[340px] w-full overflow-hidden rounded-[30px] border-2 border-[#D5F2ED] bg-white shadow-[0_12px_28px_rgba(0,130,120,0.13)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_34px_rgba(0,130,120,0.2)] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#008F85]/25 sm:min-h-[360px]"
               >
-                <div className={`relative min-h-[132px] w-full bg-gradient-to-br ${details.header} px-5 pb-5 pt-5 text-white sm:px-6`}>
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-white/15 ring-1 ring-white/20">
-                      <IconComp className="h-5 w-5" strokeWidth={2} />
-                    </span>
-                    <span className="rounded-full border border-white/45 bg-white/15 px-3 py-1 text-[9px] font-bold tracking-wide text-white">
-                      {details.tag}
-                    </span>
-                  </div>
-                  <h2 className="mt-3 font-display text-[22px] font-extrabold leading-tight tracking-tight">
-                    {cat.title}
-                  </h2>
-                  <p className="mt-1 text-[11px] font-medium text-white/90">
-                    {cat.title === 'Retailer' ? 'Individual items to consumers' : cat.title === 'Wholesaler' ? 'Bulk quantities to businesses' : 'Supply international goods locally'}
-                  </p>
-                </div>
-
-                <div className="flex flex-1 flex-col px-5 pb-5 pt-5 sm:px-6">
-                  <p className="min-h-[48px] text-[11px] leading-[1.65] text-slate-600">
-                    {details.description}
-                  </p>
-                  <div className="my-3 border-t border-slate-100" />
-                  <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.08em] text-slate-400">
-                    Key Capabilities:
-                  </p>
-                  <ul className="mb-5 space-y-2">
-                    {details.capabilities.map((capability) => (
-                      <li key={capability} className="flex items-start gap-2 text-[10px] leading-[1.45] text-slate-600">
-                        <CheckCircle2 className="mt-[1px] h-3.5 w-3.5 shrink-0 text-[#008F86]" strokeWidth={2} />
-                        <span>{capability}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleGetStarted(cat.key);
-                    }}
-                    className={`mt-auto inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[10px] px-4 text-[11px] font-bold text-white shadow-sm transition-colors ${selectedCategory === cat.key ? 'bg-[#006F69]' : 'bg-[#008A83] group-hover:bg-[#006F69]'}`}
-                  >
-                    Get Started
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                  </button>
-                </div>
-              </div>
+                <img
+                  src={cat.image}
+                  alt={cat.title}
+                  className="absolute inset-0 h-full w-full object-cover"
+                  draggable={false}
+                />
+              </button>
             );
           })}
         </div>
