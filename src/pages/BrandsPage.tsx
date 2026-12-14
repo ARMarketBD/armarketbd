@@ -285,6 +285,7 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
                       onClick={() => handleSelect(brand.name)}
                       onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') handleSelect(brand.name); }}
                       role="button"
+                      aria-label={brand.name}
                       tabIndex={0}
                       className={`group relative isolate cursor-pointer overflow-hidden rounded-[20px] border border-[#dcefed] bg-white text-left shadow-[0_4px_14px_rgba(0,128,120,0.08)] transition-all duration-300 hover:-translate-y-1 hover:border-[#61cfc3] hover:shadow-[0_12px_28px_rgba(0,128,120,0.17)] ${viewMode === 'grid' ? 'min-h-[194px]' : 'min-h-[150px]'}`}
                     >
