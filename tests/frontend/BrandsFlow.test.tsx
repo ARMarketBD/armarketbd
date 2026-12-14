@@ -182,7 +182,9 @@ describe('PopularBrands Ranking, /brands Dedicated Page, and Brand Shop Filterin
     expect(firstCardHeading?.textContent).toBe('Aarong');
 
     // Back Home breadcrumb works
-    fireEvent.click(screen.getByRole('button', { name: 'Home', exact: true }));
+    const homeBreadcrumb = screen.getByText('Home', { selector: 'span' }).closest('button');
+    expect(homeBreadcrumb).not.toBeNull();
+    if (homeBreadcrumb) fireEvent.click(homeBreadcrumb);
     expect(onNavigatePage).toHaveBeenCalledWith('home', '/');
   });
 
