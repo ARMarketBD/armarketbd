@@ -23,6 +23,9 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { OtpInputBoxes } from '../components/OtpInputBoxes';
+import retailerImage from '../assets/images/seller-retailer.webp';
+import wholesalerImage from '../assets/images/seller-wholesaler.webp';
+import importerImage from '../assets/images/seller-importer.webp';
 
 
 
@@ -232,19 +235,19 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
       key: 'Retailer',
       title: 'Retailer',
       icon: ShoppingBag,
-      image: '/assets/seller-retailer.webp',
+      image: retailerImage,
     },
     {
       key: 'Wholesaler',
       title: 'Wholesaler',
       icon: Building2,
-      image: '/assets/seller-wholesaler.webp',
+      image: wholesalerImage,
     },
     {
       key: 'Importer',
       title: 'Importer',
       icon: Globe,
-      image: '/assets/seller-importer.webp',
+      image: importerImage,
     },
   ] as const;
 
