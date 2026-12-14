@@ -49,7 +49,7 @@ describe('Mobile Header 3-bar (≡) Side Drawer & Login Conditions', () => {
       />
     );
 
-  it('removes Notification icon, orders mobile header right icons as Cart -> Account -> 3-bar (≡), and opens Login/Sign Up popover for guests', () => {
+  it('places the mobile 3-bar menu beside the logo on the left and keeps Cart -> Account on the right', () => {
     mockUseAuth.mockReturnValue({
       user: null,
       devEmails: [],
@@ -65,13 +65,10 @@ describe('Mobile Header 3-bar (≡) Side Drawer & Login Conditions', () => {
     const accountBtn = screen.getByRole('button', { name: 'Account' });
     const menuBtn = screen.getByRole('button', { name: 'Toggle Menu' });
 
-    expect(cartBtn.className).toContain('order-1');
-    expect(accountBtn.parentElement?.className).toContain('order-2');
-    expect(menuBtn.className).toContain('order-3');
-
-    // DOM order of mobile action buttons is Cart -> Account -> Toggle Menu
+    expect(menuBtn.className).toContain('md:hidden');
+    expect(menuBtn.className).not.toContain('order-3');
+    expect(menuBtn.compareDocumentPosition(cartBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(cartBtn.compareDocumentPosition(accountBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(accountBtn.compareDocumentPosition(menuBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     fireEvent.click(cartBtn);
     expect(onOpenCart).toHaveBeenCalledTimes(1);
@@ -180,7 +177,8 @@ describe('Mobile Header 3-bar (≡) Side Drawer & Login Conditions', () => {
     const drawer = screen.getByTestId('mobile-menu-drawer');
     expect(drawer).toBeTruthy();
     expect(drawer.className).toContain('bg-white');
-    expect(drawer.className).toContain('right-0');
+    expect(drawer.className).toContain('left-0');
+    expect(drawer.className).toContain('slide-in-from-left');
 
     // Close (×) button exists in the drawer and closes it
     const closeBtn = within(drawer).getByRole('button', { name: 'Close Menu' });

@@ -225,7 +225,21 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
         <div className="flex items-center justify-between gap-4 lg:gap-8">
           {/* Logo on Left: AR Market BD or Custom Storefront Logo */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* Mobile menu toggle moved beside the logo on the left */}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileAccountMenuOpen(false);
+                setMobileMenuOpen((prev) => !prev);
+              }}
+              className="md:hidden p-1.5 text-slate-800 hover:text-[#008080] rounded-lg hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer flex items-center justify-center"
+              title="Toggle Menu"
+              aria-label="Toggle Menu"
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X className="w-6 h-6 text-slate-800" /> : <Menu className="w-6 h-6 text-slate-800" />}
+            </button>
             <button
               type="button"
               onClick={() => onNavigatePage('home', '/')}
@@ -495,20 +509,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
 
-            {/* Mobile 3-bar (≡) Menu Toggle Button (3rd action icon on Mobile) */}
-            <button
-              type="button"
-              onClick={() => {
-                setMobileAccountMenuOpen(false);
-                setMobileMenuOpen((prev) => !prev);
-              }}
-              className="order-3 p-1.5 sm:p-2 text-slate-800 hover:text-[#008080] md:hidden rounded-lg hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer flex items-center justify-center"
-              title="Toggle Menu"
-              aria-label="Toggle Menu"
-              aria-expanded={mobileMenuOpen}
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6 text-slate-800" /> : <Menu className="w-6 h-6 text-slate-800" />}
-            </button>
           </div>
         </div>
 
@@ -605,14 +605,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           aria-hidden="true"
         />
 
-        {/* Right-side White Panel */}
+        {/* Left-side White Panel */}
         <div
           ref={drawerRef}
           data-testid="mobile-menu-drawer"
           role="dialog"
           aria-modal="true"
           aria-label="Mobile Menu"
-          className="fixed top-0 right-0 bottom-0 z-[60] w-72 max-w-[82vw] bg-white shadow-2xl border-l border-slate-200 flex flex-col animate-in slide-in-from-right duration-200"
+          className="fixed top-0 left-0 bottom-0 z-[60] w-72 max-w-[82vw] bg-white shadow-2xl border-r border-slate-200 flex flex-col animate-in slide-in-from-left duration-200"
         >
           {/* Panel Header with Close (×) button */}
           <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100">
