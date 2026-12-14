@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { OtpInputBoxes } from '../components/OtpInputBoxes';
+import sellerWelcomeImage from '../assets/images/seller_welcome_3d_1793354534831.jpg';
 
 export type SellerCategoryType = 'retailer' | 'wholesaler' | 'importer';
 
@@ -244,337 +245,208 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
   };
 
   return (
-    <div className="py-12 bg-[#F8FAFA] min-h-[calc(100vh-200px)] font-sans">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        
-        {/* Navigation Breadcrumb */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-            <button
-              onClick={() => onNavigatePage('home', '/')}
-              className="hover:text-[#008080] transition-colors cursor-pointer"
-            >
-              Home
-            </button>
+    <div className="min-h-screen bg-[#f1fbf9] px-3 py-6 font-sans sm:px-5 sm:py-8">
+      <div className="mx-auto max-w-[1120px]">
+        {/* Navigation */}
+        <div className="mb-5 flex items-center justify-between gap-3 text-xs font-medium text-slate-500">
+          <div className="flex min-w-0 items-center gap-2">
+            <button onClick={() => onNavigatePage('home', '/')} className="shrink-0 transition-colors hover:text-[#008080]">Home</button>
             <span>/</span>
-            <button
-              onClick={() => onNavigatePage('become-a-seller', '/become-a-seller')}
-              className="hover:text-[#008080] transition-colors cursor-pointer"
-            >
-              Become a Seller
-            </button>
+            <button onClick={() => onNavigatePage('become-a-seller', '/become-a-seller')} className="shrink-0 transition-colors hover:text-[#008080]">Become a Seller</button>
             <span>/</span>
-            <span className="text-[#008080] font-semibold">{currentCategory.key} Registration</span>
+            <span className="truncate font-semibold text-[#008080]">{currentCategory.key} Registration</span>
           </div>
-
           <button
             onClick={() => onNavigatePage('become-a-seller', '/become-a-seller')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:border-[#008080] hover:text-[#008080] transition-all cursor-pointer shadow-xs"
+            className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#cce8e3] bg-white px-3.5 py-2 text-[11px] font-bold text-slate-600 shadow-sm transition-all hover:border-[#008080] hover:text-[#008080]"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Change Category</span>
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Change Category
           </button>
         </div>
 
-        {/* Card Wrapper */}
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
-          
-          {/* Header Banner */}
-          <div className="bg-gradient-to-r from-slate-900 via-teal-950 to-[#008080] p-6 sm:p-8 text-white relative overflow-hidden">
-            <div className="absolute top-0 right-0 -mt-6 -mr-6 w-32 h-32 bg-white/10 rounded-full blur-2xl" />
-            
-            <div className="flex items-center justify-between gap-4 mb-4 relative z-10">
-              <div className="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center text-teal-300 ring-1 ring-white/20">
-                <CategoryIcon className="w-6 h-6" />
+        {/* Registration card: promotional panel is desktop/tablet only */}
+        <div className="grid overflow-hidden rounded-[30px] border border-[#d7eeea] bg-white shadow-[0_18px_55px_rgba(0,128,128,0.12)] md:grid-cols-[0.92fr_1.08fr]">
+          <aside className="relative hidden min-h-[850px] flex-col overflow-hidden bg-gradient-to-br from-[#e9fbf7] via-[#e3f8f4] to-[#c9eee8] p-9 md:flex lg:p-11">
+            <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full border-[30px] border-[#9de0d5]/35" />
+            <div className="pointer-events-none absolute right-[-90px] top-28 h-64 w-64 rounded-full bg-white/35 blur-3xl" />
+            <div className="relative z-10 flex items-center gap-3">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0c9b91] to-[#006d68] text-white shadow-lg shadow-teal-900/15">
+                <ShoppingBag className="h-7 w-7" />
               </div>
-              <span className="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/15 text-teal-200 border border-teal-300/30 backdrop-blur-sm">
-                {currentCategory.badge}
-              </span>
+              <div>
+                <div className="text-[21px] font-extrabold tracking-tight text-[#08766f]">AR Market BD</div>
+                <div className="text-[11px] font-semibold tracking-[0.22em] text-[#438b84]">BUY · SELL · GROW</div>
+              </div>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold font-display leading-tight">
-              {currentCategory.title}
-            </h1>
-            <p className="text-xs sm:text-sm text-teal-100/80 mt-1">
-              {currentCategory.description}
-            </p>
-          </div>
-
-          {/* Form Content Body */}
-          <div className="p-6 sm:p-8 space-y-6">
-
-            {errorMessage && (
-              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2.5 animate-in fade-in duration-200">
-                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-                <span>{errorMessage}</span>
+            <div className="relative z-10 mt-16">
+              <div className="mb-1 text-[42px] font-extrabold leading-[1.04] tracking-tight text-[#102638] lg:text-[48px]">
+                Become a
+                <span className="block text-[64px] leading-[1.05] text-[#07998e] lg:text-[76px]">Seller</span>
               </div>
-            )}
-
-            {otpStep ? (
-              <OtpInputBoxes
-                title={`Verify ${currentCategory.key} Mobile Number`}
-                subtitle="Enter the 6-digit SMS code to verify your mobile number and activate your merchant account."
-                phoneMasked={otpPhoneMasked}
-                expiresInMinutes={otpExpiresIn}
-                initialCooldownSeconds={otpCooldown}
-                loading={isSubmitting}
-                resending={otpResending}
-                errorMessage={null}
-                successMessage={otpSuccessMessage}
-                submitLabel="Verify & Activate Seller Account"
-                onVerify={handleVerifySellerOtp}
-                onResend={handleResendSellerOtp}
-                onBack={() => {
-                  setOtpStep(false);
-                  setErrorMessage('');
-                  setOtpSuccessMessage(null);
-                }}
-                backLabel="Edit merchant details"
-              />
-            ) : (
-            <form onSubmit={handleRegisterSubmit} className="space-y-5">
-              
-              {/* 1. BUSINESS TYPE (LOCKED FIELD) */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                    BUSINESS TYPE <span className="text-rose-500">*</span>
-                  </label>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                    <Lock className="w-3 h-3 text-amber-600" />
-                    <span>LOCKED & VERIFIED</span>
-                  </span>
-                </div>
-
-                <div className="relative">
-                  <input
-                    type="text"
-                    readOnly
-                    disabled
-                    value={`${currentCategory.key} (${currentCategory.badge})`}
-                    className="w-full px-4 py-3 text-xs font-bold rounded-2xl border border-slate-300 bg-slate-100 text-slate-700 cursor-not-allowed select-none pr-10 shadow-inner"
-                  />
-                  <Lock className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
-                </div>
-                <p className="text-[11px] text-slate-500 mt-1.5 flex items-center gap-1">
-                  <span>To change business type, click</span>
-                  <button
-                    type="button"
-                    onClick={() => onNavigatePage('become-a-seller', '/become-a-seller')}
-                    className="text-[#008080] font-bold hover:underline cursor-pointer"
-                  >
-                    Change Category
-                  </button>
-                  <span>to return to the category selection page.</span>
-                </p>
-              </div>
-
-              {/* 2. Store / Company Name */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Store / Company Name <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative">
-                  <Store className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    value={storeName}
-                    onChange={(e) => setStoreName(e.target.value)}
-                    placeholder={`e.g. ${currentCategory.key} BD Trading Ltd.`}
-                    className="w-full pl-10 pr-4 py-3 text-xs rounded-2xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 transition-all bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* 3. Owner Full Name (NEW FIELD DIRECTLY BELOW STORE NAME) */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Owner Full Name <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    value={ownerName}
-                    onChange={(e) => setOwnerName(e.target.value)}
-                    placeholder="e.g. Md Tariqul Islam"
-                    className="w-full pl-10 pr-4 py-3 text-xs rounded-2xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 transition-all bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* 4. Email Address */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Email Address <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="seller@armarketbd.com"
-                    className="w-full pl-10 pr-4 py-3 text-xs rounded-2xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 transition-all bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* 5. Mobile Number (Country Code +880 Prefix Badge, 10 Digits Input) */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-bold text-slate-700">
-                    Mobile Number <span className="text-rose-500">*</span>
-                  </label>
-                  <span className="text-[10px] font-semibold text-slate-400">
-                    {phoneDigits.length}/10 Digits
-                  </span>
-                </div>
-                <div className="relative">
-                  <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
-                    <Phone className="w-4 h-4 text-slate-400" />
-                    <span className="text-xs font-extrabold text-[#008080] bg-teal-50 px-2 py-0.5 rounded-lg border border-teal-200 shadow-2xs">
-                      BD +880
+              <div className="mb-5 ml-1 h-1.5 w-3/4 -rotate-2 rounded-full bg-gradient-to-r from-[#0b9c91] to-transparent" />
+              <p className="max-w-[310px] text-lg leading-7 text-slate-600">
+                Grow your business with<br />AR Market BD
+              </p>
+              <div className="mt-6 space-y-3 text-[15px] font-medium text-slate-700">
+                {['Reach More Customers', 'Grow Your Brand', 'Sell with Confidence'].map((item) => (
+                  <div key={item} className="flex items-center gap-3">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#07998e] text-white shadow-sm">
+                      <Check className="h-4 w-4" />
                     </span>
+                    {item}
                   </div>
-                  <input
-                    type="tel"
-                    required
-                    maxLength={10}
-                    value={phoneDigits}
-                    onChange={handlePhoneChange}
-                    placeholder="1712345678"
-                    className="w-full pl-28 pr-4 py-3 text-xs font-mono font-semibold text-slate-800 rounded-2xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 transition-all bg-white"
-                  />
-                </div>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Prefix +880 is locked. Type remaining 10 digits (e.g. 1712345678).
-                </p>
+                ))}
               </div>
-
-              {/* 6 & 7. Set Password & Confirm Password (With Show/Hide Toggle) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Set Password */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Set Password <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full pl-10 pr-10 py-3 text-xs rounded-2xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 transition-all bg-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-                      title={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Confirm Password */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Confirm Password <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      required
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full pl-10 pr-10 py-3 text-xs rounded-2xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 transition-all bg-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-                      title={showConfirmPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Live Password Requirements Checklist */}
-              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-1.5">
-                <span className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                  Password Security Requirements:
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                  <div className={`flex items-center gap-1.5 ${hasMinLength ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
-                    {hasMinLength ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <X className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-                    <span>Minimum 8 characters in length</span>
-                  </div>
-
-                  <div className={`flex items-center gap-1.5 ${hasUppercase ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
-                    {hasUppercase ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <X className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-                    <span>At least 1 uppercase letter (A-Z)</span>
-                  </div>
-
-                  <div className={`flex items-center gap-1.5 ${hasLowercase ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
-                    {hasLowercase ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <X className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-                    <span>At least 1 lowercase letter (a-z)</span>
-                  </div>
-
-                  <div className={`flex items-center gap-1.5 ${hasNumber ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
-                    {hasNumber ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <X className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-                    <span>At least 1 number (0-9)</span>
-                  </div>
-
-                  <div className={`flex items-center gap-1.5 sm:col-span-2 ${hasSpecialChar ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
-                    {hasSpecialChar ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <X className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-                    <span>At least 1 special character (@, #, $, %, etc.)</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* 8. Verify & Register Button */}
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  disabled={isSubmitting || !isPasswordValid}
-                  className="w-full py-4 px-6 bg-[#008080] hover:bg-[#006666] text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-[#008080]/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isSubmitting ? (
-                    <span>Verifying & Registering Account...</span>
-                  ) : (
-                    <>
-                      <span>Verify & Register</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-              </div>
-
-            </form>
-            )}
-
-            {/* Escrow Footer info */}
-            <div className="pt-4 border-t border-slate-100 flex items-center gap-3 text-slate-500 text-xs">
-              <ShieldCheck className="w-5 h-5 text-[#008080] shrink-0" />
-              <span>
-                Protected with AR Market BD Encrypted Auth, Escrow Merchant Guarantees, and Secure Session Cookies.
-              </span>
             </div>
 
-          </div>
-        </div>
+            <div className="relative z-10 mt-auto flex min-h-[300px] items-end">
+              <div className="absolute inset-x-0 bottom-0 h-40 rounded-[45%] bg-gradient-to-t from-[#8ddbd0]/70 to-transparent" />
+              <img
+                src={sellerWelcomeImage}
+                alt="AR Market BD seller growth illustration"
+                className="relative z-10 mx-auto max-h-[390px] w-full rounded-2xl object-contain object-bottom drop-shadow-[0_18px_18px_rgba(0,100,90,0.12)]"
+              />
+            </div>
+            <div className="absolute bottom-0 left-0 h-2 w-full bg-gradient-to-r from-[#0ba99b] via-[#6ed4c6] to-[#008080]" />
+          </aside>
 
+          <main className="min-w-0 bg-white px-5 py-8 sm:px-8 sm:py-10 lg:px-12">
+            <div className="mx-auto max-w-[510px]">
+              <div className="mb-7 text-center">
+                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#e4f8f4] text-[#07877f] shadow-[0_8px_24px_rgba(0,128,128,0.10)] ring-8 ring-[#f4fcfa]">
+                  <Store className="h-8 w-8" />
+                </div>
+                <h1 className="text-[27px] font-extrabold tracking-tight text-[#142638] sm:text-[30px]">Seller Registration</h1>
+                <p className="mt-1 text-sm text-slate-500">Fill in the details to start selling on AR Market BD</p>
+                <div className="mx-auto mt-2 h-px w-4/5 bg-gradient-to-r from-transparent via-[#c8e9e3] to-transparent" />
+              </div>
+
+              {errorMessage && (
+                <div className="mb-5 flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-semibold text-rose-800">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
+
+              {otpStep ? (
+                <OtpInputBoxes
+                  title={`Verify ${currentCategory.key} Mobile Number`}
+                  subtitle="Enter the 6-digit SMS code to verify your mobile number and activate your merchant account."
+                  phoneMasked={otpPhoneMasked}
+                  expiresInMinutes={otpExpiresIn}
+                  initialCooldownSeconds={otpCooldown}
+                  loading={isSubmitting}
+                  resending={otpResending}
+                  errorMessage={null}
+                  successMessage={otpSuccessMessage}
+                  submitLabel="Verify & Activate Seller Account"
+                  onVerify={handleVerifySellerOtp}
+                  onResend={handleResendSellerOtp}
+                  onBack={() => {
+                    setOtpStep(false);
+                    setErrorMessage('');
+                    setOtpSuccessMessage(null);
+                  }}
+                  backLabel="Edit merchant details"
+                />
+              ) : (
+                <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+                  {/* Business type stays locked to the category selected on the previous page. */}
+                  <div className="relative flex min-h-[72px] items-center rounded-[23px] border border-[#b9e2dc] bg-white shadow-[inset_0_1px_2px_rgba(0,128,128,0.04)] transition-colors focus-within:border-[#07998e]">
+                    <div className="ml-2.5 flex h-14 w-16 shrink-0 items-center justify-center rounded-[18px] bg-[#dff7f2] text-[#07877f]">
+                      <ShoppingBag className="h-7 w-7" />
+                    </div>
+                    <div className="min-w-0 flex-1 px-4 py-2">
+                      <label className="block text-[13px] font-extrabold text-[#142638]">BUSINESS TYPE <span className="text-rose-500">*</span></label>
+                      <div className="mt-1 truncate text-sm text-slate-500">{currentCategory.key} · {currentCategory.badge}</div>
+                    </div>
+                    <Lock className="mr-5 h-4 w-4 shrink-0 text-slate-400" />
+                  </div>
+
+                  {/* Store / Company Name */}
+                  <div className="flex min-h-[72px] items-center rounded-[23px] border border-[#c5e6e1] bg-white shadow-[inset_0_1px_2px_rgba(0,128,128,0.04)] transition-colors focus-within:border-[#07998e]">
+                    <div className="ml-2.5 flex h-14 w-16 shrink-0 items-center justify-center rounded-[18px] bg-[#e1f8f4] text-[#07877f]"><Store className="h-7 w-7" /></div>
+                    <div className="min-w-0 flex-1 px-4 py-2">
+                      <label className="block text-[13px] font-extrabold text-[#142638]">Store / Company Name <span className="text-rose-500">*</span></label>
+                      <input type="text" required value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder="Enter Store or Company Name" className="mt-1 w-full border-0 bg-transparent p-0 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:ring-0" />
+                    </div>
+                  </div>
+
+                  {/* Owner Full Name */}
+                  <div className="flex min-h-[72px] items-center rounded-[23px] border border-[#c5e6e1] bg-white shadow-[inset_0_1px_2px_rgba(0,128,128,0.04)] transition-colors focus-within:border-[#07998e]">
+                    <div className="ml-2.5 flex h-14 w-16 shrink-0 items-center justify-center rounded-[18px] bg-[#e1f8f4] text-[#07877f]"><User className="h-7 w-7" /></div>
+                    <div className="min-w-0 flex-1 px-4 py-2">
+                      <label className="block text-[13px] font-extrabold text-[#142638]">Owner Full Name <span className="text-rose-500">*</span></label>
+                      <input type="text" required value={ownerName} onChange={(e) => setOwnerName(e.target.value)} placeholder="Enter Your Full Name" className="mt-1 w-full border-0 bg-transparent p-0 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:ring-0" />
+                    </div>
+                  </div>
+
+                  {/* Email Address */}
+                  <div className="flex min-h-[72px] items-center rounded-[23px] border border-[#c5e6e1] bg-white shadow-[inset_0_1px_2px_rgba(0,128,128,0.04)] transition-colors focus-within:border-[#07998e]">
+                    <div className="ml-2.5 flex h-14 w-16 shrink-0 items-center justify-center rounded-[18px] bg-[#e1f8f4] text-[#07877f]"><Mail className="h-7 w-7" /></div>
+                    <div className="min-w-0 flex-1 px-4 py-2">
+                      <label className="block text-[13px] font-extrabold text-[#142638]">Email Address <span className="text-rose-500">*</span></label>
+                      <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter Your Email Address" className="mt-1 w-full border-0 bg-transparent p-0 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:ring-0" />
+                    </div>
+                  </div>
+
+                  {/* Mobile Number */}
+                  <div className="flex min-h-[72px] items-center rounded-[23px] border border-[#c5e6e1] bg-white shadow-[inset_0_1px_2px_rgba(0,128,128,0.04)] transition-colors focus-within:border-[#07998e]">
+                    <div className="ml-2.5 flex h-14 w-16 shrink-0 items-center justify-center rounded-[18px] bg-[#e1f8f4] text-[#07877f]"><Phone className="h-7 w-7" /></div>
+                    <div className="min-w-0 flex-1 px-4 py-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-[13px] font-extrabold text-[#142638]">Mobile Number <span className="text-rose-500">*</span></label>
+                        <span className="text-[10px] font-semibold text-slate-400">{phoneDigits.length}/10</span>
+                      </div>
+                      <div className="mt-1 flex items-center gap-2">
+                        <span className="shrink-0 rounded-md bg-[#e8f8f5] px-2 py-0.5 text-xs font-bold text-[#07877f]">+880</span>
+                        <input type="tel" required maxLength={10} value={phoneDigits} onChange={handlePhoneChange} placeholder="Enter Your Mobile Number" className="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:ring-0" />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Password */}
+                  <div className="flex min-h-[72px] items-center rounded-[23px] border border-[#c5e6e1] bg-white shadow-[inset_0_1px_2px_rgba(0,128,128,0.04)] transition-colors focus-within:border-[#07998e]">
+                    <div className="ml-2.5 flex h-14 w-16 shrink-0 items-center justify-center rounded-[18px] bg-[#e1f8f4] text-[#07877f]"><Lock className="h-7 w-7" /></div>
+                    <div className="min-w-0 flex-1 px-4 py-2">
+                      <label className="block text-[13px] font-extrabold text-[#142638]">Set Password <span className="text-rose-500">*</span></label>
+                      <div className="mt-1 flex items-center gap-2">
+                        <input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Create a Password" className="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:ring-0" />
+                        <button type="button" onClick={() => setShowPassword(!showPassword)} className="shrink-0 text-slate-500 transition-colors hover:text-[#07877f]" title={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Confirm Password */}
+                  <div className="flex min-h-[72px] items-center rounded-[23px] border border-[#c5e6e1] bg-white shadow-[inset_0_1px_2px_rgba(0,128,128,0.04)] transition-colors focus-within:border-[#07998e]">
+                    <div className="ml-2.5 flex h-14 w-16 shrink-0 items-center justify-center rounded-[18px] bg-[#e1f8f4] text-[#07877f]"><Lock className="h-7 w-7" /></div>
+                    <div className="min-w-0 flex-1 px-4 py-2">
+                      <label className="block text-[13px] font-extrabold text-[#142638]">Confirm Password <span className="text-rose-500">*</span></label>
+                      <div className="mt-1 flex items-center gap-2">
+                        <input type={showConfirmPassword ? 'text' : 'password'} required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Confirm Your Password" className="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:ring-0" />
+                        <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="shrink-0 text-slate-500 transition-colors hover:text-[#07877f]" title={showConfirmPassword ? 'Hide password' : 'Show password'}>{showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="px-1 text-[10px] leading-4 text-slate-500">Password must contain at least 8 characters, uppercase and lowercase letters, a number, and a special character.</p>
+
+                  <button type="submit" disabled={isSubmitting || !isPasswordValid} className="flex w-full items-center justify-center gap-3 rounded-full bg-gradient-to-r from-[#08a99b] to-[#007c75] px-6 py-4 text-base font-extrabold text-white shadow-[0_10px_22px_rgba(0,128,128,0.22)] transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50">
+                    {isSubmitting ? <span>Verifying & Registering Account...</span> : <><ShieldCheck className="h-6 w-6" /><span>Verify & Register</span><ArrowRight className="h-5 w-5" /></>}
+                  </button>
+
+                  <div className="flex items-center gap-3 py-1 text-xs text-slate-400"><span className="h-px flex-1 bg-slate-200" /><span>or</span><span className="h-px flex-1 bg-slate-200" /></div>
+                  <div className="flex items-center justify-center gap-2 pb-1 text-xs text-slate-500">
+                    <ShieldCheck className="h-5 w-5 text-[#07877f]" />
+                    <span>Your information is secure with us</span>
+                  </div>
+                </form>
+              )}
+            </div>
+          </main>
+        </div>
       </div>
     </div>
   );
