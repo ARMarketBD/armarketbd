@@ -206,7 +206,7 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
               <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-white" />
             </label>
             <button type="button" onClick={() => setSortMode('az')} className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#009b90] bg-white px-4 text-xs font-extrabold text-[#007d74] transition hover:bg-[#eafffc]">
-              <Sparkles className="h-4 w-4" /> A-Z
+              <Sparkles className="h-4 w-4" /> A–Z
             </button>
             <div className="flex h-10 overflow-hidden rounded-xl border border-[#009b90] bg-white p-0.5">
               <button type="button" aria-label="Grid view" onClick={() => setViewMode('grid')} className={`flex w-10 items-center justify-center rounded-lg transition ${viewMode === 'grid' ? 'bg-[#008f83] text-white' : 'text-[#008f83] hover:bg-[#eafffc]'}`}>
@@ -285,6 +285,7 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
                       onClick={() => handleSelect(brand.name)}
                       onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') handleSelect(brand.name); }}
                       role="button"
+                      aria-label={brand.name}
                       tabIndex={0}
                       className={`group relative isolate cursor-pointer overflow-hidden rounded-[20px] border border-[#dcefed] bg-white text-left shadow-[0_4px_14px_rgba(0,128,120,0.08)] transition-all duration-300 hover:-translate-y-1 hover:border-[#61cfc3] hover:shadow-[0_12px_28px_rgba(0,128,120,0.17)] ${viewMode === 'grid' ? 'min-h-[194px]' : 'min-h-[150px]'}`}
                     >
@@ -301,6 +302,7 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
                             </div>
                             <h2 className="font-display text-[15px] font-extrabold leading-tight text-[#14282d] transition-colors group-hover:text-[#008f83]">{brand.name}</h2>
                             <p className="mt-1 line-clamp-2 text-[11px] leading-[1.4] text-[#50666b]">{brand.description}</p>
+                            <p className="mt-1 text-[10px] font-semibold text-[#71888b]">{formatCount(brand.soldQuantity)} sold</p>
                           </div>
                           <div className="mt-3 flex flex-wrap items-center gap-2">
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f0f8f7] px-2.5 py-1.5 text-[10px] font-semibold text-[#304e52]">

@@ -367,30 +367,25 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                 <form onSubmit={handleRegisterSubmit} className="space-y-4">
                   {/* BUSINESS TYPE */}
                   <div>
-                    <label className="mb-2 block px-1 text-[14px] font-bold text-[#172B3D]">BUSINESS TYPE <span className="text-rose-500">*</span></label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(['retailer', 'wholesaler', 'importer'] as const).map((type) => {
-                        const isSelected = category === type;
-                        const label = type.charAt(0).toUpperCase() + type.slice(1);
-                        return (
-                          <button
-                            key={type}
-                            type="button"
-                            disabled
-                            aria-pressed={isSelected}
-                            aria-label={`${label} business type (locked)`}
-                            className={`min-h-[54px] cursor-not-allowed rounded-2xl border px-2 text-sm font-bold opacity-100 ${isSelected ? 'border-[#078F85] bg-[#DDF7F2] text-[#087C75] shadow-sm' : 'border-slate-200 bg-slate-50 text-slate-400'}`}
-                          >
-                            <span className="inline-flex items-center justify-center gap-1.5">
-                              {label}
-                              {isSelected && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-                            </span>
-                          </button>
-                        );
-                      })}
+                    <div
+                      aria-label={`${currentCategory.key} business type, locked`}
+                      className="flex min-h-[76px] items-center overflow-hidden rounded-[28px] border border-[#BFE5DF] bg-[#FCFEFE] shadow-[0_2px_7px_rgba(0,90,80,0.04)]"
+                    >
+                      <div className="flex h-[74px] w-[82px] shrink-0 items-center justify-center rounded-[24px] bg-[#DDF7F2] text-[#07877E]">
+                        <Building2 className="h-9 w-9" />
+                      </div>
+                      <div className="min-w-0 flex-1 px-5">
+                        <div className="text-[14px] font-bold text-[#172B3D]">
+                          BUSINESS TYPE <span className="text-rose-500">*</span>
+                        </div>
+                        <div className="mt-1 text-[16px] font-semibold text-[#172B3D]">
+                          {currentCategory.key}
+                        </div>
+                      </div>
+                      <Lock className="mr-5 h-5 w-5 shrink-0 text-[#07877E]" aria-label="Locked" />
                     </div>
-                    <p className="mt-2 px-1 text-xs text-slate-500">
-                      Business type is locked after selection. To choose a different type, use “Change Category” above.
+                    <p className="mt-2 px-2 text-xs text-slate-500">
+                      Business type is locked based on your selection on the Become a Seller page.
                     </p>
                   </div>
 

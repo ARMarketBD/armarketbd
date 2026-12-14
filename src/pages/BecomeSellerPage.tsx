@@ -246,7 +246,49 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
       icon: Globe,
       image: '/assets/seller-importer.webp',
     },
-  ];
+  ] as const;
+
+  const categoryDetails: Record<
+    (typeof categories)[number]['key'],
+    { tag: string; description: string; capabilities: string[]; header: string }
+  > = {
+    Retailer: {
+      tag: 'B2C DIRECT SALES',
+      description:
+        'Ideal for individual artisans, boutiques, and retail brand owners selling single units directly to consumers across Bangladesh.',
+      capabilities: [
+        'Direct-to-consumer digital storefront',
+        'Flexible single-unit pricing & instant checkout',
+        'Automated nationwide courier logistics integration',
+        'Standard Escrow Payment Protection on delivery',
+      ],
+      header: 'from-[#009688] to-[#00695C]',
+    },
+    Wholesaler: {
+      tag: 'B2B WHOLESALE & FACTORY',
+      description:
+        'Designed for manufacturers, mills, and large-scale distributors offering bulk volume pricing and Minimum Order Quantity (MOQ) controls.',
+      capabilities: [
+        'Custom Minimum Order Quantity (MOQ) rules',
+        'Tiered volume pricing & bulk quote requests',
+        'Verified corporate & merchant buyer inquiries',
+        'Milestone-based Escrow payment protection',
+      ],
+      header: 'from-[#008577] to-[#004D40]',
+    },
+    Importer: {
+      tag: 'CROSS-BORDER & IMPORTS',
+      description:
+        'Tailored for international trade agents, foreign suppliers, and customs-cleared distributors bringing imported goods to local markets.',
+      capabilities: [
+        'Verified Customs-Cleared Vendor Badge',
+        'Foreign trade license verification badge',
+        'Bulk regional distribution channel access',
+        'Multi-currency price listing & port logistics support',
+      ],
+      header: 'from-[#1E293B] to-[#020617]',
+    },
+  };
 
   return (
     <div className="relative min-h-[calc(100vh-200px)] overflow-hidden bg-[#F7FCFB] py-10 font-sans sm:py-12">
