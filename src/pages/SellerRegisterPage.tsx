@@ -17,7 +17,8 @@ import {
   Mail,
   Store,
   Check,
-  X
+  X,
+  ChevronDown
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { OtpInputBoxes } from '../components/OtpInputBoxes';
@@ -362,7 +363,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                       <label className="block text-[13px] font-extrabold text-[#142638]">BUSINESS TYPE <span className="text-rose-500">*</span></label>
                       <div className="mt-1 truncate text-sm text-slate-500">{currentCategory.key} · {currentCategory.badge}</div>
                     </div>
-                    <Lock className="mr-5 h-4 w-4 shrink-0 text-slate-400" />
+                    <ChevronDown className="mr-5 h-5 w-5 shrink-0 text-slate-500" />
                   </div>
 
                   {/* Store / Company Name */}
