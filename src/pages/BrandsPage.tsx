@@ -301,6 +301,7 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
                             </div>
                             <h2 className="font-display text-[15px] font-extrabold leading-tight text-[#14282d] transition-colors group-hover:text-[#008f83]">{brand.name}</h2>
                             <p className="mt-1 line-clamp-2 text-[11px] leading-[1.4] text-[#50666b]">{brand.description}</p>
+                            <p className="mt-1 text-[10px] font-semibold text-[#71888b]">{formatCount(brand.soldQuantity)} sold</p>
                           </div>
                           <div className="mt-3 flex flex-wrap items-center gap-2">
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f0f8f7] px-2.5 py-1.5 text-[10px] font-semibold text-[#304e52]">
