@@ -86,20 +86,23 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
       }
     };
 
-    const syncLocalBrands = () => {
-      if (active) {
-        setAllBrands(
-          mergeAndSortBrands(apiBrands, brandService.getBrands(), BRANDS)
-        );
-      }
-    };
-
     void fetchPopularBrands();
-    window.addEventListener('armarket_brands_updated', syncLocalBrands);
-    window.addEventListener('storage', syncLocalBrands);
 
     return () => {
       active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const syncLocalBrands = () => {
+      setAllBrands(
+        mergeAndSortBrands(apiBrands, brandService.getBrands(), BRANDS)
+      );
+    };
+
+    window.addEventListener('armarket_brands_updated', syncLocalBrands);
+    window.addEventListener('storage', syncLocalBrands);
+    return () => {
       window.removeEventListener('armarket_brands_updated', syncLocalBrands);
       window.removeEventListener('storage', syncLocalBrands);
     };
