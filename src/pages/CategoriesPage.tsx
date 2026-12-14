@@ -1,28 +1,12 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Shirt,
-  Smartphone,
-  Home,
-  Sparkles,
-  Activity,
-  Gamepad2,
-  BookOpen,
-  Car,
-  ShoppingBag,
-  Wrench,
-  Boxes,
-  Watch,
-  Grid,
-  Search,
-  ArrowRight,
-  Layers,
-  CheckCircle2,
-  ArrowLeft,
-  ChevronRight,
-  PackageCheck,
-  Tag,
+  Shirt, Smartphone, Home, Sparkles, Activity, Gamepad2, BookOpen, Car,
+  ShoppingBag, Wrench, Boxes, Watch, Grid, Search, ArrowRight, Layers,
+  CheckCircle2, ChevronRight, PackageCheck, ShoppingCart, Percent, Baby,
+  Dumbbell, Utensils, Gift, Hammer, MoreHorizontal, Laptop, Flower2,
 } from 'lucide-react';
 import { CATEGORIES } from '../data/mockData';
+import { OptimizedImage } from '../components/OptimizedImage';
 
 interface CategoriesPageProps {
   onSelectCategory: (categoryName: string) => void;
@@ -30,123 +14,38 @@ interface CategoriesPageProps {
 }
 
 const CATEGORY_DETAILS: Record<string, {
-  fullName: string;
   description: string;
   icon: React.ElementType;
-  subcategories: string[];
   productCount: string;
-  color: string;
-  badge: string;
 }> = {
-  'Fashion & Apparel': {
-    fullName: 'Fashion & Apparel',
-    description: "Men's & Women's clothing, footwear, ethnic wear, and luxury fashion accessories.",
-    icon: Shirt,
-    subcategories: ["Men's Fashion", "Women's Fashion", 'Footwear & Sneakers', 'Watches & Accessories'],
-    productCount: '12,450+ Products',
-    color: 'from-rose-500/10 to-pink-500/5 text-rose-600 border-rose-200',
-    badge: 'Trending',
-  },
-  'Electronics & Tech': {
-    fullName: 'Electronics & Tech',
-    description: 'Smartphones, audio, laptops, smart home devices, and computer peripherals.',
-    icon: Smartphone,
-    subcategories: ['Smartphones & Tablets', 'Headphones & Audio', 'Laptops & PCs', 'Smart Gadgets'],
-    productCount: '8,920+ Products',
-    color: 'from-blue-500/10 to-indigo-500/5 text-blue-600 border-blue-200',
-    badge: 'High Demand',
-  },
-  'Home & Living': {
-    fullName: 'Home & Living',
-    description: 'Furniture, kitchenware, bedding, home decor, and smart appliances.',
-    icon: Home,
-    subcategories: ['Home Decor', 'Kitchen & Dining', 'Bedding & Bath', 'Lighting & Lamps'],
-    productCount: '5,630+ Products',
-    color: 'from-emerald-500/10 to-teal-500/5 text-emerald-600 border-emerald-200',
-    badge: 'Popular',
-  },
-  'Beauty & Health': {
-    fullName: 'Beauty & Health',
-    description: 'Skincare, makeup, fragrance, personal care, and wellness supplements.',
-    icon: Sparkles,
-    subcategories: ['Skincare & Serums', 'Makeup Essentials', 'Fragrances & Perfumes', 'Hair Care'],
-    productCount: '6,180+ Products',
-    color: 'from-purple-500/10 to-fuchsia-500/5 text-purple-600 border-purple-200',
-    badge: 'Top Rated',
-  },
-  'Sports & Outdoors': {
-    fullName: 'Sports & Outdoors',
-    description: 'Fitness equipment, sportswear, outdoor camping gear, and athletic wear.',
-    icon: Activity,
-    subcategories: ['Gym Equipment', 'Sportswear', 'Outdoor & Camping', 'Cycles & Accessories'],
-    productCount: '4,210+ Products',
-    color: 'from-amber-500/10 to-orange-500/5 text-amber-600 border-amber-200',
-    badge: 'Active',
-  },
-  'Toys & Games': {
-    fullName: 'Toys & Games',
-    description: 'Action figures, educational toys, board games, and gaming consoles.',
-    icon: Gamepad2,
-    subcategories: ['Educational Toys', 'Action Figures', 'Board Games', 'Video Gaming'],
-    productCount: '3,840+ Products',
-    color: 'from-cyan-500/10 to-sky-500/5 text-cyan-600 border-cyan-200',
-    badge: 'Kids & Gaming',
-  },
-  'Books & Stationery': {
-    fullName: 'Books & Stationery',
-    description: 'Academic books, fiction, art supplies, and office stationery items.',
-    icon: BookOpen,
-    subcategories: ['Academic & Textbooks', 'Fiction & Novels', 'Office Supplies', 'Art Materials'],
-    productCount: '2,950+ Products',
-    color: 'from-teal-500/10 to-emerald-500/5 text-teal-600 border-teal-200',
-    badge: 'Bestseller',
-  },
-  'Automotive & Tools': {
-    fullName: 'Automotive & Tools',
-    description: 'Car care accessories, motorcycle gear, power tools, and hardware replacement parts.',
-    icon: Car,
-    subcategories: ['Car Accessories', 'Bike & Helmet', 'Power Tools', 'Auto Maintenance'],
-    productCount: '3,120+ Products',
-    color: 'from-slate-500/10 to-zinc-500/5 text-slate-700 border-slate-200',
-    badge: 'Tools & Care',
-  },
-  'Groceries & Essentials': {
-    fullName: 'Groceries & Essentials',
-    description: 'Organic food items, daily cooking oils, snacks, beverages, and household cleaners.',
-    icon: ShoppingBag,
-    subcategories: ['Packaged Foods', 'Beverages & Tea', 'Cooking Essentials', 'Cleaning Supplies'],
-    productCount: '1,890+ Products',
-    color: 'from-lime-500/10 to-green-500/5 text-lime-700 border-lime-200',
-    badge: 'Daily Needs',
-  },
-  'Tools & Hardware': {
-    fullName: 'Tools & Hardware',
-    description: 'Hand tools, electrical fittings, plumbing equipment, and industrial hardware.',
-    icon: Wrench,
-    subcategories: ['Hand Tools', 'Electrical Equipment', 'Plumbing Hardware', 'Safety Gear'],
-    productCount: '2,460+ Products',
-    color: 'from-orange-500/10 to-amber-500/5 text-orange-600 border-orange-200',
-    badge: 'Hardware',
-  },
-  'Wholesale & B2B': {
-    fullName: 'Wholesale & B2B',
-    description: 'Bulk factory supplies, wholesale garments, and B2B manufacturing stock.',
-    icon: Boxes,
-    subcategories: ['Bulk Apparel Lot', 'Factory Supplies', 'Packaging Materials', 'B2B Raw Stock'],
-    productCount: '8,950+ Products',
-    color: 'from-amber-600/10 to-[#008080]/10 text-teal-700 border-teal-300',
-    badge: 'Bulk Discount',
-  },
-  'Watches & Imports': {
-    fullName: 'Watches & Imports',
-    description: 'Direct foreign imported luxury timepieces, smartwatches, and global gadgets.',
-    icon: Watch,
-    subcategories: ['Smartwatches', 'Luxury Analogs', 'Direct Imports', 'Customs Cleared'],
-    productCount: '1,670+ Products',
-    color: 'from-teal-600/10 to-emerald-600/10 text-teal-800 border-teal-300',
-    badge: 'Direct Import',
-  },
+  'Fashion & Apparel': { description: 'Trendy fashion for everyone.', icon: Shirt, productCount: '245+ Products' },
+  'Electronics & Tech': { description: 'Latest gadgets & electronics.', icon: Laptop, productCount: '320+ Products' },
+  'Home & Living': { description: 'Make your home more beautiful.', icon: Home, productCount: '180+ Products' },
+  'Beauty & Health': { description: 'Be beautiful, be healthy.', icon: Flower2, productCount: '210+ Products' },
+  'Kids & Baby': { description: 'For your little ones.', icon: Baby, productCount: '130+ Products' },
+  'Sports & Outdoors': { description: 'Play more, live healthier.', icon: Dumbbell, productCount: '170+ Products' },
+  'Books & Stationery': { description: 'Learn, write & grow.', icon: BookOpen, productCount: '120+ Products' },
+  'Kitchen & Dining': { description: 'Cook with joy.', icon: Utensils, productCount: '140+ Products' },
+  'Gifts & Occasions': { description: 'Perfect gifts for special moments.', icon: Gift, productCount: '100+ Products' },
+  'Tools & Hardware': { description: 'Get the right tools.', icon: Hammer, productCount: '110+ Products' },
+  'Mobile & Accessories': { description: 'Stay connected always.', icon: Smartphone, productCount: '90+ Products' },
+  'Others': { description: 'More categories for you.', icon: MoreHorizontal, productCount: '75+ Products' },
 };
+
+const CATEGORY_IMAGE_FALLBACKS = [
+  '/assets/images/category_banner_collage_1790625736844.jpg',
+  '/assets/images/gadgets_headphones_product_1790256932369.jpg',
+  '/assets/images/category_banner_emerald_leaves_1790626963067.jpg',
+  '/assets/images/special_offer_gadgets_1790625751144.jpg',
+  '/assets/images/seller_welcome_3d_1793354534831.jpg',
+  '/assets/images/fashion_sneakers_product_1790256916173.jpg',
+  '/assets/images/hero_marketplace_lifestyle_1790625704312.jpg',
+  '/assets/images/wholesale_bulk_supplies_1790256947667.jpg',
+  '/assets/images/seller_promo_box_1793354552593.jpg',
+  '/assets/images/special_offer_emerald_headphones_1790626974829.jpg',
+  '/assets/images/hero_mobile_shopping_model_1790628376818.jpg',
+  '/assets/images/hero_marketplace_banner_1790256898548.jpg',
+];
 
 export const CategoriesPage: React.FC<CategoriesPageProps> = ({
   onSelectCategory,
@@ -154,17 +53,21 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Fallback category icon list
-  const categoryKeys = Object.keys(CATEGORY_DETAILS);
+  const categories = useMemo(() => Object.entries(CATEGORY_DETAILS).map(([name, details], index) => {
+    const existing = CATEGORIES.find((category) => category.name.toLowerCase() === name.toLowerCase());
+    return {
+      name,
+      ...details,
+      image: existing?.image || CATEGORY_IMAGE_FALLBACKS[index],
+      count: existing?.itemCount
+        ? `${existing.itemCount.toLocaleString()}+ Products`
+        : details.productCount,
+    };
+  }), []);
 
-  const filteredCategories = categoryKeys.filter((key) => {
-    const details = CATEGORY_DETAILS[key];
-    const matchName = key.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchDesc = details.description.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchSub = details.subcategories.some((sub) =>
-      sub.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-    return matchName || matchDesc || matchSub;
+  const filteredCategories = categories.filter((category) => {
+    const query = searchQuery.trim().toLowerCase();
+    return !query || category.name.toLowerCase().includes(query) || category.description.toLowerCase().includes(query);
   });
 
   const handleCategoryClick = (categoryName: string) => {
@@ -173,178 +76,137 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFA] pb-16">
-      {/* Top Breadcrumb & Page Header Banner */}
-      <section className="bg-gradient-to-r from-[#042f24] via-[#064e3b] to-[#0f766e] text-white py-8 sm:py-12 px-3 sm:px-4 lg:px-4 border-b border-teal-600/30">
-        <div className="max-w-[1720px] mx-auto">
-          {/* Breadcrumb Navigation */}
-          <div className="flex items-center gap-2 text-xs text-emerald-200/80 mb-4 font-medium">
-            <button
-              type="button"
-              onClick={() => onNavigatePage('home', '/')}
-              className="hover:text-white transition-colors cursor-pointer flex items-center gap-1"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Home</span>
+    <div className="min-h-screen bg-white pb-12">
+      <section className="relative isolate overflow-hidden bg-gradient-to-r from-[#006b61] via-[#008477] to-[#079b8c] px-4 py-6 text-white sm:px-7 sm:py-8 lg:px-10">
+        <div className="pointer-events-none absolute -right-12 -top-32 h-[430px] w-[430px] rounded-full border-[24px] border-teal-200/10" />
+        <div className="pointer-events-none absolute right-[23%] top-[-190px] h-[430px] w-[430px] rounded-full border-[9px] border-teal-100/20" />
+        <div className="pointer-events-none absolute bottom-0 left-0 h-24 w-full bg-gradient-to-t from-[#004f49]/20 to-transparent" />
+        <div className="relative mx-auto max-w-[1720px]">
+          <div className="mb-5 flex items-center gap-2 text-xs font-semibold text-teal-100 sm:mb-6">
+            <button type="button" onClick={() => onNavigatePage('home', '/')} className="inline-flex items-center gap-2 transition hover:text-white">
+              <span className="text-base">⌂</span> Home
             </button>
-            <ChevronRight className="w-3 h-3 text-emerald-400/60" />
-            <span className="text-white font-bold">All Categories</span>
+            <ChevronRight className="h-3.5 w-3.5 opacity-70" />
+            <span className="text-white">All Categories</span>
           </div>
 
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="max-w-2xl space-y-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/20 border border-teal-400/30 text-emerald-200 text-xs font-bold uppercase tracking-wider">
-                <Grid className="w-3.5 h-3.5 text-emerald-300" />
-                <span>Marketplace Taxonomy</span>
+          <div className="grid items-center gap-7 lg:grid-cols-[1.15fr_0.8fr_1fr] lg:gap-8">
+            <div className="relative z-10">
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-teal-200/25 bg-teal-300/20 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-teal-50 sm:text-xs">
+                <Grid className="h-4 w-4" /> Marketplace Category
               </div>
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white font-display">
+              <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl lg:text-[42px]">
                 All Marketplace Categories
               </h1>
-              <p className="text-sm sm:text-base text-emerald-100/90 leading-relaxed font-normal">
-                Explore our full spectrum of departments across retail stores, B2B wholesale MOQs, and foreign direct import listings.
+              <p className="mt-3 max-w-xl border-l-[3px] border-teal-300 pl-3 text-sm leading-6 text-teal-50 sm:text-base">
+                Explore our full spectrum of departments across retail stores, from electronics to fashion, home & living and more.
               </p>
             </div>
 
-            {/* Quick Category Search Input */}
-            <div className="w-full lg:max-w-md">
-              <div className="relative bg-white/10 backdrop-blur-md rounded-2xl p-1.5 border border-white/20 shadow-xl">
-                <div className="relative flex items-center">
-                  <Search className="w-5 h-5 text-emerald-200 absolute left-3.5 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search categories (e.g. Fashion, Electronics, Tools)..."
-                    className="w-full pl-11 pr-4 py-3 text-xs sm:text-sm text-white placeholder-emerald-200/60 bg-transparent rounded-xl focus:outline-none"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery('')}
-                      className="pr-3 text-xs text-emerald-300 hover:text-white font-bold cursor-pointer"
-                    >
-                      Clear
-                    </button>
-                  )}
+            <div className="relative hidden h-44 items-center justify-center lg:flex">
+              <div className="absolute h-48 w-48 rounded-full border-[12px] border-teal-200/15" />
+              <div className="absolute bottom-1 h-20 w-52 rounded-full bg-teal-950/15 blur-xl" />
+              <div className="relative flex h-36 w-44 items-center justify-center rounded-[2rem] border border-white/15 bg-white/10 shadow-2xl backdrop-blur-sm">
+                <ShoppingCart className="h-28 w-28 text-white drop-shadow-lg" strokeWidth={1.15} />
+                <div className="absolute -right-4 top-0 flex h-16 w-16 rotate-[-12deg] items-center justify-center rounded-2xl bg-teal-100 text-4xl font-black text-[#008477] shadow-xl">
+                  <Percent className="h-9 w-9" />
                 </div>
+                <div className="absolute -left-5 bottom-1 flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 text-teal-50 shadow-lg">
+                  <ShoppingBag className="h-7 w-7" />
+                </div>
+              </div>
+              <div className="absolute left-2 top-1 text-2xl text-teal-100/70">✦</div>
+              <div className="absolute bottom-0 right-3 text-xl text-teal-100/70">✧</div>
+            </div>
+
+            <div className="relative z-10 w-full">
+              <div className="flex items-center rounded-full border border-white/40 bg-white/15 px-4 py-3.5 shadow-lg backdrop-blur-md transition focus-within:border-white focus-within:bg-white/20 sm:px-5">
+                <Search className="mr-3 h-6 w-6 shrink-0 text-white" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Search categories (e.g. Fashion, Electronics, Tools)..."
+                  aria-label="Search categories"
+                  className="w-full min-w-0 bg-transparent text-xs text-white outline-none placeholder:text-teal-50/90 sm:text-sm"
+                />
+                {searchQuery && (
+                  <button type="button" onClick={() => setSearchQuery('')} className="ml-2 text-xs font-bold text-white hover:text-teal-100">
+                    Clear
+                  </button>
+                )}
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Main Categories Grid Container */}
-      <main className="max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-4 py-8 sm:py-10">
-        {/* Statistics Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-slate-200/80">
-          <div className="flex items-center gap-2 text-slate-800 font-extrabold text-sm sm:text-base">
-            <Layers className="w-5 h-5 text-[#008080]" />
+      <main className="mx-auto max-w-[1720px] px-4 py-6 sm:px-7 sm:py-7 lg:px-10">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div className="flex items-center gap-3 text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
+            <Layers className="h-7 w-7 text-[#079b8c]" />
             <span>Showing {filteredCategories.length} Categories</span>
           </div>
-
-          <div className="flex items-center gap-4 text-xs font-semibold text-slate-500">
-            <span className="flex items-center gap-1.5 text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              Verified Vendors
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <span className="inline-flex items-center gap-2 rounded-full border border-teal-600/30 bg-white px-3 py-2 text-[11px] font-bold text-teal-700 sm:px-4 sm:text-xs">
+              <CheckCircle2 className="h-4 w-4 fill-teal-700 text-white" /> Verified Vendors
             </span>
-            <span className="flex items-center gap-1.5 text-teal-700 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
-              <PackageCheck className="w-3.5 h-3.5 text-teal-600" />
-              Direct Product Filter
+            <span className="inline-flex items-center gap-2 rounded-full border border-teal-600/30 bg-white px-3 py-2 text-[11px] font-bold text-teal-700 sm:px-4 sm:text-xs">
+              <PackageCheck className="h-4 w-4 text-teal-600" /> Direct Product Filter
             </span>
           </div>
         </div>
 
-        {/* Categories Grid */}
         {filteredCategories.length > 0 ? (
-          <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-6">
-            {filteredCategories.map((catKey) => {
-              const details = CATEGORY_DETAILS[catKey];
-              const IconComp = details.icon;
-
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {filteredCategories.map((category) => {
+              const Icon = category.icon;
               return (
-                <div
-                  key={catKey}
-                  onClick={() => handleCategoryClick(details.fullName)}
-                  className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/90 hover:border-[#008080] shadow-sm hover:shadow-xl transition-all duration-300 p-3 sm:p-6 flex flex-col justify-between cursor-pointer group hover:-translate-y-1 relative overflow-hidden"
+                <button
+                  key={category.name}
+                  type="button"
+                  onClick={() => handleCategoryClick(category.name)}
+                  className="group relative flex min-h-[190px] w-full items-stretch overflow-hidden rounded-[24px] border border-slate-200/80 bg-white p-0 text-left shadow-[0_5px_18px_rgba(15,118,110,0.09)] transition duration-300 hover:-translate-y-1 hover:border-teal-300 hover:shadow-[0_12px_28px_rgba(15,118,110,0.16)] sm:min-h-[202px]"
                 >
-                  {/* Subtle top color gradient strip */}
-                  <div className={`absolute top-0 left-0 right-0 h-1 sm:h-1.5 bg-gradient-to-r ${details.color}`} />
-
-                  <div>
-                    {/* Header: Icon badge & Tag */}
-                    <div className="flex items-center justify-between gap-1.5 sm:gap-3 mb-2 sm:mb-4 pt-1">
-                      <div className={`w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center bg-teal-50 text-[#008080] group-hover:bg-[#008080] group-hover:text-white transition-all duration-300 shadow-xs border border-teal-100 shrink-0`}>
-                        <IconComp className="w-4 h-4 sm:w-6 sm:h-6" />
-                      </div>
-
-                      <span className="text-[8px] sm:text-[10px] font-extrabold px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 group-hover:bg-teal-50 group-hover:text-[#008080] group-hover:border-teal-200 transition-colors uppercase tracking-wider truncate max-w-[80px] sm:max-w-none">
-                        {details.badge}
+                  <div className="relative z-10 flex w-[54%] flex-col items-start justify-between p-4 sm:p-5">
+                    <div className="inline-flex items-center gap-2 rounded-full bg-[#e8f7f6] px-2.5 py-1.5 text-[10px] font-bold text-[#075b59] sm:text-[11px]">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#d0f0ed] text-[#008b80]">
+                        <Icon className="h-4 w-4" />
                       </span>
+                      {category.count}
                     </div>
-
-                    {/* Category Title & Product Count */}
-                    <h2 className="text-xs sm:text-lg font-black text-slate-900 group-hover:text-[#008080] transition-colors tracking-tight font-display mb-1 line-clamp-1 sm:line-clamp-none">
-                      {details.fullName}
-                    </h2>
-
-                    <p className="hidden sm:block text-xs text-slate-500 leading-relaxed line-clamp-2 mb-4">
-                      {details.description}
-                    </p>
-
-                    {/* Subcategories tags list */}
-                    <div className="hidden sm:block space-y-1.5 mb-5">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                        <Tag className="w-2.5 h-2.5 text-[#008080]" /> Popular Sub-Items
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {details.subcategories.map((sub, idx) => (
-                          <span
-                            key={idx}
-                            className="text-[11px] font-medium text-slate-600 bg-slate-50 group-hover:bg-teal-50/60 px-2 py-0.5 rounded-md border border-slate-200/60 group-hover:border-teal-200/60 transition-colors"
-                          >
-                            {sub}
-                          </span>
-                        ))}
-                      </div>
+                    <div className="my-2">
+                      <h2 className="font-display text-lg font-extrabold leading-[1.12] tracking-tight text-slate-950 transition-colors group-hover:text-[#008b80] sm:text-[19px]">
+                        {category.name}
+                      </h2>
+                      <p className="mt-2 line-clamp-2 text-xs leading-[1.45] text-slate-600 sm:text-[13px]">
+                        {category.description}
+                      </p>
                     </div>
-                  </div>
-
-                  {/* Bottom Action Footer */}
-                  <div className="pt-2 sm:pt-4 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[10px] sm:text-xs font-extrabold text-[#008080] tabular-nums">
-                      {details.productCount}
+                    <span className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#079b8c] to-[#008477] px-4 py-2 text-xs font-extrabold text-white shadow-sm transition group-hover:gap-3 group-hover:shadow-md">
+                      Explore <ArrowRight className="h-4 w-4" />
                     </span>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleCategoryClick(details.fullName);
-                      }}
-                      className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-black text-[#008080] group-hover:text-[#006666] bg-teal-50 group-hover:bg-[#008080] group-hover:text-white px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl transition-all shadow-2xs group-hover:shadow-md cursor-pointer"
-                    >
-                      <span>Explore</span>
-                      <ArrowRight className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                    </button>
                   </div>
-                </div>
+                  <div className="absolute bottom-0 right-0 top-0 w-[49%] overflow-hidden rounded-l-[48%] bg-[#dff5f2]">
+                    <div className="absolute inset-0 rounded-l-[48%] bg-gradient-to-br from-[#c9f0eb] via-[#eaf9f7] to-white" />
+                    <OptimizedImage
+                      src={category.image}
+                      alt={category.name}
+                      className="absolute inset-0 h-full w-full object-cover mix-blend-multiply transition duration-500 group-hover:scale-105"
+                    />
+                    <div className="pointer-events-none absolute right-3 top-3 h-2 w-2 rounded-full bg-teal-400/50 shadow-[0_0_0_5px_rgba(45,190,173,0.10)]" />
+                    <div className="pointer-events-none absolute right-7 top-7 h-1.5 w-1.5 rounded-full bg-teal-500/40" />
+                  </div>
+                </button>
               );
             })}
           </div>
         ) : (
-          <div className="py-16 text-center bg-white rounded-2xl border border-slate-200 shadow-xs max-w-lg mx-auto p-8">
-            <div className="w-16 h-16 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4">
-              <Search className="w-8 h-8" />
-            </div>
-            <h3 className="text-lg font-bold text-slate-900 mb-1">No Categories Found</h3>
-            <p className="text-xs text-slate-500 mb-6">
-              No matching departments found for "{searchQuery}". Try searching for another category term.
-            </p>
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              className="px-4 py-2 bg-[#008080] text-white text-xs font-bold rounded-xl hover:bg-[#006666] transition-colors cursor-pointer"
-            >
+          <div className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center shadow-sm">
+            <Search className="mx-auto mb-4 h-10 w-10 text-slate-300" />
+            <h3 className="text-lg font-bold text-slate-900">No Categories Found</h3>
+            <p className="mt-2 text-sm text-slate-500">No matching categories found for “{searchQuery}”. Try another search.</p>
+            <button type="button" onClick={() => setSearchQuery('')} className="mt-5 rounded-full bg-[#008477] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#006b61]">
               Reset Category Search
             </button>
           </div>

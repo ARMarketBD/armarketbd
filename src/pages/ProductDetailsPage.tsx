@@ -29,6 +29,10 @@ import {
   Ship,
   Scale,
   Ruler,
+  Store,
+  Users,
+  UserPlus,
+  UserCheck,
 } from 'lucide-react';
 import { Product } from '../types/marketplace';
 import { ProductReviews } from '../components/ProductReviews';
@@ -37,6 +41,7 @@ import { OptimizedImage } from '../components/OptimizedImage';
 import { resolveProductAttributes } from '../utils/productAttributes';
 import { trackAnalyticsEvent } from '../services/analyticsApi';
 import { SellerLevelBadge } from '../components/SellerLevelBadge';
+import { marketFeedApi } from '../services/marketFeedApi';
 import promoModelImg from '../assets/images/hero_mobile_shopping_model_1790628376818.jpg';
 import { calculateImportLineMetrics, ShippingMethod } from '../utils/importShipping';
 
@@ -263,6 +268,8 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
   const [eligibleOrderIds, setEligibleOrderIds] = useState<string[]>([]);
   const [activeOrderId, setActiveOrderId] = useState<string>('');
   const [isSubmittingReview, setIsSubmittingReview] = useState<boolean>(false);
+  const [sellerProfile, setSellerProfile] = useState<any | null>(null);
+  const [isStoreFollowLoading, setIsStoreFollowLoading] = useState<boolean>(false);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -298,6 +305,62 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
       isMounted = false;
     };
   }, []);
+
+  // Store identity and follow state are read from the same public account profile
+  // used by the Market Feed, so this page never creates a separate store-follow relation.
+  useEffect(() => {
+    const sellerId = String(product?.seller?.id || '').trim();
+    if (!sellerId) {
+      setSellerProfile(null);
+      return;
+    }
+    let active = true;
+    setSellerProfile(null);
+    fetch(`/api/profile/${encodeURIComponent(sellerId)}?trackView=0`, { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.success && data?.profile) setSellerProfile(data);
+      })
+      .catch(() => {
+        if (active) setSellerProfile(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [product?.seller?.id, currentUser?.id]);
+
+  const handleToggleStoreFollow = async () => {
+    const sellerId = String(product?.seller?.id || '').trim();
+    if (!sellerId || isStoreFollowLoading) return;
+    if (!currentUser) {
+      onShowToast('Please log in to follow this store.');
+      onNavigatePage('login', '/login');
+      return;
+    }
+    if (currentUser.id === sellerId) {
+      onShowToast('You cannot follow your own store.');
+      return;
+    }
+
+    setIsStoreFollowLoading(true);
+    const result = sellerProfile?.isFollowingByViewer
+      ? await marketFeedApi.unfollowUser(sellerId)
+      : await marketFeedApi.followUser(sellerId);
+    setIsStoreFollowLoading(false);
+    if (!result.success) {
+      onShowToast(result.error || 'Unable to update store follow status.');
+      return;
+    }
+    setSellerProfile((prev: any) => prev ? {
+      ...prev,
+      isFollowingByViewer: !prev.isFollowingByViewer,
+      stats: {
+        ...(prev.stats || {}),
+        followersCount: Math.max(0, Number(prev.stats?.followersCount || 0) + (prev.isFollowingByViewer ? -1 : 1)),
+      },
+    } : prev);
+    onShowToast(sellerProfile?.isFollowingByViewer ? 'You unfollowed this store.' : 'You are now following this store.');
+  };
 
   const fetchProductReviews = async () => {
     try {
@@ -979,6 +1042,53 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 )}
               </span>
             </div>
+
+            {/* Seller Store Card — uses the same account follow relationship as Market Feed */}
+            {product.seller?.id && (
+              <section data-testid="pdp-seller-store-card" className="mt-4 overflow-hidden rounded-2xl border border-[#cfece7] bg-white shadow-[0_8px_24px_rgba(0,128,128,0.08)]">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#effbf8] via-white to-[#e8f8f5] px-4 py-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-[#ccebe5] bg-white p-1 shadow-sm">
+                      {sellerProfile?.profile?.avatar ? (
+                        <OptimizedImage src={sellerProfile.profile.avatar} alt={sellerProfile.profile.store_name || product.seller.name || 'Store logo'} sizes="56px" className="h-full w-full rounded-xl object-cover" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center rounded-xl bg-[#e9f8f5] text-[#008080]"><Store className="h-6 w-6" /></div>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h3 className="truncate text-sm font-extrabold text-slate-900">{sellerProfile?.profile?.store_name || product.seller.name || 'Marketplace Store'}</h3>
+                        {sellerProfile?.profile?.role === 'seller' && (
+                          <SellerLevelBadge
+                            sellerId={product.seller.id}
+                            level={sellerProfile?.profile?.seller_level}
+                            label={sellerProfile?.profile?.seller_level_label}
+                            badgeUrl={sellerProfile?.profile?.seller_badge_url}
+                            size="sm"
+                            testId="pdp-seller-verification-badge"
+                          />
+                        )}
+                      </div>
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+                        <Users className="h-3.5 w-3.5 text-[#008f83]" />
+                        <span>{Number(sellerProfile?.stats?.followersCount || 0).toLocaleString()} Followers</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                    {currentUser?.id !== product.seller.id && (
+                      <button type="button" data-testid="pdp-follow-store" onClick={handleToggleStoreFollow} disabled={isStoreFollowLoading || !sellerProfile} className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none ${sellerProfile?.isFollowingByViewer ? 'border-[#b8ded7] bg-[#eef7f5] text-[#315b56] hover:bg-[#fceeee] hover:text-rose-600' : 'border-[#008f83] bg-[#008f83] text-white hover:bg-[#00766d]'}`}>
+                        {sellerProfile?.isFollowingByViewer ? <UserCheck className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+                        {isStoreFollowLoading ? 'Updating...' : sellerProfile?.isFollowingByViewer ? 'Following' : 'Follow Store'}
+                      </button>
+                    )}
+                    <button type="button" onClick={() => onNavigatePage('user-profile', `/profile/${encodeURIComponent(product.seller.id)}`)} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#b9e5de] bg-white px-3.5 py-2 text-xs font-extrabold text-[#007e73] transition-colors hover:bg-[#effbf8] sm:flex-none">
+                      <Store className="h-4 w-4" /> View Store
+                    </button>
+                  </div>
+                </div>
+              </section>
+            )}
 
             {/* Price Row + Soft Pink Discount Pill */}
             <div className="flex flex-wrap items-baseline gap-2.5 mt-4">
