@@ -241,7 +241,48 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
       title: 'Importer',
       icon: Globe,
     },
-  ];
+  ] as const;
+
+  const categoryDetails: Record<(typeof categories)[number]['title'], {
+    tag: string;
+    description: string;
+    capabilities: string[];
+    header: string;
+  }> = {
+    Retailer: {
+      tag: 'B2C DIRECT SALES',
+      description: 'Ideal for individual artisans, boutiques, and retail brand owners selling single units directly to consumers across Bangladesh.',
+      capabilities: [
+        'Direct-to-consumer digital storefront',
+        'Flexible single-unit pricing & instant checkout',
+        'Automated nationwide courier logistics integration',
+        'Standard Escrow Payment Protection on delivery',
+      ],
+      header: 'from-[#009688] to-[#00695C]',
+    },
+    Wholesaler: {
+      tag: 'B2B WHOLESALE & FACTORY',
+      description: 'Designed for manufacturers, mills, and large-scale distributors offering bulk volume pricing and Minimum Order Quantity (MOQ) controls.',
+      capabilities: [
+        'Custom Minimum Order Quantity (MOQ) rules',
+        'Tiered volume pricing & bulk quote requests',
+        'Verified corporate & merchant buyer inquiries',
+        'Milestone-based Escrow payment protection',
+      ],
+      header: 'from-[#008577] to-[#004D40]',
+    },
+    Importer: {
+      tag: 'CROSS-BORDER & IMPORTS',
+      description: 'Tailored for international trade agents, foreign suppliers, and customs-cleared distributors bringing imported goods to local markets.',
+      capabilities: [
+        'Verified Customs-Cleared Vendor Badge',
+        'Foreign trade license verification badge',
+        'Bulk regional distribution channel access',
+        'Multi-currency price listing & port logistics support',
+      ],
+      header: 'from-[#1E293B] to-[#020617]',
+    },
+  };
 
   return (
     <div className="relative min-h-[calc(100vh-200px)] overflow-hidden bg-[#F8FBFA] py-8 sm:py-10 font-sans">
@@ -281,41 +322,7 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
         <div className="mx-auto grid max-w-[1350px] grid-cols-1 items-stretch gap-6 pb-2 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7">
           {categories.map((cat) => {
             const IconComp = cat.icon;
-            const details = {
-              Retailer: {
-                tag: 'B2C DIRECT SALES',
-                description: 'Ideal for individual artisans, boutiques, and retail brand owners selling single units directly to consumers across Bangladesh.',
-                capabilities: [
-                  'Direct-to-consumer digital storefront',
-                  'Flexible single-unit pricing & instant checkout',
-                  'Automated nationwide courier logistics integration',
-                  'Standard Escrow Payment Protection on delivery',
-                ],
-                header: 'from-[#009688] to-[#00695C]',
-              },
-              Wholesaler: {
-                tag: 'B2B WHOLESALE & FACTORY',
-                description: 'Designed for manufacturers, mills, and large-scale distributors offering bulk volume pricing and Minimum Order Quantity (MOQ) controls.',
-                capabilities: [
-                  'Custom Minimum Order Quantity (MOQ) rules',
-                  'Tiered volume pricing & bulk quote requests',
-                  'Verified corporate & merchant buyer inquiries',
-                  'Milestone-based Escrow payment protection',
-                ],
-                header: 'from-[#008577] to-[#004D40]',
-              },
-              Importer: {
-                tag: 'CROSS-BORDER & IMPORTS',
-                description: 'Tailored for international trade agents, foreign suppliers, and customs-cleared distributors bringing imported goods to local markets.',
-                capabilities: [
-                  'Verified Customs-Cleared Vendor Badge',
-                  'Foreign trade license verification badge',
-                  'Bulk regional distribution channel access',
-                  'Multi-currency price listing & port logistics support',
-                ],
-                header: 'from-[#1E293B] to-[#020617]',
-              },
-            }[cat.title];
+            const details = categoryDetails[cat.title];
             return (
               <div
                 key={cat.key}
