@@ -242,19 +242,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setMobileAccountMenuOpen(false);
-                setMobileMenuOpen((prev) => !prev);
-              }}
-              className="p-1.5 sm:p-2 text-slate-800 hover:text-[#008080] md:hidden rounded-lg hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer flex items-center justify-center"
-              title="Toggle Menu"
-              aria-label="Toggle Menu"
-              aria-expanded={mobileMenuOpen}
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6 text-slate-800" /> : <Menu className="w-6 h-6 text-slate-800" />}
-            </button>
-            <button
-              type="button"
               onClick={() => onNavigatePage('home', '/')}
               className="flex items-center gap-2.5 group text-left cursor-pointer"
             >
