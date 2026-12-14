@@ -206,7 +206,7 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
               <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-white" />
             </label>
             <button type="button" onClick={() => setSortMode('az')} className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#009b90] bg-white px-4 text-xs font-extrabold text-[#007d74] transition hover:bg-[#eafffc]">
-              <Sparkles className="h-4 w-4" /> A-Z
+              <Sparkles className="h-4 w-4" /> A–Z
             </button>
             <div className="flex h-10 overflow-hidden rounded-xl border border-[#009b90] bg-white p-0.5">
               <button type="button" aria-label="Grid view" onClick={() => setViewMode('grid')} className={`flex w-10 items-center justify-center rounded-lg transition ${viewMode === 'grid' ? 'bg-[#008f83] text-white' : 'text-[#008f83] hover:bg-[#eafffc]'}`}>
