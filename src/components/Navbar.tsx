@@ -225,7 +225,21 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
         <div className="flex items-center justify-between gap-4 lg:gap-8">
           {/* Logo on Left: AR Market BD or Custom Storefront Logo */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* Mobile menu toggle moved beside the logo on the left */}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileAccountMenuOpen(false);
+                setMobileMenuOpen((prev) => !prev);
+              }}
+              className="md:hidden p-1.5 text-slate-800 hover:text-[#008080] rounded-lg hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer flex items-center justify-center"
+              title="Toggle Menu"
+              aria-label="Toggle Menu"
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X className="w-6 h-6 text-slate-800" /> : <Menu className="w-6 h-6 text-slate-800" />}
+            </button>
             <button
               type="button"
               onClick={() => {

@@ -16,7 +16,29 @@ interface BrandsPageProps {
 type BrandSortMode = 'popular' | 'products' | 'az';
 type BrandViewMode = 'grid' | 'list';
 
-const formatCount = (count: number) => count.toLocaleString();
+const BrandDirectoryLogo: React.FC<{ brand: RankedBrand }> = ({ brand }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (brand.logo_url && !imgFailed) {
+    return (
+      <div className="w-9 h-9 rounded-lg bg-teal-50/70 border border-teal-100 overflow-hidden flex items-center justify-center shrink-0">
+        <img
+          src={brand.logo_url}
+          alt={brand.name}
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-cover"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-9 h-9 rounded-lg bg-teal-50 text-[#008080] group-hover:bg-[#008080] group-hover:text-white border border-teal-100 flex items-center justify-center transition-colors shrink-0">
+      <Tag className="w-4 h-4" />
+    </div>
+  );
+};
 
 export const BrandsPage: React.FC<BrandsPageProps> = ({
   onSelectBrand,
@@ -116,29 +138,21 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#f7fbfa] pb-12">
-      {/* Marketplace brand hero */}
-      <section className="relative isolate overflow-hidden border-b border-[#17b7aa]/40 bg-[linear-gradient(112deg,#003f3a_0%,#006e65_48%,#00a99b_100%)] text-white">
-        <div className="pointer-events-none absolute -left-24 -top-36 h-[420px] w-[620px] rounded-full border-[34px] border-[#65e2d6]/10" />
-        <div className="pointer-events-none absolute -right-24 -top-48 h-[520px] w-[520px] rounded-full border-[26px] border-[#a3fff5]/15" />
-        <div className="pointer-events-none absolute bottom-[-210px] left-[37%] h-[390px] w-[390px] rounded-full bg-[#15c8b8]/20 blur-3xl" />
-        <div className="relative mx-auto grid min-h-[218px] max-w-[1720px] items-center gap-5 px-5 py-7 sm:px-8 lg:grid-cols-[1.05fr_0.85fr_1fr] lg:px-10 lg:py-8">
-          <div className="relative z-10">
-            <div className="mb-5 flex items-center gap-2 text-xs font-semibold text-[#c5fff7]">
-              <button type="button" onClick={() => onNavigatePage('home', '/')} className="inline-flex items-center gap-2 transition hover:text-white">
-                <Home className="h-4 w-4" /> Home
-              </button>
-              <ChevronRight className="h-3.5 w-3.5 opacity-70" />
-              <span className="text-white">All Brands</span>
-            </div>
-            <h1 className="font-display text-3xl font-black leading-[1.08] tracking-tight text-white sm:text-4xl lg:text-[46px]">
-              All Marketplace <span className="text-[#72eee2]">Brands</span>
-            </h1>
-            <p className="mt-3 max-w-xl text-sm font-medium leading-6 text-[#e0fffb] sm:text-base">
-              Explore and shop from trusted brands across our marketplace.<br className="hidden sm:block" />
-              Quality products, better choice, greater value.
-            </p>
-            <div className="mt-4 h-1 w-20 rounded-full bg-[#28d6c6]" />
+    <div className="min-h-screen bg-[#F8FAFA] pb-16">
+      {/* Top Breadcrumb & Header Banner */}
+      <section className="bg-gradient-to-r from-[#042f24] via-[#064e3b] to-[#008080] text-white py-7 sm:py-8 px-4 sm:px-6 lg:px-8 border-b border-teal-600/30">
+        <div className="max-w-[1280px] mx-auto">
+          <div className="flex items-center gap-2 text-xs text-emerald-200/80 mb-4 font-medium">
+            <button
+              type="button"
+              onClick={() => onNavigatePage('home', '/')}
+              className="hover:text-white transition-colors cursor-pointer flex items-center gap-1"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Home</span>
+            </button>
+            <ChevronRight className="w-3 h-3 text-emerald-400/60" />
+            <span className="text-white font-bold">All Brands</span>
           </div>
 
           <div className="relative hidden h-[190px] items-center justify-center lg:flex">
@@ -146,16 +160,30 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
             <div className="absolute left-7 top-8 flex h-14 w-14 rotate-[-12deg] items-center justify-center rounded-2xl border border-white/40 bg-white/95 text-[#008f83] shadow-xl">
               <Star className="h-8 w-8 fill-current" />
             </div>
-            <div className="absolute right-8 top-5 flex h-14 w-14 rotate-[10deg] items-center justify-center rounded-2xl border border-white/40 bg-white text-[#00a99b] shadow-xl">
-              <ShieldCheck className="h-9 w-9 fill-[#d9fff9]" />
-            </div>
-            <div className="relative flex h-[158px] w-[184px] items-center justify-center rounded-[28px] border border-[#b4fff5]/70 bg-gradient-to-br from-[#25d7c7] via-[#00a99b] to-[#00796f] shadow-[0_22px_45px_rgba(0,25,23,0.35)]">
-              <div className="absolute -top-7 left-1/2 h-10 w-20 -translate-x-1/2 rounded-t-full border-[5px] border-b-0 border-[#b8fff7] shadow-lg" />
-              <ShoppingBag className="absolute h-[118px] w-[118px] text-white/15" strokeWidth={1.2} />
-              <div className="relative z-10 text-center">
-                <div className="text-[29px] font-black leading-none tracking-tight">AR</div>
-                <div className="mt-1 text-[18px] font-extrabold leading-none">Market BD</div>
-                <div className="mx-auto mt-3 h-1 w-12 rounded-full bg-white/90" />
+
+            {/* Search Brands Input */}
+            <div className="w-full lg:max-w-[360px]">
+              <div className="relative bg-white/10 backdrop-blur-md rounded-xl p-1 border border-white/20 shadow-lg">
+                <div className="relative flex items-center">
+                  <Search className="w-5 h-5 text-emerald-200 absolute left-3.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search brands by name, origin, or category..."
+                    aria-label="Search brands"
+                    className="w-full pl-11 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-emerald-200/60 bg-transparent rounded-xl focus:outline-none"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="pr-3 text-xs text-emerald-300 hover:text-white font-bold cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
             <div className="absolute bottom-5 left-4 text-3xl text-[#a6fff5]">✦</div>
@@ -184,10 +212,12 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
         </div>
       </section>
 
-      <main className="mx-auto max-w-[1720px] px-4 py-6 sm:px-6 lg:px-8">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 text-lg font-extrabold tracking-tight text-[#111f25]">
-            <Layers className="h-7 w-7 text-[#009d91]" />
+      {/* Main Brands Directory Grid */}
+      <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7">
+        {/* Toolbar & Sort Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-5 border-b border-slate-200/80">
+          <div className="flex items-center gap-2 text-slate-800 font-extrabold text-sm sm:text-base">
+            <Layers className="w-5 h-5 text-[#008080]" />
             <span>Showing {filteredAndSortedBrands.length} Brands</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -219,49 +249,58 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
           </div>
         </div>
 
-        <div className="grid items-start gap-6 lg:grid-cols-[228px_minmax(0,1fr)]">
-          <aside className="overflow-hidden rounded-2xl border border-[#d7eeeb] bg-white shadow-[0_5px_18px_rgba(0,128,120,0.07)]">
-            <div className="flex items-center justify-between bg-gradient-to-r from-[#007e73] to-[#12b8aa] px-4 py-3 text-white">
-              <span className="text-sm font-extrabold">Filter Brands</span>
-              <Filter className="h-4 w-4" />
-            </div>
-            <div className="p-4">
-              <div className="mb-3 flex items-center gap-2 text-sm font-extrabold text-[#15272a]">
-                <Grid2X2 className="h-4 w-4 text-[#00a294]" /> Category
-              </div>
-              <div className="space-y-2.5">
-                {categoryOptions.map(([category, count]) => (
-                  <label key={category} className="flex cursor-pointer items-center gap-2.5 text-[13px] text-[#36545a] hover:text-[#008f83]">
-                    <input type="checkbox" checked={selectedCategories.includes(category)} onChange={() => toggleValue(category, selectedCategories, setSelectedCategories)} className="h-4 w-4 accent-[#009d91]" />
-                    <span className="min-w-0 flex-1">{category}</span>
-                    <span className="text-[11px] text-[#789397]">({count})</span>
-                  </label>
-                ))}
-              </div>
+        {filteredAndSortedBrands.length > 0 ? (
+          <div
+            data-testid="all-brands-grid"
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4"
+          >
+            {filteredAndSortedBrands.map((brand) => (
+              <div
+                key={brand.id}
+                data-testid={`brand-directory-card-${brand.id}`}
+                onClick={() => handleSelect(brand.name)}
+                className="bg-white rounded-xl border border-slate-200/90 hover:border-[#008080] shadow-sm hover:shadow-[0_12px_28px_rgba(0,128,128,0.12)] transition-all duration-300 p-3.5 flex flex-col justify-between cursor-pointer group hover:-translate-y-1 min-h-[188px]"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2 mb-2.5">
+                    <BrandDirectoryLogo brand={brand} />
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500">
+                      <Globe className="w-3 h-3 text-[#008080]" />
+                      {brand.origin}
+                    </span>
+                  </div>
 
-              <div className="my-5 border-t border-[#e6f0ef]" />
-              <div className="mb-3 flex items-center gap-2 text-sm font-extrabold text-[#15272a]">
-                <Star className="h-4 w-4 fill-[#00a294] text-[#00a294]" /> Popular Brands
-              </div>
-              <div className="space-y-2.5">
-                {popularBrands.map((brand) => (
-                  <label key={brand.id} className="flex cursor-pointer items-center gap-2.5 text-[13px] text-[#36545a] hover:text-[#008f83]">
-                    <input type="checkbox" checked={selectedPopularBrands.includes(brand.name)} onChange={() => toggleValue(brand.name, selectedPopularBrands, setSelectedPopularBrands)} className="h-4 w-4 accent-[#009d91]" />
-                    <span>{brand.name}</span>
-                  </label>
-                ))}
-              </div>
-              {(selectedCategories.length > 0 || selectedPopularBrands.length > 0) && (
-                <button type="button" onClick={() => { setSelectedCategories([]); setSelectedPopularBrands([]); }} className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-[#008f83] hover:underline">
-                  <X className="h-3 w-3" /> Clear filters
-                </button>
-              )}
-            </div>
-            <div className="relative mx-3 mb-3 overflow-hidden rounded-2xl bg-gradient-to-br from-[#baf5ed] via-[#2ac9ba] to-[#008f83] p-3.5 text-white shadow-inner">
-              <div className="absolute -right-5 -top-6 h-24 w-24 rounded-full border-[10px] border-white/20" />
-              <div className="relative flex items-center gap-2">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/90 text-[#008f83] shadow-md">
-                  <ShoppingBag className="h-8 w-8" />
+                  <h2 className="text-sm font-extrabold text-slate-900 group-hover:text-[#008080] transition-colors font-display">
+                    {brand.name}
+                  </h2>
+
+                  <div className="text-[10px] font-medium text-slate-500 mt-0.5">
+                    {brand.category}
+                  </div>
+
+                  <p className="line-clamp-2 text-[10px] sm:text-[11px] text-slate-500 mt-1.5 leading-[1.55]">
+                    {brand.description}
+                  </p>
+                </div>
+
+                <div className="pt-2.5 mt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div className="text-[10px] font-bold text-[#008080] tabular-nums">
+                    {brand.soldQuantity > 0
+                      ? `${brand.soldQuantity.toLocaleString()} sold`
+                      : `${brand.productsCount}+ items`}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleSelect(brand.name);
+                    }}
+                    className="inline-flex items-center gap-1 text-[10px] font-bold text-[#008080] bg-teal-50 group-hover:bg-[#008080] group-hover:text-white px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+                  >
+                    <span>Products</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
                 </div>
                 <div className="text-sm font-black leading-tight">Shop Trusted<br />Brands Only</div>
               </div>

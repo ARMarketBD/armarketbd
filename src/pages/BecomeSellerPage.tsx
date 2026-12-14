@@ -276,10 +276,39 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
       ],
       header: 'from-[#008577] to-[#004D40]',
     },
+  ] as const;
+
+  const categoryDetails: Record<(typeof categories)[number]['title'], {
+    tag: string;
+    description: string;
+    capabilities: string[];
+    header: string;
+  }> = {
+    Retailer: {
+      tag: 'B2C DIRECT SALES',
+      description: 'Ideal for individual artisans, boutiques, and retail brand owners selling single units directly to consumers across Bangladesh.',
+      capabilities: [
+        'Direct-to-consumer digital storefront',
+        'Flexible single-unit pricing & instant checkout',
+        'Automated nationwide courier logistics integration',
+        'Standard Escrow Payment Protection on delivery',
+      ],
+      header: 'from-[#009688] to-[#00695C]',
+    },
+    Wholesaler: {
+      tag: 'B2B WHOLESALE & FACTORY',
+      description: 'Designed for manufacturers, mills, and large-scale distributors offering bulk volume pricing and Minimum Order Quantity (MOQ) controls.',
+      capabilities: [
+        'Custom Minimum Order Quantity (MOQ) rules',
+        'Tiered volume pricing & bulk quote requests',
+        'Verified corporate & merchant buyer inquiries',
+        'Milestone-based Escrow payment protection',
+      ],
+      header: 'from-[#008577] to-[#004D40]',
+    },
     Importer: {
       tag: 'CROSS-BORDER & IMPORTS',
-      description:
-        'Tailored for international trade agents, foreign suppliers, and customs-cleared distributors bringing imported goods to local markets.',
+      description: 'Tailored for international trade agents, foreign suppliers, and customs-cleared distributors bringing imported goods to local markets.',
       capabilities: [
         'Verified Customs-Cleared Vendor Badge',
         'Foreign trade license verification badge',
@@ -312,6 +341,8 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
 
         <div className="mx-auto grid max-w-[1490px] grid-cols-1 gap-6 pb-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7">
           {categories.map((cat) => {
+            const IconComp = cat.icon;
+            const details = categoryDetails[cat.title];
             return (
               <button
                 key={cat.key}

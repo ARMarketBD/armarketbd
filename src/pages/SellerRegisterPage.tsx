@@ -267,7 +267,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
 
         <div className="grid w-full overflow-hidden rounded-[30px] border border-[#C8EAE5] bg-white shadow-[0_24px_70px_rgba(0,105,96,0.13)] lg:min-h-[1020px] lg:grid-cols-[0.48fr_0.52fr]">
           {/* LEFT: AR MARKET BD BRAND PANEL */}
-          <section className="relative isolate hidden min-h-[650px] flex-col overflow-hidden bg-gradient-to-br from-[#F0FCFA] via-[#E5F8F5] to-[#D7F3EF] px-7 py-9 sm:px-10 sm:py-11 lg:flex lg:min-h-full lg:px-12 lg:py-12">
+          <section className="relative isolate flex min-h-[650px] flex-col overflow-hidden bg-gradient-to-br from-[#F0FCFA] via-[#E5F8F5] to-[#D7F3EF] px-7 py-9 sm:px-10 sm:py-11 lg:min-h-full lg:px-12 lg:py-12">
             <div className="pointer-events-none absolute -left-28 -top-28 h-[430px] w-[430px] rounded-full border-[48px] border-[#B8EAE3]/55" />
             <div className="pointer-events-none absolute -right-28 top-28 h-[360px] w-[360px] rounded-full bg-white/65 blur-2xl" />
             <div className="pointer-events-none absolute bottom-0 left-0 h-[42%] w-full bg-gradient-to-t from-[#A8E5DC]/55 to-transparent" />
