@@ -670,7 +670,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         /[A-Z]/.test(e.target.value) &&
                         /[a-z]/.test(e.target.value) &&
                         /[0-9]/.test(e.target.value) &&
-                        /[!@#$%^&*()_+\\-=\\[\\]{};':"\\\\|,.<>\\/?`~]/.test(e.target.value)
+                        /[^\\w\\s]|_/.test(e.target.value)
                       ));
                     }}
                     placeholder="Create secure password"
