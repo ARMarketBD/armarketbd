@@ -1745,8 +1745,7 @@ userRouter.put('/posts/:id', (req: Request, res: Response): void => {
 userRouter.delete('/posts/:id', (req: Request, res: Response): void => {
   try {
     const postId = req.params.id;
-    const userIdHeader = req.user?.id || (req.headers['x-user-id'] as string);
-    const user = userIdHeader ? db.findUserById(userIdHeader) : req.user ? db.findUserById(req.user.id) : null;
+    const user = req.user ? db.findUserById(req.user.id) : null;
 
     const found = db.findPostById(postId);
     if (!found) {
