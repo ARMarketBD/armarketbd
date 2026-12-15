@@ -75,8 +75,6 @@ export interface DevEmail {
   id: string;
   to: string;
   subject: string;
-  previewUrl: string;
-  token?: string;
   type: 'verification' | 'password_reset';
   sentAt: string;
 }
