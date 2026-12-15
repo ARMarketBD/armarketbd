@@ -35,12 +35,12 @@ export const OTP_RESEND_COOLDOWN_SECONDS = Math.max(10, Number(process.env.OTP_R
 export const OTP_MAX_RESEND = Math.max(1, Number(process.env.OTP_MAX_RESEND) || 5);
 export const NOTIFICATION_QUEUE_ENABLED = String(process.env.NOTIFICATION_QUEUE_ENABLED ?? 'true').toLowerCase() !== 'false';
 
-// Cookie options for production & iframe security
+// Secure same-site cookie defaults for browser sessions
 export const getCookieOptions = (req: any, isLongLived: boolean = false) => {
   const isHttps = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https' || NODE_ENV === 'production');
   return {
     httpOnly: true, // Prevents access from client-side JavaScript (mitigates XSS)
-    secure: isHttps, // Required for sameSite: 'none' in modern browsers & iframes
+    secure: isHttps,
     sameSite: 'lax' as const,
     path: '/',
     maxAge: isLongLived ? 7 * 24 * 60 * 60 * 1000 : 15 * 60 * 1000, // 7 days or 15 mins
@@ -48,7 +48,7 @@ export const getCookieOptions = (req: any, isLongLived: boolean = false) => {
 };
 
 export const getCsrfCookieOptions = (req: any) => {
-  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https' || NODE_ENV === 'production' || true;
+  const isHttps = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https' || NODE_ENV === 'production');
   return {
     httpOnly: false, // Accessible to client-side JS so client can send in X-CSRF-Token header
     secure: isHttps,
