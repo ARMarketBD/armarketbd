@@ -174,9 +174,7 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction):
     req.path === '/otp/resend' ||
     req.path === '/forgot-password' ||
     req.path === '/forgot-password/send-otp' ||
-    req.path === '/forgot-password/verify-otp' ||
-    req.path === '/forgot-password/reset' ||
-    req.path === '/reset-password'
+    req.path === '/forgot-password/verify-otp'
   ) {
     return next();
   }
