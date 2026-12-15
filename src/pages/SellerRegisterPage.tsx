@@ -91,6 +91,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isPasswordHintOpen, setIsPasswordHintOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [otpStep, setOtpStep] = useState(false);
@@ -439,15 +440,58 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                   </div>
 
                   {/* PASSWORD */}
-                  <div>
+                  <div className="relative">
                     <label className="mb-2 block px-1 text-[14px] font-bold text-[#172B3D]">Set Password <span className="text-rose-500">*</span></label>
                     <div className="flex min-h-[76px] items-center overflow-hidden rounded-[28px] border border-[#BFE5DF] bg-[#FCFEFE] shadow-[0_2px_7px_rgba(0,90,80,0.04)] transition focus-within:border-[#078F85] focus-within:ring-2 focus-within:ring-[#078F85]/10">
                       <div className="flex h-[74px] w-[82px] shrink-0 items-center justify-center rounded-[24px] bg-[#DDF7F2] text-[#07877E]"><Lock className="h-9 w-9" /></div>
                       <div className="min-w-0 flex-1 px-5">
-                        <input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Create a Password" className="w-full bg-transparent pr-2 text-[16px] font-semibold text-[#172B3D] outline-none placeholder:font-normal placeholder:text-slate-500" />
+                        <input
+                          type={showPassword ? 'text' : 'password'}
+                          required
+                          value={password}
+                          onFocus={() => setIsPasswordHintOpen(!isPasswordValid)}
+                          onBlur={() => setIsPasswordHintOpen(false)}
+                          onChange={(e) => {
+                            const nextPassword = e.target.value;
+                            setPassword(nextPassword);
+                            const valid = nextPassword.length >= 8 &&
+                              /[A-Z]/.test(nextPassword) &&
+                              /[a-z]/.test(nextPassword) &&
+                              /[0-9]/.test(nextPassword) &&
+                              /[!@#$%^&*()_+\\-=\\[\\]{};':"\\\\|,.<>\\/?`~]/.test(nextPassword);
+                            setIsPasswordHintOpen(!valid);
+                          }}
+                          placeholder="Create a Password"
+                          className={`w-full bg-transparent pr-2 text-[16px] font-semibold text-[#172B3D] outline-none placeholder:font-normal placeholder:text-slate-500 ${isPasswordHintOpen ? 'caret-[#07877E]' : ''}`}
+                        />
                       </div>
                       <button type="button" onClick={() => setShowPassword(!showPassword)} className="mr-5 text-slate-500 hover:text-[#07877E]" title={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff className="h-6 w-6" /> : <Eye className="h-6 w-6" />}</button>
                     </div>
+                    {isPasswordHintOpen && !isPasswordValid && (
+                      <div
+                        id="seller-password-requirements"
+                        role="status"
+                        className="absolute left-[82px] top-[calc(100%-2px)] z-30 w-[min(340px,calc(100vw-150px))] rounded-[15px] border-2 border-[#66C9BF] bg-white p-3.5 shadow-[0_8px_24px_rgba(0,128,128,0.18)] sm:w-[340px]"
+                      >
+                        <p className="mb-2 text-[13px] font-bold text-[#08766E]">Password must include:</p>
+                        <div className="space-y-1 text-[12px] leading-[1.35] text-[#17213B]">
+                          {[
+                            { valid: hasMinLength, label: 'At least 8 characters' },
+                            { valid: hasUppercase, label: '1 uppercase letter (A-Z)' },
+                            { valid: hasLowercase, label: '1 lowercase letter (a-z)' },
+                            { valid: hasNumber, label: '1 number (0-9)' },
+                            { valid: hasSpecialChar, label: '1 special character (@, #, $, %, etc.)' },
+                          ].map((rule) => (
+                            <div key={rule.label} className="flex items-center gap-2">
+                              <span className={`flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white ${rule.valid ? 'bg-[#14B981]' : 'bg-[#E45B68]'}`}>
+                                {rule.valid ? '✓' : '✕'}
+                              </span>
+                              <span>{rule.label}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* CONFIRM PASSWORD */}
