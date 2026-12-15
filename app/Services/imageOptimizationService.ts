@@ -145,8 +145,8 @@ export class ImageValidationError extends Error {
 }
 
 export function isSafeSvgBuffer(buffer: Buffer): boolean {
-  if (!buffer || buffer.length < 4) return false;
-  const svgText = buffer.toString('utf-8', 0, Math.min(buffer.length, 65536)).toLowerCase();
+  if (!buffer || buffer.length < 4 || buffer.length > 1024 * 1024) return false;
+  const svgText = buffer.toString('utf-8').toLowerCase();
   if (!svgText.includes('<svg')) return false;
   const dangerousPatterns = [
     '<script',
