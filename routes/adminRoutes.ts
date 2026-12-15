@@ -9,7 +9,7 @@ import bcrypt from 'bcryptjs';
 import { GoogleGenAI } from '@google/genai';
 import { db } from '../app/Repositories/db';
 import { sqlite } from '../database/drizzle';
-import { authMiddleware, requireRole } from '../app/Http/Middleware/security';
+import { authMiddleware, requireRole, csrfProtection } from '../app/Http/Middleware/security';
 import {
   ALL_GRANULAR_PERMISSION_KEYS,
   RbacAction,
@@ -118,6 +118,9 @@ import { notificationQueueService } from '../app/Services/notificationQueueServi
 import { adminDeductionRouter } from './deductionRoutes';
 
 export const adminRouter = Router();
+
+// Every state-changing admin action requires a matching CSRF cookie/header pair.
+adminRouter.use(csrfProtection);
 
 // Protect all admin routes with authentication and 'admin' role check
 adminRouter.use(authMiddleware);

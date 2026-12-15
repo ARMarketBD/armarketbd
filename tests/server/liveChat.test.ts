@@ -7,6 +7,7 @@ import { db, User } from '../../app/Repositories/db';
 import { sqlite } from '../../database/drizzle';
 import { liveChatService, getEligibleChatStaff, canStaffAccessSession } from '../../app/Services/liveChatService';
 import { attachChatWebSocketServer, signChatWsToken } from '../../app/Services/chatWebSocketHub';
+import { tokenService } from '../../app/Services/tokenService';
 import { chatRouter, adminChatRouter } from '../../routes/chatRoutes';
 
 function waitForWsEvent<T = any>(
@@ -47,6 +48,10 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
   let chatEmployee: User;
   let otherEmployee: User;
   let buyerUser: User;
+  let superAdminAccessToken = '';
+  let chatEmployeeAccessToken = '';
+  let otherEmployeeAccessToken = '';
+  let buyerAccessToken = '';
 
   let testServer: http.Server;
   let baseUrl = '';
@@ -128,6 +133,18 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
       two_factor_enabled: true,
     });
     createdUserIds.push(buyerUser.id);
+
+    const issueAccessToken = (user: User) =>
+      tokenService.generateAccessToken({
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+        sessionVersion: Number(user.session_version || 1),
+      });
+    superAdminAccessToken = issueAccessToken(superAdmin);
+    chatEmployeeAccessToken = issueAccessToken(chatEmployee);
+    otherEmployeeAccessToken = issueAccessToken(otherEmployee);
+    buyerAccessToken = issueAccessToken(buyerUser);
 
     const app = express();
     app.use(cookieParser());
@@ -344,13 +361,13 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
   it('enforces HTTP RBAC on /api/admin/chat/sessions and relays real-time WebSocket messages & typing dots', async () => {
     // 1. Verify REST 403 for unpermitted employee
     const forbiddenRes = await fetch(`${baseUrl}/api/admin/chat/sessions`, {
-      headers: { 'x-user-id': otherEmployee.id },
+      headers: { Authorization: `Bearer ${otherEmployeeAccessToken}` },
     });
     expect(forbiddenRes.status).toBe(403);
 
     // 2. Start registered session via HTTP API
     const sessionRes = await fetch(`${baseUrl}/api/chat/session?new=1`, {
-      headers: { 'x-user-id': buyerUser.id },
+      headers: { Authorization: `Bearer ${buyerAccessToken}` },
     });
     const sessionJson = await sessionRes.json();
     expect(sessionRes.status).toBe(200);
@@ -389,7 +406,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     );
     const postCust = await fetch(`${baseUrl}/api/chat/session/messages`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-user-id': buyerUser.id },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerAccessToken}` },
       body: JSON.stringify({ sessionId, content: 'Real-time WS check' }),
     });
     expect(postCust.status).toBe(201);
@@ -421,7 +438,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
 
     // Start registered customer session & connect both WS clients
     const sessionRes = await fetch(`${baseUrl}/api/chat/session?new=1`, {
-      headers: { 'x-user-id': buyerUser.id },
+      headers: { Authorization: `Bearer ${buyerAccessToken}` },
     });
     const sessionJson = await sessionRes.json();
     expect(sessionRes.status).toBe(200);
@@ -444,7 +461,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     // 1. Click inline FAQ -> posts customer question + automated assistant answer
     const faqPost = await fetch(`${baseUrl}/api/chat/session/faq`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-user-id': buyerUser.id },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerAccessToken}` },
       body: JSON.stringify({ sessionId, faqId: faqRes.faq.id }),
     });
     const faqPostJson = await faqPost.json();
@@ -459,7 +476,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     // 2. Customer sends message and edits it within 2 minutes -> WS relays message_edited to staff
     const sendCust = await fetch(`${baseUrl}/api/chat/session/messages`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-user-id': buyerUser.id },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerAccessToken}` },
       body: JSON.stringify({ sessionId, content: 'Initial typo mesage' }),
     });
     const sendCustJson = await sendCust.json();
@@ -476,7 +493,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     );
     const editCust = await fetch(`${baseUrl}/api/chat/session/messages/${custMsgId}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', 'x-user-id': buyerUser.id },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerAccessToken}` },
       body: JSON.stringify({ sessionId, content: 'Corrected customer message' }),
     });
     const editCustJson = await editCust.json();
@@ -488,7 +505,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     // 3. Staff sends reply, edits own reply within 2 minutes -> WS relays message_edited to customer
     const sendStaff = await fetch(`${baseUrl}/api/admin/chat/sessions/${sessionId}/messages`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-user-id': chatEmployee.id },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${chatEmployeeAccessToken}` },
       body: JSON.stringify({ content: 'Draft staff reply' }),
     });
     const sendStaffJson = await sendStaff.json();
@@ -500,7 +517,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
       `${baseUrl}/api/admin/chat/sessions/${sessionId}/messages/${staffMsgId}`,
       {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-user-id': superAdmin.id },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superAdminAccessToken}` },
         body: JSON.stringify({ content: 'Tampered reply' }),
       }
     );
@@ -518,7 +535,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
       `${baseUrl}/api/admin/chat/sessions/${sessionId}/messages/${staffMsgId}`,
       {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-user-id': chatEmployee.id },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${chatEmployeeAccessToken}` },
         body: JSON.stringify({ content: 'Updated staff reply' }),
       }
     );
@@ -562,7 +579,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
 
     const expiredCustEdit = await fetch(`${baseUrl}/api/chat/session/messages/${custMsgId}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', 'x-user-id': buyerUser.id },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerAccessToken}` },
       body: JSON.stringify({ sessionId, content: 'Too late customer edit' }),
     });
     expect(expiredCustEdit.status).toBe(403);
@@ -571,7 +588,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
       `${baseUrl}/api/admin/chat/sessions/${sessionId}/messages/${staffMsgId}`,
       {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-user-id': chatEmployee.id },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${chatEmployeeAccessToken}` },
         body: JSON.stringify({ content: 'Too late staff edit' }),
       }
     );

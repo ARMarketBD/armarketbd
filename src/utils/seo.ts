@@ -1,3 +1,5 @@
+import { sanitizeRichHtml } from './safeRichText';
+
 export const DEFAULT_SITE_SEO = {
   title: 'AR Market BD - Multi-Vendor Marketplace',
   description:
@@ -231,13 +233,5 @@ export function formatBlogDate(dateStr?: string | null): string {
 }
 
 export function sanitizeBlogDisplayHtml(rawHtml: string): string {
-  let html = String(rawHtml || '');
-  const dangerousTags = ['script', 'style', 'iframe', 'object', 'embed', 'form', 'svg', 'math'];
-  for (const tag of dangerousTags) {
-    html = html.replace(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}>`, 'gi'), '');
-    html = html.replace(new RegExp(`<${tag}\\b[^>]*\\/?>`, 'gi'), '');
-  }
-  html = html.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-  html = html.replace(/\b(href|src)\s*=\s*(['"])\s*(?:javascript|vbscript|data:text\/html):[^'"]*\2/gi, '$1="#"');
-  return html;
+  return sanitizeRichHtml(rawHtml);
 }

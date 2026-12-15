@@ -1,12 +1,9 @@
 import { Router, Request, Response } from 'express';
-import fs from 'fs';
 import path from 'path';
-import crypto from 'crypto';
 import { db } from '../app/Repositories/db';
 import { authMiddleware, requirePermission, requireRole } from '../app/Http/Middleware/security';
 import multer from 'multer';
 import {
-  ensureScopeDir,
   prepareUploadedImage,
   persistPreparedUpload,
   ImageValidationError,
@@ -14,8 +11,7 @@ import {
 } from '../app/Services/imageOptimizationService';
 import { parsePaginationQuery, paginateArray } from '../app/Support/pagination';
 
-const ticketsUploadDir = ensureScopeDir('tickets');
-const upload = multer({ storage: multer.memoryStorage() });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 
 export const ticketRouter = Router();
 
@@ -32,7 +28,7 @@ ticketRouter.post('/', authMiddleware, upload.single('attachment'), async (req: 
     const rawMessage = req.body.message !== undefined ? req.body.message : req.body.description;
     const finalMessage = String(rawMessage || '').trim();
     const category = req.body.category || 'General Inquiry & Support';
-    let attachment_url: string | undefined = req.body.attachment_url || undefined;
+    let attachment_url: string | undefined;
 
     if (req.file) {
       const mime = String(req.file.mimetype || '').toLowerCase();
@@ -64,11 +60,8 @@ ticketRouter.post('/', authMiddleware, upload.single('attachment'), async (req: 
           throw optErr;
         }
       } else {
-        const cleanExt = ext.replace(/[^a-z0-9.]/gi, '') || '.bin';
-        const safeName = `ticket-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${cleanExt}`;
-        const targetPath = path.join(ticketsUploadDir, safeName);
-        await fs.promises.writeFile(targetPath, req.file.buffer);
-        attachment_url = `/uploads/tickets/${safeName}`;
+        res.status(400).json({ success: false, error: 'Only validated image attachments are allowed.' });
+        return;
       }
     }
 

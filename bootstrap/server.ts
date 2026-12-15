@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import './suppressWarnings';
 import express from 'express';
 import cookieParser from 'cookie-parser';
@@ -5,6 +6,7 @@ import helmet from 'helmet';
 import path from 'path';
 import { UPLOADS_DIR, PLATFORM_SETTINGS_FILE } from '../config/paths';
 import fs from 'fs';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { authRouter } from '../routes/authRoutes';
 import { adminRouter } from '../routes/adminRoutes';
@@ -20,8 +22,8 @@ import { attachChatWebSocketServer } from '../app/Services/chatWebSocketHub';
 import { db } from '../app/Repositories/db';
 import { closeHealthySqlite } from '../database/drizzle';
 import { tokenService } from '../app/Services/tokenService';
-import { PORT } from '../config/app';
-import { checkoutRateLimiter } from '../app/Http/Middleware/security';
+import { PORT, FRONTEND_URL, APP_URL } from '../config/app';
+import { checkoutRateLimiter, csrfProtection } from '../app/Http/Middleware/security';
 import {
   startIvrScheduler,
   handleIvrCallback,
@@ -66,19 +68,32 @@ async function startServer() {
   // Trust proxy for secure cookie handling in Cloud Run / reverse proxies
   app.set('trust proxy', 1);
 
-  // CORS Middleware ensuring credentials: 'include' works across AI Studio preview frames
+  // Credentialed CORS is restricted to explicitly configured first-party origins.
+  const allowedOrigins = new Set(
+    [FRONTEND_URL, APP_URL, process.env.CORS_ALLOWED_ORIGINS]
+      .flatMap((value) => String(value || '').split(','))
+      .map((value) => value.trim())
+      .filter(Boolean)
+      .map((value) => {
+        try { return new URL(value).origin; } catch { return ''; }
+      })
+      .filter(Boolean)
+  );
   app.use((req, res, next) => {
     const origin = req.headers.origin;
     if (origin) {
-      res.setHeader('Access-Control-Allow-Origin', origin);
-    } else {
-      res.setHeader('Access-Control-Allow-Origin', '*');
+      let normalizedOrigin = '';
+      try { normalizedOrigin = new URL(origin).origin; } catch { /* reject malformed origins */ }
+      if (!normalizedOrigin || !allowedOrigins.has(normalizedOrigin)) {
+        res.sendStatus(403);
+        return;
+      }
+      res.setHeader('Access-Control-Allow-Origin', normalizedOrigin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
     }
-    res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-CSRF-Token, Cookie, Accept, x-user-id, x-admin-request, x-guest-chat-token, x-guest-session-id');
-    res.setHeader('Access-Control-Expose-Headers', 'Set-Cookie');
-
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-CSRF-Token, Accept, x-guest-chat-token, x-guest-session-id');
     if (req.method === 'OPTIONS') {
       res.sendStatus(204);
       return;
@@ -144,9 +159,21 @@ async function startServer() {
   app.use(
     '/uploads',
     express.static(uploadsDir, {
-      setHeaders: (res) => {
+      setHeaders: (res, filePath) => {
         res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        const ticketImageExtensions = new Set([
+          '.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.bmp', '.tif', '.tiff', '.ico', '.heic', '.heif',
+        ]);
+        if (
+          filePath.startsWith(path.resolve(uploadsDir, 'tickets') + path.sep) &&
+          !ticketImageExtensions.has(path.extname(filePath).toLowerCase())
+        ) {
+          res.setHeader('Content-Disposition', 'attachment');
+          res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
+          res.setHeader('Cache-Control', 'private, no-store');
+        }
       },
     })
   );
@@ -485,17 +512,12 @@ async function startServer() {
       }
 
       const decodedId = decodeURIComponent(rawId).trim();
-      const cleanDigits = decodedId.replace(/\D/g, '');
       const allOrders = db.getAllOrders();
 
       const matchedOrder = allOrders.find((o) => {
         if (!o.id) return false;
         const oIdClean = o.id.trim();
-        if (oIdClean.toLowerCase() === decodedId.toLowerCase()) return true;
-        if (oIdClean.replace(/^#/, '').toLowerCase() === decodedId.replace(/^#/, '').toLowerCase()) return true;
-        const oDigits = oIdClean.replace(/\D/g, '');
-        if (cleanDigits && oDigits && (oDigits === cleanDigits || oDigits.endsWith(cleanDigits) || cleanDigits.endsWith(oDigits))) return true;
-        return false;
+        return oIdClean.replace(/^#/, '').toLowerCase() === decodedId.replace(/^#/, '').toLowerCase();
       });
 
       if (!matchedOrder) {
@@ -535,9 +557,22 @@ async function startServer() {
       res.json({
         success: true,
         order: {
-          ...matchedOrder,
-          items: enrichedItems,
-          status_history: statusHistory,
+          id: matchedOrder.id,
+          status: matchedOrder.status,
+          created_at: matchedOrder.created_at,
+          updated_at: matchedOrder.updated_at,
+          status_history: {
+            ordered_at: statusHistory.ordered_at,
+            confirmed_at: statusHistory.confirmed_at,
+            processing_at: statusHistory.processing_at,
+            shipped_at: statusHistory.shipped_at,
+            delivered_at: statusHistory.delivered_at,
+          },
+          items: enrichedItems.map((item: any) => ({
+            product_id: item.product_id,
+            title: item.title || item.product_title || item.name,
+            quantity: item.quantity,
+          })),
         },
       });
     } catch (err) {
@@ -547,10 +582,20 @@ async function startServer() {
   });
 
   // Strict Mixed Cart & Advance Payment Checkout Endpoint with Rate Limiting & Strict Validation
-  app.post('/api/checkout', checkoutRateLimiter, handleCheckout);
+  app.post('/api/checkout', checkoutRateLimiter, csrfProtection, handleCheckout);
 
-  // Public IP PBX Webhook / Callback Endpoint for DTMF Keypress Listener & Call Results
+  // IVR callbacks require a high-entropy shared secret configured outside source control.
   app.post('/api/ivr/callback', async (req, res) => {
+    const configuredSecret = Buffer.from(process.env.IVR_WEBHOOK_SECRET || '', 'utf8');
+    const suppliedSecret = Buffer.from(String(req.headers['x-ivr-webhook-secret'] || ''), 'utf8');
+    if (configuredSecret.length < 32 || suppliedSecret.length !== configuredSecret.length) {
+      res.status(401).json({ success: false, error: 'Webhook authentication failed.' });
+      return;
+    }
+    if (!crypto.timingSafeEqual(configuredSecret, suppliedSecret)) {
+      res.status(401).json({ success: false, error: 'Webhook authentication failed.' });
+      return;
+    }
     try {
       const result = await handleIvrCallback(req.body);
       res.json(result);

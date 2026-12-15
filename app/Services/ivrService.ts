@@ -432,6 +432,15 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
     };
   }
 
+  // Treat repeated terminal callbacks as idempotent; never replay notifications or
+  // reverse a completed customer decision through a duplicate webhook delivery.
+  if (
+    ['confirmed', 'cancelled', 'delivered', 'completed', 'rejected'].includes(String(order.status || '').toLowerCase()) ||
+    ['confirmed', 'cancelled'].includes(String(order.ivr_status || '').toLowerCase())
+  ) {
+    return { success: true, ignored: true, message: 'Order has already reached a terminal IVR state.' };
+  }
+
   const nowIso = new Date().toISOString();
   const currentAttempts = order.ivr_attempts || 1;
 

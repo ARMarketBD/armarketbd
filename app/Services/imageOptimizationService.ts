@@ -145,12 +145,13 @@ export class ImageValidationError extends Error {
 }
 
 export function isSafeSvgBuffer(buffer: Buffer): boolean {
-  if (!buffer || buffer.length < 4) return false;
-  const svgText = buffer.toString('utf-8', 0, Math.min(buffer.length, 65536)).toLowerCase();
+  if (!buffer || buffer.length < 4 || buffer.length > 1024 * 1024) return false;
+  const svgText = buffer.toString('utf-8').toLowerCase();
   if (!svgText.includes('<svg')) return false;
   const dangerousPatterns = [
     '<script',
     'javascript:',
+    'vbscript:',
     'onload=',
     'onerror=',
     'onclick=',
@@ -159,10 +160,16 @@ export function isSafeSvgBuffer(buffer: Buffer): boolean {
     '<iframe',
     '<object',
     '<embed',
+    '<foreignobject',
+    '<!doctype',
+    '<!entity',
+    '@import',
+    'url(',
   ];
   for (const pattern of dangerousPatterns) {
     if (svgText.includes(pattern)) return false;
   }
+  if (/(?:href|src)\s*=\s*['"]\s*(?:https?:|\/\/|file:|data:)/i.test(svgText)) return false;
   return true;
 }
 
@@ -308,7 +315,7 @@ export interface PreparedUploadedImage {
 
 /**
  * Validates and prepares any uploaded image buffer of any size or image format.
- * Preserves SVG passthrough for vector scopes (brands/categories/general), rejects unsafe SVGs/non-images,
+ * Rasterizes validated SVGs and rejects unsafe SVGs/non-images,
  * normalizes BMP/ICO/TIFF/HEIC (and feed SVGs) into Sharp-ready PNG in memory, and tracks animation frames.
  */
 export async function prepareUploadedImage(opts: {
@@ -317,7 +324,7 @@ export async function prepareUploadedImage(opts: {
   originalName?: string;
   scope: UploadScope;
 }): Promise<PreparedUploadedImage> {
-  const { buffer, scope } = opts;
+  const { buffer } = opts;
   const reportedMime = String(opts.reportedMime || '').trim().toLowerCase();
   const originalName = String(opts.originalName || '').trim().toLowerCase();
 
@@ -349,7 +356,9 @@ export async function prepareUploadedImage(opts: {
       );
     }
 
-    if (scope === 'feed') {
+    // SVG is never served back as active markup. Rasterize it through Sharp
+    // after validation so script/event-handler content cannot execute in browsers.
+    try {
       const pngBuffer = await sharp(buffer, { limitInputPixels: false }).png().toBuffer();
       return {
         buffer: pngBuffer,
@@ -358,15 +367,9 @@ export async function prepareUploadedImage(opts: {
         isSvgPassthrough: false,
         isAnimated: false,
       };
+    } catch {
+      throw new ImageValidationError('SVG could not be safely rasterized.');
     }
-
-    return {
-      buffer,
-      mimeType: 'image/svg+xml',
-      ext: '.svg',
-      isSvgPassthrough: true,
-      isAnimated: false,
-    };
   }
 
   // Handle BMP magic bytes

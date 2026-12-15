@@ -1,8 +1,15 @@
 import crypto from 'crypto';
 
-// In production, these should be supplied via environment variables
-export const JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'armarketbd_jwt_access_secret_production_key_32chars_min!';
-export const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET || 'armarketbd_jwt_refresh_secret_production_key_32chars_min!';
+// Production must never start with predictable signing keys. Development keys are
+// ephemeral per process so tokens cannot be forged from committed source.
+const isProduction = process.env.NODE_ENV === 'production';
+const accessSecret = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
+const refreshSecret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET;
+if (isProduction && (!accessSecret || !refreshSecret || accessSecret.length < 32 || refreshSecret.length < 32)) {
+  throw new Error('JWT_ACCESS_SECRET and JWT_REFRESH_SECRET (or JWT_SECRET) must be configured with at least 32 characters in production.');
+}
+export const JWT_ACCESS_SECRET = accessSecret || crypto.randomBytes(48).toString('hex');
+export const JWT_REFRESH_SECRET = refreshSecret || crypto.randomBytes(48).toString('hex');
 export const CSRF_SECRET = process.env.CSRF_SECRET || crypto.randomBytes(32).toString('hex');
 
 export const ACCESS_TOKEN_EXPIRY = '15m'; // 15 minutes short-lived
@@ -28,24 +35,24 @@ export const OTP_RESEND_COOLDOWN_SECONDS = Math.max(10, Number(process.env.OTP_R
 export const OTP_MAX_RESEND = Math.max(1, Number(process.env.OTP_MAX_RESEND) || 5);
 export const NOTIFICATION_QUEUE_ENABLED = String(process.env.NOTIFICATION_QUEUE_ENABLED ?? 'true').toLowerCase() !== 'false';
 
-// Cookie options for production & iframe security
+// Secure same-site cookie defaults for browser sessions
 export const getCookieOptions = (req: any, isLongLived: boolean = false) => {
-  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https' || NODE_ENV === 'production' || true;
+  const isHttps = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https' || NODE_ENV === 'production');
   return {
     httpOnly: true, // Prevents access from client-side JavaScript (mitigates XSS)
-    secure: isHttps, // Required for sameSite: 'none' in modern browsers & iframes
-    sameSite: (isHttps ? 'none' : 'lax') as 'none' | 'lax', // Allows credentials in AI Studio iframe
+    secure: isHttps,
+    sameSite: 'lax' as const,
     path: '/',
     maxAge: isLongLived ? 7 * 24 * 60 * 60 * 1000 : 15 * 60 * 1000, // 7 days or 15 mins
   };
 };
 
 export const getCsrfCookieOptions = (req: any) => {
-  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https' || NODE_ENV === 'production' || true;
+  const isHttps = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https' || NODE_ENV === 'production');
   return {
     httpOnly: false, // Accessible to client-side JS so client can send in X-CSRF-Token header
     secure: isHttps,
-    sameSite: (isHttps ? 'none' : 'lax') as 'none' | 'lax',
+    sameSite: 'lax' as const,
     path: '/',
     maxAge: 24 * 60 * 60 * 1000, // 24 hours
   };

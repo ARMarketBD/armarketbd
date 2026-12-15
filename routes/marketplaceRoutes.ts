@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { authMiddleware, csrfProtection } from '../app/Http/Middleware/security';
 import { db } from '../app/Repositories/db';
 import { blogService } from '../app/Services/blogService';
 import { marketFeedReportService } from '../app/Services/marketFeedReportService';
@@ -58,11 +59,6 @@ function resolveOptionalViewer(req: Request): { id?: string; role?: string } | n
         const u = db.findUserById(refreshPayload.userId);
         if (u && !u.is_banned) return { id: u.id, role: u.role };
       }
-    }
-    const headerUid = (req.headers['x-user-id'] || req.headers['x-customer-id']) as string | undefined;
-    if (headerUid) {
-      const u = db.findUserById(headerUid);
-      if (u && !u.is_banned) return { id: u.id, role: u.role };
     }
   } catch {
     // Public fallback if token inspection fails
@@ -452,12 +448,17 @@ marketplaceRouter.get('/market-feed/moderation-state', (_req: Request, res: Resp
 });
 
 // DELETE /api/posts/:id - Deletes a market feed post
-marketplaceRouter.delete('/posts/:id', (req: Request, res: Response): void => {
+marketplaceRouter.delete('/posts/:id', authMiddleware, csrfProtection, (req: Request, res: Response): void => {
   try {
     const postId = req.params.id;
     const found = db.findPostById(postId);
     if (!found) {
       res.status(404).json({ success: false, error: 'Post not found.' });
+      return;
+    }
+    const actor = req.user;
+    if (!actor || (actor.id !== found.post.author_id && actor.role !== 'admin')) {
+      res.status(403).json({ success: false, error: 'You may only delete your own post.' });
       return;
     }
     const deleted = db.deleteFeedPost(postId);

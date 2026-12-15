@@ -9,7 +9,7 @@ import { otpService } from '../app/Services/otpService';
 import { normalizeMobileNumber } from '../app/Services/smsService';
 import { getCommunicationRuntimeConfig } from '../app/Services/communicationSettingsService';
 import { maskPhoneNumber } from '../app/Services/cryptoService';
-import { getCookieOptions, getCsrfCookieOptions } from '../config/app';
+import { getCookieOptions, getCsrfCookieOptions, NODE_ENV } from '../config/app';
 import { subscribeUserStatusSseClient } from '../app/Services/marketFeedReportService';
 import { getCommissionFreeStatus } from '../src/utils/commissionFree';
 import { getRoleById, hydrateUserEffectiveAccess } from '../app/Services/staffRbacService';
@@ -25,6 +25,7 @@ import {
   checkValidation,
   csrfProtection,
   authenticate,
+  requireRole,
 } from '../app/Http/Middleware/security';
 
 export const authRouter = Router();
@@ -438,21 +439,11 @@ authRouter.post('/otp/resend', otpRateLimiter, csrfProtection, async (req: Reque
  */
 // Helper to find candidate users by phone number with BD formatting tolerance
 function findCandidatesByPhone(rawPhone: string, targetRole?: string): User[] {
-  const phoneDigits = rawPhone.replace(/\D/g, '');
-  if (!phoneDigits) return [];
-  const allUsers = db.getAllUsers();
-  return allUsers.filter((u) => {
-    if (targetRole && u.role !== targetRole) return false;
-    if (!u.phone) return false;
-    const userDigits = u.phone.replace(/\D/g, '');
-    if (!userDigits) return false;
-    // Exact digits match
-    if (userDigits === phoneDigits) return true;
-    // Match subscriber number (last 10 digits for BD numbers: 1XXXXXXXXX)
-    if (userDigits.length >= 10 && phoneDigits.length >= 10) {
-      return userDigits.slice(-10) === phoneDigits.slice(-10);
-    }
-    return false;
+  const normalizedPhone = normalizeMobileNumber(rawPhone);
+  if (!normalizedPhone) return [];
+  return db.getAllUsers().filter((user) => {
+    if (targetRole && user.role !== targetRole) return false;
+    return Boolean(user.phone) && normalizeMobileNumber(user.phone || '') === normalizedPhone;
   });
 }
 
@@ -470,29 +461,8 @@ authRouter.post(
       const isEmail = rawIdentifier.includes('@');
       const normalizedEmail = isEmail ? rawIdentifier.toLowerCase() : '';
 
-      // Auto-provision Super Admin if missing
-      let user = normalizedEmail ? db.findUserByEmail(normalizedEmail) : undefined;
-      if (!user && normalizedEmail === 'admin@armarket.com') {
-        const hash = bcrypt.hashSync('Admin@2026#Secure', 12);
-        user = db.createUser({
-          name: 'AR Super Admin',
-          email: 'admin@armarket.com',
-          password_hash: hash,
-          role: 'admin',
-          is_verified: true,
-          verification_token: null,
-          verification_token_expires: null,
-          reset_token_hash: null,
-          reset_token_expires: null,
-          refresh_token_hash: null,
-          two_factor_secret: null,
-          two_factor_enabled: false,
-          phone: '+880 1711-000001',
-          avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-          address: 'AR Market BD Headquarters, Dhaka, Bangladesh',
-          bio: 'Super Administrator & Chief Marketplace Security Officer for AR Market BD.',
-        });
-      }
+
+      let user: User;
 
       // Find candidate accounts matching email OR phone
       let candidates: User[] = [];
@@ -531,28 +501,7 @@ authRouter.post(
           isPasswordValid = true;
           break;
         }
-        // Check default credentials for demo/admin accounts
-        if (
-          (candidate.email === 'admin@armarket.com' || normalizedEmail === 'admin@armarket.com') &&
-          (cleanPassword === 'Admin@2026#Secure' || password === 'Admin@2026#Secure')
-        ) {
-          const adminHash = bcrypt.hashSync('Admin@2026#Secure', 12);
-          db.updateUser(candidate.id, { password_hash: adminHash, role: 'admin', is_verified: true });
-          matchedUser = candidate;
-          isPasswordValid = true;
-          break;
-        }
-        if (
-          (candidate.email === 'seller@armarketbd.com' ||
-            candidate.email === 'alex@armarketbd.com' ||
-            normalizedEmail === 'seller@armarketbd.com' ||
-            normalizedEmail === 'alex@armarketbd.com') &&
-          cleanPassword === 'Password123!'
-        ) {
-          matchedUser = candidate;
-          isPasswordValid = true;
-          break;
-        }
+
       }
 
       if (!isPasswordValid || !matchedUser) {
@@ -715,7 +664,7 @@ authRouter.post(
  * POST /api/auth/refresh
  * Automated token refresh using long-lived refresh token stored in HTTP-Only cookie
  */
-authRouter.post('/refresh', async (req: Request, res: Response): Promise<void> => {
+authRouter.post('/refresh', csrfProtection, async (req: Request, res: Response): Promise<void> => {
   try {
     const refreshToken = req.cookies?.refresh_token;
 
@@ -796,7 +745,7 @@ authRouter.post('/refresh', async (req: Request, res: Response): Promise<void> =
  * POST /api/auth/logout
  * Clears cookies and revokes refresh token hash in DB
  */
-authRouter.post('/logout', (req: Request, res: Response): void => {
+authRouter.post('/logout', csrfProtection, (req: Request, res: Response): void => {
   const userIdsToRevoke = new Set<string>();
 
   const accessToken = req.cookies?.access_token;
@@ -809,14 +758,6 @@ authRouter.post('/logout', (req: Request, res: Response): void => {
   if (refreshToken) {
     const payload = tokenService.verifyRefreshToken(refreshToken);
     if (payload?.userId) userIdsToRevoke.add(payload.userId);
-  }
-
-  const headerUserId = (req.headers['x-user-id'] || req.headers['x-customer-id'] || req.body?.userId) as
-    | string
-    | undefined;
-  if (headerUserId && typeof headerUserId === 'string') {
-    const found = db.findUserById(headerUserId);
-    if (found) userIdsToRevoke.add(found.id);
   }
 
   for (const uid of userIdsToRevoke) {
@@ -912,14 +853,16 @@ authRouter.post(
       const activeCandidates = findCandidatesByPhone(normalizedPhone).filter(
         (u) => u.account_active !== false && !u.is_banned
       );
-      const targetUser = activeCandidates[0];
-      if (!targetUser) {
-        res.status(404).json({
+      if (activeCandidates.length !== 1) {
+        res.status(activeCandidates.length > 1 ? 409 : 404).json({
           success: false,
-          error: 'No active account found with this mobile number.',
+          error: activeCandidates.length > 1
+            ? 'Multiple active accounts use this mobile number. Contact support to recover the correct account.'
+            : 'No active account found with this mobile number.',
         });
         return;
       }
+      const targetUser = activeCandidates[0];
 
       const issueRes = await otpService.issueOtp({
         phone: normalizedPhone,
@@ -1041,15 +984,23 @@ authRouter.post(
         const u = db.findUserById(consumeRes.userId);
         if (u) targetUsers.push(u);
       }
-      if (consumeRes.phoneNormalized) {
-        for (const u of findCandidatesByPhone(consumeRes.phoneNormalized)) {
-          if (u.account_active !== false && !targetUsers.some((t) => t.id === u.id)) {
-            targetUsers.push(u);
-          }
+      if (consumeRes.phoneNormalized && targetUsers.length === 0) {
+        const phoneCandidates = findCandidatesByPhone(consumeRes.phoneNormalized).filter(
+          (candidate) => candidate.account_active !== false && !candidate.is_banned
+        );
+        if (phoneCandidates.length !== 1) {
+          res.status(phoneCandidates.length > 1 ? 409 : 404).json({
+            success: false,
+            error: phoneCandidates.length > 1
+              ? 'Multiple accounts match this verified phone number. Contact support to recover the correct account.'
+              : 'Account not found.',
+          });
+          return;
         }
+        targetUsers.push(phoneCandidates[0]);
       }
 
-      if (targetUsers.length === 0) {
+      if (targetUsers.length !== 1) {
         res.status(404).json({ success: false, error: 'Account not found.' });
         return;
       }
@@ -1324,8 +1275,11 @@ authRouter.post('/2fa/disable', authenticate, csrfProtection, async (req: Reques
  * GET /api/auth/dev-emails
  * Development preview endpoint to view recent dispatched verification & reset emails
  */
-authRouter.get('/dev-emails', (req: Request, res: Response): void => {
-  res.json({
-    emails: emailService.getDevEmails(),
-  });
+authRouter.get('/dev-emails', authenticate, requireRole('admin'), (req: Request, res: Response): void => {
+  if (NODE_ENV === 'production') {
+    res.status(404).json({ success: false, error: 'Not found.' });
+    return;
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ emails: emailService.getDevEmails() });
 });

@@ -317,23 +317,23 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     expect(secondAsset?.variants_json).toBe(firstAsset?.variants_json);
   });
 
-  it('4. Keeps valid SVGs as sanitized SVG, rejects XSS SVGs, and leaves /uploads/kyc/ strictly untouched', async () => {
+  it('4. Rasterizes validated SVGs, rejects XSS SVGs, and leaves /uploads/kyc/ strictly untouched', async () => {
     const validSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#008080"/></svg>', 'utf-8');
     const badSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'utf-8');
 
     const svgUp = await uploadBuffer('/api/upload/image?scope=brands', validSvg, 'logo.svg', 'image/svg+xml');
     expect(svgUp.status).toBe(200);
-    expect(svgUp.json.url).toMatch(/\.svg$/);
+    expect(svgUp.json.url).toMatch(/\.avif$/);
     const svgAsset = await waitForAssetCompleted(svgUp.json.url);
-    expect(svgAsset?.is_svg).toBe(1);
-    expect(svgAsset?.skip_optimization).toBe(1);
-    expect(svgAsset?.status).toBe('skipped');
+    expect(svgAsset?.is_svg).toBe(0);
+    expect(svgAsset?.skip_optimization).toBe(0);
+    expect(svgAsset?.status).toBe('completed');
 
     const svgGet = await fetch(`${baseUrl}${svgUp.json.url}`, {
       headers: { Accept: 'image/avif,image/webp,image/svg+xml' },
     });
     expect(svgGet.status).toBe(200);
-    expect(svgGet.headers.get('content-type')).toContain('image/svg+xml');
+    expect(svgGet.headers.get('content-type')).toContain('image/avif');
 
     const badUp = await uploadBuffer('/api/upload/image?scope=brands', badSvg, 'xss.svg', 'image/svg+xml');
     expect(badUp.status).toBe(400);

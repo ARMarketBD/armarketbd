@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { db } from '../../app/Repositories/db';
+import bcrypt from 'bcryptjs';
 import { sqlite } from '../../database/drizzle';
 import fs from 'fs';
 import path from 'path';
@@ -93,17 +94,38 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
     expect(sqliteSeller).toBeDefined();
     expect(sqliteSeller.role).toBe('seller');
 
-    // Verify demo accounts are preserved alongside
-    expect(db.findUserByEmail('admin@armarket.com')).toBeDefined();
-    expect(db.findUserByEmail('alex@armarketbd.com')).toBeDefined();
-    expect(db.findUserByEmail('seller@armarketbd.com')).toBeDefined();
+    // Published demo identities are disabled; the old admin password is never accepted.
+    for (const email of ['alex@armarketbd.com', 'seller@armarketbd.com', 'admin@armarketbd.com']) {
+      const legacyAccount = db.findUserByEmail(email);
+      if (legacyAccount) expect(legacyAccount.is_banned).toBe(true);
+    }
+    const legacyAdmin = db.findUserByEmail('admin@armarket.com');
+    if (legacyAdmin) {
+      expect(bcrypt.compareSync('Admin@2026#Secure', legacyAdmin.password_hash)).toBe(false);
+    }
   });
 
   it('4. Persistent Order History: customer order history and advance payments persist in SQLite', () => {
+    const buyer = db.createUser({
+      name: 'Order History Test Buyer',
+      email: `order_buyer_${Date.now()}@example.com`,
+      password_hash: 'test-only-hash',
+      role: 'buyer',
+      is_verified: true,
+      two_factor_enabled: false,
+    } as any);
+    const seller = db.createUser({
+      name: 'Order History Test Seller',
+      email: `order_seller_${Date.now()}@example.com`,
+      password_hash: 'test-only-hash',
+      role: 'seller',
+      is_verified: true,
+      two_factor_enabled: false,
+    } as any);
     const orderId = `#AR${Math.floor(10000000 + Math.random() * 90000000)}`;
     const createdOrder = db.createOrder({
       id: orderId,
-      buyer_id: 'usr_demo_buyer',
+      buyer_id: buyer.id,
       buyer_name: 'Alex Merchant',
       buyer_phone: '01711223344',
       items: [
@@ -112,7 +134,7 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
           title: 'Handcrafted Ceramic Teapot Set',
           quantity: 2,
           price: 89.99,
-          seller_id: 'usr_demo_seller',
+          seller_id: seller.id,
         },
       ],
       total_amount: 179.98,
