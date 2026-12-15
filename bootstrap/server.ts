@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import './suppressWarnings';
 import express from 'express';
 import cookieParser from 'cookie-parser';
