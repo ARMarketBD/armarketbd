@@ -407,7 +407,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       />
 
       {/* Modal Container */}
-      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden z-10 p-4 sm:p-7 animate-in zoom-in-95 duration-200 flex flex-col max-h-[94vh]">
+      <div className={`relative w-full ${mode === 'register' ? 'max-w-5xl md:flex-row p-0' : 'max-w-md flex-col p-4 sm:p-7'} bg-white rounded-2xl shadow-2xl overflow-hidden z-10 animate-in zoom-in-95 duration-200 flex max-h-[94vh]`}>
         <button
           type="button"
           onClick={onClose}
@@ -416,6 +416,39 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <X className="w-5 h-5" />
         </button>
 
+        {mode === 'register' && (
+          <aside className="relative hidden md:flex md:w-[40%] shrink-0 flex-col justify-between overflow-hidden bg-gradient-to-br from-[#006b68] via-[#008080] to-[#075e5b] p-8 text-white">
+            <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full border-[28px] border-white/10" />
+            <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-white/10" />
+            <div className="relative z-10">
+              <div className="mb-10 flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#008080] shadow-lg">
+                  <ShoppingBag className="h-7 w-7" />
+                </div>
+                <div>
+                  <p className="text-xl font-black tracking-tight">AR Market BD</p>
+                  <p className="text-[10px] font-semibold tracking-[0.18em] text-teal-100">SHOP SMART · LIVE BETTER</p>
+                </div>
+              </div>
+              <p className="mb-2 text-sm font-semibold text-teal-100">WELCOME TO</p>
+              <h2 className="text-3xl font-black leading-tight">AR Market BD</h2>
+              <p className="mt-4 max-w-xs text-sm leading-6 text-teal-50">Create your account and enjoy a smarter, safer shopping experience.</p>
+            </div>
+            <div className="relative z-10 my-8 flex items-center justify-center">
+              <div className="flex h-48 w-48 items-center justify-center rounded-full border border-white/20 bg-white/10 shadow-2xl backdrop-blur-sm">
+                <ShoppingBag className="h-28 w-28 stroke-[1.2] text-white drop-shadow-lg" />
+                <span className="absolute right-7 top-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#008080] shadow-lg"><CheckCircle2 className="h-7 w-7" /></span>
+              </div>
+            </div>
+            <div className="relative z-10 space-y-4">
+              <div className="flex items-center gap-3"><ShieldCheck className="h-5 w-5 text-teal-100" /><span className="text-sm font-semibold">Secure &amp; Safe Shopping</span></div>
+              <div className="flex items-center gap-3"><ShoppingBag className="h-5 w-5 text-teal-100" /><span className="text-sm font-semibold">Easy Retail &amp; Wholesale Shopping</span></div>
+              <div className="flex items-center gap-3"><CheckCircle2 className="h-5 w-5 text-teal-100" /><span className="text-sm font-semibold">Trusted Marketplace Support</span></div>
+            </div>
+          </aside>
+        )}
+
+        <div className={mode === 'register' ? 'flex min-w-0 flex-1 flex-col overflow-y-auto p-4 sm:p-7' : 'contents'}>
         {/* Modal Header */}
         <div className="text-center mb-4 shrink-0">
           <div className="w-12 h-12 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto mb-2 shadow-xs">
@@ -1007,6 +1040,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="mt-2.5 py-1.5 px-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-center gap-1.5 text-[10px] text-slate-400 shrink-0">
           <ShieldCheck className="w-3.5 h-3.5 text-[#008080]" />
           <span>HTTP-Only Dual JWTs · SameSite=Strict · Anti-CSRF Protected</span>
+        </div>
         </div>
       </div>
     </div>
