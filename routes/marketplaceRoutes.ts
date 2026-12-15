@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { authMiddleware, requireRole } from '../app/Http/Middleware/security';
 import { db } from '../app/Repositories/db';
 import { blogService } from '../app/Services/blogService';
 import { marketFeedReportService } from '../app/Services/marketFeedReportService';
@@ -58,11 +59,6 @@ function resolveOptionalViewer(req: Request): { id?: string; role?: string } | n
         const u = db.findUserById(refreshPayload.userId);
         if (u && !u.is_banned) return { id: u.id, role: u.role };
       }
-    }
-    const headerUid = (req.headers['x-user-id'] || req.headers['x-customer-id']) as string | undefined;
-    if (headerUid) {
-      const u = db.findUserById(headerUid);
-      if (u && !u.is_banned) return { id: u.id, role: u.role };
     }
   } catch {
     // Public fallback if token inspection fails
@@ -452,7 +448,7 @@ marketplaceRouter.get('/market-feed/moderation-state', (_req: Request, res: Resp
 });
 
 // DELETE /api/posts/:id - Deletes a market feed post
-marketplaceRouter.delete('/posts/:id', (req: Request, res: Response): void => {
+marketplaceRouter.delete('/posts/:id', authMiddleware, requireRole('admin'), (req: Request, res: Response): void => {
   try {
     const postId = req.params.id;
     const found = db.findPostById(postId);
