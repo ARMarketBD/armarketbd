@@ -586,15 +586,13 @@ async function startServer() {
 
   // IVR callbacks require a high-entropy shared secret configured outside source control.
   app.post('/api/ivr/callback', async (req, res) => {
-    const configuredSecret = process.env.IVR_WEBHOOK_SECRET || '';
-    const suppliedSecret = String(req.headers['x-ivr-webhook-secret'] || '');
+    const configuredSecret = Buffer.from(process.env.IVR_WEBHOOK_SECRET || '', 'utf8');
+    const suppliedSecret = Buffer.from(String(req.headers['x-ivr-webhook-secret'] || ''), 'utf8');
     if (configuredSecret.length < 32 || suppliedSecret.length !== configuredSecret.length) {
       res.status(401).json({ success: false, error: 'Webhook authentication failed.' });
       return;
     }
-    const expected = Buffer.from(configuredSecret, 'utf8');
-    const supplied = Buffer.from(suppliedSecret, 'utf8');
-    if (!crypto.timingSafeEqual(expected, supplied)) {
+    if (!crypto.timingSafeEqual(configuredSecret, suppliedSecret)) {
       res.status(401).json({ success: false, error: 'Webhook authentication failed.' });
       return;
     }
