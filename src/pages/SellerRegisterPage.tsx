@@ -455,7 +455,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                             const nextPassword = e.target.value;
                             setPassword(nextPassword);
                             const valid = nextPassword.length >= 8 &&
-                              /[A-Z]/.test(nextPassword) &&
+                              (/[^\w\s]/.test(nextPassword) || /_/.test(nextPassword));
                               /[a-z]/.test(nextPassword) &&
                               /[0-9]/.test(nextPassword) &&
                               /[!@#$%^&*()_+\\-=\\[\\]{};':"\\\\|,.<>\\/?`~]/.test(nextPassword);
