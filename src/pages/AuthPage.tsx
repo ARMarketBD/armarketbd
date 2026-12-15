@@ -499,6 +499,181 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     );
   }
 
+  // Dedicated reference-matched login experience. Registration and recovery flows below remain unchanged.
+  if (mode === 'login' || mode === '2fa') {
+    return (
+      <main className="arm-login-shell relative min-h-screen w-full overflow-hidden bg-[#eafcff]">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_78%_18%,rgba(39,220,221,.38),transparent_34%),linear-gradient(118deg,#f8feff_0%,#d9faff_48%,#a6edf2_100%)]" />
+        <div className="pointer-events-none absolute -left-24 -top-28 h-[430px] w-[430px] rounded-full border-[58px] border-[#b8f4f1]/55" />
+        <div className="pointer-events-none absolute -bottom-40 -left-24 h-[360px] w-[700px] -rotate-6 rounded-[50%] bg-[#009d97]" />
+        <div className="pointer-events-none absolute -bottom-52 right-[-8%] h-[420px] w-[850px] rotate-[-8deg] rounded-[50%] bg-[#00aaa5]/80" />
+
+        <div className="relative z-10 mx-auto grid min-h-screen w-full max-w-[1800px] grid-cols-1 items-center gap-0 px-4 py-5 sm:px-7 lg:grid-cols-[minmax(500px,40%)_minmax(0,60%)] lg:px-10 lg:py-8">
+          <section className="relative z-20 mx-auto flex w-full max-w-[560px] flex-col rounded-[34px] border border-white/90 bg-white px-7 py-8 shadow-[0_24px_70px_rgba(0,93,105,.18)] sm:px-10 sm:py-10 lg:min-h-[880px] lg:justify-center lg:px-11 lg:py-12">
+            <div className="mb-10 flex items-center justify-center gap-4 sm:mb-12">
+              <div className="flex h-[76px] w-[76px] items-center justify-center text-[46px] font-black italic leading-none tracking-[-7px] text-[#008f88]">AR</div>
+              <div className="min-w-0">
+                <div className="whitespace-nowrap text-[27px] font-extrabold tracking-[-1.2px] text-[#008f88] sm:text-[31px]">AR Market <span className="text-[#102d3c]">BD</span></div>
+                <div className="mt-1 text-[14px] font-medium tracking-wide text-[#172b3a] sm:text-[16px]">Buy · Sell · Grow Together</div>
+              </div>
+            </div>
+
+            <div className="mb-8 text-center">
+              <h1 className="text-[34px] font-extrabold leading-tight tracking-[-1.4px] text-[#102b3a] sm:text-[42px]">Welcome Back!</h1>
+              <p className="mt-2 text-[17px] font-medium text-[#172b3a] sm:text-[20px]">Sign in to your account to continue</p>
+            </div>
+
+            {errorMessage && (
+              <div className="mb-5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> <span>{errorMessage}</span>
+              </div>
+            )}
+            {successMessage && (
+              <div className="mb-5 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> <span>{successMessage}</span>
+              </div>
+            )}
+
+            {mode === 'login' ? (
+              <form onSubmit={handleLoginSubmit} className="space-y-5">
+                <div className="relative">
+                  <Mail className="absolute left-5 top-1/2 h-7 w-7 -translate-y-1/2 text-[#294252]" />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Email Address or Phone Number"
+                    aria-label="Email Address or Phone Number"
+                    className="h-[68px] w-full rounded-[19px] border-2 border-[#dce3e7] bg-white pl-[76px] pr-5 text-[17px] text-[#253a49] outline-none transition focus:border-[#009b93] sm:text-[19px]"
+                  />
+                </div>
+                <div>
+                  <div className="relative">
+                    <Lock className="absolute left-5 top-1/2 h-7 w-7 -translate-y-1/2 text-[#294252]" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Password"
+                      aria-label="Password"
+                      className="h-[68px] w-full rounded-[19px] border-2 border-[#dce3e7] bg-white pl-[76px] pr-[76px] text-[17px] text-[#253a49] outline-none transition focus:border-[#009b93] sm:text-[19px]"
+                    />
+                    <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-5 top-1/2 -translate-y-1/2 text-[#294252]">
+                      {showPassword ? <EyeOff className="h-7 w-7" /> : <Eye className="h-7 w-7" />}
+                    </button>
+                  </div>
+                  <div className="mt-3 text-right">
+                    <button type="button" onClick={() => { setMode('forgot'); setErrorMessage(null); setSuccessMessage(null); }} className="text-[16px] font-semibold text-[#008f88] underline underline-offset-2 hover:text-[#006e68]">Forgot password?</button>
+                  </div>
+                </div>
+                <button type="submit" disabled={loading} className="flex h-[72px] w-full items-center justify-center gap-4 rounded-[19px] bg-[#079b93] text-[23px] font-extrabold text-white shadow-[0_8px_18px_rgba(0,137,130,.16)] transition hover:bg-[#00877f] disabled:cursor-not-allowed disabled:opacity-60">
+                  {loading ? 'Signing in...' : 'Login'} <ArrowRight className="h-8 w-8" />
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handle2FASubmit} className="space-y-5">
+                <div className="rounded-2xl border border-[#bfece7] bg-[#eafaf8] p-4 text-sm text-[#15545a]">
+                  <div className="mb-1 flex items-center gap-2 font-bold"><KeyRound className="h-5 w-5" /> Two-Factor Authentication</div>
+                  Enter the active 6-digit code from your authenticator app.
+                </div>
+                <input type="text" maxLength={6} required autoFocus value={totpCode} onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))} placeholder="000000" aria-label="6-digit authenticator code" className="h-[68px] w-full rounded-[19px] border-2 border-[#dce3e7] text-center font-mono text-2xl tracking-[.5em] text-[#253a49] outline-none focus:border-[#009b93]" />
+                <button type="submit" disabled={loading || totpCode.length !== 6} className="flex h-[72px] w-full items-center justify-center gap-3 rounded-[19px] bg-[#079b93] text-[21px] font-extrabold text-white disabled:opacity-60">{loading ? 'Verifying...' : 'Verify & Continue'} <ArrowRight className="h-7 w-7" /></button>
+                <button type="button" onClick={() => { setMode('login'); setTotpCode(''); }} className="w-full text-center text-sm font-semibold text-[#008f88]">← Return to Login</button>
+              </form>
+            )}
+
+            {mode === 'login' && (
+              <>
+                <div className="my-7 flex items-center gap-4 text-[17px] font-semibold text-[#102b3a]"><span className="h-px flex-1 bg-[#d9e3e5]" />or<span className="h-px flex-1 bg-[#d9e3e5]" /></div>
+                <div className="flex h-[62px] items-center justify-center gap-3 rounded-[18px] border border-[#c7eee9] bg-[#e4f8f5] text-[16px] font-semibold text-[#102b3a]">
+                  <ShieldCheck className="h-8 w-8 fill-[#079b93] text-white" /> Your data is safe and secure with us
+                </div>
+                <div className="mt-8 text-center text-[16px] text-[#102b3a] sm:text-[18px]">
+                  Don't have an account?{' '}
+                  <button type="button" onClick={() => { setMode('register'); setErrorMessage(null); setSuccessMessage(null); }} className="font-extrabold text-[#008f88] hover:underline">Create one now <ArrowRight className="inline h-5 w-5" /></button>
+                </div>
+              </>
+            )}
+          </section>
+
+          <aside className="relative hidden min-h-[780px] flex-col justify-between overflow-hidden pl-8 pr-3 py-8 lg:flex xl:pl-16">
+            <div className="absolute inset-0 bg-[linear-gradient(115deg,rgba(194,250,250,.20),rgba(92,225,230,.32)_55%,rgba(206,251,255,.62))]" />
+            <div className="absolute -right-24 top-[-100px] h-[460px] w-[460px] rounded-full bg-[#3be0e4]/25 blur-2xl" />
+            <div className="absolute right-[-8%] top-0 h-[600px] w-[650px] rounded-full border-[70px] border-white/20" />
+            <div className="relative z-10 mt-6 max-w-[720px]">
+              <p className="mb-5 font-serif text-[34px] italic text-[#00877f] underline decoration-[#00877f] decoration-2 underline-offset-8 xl:text-[42px]">Bangladesh's Trusted</p>
+              <h2 className="text-[58px] font-black leading-[.99] tracking-[-2.5px] text-[#073747] xl:text-[76px]">B2B &amp; B2C<br/>Marketplace</h2>
+              <p className="mt-5 text-[27px] font-bold text-[#102f40] xl:text-[32px]">Import <span className="text-[#009c94]">·</span> Wholesale <span className="text-[#009c94]">·</span> Retail</p>
+              <div className="mt-9 max-w-[390px] border-l-[7px] border-[#079b93] pl-6 text-[22px] leading-[1.45] text-[#102b3a]">
+                Shop smarter, sell bigger,<br/>and grow together with<br/>AR Market BD.
+              </div>
+            </div>
+
+            <div className="relative z-10 flex min-h-[390px] flex-1 items-end justify-center">
+              <svg viewBox="0 0 900 480" role="img" aria-label="AR Market BD shopping cart and mobile marketplace illustration" className="h-full max-h-[500px] w-full overflow-visible">
+                <defs>
+                  <linearGradient id="armCart" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#18c8bd"/><stop offset="1" stopColor="#008c87"/></linearGradient>
+                  <linearGradient id="armPhone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#faffff"/><stop offset="1" stopColor="#d8f8f7"/></linearGradient>
+                </defs>
+                <path d="M0 395 Q180 350 330 392 T900 380 L900 480 L0 480Z" fill="#a9eef0" opacity=".72"/>
+                <path d="M0 420 Q170 385 300 418 T900 405" fill="none" stroke="#65cfd2" strokeWidth="5"/>
+                <g opacity=".78" fill="#38b8d4">
+                  <path d="M45 390V300h36v90zm45 0V270h30v120zm40 0V325h43v65zm60 0V282h35v108zm48 0V250h28v140zm42 0V300h42v90z"/>
+                  <path d="M285 390V320h25v70zm38 0V275h36v115zm47 0V305h30v85z"/>
+                </g>
+                <g transform="translate(120 80)">
+                  <path d="M80 190L20 60Q12 40 32 33Q50 26 60 48L128 184" fill="none" stroke="#24495a" strokeWidth="12" strokeLinecap="round"/>
+                  <path d="M145 184L166 75Q171 51 192 53Q214 55 215 80L208 192" fill="none" stroke="#24495a" strokeWidth="12" strokeLinecap="round"/>
+                  <path d="M70 160L285 172L260 315L95 300Z" fill="#f8ffff" stroke="#c8e5e4" strokeWidth="5"/>
+                  <path d="M95 300L260 315L245 360L112 347Z" fill="url(#armCart)"/>
+                  <path d="M102 210L265 220M100 255L257 266" stroke="#b5efea" strokeWidth="7"/>
+                  <path d="M70 170L300 184L270 340L98 322Z" fill="none" stroke="#078f89" strokeWidth="13" strokeLinejoin="round"/>
+                  <path d="M95 320L82 377M270 338L291 382" stroke="#24495a" strokeWidth="12" strokeLinecap="round"/>
+                  <circle cx="83" cy="389" r="22" fill="#173c4b"/><circle cx="83" cy="389" r="9" fill="#d7fbf7"/>
+                  <circle cx="294" cy="393" r="22" fill="#173c4b"/><circle cx="294" cy="393" r="9" fill="#d7fbf7"/>
+                  <path d="M118 167L110 98Q108 79 126 76Q145 73 151 95L164 171" fill="none" stroke="#24495a" strokeWidth="9"/>
+                  <path d="M126 165L165 170L177 270L113 263Z" fill="#079d96"/>
+                  <path d="M176 170L230 174L237 278L173 271Z" fill="#fff" stroke="#cce8e5" strokeWidth="3"/>
+                  <text x="144" y="230" fontSize="28" fontWeight="900" fill="#fff">AR</text>
+                </g>
+                <g transform="translate(550 12) rotate(7 140 210)">
+                  <rect x="20" y="0" width="260" height="440" rx="43" fill="#152b37"/>
+                  <rect x="31" y="12" width="238" height="416" rx="34" fill="url(#armPhone)"/>
+                  <rect x="100" y="17" width="95" height="12" rx="6" fill="#172f3a"/>
+                  <text x="52" y="62" fontSize="22" fontWeight="800" fill="#078e87">AR Market BD</text>
+                  <rect x="48" y="80" width="204" height="39" rx="18" fill="#fff" stroke="#d2e8e6"/>
+                  <text x="64" y="105" fontSize="13" fill="#657984">Search products...</text>
+                  <rect x="48" y="132" width="204" height="104" rx="16" fill="#08a99e"/>
+                  <text x="65" y="171" fontSize="19" fontWeight="700" fill="#fff">Smart Shopping</text>
+                  <text x="65" y="197" fontSize="19" fontWeight="700" fill="#fff">Better Living</text>
+                  <rect x="65" y="207" width="76" height="20" rx="10" fill="#fff"/>
+                  <text x="75" y="221" fontSize="11" fontWeight="700" fill="#078e87">Shop Now</text>
+                  <g>
+                    <circle cx="80" cy="276" r="24" fill="#d5f5f1"/><circle cx="150" cy="276" r="24" fill="#fff0d7"/><circle cx="220" cy="276" r="24" fill="#dceeff"/>
+                    <text x="67" y="281" fontSize="17" fill="#078e87">R</text><text x="137" y="281" fontSize="17" fill="#d68b22">W</text><text x="207" y="281" fontSize="17" fill="#278acb">I</text>
+                    <text x="56" y="317" fontSize="12" fontWeight="700" fill="#223e4a">Retail</text><text x="125" y="317" fontSize="12" fontWeight="700" fill="#223e4a">Wholesale</text><text x="205" y="317" fontSize="12" fontWeight="700" fill="#223e4a">Import</text>
+                    <rect x="48" y="335" width="58" height="56" rx="10" fill="#fff"/><rect x="120" y="335" width="58" height="56" rx="10" fill="#fff"/><rect x="192" y="335" width="58" height="56" rx="10" fill="#fff"/>
+                  </g>
+                </g>
+              </svg>
+            </div>
+
+            <div className="relative z-10 mb-2 flex items-center justify-between gap-3 rounded-[28px] border border-white/80 bg-white/90 px-5 py-5 shadow-[0_12px_35px_rgba(0,100,110,.12)] xl:px-8">
+              <div className="flex items-center gap-3 text-[#102b3a]"><ShieldCheck className="h-11 w-11 shrink-0 fill-[#079b93] text-white"/><span className="text-[16px] font-semibold leading-tight xl:text-[18px]">Secure<br/>Transactions</span></div>
+              <span className="h-12 w-px bg-[#a8c5c9]"/>
+              <div className="flex items-center gap-3 text-[#102b3a]"><Headset className="h-11 w-11 shrink-0 text-[#079b93]"/><span className="text-[16px] font-semibold leading-tight xl:text-[18px]">24/7<br/>Support</span></div>
+              <span className="h-12 w-px bg-[#a8c5c9]"/>
+              <div className="flex items-center gap-3 text-[#102b3a]"><Truck className="h-11 w-11 shrink-0 text-[#079b93]"/><span className="text-[16px] font-semibold leading-tight xl:text-[18px]">Fast<br/>Delivery</span></div>
+            </div>
+          </aside>
+        </div>
+        <style>{`@media(max-width:1023px){.arm-login-shell{min-height:100vh}.arm-login-shell>div:last-of-type{display:block}.arm-login-shell section{min-height:0!important;margin:12px auto;padding:30px 24px!important}.arm-login-shell section>div:first-child{margin-bottom:34px!important}}@media(max-width:480px){.arm-login-shell section{border-radius:24px!important;padding:26px 19px!important}.arm-login-shell section h1{font-size:32px!important}.arm-login-shell section input{height:60px!important;font-size:15px!important;padding-left:62px!important}.arm-login-shell section form>button{height:62px!important;font-size:19px!important}.arm-login-shell section>div:nth-last-child(2){font-size:14px!important}}`}</style>
+      </main>
+    );
+  }
+
   return (
     <div className="py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
