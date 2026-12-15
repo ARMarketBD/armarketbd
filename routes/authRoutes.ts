@@ -449,10 +449,8 @@ function findCandidatesByPhone(rawPhone: string, targetRole?: string): User[] {
     if (!userDigits) return false;
     // Exact digits match
     if (userDigits === phoneDigits) return true;
-    // Match subscriber number (last 10 digits for BD numbers: 1XXXXXXXXX)
-    if (userDigits.length >= 10 && phoneDigits.length >= 10) {
-      return userDigits.slice(-10) === phoneDigits.slice(-10);
-    }
+    // Never collapse distinct international numbers to a shared suffix.
+    return false;
     return false;
   });
 }
@@ -471,29 +469,6 @@ authRouter.post(
       const isEmail = rawIdentifier.includes('@');
       const normalizedEmail = isEmail ? rawIdentifier.toLowerCase() : '';
 
-      // Auto-provision Super Admin if missing
-      let user = normalizedEmail ? db.findUserByEmail(normalizedEmail) : undefined;
-      if (!user && normalizedEmail === 'admin@armarket.com') {
-        const hash = bcrypt.hashSync('Admin@2026#Secure', 12);
-        user = db.createUser({
-          name: 'AR Super Admin',
-          email: 'admin@armarket.com',
-          password_hash: hash,
-          role: 'admin',
-          is_verified: true,
-          verification_token: null,
-          verification_token_expires: null,
-          reset_token_hash: null,
-          reset_token_expires: null,
-          refresh_token_hash: null,
-          two_factor_secret: null,
-          two_factor_enabled: false,
-          phone: '+880 1711-000001',
-          avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-          address: 'AR Market BD Headquarters, Dhaka, Bangladesh',
-          bio: 'Super Administrator & Chief Marketplace Security Officer for AR Market BD.',
-        });
-      }
 
       // Find candidate accounts matching email OR phone
       let candidates: User[] = [];
@@ -532,28 +507,7 @@ authRouter.post(
           isPasswordValid = true;
           break;
         }
-        // Check default credentials for demo/admin accounts
-        if (
-          (candidate.email === 'admin@armarket.com' || normalizedEmail === 'admin@armarket.com') &&
-          (cleanPassword === 'Admin@2026#Secure' || password === 'Admin@2026#Secure')
-        ) {
-          const adminHash = bcrypt.hashSync('Admin@2026#Secure', 12);
-          db.updateUser(candidate.id, { password_hash: adminHash, role: 'admin', is_verified: true });
-          matchedUser = candidate;
-          isPasswordValid = true;
-          break;
-        }
-        if (
-          (candidate.email === 'seller@armarketbd.com' ||
-            candidate.email === 'alex@armarketbd.com' ||
-            normalizedEmail === 'seller@armarketbd.com' ||
-            normalizedEmail === 'alex@armarketbd.com') &&
-          cleanPassword === 'Password123!'
-        ) {
-          matchedUser = candidate;
-          isPasswordValid = true;
-          break;
-        }
+
       }
 
       if (!isPasswordValid || !matchedUser) {
