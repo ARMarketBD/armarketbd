@@ -410,7 +410,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       { valid: hasSpecialChar, label: '1 special character (@, #, $, %, etc.)' },
     ];
     return (
-      <main className="customer-register-shell relative min-h-[calc(100vh-80px)] overflow-hidden flex items-center justify-center px-3 py-5 sm:px-6 sm:py-8"
+      <main className="customer-register-shell relative min-h-screen overflow-hidden flex items-center justify-center px-3 py-5 sm:px-6 sm:py-8"
         style={{ background: 'linear-gradient(135deg,#d8f7f4 0%,#f5fffd 48%,#c7f2ed 100%)' }}>
         <div className="pointer-events-none absolute -top-36 left-[31%] h-72 w-72 rounded-full border-[34px] border-[#55cfc4]/45" />
         <div className="pointer-events-none absolute -right-28 top-0 h-96 w-96 rounded-full border-[42px] border-[#008f87]/20" />
@@ -482,7 +482,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 <Lock className="absolute left-7 top-1/2 h-8 w-8 -translate-y-1/2 text-[#078f91]"/>
                 <input type={showPassword?'text':'password'} required value={password} onFocus={()=>setIsPasswordHintOpen(!isPasswordValid)} onBlur={()=>setIsPasswordHintOpen(false)} onChange={e=>{setPassword(e.target.value);setIsPasswordHintOpen(!(e.target.value.length>=8&&/[A-Z]/.test(e.target.value)&&/[a-z]/.test(e.target.value)&&/[0-9]/.test(e.target.value)&&/[^\w\s]|_/.test(e.target.value)));}} placeholder="Set Password" className="h-[74px] w-full rounded-[16px] border-2 border-[#0aa99d] bg-white pl-[100px] pr-[76px] text-[22px] text-[#293449] outline-none placeholder:text-[#596071]"/>
                 <button type="button" onClick={()=>setShowPassword(v=>!v)} className="absolute right-6 top-1/2 -translate-y-1/2 text-[#596071]">{showPassword?<Eye className="h-8 w-8"/>:<EyeOff className="h-8 w-8"/>}</button>
-                {isPasswordHintOpen && !isPasswordValid && <div id="registration-password-requirements" className="absolute left-[76px] top-[78px] z-30 w-[min(340px,calc(100vw-120px))] rounded-[15px] border-2 border-[#66c9bf] bg-white p-4 shadow-[0_8px_24px_rgba(0,128,128,.18)]"><p className="mb-2 font-bold text-[#08766e]">Password must include:</p><div className="space-y-1 text-[14px]">{passwordRules.map(rule=><div key={rule.label} className="flex items-center gap-2 text-[#17213b]"><span className={`flex h-5 w-5 items-center justify-center rounded-full text-[12px] font-bold text-white ${rule.valid?'bg-[#14b981]':'bg-[#b9c3c7]'}`}>{rule.valid?'✓':'•'}</span>{rule.label}</div>)}</div></div>}
+                {isPasswordHintOpen && !isPasswordValid && <div id="registration-password-requirements" className="absolute left-[76px] top-[78px] z-30 w-[min(340px,calc(100vw-120px))] rounded-[15px] border-2 border-[#66c9bf] bg-white p-4 shadow-[0_8px_24px_rgba(0,128,128,.18)]"><p className="mb-2 font-bold text-[#08766e]">Password must include:</p><div className="space-y-1 text-[14px]">{passwordRules.map(rule=><div key={rule.label} className="flex items-center gap-2 text-[#17213b]"><span className={`flex h-5 w-5 items-center justify-center rounded-full text-[12px] font-bold text-white ${rule.valid?'bg-[#14b981]':'bg-[#e45b68]'}`}>{rule.valid?'✓':'✕'}</span>{rule.label}</div>)}</div></div>}
               </div>
               <div className="relative">
                 <Lock className="absolute left-7 top-1/2 h-8 w-8 -translate-y-1/2 text-[#078f91]"/>
