@@ -22,7 +22,7 @@ import { db } from '../app/Repositories/db';
 import { closeHealthySqlite } from '../database/drizzle';
 import { tokenService } from '../app/Services/tokenService';
 import { PORT, FRONTEND_URL, APP_URL } from '../config/app';
-import { checkoutRateLimiter } from '../app/Http/Middleware/security';
+import { checkoutRateLimiter, csrfProtection } from '../app/Http/Middleware/security';
 import {
   startIvrScheduler,
   handleIvrCallback,
@@ -575,7 +575,7 @@ async function startServer() {
   });
 
   // Strict Mixed Cart & Advance Payment Checkout Endpoint with Rate Limiting & Strict Validation
-  app.post('/api/checkout', checkoutRateLimiter, handleCheckout);
+  app.post('/api/checkout', checkoutRateLimiter, csrfProtection, handleCheckout);
 
   // IVR callbacks require a high-entropy shared secret configured outside source control.
   app.post('/api/ivr/callback', async (req, res) => {
