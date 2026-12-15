@@ -21,7 +21,7 @@ import { attachChatWebSocketServer } from '../app/Services/chatWebSocketHub';
 import { db } from '../app/Repositories/db';
 import { closeHealthySqlite } from '../database/drizzle';
 import { tokenService } from '../app/Services/tokenService';
-import { PORT, FRONTEND_URL, APP_URL, NODE_ENV } from '../config/app';
+import { PORT, FRONTEND_URL, APP_URL } from '../config/app';
 import { checkoutRateLimiter } from '../app/Http/Middleware/security';
 import {
   startIvrScheduler,
@@ -158,9 +158,15 @@ async function startServer() {
   app.use(
     '/uploads',
     express.static(uploadsDir, {
-      setHeaders: (res) => {
+      setHeaders: (res, filePath) => {
         res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        if (filePath.startsWith(path.resolve(uploadsDir, 'tickets') + path.sep)) {
+          res.setHeader('Content-Disposition', 'attachment');
+          res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
+          res.setHeader('Cache-Control', 'private, no-store');
+        }
       },
     })
   );
@@ -499,7 +505,6 @@ async function startServer() {
       }
 
       const decodedId = decodeURIComponent(rawId).trim();
-      const cleanDigits = decodedId.replace(/\D/g, '');
       const allOrders = db.getAllOrders();
 
       const matchedOrder = allOrders.find((o) => {
