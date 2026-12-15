@@ -851,14 +851,16 @@ authRouter.post(
       const activeCandidates = findCandidatesByPhone(normalizedPhone).filter(
         (u) => u.account_active !== false && !u.is_banned
       );
-      const targetUser = activeCandidates[0];
-      if (!targetUser) {
-        res.status(404).json({
+      if (activeCandidates.length !== 1) {
+        res.status(activeCandidates.length > 1 ? 409 : 404).json({
           success: false,
-          error: 'No active account found with this mobile number.',
+          error: activeCandidates.length > 1
+            ? 'Multiple active accounts use this mobile number. Contact support to recover the correct account.'
+            : 'No active account found with this mobile number.',
         });
         return;
       }
+      const targetUser = activeCandidates[0];
 
       const issueRes = await otpService.issueOtp({
         phone: normalizedPhone,
