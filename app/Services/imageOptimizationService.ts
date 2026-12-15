@@ -349,7 +349,9 @@ export async function prepareUploadedImage(opts: {
       );
     }
 
-    if (scope === 'feed') {
+    // SVG is never served back as active markup. Rasterize it through Sharp
+    // after validation so script/event-handler content cannot execute in browsers.
+    try {
       const pngBuffer = await sharp(buffer, { limitInputPixels: false }).png().toBuffer();
       return {
         buffer: pngBuffer,
@@ -358,15 +360,9 @@ export async function prepareUploadedImage(opts: {
         isSvgPassthrough: false,
         isAnimated: false,
       };
+    } catch {
+      throw new ImageValidationError('SVG could not be safely rasterized.');
     }
-
-    return {
-      buffer,
-      mimeType: 'image/svg+xml',
-      ext: '.svg',
-      isSvgPassthrough: true,
-      isAnimated: false,
-    };
   }
 
   // Handle BMP magic bytes
