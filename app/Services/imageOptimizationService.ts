@@ -151,6 +151,7 @@ export function isSafeSvgBuffer(buffer: Buffer): boolean {
   const dangerousPatterns = [
     '<script',
     'javascript:',
+    'vbscript:',
     'onload=',
     'onerror=',
     'onclick=',
@@ -159,6 +160,11 @@ export function isSafeSvgBuffer(buffer: Buffer): boolean {
     '<iframe',
     '<object',
     '<embed',
+    '<foreignobject',
+    '<!doctype',
+    '<!entity',
+    '@import',
+    'url(',
   ];
   for (const pattern of dangerousPatterns) {
     if (svgText.includes(pattern)) return false;
@@ -308,7 +314,7 @@ export interface PreparedUploadedImage {
 
 /**
  * Validates and prepares any uploaded image buffer of any size or image format.
- * Preserves SVG passthrough for vector scopes (brands/categories/general), rejects unsafe SVGs/non-images,
+ * Rasterizes validated SVGs and rejects unsafe SVGs/non-images,
  * normalizes BMP/ICO/TIFF/HEIC (and feed SVGs) into Sharp-ready PNG in memory, and tracks animation frames.
  */
 export async function prepareUploadedImage(opts: {
@@ -317,7 +323,7 @@ export async function prepareUploadedImage(opts: {
   originalName?: string;
   scope: UploadScope;
 }): Promise<PreparedUploadedImage> {
-  const { buffer, scope } = opts;
+  const { buffer } = opts;
   const reportedMime = String(opts.reportedMime || '').trim().toLowerCase();
   const originalName = String(opts.originalName || '').trim().toLowerCase();
 
