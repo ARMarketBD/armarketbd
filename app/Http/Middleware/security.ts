@@ -172,6 +172,13 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction):
     return next();
   }
 
+  // Explicit bearer credentials are not ambient browser cookies and therefore
+  // are not exposed to cross-site form submissions; CORS remains origin-restricted.
+  const authorization = req.headers.authorization;
+  if (typeof authorization === 'string' && /^Bearer\s+\S+/i.test(authorization)) {
+    return next();
+  }
+
   const cookieCsrfToken = req.cookies?.csrf_token;
   const headerCsrfToken = req.headers['x-csrf-token'] as string;
 
