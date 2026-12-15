@@ -539,7 +539,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 <div className="relative">
                   <Mail className="absolute left-5 top-1/2 h-7 w-7 -translate-y-1/2 text-[#294252]" />
                   <input
-                    type="email"
+                    type="text"
+                    inputMode="email"
+                    autoComplete="username"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
