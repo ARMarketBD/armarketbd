@@ -383,7 +383,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const hasUppercase = /[A-Z]/.test(password);
   const hasLowercase = /[a-z]/.test(password);
   const hasNumber = /[0-9]/.test(password);
-  const hasSpecialChar = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(password);
+  const hasSpecialChar = /[^\w\s]|_/.test(password);
   const isPasswordValid = hasMinLength && hasUppercase && hasLowercase && hasNumber && hasSpecialChar;
 
   const handleMobileNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -670,7 +670,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         /[A-Z]/.test(e.target.value) &&
                         /[a-z]/.test(e.target.value) &&
                         /[0-9]/.test(e.target.value) &&
-                        /[^\\w\\s]|_/.test(e.target.value)
+                        /[^\w\s]|_/.test(e.target.value)
                       ));
                     }}
                     placeholder="Create secure password"
