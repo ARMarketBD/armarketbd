@@ -148,7 +148,8 @@ describe('Branding Service & RBAC Validation', () => {
 
     const cleanSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#008080"/></svg>', 'utf-8');
     const svgRes = await validateAndPrepareBrandingAsset(cleanSvg, 'storefront_logo', 'logo.svg', 'image/svg+xml');
-    expect(svgRes.ext).toBe('.svg');
+    expect(svgRes.ext).toBe('.png');
+    expect(svgRes.mimeType).toBe('image/png');
 
     await expect(
       validateAndPrepareBrandingAsset(validJpegBuffer, 'dashboard_logo', 'photo.jpg', 'image/jpeg')
