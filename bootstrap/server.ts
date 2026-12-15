@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import path from 'path';
 import { UPLOADS_DIR, PLATFORM_SETTINGS_FILE } from '../config/paths';
 import fs from 'fs';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { authRouter } from '../routes/authRoutes';
 import { adminRouter } from '../routes/adminRoutes';
@@ -571,8 +572,20 @@ async function startServer() {
   // Strict Mixed Cart & Advance Payment Checkout Endpoint with Rate Limiting & Strict Validation
   app.post('/api/checkout', checkoutRateLimiter, handleCheckout);
 
-  // Public IP PBX Webhook / Callback Endpoint for DTMF Keypress Listener & Call Results
+  // IVR callbacks require a high-entropy shared secret configured outside source control.
   app.post('/api/ivr/callback', async (req, res) => {
+    const configuredSecret = process.env.IVR_WEBHOOK_SECRET || '';
+    const suppliedSecret = String(req.headers['x-ivr-webhook-secret'] || '');
+    if (configuredSecret.length < 32 || suppliedSecret.length !== configuredSecret.length) {
+      res.status(401).json({ success: false, error: 'Webhook authentication failed.' });
+      return;
+    }
+    const expected = Buffer.from(configuredSecret, 'utf8');
+    const supplied = Buffer.from(suppliedSecret, 'utf8');
+    if (!crypto.timingSafeEqual(expected, supplied)) {
+      res.status(401).json({ success: false, error: 'Webhook authentication failed.' });
+      return;
+    }
     try {
       const result = await handleIvrCallback(req.body);
       res.json(result);
