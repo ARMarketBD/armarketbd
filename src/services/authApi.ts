@@ -393,11 +393,7 @@ export const authApi = {
     cachedCsrfToken = null;
 
     try {
-      await fetch('/api/auth/logout', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      });
+      await secureFetch('/api/auth/logout', { method: 'POST' });
     } catch (err) {
       console.error('Logout error:', err);
     }
@@ -408,10 +404,7 @@ export const authApi = {
    */
   async refreshToken(): Promise<boolean> {
     try {
-      const res = await fetch('/api/auth/refresh', {
-        method: 'POST',
-        credentials: 'include',
-      });
+      const res = await secureFetch('/api/auth/refresh', { method: 'POST' }, true);
       return res.ok;
     } catch {
       return false;
