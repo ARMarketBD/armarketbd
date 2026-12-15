@@ -670,7 +670,7 @@ authRouter.post(
  * POST /api/auth/refresh
  * Automated token refresh using long-lived refresh token stored in HTTP-Only cookie
  */
-authRouter.post('/refresh', async (req: Request, res: Response): Promise<void> => {
+authRouter.post('/refresh', csrfProtection, async (req: Request, res: Response): Promise<void> => {
   try {
     const refreshToken = req.cookies?.refresh_token;
 
@@ -751,7 +751,7 @@ authRouter.post('/refresh', async (req: Request, res: Response): Promise<void> =
  * POST /api/auth/logout
  * Clears cookies and revokes refresh token hash in DB
  */
-authRouter.post('/logout', (req: Request, res: Response): void => {
+authRouter.post('/logout', csrfProtection, (req: Request, res: Response): void => {
   const userIdsToRevoke = new Set<string>();
 
   const accessToken = req.cookies?.access_token;
@@ -764,14 +764,6 @@ authRouter.post('/logout', (req: Request, res: Response): void => {
   if (refreshToken) {
     const payload = tokenService.verifyRefreshToken(refreshToken);
     if (payload?.userId) userIdsToRevoke.add(payload.userId);
-  }
-
-  const headerUserId = (req.headers['x-user-id'] || req.headers['x-customer-id'] || req.body?.userId) as
-    | string
-    | undefined;
-  if (headerUserId && typeof headerUserId === 'string') {
-    const found = db.findUserById(headerUserId);
-    if (found) userIdsToRevoke.add(found.id);
   }
 
   for (const uid of userIdsToRevoke) {
