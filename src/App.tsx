@@ -974,7 +974,7 @@ export default function App() {
 
   return (
     <div className={`min-h-screen bg-[#F8FAFA] flex flex-col font-sans text-slate-800 antialiased selection:bg-[#008080] selection:text-white max-w-[100vw] overflow-x-clip ${
-      activePage !== 'customer-dashboard' && !activePage.includes('seller-') && activePage !== 'seller-dashboard'
+      activePage !== 'customer-dashboard' && activePage !== 'register' && !activePage.includes('seller-') && activePage !== 'seller-dashboard'
         ? 'pb-16 md:pb-0'
         : ''
     }`}>
@@ -994,6 +994,7 @@ export default function App() {
 
       {/* Persistent Navbar across all pages, except customer & seller dashboards */}
       {activePage !== 'customer-dashboard' &&
+        activePage !== 'register' &&
         !activePage.includes('seller-') &&
         activePage !== 'seller-dashboard' && (
         <Navbar
@@ -1024,7 +1025,7 @@ export default function App() {
       )}
 
       {/* Main Page Rendering Based on Active Route */}
-      <main className="flex-1 pb-16 md:pb-0">
+      <main className={activePage === 'register' ? "flex-1" : "flex-1 pb-16 md:pb-0"}>
         {activePage === 'product-detail' && (
           <ProductDetailsPage
             productId={selectedProductId}
@@ -1489,7 +1490,7 @@ export default function App() {
       </main>
 
       {/* Persistent Footer across all pages, except customer & seller dashboards */}
-      {activePage !== 'customer-dashboard' && !activePage.includes('seller-') && activePage !== 'seller-dashboard' && <Footer onNavigatePage={handleNavigatePage} />}
+      {activePage !== 'customer-dashboard' && activePage !== 'register' && !activePage.includes('seller-') && activePage !== 'seller-dashboard' && <Footer onNavigatePage={handleNavigatePage} />}
 
       {/* Drawers & Modals (Available and active across all pages) */}
       <CartDrawer
