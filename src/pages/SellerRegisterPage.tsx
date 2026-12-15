@@ -107,7 +107,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
   const hasUppercase = /[A-Z]/.test(password);
   const hasLowercase = /[a-z]/.test(password);
   const hasNumber = /[0-9]/.test(password);
-  const hasSpecialChar = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(password);
+  const hasSpecialChar = /[^A-Za-z0-9]/.test(password);
   const isPasswordValid = hasMinLength && hasUppercase && hasLowercase && hasNumber && hasSpecialChar;
 
   // Mobile number formatter: purely 10 digits in input box
@@ -458,7 +458,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                               (/[^\w\s]/.test(nextPassword) || /_/.test(nextPassword));
                               /[a-z]/.test(nextPassword) &&
                               /[0-9]/.test(nextPassword) &&
-                              /[!@#$%^&*()_+\\-=\\[\\]{};':"\\\\|,.<>\\/?`~]/.test(nextPassword);
+                              /[^A-Za-z0-9]/.test(nextPassword);
                             setIsPasswordHintOpen(!valid);
                           }}
                           placeholder="Create a Password"
