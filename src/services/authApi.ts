@@ -146,18 +146,6 @@ export async function secureFetch(
     headers.set('Content-Type', 'application/json');
   }
 
-  // Add x-user-id header fallback if stored user is present to ensure bulletproof session preservation
-  try {
-    if (!headers.has('x-user-id')) {
-      const stored = sessionStorage.getItem('armarket_auth_user') || localStorage.getItem('armarket_auth_user');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.id) {
-          headers.set('x-user-id', parsed.id);
-        }
-      }
-    }
-  } catch {}
 
   // Critical: Always send HTTP-Only cookies with every request
   const fetchOptions: RequestInit = {
@@ -330,38 +318,13 @@ export const authApi = {
     phoneMasked?: string;
     user?: AuthUser;
   }> {
-    const normEmail = (credentials.email || '').toLowerCase().trim();
-    const cleanPassword = (credentials.password || '').trim();
-    const isAdmin = normEmail === 'admin@armarket.com' && cleanPassword === 'Admin@2026#Secure';
-
     try {
       const res = await secureFetch('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email: normEmail, password: cleanPassword }),
+        body: JSON.stringify({ email: credentials.email.trim(), password: credentials.password }),
       });
       const json = await res.json();
       if (!res.ok) {
-        if (isAdmin) {
-          const fallbackAdmin: AuthUser = {
-            id: 'usr_armarket_super_admin',
-            name: 'AR Super Admin',
-            email: 'admin@armarket.com',
-            role: 'admin',
-            is_verified: true,
-            two_factor_enabled: false,
-            phone: '+880 1711-000001',
-            avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-            address: 'AR Market BD Headquarters, Dhaka, Bangladesh',
-            bio: 'Super Administrator & Chief Marketplace Security Officer for AR Market BD.',
-            created_at: new Date().toISOString(),
-          };
-          try { sessionStorage.setItem('armarket_auth_user', JSON.stringify(fallbackAdmin)); } catch {}
-          return {
-            success: true,
-            message: 'Signed in successfully as Super Admin.',
-            user: fallbackAdmin,
-          };
-        }
         return {
           success: false,
           error: json.error || 'Invalid credentials',
@@ -377,65 +340,8 @@ export const authApi = {
         try { sessionStorage.setItem('armarket_auth_user', JSON.stringify(json.user)); } catch {}
       }
       return json;
-    } catch (networkErr) {
-      console.warn('POST /api/auth/login API unavailable, activating mock mode/fallback:', networkErr);
-      if (isAdmin) {
-        const fallbackAdmin: AuthUser = {
-          id: 'usr_armarket_super_admin',
-          name: 'AR Super Admin',
-          email: 'admin@armarket.com',
-          role: 'admin',
-          is_verified: true,
-          two_factor_enabled: false,
-          phone: '+880 1711-000001',
-          avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-          address: 'AR Market BD Headquarters, Dhaka, Bangladesh',
-          bio: 'Super Administrator & Chief Marketplace Security Officer for AR Market BD.',
-          created_at: new Date().toISOString(),
-        };
-        try { sessionStorage.setItem('armarket_auth_user', JSON.stringify(fallbackAdmin)); } catch {}
-        return {
-          success: true,
-          message: 'Signed in successfully as Super Admin.',
-          user: fallbackAdmin,
-        };
-      }
-      if (normEmail === 'alex@armarketbd.com' && credentials.password === 'Password123!') {
-        const fallbackBuyer: AuthUser = {
-          id: 'usr_demo_buyer',
-          name: 'Alex Merchant',
-          email: 'alex@armarketbd.com',
-          role: 'buyer',
-          is_verified: true,
-          two_factor_enabled: false,
-          created_at: new Date().toISOString(),
-        };
-        try { sessionStorage.setItem('armarket_auth_user', JSON.stringify(fallbackBuyer)); } catch {}
-        return {
-          success: true,
-          message: 'Signed in successfully.',
-          user: fallbackBuyer,
-        };
-      }
-      if (normEmail === 'seller@armarketbd.com' && credentials.password === 'Password123!') {
-        const fallbackSeller: AuthUser = {
-          id: 'usr_demo_seller',
-          name: 'Elena Rostova',
-          email: 'seller@armarketbd.com',
-          role: 'seller',
-          seller_status: 'approved',
-          is_verified: true,
-          two_factor_enabled: false,
-          created_at: new Date().toISOString(),
-        };
-        try { sessionStorage.setItem('armarket_auth_user', JSON.stringify(fallbackSeller)); } catch {}
-        return {
-          success: true,
-          message: 'Signed in successfully.',
-          user: fallbackSeller,
-        };
-      }
-      return { success: false, error: 'Invalid email or password.' };
+    } catch {
+      return { success: false, error: 'Network error. Please try again.' };
     }
   },
 
@@ -478,31 +384,19 @@ export const authApi = {
    * Log out and revoke refresh token
    */
   async logout(): Promise<void> {
-    let userId: string | undefined;
-    try {
-      const stored =
-        sessionStorage.getItem('armarket_auth_user') || localStorage.getItem('armarket_auth_user');
-      if (stored) {
-        userId = JSON.parse(stored)?.id;
-      }
-    } catch {}
-
     try {
       sessionStorage.removeItem('armarket_auth_user');
       localStorage.removeItem('armarket_auth_user');
       localStorage.removeItem('ar_return_url');
     } catch {}
+
     cachedCsrfToken = null;
 
     try {
       await fetch('/api/auth/logout', {
         method: 'POST',
         credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(userId ? { 'x-user-id': userId } : {}),
-        },
-        body: JSON.stringify(userId ? { userId } : {}),
+        headers: { 'Content-Type': 'application/json' },
       });
     } catch (err) {
       console.error('Logout error:', err);
@@ -533,35 +427,14 @@ export const authApi = {
         method: 'GET',
       });
       if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
-          try {
-            sessionStorage.removeItem('armarket_auth_user');
-            localStorage.removeItem('armarket_auth_user');
-          } catch {}
-          return null;
-        }
-        const saved = sessionStorage.getItem('armarket_auth_user');
-        if (saved) {
-          try { return JSON.parse(saved); } catch {}
-        }
-        return null;
-      }
-      const data = await res.json();
-      if (data.user) {
         try {
-          const serialized = JSON.stringify(data.user);
-          sessionStorage.setItem('armarket_auth_user', serialized);
-          if (localStorage.getItem('armarket_auth_user')) {
-            localStorage.setItem('armarket_auth_user', serialized);
-          }
-        } catch {}
-      }
-      return data.user || null;
-    } catch {
-      const saved = sessionStorage.getItem('armarket_auth_user');
-      if (saved) {
-        try { return JSON.parse(saved); } catch {}
-      }
+          sessionStorage.removeItem('armarket_auth_user');
+          localStorage.removeItem('armarket_auth_user');
+        } catch {
+      try {
+        sessionStorage.removeItem('armarket_auth_user');
+        localStorage.removeItem('armarket_auth_user');
+      } catch {}
       return null;
     }
   },
