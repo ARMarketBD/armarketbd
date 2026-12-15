@@ -268,49 +268,6 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
   }
 
   if (!token) {
-    // Check explicit user ID header BEFORE x-admin-request so employee requests never fall back to Super Admin
-    const sseQueryUid =
-      req.method === 'GET' &&
-      (req.path.endsWith('/stream') || req.path.endsWith('/status-stream')) &&
-      typeof req.query?.uid === 'string'
-        ? req.query.uid
-        : undefined;
-    const userIdHeader = ((req.headers['x-user-id'] || req.headers['x-customer-id']) as string) || sseQueryUid;
-    if (userIdHeader && typeof userIdHeader === 'string') {
-      const targetUser =
-        db.findUserById(userIdHeader) ||
-        db
-          .getAllUsers()
-          .find(
-            (u) =>
-              u.customer_id === userIdHeader ||
-              u.email.toLowerCase() === userIdHeader.toLowerCase()
-          );
-      if (targetUser) {
-        const checked = checkAndBlockAccountStatus(req, res, targetUser);
-        if (!checked) return;
-        req.user = checked;
-        req.userPayload = { userId: checked.id, email: checked.email, role: checked.role } as any;
-        return next();
-      }
-      res.status(401).json({
-        error: 'Session account no longer exists. Please sign in again.',
-        code: 'USER_NOT_FOUND',
-      });
-      return;
-    }
-
-    // Admin fallback strictly when no specific user ID or JWT was provided
-    const adminHeader = req.headers['x-admin-request'] || req.headers['x-admin-role'];
-    if (adminHeader === 'true' || adminHeader === 'admin') {
-      const superAdmin = db.findUserByEmail('admin@armarket.com') || db.findUserById('usr_armarket_super_admin');
-      if (superAdmin) {
-        req.user = hydrateUserEffectiveAccess(superAdmin) || superAdmin;
-        req.userPayload = { userId: superAdmin.id, email: superAdmin.email, role: 'admin' } as any;
-        return next();
-      }
-    }
-
     res.status(401).json({
       error: 'Authentication required. Please sign in to access your account.',
       code: 'AUTH_REQUIRED',
@@ -346,26 +303,6 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
       }
     }
 
-    // Fallback to user ID header if present
-    const userIdHeader = (req.headers['x-user-id'] || req.headers['x-customer-id']) as string;
-    if (userIdHeader && typeof userIdHeader === 'string') {
-      const targetUser =
-        db.findUserById(userIdHeader) ||
-        db
-          .getAllUsers()
-          .find(
-            (u) =>
-              u.customer_id === userIdHeader ||
-              u.email.toLowerCase() === userIdHeader.toLowerCase()
-          );
-      if (targetUser) {
-        const checked = checkAndBlockAccountStatus(req, res, targetUser);
-        if (!checked) return;
-        req.user = checked;
-        req.userPayload = { userId: checked.id, email: checked.email, role: checked.role } as any;
-        return next();
-      }
-    }
 
     res.status(401).json({
       error: 'Access token expired or invalid.',
