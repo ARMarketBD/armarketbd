@@ -504,11 +504,7 @@ async function startServer() {
       const matchedOrder = allOrders.find((o) => {
         if (!o.id) return false;
         const oIdClean = o.id.trim();
-        if (oIdClean.toLowerCase() === decodedId.toLowerCase()) return true;
-        if (oIdClean.replace(/^#/, '').toLowerCase() === decodedId.replace(/^#/, '').toLowerCase()) return true;
-        const oDigits = oIdClean.replace(/\D/g, '');
-        if (cleanDigits && oDigits && (oDigits === cleanDigits || oDigits.endsWith(cleanDigits) || cleanDigits.endsWith(oDigits))) return true;
-        return false;
+        return oIdClean.replace(/^#/, '').toLowerCase() === decodedId.replace(/^#/, '').toLowerCase();
       });
 
       if (!matchedOrder) {
@@ -548,9 +544,22 @@ async function startServer() {
       res.json({
         success: true,
         order: {
-          ...matchedOrder,
-          items: enrichedItems,
-          status_history: statusHistory,
+          id: matchedOrder.id,
+          status: matchedOrder.status,
+          created_at: matchedOrder.created_at,
+          updated_at: matchedOrder.updated_at,
+          status_history: {
+            ordered_at: statusHistory.ordered_at,
+            confirmed_at: statusHistory.confirmed_at,
+            processing_at: statusHistory.processing_at,
+            shipped_at: statusHistory.shipped_at,
+            delivered_at: statusHistory.delivered_at,
+          },
+          items: enrichedItems.map((item: any) => ({
+            product_id: item.product_id,
+            title: item.title || item.product_title || item.name,
+            quantity: item.quantity,
+          })),
         },
       });
     } catch (err) {
