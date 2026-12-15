@@ -468,8 +468,14 @@ export const emailService = {
     }).catch(() => {});
   },
 
-  getDevEmails(): DevEmail[] {
-    return devEmails.slice(0, 20);
+  getDevEmails(): Array<Omit<DevEmail, 'token' | 'previewUrl'>> {
+    return devEmails.slice(0, 20).map(({ id, to, subject, type, sentAt }) => ({
+      id,
+      to: maskEmailAddress(to),
+      subject,
+      type,
+      sentAt,
+    }));
   },
 
   clearDevEmails(): void {
