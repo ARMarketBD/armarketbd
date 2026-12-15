@@ -3,7 +3,6 @@ import { db } from '../app/Repositories/db';
 import { authMiddleware, requirePermission, requireRole } from '../app/Http/Middleware/security';
 import multer from 'multer';
 import {
-  ensureScopeDir,
   prepareUploadedImage,
   persistPreparedUpload,
   ImageValidationError,
@@ -11,7 +10,7 @@ import {
 } from '../app/Services/imageOptimizationService';
 import { parsePaginationQuery, paginateArray } from '../app/Support/pagination';
 
-const upload = multer({ storage: multer.memoryStorage() });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 
 export const ticketRouter = Router();
 
