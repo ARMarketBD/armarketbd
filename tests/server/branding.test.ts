@@ -151,6 +151,11 @@ describe('Branding Service & RBAC Validation', () => {
     expect(svgRes.ext).toBe('.png');
     expect(svgRes.mimeType).toBe('image/png');
 
+    const externalSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><image href="https://evil.example/pixel.svg"/></svg>');
+    await expect(
+      validateAndPrepareBrandingAsset(externalSvg, 'storefront_logo', 'external.svg', 'image/svg+xml')
+    ).rejects.toThrow(/external resources/i);
+
     await expect(
       validateAndPrepareBrandingAsset(validJpegBuffer, 'dashboard_logo', 'photo.jpg', 'image/jpeg')
     ).rejects.toThrow(BrandingValidationError);
