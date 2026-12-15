@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { db } from '../../app/Repositories/db';
+import bcrypt from 'bcryptjs';
 import { sqlite } from '../../database/drizzle';
 import fs from 'fs';
 import path from 'path';
@@ -93,10 +94,14 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
     expect(sqliteSeller).toBeDefined();
     expect(sqliteSeller.role).toBe('seller');
 
-    // Legacy demo identities may remain in an existing database, but must be disabled.
-    for (const email of ['admin@armarket.com', 'alex@armarketbd.com', 'seller@armarketbd.com', 'admin@armarketbd.com']) {
+    // Published demo identities are disabled; the old admin password is never accepted.
+    for (const email of ['alex@armarketbd.com', 'seller@armarketbd.com', 'admin@armarketbd.com']) {
       const legacyAccount = db.findUserByEmail(email);
       if (legacyAccount) expect(legacyAccount.is_banned).toBe(true);
+    }
+    const legacyAdmin = db.findUserByEmail('admin@armarket.com');
+    if (legacyAdmin) {
+      expect(bcrypt.compareSync('Admin@2026#Secure', legacyAdmin.password_hash)).toBe(false);
     }
   });
 
