@@ -996,15 +996,23 @@ authRouter.post(
         const u = db.findUserById(consumeRes.userId);
         if (u) targetUsers.push(u);
       }
-      if (consumeRes.phoneNormalized) {
-        for (const u of findCandidatesByPhone(consumeRes.phoneNormalized)) {
-          if (u.account_active !== false && !targetUsers.some((t) => t.id === u.id)) {
-            targetUsers.push(u);
-          }
+      if (consumeRes.phoneNormalized && targetUsers.length === 0) {
+        const phoneCandidates = findCandidatesByPhone(consumeRes.phoneNormalized).filter(
+          (candidate) => candidate.account_active !== false && !candidate.is_banned
+        );
+        if (phoneCandidates.length !== 1) {
+          res.status(phoneCandidates.length > 1 ? 409 : 404).json({
+            success: false,
+            error: phoneCandidates.length > 1
+              ? 'Multiple accounts match this verified phone number. Contact support to recover the correct account.'
+              : 'Account not found.',
+          });
+          return;
         }
+        targetUsers.push(phoneCandidates[0]);
       }
 
-      if (targetUsers.length === 0) {
+      if (targetUsers.length !== 1) {
         res.status(404).json({ success: false, error: 'Account not found.' });
         return;
       }
