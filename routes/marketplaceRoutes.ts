@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { authMiddleware, requireRole } from '../app/Http/Middleware/security';
+import { authMiddleware, requireRole, csrfProtection } from '../app/Http/Middleware/security';
 import { db } from '../app/Repositories/db';
 import { blogService } from '../app/Services/blogService';
 import { marketFeedReportService } from '../app/Services/marketFeedReportService';
@@ -448,7 +448,7 @@ marketplaceRouter.get('/market-feed/moderation-state', (_req: Request, res: Resp
 });
 
 // DELETE /api/posts/:id - Deletes a market feed post
-marketplaceRouter.delete('/posts/:id', authMiddleware, requireRole('admin'), (req: Request, res: Response): void => {
+marketplaceRouter.delete('/posts/:id', authMiddleware, requireRole('admin'), csrfProtection, (req: Request, res: Response): void => {
   try {
     const postId = req.params.id;
     const found = db.findPostById(postId);
