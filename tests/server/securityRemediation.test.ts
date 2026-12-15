@@ -31,21 +31,24 @@ describe('OWASP security remediation regressions', () => {
     }
   });
 
-  it('requires CSRF tokens for password reset state changes', () => {
-    const req: any = {
-      method: 'POST',
-      path: '/reset-password',
-      cookies: {},
-      headers: {},
-    };
-    const status = vi.fn().mockReturnThis();
-    const json = vi.fn();
-    const next = vi.fn();
+  it('requires CSRF tokens for password recovery and OTP state changes', () => {
+    for (const path of [
+      '/reset-password',
+      '/forgot-password/send-otp',
+      '/forgot-password/verify-otp',
+      '/forgot-password/reset',
+      '/otp/resend',
+    ]) {
+      const req: any = { method: 'POST', path, cookies: {}, headers: {} };
+      const status = vi.fn().mockReturnThis();
+      const json = vi.fn();
+      const next = vi.fn();
 
-    csrfProtection(req, { status, json } as any, next);
+      csrfProtection(req, { status, json } as any, next);
 
-    expect(status).toHaveBeenCalledWith(403);
-    expect(next).not.toHaveBeenCalled();
+      expect(status).toHaveBeenCalledWith(403);
+      expect(next).not.toHaveBeenCalled();
+    }
   });
 
   it('uses the allowlist blog sanitizer instead of preserving active markup', () => {
