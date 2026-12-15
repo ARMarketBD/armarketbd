@@ -9,7 +9,7 @@ import bcrypt from 'bcryptjs';
 import { GoogleGenAI } from '@google/genai';
 import { db } from '../app/Repositories/db';
 import { sqlite } from '../database/drizzle';
-import { authMiddleware, requireRole } from '../app/Http/Middleware/security';
+import { authMiddleware, requireRole, csrfProtection } from '../app/Http/Middleware/security';
 import {
   ALL_GRANULAR_PERMISSION_KEYS,
   RbacAction,
