@@ -102,15 +102,8 @@ function clearCouponPopupDismissalsInSession(): void {
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AuthUser | null>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = sessionStorage.getItem('armarket_auth_user') || localStorage.getItem('armarket_auth_user');
-        if (stored) return JSON.parse(stored);
-      } catch {}
-    }
-    return null;
-  });
+  // User identity is populated only by the authenticated /api/auth/me response.
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [loginSessionId, setLoginSessionId] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       try {
