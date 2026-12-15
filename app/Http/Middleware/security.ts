@@ -167,10 +167,7 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction):
   if (
     req.path === '/login' ||
     req.path === '/register' ||
-    req.path === '/signup' ||
-    req.path === '/register/verify-otp' ||
-    req.path === '/otp/verify-registration' ||
-    req.path === '/otp/resend'
+    req.path === '/signup'
   ) {
     return next();
   }
