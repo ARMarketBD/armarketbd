@@ -163,7 +163,13 @@ async function startServer() {
         res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         res.setHeader('X-Content-Type-Options', 'nosniff');
-        if (filePath.startsWith(path.resolve(uploadsDir, 'tickets') + path.sep)) {
+        const ticketImageExtensions = new Set([
+          '.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.bmp', '.tif', '.tiff', '.ico', '.heic', '.heif',
+        ]);
+        if (
+          filePath.startsWith(path.resolve(uploadsDir, 'tickets') + path.sep) &&
+          !ticketImageExtensions.has(path.extname(filePath).toLowerCase())
+        ) {
           res.setHeader('Content-Disposition', 'attachment');
           res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
           res.setHeader('Cache-Control', 'private, no-store');
