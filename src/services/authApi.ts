@@ -416,14 +416,27 @@ export const authApi = {
    */
   async getMe(): Promise<AuthUser | null> {
     try {
-      const res = await secureFetch('/api/auth/me', {
-        method: 'GET',
-      });
+      const res = await secureFetch('/api/auth/me', { method: 'GET' });
       if (!res.ok) {
         try {
           sessionStorage.removeItem('armarket_auth_user');
           localStorage.removeItem('armarket_auth_user');
-        } catch {
+        } catch {}
+        return null;
+      }
+
+      const data = await res.json();
+      if (data.user) {
+        try {
+          const serialized = JSON.stringify(data.user);
+          sessionStorage.setItem('armarket_auth_user', serialized);
+          if (localStorage.getItem('armarket_auth_user')) {
+            localStorage.setItem('armarket_auth_user', serialized);
+          }
+        } catch {}
+      }
+      return data.user || null;
+    } catch {
       try {
         sessionStorage.removeItem('armarket_auth_user');
         localStorage.removeItem('armarket_auth_user');
@@ -431,7 +444,6 @@ export const authApi = {
       return null;
     }
   },
-
   /**
    * Verify email address using verification token
    */
