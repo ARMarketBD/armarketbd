@@ -994,6 +994,7 @@ export default function App() {
 
       {/* Persistent Navbar across all pages, except customer & seller dashboards */}
       {activePage !== 'customer-dashboard' &&
+        activePage !== 'login' &&
         activePage !== 'register' &&
         !activePage.includes('seller-') &&
         activePage !== 'seller-dashboard' && (
@@ -1003,6 +1004,10 @@ export default function App() {
           onOpenCart={() => setIsCartOpen(true)}
           onOpenWishlist={() => setIsWishlistOpen(true)}
           onOpenAuth={(mode = 'signin') => {
+            if (mode === 'signin') {
+              handleNavigatePage('login', '/login');
+              return;
+            }
             if (mode === 'register') {
               handleNavigatePage('register', '/register');
               return;
@@ -1494,7 +1499,7 @@ export default function App() {
       </main>
 
       {/* Persistent Footer across all pages, except customer & seller dashboards */}
-      {activePage !== 'customer-dashboard' && activePage !== 'register' && !activePage.includes('seller-') && activePage !== 'seller-dashboard' && <Footer onNavigatePage={handleNavigatePage} />}
+      {activePage !== 'customer-dashboard' && activePage !== 'login' && activePage !== 'register' && !activePage.includes('seller-') && activePage !== 'seller-dashboard' && <Footer onNavigatePage={handleNavigatePage} />}
 
       {/* Drawers & Modals (Available and active across all pages) */}
       <CartDrawer
