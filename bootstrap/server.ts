@@ -20,7 +20,7 @@ import { attachChatWebSocketServer } from '../app/Services/chatWebSocketHub';
 import { db } from '../app/Repositories/db';
 import { closeHealthySqlite } from '../database/drizzle';
 import { tokenService } from '../app/Services/tokenService';
-import { PORT } from '../config/app';
+import { PORT, FRONTEND_URL, APP_URL, NODE_ENV } from '../config/app';
 import { checkoutRateLimiter } from '../app/Http/Middleware/security';
 import {
   startIvrScheduler,
@@ -66,19 +66,32 @@ async function startServer() {
   // Trust proxy for secure cookie handling in Cloud Run / reverse proxies
   app.set('trust proxy', 1);
 
-  // CORS Middleware ensuring credentials: 'include' works across AI Studio preview frames
+  // Credentialed CORS is restricted to explicitly configured first-party origins.
+  const allowedOrigins = new Set(
+    [FRONTEND_URL, APP_URL, process.env.CORS_ALLOWED_ORIGINS]
+      .flatMap((value) => String(value || '').split(','))
+      .map((value) => value.trim())
+      .filter(Boolean)
+      .map((value) => {
+        try { return new URL(value).origin; } catch { return ''; }
+      })
+      .filter(Boolean)
+  );
   app.use((req, res, next) => {
     const origin = req.headers.origin;
     if (origin) {
-      res.setHeader('Access-Control-Allow-Origin', origin);
-    } else {
-      res.setHeader('Access-Control-Allow-Origin', '*');
+      let normalizedOrigin = '';
+      try { normalizedOrigin = new URL(origin).origin; } catch { /* reject malformed origins */ }
+      if (!normalizedOrigin || !allowedOrigins.has(normalizedOrigin)) {
+        res.sendStatus(403);
+        return;
+      }
+      res.setHeader('Access-Control-Allow-Origin', normalizedOrigin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
     }
-    res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-CSRF-Token, Cookie, Accept, x-user-id, x-admin-request, x-guest-chat-token, x-guest-session-id');
-    res.setHeader('Access-Control-Expose-Headers', 'Set-Cookie');
-
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-CSRF-Token, Accept, x-guest-chat-token, x-guest-session-id');
     if (req.method === 'OPTIONS') {
       res.sendStatus(204);
       return;
