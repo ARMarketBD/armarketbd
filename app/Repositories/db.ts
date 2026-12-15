@@ -1,4 +1,5 @@
 import fs from 'fs';
+import crypto from 'crypto';
 import path from 'path';
 import { DATA_DIR } from '../../config/paths';
 import bcrypt from 'bcryptjs';
@@ -1650,165 +1651,30 @@ function ensureStorage() {
     }
     users = Array.from(userMap.values());
 
-    let cachedDefaultHash: string | null = null;
-    const getDefaultPasswordHash = () => {
-      if (!cachedDefaultHash) cachedDefaultHash = bcrypt.hashSync('Password123!', 12);
-      return cachedDefaultHash;
-    };
     const now = new Date().toISOString();
 
-    // Ensure demo buyer exists (preserving demo accounts)
-    const existingDemoBuyer = users.find((u) => u.email === 'alex@armarketbd.com');
-    if (!existingDemoBuyer) {
-      users.push({
-        id: 'usr_demo_buyer',
-        name: 'Alex Merchant',
-        email: 'alex@armarketbd.com',
-        customer_id: 'CUST-10001',
-        password_hash: getDefaultPasswordHash(),
-        role: 'buyer',
-        is_verified: true,
-        verification_token: null,
-        verification_token_expires: null,
-        reset_token_hash: null,
-        reset_token_expires: null,
-        refresh_token_hash: null,
-        two_factor_secret: null,
-        two_factor_enabled: false,
-        phone: '+1 (555) 234-5678',
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-        address: '142 Market Street, San Francisco, CA',
-        bio: 'Avid tech enthusiast and conscious organic goods consumer.',
-        created_at: now,
-        updated_at: now,
-      });
-    } else {
-      if (!existingDemoBuyer.customer_id) existingDemoBuyer.customer_id = 'CUST-10001';
-    }
-
-    // Ensure armarket super admin exists (Requirement: admin@armarket.com / Admin@2026#Secure)
-    const existingArmarketAdmin = users.find((u) => u.email.toLowerCase() === 'admin@armarket.com');
-    if (!existingArmarketAdmin) {
-      users.push({
-        id: 'usr_armarket_super_admin',
-        name: 'AR Super Admin',
-        email: 'admin@armarket.com',
-        password_hash: bcrypt.hashSync('Admin@2026#Secure', 12),
-        role: 'admin',
-        is_verified: true,
-        verification_token: null,
-        verification_token_expires: null,
-        reset_token_hash: null,
-        reset_token_expires: null,
-        refresh_token_hash: null,
-        two_factor_secret: null,
-        two_factor_enabled: false,
-        phone: '+880 1711-000001',
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-        address: 'AR Market BD Headquarters, Dhaka, Bangladesh',
-        bio: 'Super Administrator & Chief Marketplace Security Officer for AR Market BD.',
-        created_at: now,
-        updated_at: now,
-      });
-    } else {
-      existingArmarketAdmin.role = 'admin';
-      existingArmarketAdmin.is_verified = true;
-      if (!existingArmarketAdmin.password_hash || !bcrypt.compareSync('Admin@2026#Secure', existingArmarketAdmin.password_hash)) {
-        existingArmarketAdmin.password_hash = bcrypt.hashSync('Admin@2026#Secure', 12);
+    // Disable legacy accounts whose credentials were published as demo/backdoor
+    // credentials in earlier builds. Never recreate or repair privileged accounts.
+    const legacyDemoEmails = new Set([
+      'alex@armarketbd.com',
+      'seller@armarketbd.com',
+      'craftsman@greenworks.io',
+      'admin@armarketbd.com',
+    ]);
+    for (const account of users) {
+      const email = String(account.email || '').toLowerCase();
+      const hasKnownAdminPassword =
+        email === 'admin@armarket.com' &&
+        bcrypt.compareSync('Admin@2026#Secure', account.password_hash || '');
+      const hasKnownDemoPassword =
+        legacyDemoEmails.has(email) &&
+        bcrypt.compareSync('Password123!', account.password_hash || '');
+      if (legacyDemoEmails.has(email) || hasKnownAdminPassword || email === 'usr_demo_admin') {
+        account.password_hash = bcrypt.hashSync(crypto.randomBytes(48).toString('base64url'), 12);
+        account.is_banned = true;
+        account.ban_reason = 'Legacy demo account disabled. Contact the platform administrator.';
+        account.session_version = Number(account.session_version || 1) + 1;
       }
-    }
-
-    // Ensure legacy super admin exists as fallback
-    if (!users.some((u) => u.email === 'admin@armarketbd.com')) {
-      users.push({
-        id: 'usr_demo_admin',
-        name: 'Super Administrator',
-        email: 'admin@armarketbd.com',
-        password_hash: getDefaultPasswordHash(),
-        role: 'admin',
-        is_verified: true,
-        verification_token: null,
-        verification_token_expires: null,
-        reset_token_hash: null,
-        reset_token_expires: null,
-        refresh_token_hash: null,
-        two_factor_secret: null,
-        two_factor_enabled: false,
-        phone: '+1 (555) 999-0001',
-        avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80',
-        address: 'AR Market BD HQ, Suite 500, Austin, TX',
-        bio: 'Chief Platform Security & Marketplace Operations Manager.',
-        created_at: now,
-        updated_at: now,
-      });
-    }
-
-    // Ensure demo seller exists
-    const existingDemoSeller = users.find((u) => u.email === 'seller@armarketbd.com');
-    if (!existingDemoSeller) {
-      users.push({
-        id: 'usr_demo_seller',
-        name: 'Elena Rostova',
-        email: 'seller@armarketbd.com',
-        password_hash: getDefaultPasswordHash(),
-        role: 'seller',
-        seller_status: 'approved',
-        business_type: 'Retailer',
-        shop_id: 'RTL-10024',
-        store_name: 'Artisan Haven Studio',
-        store_description: 'Handcrafted luxury ceramic and wooden homeware sustainably sourced.',
-        phone: '+1 (555) 789-0123',
-        avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
-        address: '742 Craft Lane, Portland, OR',
-        bio: 'Ceramist and eco-friendly home goods artisan with 10+ years experience.',
-        is_verified: true,
-        verification_token: null,
-        verification_token_expires: null,
-        reset_token_hash: null,
-        reset_token_expires: null,
-        refresh_token_hash: null,
-        two_factor_secret: null,
-        two_factor_enabled: false,
-        created_at: now,
-        updated_at: now,
-      });
-    } else {
-      if (!existingDemoSeller.business_type) existingDemoSeller.business_type = 'Retailer';
-      if (!existingDemoSeller.shop_id) existingDemoSeller.shop_id = 'RTL-10024';
-    }
-
-    // Ensure pending seller exists for realistic super admin verification tests
-    const existingPendingSeller = users.find((u) => u.email === 'craftsman@greenworks.io');
-    if (!existingPendingSeller) {
-      users.push({
-        id: 'usr_pending_seller_1',
-        name: 'Marcus Vance',
-        email: 'craftsman@greenworks.io',
-        password_hash: getDefaultPasswordHash(),
-        role: 'seller',
-        seller_status: 'pending',
-        business_type: 'Wholesaler',
-        shop_id: 'WHS-10085',
-        store_name: 'GreenWorks Woodcraft',
-        store_description: 'Reclaimed teak and bamboo minimalist kitchen accessories.',
-        phone: '+1 (555) 456-7890',
-        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-        address: '89 Timber Ridge, Seattle, WA',
-        bio: 'Sustainable woodturner and furniture designer awaiting merchant certification.',
-        is_verified: true,
-        verification_token: null,
-        verification_token_expires: null,
-        reset_token_hash: null,
-        reset_token_expires: null,
-        refresh_token_hash: null,
-        two_factor_secret: null,
-        two_factor_enabled: false,
-        created_at: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
-        updated_at: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
-      });
-    } else {
-      if (!existingPendingSeller.business_type) existingPendingSeller.business_type = 'Wholesaler';
-      if (!existingPendingSeller.shop_id) existingPendingSeller.shop_id = 'WHS-10085';
     }
 
     // Ensure all sellers have a unique Shop ID assigned
