@@ -163,8 +163,7 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction):
     return next();
   }
 
-  // Exempt pre-auth entry routes (/login, /register, /signup, /otp/*, /forgot-password*, /reset-password)
-  // because cookies might not be initialized yet in cross-site iframe environments
+  // Exempt only initial account-entry and registration OTP routes.
   if (
     req.path === '/login' ||
     req.path === '/register' ||
