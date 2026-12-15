@@ -439,19 +439,11 @@ authRouter.post('/otp/resend', otpRateLimiter, csrfProtection, async (req: Reque
  */
 // Helper to find candidate users by phone number with BD formatting tolerance
 function findCandidatesByPhone(rawPhone: string, targetRole?: string): User[] {
-  const phoneDigits = rawPhone.replace(/\D/g, '');
-  if (!phoneDigits) return [];
-  const allUsers = db.getAllUsers();
-  return allUsers.filter((u) => {
-    if (targetRole && u.role !== targetRole) return false;
-    if (!u.phone) return false;
-    const userDigits = u.phone.replace(/\D/g, '');
-    if (!userDigits) return false;
-    // Exact digits match
-    if (userDigits === phoneDigits) return true;
-    // Never collapse distinct international numbers to a shared suffix.
-    return false;
-    return false;
+  const normalizedPhone = normalizeMobileNumber(rawPhone);
+  if (!normalizedPhone) return [];
+  return db.getAllUsers().filter((user) => {
+    if (targetRole && user.role !== targetRole) return false;
+    return Boolean(user.phone) && normalizeMobileNumber(user.phone || '') === normalizedPhone;
   });
 }
 
