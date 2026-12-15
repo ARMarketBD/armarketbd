@@ -56,20 +56,6 @@ function resolveOptionalUser(req: Request): User | undefined {
     }
   }
 
-  const userIdHeader = (req.headers['x-user-id'] || req.headers['x-customer-id']) as string;
-  if (userIdHeader && typeof userIdHeader === 'string') {
-    const user =
-      db.findUserById(userIdHeader) ||
-      db
-        .getAllUsers()
-        .find(
-          (u) =>
-            u.customer_id === userIdHeader ||
-            u.email.toLowerCase() === userIdHeader.toLowerCase()
-        );
-    if (user && !user.is_banned) return user;
-  }
-
   return undefined;
 }
 
