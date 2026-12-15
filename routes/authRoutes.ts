@@ -462,6 +462,8 @@ authRouter.post(
       const normalizedEmail = isEmail ? rawIdentifier.toLowerCase() : '';
 
 
+      let user: User;
+
       // Find candidate accounts matching email OR phone
       let candidates: User[] = [];
       if (isEmail) {
