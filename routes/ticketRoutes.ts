@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import path from 'path';
 import { db } from '../app/Repositories/db';
 import { authMiddleware, requirePermission, requireRole } from '../app/Http/Middleware/security';
 import multer from 'multer';
