@@ -119,6 +119,9 @@ import { adminDeductionRouter } from './deductionRoutes';
 
 export const adminRouter = Router();
 
+// Every state-changing admin action requires a matching CSRF cookie/header pair.
+adminRouter.use(csrfProtection);
+
 // Protect all admin routes with authentication and 'admin' role check
 adminRouter.use(authMiddleware);
 adminRouter.use(requireRole('admin'));
