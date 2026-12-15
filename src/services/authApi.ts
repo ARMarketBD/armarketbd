@@ -75,7 +75,7 @@ export interface DevEmail {
   id: string;
   to: string;
   subject: string;
-  type: 'verification' | 'password_reset';
+  type: 'verification' | 'password_reset' | 'notification';
   sentAt: string;
 }
 
