@@ -1003,6 +1003,10 @@ export default function App() {
           onOpenCart={() => setIsCartOpen(true)}
           onOpenWishlist={() => setIsWishlistOpen(true)}
           onOpenAuth={(mode = 'signin') => {
+            if (mode === 'register') {
+              handleNavigatePage('register', '/register');
+              return;
+            }
             setAuthModalMode(mode);
             setIsAuthOpen(true);
           }}
