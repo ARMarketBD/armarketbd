@@ -1669,7 +1669,7 @@ function ensureStorage() {
       const hasKnownDemoPassword =
         legacyDemoEmails.has(email) &&
         bcrypt.compareSync('Password123!', account.password_hash || '');
-      if (legacyDemoEmails.has(email) || hasKnownAdminPassword || email === 'usr_demo_admin') {
+      if (legacyDemoEmails.has(email) || hasKnownAdminPassword || hasKnownDemoPassword) {
         account.password_hash = bcrypt.hashSync(crypto.randomBytes(48).toString('base64url'), 12);
         account.is_banned = true;
         account.ban_reason = 'Legacy demo account disabled. Contact the platform administrator.';
