@@ -169,7 +169,7 @@ export function isSafeSvgBuffer(buffer: Buffer): boolean {
   for (const pattern of dangerousPatterns) {
     if (svgText.includes(pattern)) return false;
   }
-  if (/(?:href|src)\\s*=\\s*['"]\\s*(?:https?:|\\/\\/|file:|data:)/i.test(svgText)) return false;
+  if (/(?:href|src)\s*=\s*['"]\s*(?:https?:|\/\/|file:|data:)/i.test(svgText)) return false;
   return true;
 }
 
