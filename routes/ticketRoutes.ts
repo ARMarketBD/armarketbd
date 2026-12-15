@@ -28,7 +28,7 @@ ticketRouter.post('/', authMiddleware, upload.single('attachment'), async (req: 
     const rawMessage = req.body.message !== undefined ? req.body.message : req.body.description;
     const finalMessage = String(rawMessage || '').trim();
     const category = req.body.category || 'General Inquiry & Support';
-    let attachment_url: string | undefined = req.body.attachment_url || undefined;
+    let attachment_url: string | undefined;
 
     if (req.file) {
       const mime = String(req.file.mimetype || '').toLowerCase();
