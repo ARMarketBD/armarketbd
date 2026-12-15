@@ -9,7 +9,7 @@ import { otpService } from '../app/Services/otpService';
 import { normalizeMobileNumber } from '../app/Services/smsService';
 import { getCommunicationRuntimeConfig } from '../app/Services/communicationSettingsService';
 import { maskPhoneNumber } from '../app/Services/cryptoService';
-import { getCookieOptions, getCsrfCookieOptions } from '../config/app';
+import { getCookieOptions, getCsrfCookieOptions, NODE_ENV } from '../config/app';
 import { subscribeUserStatusSseClient } from '../app/Services/marketFeedReportService';
 import { getCommissionFreeStatus } from '../src/utils/commissionFree';
 import { getRoleById, hydrateUserEffectiveAccess } from '../app/Services/staffRbacService';
@@ -25,6 +25,7 @@ import {
   checkValidation,
   csrfProtection,
   authenticate,
+  requireRole,
 } from '../app/Http/Middleware/security';
 
 export const authRouter = Router();
@@ -1324,8 +1325,11 @@ authRouter.post('/2fa/disable', authenticate, csrfProtection, async (req: Reques
  * GET /api/auth/dev-emails
  * Development preview endpoint to view recent dispatched verification & reset emails
  */
-authRouter.get('/dev-emails', (req: Request, res: Response): void => {
-  res.json({
-    emails: emailService.getDevEmails(),
-  });
+authRouter.get('/dev-emails', authenticate, requireRole('admin'), (req: Request, res: Response): void => {
+  if (NODE_ENV === 'production') {
+    res.status(404).json({ success: false, error: 'Not found.' });
+    return;
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ emails: emailService.getDevEmails() });
 });
