@@ -53,6 +53,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [phoneDigits, setPhoneDigits] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isPasswordHintOpen, setIsPasswordHintOpen] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
@@ -195,7 +196,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    // 1. Password Match Validation
+    // 1. Enforce all password requirements before registration
+    if (!isPasswordValid) {
+      setIsPasswordHintOpen(true);
+      setErrorMessage('Please meet all password requirements before continuing.');
+      return;
+    }
+
+    // 2. Password Match Validation
     if (password !== confirmPassword) {
       setErrorMessage('Set Password and Confirm Password do not match.');
       return;
@@ -645,7 +653,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <p className="text-[10px] text-slate-500 mt-0.5">Prefix +880 is locked. Type remaining 10 digits (e.g. 1712345678).</p>
               </div>
 
-              <div>
+              <div className="relative">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Set Password</label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -653,8 +661,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onFocus={() => setIsPasswordHintOpen(!isPasswordValid)}
+                    onBlur={() => setIsPasswordHintOpen(false)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setIsPasswordHintOpen(!(
+                        e.target.value.length >= 8 &&
+                        /[A-Z]/.test(e.target.value) &&
+                        /[a-z]/.test(e.target.value) &&
+                        /[0-9]/.test(e.target.value) &&
+                        /[!@#$%^&*()_+\\-=\\[\\]{};':"\\\\|,.<>\\/?`~]/.test(e.target.value)
+                      ));
+                    }}
                     placeholder="Create secure password"
+                    aria-describedby="registration-password-requirements"
                     className="w-full pl-9 pr-10 py-2.5 text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
                   />
                   <button
@@ -667,24 +687,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </button>
                 </div>
 
-                {/* Password Strength Checklist */}
-                <div className="mt-1.5 grid grid-cols-2 gap-1 text-[10px] text-slate-500">
-                  <span className={`flex items-center gap-1 ${hasMinLength ? 'text-emerald-600 font-bold' : ''}`}>
-                    <CheckCircle2 className="w-3 h-3" /> Min 8 chars
-                  </span>
-                  <span className={`flex items-center gap-1 ${hasUppercase ? 'text-emerald-600 font-bold' : ''}`}>
-                    <CheckCircle2 className="w-3 h-3" /> 1 uppercase
-                  </span>
-                  <span className={`flex items-center gap-1 ${hasLowercase ? 'text-emerald-600 font-bold' : ''}`}>
-                    <CheckCircle2 className="w-3 h-3" /> 1 lowercase
-                  </span>
-                  <span className={`flex items-center gap-1 ${hasNumber ? 'text-emerald-600 font-bold' : ''}`}>
-                    <CheckCircle2 className="w-3 h-3" /> 1 number
-                  </span>
-                  <span className={`flex items-center gap-1 col-span-2 ${hasSpecialChar ? 'text-emerald-600 font-bold' : ''}`}>
-                    <CheckCircle2 className="w-3 h-3" /> 1 special character (@, #, $, %, etc.)
-                  </span>
-                </div>
+                {isPasswordHintOpen && !isPasswordValid && (
+                  <div
+                    id="registration-password-requirements"
+                    role="status"
+                    className="absolute left-0 top-full z-30 mt-2 w-full max-w-[290px] rounded-xl border border-[#008080]/25 bg-white p-3 shadow-xl animate-in fade-in slide-in-from-top-1 duration-150"
+                  >
+                    <p className="mb-2 text-[11px] font-bold text-slate-800">Password must include:</p>
+                    <div className="space-y-1.5 text-[11px]">
+                      {[
+                        { valid: hasMinLength, label: 'At least 8 characters' },
+                        { valid: hasUppercase, label: '1 uppercase letter (A–Z)' },
+                        { valid: hasLowercase, label: '1 lowercase letter (a–z)' },
+                        { valid: hasNumber, label: '1 number (0–9)' },
+                        { valid: hasSpecialChar, label: '1 special character (@, #, $, %, etc.)' },
+                      ].map((rule) => (
+                        <div key={rule.label} className={`flex items-center gap-2 ${rule.valid ? 'text-emerald-600' : 'text-rose-600'}`}>
+                          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold">
+                            {rule.valid ? '✓' : '✕'}
+                          </span>
+                          <span>{rule.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>
