@@ -44,7 +44,8 @@ async function invokeAdminRoute(
       method,
       headers: {
         'Content-Type': 'application/json',
-        Cookie: `access_token=${token}`,
+        Cookie: `access_token=${token}; csrf_token=test-csrf-token`,
+        'X-CSRF-Token': 'test-csrf-token',
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
