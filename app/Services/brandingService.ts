@@ -613,8 +613,12 @@ function validateSafeSvgFullBuffer(buffer: Buffer): { safe: boolean; reason?: st
   if (/(?:javascript|vbscript)\s*:/i.test(text) || /data\s*:\s*text\/html/i.test(text)) {
     return { safe: false, reason: 'SVG contains forbidden scriptable URI schemes.' };
   }
-  if (/expression\s*\(/i.test(text)) {
-    return { safe: false, reason: 'SVG contains forbidden CSS expression().' };
+  if (/expression\s*\(/i.test(text) || /@import\b|url\s*\(/i.test(text)) {
+    return { safe: false, reason: 'SVG contains external or executable CSS references.' };
+  }
+  if (/<!doctype|<!entity|<foreignobject\b|<style\b/i.test(text) ||
+      /(?:href|src)\s*=\s*['"]\s*(?:https?:|\/\/|file:|data:)/i.test(text)) {
+    return { safe: false, reason: 'SVG contains external resources or unsupported active content.' };
   }
 
   return { safe: true };
@@ -716,7 +720,7 @@ async function validateIcoBuffer(buf: Buffer): Promise<ParsedIcoResult> {
 
 export interface ValidatedBrandingAsset {
   buffer: Buffer;
-  ext: '.png' | '.svg' | '.webp' | '.ico';
+  ext: '.png' | '.webp' | '.ico';
   mimeType: string;
 }
 
@@ -782,7 +786,14 @@ export async function validateAndPrepareBrandingAsset(
     if (!svgCheck.safe) {
       throw new BrandingValidationError(svgCheck.reason || 'Unsafe or invalid SVG file.');
     }
-    return { buffer: fileBuffer, ext: '.svg', mimeType: 'image/svg+xml' };
+    // Convert accepted SVG to a raster PNG before public delivery; never serve
+    // user-controlled SVG markup from the branding origin.
+    try {
+      const png = await sharp(fileBuffer, { limitInputPixels: false }).png().toBuffer();
+      return { buffer: png, ext: '.png', mimeType: 'image/png' };
+    } catch {
+      throw new BrandingValidationError('SVG could not be safely rasterized.');
+    }
   }
 
   throw new BrandingValidationError(
