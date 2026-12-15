@@ -93,9 +93,11 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
     expect(sqliteSeller).toBeDefined();
     expect(sqliteSeller.role).toBe('seller');
 
-    // Published demo/backdoor identities are no longer created during startup.
-    expect(db.findUserByEmail('alex@armarketbd.com')).toBeUndefined();
-    expect(db.findUserByEmail('seller@armarketbd.com')).toBeUndefined();
+    // Legacy demo identities may remain in an existing database, but must be disabled.
+    for (const email of ['admin@armarket.com', 'alex@armarketbd.com', 'seller@armarketbd.com', 'admin@armarketbd.com']) {
+      const legacyAccount = db.findUserByEmail(email);
+      if (legacyAccount) expect(legacyAccount.is_banned).toBe(true);
+    }
   });
 
   it('4. Persistent Order History: customer order history and advance payments persist in SQLite', () => {
