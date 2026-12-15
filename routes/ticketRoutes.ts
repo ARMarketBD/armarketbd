@@ -1,7 +1,4 @@
 import { Router, Request, Response } from 'express';
-import fs from 'fs';
-import path from 'path';
-import crypto from 'crypto';
 import { db } from '../app/Repositories/db';
 import { authMiddleware, requirePermission, requireRole } from '../app/Http/Middleware/security';
 import multer from 'multer';
@@ -14,7 +11,6 @@ import {
 } from '../app/Services/imageOptimizationService';
 import { parsePaginationQuery, paginateArray } from '../app/Support/pagination';
 
-const ticketsUploadDir = ensureScopeDir('tickets');
 const upload = multer({ storage: multer.memoryStorage() });
 
 export const ticketRouter = Router();
@@ -64,11 +60,8 @@ ticketRouter.post('/', authMiddleware, upload.single('attachment'), async (req: 
           throw optErr;
         }
       } else {
-        const cleanExt = ext.replace(/[^a-z0-9.]/gi, '') || '.bin';
-        const safeName = `ticket-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${cleanExt}`;
-        const targetPath = path.join(ticketsUploadDir, safeName);
-        await fs.promises.writeFile(targetPath, req.file.buffer);
-        attachment_url = `/uploads/tickets/${safeName}`;
+        res.status(400).json({ success: false, error: 'Only validated image attachments are allowed.' });
+        return;
       }
     }
 
