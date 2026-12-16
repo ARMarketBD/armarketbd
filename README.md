@@ -47,12 +47,12 @@ flowchart TD
     I --> J[Media, KYC, and Notification Workers]
 ```
 
-## Core Engineering
+## Engineering
 
-- **Authorization:** Backend middleware enforces authentication, role checks, staff permissions, and CSRF protection.
-- **Storage abstraction:** FlyDrive provides local and S3-compatible storage, visibility controls, signed URLs, and test fakes.
-- **Secure media workflows:** Upload validation and background image/KYC processing keep private documents separate from public assets.
-- **Asynchronous processing:** WebSocket chat and background workers keep real-time communication and queued tasks separate from normal HTTP request handling.
+- **Authorization:** Middleware enforces roles, staff permissions, and CSRF protection.
+- **Storage:** FlyDrive supports local/S3 files, access controls, and signed URLs.
+- **Media security:** Validated uploads keep private KYC documents separate from public assets.
+- **Async processing:** Workers handle queued tasks; WebSockets power real-time chat.
 
 ## Performance
 
