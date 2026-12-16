@@ -6,11 +6,11 @@ AR Market BD brings product discovery, seller storefronts, customer accounts, or
 
 ## Core Features
 
-- **Authentication** — Who can sign in?
-- **Authorization** — What can they access?
-- **Multi-vendor Shop** — What can they buy or sell?
-- **Shop Market Feed** — What can they discover and engage with?
-- **Support & Operations** — How is the marketplace managed?
+- **Authentication** — Registration, secure sign-in, OTP verification, and account recovery.
+- **Authorization** — Role-based access and granular permissions for customers, sellers, staff, and administrators.
+- **Multi-vendor Shop** — Retail, wholesale, and importer stores with product listings, carts, checkout, and order tracking.
+- **Shop Market Feed** — Discover products and sellers, share posts, follow profiles, and engage with the marketplace community.
+- **Support & Operations** — Real-time chat, seller KYC, inventory, analytics, commissions, notifications, and IVR workflows.
 
 ## How It Works
 
