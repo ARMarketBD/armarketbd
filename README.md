@@ -14,9 +14,9 @@ AR Market BD brings product discovery, seller storefronts, customer accounts, or
 
 ## How It Works
 
-1. Visitors discover products, sellers, offers, and community content.
-2. Customers authenticate, manage carts, place orders, and track fulfilment; sellers manage their stores and products.
-3. Authorized staff manage marketplace operations, customer support, moderation, and platform workflows.
+- Visitors browse products, sellers, offers, and community posts.
+- Customers place and track orders; sellers manage stores and products.
+- Staff handle support, moderation, and marketplace operations.
 
 ## Live Preview
 
