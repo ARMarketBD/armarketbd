@@ -9,7 +9,7 @@ AR Market BD brings product discovery, seller storefronts, customer accounts, or
 - **Multi-vendor commerce:** Retail, wholesale, and importer product discovery, seller stores, carts, checkout, and order tracking.
 - **Role-based workspaces:** Customer, seller, staff, and administrator experiences with granular permissions.
 - **Market Feed:** Social-style posts, profiles, seller follows, discovery, notifications, and moderation.
-- **Accounts and security:** Registration, OTP, password recovery, optional two-factor authentication, token sessions, and account controls.
+- **Accounts and security:** Registration, OTP, optional two-factor authentication, token sessions, and account controls.
 - **Support and operations:** Real-time chat, seller KYC, inventory, analytics, commissions, notifications, and IVR workflows.
 
 ## How It Works
