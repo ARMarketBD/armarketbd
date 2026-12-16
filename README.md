@@ -6,17 +6,17 @@ AR Market BD brings product discovery, seller storefronts, customer accounts, or
 
 ## Core Features
 
-- **Multi-vendor commerce:** Retail, wholesale, and importer product discovery, seller stores, carts, checkout, and order tracking.
-- **Role-based workspaces:** Customer, seller, staff, and administrator experiences with granular permissions.
-- **Market Feed:** Social-style posts, profiles, seller follows, discovery, notifications, and moderation.
-- **Accounts and security:** Registration, OTP, optional two-factor authentication, token sessions, and account controls.
-- **Support and operations:** Real-time chat, seller KYC, inventory, analytics, commissions, notifications, and IVR workflows.
+- **Authentication** — Registration, secure sign-in, OTP verification, and account recovery options.
+- **Authorization** — Role-based access control and granular user permissions.
+- **Multi-vendor Shop** — Retail, wholesale, and importer storefronts with checkout and order tracking tools.
+- **Shop Market Feed** — Product discovery, seller updates, and community interaction features.
+- **Support & Operations** — Chat, KYC, inventory, analytics, and team notification tools.
 
 ## How It Works
 
-1. Visitors discover products, sellers, offers, and community content.
-2. Customers authenticate, manage carts, place orders, and track fulfilment; sellers manage their stores and products.
-3. Authorized staff manage marketplace operations, customer support, moderation, and platform workflows.
+- Visitors browse products, sellers, offers, and community posts.
+- Customers place and track orders; sellers manage stores and products.
+- Staff handle support, moderation, and marketplace operations.
 
 ## Live Preview
 
@@ -27,28 +27,32 @@ AR Market BD brings product discovery, seller storefronts, customer accounts, or
 
 ## Architecture
 
-The React/Vite frontend communicates with an Express API over HTTP and a WebSocket hub for real-time messaging. Backend services use Drizzle ORM with SQLite, FlyDrive storage for local and S3-compatible files, and background workers for media, KYC, and notification tasks.
+The React frontend sends requests to the Express API, while a WebSocket connection handles real-time chat. The API coordinates the application services, which:
+
+- Store application data in SQLite through Drizzle ORM.
+- Manage uploaded files with FlyDrive, using local or S3-compatible storage.
+- Send media, KYC, and notification tasks to background workers.
 
 ```mermaid
 flowchart TD
-    A[React / Vite Client] -->|REST| B[Express API]
-    A <-->|WebSocket| C[Chat Hub]
+    A[React Frontend] -->|HTTP API| B[Express API]
+    A <-->|Live Chat| C[WebSocket Hub]
     B --> D[Application Services]
     C --> D
     D --> E[Drizzle ORM]
-    E --> F[(SQLite)]
-    D --> G[FlyDrive Storage]
-    G --> H[Local / S3-compatible]
+    E --> F[(SQLite Database)]
+    D --> G[FlyDrive File Storage]
+    G --> H[Local or S3 Storage]
     D --> I[Background Queues]
-    I --> J[Media / KYC / Notification Workers]
+    I --> J[Media, KYC, and Notification Workers]
 ```
 
-## Core Engineering
+## Engineering
 
-- **Authorization:** Backend middleware enforces authentication, role checks, staff permissions, and CSRF protection.
-- **Storage abstraction:** FlyDrive provides local and S3-compatible storage, visibility controls, signed URLs, and test fakes.
-- **Secure media workflows:** Upload validation and background image/KYC processing keep private documents separate from public assets.
-- **Asynchronous processing:** WebSocket chat and background workers keep real-time communication and queued tasks separate from normal HTTP request handling.
+- **Authorization:** Middleware enforces roles, staff permissions, and CSRF protection.
+- **Storage:** FlyDrive supports local/S3 files, access controls, and signed URLs.
+- **Media security:** Validated uploads keep private KYC documents separate from public assets.
+- **Async processing:** Workers handle queued tasks; WebSockets power real-time chat.
 
 ## Performance
 
