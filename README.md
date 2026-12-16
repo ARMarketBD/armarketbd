@@ -27,20 +27,24 @@ AR Market BD brings product discovery, seller storefronts, customer accounts, or
 
 ## Architecture
 
-The React/Vite frontend communicates with an Express API over HTTP and a WebSocket hub for real-time messaging. Backend services use Drizzle ORM with SQLite, FlyDrive storage for local and S3-compatible files, and background workers for media, KYC, and notification tasks.
+The React frontend sends requests to the Express API, while a WebSocket connection handles real-time chat. The API coordinates the application services, which:
+
+- Store application data in SQLite through Drizzle ORM.
+- Manage uploaded files with FlyDrive, using local or S3-compatible storage.
+- Send media, KYC, and notification tasks to background workers.
 
 ```mermaid
 flowchart TD
-    A[React / Vite Client] -->|REST| B[Express API]
-    A <-->|WebSocket| C[Chat Hub]
+    A[React Frontend] -->|HTTP API| B[Express API]
+    A <-->|Live Chat| C[WebSocket Hub]
     B --> D[Application Services]
     C --> D
     D --> E[Drizzle ORM]
-    E --> F[(SQLite)]
-    D --> G[FlyDrive Storage]
-    G --> H[Local / S3-compatible]
+    E --> F[(SQLite Database)]
+    D --> G[FlyDrive File Storage]
+    G --> H[Local or S3 Storage]
     D --> I[Background Queues]
-    I --> J[Media / KYC / Notification Workers]
+    I --> J[Media, KYC, and Notification Workers]
 ```
 
 ## Core Engineering
