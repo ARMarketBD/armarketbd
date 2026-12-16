@@ -1,94 +1,105 @@
-# AR Market BD – Multi-Driver Filesystem (FlyDrive)
+# AR Market BD
 
-AR Market BD features a robust, Laravel-like multi-driver filesystem powered by modern **FlyDrive** (`flydrive`). It unifies public storefront assets, branding logos, badge files, ticket attachments, and private KYC vault storage behind a single `storage.disk(...)` API supporting both local filesystem storage and S3-compatible cloud storage (AWS S3, Cloudflare R2, MinIO).
+A multi-vendor marketplace connecting customers with retailers, wholesalers, and importers.
 
----
+AR Market BD brings product discovery, seller storefronts, customer accounts, order management, and marketplace operations into one platform. It combines commerce workflows with community features and role-specific workspaces for customers, sellers, staff, and administrators.
 
-## Configuration & Environment Variables
+## Core Features
 
-Configure your active filesystem drivers in `.env`:
+- **Multi-vendor commerce:** Retail, wholesale, and importer product discovery, seller stores, carts, checkout, and order tracking.
+- **Role-based workspaces:** Customer, seller, staff, and administrator experiences with granular permissions.
+- **Market Feed:** Social-style posts, profiles, seller follows, discovery, notifications, and moderation.
+- **Accounts and security:** Registration, OTP, optional two-factor authentication, token sessions, and account controls.
+- **Support and operations:** Real-time chat, seller KYC, inventory, analytics, commissions, notifications, and IVR workflows.
 
-```env
-# Default storage driver: local or s3
-FILESYSTEM_DISK="local"
+## How It Works
 
-# Public and Private named disk mappings
-FILESYSTEM_PUBLIC_DISK="local"
-FILESYSTEM_PRIVATE_DISK="private"
+1. Visitors discover products, sellers, offers, and community content.
+2. Customers authenticate, manage carts, place orders, and track fulfilment; sellers manage their stores and products.
+3. Authorized staff manage marketplace operations, customer support, moderation, and platform workflows.
 
-# Local storage root paths
-FILESYSTEM_LOCAL_ROOT="storage/uploads"
-FILESYSTEM_PRIVATE_ROOT="storage/private"
-FILESYSTEM_LOCAL_URL="/uploads"
+## Live Preview
 
-# S3 / S3-Compatible Object Storage (AWS S3, Cloudflare R2, MinIO)
-S3_BUCKET="my-armarket-bucket"
-S3_REGION="ap-south-1"
-S3_ACCESS_KEY_ID="your_access_key"
-S3_SECRET_ACCESS_KEY="your_secret_key"
-S3_ENDPOINT=""
-S3_FORCE_PATH_STYLE="false"
-S3_SUPPORTS_ACL="true"
-S3_CDN_URL=""
-S3_KEY_PREFIX=""
-S3_VISIBILITY="public"
+- **Demo:** Not published.
+- **Email:** Not published.
+- **Password:** Not published.
+- **Production:** https://armarketbd.com
+
+## Architecture
+
+The React/Vite frontend communicates with an Express API over HTTP and a WebSocket hub for real-time messaging. Backend services use Drizzle ORM with SQLite, FlyDrive storage for local and S3-compatible files, and background workers for media, KYC, and notification tasks.
+
+```mermaid
+flowchart TD
+    A[React / Vite Client] -->|REST| B[Express API]
+    A <-->|WebSocket| C[Chat Hub]
+    B --> D[Application Services]
+    C --> D
+    D --> E[Drizzle ORM]
+    E --> F[(SQLite)]
+    D --> G[FlyDrive Storage]
+    G --> H[Local / S3-compatible]
+    D --> I[Background Queues]
+    I --> J[Media / KYC / Notification Workers]
 ```
 
----
+## Core Engineering
 
-## Usage Examples
+- **Authorization:** Backend middleware enforces authentication, role checks, staff permissions, and CSRF protection.
+- **Storage abstraction:** FlyDrive provides local and S3-compatible storage, visibility controls, signed URLs, and test fakes.
+- **Secure media workflows:** Upload validation and background image/KYC processing keep private documents separate from public assets.
+- **Asynchronous processing:** WebSocket chat and background workers keep real-time communication and queued tasks separate from normal HTTP request handling.
 
-### 1. Basic Disk Operations (Laravel Storage Style)
+## Performance
 
-```typescript
-import { storage } from '../app/Services/storageService';
+No reproducible load-test benchmark results are currently published; figures are not estimated.
 
-// Write to default configured disk
-await storage.put('uploads/categories/banner.jpg', imageBuffer);
+| Users | Throughput | p95 Latency |
+| -----: | ---------: | ----------: |
+| Not measured | — | — |
 
-// Read file contents as string or buffer
-const content = await storage.disk('local').get('uploads/categories/banner.jpg');
-const buffer = await storage.disk('s3').getBuffer('products/item.avif');
+## Documentation
 
-// Check existence & delete
-const exists = await storage.exists('uploads/categories/banner.jpg');
-await storage.delete('uploads/categories/banner.jpg');
+- [Architecture](structure.md) — Current project structure and application responsibilities.
+- **Performance** — Benchmark documentation is not yet published.
+- [.env.example](.env.example) — Environment variables and configuration defaults.
+
+## Tech Stack
+
+| Layer | Technologies |
+| ----- | ------------ |
+| Backend | Node.js 22+, TypeScript, Express 4, WebSocket |
+| Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4 |
+| Database | SQLite, Drizzle ORM |
+| Infrastructure | FlyDrive, local filesystem, S3-compatible storage, Sharp, background workers |
+
+## Quick Start
+
+**Requirements:** Node.js 22+, npm, and a supported Node.js SQLite runtime.
+
+```bash
+# Clone
+git clone https://github.com/ARMarketBD/armarketbd.git
+cd armarketbd
+
+# Install
+npm install
+
+# Configure
+cp .env.example .env
+
+# Run
+npm run dev
 ```
 
-### 2. Private Storage & Signed URLs
+**Local:** http://localhost:3000 · **Live:** https://armarketbd.com
 
-```typescript
-// Access private storage (e.g. KYC verification vault)
-const privateDisk = storage.disk('private');
-await privateDisk.put('vault/seller-nid.avif', secureBuffer);
+### Testing
 
-// Generate presigned URL for S3 or HMAC-signed URL for local public storage
-const url = await storage.disk('s3').signedUrl('vault/seller-nid.avif', { expiresIn: '15 mins' });
+```bash
+npm test
 ```
 
-### 3. Testing with `storage.fake()` (Zero Real Network Calls)
+## License
 
-```typescript
-import { storage } from '../app/Services/storageService';
-
-// Swap disk with isolated temporary fake storage
-const fakeDisk = storage.fake('local');
-
-await fakeDisk.put('uploads/badges/badge-gold.png', goldBuffer);
-fakeDisk.assertExists('uploads/badges/badge-gold.png');
-
-// Clean up fake storage after tests
-storage.restore('local');
-```
-
-### 4. Extending Custom Drivers
-
-Register custom storage drivers on the fly without modifying core application code:
-
-```typescript
-storage.extend('custom-driver', (config, diskName) => {
-  return new CustomDriverImplementation(config);
-}, { diskName: 'customDisk', visibility: 'public' });
-
-const customDisk = storage.disk('customDisk');
-```
+AR Market BD does not currently include a published LICENSE file. The license terms must be confirmed before describing the project as MIT-licensed.
