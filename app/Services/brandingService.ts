@@ -1054,6 +1054,17 @@ export function saveMarketplaceGovernanceSettings(params: {
       ? JSON.stringify(validateFooterSocialLinksInput(footerSocialLinks))
       : existingRow.footer_social_links_json;
 
+  const validateRegisterImageUrl = (value: string | null | undefined, fieldLabel: string, existing: string | null) => {
+    if (value === undefined) return existing;
+    if (value === null || value === '') return null;
+    if (typeof value !== 'string' || !value.startsWith('/uploads/') || value.includes('..') || value.length > 500) {
+      throw new BrandingValidationError(`${fieldLabel} must be a valid uploaded image path.`, 400);
+    }
+    return value;
+  };
+  const nextRegisterWomanImageUrl = validateRegisterImageUrl(customerRegisterWomanImageUrl, 'Customer registration portrait', existingRow.customer_register_woman_image_url);
+  const nextRegisterMemorialImageUrl = validateRegisterImageUrl(customerRegisterMemorialImageUrl, 'Customer registration memorial image', existingRow.customer_register_memorial_image_url);
+
   sqlite
     .prepare(
       `UPDATE site_branding
@@ -1086,8 +1097,8 @@ export function saveMarketplaceGovernanceSettings(params: {
       nextContactEmail ?? null,
       nextContactHours ?? null,
       nextSocialLinksJson ?? null,
-      customerRegisterWomanImageUrl !== undefined ? customerRegisterWomanImageUrl : existingRow.customer_register_woman_image_url,
-      customerRegisterMemorialImageUrl !== undefined ? customerRegisterMemorialImageUrl : existingRow.customer_register_memorial_image_url,
+      nextRegisterWomanImageUrl,
+      nextRegisterMemorialImageUrl,
       actorLabel,
       nowIso
     );
