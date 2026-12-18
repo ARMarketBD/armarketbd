@@ -784,8 +784,7 @@ export default function App() {
     if (!user) {
       localStorage.setItem('ar_return_url', '/checkout');
       showToast('⚠️ Please sign in or register to complete your order.');
-      setAuthModalMode('signin');
-      setIsAuthOpen(true);
+      handleNavigatePage('login', '/login');
       return;
     }
     const added = handleAddToCart(product, quantity, attributes);
@@ -940,10 +939,7 @@ export default function App() {
 
         <AdminDashboardPage
           onNavigateHome={() => handleNavigatePage('home', '/')}
-          onOpenAuth={() => {
-            setAuthModalMode('signin');
-            setIsAuthOpen(true);
-          }}
+          onOpenAuth={() => handleNavigatePage('login', '/login')}
           onShowToast={showToast}
         />
 
@@ -1242,6 +1238,14 @@ export default function App() {
           <BecomeSellerPage
             onNavigatePage={handleNavigatePage}
             onOpenAuthModal={(mode = 'register') => {
+              if (mode === 'register') {
+                handleNavigatePage('register', '/register');
+                return;
+              }
+              if (mode === 'signin') {
+                handleNavigatePage('login', '/login');
+                return;
+              }
               setAuthModalMode(mode);
               setIsAuthOpen(true);
             }}
@@ -1312,10 +1316,7 @@ export default function App() {
               setSelectedProductId(product.id);
               handleNavigatePage('product-detail', `/product/${product.id}`);
             }}
-            onOpenAuth={() => {
-              setAuthModalMode('signin');
-              setIsAuthOpen(true);
-            }}
+            onOpenAuth={() => handleNavigatePage('login', '/login')}
             onJoinDiscussion={() => {
               setSelectedDiscussionPost(null);
               setIsDiscussionOpen(true);
@@ -1338,6 +1339,14 @@ export default function App() {
             onToggleWishlist={handleToggleWishlist}
             wishlistIds={wishlistIds}
             onOpenAuth={(mode = 'signin') => {
+              if (mode === 'signin') {
+                handleNavigatePage('login', '/login');
+                return;
+              }
+              if (mode === 'register') {
+                handleNavigatePage('register', '/register');
+                return;
+              }
               setAuthModalMode(mode);
               setIsAuthOpen(true);
             }}
@@ -1358,6 +1367,7 @@ export default function App() {
 
         {(activePage === 'login' || activePage === 'register' || activePage === 'verify') && (
           <AuthPage
+            key={activePage}
             initialMode={activePage === 'verify' ? 'verify' : activePage === 'register' ? 'register' : 'login'}
             onNavigateHome={() => handleNavigatePage('home', '/')}
             onNavigateAdmin={() => handleNavigatePage('admin', '/admin')}
@@ -1449,8 +1459,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       localStorage.setItem('ar_return_url', '/checkout');
-                      setAuthModalMode('signin');
-                      setIsAuthOpen(true);
+                      handleNavigatePage('login', '/login');
                     }}
                     className="w-full py-3 bg-[#008080] hover:bg-[#006666] text-white font-extrabold text-xs rounded-xl shadow-md transition-all cursor-pointer"
                   >
@@ -1460,8 +1469,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       localStorage.setItem('ar_return_url', '/checkout');
-                      setAuthModalMode('register');
-                      setIsAuthOpen(true);
+                      handleNavigatePage('register', '/register');
                     }}
                     className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all cursor-pointer"
                   >
@@ -1513,8 +1521,7 @@ export default function App() {
             setIsCartOpen(false);
             localStorage.setItem('ar_return_url', '/checkout');
             showToast('⚠️ Please sign in or register to proceed to checkout.');
-            setAuthModalMode('signin');
-            setIsAuthOpen(true);
+            handleNavigatePage('login', '/login');
             return;
           }
           setIsCartOpen(false);
