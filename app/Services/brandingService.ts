@@ -91,6 +91,8 @@ export interface SiteBranding {
   storefrontLogoUrl: string | null;
   invoiceLogoUrl: string | null;
   faviconUrl: string | null;
+  customerRegisterWomanImageUrl: string | null;
+  customerRegisterMemorialImageUrl: string | null;
   footerLegalLinks: FooterLegalLinkItem[];
   footerCopyrightText: string;
   footerBrandDescription: string;
@@ -139,6 +141,8 @@ interface SiteBrandingRow {
   storefront_logo_url: string | null;
   invoice_logo_url: string | null;
   favicon_url: string | null;
+  customer_register_woman_image_url: string | null;
+  customer_register_memorial_image_url: string | null;
   marketplace_active: number;
   marketplace_primary_value: string | null;
   marketplace_audit_notes: string | null;
@@ -525,6 +529,8 @@ function mapRowToBranding(row: SiteBrandingRow): SiteBranding {
     storefrontLogoUrl: row.storefront_logo_url || null,
     invoiceLogoUrl: row.invoice_logo_url || null,
     faviconUrl: row.favicon_url || null,
+    customerRegisterWomanImageUrl: row.customer_register_woman_image_url || null,
+    customerRegisterMemorialImageUrl: row.customer_register_memorial_image_url || null,
     footerLegalLinks: parseStoredFooterLinks(row.footer_legal_links_json),
     footerCopyrightText: copyrightText,
     footerBrandDescription: brandDescription,
@@ -987,6 +993,8 @@ export function saveMarketplaceGovernanceSettings(params: {
   footerContactEmail?: string;
   footerContactHours?: string;
   footerSocialLinks?: FooterSocialLinkItem[];
+  customerRegisterWomanImageUrl?: string | null;
+  customerRegisterMemorialImageUrl?: string | null;
   actor?: { id?: string; name?: string; email?: string; role?: string };
   ip?: string;
 }): MarketplaceAdminState {
@@ -1002,6 +1010,8 @@ export function saveMarketplaceGovernanceSettings(params: {
     footerContactEmail,
     footerContactHours,
     footerSocialLinks,
+    customerRegisterWomanImageUrl,
+    customerRegisterMemorialImageUrl,
     actor,
     ip,
   } = params;
@@ -1058,6 +1068,8 @@ export function saveMarketplaceGovernanceSettings(params: {
            footer_contact_email = ?,
            footer_contact_hours = ?,
            footer_social_links_json = ?,
+           customer_register_woman_image_url = ?,
+           customer_register_memorial_image_url = ?,
            updated_by = ?,
            updated_at = ?
        WHERE id = 'singleton'`
@@ -1074,6 +1086,8 @@ export function saveMarketplaceGovernanceSettings(params: {
       nextContactEmail ?? null,
       nextContactHours ?? null,
       nextSocialLinksJson ?? null,
+      customerRegisterWomanImageUrl !== undefined ? customerRegisterWomanImageUrl : existingRow.customer_register_woman_image_url,
+      customerRegisterMemorialImageUrl !== undefined ? customerRegisterMemorialImageUrl : existingRow.customer_register_memorial_image_url,
       actorLabel,
       nowIso
     );
