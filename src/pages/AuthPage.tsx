@@ -445,7 +445,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
             <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-[1] h-[42%] overflow-hidden">
               {siteBranding.customerRegisterMemorialImageUrl ? (
-                <img src={siteBranding.customerRegisterMemorialImageUrl} alt="National Martyrs’ Memorial" className="h-full w-full object-cover object-bottom opacity-90" />
+                <img src={`${siteBranding.customerRegisterMemorialImageUrl}${siteBranding.customerRegisterMemorialImageUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(siteBranding.updatedAt || '')}`} alt="National Martyrs’ Memorial" className="h-full w-full object-cover object-bottom opacity-90" />
               ) : (
                 <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent,#c5edf0)]">
                   <svg viewBox="0 0 800 300" className="h-full w-full" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -459,7 +459,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
             <div className="pointer-events-none absolute bottom-0 right-0 z-[2] flex h-[76%] w-[64%] items-end justify-end">
               {siteBranding.customerRegisterWomanImageUrl ? (
-                <img src={siteBranding.customerRegisterWomanImageUrl} alt="AR Market BD shopping" className="h-full max-w-full object-contain object-bottom drop-shadow-[0_15px_18px_rgba(0,70,75,.14)]" />
+                <img src={`${siteBranding.customerRegisterWomanImageUrl}${siteBranding.customerRegisterWomanImageUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(siteBranding.updatedAt || '')}`} alt="AR Market BD shopping" className="h-full max-w-full object-contain object-bottom drop-shadow-[0_15px_18px_rgba(0,70,75,.14)]" />
               ) : (
                 <div className="mb-12 mr-8 flex h-[290px] w-[240px] items-center justify-center rounded-[45%] bg-[#c6f0ef]/50 text-[#008f91]">
                   <ShoppingBag className="h-40 w-40 stroke-[1.2]" />
