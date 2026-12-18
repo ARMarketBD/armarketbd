@@ -414,97 +414,109 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       { valid: hasSpecialChar, label: '1 special character (@, #, $, %, etc.)' },
     ];
     return (
-      <main className="customer-register-shell relative min-h-screen overflow-hidden flex items-center justify-center px-3 py-5 sm:px-6 sm:py-8"
-        style={{ background: 'linear-gradient(135deg,#d8f7f4 0%,#f5fffd 48%,#c7f2ed 100%)' }}>
-        <div className="pointer-events-none absolute -top-36 left-[31%] h-72 w-72 rounded-full border-[34px] border-[#55cfc4]/45" />
-        <div className="pointer-events-none absolute -right-28 top-0 h-96 w-96 rounded-full border-[42px] border-[#008f87]/20" />
-        <div className="pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-[#009b91]" />
-        <div className="pointer-events-none absolute -bottom-32 left-[18%] h-64 w-[42rem] -rotate-6 rounded-[50%] bg-[#79e0d4]/70" />
-        <section className="relative z-10 grid w-full max-w-[1128px] grid-cols-1 overflow-hidden rounded-[30px] border border-white/80 bg-white shadow-[0_18px_60px_rgba(0,111,105,.18)] md:min-h-[1100px] md:grid-cols-[42%_58%]">
-          <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#fbffff] px-9 py-8 md:flex">
-            <div className="relative z-10">
-              <div className="mb-12 flex items-center gap-2.5">
-                <div className="relative flex h-14 w-14 items-center justify-center text-[#008f85]">
-                  <ShoppingBag className="h-12 w-12 stroke-[2.2]" />
-                  <span className="absolute -top-1 text-[9px] font-black">AR</span>
-                </div>
-                <div className="leading-none">
-                  <div className="whitespace-nowrap text-[30px] font-black tracking-tight text-[#071b3e]"><span className="italic text-[#079b8e]">AR</span> Market <span className="text-[#079b8e]">BD</span></div>
-                  <div className="mt-2 whitespace-nowrap text-[14px] font-semibold italic text-[#153e43]">Shop Smart • Live Better</div>
-                </div>
-              </div>
-              <h1 className="text-[37px] font-extrabold leading-[1.12] tracking-tight text-[#071b3e]">Welcome to<br/><span className="text-[#079b8e]">AR Market BD</span></h1>
-              <p className="mt-5 max-w-[390px] text-[21px] leading-[1.35] text-[#101a37]">Create your account and enjoy a better shopping experience!</p>
+      <main className="customer-register-shell relative min-h-screen overflow-hidden bg-[#eafaff] text-[#10243b]">
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,#f8feff_0%,#e4faff_52%,#d5f5f5_100%)]" />
+        <header className="relative z-20 flex min-h-[102px] items-center justify-between border-b-[3px] border-[#008f91] bg-white/95 px-6 py-4 shadow-sm sm:px-10 lg:px-[3.7%]">
+          <button type="button" onClick={onNavigateHome} className="flex items-center gap-3 text-left">
+            <span className="text-[54px] font-black italic leading-none tracking-[-9px] text-[#008f91]">AR</span>
+            <span className="block leading-tight">
+              <span className="block whitespace-nowrap text-[24px] font-extrabold tracking-tight text-[#087b80] sm:text-[29px]">AR Market BD</span>
+              <span className="mt-1 block text-[15px] font-medium text-[#42566d] sm:text-[18px]">Buy · Sell · Grow</span>
+            </span>
+          </button>
+          <div className="flex items-center gap-3 sm:gap-4">
+            <span className="hidden text-[15px] font-medium text-[#10243b] sm:inline sm:text-[16px]">Already have an account?</span>
+            <button type="button" onClick={() => { setMode('login'); setErrorMessage(null); setSuccessMessage(null); }} className="inline-flex h-[48px] items-center gap-2 rounded-xl border border-[#008f91] px-4 text-[16px] font-bold text-[#008f91] transition hover:bg-[#e9fbfa] sm:px-5">
+              <User className="h-5 w-5 fill-current" /> Login
+            </button>
+          </div>
+        </header>
+
+        <div className="relative z-10 mx-auto grid min-h-[calc(100vh-102px)] w-full max-w-[1800px] grid-cols-1 items-center gap-0 px-0 py-0 lg:grid-cols-[minmax(0,56%)_minmax(570px,44%)] lg:px-[1.8%] lg:py-7">
+          <aside className="relative hidden min-h-[820px] overflow-hidden px-8 py-10 lg:flex lg:flex-col lg:justify-between xl:px-12">
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_76%_5%,rgba(0,163,164,.15),transparent_34%),linear-gradient(120deg,rgba(226,250,255,.82),rgba(240,253,255,.68)_56%,rgba(210,246,247,.72))]" />
+            <div className="pointer-events-none absolute -right-16 -top-28 h-[390px] w-[390px] rounded-full bg-[#b8eff2]/45" />
+            <div className="pointer-events-none absolute -bottom-20 -left-20 h-[260px] w-[760px] rounded-[50%] bg-[#d8f6f8]/85" />
+            <div className="relative z-10 max-w-[590px]">
+              <h1 className="text-[44px] font-extrabold leading-[1.12] tracking-tight text-[#0b1d35] xl:text-[50px]">Join <span className="text-[#008f91]">AR Market BD</span></h1>
+              <p className="mt-4 max-w-[590px] text-[25px] font-semibold leading-tight text-[#10243b] xl:text-[28px]">Your Trusted Online Marketplace<br/>in Bangladesh</p>
+              <p className="mt-5 text-[20px] font-medium text-[#10243b]">Shop Smart <span className="mx-2 text-[#008f91]">•</span> Buy Better <span className="mx-2 text-[#008f91]">•</span> Grow Together</p>
             </div>
-            <div className="relative my-4 flex h-[420px] items-end justify-end overflow-hidden">
-              {siteBranding.customerRegisterMemorialImageUrl && (
-                <img src={siteBranding.customerRegisterMemorialImageUrl} alt="National Martyrs’ Memorial" className="absolute inset-x-0 bottom-0 z-0 h-[68%] w-full object-contain object-bottom opacity-90" />
-              )}
-              {siteBranding.customerRegisterWomanImageUrl ? (
-                <img src={siteBranding.customerRegisterWomanImageUrl} alt="AR Market BD customer shopping promotion" className="relative z-10 ml-auto h-full max-w-full object-contain object-bottom drop-shadow-[0_15px_12px_rgba(0,90,85,.16)]" />
+
+            <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-[1] h-[42%] overflow-hidden">
+              {siteBranding.customerRegisterMemorialImageUrl ? (
+                <img src={siteBranding.customerRegisterMemorialImageUrl} alt="National Martyrs’ Memorial" className="h-full w-full object-cover object-bottom opacity-90" />
               ) : (
-                <svg viewBox="0 0 440 330" role="img" aria-label="Shopping cart filled with shopping bags" className="relative z-10 h-full w-full drop-shadow-[0_15px_12px_rgba(0,90,85,.16)]">
-                  <defs><linearGradient id="registerCart" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#20c6b5"/><stop offset="1" stopColor="#008e86"/></linearGradient></defs>
-                  <path d="M112 120 L130 38 Q134 18 150 18 Q169 18 172 43 L179 120" fill="none" stroke="#164d63" strokeWidth="7" strokeLinecap="round"/>
-                  <path d="M202 119 L211 54 Q216 30 235 30 Q253 30 257 56 L266 119" fill="none" stroke="#164d63" strokeWidth="7" strokeLinecap="round"/>
-                  <path d="M275 135 L282 83 Q286 61 302 61 Q319 61 322 84 L329 135" fill="none" stroke="#164d63" strokeWidth="7" strokeLinecap="round"/>
-                  <path d="M75 93 L174 111 L160 231 L58 214 Z" fill="#08aa9d"/><path d="M164 113 L270 129 L260 250 L151 232 Z" fill="#f8ffff" stroke="#d5e9e7" strokeWidth="3"/>
-                  <path d="M267 139 L357 151 L348 251 L256 239 Z" fill="#09b6a8"/>
-                  <path d="M34 155 L388 172 L351 278 Q347 292 329 292 L88 278 Q72 276 67 260 Z" fill="url(#registerCart)" stroke="#008b83" strokeWidth="8" strokeLinejoin="round"/>
-                  <path d="M54 181 L369 195 M67 220 L356 232 M111 161 L104 270 M174 166 L168 276 M239 169 L235 283 M306 171 L301 286 M360 173 L344 286" stroke="#baf6ef" strokeWidth="7" opacity=".8"/>
-                  <path d="M87 284 L76 304 L320 318 L340 290" fill="none" stroke="#078d86" strokeWidth="13" strokeLinecap="round"/>
-                  <circle cx="103" cy="312" r="17" fill="#073b49"/><circle cx="103" cy="312" r="7" fill="#c7f7f2"/><circle cx="314" cy="318" r="17" fill="#073b49"/><circle cx="314" cy="318" r="7" fill="#c7f7f2"/>
-                  <path d="M381 103 l-7 -22 M402 112 l13 -19 M358 112 l-14 -15" stroke="#16b7a7" strokeWidth="8" strokeLinecap="round"/>
-                </svg>
+                <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent,#c5edf0)]">
+                  <svg viewBox="0 0 800 300" className="h-full w-full" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+                    <path d="M0 235 Q160 210 310 240 T800 230 V300 H0Z" fill="#a8dfe2" opacity=".55"/>
+                    <path d="M350 270 L400 65 L450 270 M370 270 L400 65 L430 270 M385 270 L400 65 L415 270" stroke="#83bfc5" strokeWidth="8" fill="none"/>
+                    <path d="M0 275 H800" stroke="#8ccbd0" strokeWidth="4"/>
+                  </svg>
+                </div>
               )}
             </div>
-            <div className="relative z-10 space-y-3.5 pb-1 text-[17px] text-[#0b1738]">
-              <div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#d8f8f3] text-[#078f86]"><ShieldCheck className="h-7 w-7"/></span>Secure &amp; Safe Shopping</div>
-              <div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#d8f8f3] text-[#078f86]"><Truck className="h-7 w-7"/></span>Fast Delivery</div>
-              <div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#d8f8f3] text-[#078f86]"><Headset className="h-7 w-7"/></span>24/7 Customer Support</div>
+
+            <div className="pointer-events-none absolute bottom-0 right-0 z-[2] flex h-[76%] w-[64%] items-end justify-end">
+              {siteBranding.customerRegisterWomanImageUrl ? (
+                <img src={siteBranding.customerRegisterWomanImageUrl} alt="AR Market BD shopping" className="h-full max-w-full object-contain object-bottom drop-shadow-[0_15px_18px_rgba(0,70,75,.14)]" />
+              ) : (
+                <div className="mb-12 mr-8 flex h-[290px] w-[240px] items-center justify-center rounded-[45%] bg-[#c6f0ef]/50 text-[#008f91]">
+                  <ShoppingBag className="h-40 w-40 stroke-[1.2]" />
+                </div>
+              )}
+            </div>
+
+            <div className="relative z-10 mt-auto flex max-w-[430px] flex-col gap-3 pb-5 pt-8 text-[19px] font-semibold text-[#10243b]">
+              <div className="flex items-center gap-4"><span className="flex h-[66px] w-[66px] shrink-0 items-center justify-center rounded-full bg-[#d1f2f3] text-[#008f91]"><ShoppingBag className="h-9 w-9"/></span><span>Wide Range<br/>of Products</span></div>
+              <div className="flex items-center gap-4"><span className="flex h-[66px] w-[66px] shrink-0 items-center justify-center rounded-full bg-[#d1f2f3] text-[#008f91]"><ShieldCheck className="h-9 w-9"/></span><span>Secure &amp; Trusted<br/>Platform</span></div>
+              <div className="flex items-center gap-4"><span className="flex h-[66px] w-[66px] shrink-0 items-center justify-center rounded-full bg-[#d1f2f3] text-[#008f91]"><Headset className="h-9 w-9"/></span><span>24/7 Customer<br/>Support</span></div>
             </div>
           </aside>
-          <div className="relative flex min-w-0 flex-col bg-white px-5 py-6 sm:px-8 sm:py-8 md:px-7 md:py-5">
-            <header className="mb-5 flex items-center justify-center gap-5 border-b border-[#e5f7f4] bg-[#f0fffc] px-2 pb-5 pt-1 md:-mx-7 md:mt-[-20px] md:px-7 md:pt-5">
-              <div className="flex h-[100px] w-[100px] shrink-0 items-center justify-center rounded-full bg-[#d8f8f3] text-[#078f86]"><User className="h-[65px] w-[65px] fill-current stroke-[1.3]"/></div>
-              <div>
-                <h2 className="text-[34px] font-extrabold leading-[1.05] tracking-tight text-[#07545a] sm:text-[39px]">Customer<br/>Registration</h2>
-                <p className="mt-4 text-[20px] font-medium text-[#111a3a]">Join AR Market BD today!</p>
-                <div className="mt-2 h-[6px] w-[108px] rounded-full bg-[#08a99c]"/>
+
+          <section className="relative z-10 mx-auto flex min-h-[calc(100vh-102px)] w-full max-w-[760px] items-center px-3 py-5 sm:px-6 lg:min-h-0 lg:px-0 lg:py-0">
+            <div className="w-full rounded-[22px] border border-white/90 bg-white/95 px-4 py-6 shadow-[0_12px_35px_rgba(0,93,110,.16)] sm:rounded-[26px] sm:px-7 sm:py-8 lg:px-9 lg:py-9">
+              <div className="mb-7 text-center">
+                <div className="mx-auto mb-3 flex h-[70px] w-[70px] items-center justify-center text-[#008f91]"><UserPlus className="h-[64px] w-[64px] fill-current stroke-white stroke-[1.2]"/></div>
+                <h2 className="text-[30px] font-extrabold leading-tight tracking-tight text-[#0b1d35] sm:text-[36px]">Customer Registration</h2>
+                <p className="mt-2 text-[17px] font-medium text-[#586d87] sm:text-[19px]">Create your account to start shopping</p>
               </div>
-            </header>
-            {errorMessage && <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700">{errorMessage}</div>}
-            {successMessage && <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-700">{successMessage}</div>}
-            <form onSubmit={handleRegisterSubmit} className="flex flex-1 flex-col gap-[18px]">
-              <div className="relative">
-                <User className="absolute left-7 top-1/2 h-8 w-8 -translate-y-1/2 text-[#596979]"/>
-                <input type="text" required value={name} onChange={e=>setName(e.target.value)} placeholder="Full Name" className="h-[74px] w-full rounded-[16px] border-2 border-[#cbd1d8] bg-white pl-[100px] pr-5 text-[22px] text-[#293449] outline-none placeholder:text-[#596071] focus:border-[#0aa99d]"/>
-              </div>
-              <div className="relative">
-                <Mail className="absolute left-7 top-1/2 h-8 w-8 -translate-y-1/2 fill-[#078f91] text-white"/>
-                <input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email Address" className="h-[74px] w-full rounded-[16px] border-2 border-[#cbd1d8] bg-white pl-[100px] pr-5 text-[22px] text-[#293449] outline-none placeholder:text-[#596071] focus:border-[#0aa99d]"/>
-              </div>
-              <div className="relative">
-                <Phone className="absolute left-7 top-1/2 h-8 w-8 -translate-y-1/2 fill-[#078f91] text-[#078f91]"/>
-                <input type="tel" required maxLength={10} value={phoneDigits} onChange={handleMobileNumberChange} placeholder="Mobile Number" className="h-[74px] w-full rounded-[16px] border-2 border-[#cbd1d8] bg-white pl-[100px] pr-5 text-[22px] text-[#293449] outline-none placeholder:text-[#596071] focus:border-[#0aa99d]"/>
-              </div>
-              <div className="relative">
-                <Lock className="absolute left-7 top-1/2 h-8 w-8 -translate-y-1/2 text-[#078f91]"/>
-                <input type={showPassword?'text':'password'} required value={password} onFocus={()=>setIsPasswordHintOpen(!isPasswordValid)} onBlur={()=>setIsPasswordHintOpen(false)} onChange={e=>{setPassword(e.target.value);setIsPasswordHintOpen(!(e.target.value.length>=8&&/[A-Z]/.test(e.target.value)&&/[a-z]/.test(e.target.value)&&/[0-9]/.test(e.target.value)&&/[^\w\s]|_/.test(e.target.value)));}} placeholder="Set Password" className="h-[74px] w-full rounded-[16px] border-2 border-[#0aa99d] bg-white pl-[100px] pr-[76px] text-[22px] text-[#293449] outline-none placeholder:text-[#596071]"/>
-                <button type="button" onClick={()=>setShowPassword(v=>!v)} className="absolute right-6 top-1/2 -translate-y-1/2 text-[#596071]">{showPassword?<Eye className="h-8 w-8"/>:<EyeOff className="h-8 w-8"/>}</button>
-                {isPasswordHintOpen && !isPasswordValid && <div id="registration-password-requirements" className="absolute left-[76px] top-[78px] z-30 w-[min(340px,calc(100vw-120px))] rounded-[15px] border-2 border-[#66c9bf] bg-white p-4 shadow-[0_8px_24px_rgba(0,128,128,.18)]"><p className="mb-2 font-bold text-[#08766e]">Password must include:</p><div className="space-y-1 text-[14px]">{passwordRules.map(rule=><div key={rule.label} className="flex items-center gap-2 text-[#17213b]"><span className={`flex h-5 w-5 items-center justify-center rounded-full text-[12px] font-bold text-white ${rule.valid?'bg-[#14b981]':'bg-[#e45b68]'}`}>{rule.valid?'✓':'✕'}</span>{rule.label}</div>)}</div></div>}
-              </div>
-              <div className="relative">
-                <Lock className="absolute left-7 top-1/2 h-8 w-8 -translate-y-1/2 text-[#078f91]"/>
-                <input type={showConfirmPassword?'text':'password'} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Confirm Password" className="h-[74px] w-full rounded-[16px] border-2 border-[#cbd1d8] bg-white pl-[100px] pr-[76px] text-[22px] text-[#293449] outline-none placeholder:text-[#596071] focus:border-[#0aa99d]"/>
-                <button type="button" onClick={()=>setShowConfirmPassword(v=>!v)} className="absolute right-6 top-1/2 -translate-y-1/2 text-[#596071]">{showConfirmPassword?<Eye className="h-8 w-8"/>:<EyeOff className="h-8 w-8"/>}</button>
-              </div>
-              <button type="submit" disabled={loading || !isPasswordValid} className="mt-1 flex h-[84px] w-full items-center justify-center gap-5 rounded-[18px] bg-gradient-to-r from-[#009b91] to-[#079d91] text-[25px] font-extrabold text-white shadow-sm transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"><UserPlus className="h-10 w-10 fill-white"/> {loading?'Verifying...':'Verify & Register'} <ArrowRight className="h-8 w-8"/></button>
-            </form>
-            <div className="mt-5 border-t-2 border-[#d6dbe0] pt-5 text-center text-[19px] text-[#111a3a]">Already have an account? <button type="button" onClick={()=>{setMode('login');setErrorMessage(null);setSuccessMessage(null);}} className="font-extrabold text-[#078f86] hover:underline">Sign In <ArrowRight className="inline h-6 w-6"/></button></div>
-          </div>
-        </section>
-        <style>{`@media(max-width:767px){.customer-register-shell{min-height:calc(100vh - 64px)!important;padding:12px!important}.customer-register-shell section{max-width:560px!important;min-height:0!important;border-radius:22px!important}.customer-register-shell section>div{padding:20px 16px!important}.customer-register-shell header{gap:12px!important}.customer-register-shell header>div:first-child{height:68px!important;width:68px!important}.customer-register-shell header h2{font-size:26px!important}.customer-register-shell header p{font-size:15px!important;margin-top:8px!important}.customer-register-shell form{gap:13px!important}.customer-register-shell form input{height:60px!important;font-size:17px!important;padding-left:70px!important}.customer-register-shell form svg{left:20px!important;height:24px!important;width:24px!important}.customer-register-shell form button svg{left:auto!important}.customer-register-shell form>button{height:66px!important;font-size:19px!important}.customer-register-shell>div{display:none!important}}`}</style>
+
+              {errorMessage && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{errorMessage}</div>}
+              {successMessage && <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{successMessage}</div>}
+
+              <form onSubmit={handleRegisterSubmit} className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
+                <div className="relative">
+                  <User className="pointer-events-none absolute left-5 top-1/2 h-6 w-6 -translate-y-1/2 text-[#71869b]"/>
+                  <input type="text" autoComplete="name" required value={name} onChange={e=>setName(e.target.value)} placeholder="Full Name *" className="h-[60px] w-full rounded-[13px] border border-[#d3dee8] bg-white pl-[64px] pr-4 text-[17px] text-[#293449] outline-none transition placeholder:text-[#5c7089] focus:border-[#079b9a] focus:ring-2 focus:ring-[#079b9a]/10"/>
+                </div>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-5 top-1/2 h-6 w-6 -translate-y-1/2 text-[#71869b]"/>
+                  <input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email Address *" className="h-[60px] w-full rounded-[13px] border border-[#d3dee8] bg-white pl-[64px] pr-4 text-[17px] text-[#293449] outline-none transition placeholder:text-[#5c7089] focus:border-[#079b9a] focus:ring-2 focus:ring-[#079b9a]/10"/>
+                </div>
+                <div className="relative sm:col-span-2">
+                  <Phone className="pointer-events-none absolute left-5 top-1/2 h-6 w-6 -translate-y-1/2 text-[#71869b]"/>
+                  <input type="tel" autoComplete="tel-national" inputMode="numeric" required maxLength={10} value={phoneDigits} onChange={handleMobileNumberChange} placeholder="Mobile Number *" className="h-[60px] w-full rounded-[13px] border border-[#d3dee8] bg-white pl-[64px] pr-4 text-[17px] text-[#293449] outline-none transition placeholder:text-[#5c7089] focus:border-[#079b9a] focus:ring-2 focus:ring-[#079b9a]/10"/>
+                </div>
+                <div className="relative sm:col-span-2">
+                  <Lock className="pointer-events-none absolute left-5 top-1/2 h-6 w-6 -translate-y-1/2 text-[#71869b]"/>
+                  <input type={showPassword?'text':'password'} autoComplete="new-password" required value={password} onFocus={()=>setIsPasswordHintOpen(true)} onBlur={()=>setIsPasswordHintOpen(false)} onChange={e=>{setPassword(e.target.value);setIsPasswordHintOpen(true);}} placeholder="Password *" aria-describedby={isPasswordHintOpen?'registration-password-requirements':undefined} className="h-[60px] w-full rounded-[13px] border border-[#d3dee8] bg-white pl-[64px] pr-[58px] text-[17px] text-[#293449] outline-none transition placeholder:text-[#5c7089] focus:border-[#079b9a] focus:ring-2 focus:ring-[#079b9a]/10"/>
+                  <button type="button" aria-label={showPassword?'Hide password':'Show password'} onClick={()=>setShowPassword(v=>!v)} className="absolute right-5 top-1/2 -translate-y-1/2 text-[#71869b]">{showPassword?<Eye className="h-5 w-5"/>:<EyeOff className="h-5 w-5"/>}</button>
+                  {isPasswordHintOpen && <div id="registration-password-requirements" className="absolute left-2 right-2 top-[64px] z-30 rounded-[13px] border border-[#b9e3e0] bg-white p-3.5 shadow-[0_8px_24px_rgba(0,128,128,.16)] sm:left-4 sm:right-4"><p className="mb-2 text-sm font-bold text-[#08766e]">Password must include:</p><div className="grid grid-cols-1 gap-1 text-[13px] sm:grid-cols-2">{passwordRules.map(rule=><div key={rule.label} className="flex items-center gap-2 text-[#17213b]"><span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white ${rule.valid?'bg-[#14b981]':'bg-[#e45b68]'}`}>{rule.valid?'✓':'✕'}</span>{rule.label}</div>)}</div></div>}
+                </div>
+                <div className="relative sm:col-span-2">
+                  <Lock className="pointer-events-none absolute left-5 top-1/2 h-6 w-6 -translate-y-1/2 text-[#71869b]"/>
+                  <input type={showConfirmPassword?'text':'password'} autoComplete="new-password" required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Confirm Password *" className="h-[60px] w-full rounded-[13px] border border-[#d3dee8] bg-white pl-[64px] pr-[58px] text-[17px] text-[#293449] outline-none transition placeholder:text-[#5c7089] focus:border-[#079b9a] focus:ring-2 focus:ring-[#079b9a]/10"/>
+                  <button type="button" aria-label={showConfirmPassword?'Hide confirm password':'Show confirm password'} onClick={()=>setShowConfirmPassword(v=>!v)} className="absolute right-5 top-1/2 -translate-y-1/2 text-[#71869b]">{showConfirmPassword?<Eye className="h-5 w-5"/>:<EyeOff className="h-5 w-5"/>}</button>
+                </div>
+                <button type="submit" disabled={loading || !isPasswordValid} className="mt-1 flex h-[62px] w-full items-center justify-center gap-3 rounded-[14px] bg-gradient-to-r from-[#008f91] to-[#079b98] text-[19px] font-extrabold text-white shadow-sm transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2"><UserPlus className="h-6 w-6"/> {loading?'Creating Account...':'Create Account'}</button>
+              </form>
+
+              <div className="my-5 flex items-center gap-4 text-[16px] font-medium text-[#63758b]"><span className="h-px flex-1 bg-[#d5e0e8]"/><span>or</span><span className="h-px flex-1 bg-[#d5e0e8]"/></div>
+              <div className="flex items-center justify-center gap-2 rounded-[14px] bg-[#e8f8f7] px-3 py-3 text-center text-[14px] font-medium text-[#08777b]"><ShieldCheck className="h-5 w-5 shrink-0 fill-[#078f91] text-white"/>Your information is safe with us</div>
+            </div>
+          </section>
+        </div>
       </main>
     );
   }
