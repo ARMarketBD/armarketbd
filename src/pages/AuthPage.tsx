@@ -436,12 +436,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <h1 className="text-[37px] font-extrabold leading-[1.12] tracking-tight text-[#071b3e]">Welcome to<br/><span className="text-[#079b8e]">AR Market BD</span></h1>
               <p className="mt-5 max-w-[390px] text-[21px] leading-[1.35] text-[#101a37]">Create your account and enjoy a better shopping experience!</p>
             </div>
-            <div className="relative my-4 flex h-[420px] items-end justify-center overflow-hidden">
+            <div className="relative my-4 flex h-[420px] items-end justify-end overflow-hidden">
               {siteBranding.customerRegisterMemorialImageUrl && (
                 <img src={siteBranding.customerRegisterMemorialImageUrl} alt="National Martyrs’ Memorial" className="absolute inset-x-0 bottom-0 z-0 h-[68%] w-full object-contain object-bottom opacity-90" />
               )}
               {siteBranding.customerRegisterWomanImageUrl ? (
-                <img src={siteBranding.customerRegisterWomanImageUrl} alt="AR Market BD customer shopping promotion" className="relative z-10 h-full max-w-full object-contain object-bottom drop-shadow-[0_15px_12px_rgba(0,90,85,.16)]" />
+                <img src={siteBranding.customerRegisterWomanImageUrl} alt="AR Market BD customer shopping promotion" className="relative z-10 ml-auto h-full max-w-full object-contain object-bottom drop-shadow-[0_15px_12px_rgba(0,90,85,.16)]" />
               ) : (
                 <svg viewBox="0 0 440 330" role="img" aria-label="Shopping cart filled with shopping bags" className="relative z-10 h-full w-full drop-shadow-[0_15px_12px_rgba(0,90,85,.16)]">
                   <defs><linearGradient id="registerCart" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#20c6b5"/><stop offset="1" stopColor="#008e86"/></linearGradient></defs>
