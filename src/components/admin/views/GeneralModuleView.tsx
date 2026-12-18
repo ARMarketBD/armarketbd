@@ -64,6 +64,7 @@ import {
   SiteBranding,
   SocialPlatform,
   fetchAdminMarketplaceSettings,
+  fetchSiteBranding,
   getCachedSiteBranding,
   resetBrandingLogo,
   saveAdminMarketplaceSettings,
@@ -960,8 +961,18 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
           ? { customerRegisterWomanImageUrl: uploaded.url }
           : { customerRegisterMemorialImageUrl: uploaded.url }
       );
-      setBranding(next.branding);
-      onShowToast(kind === 'woman' ? 'Customer registration portrait updated.' : 'Customer registration memorial image updated.');
+      // Re-read the public branding projection after saving so the customer page
+      // receives the exact persisted URLs, not only the admin-side optimistic state.
+      const publicBranding = await fetchSiteBranding(true);
+      const savedUrl = kind === 'woman'
+        ? publicBranding.customerRegisterWomanImageUrl
+        : publicBranding.customerRegisterMemorialImageUrl;
+      const expectedUrl = kind === 'woman' ? uploaded.url : uploaded.url;
+      if (!savedUrl || savedUrl !== expectedUrl) {
+        throw new Error('Image uploaded, but the saved registration image could not be confirmed. Please retry.');
+      }
+      setBranding({ ...next.branding, ...publicBranding });
+      onShowToast(kind === 'woman' ? 'Customer registration portrait uploaded and published.' : 'Customer registration memorial image uploaded and published.');
     } catch (err: any) {
       onShowToast(err?.message || 'Customer registration image upload failed.');
     } finally {
