@@ -293,6 +293,7 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
   const [editingSocialLink, setEditingSocialLink] = useState<FooterSocialLinkItem | null>(null);
   const [presetSocialPlatform, setPresetSocialPlatform] = useState<SocialPlatform>('facebook');
   const [savingSocialModal, setSavingSocialModal] = useState(false);
+  const [registerImageUploading, setRegisterImageUploading] = useState<'woman' | 'memorial' | null>(null);
 
   // Sub-tab for Social & Footer vs Slider Settings
   const [socialSubTab, setSocialSubTab] = useState<'social-footer' | 'slider-settings'>(() => {
@@ -937,6 +938,34 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
       onShowToast(msg);
     } finally {
       setUploadingSlot(null);
+    }
+  };
+
+  const handleCustomerRegisterImageUpload = async (
+    kind: 'woman' | 'memorial',
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!isSupportedImageFile(file, false)) {
+      onShowToast('Please select a valid image file (PNG, JPG, WebP, or AVIF).');
+      return;
+    }
+    setRegisterImageUploading(kind);
+    try {
+      const uploaded = await uploadOptimizedImage(file, 'banners');
+      const next = await saveAdminMarketplaceSettings(
+        kind === 'woman'
+          ? { customerRegisterWomanImageUrl: uploaded.url }
+          : { customerRegisterMemorialImageUrl: uploaded.url }
+      );
+      setBranding(next.branding);
+      onShowToast(kind === 'woman' ? 'Customer registration portrait updated.' : 'Customer registration memorial image updated.');
+    } catch (err: any) {
+      onShowToast(err?.message || 'Customer registration image upload failed.');
+    } finally {
+      setRegisterImageUploading(null);
     }
   };
 
@@ -1833,6 +1862,34 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   </div>
                 );
               })}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-5">
+            <div className="pb-4 border-b border-slate-100">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2"><ImageIcon className="w-4 h-4 text-[#008080]" /> Customer Registration Banner Images</h3>
+              <p className="mt-1 text-xs text-slate-500">These two images appear only on the desktop Customer Registration page. Mobile devices show the form only.</p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {([
+                { key: 'woman' as const, title: 'Customer Registration Portrait', url: branding.customerRegisterWomanImageUrl, hint: 'Recommended: vertical transparent/portrait image, WebP or PNG.' },
+                { key: 'memorial' as const, title: 'National Martyrs’ Memorial Background', url: branding.customerRegisterMemorialImageUrl, hint: 'Recommended: wide landscape image of the memorial.' },
+              ]).map((item) => (
+                <div key={item.key} className="rounded-xl border border-slate-200 p-4 space-y-3">
+                  <div className="text-sm font-semibold text-slate-800">{item.title}</div>
+                  <div className="h-40 rounded-lg bg-[#effaf9] border border-slate-100 overflow-hidden flex items-center justify-center">
+                    {item.url ? <img src={item.url} alt={item.title} className="w-full h-full object-contain" /> : <span className="text-xs text-slate-400">No image uploaded · Default artwork will show</span>}
+                  </div>
+                  <p className="text-[11px] text-slate-500">{item.hint}</p>
+                  {canEdit ? (
+                    <label className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-white cursor-pointer ${registerImageUploading === item.key ? 'bg-slate-400 pointer-events-none' : 'bg-[#008080] hover:bg-[#006666]'}`}>
+                      {registerImageUploading === item.key ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                      {registerImageUploading === item.key ? 'Uploading…' : item.url ? 'Replace Image' : 'Upload Image'}
+                      <input type="file" accept="image/png,image/jpeg,image/webp,image/avif" className="sr-only" disabled={registerImageUploading !== null} onChange={(event) => handleCustomerRegisterImageUpload(item.key, event)} />
+                    </label>
+                  ) : <span className="text-xs text-slate-400">Read-only view</span>}
+                </div>
+              ))}
             </div>
           </div>
 
