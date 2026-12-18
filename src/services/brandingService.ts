@@ -101,6 +101,8 @@ export interface SiteBranding {
   storefrontLogoUrl: string | null;
   invoiceLogoUrl: string | null;
   faviconUrl: string | null;
+  customerRegisterWomanImageUrl: string | null;
+  customerRegisterMemorialImageUrl: string | null;
   footerLegalLinks: FooterLegalLinkItem[];
   footerCopyrightText: string;
   footerBrandDescription: string;
@@ -134,6 +136,8 @@ const DEFAULT_BRANDING: SiteBranding = {
   storefrontLogoUrl: null,
   invoiceLogoUrl: null,
   faviconUrl: null,
+  customerRegisterWomanImageUrl: null,
+  customerRegisterMemorialImageUrl: null,
   footerLegalLinks: DEFAULT_FOOTER_LEGAL_LINKS.map((item) => ({ ...item })),
   footerCopyrightText: DEFAULT_FOOTER_COPYRIGHT_TEXT,
   footerBrandDescription: DEFAULT_FOOTER_BRAND_DESCRIPTION,
@@ -338,6 +342,8 @@ export function normalizeBranding(input?: Partial<SiteBranding> | null): SiteBra
     storefrontLogoUrl: input?.storefrontLogoUrl ? String(input.storefrontLogoUrl) : null,
     invoiceLogoUrl: input?.invoiceLogoUrl ? String(input.invoiceLogoUrl) : null,
     faviconUrl: input?.faviconUrl ? String(input.faviconUrl) : null,
+    customerRegisterWomanImageUrl: input?.customerRegisterWomanImageUrl ? String(input.customerRegisterWomanImageUrl) : null,
+    customerRegisterMemorialImageUrl: input?.customerRegisterMemorialImageUrl ? String(input.customerRegisterMemorialImageUrl) : null,
     footerLegalLinks: normalizeFooterLegalLinks(input?.footerLegalLinks),
     footerCopyrightText: rawCopyright || DEFAULT_FOOTER_COPYRIGHT_TEXT,
     footerBrandDescription: rawDescription || DEFAULT_FOOTER_BRAND_DESCRIPTION,
@@ -466,6 +472,8 @@ export async function saveAdminMarketplaceSettings(payload: {
   footerContactEmail?: string;
   footerContactHours?: string;
   footerSocialLinks?: FooterSocialLinkItem[];
+  customerRegisterWomanImageUrl?: string | null;
+  customerRegisterMemorialImageUrl?: string | null;
 } = {}): Promise<MarketplaceAdminState> {
   const res = await secureFetch('/api/admin/marketplace-settings', {
     method: 'POST',
