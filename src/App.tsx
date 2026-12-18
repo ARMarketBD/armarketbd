@@ -1383,10 +1383,7 @@ export default function App() {
           <ProtectedRoute
             allowedRoles={['seller', 'admin']}
             onNavigateHome={() => handleNavigatePage('home', '/')}
-            onOpenAuth={() => {
-              setAuthModalMode('signin');
-              setIsAuthOpen(true);
-            }}
+            onOpenAuth={() => handleNavigatePage('login', '/login')}
           >
             <SellerDashboardPage
               onNavigateHome={() => handleNavigatePage('home', '/')}
@@ -1400,10 +1397,7 @@ export default function App() {
           <ProtectedRoute
             allowedRoles={['seller', 'admin']}
             onNavigateHome={() => handleNavigatePage('home', '/')}
-            onOpenAuth={() => {
-              setAuthModalMode('signin');
-              setIsAuthOpen(true);
-            }}
+            onOpenAuth={() => handleNavigatePage('login', '/login')}
           >
             <AddProductPage
               onBackToDashboard={() => {
@@ -1425,10 +1419,7 @@ export default function App() {
           <ProtectedRoute
             allowedRoles={['buyer', 'admin']}
             onNavigateHome={() => handleNavigatePage('home', '/')}
-            onOpenAuth={() => {
-              setAuthModalMode('signin');
-              setIsAuthOpen(true);
-            }}
+            onOpenAuth={() => handleNavigatePage('login', '/login')}
           >
             <CustomerDashboardPage
               onNavigateHome={() => handleNavigatePage('home', '/')}
