@@ -615,6 +615,8 @@ export const siteBrandingTable = sqliteTable('site_branding', {
   storefront_logo_url: text('storefront_logo_url'),
   invoice_logo_url: text('invoice_logo_url'),
   favicon_url: text('favicon_url'),
+  customer_register_woman_image_url: text('customer_register_woman_image_url'),
+  customer_register_memorial_image_url: text('customer_register_memorial_image_url'),
   marketplace_active: integer('marketplace_active').notNull().default(1),
   marketplace_primary_value: text('marketplace_primary_value').notNull(),
   marketplace_audit_notes: text('marketplace_audit_notes').notNull(),
