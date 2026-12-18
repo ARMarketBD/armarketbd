@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authApi } from '../services/authApi';
+import { useSiteBranding } from '../hooks/useSiteBranding';
 import { OtpInputBoxes } from '../components/OtpInputBoxes';
 
 interface AuthPageProps {
@@ -41,6 +42,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   onShowToast,
 }) => {
   const { user, isAuthenticated, login, login2FA, register, verifyRegistrationOtp, resendOtp, verifyEmail, fetchDevEmails } = useAuth();
+  const siteBranding = useSiteBranding();
 
   const [mode, setMode] = useState<'login' | 'register' | 'register_otp' | '2fa' | 'forgot' | 'forgot_otp' | 'reset' | 'verify'>(
     initialMode === 'verify' ? 'verify' : initialMode === 'register' ? 'register' : initialMode === 'forgot' ? 'forgot' : 'login'
@@ -434,21 +436,27 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <h1 className="text-[37px] font-extrabold leading-[1.12] tracking-tight text-[#071b3e]">Welcome to<br/><span className="text-[#079b8e]">AR Market BD</span></h1>
               <p className="mt-5 max-w-[390px] text-[21px] leading-[1.35] text-[#101a37]">Create your account and enjoy a better shopping experience!</p>
             </div>
-            <div className="relative my-4 flex h-[330px] items-center justify-center">
-              <div className="absolute right-2 top-2 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#079b8e] text-white shadow-lg"><span className="text-3xl">♥</span></div>
-              <svg viewBox="0 0 440 330" role="img" aria-label="Shopping cart filled with shopping bags" className="h-full w-full drop-shadow-[0_15px_12px_rgba(0,90,85,.16)]">
-                <defs><linearGradient id="registerCart" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#20c6b5"/><stop offset="1" stopColor="#008e86"/></linearGradient></defs>
-                <path d="M112 120 L130 38 Q134 18 150 18 Q169 18 172 43 L179 120" fill="none" stroke="#164d63" strokeWidth="7" strokeLinecap="round"/>
-                <path d="M202 119 L211 54 Q216 30 235 30 Q253 30 257 56 L266 119" fill="none" stroke="#164d63" strokeWidth="7" strokeLinecap="round"/>
-                <path d="M275 135 L282 83 Q286 61 302 61 Q319 61 322 84 L329 135" fill="none" stroke="#164d63" strokeWidth="7" strokeLinecap="round"/>
-                <path d="M75 93 L174 111 L160 231 L58 214 Z" fill="#08aa9d"/><path d="M164 113 L270 129 L260 250 L151 232 Z" fill="#f8ffff" stroke="#d5e9e7" strokeWidth="3"/>
-                <path d="M267 139 L357 151 L348 251 L256 239 Z" fill="#09b6a8"/>
-                <path d="M34 155 L388 172 L351 278 Q347 292 329 292 L88 278 Q72 276 67 260 Z" fill="url(#registerCart)" stroke="#008b83" strokeWidth="8" strokeLinejoin="round"/>
-                <path d="M54 181 L369 195 M67 220 L356 232 M111 161 L104 270 M174 166 L168 276 M239 169 L235 283 M306 171 L301 286 M360 173 L344 286" stroke="#baf6ef" strokeWidth="7" opacity=".8"/>
-                <path d="M87 284 L76 304 L320 318 L340 290" fill="none" stroke="#078d86" strokeWidth="13" strokeLinecap="round"/>
-                <circle cx="103" cy="312" r="17" fill="#073b49"/><circle cx="103" cy="312" r="7" fill="#c7f7f2"/><circle cx="314" cy="318" r="17" fill="#073b49"/><circle cx="314" cy="318" r="7" fill="#c7f7f2"/>
-                <path d="M381 103 l-7 -22 M402 112 l13 -19 M358 112 l-14 -15" stroke="#16b7a7" strokeWidth="8" strokeLinecap="round"/>
-              </svg>
+            <div className="relative my-4 flex h-[420px] items-end justify-center overflow-hidden">
+              {siteBranding.customerRegisterMemorialImageUrl && (
+                <img src={siteBranding.customerRegisterMemorialImageUrl} alt="National Martyrs’ Memorial" className="absolute inset-x-0 bottom-0 z-0 h-[68%] w-full object-contain object-bottom opacity-90" />
+              )}
+              {siteBranding.customerRegisterWomanImageUrl ? (
+                <img src={siteBranding.customerRegisterWomanImageUrl} alt="AR Market BD customer shopping promotion" className="relative z-10 h-full max-w-full object-contain object-bottom drop-shadow-[0_15px_12px_rgba(0,90,85,.16)]" />
+              ) : (
+                <svg viewBox="0 0 440 330" role="img" aria-label="Shopping cart filled with shopping bags" className="relative z-10 h-full w-full drop-shadow-[0_15px_12px_rgba(0,90,85,.16)]">
+                  <defs><linearGradient id="registerCart" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#20c6b5"/><stop offset="1" stopColor="#008e86"/></linearGradient></defs>
+                  <path d="M112 120 L130 38 Q134 18 150 18 Q169 18 172 43 L179 120" fill="none" stroke="#164d63" strokeWidth="7" strokeLinecap="round"/>
+                  <path d="M202 119 L211 54 Q216 30 235 30 Q253 30 257 56 L266 119" fill="none" stroke="#164d63" strokeWidth="7" strokeLinecap="round"/>
+                  <path d="M275 135 L282 83 Q286 61 302 61 Q319 61 322 84 L329 135" fill="none" stroke="#164d63" strokeWidth="7" strokeLinecap="round"/>
+                  <path d="M75 93 L174 111 L160 231 L58 214 Z" fill="#08aa9d"/><path d="M164 113 L270 129 L260 250 L151 232 Z" fill="#f8ffff" stroke="#d5e9e7" strokeWidth="3"/>
+                  <path d="M267 139 L357 151 L348 251 L256 239 Z" fill="#09b6a8"/>
+                  <path d="M34 155 L388 172 L351 278 Q347 292 329 292 L88 278 Q72 276 67 260 Z" fill="url(#registerCart)" stroke="#008b83" strokeWidth="8" strokeLinejoin="round"/>
+                  <path d="M54 181 L369 195 M67 220 L356 232 M111 161 L104 270 M174 166 L168 276 M239 169 L235 283 M306 171 L301 286 M360 173 L344 286" stroke="#baf6ef" strokeWidth="7" opacity=".8"/>
+                  <path d="M87 284 L76 304 L320 318 L340 290" fill="none" stroke="#078d86" strokeWidth="13" strokeLinecap="round"/>
+                  <circle cx="103" cy="312" r="17" fill="#073b49"/><circle cx="103" cy="312" r="7" fill="#c7f7f2"/><circle cx="314" cy="318" r="17" fill="#073b49"/><circle cx="314" cy="318" r="7" fill="#c7f7f2"/>
+                  <path d="M381 103 l-7 -22 M402 112 l13 -19 M358 112 l-14 -15" stroke="#16b7a7" strokeWidth="8" strokeLinecap="round"/>
+                </svg>
+              )}
             </div>
             <div className="relative z-10 space-y-3.5 pb-1 text-[17px] text-[#0b1738]">
               <div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#d8f8f3] text-[#078f86]"><ShieldCheck className="h-7 w-7"/></span>Secure &amp; Safe Shopping</div>
