@@ -414,7 +414,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       { valid: hasSpecialChar, label: '1 special character (@, #, $, %, etc.)' },
     ];
     return (
-      <main className="customer-register-shell relative min-h-screen overflow-hidden bg-[#eafaff] text-[#10243b]">
+      <main className="customer-register-shell relative min-h-[100svh] overflow-hidden bg-[#eafaff] text-[#10243b]">
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,#f8feff_0%,#e4faff_52%,#d5f5f5_100%)]" />
         <header className="relative z-20 flex min-h-[102px] items-center justify-between border-b-[3px] border-[#008f91] bg-white/95 px-6 py-4 shadow-sm sm:px-10 lg:px-[3.7%]">
           <button type="button" onClick={onNavigateHome} className="flex items-center gap-3 text-left">
@@ -432,8 +432,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           </div>
         </header>
 
-        <div className="relative z-10 mx-auto grid min-h-[calc(100vh-102px)] w-full max-w-[1800px] grid-cols-1 items-center gap-0 px-0 py-0 lg:grid-cols-[minmax(0,56%)_minmax(570px,44%)] lg:px-[1.8%] lg:py-7">
-          <aside className="relative hidden min-h-[820px] overflow-hidden px-8 py-10 lg:flex lg:flex-col lg:justify-between xl:px-12">
+        <div className="relative z-10 mx-auto grid min-h-[calc(100svh-102px)] w-full max-w-none grid-cols-1 items-stretch gap-0 overflow-hidden bg-white lg:grid-cols-[56%_44%]">
+          <aside className="relative hidden min-h-[calc(100svh-102px)] overflow-hidden px-8 py-10 lg:flex lg:flex-col lg:justify-between xl:px-12">
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_76%_5%,rgba(0,163,164,.15),transparent_34%),linear-gradient(120deg,rgba(226,250,255,.82),rgba(240,253,255,.68)_56%,rgba(210,246,247,.72))]" />
             <div className="pointer-events-none absolute -right-16 -top-28 h-[390px] w-[390px] rounded-full bg-[#b8eff2]/45" />
             <div className="pointer-events-none absolute -bottom-20 -left-20 h-[260px] w-[760px] rounded-[50%] bg-[#d8f6f8]/85" />
@@ -474,8 +474,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             </div>
           </aside>
 
-          <section className="relative z-10 mx-auto flex min-h-[calc(100vh-102px)] w-full max-w-[760px] items-center px-3 py-5 sm:px-6 lg:min-h-0 lg:px-0 lg:py-0">
-            <div className="w-full rounded-[22px] border border-white/90 bg-white/95 px-4 py-6 shadow-[0_12px_35px_rgba(0,93,110,.16)] sm:rounded-[26px] sm:px-7 sm:py-8 lg:px-9 lg:py-9">
+          <section className="relative z-10 mx-auto flex min-h-[calc(100svh-102px)] w-full max-w-none items-center justify-center bg-white/90 px-3 py-6 sm:px-6 lg:px-8 lg:py-8 xl:px-12">
+            <div className="w-full max-w-[690px] px-1 py-2 sm:px-2 lg:px-0">
               <div className="mb-7 text-center">
                 <div className="mx-auto mb-3 flex h-[70px] w-[70px] items-center justify-center text-[#008f91]"><UserPlus className="h-[64px] w-[64px] fill-current stroke-white stroke-[1.2]"/></div>
                 <h2 className="text-[30px] font-extrabold leading-tight tracking-tight text-[#0b1d35] sm:text-[36px]">Customer Registration</h2>
