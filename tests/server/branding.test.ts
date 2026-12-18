@@ -209,6 +209,26 @@ describe('Branding Service & RBAC Validation', () => {
     expect(reloaded.governance.primaryValue).toBe('Updated Parameter Value');
   });
 
+  it('persists customer registration banner image URLs for the public registration page', () => {
+    const womanUrl = '/uploads/banners/customer-portrait-test.avif';
+    const memorialUrl = '/uploads/banners/customer-memorial-test.avif';
+
+    const saved = saveMarketplaceGovernanceSettings({
+      isActive: true,
+      primaryValue: 'Customer registration images',
+      auditNotes: 'Verify public customer registration artwork persistence',
+      customerRegisterWomanImageUrl: womanUrl,
+      customerRegisterMemorialImageUrl: memorialUrl,
+    });
+
+    expect(saved.branding.customerRegisterWomanImageUrl).toBe(womanUrl);
+    expect(saved.branding.customerRegisterMemorialImageUrl).toBe(memorialUrl);
+
+    const reloaded = getSiteBranding();
+    expect(reloaded.customerRegisterWomanImageUrl).toBe(womanUrl);
+    expect(reloaded.customerRegisterMemorialImageUrl).toBe(memorialUrl);
+  });
+
   it('persists footer legal links and copyright text in SQLite and rejects unsafe URLs or empty copyright', () => {
     const defaults = getSiteBranding();
     expect(defaults.footerLegalLinks.length).toBeGreaterThanOrEqual(4);
