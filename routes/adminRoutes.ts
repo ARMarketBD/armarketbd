@@ -4870,6 +4870,8 @@ adminRouter.post('/marketplace-settings', (req: Request, res: Response): void =>
     const hasFooterContactEmail = Object.prototype.hasOwnProperty.call(body, 'footerContactEmail');
     const hasFooterContactHours = Object.prototype.hasOwnProperty.call(body, 'footerContactHours');
     const hasFooterSocialLinks = Object.prototype.hasOwnProperty.call(body, 'footerSocialLinks');
+    const hasCustomerRegisterWomanImageUrl = Object.prototype.hasOwnProperty.call(body, 'customerRegisterWomanImageUrl');
+    const hasCustomerRegisterMemorialImageUrl = Object.prototype.hasOwnProperty.call(body, 'customerRegisterMemorialImageUrl');
 
     const state = saveMarketplaceGovernanceSettings({
       isActive,
@@ -4883,6 +4885,8 @@ adminRouter.post('/marketplace-settings', (req: Request, res: Response): void =>
       ...(hasFooterContactEmail ? { footerContactEmail: body.footerContactEmail } : {}),
       ...(hasFooterContactHours ? { footerContactHours: body.footerContactHours } : {}),
       ...(hasFooterSocialLinks ? { footerSocialLinks: body.footerSocialLinks } : {}),
+      ...(hasCustomerRegisterWomanImageUrl ? { customerRegisterWomanImageUrl: body.customerRegisterWomanImageUrl } : {}),
+      ...(hasCustomerRegisterMemorialImageUrl ? { customerRegisterMemorialImageUrl: body.customerRegisterMemorialImageUrl } : {}),
       actor: {
         id: req.user?.id,
         name: req.user?.name,
