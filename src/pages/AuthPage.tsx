@@ -388,6 +388,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const hasSpecialChar = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(password);
   const isPasswordValid = hasMinLength && hasUppercase && hasLowercase && hasNumber && hasSpecialChar;
 
+  const isMode = (expected: typeof mode): boolean => mode === expected;
+
   const handleMobileNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     let raw = e.target.value;
     let digits = raw.replace(/\D/g, '');
@@ -401,7 +403,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   };
 
 
-  if (mode === 'register') {
+  if (isMode('register')) {
     const passwordRules = [
       { valid: hasMinLength, label: 'At least 8 characters' },
       { valid: hasUppercase, label: '1 uppercase letter (A-Z)' },
@@ -500,7 +502,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   }
 
   // Dedicated reference-matched login experience. Registration and recovery flows below remain unchanged.
-  if (mode === 'login' || mode === '2fa') {
+  if (isMode('login') || isMode('2fa')) {
     return (
       <main className="arm-login-shell relative min-h-screen w-full overflow-hidden bg-[#eafcff]">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_78%_18%,rgba(39,220,221,.38),transparent_34%),linear-gradient(118deg,#f8feff_0%,#d9faff_48%,#a6edf2_100%)]" />
@@ -534,7 +536,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </div>
             )}
 
-            {mode === 'login' ? (
+            {isMode('login') ? (
               <form onSubmit={handleLoginSubmit} className="space-y-5">
                 <div className="relative">
                   <Mail className="absolute left-5 top-1/2 h-7 w-7 -translate-y-1/2 text-[#294252]" />
@@ -586,7 +588,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </form>
             )}
 
-            {mode === 'login' && (
+            {isMode('login') && (
               <>
                 <div className="my-7 flex items-center gap-4 text-[17px] font-semibold text-[#102b3a]"><span className="h-px flex-1 bg-[#d9e3e5]" />or<span className="h-px flex-1 bg-[#d9e3e5]" /></div>
                 <div className="flex h-[62px] items-center justify-center gap-3 rounded-[18px] border border-[#c7eee9] bg-[#e4f8f5] text-[16px] font-semibold text-[#102b3a]">
@@ -745,7 +747,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   setSuccessMessage(null);
                 }}
                 className={`text-sm font-bold pb-2 -mb-4 transition-colors cursor-pointer ${
-                  mode === 'login' || mode === '2fa'
+                  isMode('login') || isMode('2fa')
                     ? 'text-[#008080] border-b-2 border-[#008080]'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
@@ -760,7 +762,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   setSuccessMessage(null);
                 }}
                 className={`text-sm font-bold pb-2 -mb-4 transition-colors cursor-pointer ${
-                  mode === 'register' || mode === 'register_otp'
+                  isMode('register') || isMode('register_otp')
                     ? 'text-[#008080] border-b-2 border-[#008080]'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
@@ -775,7 +777,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   setSuccessMessage(null);
                 }}
                 className={`text-sm font-bold pb-2 -mb-4 transition-colors cursor-pointer ${
-                  mode === 'verify'
+                  isMode('verify')
                     ? 'text-[#008080] border-b-2 border-[#008080]'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
@@ -815,7 +817,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           )}
 
           {/* 1. LOGIN VIEW */}
-          {mode === 'login' && (
+          {isMode('login') && (
             <form onSubmit={handleLoginSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
@@ -879,7 +881,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           )}
 
           {/* 2. 2FA TOTP LOGIN VIEW */}
-          {mode === '2fa' && (
+          {isMode('2fa') && (
             <form onSubmit={handle2FASubmit} className="space-y-4">
               <div className="p-4 bg-teal-50 rounded-2xl border border-teal-100 text-xs text-teal-900">
                 <h4 className="font-bold flex items-center gap-1.5 mb-1">
@@ -930,7 +932,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           )}
 
           {/* 3. REGISTER VIEW */}
-          {mode === 'register' && (
+          {isMode('register') && (
             <form onSubmit={handleRegisterSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
@@ -1064,7 +1066,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           )}
 
           {/* 3B. REGISTER MOBILE OTP VERIFICATION VIEW */}
-          {mode === 'register_otp' && (
+          {isMode('register_otp') && (
             <OtpInputBoxes
               title="Verify Your Mobile Number"
               subtitle="Enter the 6-digit verification code sent via SMS to activate your AR Market BD account."
@@ -1088,7 +1090,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           )}
 
           {/* 4. EMAIL VERIFICATION DEDICATED VIEW */}
-          {mode === 'verify' && (
+          {isMode('verify') && (
             <div className="space-y-6 text-center py-4">
               <div className="w-16 h-16 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto shadow-sm">
                 <CheckCircle2 className="w-8 h-8 text-[#008080]" />
@@ -1135,7 +1137,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           )}
 
           {/* 5. FORGOT PASSWORD (MOBILE OTP STEP 1) */}
-          {mode === 'forgot' && (
+          {isMode('forgot') && (
             <form onSubmit={handleForgotPasswordSubmit} className="space-y-4">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Forgot Password? Reset via Mobile OTP</h3>
@@ -1192,7 +1194,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           )}
 
           {/* 5B. FORGOT PASSWORD OTP VERIFICATION (STEP 2) */}
-          {mode === 'forgot_otp' && (
+          {isMode('forgot_otp') && (
             <OtpInputBoxes
               title="Verify Password Reset OTP"
               subtitle="Enter the 6-digit verification code sent to your registered mobile number."
@@ -1216,7 +1218,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           )}
 
           {/* 6. RESET PASSWORD VIEW (STEP 3) */}
-          {mode === 'reset' && (
+          {isMode('reset') && (
             <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Set New Password</h3>
