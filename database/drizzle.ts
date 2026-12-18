@@ -1014,6 +1014,8 @@ export function initializeDatabase() {
       storefront_logo_url TEXT,
       invoice_logo_url TEXT,
       favicon_url TEXT,
+      customer_register_woman_image_url TEXT,
+      customer_register_memorial_image_url TEXT,
       marketplace_active INTEGER NOT NULL DEFAULT 1,
       marketplace_primary_value TEXT NOT NULL DEFAULT '16 Active Taxonomy Categories',
       marketplace_audit_notes TEXT NOT NULL DEFAULT 'Verified multi-vendor marketplace governance & brand identity settings.',
@@ -1160,6 +1162,12 @@ export function initializeDatabase() {
 
   try {
     const brandingCols = sqlite.prepare("PRAGMA table_info('site_branding')").all().map((c: any) => c.name);
+    if (!brandingCols.includes('customer_register_woman_image_url')) {
+      sqlite.exec('ALTER TABLE site_branding ADD COLUMN customer_register_woman_image_url TEXT;');
+    }
+    if (!brandingCols.includes('customer_register_memorial_image_url')) {
+      sqlite.exec('ALTER TABLE site_branding ADD COLUMN customer_register_memorial_image_url TEXT;');
+    }
     if (!brandingCols.includes('footer_legal_links_json')) {
       sqlite.exec('ALTER TABLE site_branding ADD COLUMN footer_legal_links_json TEXT;');
     }
