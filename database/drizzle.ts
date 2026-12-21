@@ -1,21 +1,28 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { DATA_DIR } from '../config/paths';
+import { resolveActiveConnection } from './connection';
 import { DatabaseSync } from 'node:sqlite';
 import { drizzle } from 'drizzle-orm/sqlite-proxy';
 import * as schema from '@/app/Models/schema';
 import { STARTER_ROLE_TEMPLATES } from '../src/utils/rbacCatalog';
 
 const isVitestWorker = process.env.VITEST === 'true' && process.env.AR_TEST_USE_MAIN_DB !== 'true';
-const dataDir = DATA_DIR;
-if (!isVitestWorker && !fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
+// DB_CONNECTION / DB_DATABASE / DB_URL are resolved in config/database.ts.
+// Only sqlite is implemented at runtime for now; other drivers fail fast with a clear message.
+const activeConnection = resolveActiveConnection();
+if (activeConnection.driver !== 'sqlite') {
+  throw new Error('Unreachable: only the sqlite driver is implemented.');
 }
 
 const dbPath = isVitestWorker
   ? path.join(os.tmpdir(), `armarket-vitest-${process.pid}-${process.env.VITEST_POOL_ID || '0'}.db`)
-  : path.join(dataDir, 'sqlite.db');
+  : activeConnection.database;
+
+const dataDir = path.dirname(dbPath);
+if (!isVitestWorker && dbPath !== ':memory:' && !fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
 
 // Suppress Node.js experimental SQLite warning
 if (typeof process !== 'undefined') {
