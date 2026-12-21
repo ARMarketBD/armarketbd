@@ -1,24 +1,25 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { buildDatabaseConfig } from '../../../config/database';
+import { buildDatabaseConfig } from '../../config/database';
 import {
   IMPLEMENTED_DRIVERS,
   assertDriverImplemented,
   resolveActiveConnection,
   resolveConnection,
-} from '../../../database/connection';
+} from '../../database/connection';
 
-describe('database connection resolution', () => {
+describe('database connections', () => {
   it('marks SQLite as the only currently implemented runtime driver', () => {
     expect(IMPLEMENTED_DRIVERS).toEqual(['sqlite']);
     expect(resolveActiveConnection({}).driver).toBe('sqlite');
   });
 
   it.each(['mysql', 'mariadb', 'pgsql', 'postgres', 'postgresql'])(
-    'fails fast for configured but unavailable driver %s',
-    (driver) => {
+    'fails fast for configured but unavailable driver %s', (driver) => {
       const connection = resolveConnection({ DB_CONNECTION: driver });
-      expect(connection.driver).toBe(driver === 'mariadb' ? 'mysql' : driver === 'postgres' || driver === 'postgresql' ? 'pgsql' : driver);
+      expect(connection.driver).toBe(
+        driver === 'mariadb' ? 'mysql' : driver === 'postgres' || driver === 'postgresql' ? 'pgsql' : driver,
+      );
       expect(() => assertDriverImplemented(connection)).toThrow(/only sqlite is supported/);
       expect(() => resolveActiveConnection({ DB_CONNECTION: driver })).toThrow(/docs\/database\.md/);
     },
@@ -26,9 +27,7 @@ describe('database connection resolution', () => {
 
   it('does not open a connection while resolving configuration', () => {
     expect(() => resolveConnection({
-      DB_CONNECTION: 'mysql',
-      DB_HOST: '127.0.0.1',
-      DB_PORT: '1',
+      DB_CONNECTION: 'mysql', DB_HOST: '127.0.0.1', DB_PORT: '1',
     })).not.toThrow();
   });
 

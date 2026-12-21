@@ -32,14 +32,10 @@ describe('SQLite query and transaction behaviour', () => {
     const insert = database.prepare('INSERT INTO accounts (email, balance) VALUES (?, ?)');
     const result = insert.run('third@example.test', 50);
     expect(Number(result.lastInsertRowid)).toBe(3);
-
-    const selected = database.prepare('SELECT email, balance FROM accounts WHERE id = ?').get(3);
-    expect(selected).toEqual({ email: 'third@example.test', balance: 50 });
-
+    expect(database.prepare('SELECT email, balance FROM accounts WHERE id = ?').get(3))
+      .toEqual({ email: 'third@example.test', balance: 50 });
     database.prepare('UPDATE accounts SET balance = ? WHERE id = ?').run(75, 3);
-    expect(database.prepare('SELECT balance FROM accounts WHERE id = ?').get(3))
-      .toEqual({ balance: 75 });
-
+    expect(database.prepare('SELECT balance FROM accounts WHERE id = ?').get(3)).toEqual({ balance: 75 });
     const deleted = database.prepare('DELETE FROM accounts WHERE id = ?').run(3);
     expect(Number(deleted.changes)).toBe(1);
     expect(database.prepare('SELECT id FROM accounts WHERE id = ?').get(3)).toBeUndefined();
@@ -61,10 +57,8 @@ describe('SQLite query and transaction behaviour', () => {
 
   it('keeps user input parameterized rather than executing injected SQL', () => {
     const hostileInput = "' OR 1=1 --";
-    const rows = database.prepare('SELECT * FROM accounts WHERE email = ?').all(hostileInput);
-    expect(rows).toEqual([]);
-    expect(database.prepare('SELECT COUNT(*) AS count FROM accounts').get())
-      .toEqual({ count: 2 });
+    expect(database.prepare('SELECT * FROM accounts WHERE email = ?').all(hostileInput)).toEqual([]);
+    expect(database.prepare('SELECT COUNT(*) AS count FROM accounts').get()).toEqual({ count: 2 });
   });
 
   it('enforces unique and check constraints', () => {
@@ -85,11 +79,8 @@ describe('SQLite query and transaction behaviour', () => {
     database.prepare('UPDATE accounts SET balance = balance - ? WHERE id = ?').run(250, 1);
     database.prepare('UPDATE accounts SET balance = balance + ? WHERE id = ?').run(250, 2);
     database.exec('COMMIT');
-
-    expect(database.prepare('SELECT balance FROM accounts WHERE id = 1').get())
-      .toEqual({ balance: 750 });
-    expect(database.prepare('SELECT balance FROM accounts WHERE id = 2').get())
-      .toEqual({ balance: 350 });
+    expect(database.prepare('SELECT balance FROM accounts WHERE id = 1').get()).toEqual({ balance: 750 });
+    expect(database.prepare('SELECT balance FROM accounts WHERE id = 2').get()).toEqual({ balance: 350 });
   });
 
   it('rolls back failed transactions without partial writes', () => {
@@ -98,16 +89,12 @@ describe('SQLite query and transaction behaviour', () => {
     expect(() => database.prepare('UPDATE accounts SET balance = ? WHERE id = ?').run(-1, 2))
       .toThrow(/CHECK constraint failed/);
     database.exec('ROLLBACK');
-
-    expect(database.prepare('SELECT balance FROM accounts WHERE id = 1').get())
-      .toEqual({ balance: 1000 });
-    expect(database.prepare('SELECT balance FROM accounts WHERE id = 2').get())
-      .toEqual({ balance: 100 });
+    expect(database.prepare('SELECT balance FROM accounts WHERE id = 1').get()).toEqual({ balance: 1000 });
+    expect(database.prepare('SELECT balance FROM accounts WHERE id = 2').get()).toEqual({ balance: 100 });
   });
 
   it('returns affected-row counts for writes', () => {
-    const result = database.prepare('UPDATE accounts SET balance = balance + ? WHERE id = ?')
-      .run(25, 1);
+    const result = database.prepare('UPDATE accounts SET balance = balance + ? WHERE id = ?').run(25, 1);
     expect(Number(result.changes)).toBe(1);
   });
 });

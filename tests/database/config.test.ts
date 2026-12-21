@@ -1,12 +1,12 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DATA_DIR } from '../../../config/paths';
+import { DATA_DIR } from '../../config/paths';
 import {
   buildDatabaseConfig,
   describeConnection,
   normalizeDriver,
   SUPPORTED_DRIVERS,
-} from '../../../config/database';
+} from '../../config/database';
 
 describe('database configuration', () => {
   it('defaults to the existing SQLite database path', () => {
@@ -19,14 +19,9 @@ describe('database configuration', () => {
   });
 
   it.each([
-    ['sqlite', 'sqlite'],
-    ['sqlite3', 'sqlite'],
-    ['file:', 'sqlite'],
-    ['mysql', 'mysql'],
-    ['mariadb', 'mysql'],
-    ['pgsql', 'pgsql'],
-    ['postgres', 'pgsql'],
-    ['postgresql', 'pgsql'],
+    ['sqlite', 'sqlite'], ['sqlite3', 'sqlite'], ['file:', 'sqlite'],
+    ['mysql', 'mysql'], ['mariadb', 'mysql'],
+    ['pgsql', 'pgsql'], ['postgres', 'pgsql'], ['postgresql', 'pgsql'],
   ])('normalizes %s to %s', (input, expected) => {
     expect(normalizeDriver(input)).toBe(expected);
   });
@@ -42,41 +37,26 @@ describe('database configuration', () => {
   });
 
   it('ignores the legacy DATABASE_URL and does not silently switch databases', () => {
-    const config = buildDatabaseConfig({ DATABASE_URL: 'postgres://user:pass@host/db' });
-    expect(config.default).toBe('sqlite');
+    expect(buildDatabaseConfig({ DATABASE_URL: 'postgres://user:pass@host/db' }).default).toBe('sqlite');
   });
 
-  it.each([
-    ['mysql', 3306],
-    ['mariadb', 3306],
-    ['pgsql', 5432],
-    ['postgres', 5432],
-  ])('applies the default port for %s', (driver, port) => {
-    const config = buildDatabaseConfig({ DB_CONNECTION: driver });
-    const connection = driver === 'mysql' || driver === 'mariadb'
-      ? config.connections.mysql
-      : config.connections.pgsql;
-    expect(connection.port).toBe(port);
-  });
+  it.each([['mysql', 3306], ['mariadb', 3306], ['pgsql', 5432], ['postgres', 5432]])(
+    'applies the default port for %s', (driver, port) => {
+      const config = buildDatabaseConfig({ DB_CONNECTION: driver });
+      const connection = driver === 'mysql' || driver === 'mariadb'
+        ? config.connections.mysql : config.connections.pgsql;
+      expect(connection.port).toBe(port);
+    },
+  );
 
   it('reads every individual network connection setting', () => {
     const config = buildDatabaseConfig({
-      DB_CONNECTION: 'mysql',
-      DB_HOST: 'db.internal',
-      DB_PORT: '3307',
-      DB_DATABASE: 'market',
-      DB_USERNAME: 'market_user',
-      DB_PASSWORD: 'secret',
-      DB_SSL: 'yes',
+      DB_CONNECTION: 'mysql', DB_HOST: 'db.internal', DB_PORT: '3307',
+      DB_DATABASE: 'market', DB_USERNAME: 'market_user', DB_PASSWORD: 'secret', DB_SSL: 'yes',
     });
     expect(config.connections.mysql).toEqual({
-      driver: 'mysql',
-      host: 'db.internal',
-      port: 3307,
-      database: 'market',
-      username: 'market_user',
-      password: 'secret',
-      ssl: true,
+      driver: 'mysql', host: 'db.internal', port: 3307, database: 'market',
+      username: 'market_user', password: 'secret', ssl: true,
     });
   });
 
@@ -97,16 +77,10 @@ describe('database configuration', () => {
   });
 
   it('infers the driver and parses credentials from DB_URL', () => {
-    const config = buildDatabaseConfig({
-      DB_URL: 'postgres://alice:p%40ss@pg.example.com:6543/market',
-    });
+    const config = buildDatabaseConfig({ DB_URL: 'postgres://alice:p%40ss@pg.example.com:6543/market' });
     expect(config.default).toBe('pgsql');
     expect(config.connections.pgsql).toMatchObject({
-      host: 'pg.example.com',
-      port: 6543,
-      database: 'market',
-      username: 'alice',
-      password: 'p@ss',
+      host: 'pg.example.com', port: 6543, database: 'market', username: 'alice', password: 'p@ss',
     });
   });
 
@@ -124,33 +98,23 @@ describe('database configuration', () => {
   it('lets explicit DB_* values override URL values', () => {
     const config = buildDatabaseConfig({
       DB_URL: 'mysql://url_user:url_pass@url-host:3307/url_db',
-      DB_HOST: 'override-host',
-      DB_PORT: '3309',
-      DB_DATABASE: 'override_db',
-      DB_USERNAME: 'override_user',
-      DB_PASSWORD: 'override_pass',
-      DB_SSL: 'true',
+      DB_HOST: 'override-host', DB_PORT: '3309', DB_DATABASE: 'override_db',
+      DB_USERNAME: 'override_user', DB_PASSWORD: 'override_pass', DB_SSL: 'true',
     });
     expect(config.connections.mysql).toMatchObject({
-      host: 'override-host',
-      port: 3309,
-      database: 'override_db',
-      username: 'override_user',
-      password: 'override_pass',
-      ssl: true,
+      host: 'override-host', port: 3309, database: 'override_db',
+      username: 'override_user', password: 'override_pass', ssl: true,
     });
   });
 
   it('rejects explicit driver and URL scheme mismatches', () => {
     expect(() => buildDatabaseConfig({
-      DB_CONNECTION: 'mysql',
-      DB_URL: 'postgres://user:pass@host/db',
+      DB_CONNECTION: 'mysql', DB_URL: 'postgres://user:pass@host/db',
     })).toThrow(/does not match/);
   });
 
   it.each(['not-a-url', 'oracle://host/db', 'postgres://[bad-host/db'])(
-    'rejects malformed or unsupported DB_URL %s without exposing it',
-    (url) => {
+    'rejects malformed or unsupported DB_URL %s without exposing it', (url) => {
       expect(() => buildDatabaseConfig({ DB_URL: url })).toThrow();
     },
   );
@@ -168,10 +132,7 @@ describe('database configuration', () => {
   });
 
   it('does not include passwords in connection descriptions', () => {
-    const config = buildDatabaseConfig({
-      DB_CONNECTION: 'pgsql',
-      DB_PASSWORD: 'do-not-log-this',
-    });
+    const config = buildDatabaseConfig({ DB_CONNECTION: 'pgsql', DB_PASSWORD: 'do-not-log-this' });
     const description = describeConnection(config.connections.pgsql);
     expect(description).toContain('pgsql://postgres@127.0.0.1:5432/armarket');
     expect(description).not.toContain('do-not-log-this');

@@ -21,7 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DB_CONNECTION: sqlite
-      AR_TEST_USE_MAIN_DB: "false"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
