@@ -32,7 +32,11 @@ describe('database configuration', () => {
     expect(normalizeDriver('  ')).toBeUndefined();
   });
 
-  it.each(['oracle', 'mongodb', 'redis', ''])('rejects unsupported driver %j', (driver) => {
+  it('uses SQLite when DB_CONNECTION is empty', () => {
+    expect(buildDatabaseConfig({ DB_CONNECTION: '' }).default).toBe('sqlite');
+  });
+
+  it.each(['oracle', 'mongodb', 'redis'])('rejects unsupported driver %j', (driver) => {
     expect(() => buildDatabaseConfig({ DB_CONNECTION: driver })).toThrow(/Unsupported database driver/);
   });
 
