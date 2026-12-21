@@ -13,9 +13,10 @@
     "lint": "tsc --noEmit",
     "prepare": "git config core.hooksPath .githooks",
     "test:e2e": "npx playwright install chromium && npx playwright test",
-    "test": "vitest run tests/frontend tests/server",
+    "test": "vitest run tests/frontend tests/server tests/database",
     "test:unit": "vitest run tests/frontend",
-    "test:server": "vitest run tests/server"
+    "test:server": "vitest run tests/server",
+    "test:database": "vitest run tests/database"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1185.0",
