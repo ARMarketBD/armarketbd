@@ -1,0 +1,50 @@
+# Database configuration
+
+The active database is chosen in `.env`, Laravel-style. Configuration lives in `config/database.ts`
+and is resolved by `database/connection.ts` (no side effects, safe to import anywhere).
+
+```env
+DB_CONNECTION=sqlite          # sqlite (default) | mysql | pgsql
+DB_DATABASE=storage/data/sqlite.db
+
+# mysql / pgsql: one URL ...
+DB_URL=postgres://user:password@127.0.0.1:5432/armarket
+# ... or individual values (these override parts of DB_URL)
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=armarket
+DB_USERNAME=postgres
+DB_PASSWORD=
+DB_SSL=false
+```
+
+- `mariadb` is accepted for `mysql`; `postgres` / `postgresql` for `pgsql`.
+- Without `DB_CONNECTION`, the driver is inferred from the `DB_URL` scheme; a mismatch is an error.
+- Defaults: SQLite file `storage/data/sqlite.db` (same as before), MySQL port 3306, PostgreSQL port 5432.
+- The legacy `DATABASE_URL` in older `.env.example` files was never read and is still ignored, so existing
+  deployments keep using the same SQLite file.
+- Passwords are never included in error messages or `describeConnection()` output.
+
+## Status
+
+| Driver | Config | Runtime | Migrations |
+| ------ | ------ | ------- | ---------- |
+| sqlite | yes | yes | not via drizzle-kit yet (schema is created by `initializeDatabase()`) |
+| mysql | yes | not yet | not yet |
+| pgsql | yes | not yet | not yet |
+
+Setting `DB_CONNECTION=mysql` or `pgsql` today fails at startup with a clear message instead of
+silently using SQLite.
+
+## Roadmap to full MySQL/PostgreSQL support
+
+1. **(this change)** Config and connection resolution; SQLite behaviour unchanged.
+2. **Async repository layer.** `app/Repositories/db.ts` (83 methods) and all of its ~485 call sites are
+   synchronous because `node:sqlite` is. `pg` and `mysql2` are async-only, so these must become `async`.
+   The ~336 raw `sqlite.prepare/exec` calls move behind a small dialect-aware query helper.
+3. **Dialect-aware schema and migrations.** Move table creation from the hand-written
+   `initializeDatabase()` script to Drizzle migrations; add `pgTable` / `mysqlTable` schemas generated
+   from one source of truth.
+4. **Dialect-specific SQL.** Replace `INSERT OR IGNORE` / `INSERT OR REPLACE` / `GLOB` / `COLLATE NOCASE` /
+   `PRAGMA` / `sqlite_master` usage with portable Drizzle calls or per-dialect helpers.
+5. **CI.** Run the server suite against SQLite, PostgreSQL and MySQL service containers.
