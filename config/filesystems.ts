@@ -107,7 +107,7 @@ export function validateS3Env(env: NodeJS.ProcessEnv = process.env): S3DiskConfi
     throw new FilesystemConfigError('S3_VISIBILITY must be "public" or "private", received "' + env.S3_VISIBILITY + '".');
   }
   const visibility: StorageVisibility = rawVisibility === 'private' ? 'private' : 'public';
-  const keyPrefix = (env.AWS_KEY_PREFIX || env.S3_KEY_PREFIX)?.trim().replace(/^\\/+|\\/+$/g, '') || undefined;
+  const keyPrefix = (env.AWS_KEY_PREFIX || env.S3_KEY_PREFIX)?.trim().replace(/^\/+|\/+$/g, '') || undefined;
 
   return {
     driver: 's3',
