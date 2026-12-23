@@ -26,7 +26,7 @@ function listedPaths(listing: { objects?: unknown }): string[] {
 
 type Provider = {
   name: 'S3 (MinIO)' | 'Amazon S3' | 'Cloudflare R2';
-  disk: 's3' | 'r2';
+  disk: 's3';
   bucket: string;
   region: string;
   endpoint?: string;
@@ -78,7 +78,7 @@ const r2Provider = (): Provider | undefined => {
   if (!accountId || !bucket || !accessKeyId || !secretAccessKey) return undefined;
   return {
     name: 'Cloudflare R2',
-    disk: 'r2',
+    disk: 's3',
     bucket,
     region: 'auto',
     endpoint: process.env.STORAGE_R2_TEST_ENDPOINT || `https://${accountId}.r2.cloudflarestorage.com`,
@@ -103,30 +103,14 @@ function providerEnv(provider: Provider): NodeJS.ProcessEnv {
     FILESYSTEM_SIGNING_SECRET: 'provider-storage-test-secret',
   };
 
-  if (provider.disk === 's3') {
-    return {
-      ...common,
-      AWS_BUCKET: provider.bucket,
-      AWS_DEFAULT_REGION: provider.region,
-      AWS_ACCESS_KEY_ID: provider.accessKeyId,
-      AWS_SECRET_ACCESS_KEY: provider.secretAccessKey,
-      ...(provider.endpoint ? { AWS_ENDPOINT: provider.endpoint } : {}),
-      AWS_USE_PATH_STYLE_ENDPOINT: provider.endpoint ? 'true' : 'false',
-      S3_SUPPORTS_ACL: 'false',
-      S3_VISIBILITY: 'public',
-    };
-  }
-
   return {
     ...common,
-    CLOUDFLARE_R2_ACCOUNT_ID: provider.accountId,
-    CLOUDFLARE_R2_BUCKET: provider.bucket,
-    CLOUDFLARE_R2_ACCESS_KEY_ID: provider.accessKeyId,
-    CLOUDFLARE_R2_SECRET_ACCESS_KEY: provider.secretAccessKey,
-    CLOUDFLARE_R2_ENDPOINT: provider.endpoint,
-    CLOUDFLARE_R2_REGION: provider.region,
-    CLOUDFLARE_R2_FORCE_PATH_STYLE: 'true',
-    CLOUDFLARE_R2_VISIBILITY: 'public',
+    AWS_BUCKET: provider.bucket,
+    AWS_DEFAULT_REGION: provider.region,
+    AWS_ACCESS_KEY_ID: provider.accessKeyId,
+    AWS_SECRET_ACCESS_KEY: provider.secretAccessKey,
+    ...(provider.endpoint ? { AWS_ENDPOINT: provider.endpoint } : {}),
+    AWS_USE_PATH_STYLE_ENDPOINT: provider.endpoint ? 'true' : 'false',
   };
 }
 
@@ -160,7 +144,8 @@ for (const provider of providers) {
 
     beforeAll(async () => {
       await ensureLocalS3Bucket(provider);
-      prefix = `automated-storage-tests/${process.env.GITHUB_RUN_ID || 'local'}-${process.pid}-${provider.disk}`;
+      const providerId = provider.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      prefix = `automated-storage-tests/${process.env.GITHUB_RUN_ID || 'local'}-${process.pid}-${providerId}`;
       storage = createStorageService(providerEnv(provider));
     }, providerTimeout);
 
@@ -264,14 +249,11 @@ for (const provider of providers) {
 
     it('does not generate public URLs for private S3-compatible disks', async () => {
       const privateEnv = providerEnv(provider);
-      if (provider.disk === 's3') privateEnv.S3_VISIBILITY = 'private';
-      else privateEnv.CLOUDFLARE_R2_VISIBILITY = 'private';
-
       const privateStorage = createStorageService(privateEnv);
       try {
         const disk = privateStorage.disk(provider.disk);
         const privateKey = key('private/identity-document.txt');
-        await disk.put(privateKey, 'private object');
+        await disk.put(privateKey, 'private object', { visibility: 'private' });
         expect(await disk.visibility(privateKey)).toBe('private');
         await expect(disk.url(privateKey)).rejects.toBeInstanceOf(StorageVisibilityError);
       } finally {
@@ -284,6 +266,6 @@ for (const provider of providers) {
 
 if (providers.length === 0) {
   describe('S3-compatible provider integration', () => {
-    it.skip('runs when STORAGE_S3_TEST_* or STORAGE_R2_TEST_* credentials are configured', () => {});
+    it.skip('runs when STORAGE_S3_TEST_*, STORAGE_AWS_TEST_*, or STORAGE_R2_TEST_* credentials are configured', () => {});
   });
 }
