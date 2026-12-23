@@ -37,22 +37,25 @@ jobs:
       STORAGE_R2_TEST_ACCESS_KEY_ID: ${{ secrets.STORAGE_R2_TEST_ACCESS_KEY_ID }}
       STORAGE_R2_TEST_SECRET_ACCESS_KEY: ${{ secrets.STORAGE_R2_TEST_SECRET_ACCESS_KEY }}
       STORAGE_R2_TEST_ENDPOINT: ${{ secrets.STORAGE_R2_TEST_ENDPOINT }}
-    services:
-      minio:
-        image: quay.io/minio/minio:latest
-        env:
-          MINIO_ROOT_USER: minio-test
-          MINIO_ROOT_PASSWORD: minio-test-secret
-        ports:
-          - 9000:9000
-        options: >-
-          --health-cmd "curl -f http://localhost:9000/minio/health/ready || exit 1"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Start S3-compatible test storage
+        run: |
+          docker run -d --name armarket-minio \
+            -p 9000:9000 \
+            -e MINIO_ROOT_USER=minio-test \
+            -e MINIO_ROOT_PASSWORD=minio-test-secret \
+            cgr.dev/chainguard/minio:latest server /data
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:9000/minio/health/ready >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs armarket-minio
+          exit 1
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -71,3 +74,7 @@ jobs:
 
       - name: Build
         run: bun run build
+
+      - name: Stop S3-compatible test storage
+        if: always()
+        run: docker rm --force armarket-minio || true
