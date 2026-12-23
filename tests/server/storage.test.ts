@@ -137,3 +137,43 @@ describe('Laravel-Like Multi-Driver Filesystem (FlyDrive)', () => {
     expect(await disk.exists('any.txt')).toBe(true);
   });
 });
+
+
+describe('Cloudflare R2 filesystem configuration', () => {
+  it('registers R2 as a first-class S3-compatible disk', () => {
+    const r2Storage = createStorageService({
+      FILESYSTEM_DISK: 'r2',
+      CLOUDFLARE_R2_ACCOUNT_ID: 'account123',
+      CLOUDFLARE_R2_BUCKET: 'armarket-assets',
+      CLOUDFLARE_R2_ACCESS_KEY_ID: 'test-access-key',
+      CLOUDFLARE_R2_SECRET_ACCESS_KEY: 'test-secret-key',
+    });
+
+    expect(r2Storage.getDefaultDiskName()).toBe('r2');
+    expect(r2Storage.getConfiguredDiskNames()).toContain('r2');
+    expect(r2Storage.getConfig().disks.r2).toMatchObject({
+      driver: 's3',
+      bucket: 'armarket-assets',
+      region: 'auto',
+      endpoint: 'https://account123.r2.cloudflarestorage.com',
+      forcePathStyle: true,
+      supportsACL: false,
+    });
+  });
+
+  it('allows R2 to be selected independently for public and private files', () => {
+    const r2Storage = createStorageService({
+      FILESYSTEM_DISK: 'local',
+      FILESYSTEM_PUBLIC_DISK: 'r2',
+      FILESYSTEM_PRIVATE_DISK: 'r2',
+      CLOUDFLARE_R2_ACCOUNT_ID: 'account123',
+      CLOUDFLARE_R2_BUCKET: 'armarket-assets',
+      CLOUDFLARE_R2_ACCESS_KEY_ID: 'test-access-key',
+      CLOUDFLARE_R2_SECRET_ACCESS_KEY: 'test-secret-key',
+    });
+
+    expect(r2Storage.getPublicDiskName()).toBe('r2');
+    expect(r2Storage.getPrivateDiskName()).toBe('r2');
+    expect(r2Storage.disk('r2').name).toBe('r2');
+  });
+});
