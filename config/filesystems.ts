@@ -99,7 +99,7 @@ export function validateS3Env(env: NodeJS.ProcessEnv = process.env): S3DiskConfi
   const cdnUrl = undefined;
   const pathStyleVal = env.AWS_USE_PATH_STYLE_ENDPOINT;
   const forcePathStyle = parseBooleanEnv(pathStyleVal, Boolean(endpoint), 'AWS_USE_PATH_STYLE_ENDPOINT');
-  const supportsACL = false;
+  const supportsACL = !endpoint?.includes('.r2.cloudflarestorage.com');
   const visibility: StorageVisibility = 'public';
   const keyPrefix = undefined;
 
