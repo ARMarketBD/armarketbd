@@ -32,7 +32,6 @@ type Provider = {
   endpoint?: string;
   accessKeyId: string;
   secretAccessKey: string;
-  accountId?: string;
   createBucket: boolean;
 };
 
@@ -84,7 +83,6 @@ const r2Provider = (): Provider | undefined => {
     endpoint: process.env.STORAGE_R2_TEST_ENDPOINT || `https://${accountId}.r2.cloudflarestorage.com`,
     accessKeyId,
     secretAccessKey,
-    accountId,
     createBucket: false,
   };
 };
@@ -110,7 +108,7 @@ function providerEnv(provider: Provider): NodeJS.ProcessEnv {
     AWS_ACCESS_KEY_ID: provider.accessKeyId,
     AWS_SECRET_ACCESS_KEY: provider.secretAccessKey,
     ...(provider.endpoint ? { AWS_ENDPOINT: provider.endpoint } : {}),
-    AWS_USE_PATH_STYLE_ENDPOINT: provider.endpoint ? 'true' : 'false',
+    AWS_USE_PATH_STYLE_ENDPOINT: provider.name === 'S3 (MinIO)' ? 'true' : 'false',
   };
 }
 
