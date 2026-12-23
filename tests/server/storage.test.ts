@@ -45,9 +45,13 @@ describe('Laravel-Like Multi-Driver Filesystem (FlyDrive)', () => {
 
     const meta = await disk.metadata(key);
     expect(meta.contentLength).toBe(Buffer.byteLength(content));
+    expect(await disk.missing(key)).toBe(false);
+    expect(await disk.size(key)).toBe(Buffer.byteLength(content));
+    expect(await disk.lastModified(key)).toBeInstanceOf(Date);
 
     await disk.delete(key);
     expect(await disk.exists(key)).toBe(false);
+    expect(await disk.missing(key)).toBe(true);
   });
 
   it('supports copy and move operations', async () => {
@@ -150,6 +154,7 @@ describe('Cloudflare R2 filesystem configuration', () => {
     });
 
     expect(r2Storage.getDefaultDiskName()).toBe('r2');
+    expect(r2Storage.getPublicDiskName()).toBe('r2');
     expect(r2Storage.getConfiguredDiskNames()).toContain('r2');
     expect(r2Storage.getConfig().disks.r2).toMatchObject({
       driver: 's3',
