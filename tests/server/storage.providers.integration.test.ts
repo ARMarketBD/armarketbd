@@ -11,7 +11,7 @@ import {
 } from '../../app/Services/storageService';
 
 type Provider = {
-  name: 'S3' | 'Cloudflare R2';
+  name: 'S3 (MinIO)' | 'Amazon S3' | 'Cloudflare R2';
   disk: 's3' | 'r2';
   bucket: string;
   region: string;
@@ -28,7 +28,7 @@ const s3Provider = (): Provider | undefined => {
   const secretAccessKey = process.env.STORAGE_S3_TEST_SECRET_ACCESS_KEY;
   if (!bucket || !accessKeyId || !secretAccessKey) return undefined;
   return {
-    name: 'S3',
+    name: 'S3 (MinIO)',
     disk: 's3',
     bucket,
     region: process.env.STORAGE_S3_TEST_REGION || 'us-east-1',
@@ -36,6 +36,23 @@ const s3Provider = (): Provider | undefined => {
     accessKeyId,
     secretAccessKey,
     createBucket: process.env.STORAGE_S3_TEST_CREATE_BUCKET === 'true',
+  };
+};
+
+const awsProvider = (): Provider | undefined => {
+  const bucket = process.env.STORAGE_AWS_TEST_BUCKET;
+  const accessKeyId = process.env.STORAGE_AWS_TEST_ACCESS_KEY_ID;
+  const secretAccessKey = process.env.STORAGE_AWS_TEST_SECRET_ACCESS_KEY;
+  if (!bucket || !accessKeyId || !secretAccessKey) return undefined;
+  return {
+    name: 'Amazon S3',
+    disk: 's3',
+    bucket,
+    region: process.env.STORAGE_AWS_TEST_REGION || 'us-east-1',
+    endpoint: process.env.STORAGE_AWS_TEST_ENDPOINT || undefined,
+    accessKeyId,
+    secretAccessKey,
+    createBucket: false,
   };
 };
 
@@ -58,11 +75,11 @@ const r2Provider = (): Provider | undefined => {
   };
 };
 
-const providers = [s3Provider(), r2Provider()].filter(
+const providers = [s3Provider(), awsProvider(), r2Provider()].filter(
   (provider): provider is Provider => Boolean(provider)
 );
 
-function providerEnv(provider: Provider, prefix: string): NodeJS.ProcessEnv {
+function providerEnv(provider: Provider): NodeJS.ProcessEnv {
   const common = {
     ...process.env,
     FILESYSTEM_DISK: provider.disk,
@@ -128,7 +145,7 @@ for (const provider of providers) {
     beforeAll(async () => {
       await ensureLocalS3Bucket(provider);
       prefix = `automated-storage-tests/${process.env.GITHUB_RUN_ID || 'local'}-${process.pid}-${provider.disk}`;
-      storage = createStorageService(providerEnv(provider, prefix));
+      storage = createStorageService(providerEnv(provider));
     });
 
     afterAll(async () => {
@@ -227,7 +244,7 @@ for (const provider of providers) {
     });
 
     it('does not generate public URLs for private S3-compatible disks', async () => {
-      const privateEnv = providerEnv(provider, prefix);
+      const privateEnv = providerEnv(provider);
       if (provider.disk === 's3') privateEnv.S3_VISIBILITY = 'private';
       else privateEnv.CLOUDFLARE_R2_VISIBILITY = 'private';
 
