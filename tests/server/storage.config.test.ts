@@ -64,7 +64,7 @@ describe('Filesystem provider configuration', () => {
   });
 
   it('rejects invalid endpoint URLs and path-style values', () => {
-    expect(() => validateS3Env({ ...awsEnv, AWS_ENDPOINT: 'ftp://storage.example.test' })).toThrow(/http\\(s\\) URL/);
+    expect(() => validateS3Env({ ...awsEnv, AWS_ENDPOINT: 'ftp://storage.example.test' })).toThrow(/http\(s\) URL/);
     expect(() => validateS3Env({ ...awsEnv, AWS_USE_PATH_STYLE_ENDPOINT: 'sometimes' })).toThrow(/boolean/);
   });
 
