@@ -10,6 +10,23 @@ import {
   type StorageService,
 } from '../../app/Services/storageService';
 
+function listedPaths(listing: { objects?: unknown }): string[] {
+  const objects = listing.objects;
+  if (objects instanceof Map) {
+    return Array.from(objects.entries()).flatMap(([key, value]) => [
+      String(key),
+      typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value),
+    ]);
+  }
+  if (Array.isArray(objects)) {
+    return objects.map((item) => typeof item === 'string' ? item : JSON.stringify(item));
+  }
+  return Object.entries((objects || {}) as Record<string, unknown>).flatMap(([key, value]) => [
+    key,
+    typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value),
+  ]);
+}
+
 type Provider = {
   name: 'S3 (MinIO)' | 'Amazon S3' | 'Cloudflare R2';
   disk: 's3' | 'r2';
@@ -171,7 +188,9 @@ for (const provider of providers) {
 
       await disk.put(textKey, 'object storage works', { contentType: 'text/plain' });
       await disk.put(binaryKey, bytes);
-      await disk.putStream(streamKey, Readable.from(['stream ', 'payload']));
+      await disk.putStream(streamKey, Readable.from(['stream ', 'payload']), {
+        contentLength: Buffer.byteLength('stream payload'),
+      });
 
       expect(await disk.get(textKey)).toBe('object storage works');
       expect(await disk.getBuffer(binaryKey)).toEqual(bytes);
@@ -227,8 +246,9 @@ for (const provider of providers) {
       await disk.put(keep, 'keep');
 
       const listing = await disk.listAll(key('listing'));
-      expect(JSON.stringify(listing)).toContain('first.txt');
-      expect(JSON.stringify(listing)).toContain('second.txt');
+      const paths = listedPaths(listing).join(' ');
+      expect(paths).toContain('first.txt');
+      expect(paths).toContain('second.txt');
 
       await disk.deleteAll(key('listing'));
       expect(await disk.exists(first)).toBe(false);
