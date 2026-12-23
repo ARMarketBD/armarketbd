@@ -313,14 +313,56 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
       const s = app.listen(0, '127.0.0.1', () => resolve(s));
     });
 
+    const createdUserIds: string[] = [];
+
     try {
       const addr = server.address() as { port: number };
       const baseUrl = `http://127.0.0.1:${addr.port}`;
 
-      const users = db.getAllUsersSnapshot();
-      const seller = users.find((u) => u.role === 'seller')!;
-      const admin = users.find((u) => u.role === 'admin')!;
-      const buyer = users.find((u) => u.role === 'buyer')!;
+      // Dedicated active accounts: legacy seeded demo accounts are banned at DB initialization,
+      // which would block these requests with ACCOUNT_BANNED before KYC RBAC is exercised.
+      const testPrefix = `kyc_http_${Date.now()}`;
+      const baseUser = {
+        password_hash: 'test-hash',
+        is_verified: true,
+        verification_token: null,
+        verification_token_expires: null,
+        reset_token_hash: null,
+        reset_token_expires: null,
+        refresh_token_hash: null,
+        two_factor_secret: null,
+        two_factor_enabled: false,
+        is_banned: false,
+        account_active: true,
+      };
+      const seller = db.createUser({
+        ...baseUser,
+        name: 'KYC HTTP Test Seller',
+        email: `${testPrefix}_seller@test.local`,
+        phone: '01788000101',
+        role: 'seller',
+        seller_status: 'approved',
+        business_type: 'Retailer',
+      });
+      createdUserIds.push(seller.id);
+      const admin = db.createUser({
+        ...baseUser,
+        name: 'KYC HTTP Test Admin',
+        email: `${testPrefix}_admin@test.local`,
+        phone: '01788000102',
+        role: 'admin',
+        admin_type: 'super_admin',
+        permissions: ['all'],
+      });
+      createdUserIds.push(admin.id);
+      const buyer = db.createUser({
+        ...baseUser,
+        name: 'KYC HTTP Test Buyer',
+        email: `${testPrefix}_buyer@test.local`,
+        phone: '01788000103',
+        role: 'buyer',
+      });
+      createdUserIds.push(buyer.id);
 
       const sellerToken = tokenService.generateAccessToken({ userId: seller.id, email: seller.email, role: 'seller' });
       const adminToken = tokenService.generateAccessToken({ userId: admin.id, email: admin.email, role: 'admin' });
@@ -350,11 +392,12 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
       const unauthImg = await fetch(`${baseUrl}${upJson.url}`);
       expect(unauthImg.status).toBe(401);
 
-      // Buyer access blocked (403)
+      // Buyer access blocked (403 by KYC RBAC, not account status)
       const buyerImg = await fetch(`${baseUrl}${upJson.url}`, {
         headers: { Authorization: `Bearer ${buyerToken}`, Accept: 'image/avif' },
       });
       expect(buyerImg.status).toBe(403);
+      expect((await buyerImg.json() as any).error).toMatch(/Access Denied/i);
 
       // Owning seller access allowed + serves AVIF with private Cache-Control
       const ownerAvif = await fetch(`${baseUrl}${upJson.url}`, {
@@ -380,6 +423,9 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
       }
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      for (const id of createdUserIds) {
+        sqlite.prepare('DELETE FROM users WHERE id = ?').run(id);
+      }
     }
   });
 });
