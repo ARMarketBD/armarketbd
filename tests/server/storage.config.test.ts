@@ -37,7 +37,7 @@ describe('Filesystem provider configuration', () => {
       bucket: 'armarket-test-bucket',
       region: 'eu-west-1',
       forcePathStyle: false,
-      supportsACL: false,
+      supportsACL: true,
       visibility: 'public',
     });
   });
