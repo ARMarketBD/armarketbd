@@ -145,6 +145,33 @@ describe('Laravel-Like Multi-Driver Filesystem (FlyDrive)', () => {
 
 
 describe('S3-compatible filesystem configuration', () => {
+  it('keeps private files private when public and private storage share S3', async () => {
+    const s3Storage = createStorageService({
+      FILESYSTEM_DISK: 's3',
+      FILESYSTEM_PUBLIC_DISK: 's3',
+      FILESYSTEM_PRIVATE_DISK: 's3',
+      AWS_ACCESS_KEY_ID: 'test-access-key',
+      AWS_SECRET_ACCESS_KEY: 'test-secret-key',
+      AWS_DEFAULT_REGION: 'auto',
+      AWS_BUCKET: 'armarket-assets',
+      AWS_ENDPOINT: 'https://account123.r2.cloudflarestorage.com',
+      AWS_USE_PATH_STYLE_ENDPOINT: 'false',
+      FILESYSTEM_FAKES_ROOT: '/tmp/armarket-private-s3-fakes',
+    });
+
+    const fakeDisk = s3Storage.fake('s3');
+    try {
+      const privateDisk = s3Storage.privateDisk();
+      const key = 'kyc/identity-document.txt';
+      await privateDisk.put(key, 'private document');
+      expect(await privateDisk.visibility(key)).toBe('private');
+      await expect(privateDisk.url(key)).rejects.toThrow();
+      fakeDisk.assertExists(key);
+    } finally {
+      s3Storage.restoreAll();
+    }
+  });
+
   it('uses the shared AWS environment variables for Cloudflare R2', () => {
     const r2Storage = createStorageService({
       FILESYSTEM_DISK: 's3',
