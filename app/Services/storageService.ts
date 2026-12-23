@@ -222,6 +222,26 @@ export class StorageDisk {
     return this.getRawDisk().exists(clean);
   }
 
+  /** Laravel Storage::missing() equivalent. */
+  async missing(key: string): Promise<boolean> {
+    return !(await this.exists(key));
+  }
+
+  /** Laravel Storage::size() equivalent. */
+  async size(key: string): Promise<number> {
+    return (await this.metadata(key)).contentLength;
+  }
+
+  /** Laravel Storage::lastModified() equivalent. */
+  async lastModified(key: string): Promise<Date> {
+    return (await this.metadata(key)).lastModified;
+  }
+
+  /** Laravel Storage::mimeType() equivalent. */
+  async mimeType(key: string): Promise<string | undefined> {
+    return (await this.metadata(key)).contentType;
+  }
+
   async delete(key: string): Promise<void> {
     const clean = this.sanitizeKey(key);
     await this.getRawDisk().delete(clean);
@@ -707,6 +727,18 @@ export class StorageService {
   }
   exists(key: string) {
     return this.disk().exists(key);
+  }
+  missing(key: string) {
+    return this.disk().missing(key);
+  }
+  size(key: string) {
+    return this.disk().size(key);
+  }
+  lastModified(key: string) {
+    return this.disk().lastModified(key);
+  }
+  mimeType(key: string) {
+    return this.disk().mimeType(key);
   }
   delete(key: string) {
     return this.disk().delete(key);
