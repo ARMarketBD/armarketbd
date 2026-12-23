@@ -10,6 +10,23 @@ import {
   type StorageService,
 } from '../../app/Services/storageService';
 
+function listedPaths(listing: { objects?: unknown }): string[] {
+  const objects = listing.objects;
+  if (objects instanceof Map) {
+    return Array.from(objects.entries()).flatMap(([key, value]) => [
+      String(key),
+      typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value),
+    ]);
+  }
+  if (Array.isArray(objects)) {
+    return objects.map((item) => typeof item === 'string' ? item : JSON.stringify(item));
+  }
+  return Object.entries((objects || {}) as Record<string, unknown>).flatMap(([key, value]) => [
+    key,
+    typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value),
+  ]);
+}
+
 describe('Local filesystem integration', () => {
   let storage: StorageService;
   let root: string;
@@ -91,8 +108,9 @@ describe('Local filesystem integration', () => {
     await disk.put('integration/keep/three.txt', 'three');
 
     const listing = await disk.listAll('integration/list');
-    expect(JSON.stringify(listing)).toContain('one.txt');
-    expect(JSON.stringify(listing)).toContain('two.txt');
+    const paths = listedPaths(listing).join(' ');
+    expect(paths).toContain('one.txt');
+    expect(paths).toContain('two.txt');
 
     await disk.deleteAll('integration/list');
     expect(await disk.exists('integration/list/one.txt')).toBe(false);
