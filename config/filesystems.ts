@@ -79,15 +79,15 @@ function validateOptionalUrlEnv(value: string | undefined, varName: string): str
 export function validateS3Env(env: NodeJS.ProcessEnv = process.env): S3DiskConfig {
   const missing: string[] = [];
 
-  const bucket = env.AWS_BUCKET?.trim() || '';
-  const region = env.AWS_DEFAULT_REGION?.trim() || 'us-east-1';
-  const accessKeyId = env.AWS_ACCESS_KEY_ID?.trim() || '';
-  const secretAccessKey = env.AWS_SECRET_ACCESS_KEY?.trim() || '';
+  const bucket = (env.AWS_BUCKET || env.S3_BUCKET)?.trim() || '';
+  const region = (env.AWS_DEFAULT_REGION || env.AWS_REGION || env.S3_REGION)?.trim() || 'us-east-1';
+  const accessKeyId = (env.AWS_ACCESS_KEY_ID || env.S3_ACCESS_KEY_ID)?.trim() || '';
+  const secretAccessKey = (env.AWS_SECRET_ACCESS_KEY || env.S3_SECRET_ACCESS_KEY)?.trim() || '';
 
-  if (!bucket) missing.push('AWS_BUCKET');
-  if (!region) missing.push('AWS_DEFAULT_REGION');
-  if (!accessKeyId) missing.push('AWS_ACCESS_KEY_ID');
-  if (!secretAccessKey) missing.push('AWS_SECRET_ACCESS_KEY');
+  if (!bucket) missing.push('AWS_BUCKET / S3_BUCKET');
+  if (!region) missing.push('AWS_DEFAULT_REGION / S3_REGION');
+  if (!accessKeyId) missing.push('AWS_ACCESS_KEY_ID / S3_ACCESS_KEY_ID');
+  if (!secretAccessKey) missing.push('AWS_SECRET_ACCESS_KEY / S3_SECRET_ACCESS_KEY');
 
   if (missing.length > 0) {
     throw new FilesystemConfigError(
@@ -95,13 +95,19 @@ export function validateS3Env(env: NodeJS.ProcessEnv = process.env): S3DiskConfi
     );
   }
 
-  const endpoint = validateOptionalUrlEnv(env.AWS_ENDPOINT, 'AWS_ENDPOINT');
-  const cdnUrl = undefined;
-  const pathStyleVal = env.AWS_USE_PATH_STYLE_ENDPOINT;
+  const endpoint = validateOptionalUrlEnv(env.AWS_ENDPOINT || env.S3_ENDPOINT, 'AWS_ENDPOINT');
+  const cdnUrl = validateOptionalUrlEnv(env.AWS_CDN_URL || env.S3_CDN_URL, 'AWS_CDN_URL');
+  const pathStyleVal = env.AWS_USE_PATH_STYLE_ENDPOINT ?? env.S3_FORCE_PATH_STYLE;
   const forcePathStyle = parseBooleanEnv(pathStyleVal, Boolean(endpoint), 'AWS_USE_PATH_STYLE_ENDPOINT');
-  const supportsACL = !endpoint?.includes('.r2.cloudflarestorage.com');
-  const visibility: StorageVisibility = 'public';
-  const keyPrefix = undefined;
+  const supportsACL = endpoint?.includes('.r2.cloudflarestorage.com')
+    ? false
+    : parseBooleanEnv(env.S3_SUPPORTS_ACL, true, 'S3_SUPPORTS_ACL');
+  const rawVisibility = env.S3_VISIBILITY?.trim().toLowerCase();
+  if (rawVisibility && rawVisibility !== 'public' && rawVisibility !== 'private') {
+    throw new FilesystemConfigError('S3_VISIBILITY must be "public" or "private", received "' + env.S3_VISIBILITY + '".');
+  }
+  const visibility: StorageVisibility = rawVisibility === 'private' ? 'private' : 'public';
+  const keyPrefix = (env.AWS_KEY_PREFIX || env.S3_KEY_PREFIX)?.trim().replace(/^\\/+|\\/+$/g, '') || undefined;
 
   return {
     driver: 's3',
