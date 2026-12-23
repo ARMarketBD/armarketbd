@@ -143,42 +143,47 @@ describe('Laravel-Like Multi-Driver Filesystem (FlyDrive)', () => {
 });
 
 
-describe('Cloudflare R2 filesystem configuration', () => {
-  it('registers R2 as a first-class S3-compatible disk', () => {
+
+describe('S3-compatible filesystem configuration', () => {
+  it('uses the shared AWS environment variables for Cloudflare R2', () => {
     const r2Storage = createStorageService({
-      FILESYSTEM_DISK: 'r2',
-      CLOUDFLARE_R2_ACCOUNT_ID: 'account123',
-      CLOUDFLARE_R2_BUCKET: 'armarket-assets',
-      CLOUDFLARE_R2_ACCESS_KEY_ID: 'test-access-key',
-      CLOUDFLARE_R2_SECRET_ACCESS_KEY: 'test-secret-key',
+      FILESYSTEM_DISK: 's3',
+      AWS_ACCESS_KEY_ID: 'test-access-key',
+      AWS_SECRET_ACCESS_KEY: 'test-secret-key',
+      AWS_DEFAULT_REGION: 'auto',
+      AWS_BUCKET: 'armarket-assets',
+      AWS_ENDPOINT: 'https://account123.r2.cloudflarestorage.com',
+      AWS_USE_PATH_STYLE_ENDPOINT: 'false',
     });
 
-    expect(r2Storage.getDefaultDiskName()).toBe('r2');
-    expect(r2Storage.getPublicDiskName()).toBe('r2');
-    expect(r2Storage.getConfiguredDiskNames()).toContain('r2');
-    expect(r2Storage.getConfig().disks.r2).toMatchObject({
+    expect(r2Storage.getDefaultDiskName()).toBe('s3');
+    expect(r2Storage.getPublicDiskName()).toBe('s3');
+    expect(r2Storage.getConfiguredDiskNames()).toContain('s3');
+    expect(r2Storage.getConfig().disks.s3).toMatchObject({
       driver: 's3',
       bucket: 'armarket-assets',
       region: 'auto',
       endpoint: 'https://account123.r2.cloudflarestorage.com',
-      forcePathStyle: true,
+      forcePathStyle: false,
       supportsACL: false,
     });
   });
 
-  it('allows R2 to be selected independently for public and private files', () => {
-    const r2Storage = createStorageService({
-      FILESYSTEM_DISK: 'local',
-      FILESYSTEM_PUBLIC_DISK: 'r2',
-      FILESYSTEM_PRIVATE_DISK: 'r2',
-      CLOUDFLARE_R2_ACCOUNT_ID: 'account123',
-      CLOUDFLARE_R2_BUCKET: 'armarket-assets',
-      CLOUDFLARE_R2_ACCESS_KEY_ID: 'test-access-key',
-      CLOUDFLARE_R2_SECRET_ACCESS_KEY: 'test-secret-key',
+  it('can use the same S3-compatible disk for public and private storage', () => {
+    const s3Storage = createStorageService({
+      FILESYSTEM_DISK: 's3',
+      FILESYSTEM_PUBLIC_DISK: 's3',
+      FILESYSTEM_PRIVATE_DISK: 's3',
+      AWS_ACCESS_KEY_ID: 'test-access-key',
+      AWS_SECRET_ACCESS_KEY: 'test-secret-key',
+      AWS_DEFAULT_REGION: 'auto',
+      AWS_BUCKET: 'armarket-assets',
+      AWS_ENDPOINT: 'https://account123.r2.cloudflarestorage.com',
+      AWS_USE_PATH_STYLE_ENDPOINT: 'false',
     });
 
-    expect(r2Storage.getPublicDiskName()).toBe('r2');
-    expect(r2Storage.getPrivateDiskName()).toBe('r2');
-    expect(r2Storage.disk('r2').name).toBe('r2');
+    expect(s3Storage.getPublicDiskName()).toBe('s3');
+    expect(s3Storage.getPrivateDiskName()).toBe('s3');
+    expect(s3Storage.disk('s3').name).toBe('s3');
   });
 });
