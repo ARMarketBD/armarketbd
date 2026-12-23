@@ -12,19 +12,16 @@ import {
 
 function listedPaths(listing: { objects?: unknown }): string[] {
   const objects = listing.objects;
-  if (objects instanceof Map) {
-    return Array.from(objects.entries()).flatMap(([key, value]) => [
-      String(key),
-      typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value),
-    ]);
+  if (objects && typeof (objects as Iterable<unknown>)[Symbol.iterator] === 'function') {
+    return Array.from(objects as Iterable<unknown>).flatMap((item) => {
+      if (typeof item === 'object' && item !== null) {
+        const entry = item as { key?: string; prefix?: string };
+        return [entry.key || entry.prefix || JSON.stringify(item)];
+      }
+      return [String(item)];
+    });
   }
-  if (Array.isArray(objects)) {
-    return objects.map((item) => typeof item === 'string' ? item : JSON.stringify(item));
-  }
-  return Object.entries((objects || {}) as Record<string, unknown>).flatMap(([key, value]) => [
-    key,
-    typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value),
-  ]);
+  return Object.keys((objects || {}) as Record<string, unknown>);
 }
 
 describe('Local filesystem integration', () => {
@@ -107,7 +104,7 @@ describe('Local filesystem integration', () => {
     await disk.put('integration/list/nested/two.txt', 'two');
     await disk.put('integration/keep/three.txt', 'three');
 
-    const listing = await disk.listAll('integration/list');
+    const listing = await disk.listAll('integration/list', { recursive: true });
     const paths = listedPaths(listing).join(' ');
     expect(paths).toContain('one.txt');
     expect(paths).toContain('two.txt');
