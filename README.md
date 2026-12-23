@@ -30,7 +30,7 @@ AR Market BD brings product discovery, seller storefronts, customer accounts, or
 The React frontend sends requests to the Express API, while a WebSocket connection handles real-time chat. The API coordinates the application services, which:
 
 - Store application data in SQLite through Drizzle ORM.
-- Manage uploaded files through FlyDrive disks, including local, Amazon S3, and Cloudflare R2.
+- Manage uploaded files through FlyDrive disks, including local storage and S3-compatible object storage.
 - Send media, KYC, and notification tasks to background workers.
 
 ```mermaid
@@ -42,7 +42,7 @@ flowchart TD
     D --> E[Drizzle ORM]
     E --> F[(SQLite Database)]
     D --> G[FlyDrive File Storage]
-    G --> H[Local, Amazon S3, or Cloudflare R2]
+    G --> H[Local filesystem or S3-compatible storage]
     D --> I[Background Queues]
     I --> J[Media, KYC, and Notification Workers]
 ```
@@ -50,7 +50,7 @@ flowchart TD
 ## Engineering
 
 - **Authorization:** Middleware enforces roles, staff permissions, and CSRF protection.
-- **Storage:** FlyDrive provides configurable local, S3, and Cloudflare R2 disks with access controls and signed URLs.
+- **Storage:** FlyDrive provides configurable local and S3-compatible storage disks with access controls and signed URLs.
 - **Media security:** Validated uploads keep private KYC documents separate from public assets.
 - **Async processing:** Workers handle queued tasks; WebSockets power real-time chat.
 
@@ -75,7 +75,7 @@ No reproducible load-test benchmark results are currently published; figures are
 | Backend | Node.js 22+, TypeScript, Express 4, WebSocket |
 | Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4 |
 | Database | SQLite, Drizzle ORM |
-| Infrastructure | FlyDrive, local filesystem, Amazon S3, Cloudflare R2, Sharp, background workers |
+| Infrastructure | FlyDrive, local filesystem, S3-compatible object storage, Sharp, background workers |
 
 ## Quick Start
 
