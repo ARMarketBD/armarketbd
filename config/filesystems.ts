@@ -149,9 +149,14 @@ export function validateR2Env(env: NodeJS.ProcessEnv = process.env): S3DiskConfi
   const cdnUrl = validateOptionalUrlEnv(env.CLOUDFLARE_R2_CDN_URL || env.R2_CDN_URL, 'CLOUDFLARE_R2_CDN_URL');
   const keyPrefix = (env.CLOUDFLARE_R2_KEY_PREFIX || env.R2_KEY_PREFIX)?.trim().replace(/^\\/+|\\/+$/g, '') || undefined;
 
+  const rawVisibility = (env.CLOUDFLARE_R2_VISIBILITY || 'public').trim().toLowerCase();
+  if (rawVisibility !== 'public' && rawVisibility !== 'private') {
+    throw new FilesystemConfigError(`CLOUDFLARE_R2_VISIBILITY must be "public" or "private", received "${env.CLOUDFLARE_R2_VISIBILITY}".`);
+  }
+
   return {
     driver: 's3',
-    visibility: (env.CLOUDFLARE_R2_VISIBILITY || 'public').trim().toLowerCase() === 'private' ? 'private' : 'public',
+    visibility: rawVisibility as StorageVisibility,
     bucket,
     region: env.CLOUDFLARE_R2_REGION?.trim() || 'auto',
     accessKeyId,
@@ -221,7 +226,7 @@ export function loadFilesystemsConfig(
   if (defaultDisk === 's3' || publicDiskEnv === 's3' || privateDiskEnv === 's3') s3Config = validateS3Env(env);
   if (defaultDisk === 'r2' || publicDiskEnv === 'r2' || privateDiskEnv === 'r2') r2Config = validateR2Env(env);
 
-  const publicDisk = (env.FILESYSTEM_PUBLIC_DISK?.trim() || (defaultDisk === 's3' ? 's3' : 'local')).toLowerCase();
+  const publicDisk = (env.FILESYSTEM_PUBLIC_DISK?.trim() || (['s3', 'r2'].includes(defaultDisk) ? defaultDisk : 'local')).toLowerCase();
   const privateDisk = (env.FILESYSTEM_PRIVATE_DISK?.trim() || 'private').toLowerCase();
 
   if (!allowedDiskNames.has(publicDisk)) {
