@@ -147,7 +147,7 @@ export function validateR2Env(env: NodeJS.ProcessEnv = process.env): S3DiskConfi
     'CLOUDFLARE_R2_ENDPOINT'
   );
   const cdnUrl = validateOptionalUrlEnv(env.CLOUDFLARE_R2_CDN_URL || env.R2_CDN_URL, 'CLOUDFLARE_R2_CDN_URL');
-  const keyPrefix = (env.CLOUDFLARE_R2_KEY_PREFIX || env.R2_KEY_PREFIX)?.trim().replace(/^\\/+|\\/+$/g, '') || undefined;
+  const keyPrefix = (env.CLOUDFLARE_R2_KEY_PREFIX || env.R2_KEY_PREFIX)?.trim().replace(new RegExp('^[/]+|[/]+$', 'g'), '') || undefined;
 
   const rawVisibility = (env.CLOUDFLARE_R2_VISIBILITY || 'public').trim().toLowerCase();
   if (rawVisibility !== 'public' && rawVisibility !== 'private') {
