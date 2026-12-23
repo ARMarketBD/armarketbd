@@ -50,7 +50,6 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 20
-        command: server /data
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
