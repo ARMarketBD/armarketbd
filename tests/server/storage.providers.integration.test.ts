@@ -137,6 +137,8 @@ async function ensureLocalS3Bucket(provider: Provider): Promise<void> {
   }
 }
 
+const providerTimeout = 60_000;
+
 for (const provider of providers) {
   describe(`${provider.name} object-storage integration`, () => {
     let storage: StorageService;
@@ -146,7 +148,7 @@ for (const provider of providers) {
       await ensureLocalS3Bucket(provider);
       prefix = `automated-storage-tests/${process.env.GITHUB_RUN_ID || 'local'}-${process.pid}-${provider.disk}`;
       storage = createStorageService(providerEnv(provider));
-    });
+    }, providerTimeout);
 
     afterAll(async () => {
       if (storage && prefix) {
@@ -156,7 +158,7 @@ for (const provider of providers) {
           storage.restoreAll();
         }
       }
-    });
+    }, providerTimeout);
 
     const key = (name: string) => `${prefix}/${name}`;
 
@@ -180,7 +182,7 @@ for (const provider of providers) {
 
       await disk.delete(textKey);
       expect(await disk.exists(textKey)).toBe(false);
-    });
+    }, providerTimeout);
 
     it('returns object metadata through the storage facade', async () => {
       const disk = storage.disk(provider.disk);
@@ -196,7 +198,7 @@ for (const provider of providers) {
       expect(await disk.size(objectKey)).toBe(Buffer.byteLength(content));
       expect(await disk.lastModified(objectKey)).toBeInstanceOf(Date);
       expect(await disk.mimeType(objectKey)).toBe('text/plain');
-    });
+    }, providerTimeout);
 
     it('copies and moves objects while preserving their contents', async () => {
       const disk = storage.disk(provider.disk);
@@ -212,7 +214,7 @@ for (const provider of providers) {
       await disk.move(copied, moved);
       expect(await disk.exists(copied)).toBe(false);
       expect(await disk.get(moved)).toBe('copy and move');
-    });
+    }, providerTimeout);
 
     it('lists objects by prefix and deletes only objects under that prefix', async () => {
       const disk = storage.disk(provider.disk);
@@ -232,7 +234,7 @@ for (const provider of providers) {
       expect(await disk.exists(first)).toBe(false);
       expect(await disk.exists(second)).toBe(false);
       expect(await disk.get(keep)).toBe('keep');
-    });
+    }, providerTimeout);
 
     it('generates public object URLs', async () => {
       const disk = storage.disk(provider.disk);
@@ -241,7 +243,7 @@ for (const provider of providers) {
       const url = await disk.url(objectKey);
       expect(url).toMatch(/^https?:\/\//);
       expect(url).toContain('asset.txt');
-    });
+    }, providerTimeout);
 
     it('does not generate public URLs for private S3-compatible disks', async () => {
       const privateEnv = providerEnv(provider);
@@ -259,7 +261,7 @@ for (const provider of providers) {
         await privateStorage.disk(provider.disk).deleteAll(key('private'));
         privateStorage.restoreAll();
       }
-    });
+    }, providerTimeout);
   });
 }
 
