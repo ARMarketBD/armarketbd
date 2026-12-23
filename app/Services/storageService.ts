@@ -38,6 +38,7 @@ import {
   S3DiskConfig,
   loadFilesystemsConfig,
   validateS3Env,
+  validateR2Env,
 } from '../../config/filesystems';
 
 export class PathTraversalError extends Error {
@@ -465,6 +466,12 @@ export class StorageService {
     if (diskName === 's3') {
       const cfg = this.config.disks.s3 ?? validateS3Env(this.env);
       this.config.disks.s3 = cfg;
+      return cfg;
+    }
+
+    if (diskName === 'r2') {
+      const cfg = this.config.disks.r2 ?? validateR2Env(this.env);
+      this.config.disks.r2 = cfg;
       return cfg;
     }
 
