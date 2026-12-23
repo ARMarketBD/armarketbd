@@ -99,12 +99,14 @@ export function validateS3Env(env: NodeJS.ProcessEnv = process.env): S3DiskConfi
   const cdnUrl = validateOptionalUrlEnv(env.AWS_CDN_URL || env.S3_CDN_URL, 'AWS_CDN_URL');
   const pathStyleVal = env.AWS_USE_PATH_STYLE_ENDPOINT ?? env.S3_FORCE_PATH_STYLE;
   const forcePathStyle = parseBooleanEnv(pathStyleVal, Boolean(endpoint), 'AWS_USE_PATH_STYLE_ENDPOINT');
-  const supportsACL = parseBooleanEnv(env.S3_SUPPORTS_ACL, true, 'S3_SUPPORTS_ACL');
-  const rawVis = env.S3_VISIBILITY?.trim().toLowerCase();
-  if (rawVis && rawVis !== 'public' && rawVis !== 'private') {
-    throw new FilesystemConfigError(`S3_VISIBILITY must be "public" or "private", received "${env.S3_VISIBILITY}".`);
+  const supportsACL = endpoint?.includes('.r2.cloudflarestorage.com')
+    ? false
+    : parseBooleanEnv(env.S3_SUPPORTS_ACL, true, 'S3_SUPPORTS_ACL');
+  const rawVisibility = env.S3_VISIBILITY?.trim().toLowerCase();
+  if (rawVisibility && rawVisibility !== 'public' && rawVisibility !== 'private') {
+    throw new FilesystemConfigError('S3_VISIBILITY must be "public" or "private", received "' + env.S3_VISIBILITY + '".');
   }
-  const visibility: StorageVisibility = rawVis === 'private' ? 'private' : 'public';
+  const visibility: StorageVisibility = rawVisibility === 'private' ? 'private' : 'public';
   const keyPrefix = (env.AWS_KEY_PREFIX || env.S3_KEY_PREFIX)?.trim().replace(/^\/+|\/+$/g, '') || undefined;
 
   return {
@@ -121,6 +123,7 @@ export function validateS3Env(env: NodeJS.ProcessEnv = process.env): S3DiskConfi
     keyPrefix,
   };
 }
+
 
 export function validateLocalDiskConfig(env: NodeJS.ProcessEnv = process.env): {
   local: LocalDiskConfig;
@@ -173,11 +176,11 @@ export function loadFilesystemsConfig(
 
   // Strictly validate the active disk immediately; validate S3 lazily unless it is the active disk
   let s3Config: S3DiskConfig | undefined;
-  if (defaultDisk === 's3' || env.FILESYSTEM_PUBLIC_DISK?.trim().toLowerCase() === 's3' || env.FILESYSTEM_PRIVATE_DISK?.trim().toLowerCase() === 's3') {
-    s3Config = validateS3Env(env);
-  }
+  const publicDiskEnv = env.FILESYSTEM_PUBLIC_DISK?.trim().toLowerCase();
+  const privateDiskEnv = env.FILESYSTEM_PRIVATE_DISK?.trim().toLowerCase();
+  if (defaultDisk === 's3' || publicDiskEnv === 's3' || privateDiskEnv === 's3') s3Config = validateS3Env(env);
 
-  const publicDisk = (env.FILESYSTEM_PUBLIC_DISK?.trim() || (defaultDisk === 's3' ? 's3' : 'local')).toLowerCase();
+  const publicDisk = (env.FILESYSTEM_PUBLIC_DISK?.trim() || (defaultDisk === 's3' ? defaultDisk : 'local')).toLowerCase();
   const privateDisk = (env.FILESYSTEM_PRIVATE_DISK?.trim() || 'private').toLowerCase();
 
   if (!allowedDiskNames.has(publicDisk)) {

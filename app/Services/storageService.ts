@@ -145,6 +145,7 @@ export class StorageDisk {
   protected readonly getRawDisk: () => Disk;
   protected readonly getDiskConfig: () => DiskConfig;
   protected readonly visibilityOverrides: Map<string, ObjectVisibility>;
+  protected readonly defaultVisibility?: ObjectVisibility;
   protected readonly onBeforeWrite?: (key: string, options?: WriteOptions) => void;
 
   constructor(opts: {
@@ -152,11 +153,13 @@ export class StorageDisk {
     getRawDisk: () => Disk;
     getDiskConfig: () => DiskConfig;
     visibilityOverrides: Map<string, ObjectVisibility>;
+    defaultVisibility?: ObjectVisibility;
   }) {
     this.name = opts.name;
     this.getRawDisk = opts.getRawDisk;
     this.getDiskConfig = opts.getDiskConfig;
     this.visibilityOverrides = opts.visibilityOverrides;
+    this.defaultVisibility = opts.defaultVisibility;
   }
 
   protected sanitizeKey(key: string): string {
@@ -177,18 +180,18 @@ export class StorageDisk {
     const payload = Buffer.isBuffer(contents)
       ? new Uint8Array(contents.buffer, contents.byteOffset, contents.byteLength)
       : contents;
-    await this.getRawDisk().put(clean, payload, options);
-    if (options?.visibility) {
-      this.visibilityOverrides.set(clean, options.visibility);
-    }
+    const visibility = options?.visibility ?? this.defaultVisibility ?? this.getDiskConfig().visibility;
+    const writeOptions = visibility ? { ...options, visibility } : options;
+    await this.getRawDisk().put(clean, payload, writeOptions);
+    if (visibility) this.visibilityOverrides.set(clean, visibility);
   }
 
   async putStream(key: string, contents: Readable, options?: WriteOptions): Promise<void> {
     const clean = this.sanitizeKey(key);
-    await this.getRawDisk().putStream(clean, contents, options);
-    if (options?.visibility) {
-      this.visibilityOverrides.set(clean, options.visibility);
-    }
+    const visibility = options?.visibility ?? this.defaultVisibility ?? this.getDiskConfig().visibility;
+    const writeOptions = visibility ? { ...options, visibility } : options;
+    await this.getRawDisk().putStream(clean, contents, writeOptions);
+    if (visibility) this.visibilityOverrides.set(clean, visibility);
   }
 
   async get(key: string): Promise<string> {
@@ -219,6 +222,26 @@ export class StorageDisk {
   async exists(key: string): Promise<boolean> {
     const clean = this.sanitizeKey(key);
     return this.getRawDisk().exists(clean);
+  }
+
+  /** Laravel Storage::missing() equivalent. */
+  async missing(key: string): Promise<boolean> {
+    return !(await this.exists(key));
+  }
+
+  /** Laravel Storage::size() equivalent. */
+  async size(key: string): Promise<number> {
+    return (await this.metadata(key)).contentLength;
+  }
+
+  /** Laravel Storage::lastModified() equivalent. */
+  async lastModified(key: string): Promise<Date> {
+    return (await this.metadata(key)).lastModified;
+  }
+
+  /** Laravel Storage::mimeType() equivalent. */
+  async mimeType(key: string): Promise<string | undefined> {
+    return (await this.metadata(key)).contentType;
   }
 
   async delete(key: string): Promise<void> {
@@ -468,6 +491,7 @@ export class StorageService {
       return cfg;
     }
 
+
     const builtIn = this.config.disks[diskName];
     if (!builtIn) {
       throw new FilesystemConfigError(
@@ -596,7 +620,7 @@ export class StorageService {
    * Retrieve a disk handle (Laravel Storage::disk('s3') equivalent).
    * Defaults to configured FILESYSTEM_DISK.
    */
-  disk(name?: string): StorageDisk {
+  disk(name?: string, defaultVisibility?: ObjectVisibility): StorageDisk {
     const targetName = (name?.trim() || this.config.default).toLowerCase();
     // Eagerly validate config for requested disk (triggers lazy S3 validation if needed)
     this.resolveDiskConfig(targetName);
@@ -606,15 +630,16 @@ export class StorageService {
       getRawDisk: () => this.manager.use(targetName),
       getDiskConfig: () => this.resolveDiskConfig(targetName),
       visibilityOverrides: this.getVisibilityStore(targetName),
+      defaultVisibility,
     });
   }
 
   publicDisk(): StorageDisk {
-    return this.disk(this.config.publicDisk);
+    return this.disk(this.config.publicDisk, 'public');
   }
 
   privateDisk(): StorageDisk {
-    return this.disk(this.config.privateDisk);
+    return this.disk(this.config.privateDisk, 'private');
   }
 
   /**
@@ -700,6 +725,18 @@ export class StorageService {
   }
   exists(key: string) {
     return this.disk().exists(key);
+  }
+  missing(key: string) {
+    return this.disk().missing(key);
+  }
+  size(key: string) {
+    return this.disk().size(key);
+  }
+  lastModified(key: string) {
+    return this.disk().lastModified(key);
+  }
+  mimeType(key: string) {
+    return this.disk().mimeType(key);
   }
   delete(key: string) {
     return this.disk().delete(key);
