@@ -42,6 +42,7 @@ export interface FilesystemsConfig {
     public: LocalDiskConfig;
     private: LocalDiskConfig;
     s3?: S3DiskConfig;
+    r2?: S3DiskConfig;
     [diskName: string]: DiskConfig | undefined;
   };
 }
@@ -122,6 +123,47 @@ export function validateS3Env(env: NodeJS.ProcessEnv = process.env): S3DiskConfi
   };
 }
 
+
+/**
+ * Cloudflare R2 uses the S3 API, but has its own endpoint, credentials and
+ * default region. Keeping it as a named disk makes provider selection explicit.
+ */
+export function validateR2Env(env: NodeJS.ProcessEnv = process.env): S3DiskConfig {
+  const accountId = env.CLOUDFLARE_R2_ACCOUNT_ID?.trim() || env.R2_ACCOUNT_ID?.trim() || '';
+  const bucket = env.CLOUDFLARE_R2_BUCKET?.trim() || env.R2_BUCKET?.trim() || '';
+  const accessKeyId = env.CLOUDFLARE_R2_ACCESS_KEY_ID?.trim() || env.R2_ACCESS_KEY_ID?.trim() || '';
+  const secretAccessKey = env.CLOUDFLARE_R2_SECRET_ACCESS_KEY?.trim() || env.R2_SECRET_ACCESS_KEY?.trim() || '';
+  const missing: string[] = [];
+  if (!accountId) missing.push('CLOUDFLARE_R2_ACCOUNT_ID');
+  if (!bucket) missing.push('CLOUDFLARE_R2_BUCKET');
+  if (!accessKeyId) missing.push('CLOUDFLARE_R2_ACCESS_KEY_ID');
+  if (!secretAccessKey) missing.push('CLOUDFLARE_R2_SECRET_ACCESS_KEY');
+  if (missing.length) {
+    throw new FilesystemConfigError(`Missing required Cloudflare R2 filesystem environment variables: ${missing.join(', ')}. Configure them or switch FILESYSTEM_DISK=local.`);
+  }
+
+  const endpoint = validateOptionalUrlEnv(
+    env.CLOUDFLARE_R2_ENDPOINT?.trim() || `https://${accountId}.r2.cloudflarestorage.com`,
+    'CLOUDFLARE_R2_ENDPOINT'
+  );
+  const cdnUrl = validateOptionalUrlEnv(env.CLOUDFLARE_R2_CDN_URL || env.R2_CDN_URL, 'CLOUDFLARE_R2_CDN_URL');
+  const keyPrefix = (env.CLOUDFLARE_R2_KEY_PREFIX || env.R2_KEY_PREFIX)?.trim().replace(/^\\/+|\\/+$/g, '') || undefined;
+
+  return {
+    driver: 's3',
+    visibility: (env.CLOUDFLARE_R2_VISIBILITY || 'public').trim().toLowerCase() === 'private' ? 'private' : 'public',
+    bucket,
+    region: env.CLOUDFLARE_R2_REGION?.trim() || 'auto',
+    accessKeyId,
+    secretAccessKey,
+    endpoint,
+    forcePathStyle: parseBooleanEnv(env.CLOUDFLARE_R2_FORCE_PATH_STYLE, true, 'CLOUDFLARE_R2_FORCE_PATH_STYLE'),
+    supportsACL: false,
+    cdnUrl,
+    keyPrefix,
+  };
+}
+
 export function validateLocalDiskConfig(env: NodeJS.ProcessEnv = process.env): {
   local: LocalDiskConfig;
   public: LocalDiskConfig;
@@ -163,7 +205,7 @@ export function loadFilesystemsConfig(
   const localDisks = validateLocalDiskConfig(env);
 
   const defaultDisk = (env.FILESYSTEM_DISK?.trim() || 'local').toLowerCase();
-  const allowedDiskNames = new Set(['local', 'public', 'private', 's3', ...extraDiskNames]);
+  const allowedDiskNames = new Set(['local', 'public', 'private', 's3', 'r2', ...extraDiskNames]);
 
   if (!allowedDiskNames.has(defaultDisk)) {
     throw new FilesystemConfigError(
@@ -173,9 +215,11 @@ export function loadFilesystemsConfig(
 
   // Strictly validate the active disk immediately; validate S3 lazily unless it is the active disk
   let s3Config: S3DiskConfig | undefined;
-  if (defaultDisk === 's3' || env.FILESYSTEM_PUBLIC_DISK?.trim().toLowerCase() === 's3' || env.FILESYSTEM_PRIVATE_DISK?.trim().toLowerCase() === 's3') {
-    s3Config = validateS3Env(env);
-  }
+  let r2Config: S3DiskConfig | undefined;
+  const publicDiskEnv = env.FILESYSTEM_PUBLIC_DISK?.trim().toLowerCase();
+  const privateDiskEnv = env.FILESYSTEM_PRIVATE_DISK?.trim().toLowerCase();
+  if (defaultDisk === 's3' || publicDiskEnv === 's3' || privateDiskEnv === 's3') s3Config = validateS3Env(env);
+  if (defaultDisk === 'r2' || publicDiskEnv === 'r2' || privateDiskEnv === 'r2') r2Config = validateR2Env(env);
 
   const publicDisk = (env.FILESYSTEM_PUBLIC_DISK?.trim() || (defaultDisk === 's3' ? 's3' : 'local')).toLowerCase();
   const privateDisk = (env.FILESYSTEM_PRIVATE_DISK?.trim() || 'private').toLowerCase();
@@ -197,6 +241,7 @@ export function loadFilesystemsConfig(
       public: localDisks.public,
       private: localDisks.private,
       ...(s3Config ? { s3: s3Config } : {}),
+      ...(r2Config ? { r2: r2Config } : {}),
     },
   };
 }
