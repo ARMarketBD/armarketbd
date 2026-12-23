@@ -39,7 +39,7 @@ jobs:
       STORAGE_R2_TEST_ENDPOINT: ${{ secrets.STORAGE_R2_TEST_ENDPOINT }}
     services:
       minio:
-        image: minio/minio:latest
+        image: quay.io/minio/minio:latest
         env:
           MINIO_ROOT_USER: minio-test
           MINIO_ROOT_PASSWORD: minio-test-secret
