@@ -285,6 +285,7 @@ export const communicationSettingsTable = sqliteTable('communication_settings', 
   sms_api_url: text('sms_api_url'),
   sms_api_key_enc: text('sms_api_key_enc'),
   sms_api_secret_enc: text('sms_api_secret_enc'),
+  sms_username: text('sms_username'), // Account login for providers that need one (MiMSMS)
   sms_sender_id: text('sms_sender_id'),
   sms_sandbox_mode: integer('sms_sandbox_mode').notNull().default(0),
   sms_connection_status: text('sms_connection_status').notNull().default('disconnected'),
