@@ -1382,10 +1382,14 @@ export function initializeDatabase() {
   try {
     sqlite.exec('DROP TABLE IF EXISTS users_migration;');
     const userIndexes = sqlite.prepare("PRAGMA index_list('users')").all();
-    const hasStrictEmailUnique = userIndexes.some((idx: any) => idx.name === 'sqlite_autoindex_users_2');
+    // Match only a unique index on email alone. UNIQUE(email, role) gets the same automatic index name,
+    // so checking the name rebuilt this table on every startup and lost bans, suspensions and staff roles.
+    const hasStrictEmailUnique = userIndexes.some((idx: any) => {
+      if (!idx.unique) return false;
+      const cols = sqlite.prepare('SELECT name FROM pragma_index_info(?)').all(idx.name) as any[];
+      return cols.length === 1 && cols[0].name === 'email';
+    });
     if (hasStrictEmailUnique) {
-      const existingUserCols = sqlite.prepare("PRAGMA table_info('users')").all().map((c: any) => c.name);
-      const hasWithdrawnCol = existingUserCols.includes('withdrawn_amount');
       // Migrate users table to remove strict global unique on email alone, replacing with unique per (email, role)
       sqlite.exec(`
         PRAGMA foreign_keys = OFF;
@@ -1439,26 +1443,20 @@ export function initializeDatabase() {
           updated_at TEXT NOT NULL,
           UNIQUE(email, role)
         );
-        INSERT OR IGNORE INTO users_migration (
-          id, name, email, password_hash, role, is_verified,
-          verification_token, verification_token_expires, reset_token_hash, reset_token_expires,
-          refresh_token_hash, two_factor_secret, two_factor_temp_secret, two_factor_enabled,
-          seller_status, business_type, shop_id, customer_id, store_name, store_description,
-          phone, avatar, cover_photo, address, bio, is_locked, lock_reason, admin_type, permissions,
-          seller_commission_percent, seller_commission_active, kyc_data, notifications, addresses,
-          payment_methods, tickets, following_sellers, reviews, joined_groups, posts, cart, wishlist,
-          cashback_balance, reward_points, withdrawn_amount, created_at, updated_at
-        )
-        SELECT
-          id, name, email, password_hash, role, is_verified,
-          verification_token, verification_token_expires, reset_token_hash, reset_token_expires,
-          refresh_token_hash, two_factor_secret, two_factor_temp_secret, two_factor_enabled,
-          seller_status, business_type, shop_id, customer_id, store_name, store_description,
-          phone, avatar, cover_photo, address, bio, is_locked, lock_reason, admin_type, permissions,
-          seller_commission_percent, seller_commission_active, kyc_data, notifications, addresses,
-          payment_methods, tickets, following_sellers, reviews, joined_groups, posts, cart, wishlist,
-          cashback_balance, reward_points, ${hasWithdrawnCol ? 'withdrawn_amount' : '0'}, created_at, updated_at
-        FROM users;
+      `);
+      // Carry over every existing column, including ones added after this migration was written.
+      const migrationCols = new Set(
+        sqlite.prepare("PRAGMA table_info('users_migration')").all().map((c: any) => c.name)
+      );
+      const existingUserCols = sqlite.prepare("PRAGMA table_info('users')").all() as any[];
+      for (const col of existingUserCols) {
+        if (migrationCols.has(col.name)) continue;
+        const defaultSql = col.dflt_value === null ? '' : ` DEFAULT ${col.dflt_value}`;
+        sqlite.exec(`ALTER TABLE users_migration ADD COLUMN "${col.name}" ${col.type}${defaultSql};`);
+      }
+      const colList = existingUserCols.map((c) => `"${c.name}"`).join(', ');
+      sqlite.exec(`
+        INSERT OR IGNORE INTO users_migration (${colList}) SELECT ${colList} FROM users;
         DROP TABLE users;
         ALTER TABLE users_migration RENAME TO users;
         PRAGMA foreign_keys = ON;
