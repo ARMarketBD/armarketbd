@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { authMiddleware, csrfProtection } from '../app/Http/Middleware/security';
 import { db } from '../app/Repositories/db';
+import { homepageBannerService } from '../app/Services/homepageBannerService';
 import { blogService } from '../app/Services/blogService';
 import { marketFeedReportService } from '../app/Services/marketFeedReportService';
 import { buildPublicProfilePayload, recordProfileView, getProfileViewsCount } from '../app/Services/profileService';
@@ -112,6 +113,16 @@ marketplaceRouter.get(['/profile', '/profile/:userId'], (req: Request, res: Resp
 });
 
 // GET /api/reviews?product_id=... - Returns public reviews for a product
+/** GET /api/homepage-banners: active homepage sliders and banners only. */
+marketplaceRouter.get('/homepage-banners', (_req: Request, res: Response): void => {
+  try {
+    res.json({ success: true, banners: homepageBannerService.list({ activeOnly: true }) });
+  } catch (error) {
+    console.error('Error loading homepage banners:', error);
+    res.status(500).json({ success: false, error: 'Failed to load homepage banners.' });
+  }
+});
+
 marketplaceRouter.get('/reviews', (req: Request, res: Response): void => {
   try {
     const { product_id } = req.query;

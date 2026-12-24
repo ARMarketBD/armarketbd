@@ -2049,6 +2049,44 @@ export function initializeDatabase() {
       }
     }
   }
+
+  initializeHomepageBanners();
+}
+
+/** Creates the homepage banner table and fills it with the original banners, once. */
+function initializeHomepageBanners(): void {
+  const exists = sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'homepage_banners'").get();
+  if (exists) return;
+
+  // One transaction, so a failed start cannot leave the table without its default banners.
+  sqlite.exec(`
+    BEGIN;
+    CREATE TABLE homepage_banners (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL CHECK (kind IN ('main', 'side', 'category')),
+      badge TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL DEFAULT '',
+      desktop_title TEXT NOT NULL DEFAULT '',
+      subheading TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      image_url TEXT NOT NULL,
+      cta_text TEXT NOT NULL DEFAULT '',
+      cta_link TEXT NOT NULL DEFAULT '',
+      badge_color TEXT NOT NULL DEFAULT '',
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    INSERT INTO homepage_banners
+      (id, kind, badge, title, desktop_title, subheading, description, image_url, cta_text, cta_link, badge_color, created_at, updated_at)
+    VALUES
+      ('main-1', 'main', 'AR Market BD', 'Biggest Deals On Your Favourite Products', 'Your Trusted Multi-Vendor Marketplace', 'Retail • Wholesale • Import', 'Connecting retail shoppers, wholesale buyers, and verified importers with guaranteed quality, tiered factory MOQ, and fast dispatch across Bangladesh.', 'default:hero-marketplace', 'Shop Now', '/shop', '', '2026-01-01T00:00:09.000Z', '2026-01-01T00:00:09.000Z'),
+      ('main-2', 'main', 'B2B Wholesale Hub', 'Factory Direct Sourcing & Bulk Tiers', 'Wholesale Bulk Sourcing & Tiered MOQ', 'Direct Factory Prices', 'Save up to 45% on bulk lots with verified factory sellers, custom OEM specifications, and transparent freight container booking across Bangladesh.', 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&q=80&w=1200', 'Shop Wholesale', '/wholesale', '', '2026-01-01T00:00:08.000Z', '2026-01-01T00:00:08.000Z'),
+      ('main-3', 'main', 'Worldwide Imports', 'Curated Direct Imports Pre-Cleared', 'Curated Direct Imports Pre-Cleared', 'Europe • Japan • South Korea', 'Certified luxury electronics, precision smartwatches, and beauty skincare with pre-cleared customs and rapid 3–7 business day express delivery.', 'default:hero-mobile', 'Browse Imports', '/import', '', '2026-01-01T00:00:07.000Z', '2026-01-01T00:00:07.000Z'),
+      ('side-1', 'side', 'AI ASSISTANT', 'Your Smart Shopping Assistant', '', 'Meet Sobai AI', 'Need help finding deals, wholesale bulk pricing, or tracking import parcels?', 'default:sobai-avatar', 'Chat Now', 'chat-ai', '#0f766e', '2026-01-01T00:00:09.000Z', '2026-01-01T00:00:09.000Z'),
+      ('side-2', 'side', 'FLASH MEGA DEAL', 'Up to 50% Off Electronics', '', 'Verified Sellers', 'Top rated studio headphones, road run sneakers & smartwatches on sale now.', 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&q=80&w=500', 'Explore Deals', '/special-offers', '#d97706', '2026-01-01T00:00:08.000Z', '2026-01-01T00:00:08.000Z');
+    COMMIT;
+  `);
 }
 
 // Model serialization/deserialization helpers

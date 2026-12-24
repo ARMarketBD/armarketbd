@@ -392,15 +392,39 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [categoryImageUrl, setCategoryImageUrl] = useState('');
 
-  // Load Sliders on mount
-  useEffect(() => {
-    loadSliders();
-  }, []);
+  const [savingSlider, setSavingSlider] = useState(false);
 
-  const loadSliders = () => {
-    setMainSliders(sliderService.getMainSliders());
-    setSideBanners(sliderService.getSideBanners());
-    setCategoryBanners(sliderService.getCategoryBanners());
+  // Load every slider, including hidden ones
+  useEffect(() => {
+    if (viewKey === 'slider-settings') void loadSliders();
+  }, [viewKey]);
+
+  const loadSliders = async () => {
+    try {
+      const banners = await sliderService.listAll();
+      setMainSliders(banners.main);
+      setSideBanners(banners.side);
+      setCategoryBanners(banners.category);
+    } catch (err: any) {
+      onShowToast(err?.message || 'Failed to load sliders.');
+    }
+  };
+
+  /** Runs a slider change and reports success only after the server has saved it. */
+  const saveSlider = async (change: () => Promise<void>, successMessage: string): Promise<boolean> => {
+    if (savingSlider) return false;
+    setSavingSlider(true);
+    try {
+      await change();
+      onShowToast(successMessage);
+      await loadSliders();
+      return true;
+    } catch (err: any) {
+      onShowToast(err?.message || 'Failed to save. Please try again.');
+      return false;
+    } finally {
+      setSavingSlider(false);
+    }
   };
 
   const handleOpenAddCategory = () => {
@@ -415,43 +439,37 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
     setIsCategoryModalOpen(true);
   };
 
-  const handleSaveCategoryBannerModal = (e: React.FormEvent) => {
+  const handleSaveCategoryBannerModal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!categoryImageUrl.trim()) {
       onShowToast('Please select or paste an image URL for the Category Banner.');
       return;
     }
 
-    if (editingCategoryId) {
-      sliderService.updateCategoryBanner(editingCategoryId, {
-        imageUrl: categoryImageUrl,
-      });
-      onShowToast('Category Banner updated successfully!');
-    } else {
-      sliderService.addCategoryBanner({
-        imageUrl: categoryImageUrl,
-        isActive: true,
-      });
-      onShowToast('New Category Banner published!');
-    }
-
-    setIsCategoryModalOpen(false);
-    loadSliders();
+    const saved = editingCategoryId
+      ? await saveSlider(
+          () => sliderService.update(editingCategoryId, { imageUrl: categoryImageUrl }),
+          'Category Banner updated successfully!'
+        )
+      : await saveSlider(
+          () => sliderService.add('category', { imageUrl: categoryImageUrl, isActive: true }),
+          'New Category Banner published!'
+        );
+    if (saved) setIsCategoryModalOpen(false);
   };
 
   const handleToggleCategoryStatus = (item: CategoryBannerItem) => {
     if (!canEdit) return;
-    sliderService.updateCategoryBanner(item.id, { isActive: !item.isActive });
-    onShowToast(`Category banner status changed to ${!item.isActive ? 'Active' : 'Disabled'}.`);
-    loadSliders();
+    void saveSlider(
+      () => sliderService.update(item.id, { isActive: !item.isActive }),
+      `Category banner status changed to ${!item.isActive ? 'Active' : 'Disabled'}.`
+    );
   };
 
   const handleDeleteCategoryBanner = (item: CategoryBannerItem) => {
     if (!canEdit) return;
     if (window.confirm('Are you sure you want to delete this Category Banner?')) {
-      sliderService.deleteCategoryBanner(item.id);
-      onShowToast('Category Banner deleted successfully.');
-      loadSliders();
+      void saveSlider(() => sliderService.remove(item.id), 'Category Banner deleted successfully.');
     }
   };
 
@@ -973,7 +991,7 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
     setIsMainModalOpen(true);
   };
 
-  const handleSaveMainSlider = (e: React.FormEvent) => {
+  const handleSaveMainSlider = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEdit) return;
     if (!mainImageUrl.trim()) {
@@ -992,30 +1010,24 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
       isActive: true,
     };
 
-    if (editingMainId) {
-      sliderService.updateMainSlider(editingMainId, payload);
-      onShowToast('Main Slider updated successfully!');
-    } else {
-      sliderService.addMainSlider(payload);
-      onShowToast('New Main Slider added successfully!');
-    }
-    setIsMainModalOpen(false);
-    loadSliders();
+    const saved = editingMainId
+      ? await saveSlider(() => sliderService.update(editingMainId, payload), 'Main Slider updated successfully!')
+      : await saveSlider(() => sliderService.add('main', payload), 'New Main Slider added successfully!');
+    if (saved) setIsMainModalOpen(false);
   };
 
   const handleToggleMainStatus = (item: MainSliderItem) => {
     if (!canEdit) return;
-    sliderService.updateMainSlider(item.id, { isActive: !item.isActive });
-    onShowToast(`Main Slider status changed to ${!item.isActive ? 'ACTIVE' : 'DISABLED'}`);
-    loadSliders();
+    void saveSlider(
+      () => sliderService.update(item.id, { isActive: !item.isActive }),
+      `Main Slider status changed to ${!item.isActive ? 'ACTIVE' : 'DISABLED'}`
+    );
   };
 
   const handleDeleteMainSlider = (item: MainSliderItem) => {
     if (!canEdit) return;
     if (window.confirm(`Delete Main Slider?`)) {
-      sliderService.deleteMainSlider(item.id);
-      onShowToast(`Main Slider deleted.`);
-      loadSliders();
+      void saveSlider(() => sliderService.remove(item.id), `Main Slider deleted.`);
     }
   };
 
@@ -1034,7 +1046,7 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
     setIsSideModalOpen(true);
   };
 
-  const handleSaveSideBanner = (e: React.FormEvent) => {
+  const handleSaveSideBanner = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEdit) return;
     if (!sideImageUrl.trim()) {
@@ -1053,30 +1065,24 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
       isActive: true,
     };
 
-    if (editingSideId) {
-      sliderService.updateSideBanner(editingSideId, payload);
-      onShowToast('Side Banner Card updated successfully!');
-    } else {
-      sliderService.addSideBanner(payload);
-      onShowToast('New Side Banner Card added successfully!');
-    }
-    setIsSideModalOpen(false);
-    loadSliders();
+    const saved = editingSideId
+      ? await saveSlider(() => sliderService.update(editingSideId, payload), 'Side Banner Card updated successfully!')
+      : await saveSlider(() => sliderService.add('side', payload), 'New Side Banner Card added successfully!');
+    if (saved) setIsSideModalOpen(false);
   };
 
   const handleToggleSideStatus = (item: SideBannerItem) => {
     if (!canEdit) return;
-    sliderService.updateSideBanner(item.id, { isActive: !item.isActive });
-    onShowToast(`Side Banner status changed to ${!item.isActive ? 'ACTIVE' : 'DISABLED'}`);
-    loadSliders();
+    void saveSlider(
+      () => sliderService.update(item.id, { isActive: !item.isActive }),
+      `Side Banner status changed to ${!item.isActive ? 'ACTIVE' : 'DISABLED'}`
+    );
   };
 
   const handleDeleteSideBanner = (item: SideBannerItem) => {
     if (!canEdit) return;
     if (window.confirm(`Delete Side Banner?`)) {
-      sliderService.deleteSideBanner(item.id);
-      onShowToast(`Side Banner deleted.`);
-      loadSliders();
+      void saveSlider(() => sliderService.remove(item.id), `Side Banner deleted.`);
     }
   };
 

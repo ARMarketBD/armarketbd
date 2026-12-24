@@ -948,6 +948,23 @@ export const feedRankingConfigTable = sqliteTable('feed_ranking_config', {
   updated_at: text('updated_at').notNull(),
 });
 
+export const homepageBannersTable = sqliteTable('homepage_banners', {
+  id: text('id').primaryKey(),
+  kind: text('kind').notNull(), // 'main' | 'side' | 'category'
+  badge: text('badge').notNull().default(''),
+  title: text('title').notNull().default(''),
+  desktop_title: text('desktop_title').notNull().default(''),
+  subheading: text('subheading').notNull().default(''),
+  description: text('description').notNull().default(''),
+  image_url: text('image_url').notNull(), // Uploaded path, https URL, or 'default:<name>' for a bundled image
+  cta_text: text('cta_text').notNull().default(''),
+  cta_link: text('cta_link').notNull().default(''),
+  badge_color: text('badge_color').notNull().default(''),
+  is_active: integer('is_active').notNull().default(1),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
 export const courierSettingsTable = sqliteTable('courier_settings', {
   id: text('id').primaryKey(),
   provider: text('provider').notNull().default('paperfly'),

@@ -54,6 +54,7 @@ import {
   saveMarketplaceGovernanceSettings,
   uploadBrandingLogo,
 } from '../app/Services/brandingService';
+import { HomepageBannerError, homepageBannerService } from '../app/Services/homepageBannerService';
 import { blogService } from '../app/Services/blogService';
 import {
   marketFeedReportService,
@@ -436,6 +437,17 @@ function enforceGranularAdminRbac(req: Request, res: Response, next: NextFunctio
     const act: RbacAction = m === 'GET' ? 'view' : m === 'DELETE' ? 'delete' : 'edit';
     if (!hasAnyPerm(actor, [['manage-feed-post', act], ['manage-market-feed', act]])) {
       deny(`manage-feed-post:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/homepage-banners')) {
+    // The slider screen saves and deletes with the edit permission.
+    const act: RbacAction = m === 'GET' ? 'view' : 'edit';
+    if (!hasModuleActionPermission(actor, 'social-footer', act)) {
+      deny(`social-footer:${act}`);
       return;
     }
     next();
@@ -4953,6 +4965,52 @@ adminRouter.get('/communication/settings', (_req: Request, res: Response): void 
     });
   }
 });
+
+/** Homepage sliders and banners, shared by every visitor. */
+const handleHomepageBanners = (action: string | null, run: (req: Request) => Record<string, unknown>) => {
+  return (req: Request, res: Response): void => {
+    try {
+      const result = run(req);
+      if (action) {
+        db.recordActivityLog({
+          action,
+          category: 'system',
+          actor_id: req.user?.id,
+          actor_name: req.user?.name,
+          actor_email: req.user?.email,
+          actor_role: req.user?.admin_type || req.user?.role,
+          ip: req.ip,
+          details: `${action}: ${(result.banner as { id: string }).id}`,
+        });
+      }
+      res.json({ success: true, ...result });
+    } catch (error) {
+      if (error instanceof HomepageBannerError) {
+        res.status(error.status).json({ success: false, error: error.message });
+        return;
+      }
+      console.error('Homepage banner error:', error);
+      res.status(500).json({ success: false, error: 'Failed to update homepage banners.' });
+    }
+  };
+};
+adminRouter.get('/homepage-banners', handleHomepageBanners(null, () => ({ banners: homepageBannerService.list() })));
+adminRouter.post(
+  '/homepage-banners/:kind',
+  handleHomepageBanners('Added homepage banner', (req) => ({
+    banner: homepageBannerService.create(req.params.kind, req.body || {}),
+  }))
+);
+adminRouter.patch(
+  '/homepage-banners/:id',
+  handleHomepageBanners('Updated homepage banner', (req) => ({
+    banner: homepageBannerService.update(req.params.id, req.body || {}),
+  }))
+);
+adminRouter.delete(
+  '/homepage-banners/:id',
+  handleHomepageBanners('Deleted homepage banner', (req) => ({ banner: homepageBannerService.delete(req.params.id) }))
+);
 
 adminRouter.put('/communication/sms', (req: Request, res: Response): void => {
   try {
