@@ -261,13 +261,30 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
     fs.writeFileSync(legacyAbsPath, legacyPng);
     createdFiles.push(legacyAbsPath);
 
-    const testSeller = db.getAllUsersSnapshot().find((u) => u.role === 'seller');
-    expect(testSeller).toBeTruthy();
-    const originalKyc = testSeller!.kyc_data ? { ...testSeller!.kyc_data } : undefined;
-    const originalStatus = testSeller!.seller_status;
+    // Dedicated account: a fresh checkout has no users, because storage/data is not tracked in git.
+    const testSeller = db.createUser({
+      name: 'KYC Migration Test Seller',
+      email: `kyc_migration_${Date.now()}@test.local`,
+      phone: '01788000104',
+      role: 'seller',
+      seller_status: 'approved',
+      business_type: 'Retailer',
+      password_hash: 'test-hash',
+      is_verified: true,
+      verification_token: null,
+      verification_token_expires: null,
+      reset_token_hash: null,
+      reset_token_expires: null,
+      refresh_token_hash: null,
+      two_factor_secret: null,
+      two_factor_enabled: false,
+      is_banned: false,
+      account_active: true,
+    });
+    const originalStatus = testSeller.seller_status;
 
     try {
-      db.updateUserKycPaths(testSeller!.id, {
+      db.updateUserKycPaths(testSeller.id, {
         nid_front_url: legacyUrl,
       });
 
@@ -275,9 +292,9 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
       expect(stats.migratedUsers).toBeGreaterThanOrEqual(1);
       expect(stats.migratedFields).toBeGreaterThanOrEqual(1);
 
-      const migratedVal = testSeller!.kyc_data?.nid_front_url || '';
+      const migratedVal = testSeller.kyc_data?.nid_front_url || '';
       expect(migratedVal).toMatch(/^\/api\/kyc\/documents\/kycdoc_.*\/image$/);
-      expect(testSeller!.seller_status).toBe(originalStatus);
+      expect(testSeller.seller_status).toBe(originalStatus);
       // Old legacy original file must be deleted after verified conversion & DB update
       expect(fs.existsSync(legacyAbsPath)).toBe(false);
 
@@ -291,10 +308,7 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
         createdVaultDirs.push(path.dirname(avifAbs));
       }
     } finally {
-      // Restore original test seller KYC state cleanly
-      if (originalKyc) {
-        db.updateUserKycPaths(testSeller!.id, originalKyc);
-      }
+      db.deleteUser(testSeller.id);
     }
   });
 
@@ -424,7 +438,7 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       for (const id of createdUserIds) {
-        sqlite.prepare('DELETE FROM users WHERE id = ?').run(id);
+        db.deleteUser(id);
       }
     }
   });
