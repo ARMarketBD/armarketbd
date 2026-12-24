@@ -113,6 +113,7 @@ import {
   saveEmailGatewaySettings,
   saveSmsGatewaySettings,
 } from '../app/Services/communicationSettingsService';
+import { refreshSmsBalance } from '../app/Services/mimsmsService';
 import { smsService } from '../app/Services/smsService';
 import { emailService } from '../app/Services/emailService';
 import { notificationQueueService } from '../app/Services/notificationQueueService';
@@ -5084,6 +5085,15 @@ adminRouter.post('/communication/sms/test', async (req: Request, res: Response):
       error: error?.message || 'Failed to run SMS connection test.',
       settings: getCommunicationSettingsMasked(),
     });
+  }
+});
+
+adminRouter.post('/communication/sms/balance', async (_req: Request, res: Response): Promise<void> => {
+  try {
+    await refreshSmsBalance();
+    res.json({ success: true, settings: getCommunicationSettingsMasked() });
+  } catch (error: any) {
+    res.status(502).json({ success: false, error: error?.message || 'Failed to check the SMS balance.' });
   }
 });
 

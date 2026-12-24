@@ -41,6 +41,7 @@ import {
   startNotificationQueueWorker,
   stopNotificationQueueWorker,
 } from '../app/Services/notificationQueueService';
+import { startMimsmsWorker } from '../app/Services/mimsmsService';
 import {
   getTrendingProducts,
   getTopRatedProducts,
@@ -705,6 +706,8 @@ async function startServer() {
     startEmployeeSuspensionScheduler();
     // Start persistent SQLite background Email/SMS notification queue worker
     startNotificationQueueWorker();
+    // Start MiMSMS delivery report and balance checks
+    startMimsmsWorker();
     // Start 15-minute Seller Automatic Deduction scheduler
     startSellerDeductionScheduler();
     // Start 30-second Market Feed poll expiry & notification worker

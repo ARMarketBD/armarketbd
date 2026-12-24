@@ -25,6 +25,8 @@ export const PLATFORM_NAME = process.env.PLATFORM_NAME || 'AR Market BD';
 // Centralized Communication & OTP Configuration
 export const SMS_ENABLED_DEFAULT = String(process.env.SMS_ENABLED || 'false').toLowerCase() === 'true';
 export const SMS_DEFAULT_PROVIDER = process.env.SMS_DEFAULT_PROVIDER || 'ssl_wireless';
+// Admins are alerted when the MiMSMS balance falls below this amount.
+export const SMS_LOW_BALANCE_ALERT = Math.max(0, Number(process.env.SMS_LOW_BALANCE_ALERT ?? 200) || 0);
 export const EMAIL_ENABLED_DEFAULT = String(process.env.EMAIL_ENABLED || 'false').toLowerCase() === 'true';
 export const EMAIL_DEFAULT_PROVIDER = process.env.EMAIL_DEFAULT_PROVIDER || 'custom_smtp';
 

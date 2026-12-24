@@ -286,6 +286,11 @@ export const communicationSettingsTable = sqliteTable('communication_settings', 
   sms_api_key_enc: text('sms_api_key_enc'),
   sms_api_secret_enc: text('sms_api_secret_enc'),
   sms_username: text('sms_username'), // Account login for providers that need one (MiMSMS)
+  sms_order_updates_enabled: integer('sms_order_updates_enabled').notNull().default(0),
+  sms_balance: real('sms_balance'),
+  sms_balance_expires_at: text('sms_balance_expires_at'),
+  sms_balance_checked_at: text('sms_balance_checked_at'),
+  sms_balance_alerts: text('sms_balance_alerts'), // Alerts already sent: 'low', 'expiry'
   sms_sender_id: text('sms_sender_id'),
   sms_sandbox_mode: integer('sms_sandbox_mode').notNull().default(0),
   sms_connection_status: text('sms_connection_status').notNull().default('disconnected'),
@@ -946,6 +951,16 @@ export const feedRankingConfigTable = sqliteTable('feed_ranking_config', {
   carousel_config_json: text('carousel_config_json').notNull(),
   updated_by: text('updated_by'),
   updated_at: text('updated_at').notNull(),
+});
+
+/** SMS waiting for a delivery report. Rows, and the phone numbers in them, are deleted after the final result. */
+export const smsDeliveryChecksTable = sqliteTable('sms_delivery_checks', {
+  log_id: text('log_id').primaryKey(),
+  tracking_id: text('tracking_id').notNull(),
+  recipient_enc: text('recipient_enc').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  next_check_at: text('next_check_at').notNull(),
+  created_at: text('created_at').notNull(),
 });
 
 export const homepageBannersTable = sqliteTable('homepage_banners', {

@@ -26,6 +26,10 @@ export interface CommunicationRuntimeConfig {
   sms_api_key: string;
   sms_api_secret: string;
   sms_username: string;
+  sms_order_updates_enabled: boolean;
+  sms_balance: number | null;
+  sms_balance_expires_at: string | null;
+  sms_balance_checked_at: string | null;
   sms_sender_id: string;
   sms_sandbox_mode: boolean;
   sms_connection_status: string;
@@ -60,6 +64,10 @@ export interface CommunicationSettingsMaskedView {
   has_sms_api_secret: boolean;
   sms_api_secret_masked: string;
   sms_username: string;
+  sms_order_updates_enabled: boolean;
+  sms_balance: number | null;
+  sms_balance_expires_at: string | null;
+  sms_balance_checked_at: string | null;
   sms_sender_id: string;
   sms_sandbox_mode: boolean;
   sms_connection_status: string;
@@ -222,6 +230,10 @@ export function getCommunicationRuntimeConfig(): CommunicationRuntimeConfig {
     sms_api_key: decryptSecret(row.sms_api_key_enc),
     sms_api_secret: decryptSecret(row.sms_api_secret_enc),
     sms_username: String(row.sms_username || ''),
+    sms_order_updates_enabled: Boolean(row.sms_order_updates_enabled),
+    sms_balance: row.sms_balance ?? null,
+    sms_balance_expires_at: row.sms_balance_expires_at || null,
+    sms_balance_checked_at: row.sms_balance_checked_at || null,
     sms_sender_id: String(row.sms_sender_id || ''),
     sms_sandbox_mode: Boolean(row.sms_sandbox_mode),
     sms_connection_status: String(row.sms_connection_status || 'disconnected'),
@@ -264,6 +276,10 @@ export function getCommunicationSettingsMasked(): CommunicationSettingsMaskedVie
     has_sms_api_secret: Boolean(smsSecretEnc),
     sms_api_secret_masked: smsSecretEnc ? maskSecretPreview(smsSecretEnc) : '',
     sms_username: String(row.sms_username || ''),
+    sms_order_updates_enabled: Boolean(row.sms_order_updates_enabled),
+    sms_balance: row.sms_balance ?? null,
+    sms_balance_expires_at: row.sms_balance_expires_at || null,
+    sms_balance_checked_at: row.sms_balance_checked_at || null,
     sms_sender_id: String(row.sms_sender_id || ''),
     sms_sandbox_mode: Boolean(row.sms_sandbox_mode),
     sms_connection_status: String(row.sms_connection_status || 'disconnected'),
@@ -311,6 +327,7 @@ export function saveSmsGatewaySettings(
     clear_sms_api_key?: boolean;
     clear_sms_api_secret?: boolean;
     sms_username?: string;
+    sms_order_updates_enabled?: boolean;
     sms_sender_id?: string;
     sms_sandbox_mode?: boolean;
   },
@@ -340,6 +357,13 @@ export function saveSmsGatewaySettings(
   const smsEnabled = payload.sms_enabled !== undefined ? (payload.sms_enabled ? 1 : 0) : Number(current.sms_enabled || 0);
   const smsSandbox = payload.sms_sandbox_mode !== undefined ? (payload.sms_sandbox_mode ? 1 : 0) : Number(current.sms_sandbox_mode || 0);
   const username = payload.sms_username !== undefined ? String(payload.sms_username).trim().slice(0, 120) : String(current.sms_username || '');
+  const orderUpdates =
+    payload.sms_order_updates_enabled !== undefined
+      ? (payload.sms_order_updates_enabled ? 1 : 0)
+      : Number(current.sms_order_updates_enabled || 0);
+  // A saved balance belongs to one account, so clear it when the account changes.
+  const accountChanged =
+    provider !== current.sms_provider || username !== String(current.sms_username || '') || nextKeyEnc !== current.sms_api_key_enc;
   const senderId = payload.sms_sender_id !== undefined ? String(payload.sms_sender_id).trim().slice(0, 40) : String(current.sms_sender_id || '');
   const nowIso = new Date().toISOString();
 
@@ -350,7 +374,7 @@ export function saveSmsGatewaySettings(
     .prepare(
       `UPDATE communication_settings
        SET sms_enabled = ?, sms_provider = ?, sms_api_url = ?, sms_api_key_enc = ?, sms_api_secret_enc = ?,
-           sms_username = ?, sms_sender_id = ?, sms_sandbox_mode = ?, sms_connection_status = ?, sms_last_error = NULL,
+           sms_username = ?, sms_order_updates_enabled = ?, sms_sender_id = ?, sms_sandbox_mode = ?, sms_connection_status = ?, sms_last_error = NULL,
            updated_by = ?, updated_at = ?
        WHERE id = 'default'`
     )
@@ -361,12 +385,23 @@ export function saveSmsGatewaySettings(
       nextKeyEnc,
       nextSecretEnc,
       username,
+      orderUpdates,
       senderId,
       smsSandbox,
       nextStatus,
       actor?.email || actor?.id || 'admin',
       nowIso
     );
+
+  if (accountChanged) {
+    sqlite
+      .prepare(
+        `UPDATE communication_settings
+         SET sms_balance = NULL, sms_balance_expires_at = NULL, sms_balance_checked_at = NULL, sms_balance_alerts = NULL
+         WHERE id = 'default'`
+      )
+      .run();
+  }
 
   invalidateCommunicationSettingsCache();
 

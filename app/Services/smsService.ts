@@ -6,6 +6,7 @@ import {
   validateExternalGatewayUrl,
 } from './communicationSettingsService';
 import { maskPhoneNumber, scrubSensitiveText } from './cryptoService';
+import { trackSmsDelivery } from './mimsmsService';
 import { db } from '../Repositories/db';
 
 export interface SmsDispatchResult {
@@ -16,6 +17,7 @@ export interface SmsDispatchResult {
   messageId?: string;
   message?: string;
   error?: string;
+  maybeSent?: boolean;
 }
 
 export interface SandboxSmsPreview {
@@ -74,7 +76,7 @@ async function dispatchViaProvider(
     to: string;
     message: string;
   }
-): Promise<{ messageId?: string }> {
+): Promise<{ messageId?: string; trackingId?: string }> {
   const { apiUrl, apiKey, apiSecret, username, senderId, to, message } = opts;
 
   if (!apiKey) {
@@ -167,7 +169,7 @@ async function dispatchViaProvider(
       throw new Error(`MiMSMS error (HTTP ${res.status}, code ${code}): ${reason}`);
     }
     const accepted = [data?.success_Data].flat(2).find((e: any) => e?.trackingId);
-    return { messageId: accepted?.trackingId || data?.trxnId || undefined };
+    return { messageId: accepted?.trackingId || data?.trxnId || undefined, trackingId: accepted?.trackingId };
   }
 
   if (provider === 'twilio') {
@@ -315,7 +317,7 @@ export const smsService = {
         message: params.message,
       });
 
-      recordCommunicationLog({
+      const log = recordCommunicationLog({
         channel: 'sms',
         category: params.category,
         provider: cfg.sms_provider,
@@ -324,6 +326,7 @@ export const smsService = {
         retryCount: params.retryCount || 0,
         metadata: result.messageId ? { messageId: result.messageId } : undefined,
       });
+      if (result.trackingId) trackSmsDelivery(log.id, result.trackingId, normalizedTo);
 
       return {
         success: true,
@@ -352,6 +355,8 @@ export const smsService = {
         success: false,
         provider: cfg.sms_provider,
         error: cleanErr,
+        // After a timeout the provider may still have sent the message.
+        maybeSent: err?.name === 'TimeoutError',
       };
     }
   },

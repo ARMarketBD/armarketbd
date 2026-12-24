@@ -1,5 +1,8 @@
 import { db } from '../Repositories/db';
 import { PLATFORM_NAME, SUPPORT_EMAIL } from '../../config/app';
+import { sqlite } from '../../database/drizzle';
+import { getCommunicationRuntimeConfig } from './communicationSettingsService';
+import { scrubSensitiveText } from './cryptoService';
 import { notificationQueueService } from './notificationQueueService';
 
 export type SellerStatusTemplateKey =
@@ -110,7 +113,49 @@ function wrapBrandedEmailHtml(opts: {
 </html>`;
 }
 
+const ORDER_SMS_TEXT: Record<string, string> = {
+  confirmed: 'is confirmed',
+  shipped: 'has been shipped',
+  delivered: 'has been delivered',
+  cancelled: 'has been cancelled',
+};
+
+/** Queues one SMS for each key order update. Never throws, so it cannot block the order update. */
+function queueOrderStatusSms(order: any, status: string, phone: string): boolean {
+  try {
+    const cfg = getCommunicationRuntimeConfig();
+    const update = ORDER_SMS_TEXT[status];
+    if (!update || !phone || !cfg.sms_order_updates_enabled || !(cfg.sms_enabled || cfg.sms_sandbox_mode)) return false;
+
+    const orderId = String(order.id || '').replace(/^#/, '');
+    let tracking = '';
+    if (status === 'shipped') {
+      // Only real courier shipments; older orders may hold a generated tracking number.
+      const numbers = (
+        sqlite
+          .prepare(
+            `SELECT tracking_number FROM courier_shipments
+             WHERE order_id = ? AND tracking_number IS NOT NULL AND status <> 'cancelled' ORDER BY created_at LIMIT 2`
+          )
+          .all(String(order.id)) as Array<{ tracking_number: string }>
+      ).map((row) => row.tracking_number);
+      if (numbers.length > 0) tracking = ` Tracking: ${numbers.join(', ')}.`;
+    }
+    return notificationQueueService.enqueueSmsNotification({
+      idempotencyKey: `order-sms:${orderId}:${status}`,
+      category: 'order_status',
+      to: phone,
+      userId: order.buyer_id || null,
+      message: `${PLATFORM_NAME}: Your order #${orderId} ${update}.${tracking}`,
+    }).enqueued;
+  } catch (err) {
+    console.error('Could not queue an order SMS:', scrubSensitiveText(err));
+    return false;
+  }
+}
+
 export interface OrderNotificationDispatchResult {
+  smsQueued?: boolean;
   dispatched: boolean;
   skippedDuplicate?: boolean;
   inAppRecipients: string[];
@@ -231,6 +276,8 @@ export function dispatchOrderStatusNotifications(params: {
     if (qRes.enqueued) emailJobsQueued += 1;
   }
 
+  const smsQueued = queueOrderStatusSms(order, nextKey, String(order.buyer_phone || buyer?.phone || '').trim());
+
   // 2. Seller(s) In-App Notification & Email
   sellerIds.forEach((sId) => {
     const sellerUser = db.findUserById(sId);
@@ -309,6 +356,7 @@ export function dispatchOrderStatusNotifications(params: {
     dispatched: inAppRecipients.length > 0 || emailJobsQueued > 0,
     inAppRecipients,
     emailJobsQueued,
+    smsQueued,
   };
 }
 

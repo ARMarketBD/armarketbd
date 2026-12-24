@@ -1931,6 +1931,11 @@ export function initializeDatabase() {
         sms_api_key_enc TEXT,
         sms_api_secret_enc TEXT,
         sms_username TEXT,
+        sms_order_updates_enabled INTEGER NOT NULL DEFAULT 0,
+        sms_balance REAL,
+        sms_balance_expires_at TEXT,
+        sms_balance_checked_at TEXT,
+        sms_balance_alerts TEXT,
         sms_sender_id TEXT,
         sms_sandbox_mode INTEGER NOT NULL DEFAULT 0,
         sms_connection_status TEXT NOT NULL DEFAULT 'disconnected',
@@ -1955,6 +1960,17 @@ export function initializeDatabase() {
         updated_by TEXT,
         updated_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS sms_delivery_checks (
+        log_id TEXT PRIMARY KEY,
+        tracking_id TEXT NOT NULL,
+        recipient_enc TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        next_check_at TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_sms_delivery_checks_due ON sms_delivery_checks(next_check_at);
 
       CREATE TABLE IF NOT EXISTS otp_verifications (
         id TEXT PRIMARY KEY,
@@ -2019,8 +2035,17 @@ export function initializeDatabase() {
     `);
 
     const commCols = sqlite.prepare("PRAGMA table_info('communication_settings')").all().map((c: any) => c.name);
-    if (!commCols.includes('sms_username')) {
-      sqlite.exec('ALTER TABLE communication_settings ADD COLUMN sms_username TEXT;');
+    for (const [column, type] of [
+      ['sms_username', 'TEXT'],
+      ['sms_order_updates_enabled', 'INTEGER NOT NULL DEFAULT 0'],
+      ['sms_balance', 'REAL'],
+      ['sms_balance_expires_at', 'TEXT'],
+      ['sms_balance_checked_at', 'TEXT'],
+      ['sms_balance_alerts', 'TEXT'],
+    ]) {
+      if (!commCols.includes(column)) {
+        sqlite.exec(`ALTER TABLE communication_settings ADD COLUMN ${column} ${type};`);
+      }
     }
   } catch (commSchemaErr: any) {
     console.warn('Communication schema initialization notice:', commSchemaErr);

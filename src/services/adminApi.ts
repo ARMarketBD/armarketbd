@@ -1294,6 +1294,15 @@ export const adminApi = {
     }
   },
 
+  async refreshSmsBalance(): Promise<{ success: boolean; settings?: CommunicationSettingsMasked; error?: string }> {
+    try {
+      const res = await secureFetch('/api/admin/communication/sms/balance', { method: 'POST' });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to check the SMS balance.' };
+    }
+  },
+
   async testSmsConnection(testPhone: string): Promise<{
     success: boolean;
     status?: string;
@@ -1543,12 +1552,17 @@ export interface CommunicationQueueStats {
 
 export interface CommunicationSettingsMasked {
   sms_enabled: boolean;
-  sms_provider: 'ssl_wireless' | 'bulksmsbd' | 'twilio' | 'custom_http';
+  sms_provider: 'ssl_wireless' | 'bulksmsbd' | 'mimsms' | 'twilio' | 'custom_http';
   sms_api_url: string;
   has_sms_api_key: boolean;
   sms_api_key_masked: string;
   has_sms_api_secret: boolean;
   sms_api_secret_masked: string;
+  sms_username: string;
+  sms_order_updates_enabled: boolean;
+  sms_balance: number | null;
+  sms_balance_expires_at: string | null;
+  sms_balance_checked_at: string | null;
   sms_sender_id: string;
   sms_sandbox_mode: boolean;
   sms_connection_status: string;
