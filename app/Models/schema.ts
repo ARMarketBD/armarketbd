@@ -948,7 +948,94 @@ export const feedRankingConfigTable = sqliteTable('feed_ranking_config', {
   updated_at: text('updated_at').notNull(),
 });
 
+export const courierSettingsTable = sqliteTable('courier_settings', {
+  id: text('id').primaryKey(),
+  provider: text('provider').notNull().default('paperfly'),
+  is_enabled: integer('is_enabled').notNull().default(0),
+  sandbox_mode: integer('sandbox_mode').notNull().default(1),
+  api_base_url: text('api_base_url'),
+  username_enc: text('username_enc'),
+  password_enc: text('password_enc'),
+  api_key_enc: text('api_key_enc'),
+  merchant_code: text('merchant_code'), // Main merchant, used for warehouse pickups
+  warehouse_contact_name: text('warehouse_contact_name'),
+  warehouse_phone: text('warehouse_phone'),
+  warehouse_address: text('warehouse_address'),
+  warehouse_district: text('warehouse_district'),
+  warehouse_thana: text('warehouse_thana'),
+  payout_mode: text('payout_mode'), // 'beftn' | 'cash' | 'bkash' | 'rocket' | 'nagad'
+  payout_account_name: text('payout_account_name'),
+  payout_account_number_enc: text('payout_account_number_enc'),
+  payout_bank_name: text('payout_bank_name'),
+  payout_bank_branch: text('payout_bank_branch'),
+  payout_routing_number: text('payout_routing_number'),
+  connection_status: text('connection_status').notNull().default('disconnected'),
+  last_tested_at: text('last_tested_at'),
+  last_error: text('last_error'),
+  updated_by: text('updated_by'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
 
+export const courierMerchantsTable = sqliteTable('courier_merchants', {
+  id: text('id').primaryKey(),
+  provider: text('provider').notNull().default('paperfly'),
+  seller_id: text('seller_id').notNull(),
+  merchant_code: text('merchant_code'),
+  product_nature: text('product_nature'),
+  contact_name: text('contact_name'),
+  contact_phone: text('contact_phone'),
+  pickup_address: text('pickup_address'),
+  pickup_district: text('pickup_district'),
+  pickup_thana: text('pickup_thana'),
+  status: text('status').notNull().default('pending'), // 'pending' | 'registered' | 'failed'
+  attempts: integer('attempts').notNull().default(0),
+  last_error: text('last_error'),
+  registered_at: text('registered_at'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
 
+export const courierShipmentsTable = sqliteTable('courier_shipments', {
+  id: text('id').primaryKey(),
+  provider: text('provider').notNull().default('paperfly'),
+  order_id: text('order_id').notNull(),
+  seller_id: text('seller_id').notNull(),
+  merchant_code: text('merchant_code'),
+  merchant_order_ref: text('merchant_order_ref').notNull(), // Unique order reference sent to the courier
+  tracking_number: text('tracking_number'),
+  pickup_type: text('pickup_type').notNull().default('seller'), // 'seller' | 'warehouse'
+  product_size: text('product_size').notNull().default('standard'), // 'standard' | 'large' | 'special'
+  delivery_option: text('delivery_option').notNull().default('regular'), // 'regular' | 'express'
+  cod_amount: real('cod_amount').notNull().default(0),
+  status: text('status').notNull().default('pending'), // 'pending' | 'processing' | 'submitted' | 'picked' | 'in_transit' | 'out_for_delivery' | 'on_hold' | 'delivered' | 'partial' | 'returned' | 'cancelled' | 'failed'
+  attempts: integer('attempts').notNull().default(0),
+  max_attempts: integer('max_attempts').notNull().default(3),
+  next_run_at: text('next_run_at'),
+  last_error: text('last_error'),
+  submitted_at: text('submitted_at'),
+  last_synced_at: text('last_synced_at'),
+  delivered_at: text('delivered_at'),
+  cancelled_at: text('cancelled_at'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
 
+export const courierShipmentEventsTable = sqliteTable('courier_shipment_events', {
+  id: text('id').primaryKey(),
+  shipment_id: text('shipment_id').notNull().references(() => courierShipmentsTable.id, { onDelete: 'cascade' }),
+  event_type: text('event_type').notNull(),
+  message: text('message'),
+  occurred_at: text('occurred_at').notNull(),
+  created_at: text('created_at').notNull(),
+});
 
+export const courierThanaMapTable = sqliteTable('courier_thana_map', {
+  id: text('id').primaryKey(),
+  provider: text('provider').notNull().default('paperfly'),
+  thana_id: text('thana_id').notNull().references(() => thanasTable.id, { onDelete: 'cascade' }),
+  courier_district: text('courier_district').notNull(),
+  courier_thana: text('courier_thana').notNull(),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
