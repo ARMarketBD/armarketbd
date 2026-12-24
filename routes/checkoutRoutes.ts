@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { PLATFORM_SETTINGS_FILE } from '../config/paths';
+import { dispatchOrderEventEmail } from '../app/Services/notificationDispatchService';
 import { db } from '../app/Repositories/db';
 import { tokenService } from '../app/Services/tokenService';
 import { enqueueOrderForIvr } from '../app/Services/ivrService';
@@ -696,6 +697,8 @@ export async function handleCheckout(req: Request, res: Response) {
       });
 
       if (!duplicatePrevented) {
+        dispatchOrderEventEmail(createdOrder, 'placed');
+
         const finalAppliedCode = (coupon_code || couponCode || req.body.coupon_code || req.body.couponCode || '')
           .toString()
           .trim()

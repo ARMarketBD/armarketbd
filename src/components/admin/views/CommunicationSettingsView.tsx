@@ -1134,6 +1134,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 <option value="otp_registration">Registration OTP</option>
                 <option value="otp_password_reset">Password Reset OTP</option>
                 <option value="order_status">Order Status</option>
+                <option value="order_placed">Order Placed</option>
+                <option value="order_payment">Order Payment</option>
                 <option value="seller_status">Seller Status</option>
                 <option value="connection_test">Connection Test</option>
               </select>

@@ -104,6 +104,7 @@ import {
   canAccessLocationSection,
 } from '../app/Services/locationService';
 import {
+  dispatchOrderEventEmail,
   dispatchOrderStatusNotifications,
   dispatchSellerStatusEmail,
 } from '../app/Services/notificationDispatchService';
@@ -2782,6 +2783,8 @@ const handleVerifyPaymentRequest = async (req: Request, res: Response): Promise<
         ? `${order.ivr_notes || ''} [Payment Verification]: ${notes}`
         : order.ivr_notes,
     });
+
+    dispatchOrderEventEmail(updated, isApprove ? 'payment_approved' : 'payment_rejected');
 
     // Auto-transfer to Confirmation Calls / IVR Auto-Dialing Queue when advance payment is verified
     let ivrDispatchResult: any = null;
