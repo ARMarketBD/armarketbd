@@ -1097,6 +1097,110 @@ export function initializeDatabase() {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS courier_settings (
+      id TEXT PRIMARY KEY,
+      provider TEXT NOT NULL DEFAULT 'paperfly',
+      is_enabled INTEGER NOT NULL DEFAULT 0,
+      sandbox_mode INTEGER NOT NULL DEFAULT 1,
+      api_base_url TEXT,
+      username_enc TEXT,
+      password_enc TEXT,
+      api_key_enc TEXT,
+      merchant_code TEXT,
+      warehouse_contact_name TEXT,
+      warehouse_phone TEXT,
+      warehouse_address TEXT,
+      warehouse_district TEXT,
+      warehouse_thana TEXT,
+      payout_mode TEXT,
+      payout_account_name TEXT,
+      payout_account_number_enc TEXT,
+      payout_bank_name TEXT,
+      payout_bank_branch TEXT,
+      payout_routing_number TEXT,
+      connection_status TEXT NOT NULL DEFAULT 'disconnected',
+      last_tested_at TEXT,
+      last_error TEXT,
+      updated_by TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS courier_merchants (
+      id TEXT PRIMARY KEY,
+      provider TEXT NOT NULL DEFAULT 'paperfly',
+      seller_id TEXT NOT NULL,
+      merchant_code TEXT,
+      product_nature TEXT,
+      contact_name TEXT,
+      contact_phone TEXT,
+      pickup_address TEXT,
+      pickup_district TEXT,
+      pickup_thana TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT,
+      registered_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_courier_merchants_seller ON courier_merchants(provider, seller_id);
+
+    CREATE TABLE IF NOT EXISTS courier_shipments (
+      id TEXT PRIMARY KEY,
+      provider TEXT NOT NULL DEFAULT 'paperfly',
+      order_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      merchant_code TEXT,
+      merchant_order_ref TEXT NOT NULL,
+      tracking_number TEXT,
+      pickup_type TEXT NOT NULL DEFAULT 'seller',
+      product_size TEXT NOT NULL DEFAULT 'standard',
+      delivery_option TEXT NOT NULL DEFAULT 'regular',
+      cod_amount REAL NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      max_attempts INTEGER NOT NULL DEFAULT 3,
+      next_run_at TEXT,
+      last_error TEXT,
+      submitted_at TEXT,
+      last_synced_at TEXT,
+      delivered_at TEXT,
+      cancelled_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_courier_shipments_ref ON courier_shipments(provider, merchant_order_ref);
+    -- One live shipment per seller in an order; a cancelled one can be replaced.
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_courier_shipments_active ON courier_shipments(order_id, seller_id) WHERE status <> 'cancelled';
+    CREATE INDEX IF NOT EXISTS idx_courier_shipments_poll ON courier_shipments(status, next_run_at);
+    CREATE INDEX IF NOT EXISTS idx_courier_shipments_tracking ON courier_shipments(tracking_number);
+
+    CREATE TABLE IF NOT EXISTS courier_shipment_events (
+      id TEXT PRIMARY KEY,
+      shipment_id TEXT NOT NULL REFERENCES courier_shipments(id) ON DELETE CASCADE,
+      event_type TEXT NOT NULL,
+      message TEXT,
+      occurred_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_courier_events_dedup ON courier_shipment_events(shipment_id, event_type, occurred_at);
+
+    CREATE TABLE IF NOT EXISTS courier_thana_map (
+      id TEXT PRIMARY KEY,
+      provider TEXT NOT NULL DEFAULT 'paperfly',
+      thana_id TEXT NOT NULL REFERENCES thanas(id) ON DELETE CASCADE,
+      courier_district TEXT NOT NULL,
+      courier_thana TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_courier_thana_map_thana ON courier_thana_map(provider, thana_id);
+
     CREATE TABLE IF NOT EXISTS chat_settings (
       id TEXT PRIMARY KEY,
       assistant_name TEXT NOT NULL DEFAULT 'Sobai AI',
