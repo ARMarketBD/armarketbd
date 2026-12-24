@@ -38,6 +38,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
   const createdPublicUrls: string[] = [];
   const createdSha256s: string[] = [];
   const createdFiles: string[] = [];
+  const createdUserIds: string[] = [];
   const settingsFile = PLATFORM_SETTINGS_FILE;
   let originalSettingsContent: string | null = null;
 
@@ -65,6 +66,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
   });
 
   afterAll(async () => {
+    for (const id of createdUserIds) db.deleteUser(id);
     if (server) {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
@@ -363,11 +365,30 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     const unauthRes = await fetch(`${baseUrl}/api/admin/image-settings`);
     expect(unauthRes.status).toBe(401);
 
-    const adminUser = db.findUserByEmail('admin@armarket.com') || db.getAllUsers().find((u) => u.role === 'admin');
-    expect(adminUser).toBeDefined();
+    // Dedicated account: a fresh checkout has no users, because storage/data is not tracked in git.
+    const adminUser = db.createUser({
+      name: 'Image Settings Test Admin',
+      email: `image_settings_${Date.now()}@test.local`,
+      phone: '01788000105',
+      role: 'admin',
+      admin_type: 'super_admin',
+      permissions: ['all'],
+      password_hash: 'test-hash',
+      is_verified: true,
+      verification_token: null,
+      verification_token_expires: null,
+      reset_token_hash: null,
+      reset_token_expires: null,
+      refresh_token_hash: null,
+      two_factor_secret: null,
+      two_factor_enabled: false,
+      is_banned: false,
+      account_active: true,
+    });
+    createdUserIds.push(adminUser.id);
     const adminToken = tokenService.generateAccessToken({
-      userId: adminUser!.id,
-      email: adminUser!.email,
+      userId: adminUser.id,
+      email: adminUser.email,
       role: 'admin',
     });
 
