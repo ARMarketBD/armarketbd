@@ -11,6 +11,11 @@ if (password.length < 16) {
   throw new Error('BOOTSTRAP_ADMIN_PASSWORD must contain at least 16 characters.');
 }
 
+if (password !== password.trim()) {
+  // Sign-in trims the password, so this one could never match.
+  throw new Error('BOOTSTRAP_ADMIN_PASSWORD must not start or end with a space.');
+}
+
 const password_hash = await bcrypt.hash(password, 12);
 const existing = db.findUserByEmail(email);
 
@@ -49,3 +54,5 @@ if (existing) {
   });
   process.stdout.write(`Administrator account created for ${email}.\n`);
 }
+
+process.stdout.write('Start the server again to sign in. If it was running during this command, stop it and run the command again.\n');

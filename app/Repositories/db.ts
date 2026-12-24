@@ -1655,6 +1655,8 @@ function ensureStorage() {
 
     // Disable legacy accounts whose credentials were published as demo/backdoor
     // credentials in earlier builds. Never recreate or repair privileged accounts.
+    // Only accounts still using a published password are disabled, so an account recovered
+    // with `admin:create` keeps its new password after a restart. Earlier bans stay in place.
     const legacyDemoEmails = new Set([
       'alex@armarketbd.com',
       'seller@armarketbd.com',
@@ -1669,7 +1671,7 @@ function ensureStorage() {
       const hasKnownDemoPassword =
         legacyDemoEmails.has(email) &&
         bcrypt.compareSync('Password123!', account.password_hash || '');
-      if (legacyDemoEmails.has(email) || hasKnownAdminPassword || hasKnownDemoPassword) {
+      if (hasKnownAdminPassword || hasKnownDemoPassword) {
         account.password_hash = bcrypt.hashSync(crypto.randomBytes(48).toString('base64url'), 12);
         account.is_banned = true;
         account.ban_reason = 'Legacy demo account disabled. Contact the platform administrator.';
