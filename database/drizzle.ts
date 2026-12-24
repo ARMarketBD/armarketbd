@@ -1828,6 +1828,7 @@ export function initializeDatabase() {
         sms_api_url TEXT,
         sms_api_key_enc TEXT,
         sms_api_secret_enc TEXT,
+        sms_username TEXT,
         sms_sender_id TEXT,
         sms_sandbox_mode INTEGER NOT NULL DEFAULT 0,
         sms_connection_status TEXT NOT NULL DEFAULT 'disconnected',
@@ -1914,6 +1915,11 @@ export function initializeDatabase() {
       CREATE INDEX IF NOT EXISTS idx_comm_logs_created ON communication_logs(created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_comm_logs_channel_cat ON communication_logs(channel, category, created_at DESC);
     `);
+
+    const commCols = sqlite.prepare("PRAGMA table_info('communication_settings')").all().map((c: any) => c.name);
+    if (!commCols.includes('sms_username')) {
+      sqlite.exec('ALTER TABLE communication_settings ADD COLUMN sms_username TEXT;');
+    }
   } catch (commSchemaErr: any) {
     console.warn('Communication schema initialization notice:', commSchemaErr);
     if (String(commSchemaErr?.message || '').includes('malformed database schema')) {

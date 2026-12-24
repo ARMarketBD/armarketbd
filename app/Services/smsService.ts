@@ -69,12 +69,13 @@ async function dispatchViaProvider(
     apiUrl: string;
     apiKey: string;
     apiSecret: string;
+    username: string;
     senderId: string;
     to: string;
     message: string;
   }
 ): Promise<{ messageId?: string }> {
-  const { apiUrl, apiKey, apiSecret, senderId, to, message } = opts;
+  const { apiUrl, apiKey, apiSecret, username, senderId, to, message } = opts;
 
   if (!apiKey) {
     throw new Error(`SMS provider (${provider}) API Key is missing. Configure credentials in Communication Settings.`);
@@ -131,6 +132,42 @@ async function dispatchViaProvider(
       throw new Error(data?.error_message || data?.success_message || `BulkSMSBD error (HTTP ${res.status}, code ${code})`);
     }
     return { messageId: data?.message_id ? String(data.message_id) : undefined };
+  }
+
+  if (provider === 'mimsms') {
+    if (!username || !senderId) {
+      throw new Error('MiMSMS username and Sender ID are required. Configure them in Communication Settings.');
+    }
+    const endpoint = validateExternalGatewayUrl(apiUrl || 'https://api.mimsms.com/api/V2/SMS', false);
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        apiKey,
+        userName: username,
+        senderName: senderId,
+        transactionType: 'T',
+        mobileNumber: to.replace(/^\+/, ''),
+        message,
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+
+    const data: any = await res.json().catch(() => ({}));
+    const rejected = [data?.error_Data].flat(2).find((e: any) => e?.res_Code && String(e.res_Code) !== '200');
+    // MiMSMS can answer HTTP 200 for a rejected message, so the body decides the result.
+    if (!res.ok || String(data?.statusCode || '') !== '200' || rejected) {
+      const code = rejected?.res_Code || data?.statusCode || 'none';
+      const reason = String(rejected?.error || data?.responseResult || data?.message || 'Unexpected response')
+        .split(username)
+        .join('[REDACTED]')
+        // This text reaches logs and the OTP requester, so drop anything that could be a code or phone number.
+        .replace(/\d{4,}/g, '[REDACTED]')
+        .slice(0, 200);
+      throw new Error(`MiMSMS error (HTTP ${res.status}, code ${code}): ${reason}`);
+    }
+    const accepted = [data?.success_Data].flat(2).find((e: any) => e?.trackingId);
+    return { messageId: accepted?.trackingId || data?.trxnId || undefined };
   }
 
   if (provider === 'twilio') {
@@ -272,6 +309,7 @@ export const smsService = {
         apiUrl: cfg.sms_api_url,
         apiKey: cfg.sms_api_key,
         apiSecret: cfg.sms_api_secret,
+        username: cfg.sms_username,
         senderId: cfg.sms_sender_id,
         to: normalizedTo,
         message: params.message,
@@ -342,7 +380,7 @@ export const smsService = {
       updateSmsConnectionTestResult('error', res.error || 'SMS connection test failed.');
     }
 
-    (db as any).addActivityLog({
+    db.recordActivityLog({
       action: 'Tested SMS Gateway Connection',
       category: 'system',
       actor_id: params.actor?.id,
@@ -350,7 +388,7 @@ export const smsService = {
       actor_email: params.actor?.email,
       actor_role: params.actor?.role || 'admin',
       ip: params.actor?.ip,
-      status: res.success ? 'success' : 'error',
+      status: res.success ? 'success' : 'failed',
       details: res.success
         ? `Test SMS succeeded (${res.sandbox ? 'Sandbox Mode' : res.provider}) to ${maskPhoneNumber(normalized)}`
         : `Test SMS failed (${res.provider}): ${res.error}`,

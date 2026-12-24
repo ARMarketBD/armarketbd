@@ -16,7 +16,7 @@ import {
   scrubSensitiveText,
 } from './cryptoService';
 
-export type SmsProviderKey = 'ssl_wireless' | 'bulksmsbd' | 'twilio' | 'custom_http';
+export type SmsProviderKey = 'ssl_wireless' | 'bulksmsbd' | 'mimsms' | 'twilio' | 'custom_http';
 export type EmailProviderKey = 'custom_smtp' | 'sendgrid' | 'mailgun' | 'resend';
 
 export interface CommunicationRuntimeConfig {
@@ -25,6 +25,7 @@ export interface CommunicationRuntimeConfig {
   sms_api_url: string;
   sms_api_key: string;
   sms_api_secret: string;
+  sms_username: string;
   sms_sender_id: string;
   sms_sandbox_mode: boolean;
   sms_connection_status: string;
@@ -58,6 +59,7 @@ export interface CommunicationSettingsMaskedView {
   sms_api_key_masked: string;
   has_sms_api_secret: boolean;
   sms_api_secret_masked: string;
+  sms_username: string;
   sms_sender_id: string;
   sms_sandbox_mode: boolean;
   sms_connection_status: string;
@@ -98,7 +100,7 @@ export interface CommunicationLogEntry {
   created_at: string;
 }
 
-const VALID_SMS_PROVIDERS: SmsProviderKey[] = ['ssl_wireless', 'bulksmsbd', 'twilio', 'custom_http'];
+const VALID_SMS_PROVIDERS: SmsProviderKey[] = ['ssl_wireless', 'bulksmsbd', 'mimsms', 'twilio', 'custom_http'];
 const VALID_EMAIL_PROVIDERS: EmailProviderKey[] = ['custom_smtp', 'sendgrid', 'mailgun', 'resend'];
 
 let cachedRow: any | null = null;
@@ -219,6 +221,7 @@ export function getCommunicationRuntimeConfig(): CommunicationRuntimeConfig {
     sms_api_url: String(row.sms_api_url || ''),
     sms_api_key: decryptSecret(row.sms_api_key_enc),
     sms_api_secret: decryptSecret(row.sms_api_secret_enc),
+    sms_username: String(row.sms_username || ''),
     sms_sender_id: String(row.sms_sender_id || ''),
     sms_sandbox_mode: Boolean(row.sms_sandbox_mode),
     sms_connection_status: String(row.sms_connection_status || 'disconnected'),
@@ -260,6 +263,7 @@ export function getCommunicationSettingsMasked(): CommunicationSettingsMaskedVie
     sms_api_key_masked: smsKeyEnc ? maskSecretPreview(smsKeyEnc) : '',
     has_sms_api_secret: Boolean(smsSecretEnc),
     sms_api_secret_masked: smsSecretEnc ? maskSecretPreview(smsSecretEnc) : '',
+    sms_username: String(row.sms_username || ''),
     sms_sender_id: String(row.sms_sender_id || ''),
     sms_sandbox_mode: Boolean(row.sms_sandbox_mode),
     sms_connection_status: String(row.sms_connection_status || 'disconnected'),
@@ -306,6 +310,7 @@ export function saveSmsGatewaySettings(
     sms_api_secret?: string;
     clear_sms_api_key?: boolean;
     clear_sms_api_secret?: boolean;
+    sms_username?: string;
     sms_sender_id?: string;
     sms_sandbox_mode?: boolean;
   },
@@ -334,6 +339,7 @@ export function saveSmsGatewaySettings(
 
   const smsEnabled = payload.sms_enabled !== undefined ? (payload.sms_enabled ? 1 : 0) : Number(current.sms_enabled || 0);
   const smsSandbox = payload.sms_sandbox_mode !== undefined ? (payload.sms_sandbox_mode ? 1 : 0) : Number(current.sms_sandbox_mode || 0);
+  const username = payload.sms_username !== undefined ? String(payload.sms_username).trim().slice(0, 120) : String(current.sms_username || '');
   const senderId = payload.sms_sender_id !== undefined ? String(payload.sms_sender_id).trim().slice(0, 40) : String(current.sms_sender_id || '');
   const nowIso = new Date().toISOString();
 
@@ -344,7 +350,7 @@ export function saveSmsGatewaySettings(
     .prepare(
       `UPDATE communication_settings
        SET sms_enabled = ?, sms_provider = ?, sms_api_url = ?, sms_api_key_enc = ?, sms_api_secret_enc = ?,
-           sms_sender_id = ?, sms_sandbox_mode = ?, sms_connection_status = ?, sms_last_error = NULL,
+           sms_username = ?, sms_sender_id = ?, sms_sandbox_mode = ?, sms_connection_status = ?, sms_last_error = NULL,
            updated_by = ?, updated_at = ?
        WHERE id = 'default'`
     )
@@ -354,6 +360,7 @@ export function saveSmsGatewaySettings(
       apiUrl,
       nextKeyEnc,
       nextSecretEnc,
+      username,
       senderId,
       smsSandbox,
       nextStatus,
@@ -363,7 +370,7 @@ export function saveSmsGatewaySettings(
 
   invalidateCommunicationSettingsCache();
 
-  (db as any).addActivityLog({
+  db.recordActivityLog({
     action: 'Updated SMS Gateway Settings',
     category: 'system',
     actor_id: actor?.id,
@@ -481,7 +488,7 @@ export function saveEmailGatewaySettings(
 
   invalidateCommunicationSettingsCache();
 
-  (db as any).addActivityLog({
+  db.recordActivityLog({
     action: 'Updated Email Gateway Settings',
     category: 'system',
     actor_id: actor?.id,
