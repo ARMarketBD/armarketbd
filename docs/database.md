@@ -5,7 +5,7 @@ and is resolved by `database/connection.ts` (no side effects, safe to import any
 
 ```env
 DB_CONNECTION=sqlite          # sqlite (default) | mysql | pgsql
-DB_DATABASE=storage/data/sqlite.db
+DB_PATH=storage/data/sqlite.db  # SQLite file path
 
 # mysql / pgsql: one URL ...
 DB_URL=postgres://user:password@127.0.0.1:5432/armarket
