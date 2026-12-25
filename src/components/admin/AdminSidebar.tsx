@@ -842,7 +842,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                         </div>
                       </Button>
 
-                      {/* Expandable Sub-items (Website & SEO, Social & Footer) */}
+                      {/* Expandable Sub-items (Social & Footer) */}
                       {item.subItems && isExpanded && (
                         <div className="mt-1 ml-4 pl-2 border-l border-border space-y-0.5 animate-in slide-in-from-top-1 duration-150">
                           {item.subItems.map((sub) => {
