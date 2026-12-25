@@ -24,6 +24,8 @@ The local driver stores files on the application server's filesystem.
 
 #### Configuration
 
+##### Environment Configuration
+
 Set FILESYSTEM_DISK=local in the server environment. Ensure the application process can write to the configured storage directory.
 
 #### Setup
@@ -36,9 +38,15 @@ Set FILESYSTEM_DISK=local in the server environment. Ensure the application proc
 
 Use the application's normal upload feature to add files. There is no separate provider dashboard or storage-provider screen required for the local driver.
 
-#### Live Testing
+#### Testing
 
-Upload a test file through an application feature that uses storage. Confirm that the upload succeeds and that the file can be retrieved through the application. Remove the test file afterward.
+##### Sandbox Testing
+
+Use a temporary local test directory when running automated filesystem tests. Confirm that files can be written and read, then clean up the test directory.
+
+##### Production Testing
+
+After deploying the configuration, upload a harmless test file through the application and verify that it can be retrieved. For S3-compatible storage, confirm that the object appears in the intended bucket. Remove the test file afterward.
 
 #### Troubleshooting
 
@@ -51,6 +59,8 @@ Check the selected disk, directory path, filesystem permissions, available disk 
 The S3 driver supports object storage services that implement the S3 API, including Amazon S3, Cloudflare R2 and MinIO.
 
 #### Configuration
+
+##### Environment Configuration
 
 Configure the S3-compatible credentials and bucket in the server environment:
 
@@ -74,14 +84,20 @@ Set FILESYSTEM_DISK to the S3 driver configured by the application. For Cloudfla
 
 Use the application's normal upload and file-management features. Configure the bucket and credentials with the provider and server environment; do not expect a separate in-app screen for S3 account credentials.
 
-#### Live Testing
+#### Testing
 
-Upload a test file. Confirm that it appears in the provider's bucket and can be read back through the application. If the application supports deletion, verify that the test object can also be removed.
+##### Sandbox Testing
+
+Use an isolated test bucket or local S3-compatible service such as MinIO. Upload a test object, read it back through the application and remove it afterward. Never run sandbox tests against a production bucket.
+
+##### Production Testing
+
+After deploying the configuration, upload a harmless test file through the application and verify that it can be retrieved. For S3-compatible storage, confirm that the object appears in the intended bucket. Remove the test file afterward.
 
 #### Troubleshooting
 
 Check credentials, bucket name, region, endpoint URL, path-style setting, bucket permissions and network access. Do not expose secret access keys in logs or issue reports.
 
-## Automated Testing
+## Automated Tests
 
-Run the storage-specific test suite configured in the project. Local filesystem tests should use a temporary test directory. S3-compatible integration tests should target an isolated test bucket or local S3-compatible sandbox, never a production bucket.
+Run the storage-specific test suite configured in the project. Local filesystem tests should use a temporary test directory. S3-compatible tests should target an isolated test bucket or local S3-compatible service, never a production bucket.
