@@ -85,7 +85,7 @@ Use the application's email settings to select SendGrid and enter the API key an
 
 ##### Sandbox Testing
 
-Send a test email to an inbox you control. Check the inbox and SendGrid activity for the delivery result.
+No dedicated provider sandbox workflow is documented here. Automated tests should use a test or mock mail transport so they do not send messages to real recipients.
 
 ##### Production Testing
 
@@ -125,7 +125,7 @@ Use the application's email settings to select Mailgun and enter its API and sen
 
 ##### Sandbox Testing
 
-Send a test email to an inbox you control. Check the inbox and Mailgun logs for the delivery result.
+No dedicated provider sandbox workflow is documented here. Automated tests should use a test or mock mail transport so they do not send messages to real recipients.
 
 ##### Production Testing
 
@@ -164,7 +164,7 @@ Use the application's email settings to select Resend and enter the API key and 
 
 ##### Sandbox Testing
 
-Send a test email to an inbox you control. Check the inbox and Resend logs for the delivery result.
+No dedicated provider sandbox workflow is documented here. Automated tests should use a test or mock mail transport so they do not send messages to real recipients.
 
 ##### Production Testing
 
