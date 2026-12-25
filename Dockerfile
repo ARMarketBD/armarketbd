@@ -1,0 +1,26 @@
+# Build dependencies and frontend assets with the repository's locked Bun dependencies.
+FROM oven/bun:1.3 AS build
+
+WORKDIR /app
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
+
+COPY . .
+RUN bun run build
+
+# Run the application on Node.js so node:sqlite uses the supported runtime.
+FROM node:22-bookworm-slim AS runtime
+
+ENV NODE_ENV=production
+WORKDIR /app
+
+COPY --from=build --chown=node:node /app /app
+
+RUN mkdir -p /app/storage/data /app/storage/uploads /app/storage/private \
+    && chown -R node:node /app/storage
+
+USER node
+
+EXPOSE 3000
+
+CMD ["node", "--import", "tsx", "bootstrap/app.ts"]
