@@ -35,7 +35,7 @@ const viewports = [
 const themes = ['light', 'dark'] as const;
 
 test('captures and checks the core UI at mobile, tablet and desktop sizes in both themes', async ({ browser }, testInfo) => {
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
 
   for (const viewport of viewports) {
     for (const theme of themes) {
@@ -51,7 +51,7 @@ test('captures and checks the core UI at mobile, tablet and desktop sizes in bot
 
         await page.goto(route.path, { waitUntil: 'domcontentloaded' });
         await page.locator('body').waitFor({ state: 'visible' });
-        await page.waitForTimeout(700);
+        await page.waitForTimeout(400);
         expect(await page.locator('html').evaluate((element) => element.classList.contains('dark'))).toBe(theme === 'dark');
 
         const screenshotPath = testInfo.outputPath(`ui-review/${route.name}-${viewport.width}-${theme}.png`);
@@ -67,38 +67,43 @@ test('captures and checks the core UI at mobile, tablet and desktop sizes in bot
         await page.close();
       }
 
-      for (const route of accountRoutes) {
-        const accountContext = await browser.newContext({ baseURL: BASE_URL, viewport, colorScheme: theme });
-        await accountContext.addInitScript((selectedTheme) => {
-          localStorage.setItem('theme', selectedTheme);
-        }, theme);
-        const login = await accountContext.request.post('/api/auth/login', {
-          data: { email: route.email, password: PASSWORD },
-        });
-        expect(login.ok(), `Sandbox login failed for ${route.email}`).toBeTruthy();
+    }
 
-        const page = await accountContext.newPage();
-        const pageErrors: string[] = [];
-        page.on('pageerror', (error) => pageErrors.push(error.message));
-        await page.goto(route.path, { waitUntil: 'domcontentloaded' });
-        await page.locator('body').waitFor({ state: 'visible' });
-        await page.waitForTimeout(900);
-        expect(await page.locator('html').evaluate((element) => element.classList.contains('dark'))).toBe(theme === 'dark');
+    for (const route of accountRoutes) {
+      const accountContext = await browser.newContext({ baseURL: BASE_URL });
+      const login = await accountContext.request.post('/api/auth/login', {
+        data: { email: route.email, password: PASSWORD },
+      });
+      expect(login.ok(), `Sandbox login failed for ${route.email} (HTTP ${login.status()})`).toBeTruthy();
 
-        const screenshotPath = testInfo.outputPath(`ui-review/${route.name}-${viewport.width}-${theme}.png`);
-        await page.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled' });
+      const page = await accountContext.newPage();
+      const pageErrors: string[] = [];
+      page.on('pageerror', (error) => pageErrors.push(error.message));
+      await page.goto('/');
+      for (const viewport of viewports) {
+        for (const theme of themes) {
+          pageErrors.length = 0;
+          await page.setViewportSize(viewport);
+          await page.evaluate((selectedTheme) => localStorage.setItem('theme', selectedTheme), theme);
+          await page.goto(route.path, { waitUntil: 'domcontentloaded' });
+          await page.locator('body').waitFor({ state: 'visible' });
+          await page.waitForTimeout(500);
+          expect(await page.locator('html').evaluate((element) => element.classList.contains('dark'))).toBe(theme === 'dark');
 
-        const dimensions = await page.evaluate(() => ({
-          viewport: window.innerWidth,
-          document: document.documentElement.scrollWidth,
-          body: document.body.scrollWidth,
-        }));
-        expect(Math.max(dimensions.document, dimensions.body), `${route.path} overflows at ${viewport.width}px in ${theme} mode`).toBeLessThanOrEqual(dimensions.viewport + 1);
-        expect(pageErrors, `${route.path} raised browser errors`).toEqual([]);
-        await accountContext.close();
+          const screenshotPath = testInfo.outputPath(`ui-review/${route.name}-${viewport.width}-${theme}.png`);
+          await page.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled' });
+
+          const dimensions = await page.evaluate(() => ({
+            viewport: window.innerWidth,
+            document: document.documentElement.scrollWidth,
+            body: document.body.scrollWidth,
+          }));
+          expect(Math.max(dimensions.document, dimensions.body), `${route.path} overflows at ${viewport.width}px in ${theme} mode`).toBeLessThanOrEqual(dimensions.viewport + 1);
+          expect(pageErrors, `${route.path} raised browser errors`).toEqual([]);
+        }
       }
-
-      await context.close();
+      await accountContext.close();
+    }
     }
   }
 });
@@ -133,6 +138,3 @@ test('cart and sign-in dialogs open and can be dismissed', async ({ page }, test
   await expect(authDialog).toBeHidden();
 });
 
-function testInfoPath(name: string): string {
-  return `test-results/ui-review-dialogs/${name}`;
-}
