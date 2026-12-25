@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { and, asc, count, desc, eq, gt, isNull, like, sum } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, like, lte, not, or, sum } from 'drizzle-orm';
 
 type Runtime = { db: any; accounts: any; transfers: any; close: () => Promise<void> };
 
@@ -143,6 +143,43 @@ describe(`Drizzle database contract: ${process.env.DB_CONNECTION ?? 'sqlite'}`, 
     expect(rows.map((row: any) => row.email)).toEqual([
       'sender@example.test', 'receiver@example.test', 'third@example.test',
     ]);
+  });
+
+  it('supports IN, NOT, and portable pagination', async () => {
+    const rows = await db.select({ email: accounts.email, balance: accounts.balance })
+      .from(accounts)
+      .where(and(inArray(accounts.status, ['active', 'pending']), not(eq(accounts.balance, 50))))
+      .orderBy(asc(accounts.balance))
+      .limit(1)
+      .offset(0);
+    expect(rows).toEqual([{ email: 'sender@example.test', balance: 1000 }]);
+  });
+
+  it('supports inclusive numeric ranges and OR predicates', async () => {
+    const rows = await db.select({ email: accounts.email, balance: accounts.balance })
+      .from(accounts)
+      .where(and(
+        gte(accounts.balance, 50),
+        lte(accounts.balance, 1000),
+        or(
+          eq(accounts.email, 'sender@example.test'),
+          eq(accounts.email, 'third@example.test'),
+        ),
+      ))
+      .orderBy(asc(accounts.balance));
+    expect(rows).toEqual([
+      { email: 'third@example.test', balance: 50 },
+      { email: 'sender@example.test', balance: 1000 },
+    ]);
+  });
+
+  it('groups rows and returns portable aggregate counts', async () => {
+    const rows = await db.select({
+      status: accounts.status,
+      total: count(),
+    }).from(accounts).groupBy(accounts.status);
+    expect(rows.reduce((total: number, row: any) => total + Number(row.total), 0)).toBe(3);
+    expect(rows.map((row: any) => row.status).sort()).toEqual([null, 'active', 'pending']);
   });
 
   it('inserts, updates and reads back a record', async () => {
