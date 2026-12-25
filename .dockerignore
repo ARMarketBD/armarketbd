@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+dist
+coverage
+playwright-report
+test-results
+.env
+.env.*
+!.env.example
+storage/**
+!storage/.gitkeep
+*.log
+.DS_Store
