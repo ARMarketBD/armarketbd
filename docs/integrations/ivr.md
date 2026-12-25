@@ -54,7 +54,9 @@ Use **IP Number API** to configure the provider API address and key. Use **Confi
 
 ##### Sandbox Testing
 
-No separate third-party PBX sandbox workflow is documented. Use the application's local/test integration setup, if configured, to validate request and callback handling without placing calls to customers.##### Production Testing
+No separate third-party PBX sandbox workflow is documented. Use the application's local/test integration setup, if configured, to validate request and callback handling without placing calls to customers.
+
+##### Production Testing
 
 1. Get approval to place a test call and use a test order.
 2. Use **Test call** with your own phone number.
