@@ -147,7 +147,7 @@ function buildNetworkConnection(
 
 function resolveSqlitePath(env: Env, parsed?: ParsedUrl): string {
   const fromUrl = parsed?.driver === 'sqlite' ? parsed.sqlitePath : undefined;
-  const raw = env.SQLITE_DATABASE?.trim() || env.DB_DATABASE?.trim() || fromUrl || '';
+  const raw = env.DB_PATH?.trim() || env.DB_DATABASE?.trim() || fromUrl || '';
   if (!raw) return path.join(DATA_DIR, 'sqlite.db');
   if (raw === ':memory:') return raw;
   return path.resolve(process.cwd(), raw);
