@@ -106,6 +106,32 @@ jobs:
       - name: Run database configuration tests
         run: bunx vitest run tests/database/config.test.ts tests/database/connections.test.ts
 
+      - name: Generate SQLite schema migration
+        run: bunx drizzle-kit generate --name=ci-sqlite-schema
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: /tmp/armarket-ci.db
+
+      - name: Generate PostgreSQL schema migration
+        run: bunx drizzle-kit generate --name=ci-pgsql-schema
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: armarket
+          DB_USERNAME: armarket
+          DB_PASSWORD: armarket_test
+
+      - name: Generate MySQL schema migration
+        run: bunx drizzle-kit generate --name=ci-mysql-schema
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: armarket
+          DB_USERNAME: armarket
+          DB_PASSWORD: armarket_test
+
       - name: Run shared Drizzle contract against SQLite
         run: bunx vitest run tests/database/contracts.test.ts
         env:
