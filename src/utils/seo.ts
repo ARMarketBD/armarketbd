@@ -18,7 +18,7 @@ function setMetaTag(attr: 'name' | 'property', key: string, content: string) {
   el.setAttribute('content', content);
 }
 
-function getCanonicalOrigin(): string {
+export function getCanonicalSiteOrigin(): string {
   if (typeof window === 'undefined') return '';
   const configured = String((import.meta as any).env?.VITE_SITE_URL || '').trim();
   if (configured) {
@@ -63,7 +63,7 @@ let activeSiteIconUrl: string | null = null;
 function resolveAbsoluteAssetUrl(url?: string | null): string {
   if (!url) return '';
   if (typeof window === 'undefined') return url;
-  return url.startsWith('/') ? `${window.location.origin}${url}` : url;
+  return url.startsWith('/') ? `${getCanonicalSiteOrigin()}${url}` : url;
 }
 
 function setIconLink(rel: string, href: string | null) {
@@ -135,7 +135,7 @@ export function applyFaviconAndSiteIcon(faviconUrl: string | null | undefined): 
   }
 
   // Sync Schema.org Organization + WebSite JSON-LD
-  const origin = getCanonicalOrigin();
+  const origin = getCanonicalSiteOrigin();
   const schemaScript = document.getElementById('ar-site-schema-jsonld');
   const payload: Record<string, unknown> = {
     '@context': 'https://schema.org',
@@ -208,7 +208,7 @@ export function updatePageSeo(options: {
   }
 
   if (options.canonicalPath && typeof window !== 'undefined') {
-    setCanonicalLink(`${getCanonicalOrigin()}${options.canonicalPath}`);
+    setCanonicalLink(`${getCanonicalSiteOrigin()}${options.canonicalPath}`);
   } else {
     setCanonicalLink(undefined);
   }
@@ -217,11 +217,12 @@ export function updatePageSeo(options: {
   if (options.jsonLd || (options.breadcrumbs && options.breadcrumbs.length > 0)) {
     const graph: Record<string, unknown>[] = [];
     if (options.jsonLd) {
-      const { ['@context']: _context, ...pageSchema } = options.jsonLd;
+      const pageSchema: Record<string, unknown> = { ...options.jsonLd };
+      delete pageSchema['@context'];
       graph.push(pageSchema);
     }
     if (options.breadcrumbs?.length) {
-      const origin = getCanonicalOrigin();
+      const origin = getCanonicalSiteOrigin();
       graph.push({
         '@type': 'BreadcrumbList',
         itemListElement: options.breadcrumbs.map((item, index) => ({

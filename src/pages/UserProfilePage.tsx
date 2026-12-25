@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Product } from '../types/marketplace';
-import { resetDefaultSeo, updatePageSeo } from '../utils/seo';
+import { getCanonicalSiteOrigin, resetDefaultSeo, updatePageSeo } from '../utils/seo';
 import { resolveProductAttributes } from '../utils/productAttributes';
 import { OptimizedImage } from '../components/OptimizedImage';
 import { ProductCard } from '../components/ProductCard';
@@ -322,7 +322,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
       ] : undefined,
       jsonLd: isPublicStore ? {
         '@context': 'https://schema.org', '@type': 'Store', name: storeName, description,
-        url: `${window.location.origin}${canonicalPath}`,
+        url: `${getCanonicalSiteOrigin()}${canonicalPath}`,
       } : null,
     });
     return () => resetDefaultSeo();

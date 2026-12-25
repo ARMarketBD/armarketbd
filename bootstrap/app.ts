@@ -79,11 +79,11 @@ async function startServer() {
   // and ProtectedRoute remain the actual access controls.
   app.use((req, res, next) => {
     const pathname = String(req.path || '/');
-    const privateRoute = /^\/(?:admin|login|register|verify|account|customer-dashboard|checkout)(?:\\/|$)/i.test(pathname)
+    const privateRoute = /^\/(?:admin|login|register|verify|account|customer-dashboard|checkout)(?:\/|$)/i.test(pathname)
       || /^\/seller\//i.test(pathname)
-      || /^\/track(?:\\/|$)/i.test(pathname)
-      || /^\/profile\/me(?:\\/|$)/i.test(pathname)
-      || /^\/market-feed\/search(?:\\/|$)/i.test(pathname);
+      || /^\/track(?:\/|$)/i.test(pathname)
+      || /^\/profile\/me(?:\/|$)/i.test(pathname)
+      || /^\/market-feed\/search(?:\/|$)/i.test(pathname);
     if (privateRoute) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     next();
   });

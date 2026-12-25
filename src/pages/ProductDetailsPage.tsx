@@ -35,7 +35,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { Product } from '../types/marketplace';
-import { resetDefaultSeo, updatePageSeo } from '../utils/seo';
+import { getCanonicalSiteOrigin, resetDefaultSeo, updatePageSeo } from '../utils/seo';
 import { ProductReviews } from '../components/ProductReviews';
 import { authApi, AuthUser, secureFetch } from '../services/authApi';
 import { OptimizedImage } from '../components/OptimizedImage';
@@ -125,7 +125,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
           priceCurrency: 'BDT',
           price: Number(product.price || 0),
           availability: product.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-          url: `${window.location.origin}/product/${encodeURIComponent(product.id)}`,
+          url: `${getCanonicalSiteOrigin()}/product/${encodeURIComponent(product.id)}`,
         },
       },
     });
