@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import { APP_URL, PLATFORM_NAME } from '../../config/app';
+import { APP_URL, FRONTEND_URL, PLATFORM_NAME } from '../../config/app';
 import { db } from '../Repositories/db';
 import {
   EmailProviderKey,
@@ -242,11 +242,18 @@ export const emailService = {
       };
     }
 
-    // Backwards-compatibility fallback: if admin Email Gateway hasn't been configured yet but env SMTP_HOST is provided
+    // Use the canonical MAIL_* settings when SMTP is selected and the admin gateway is not configured.
+    // Retain SMTP_* as a backwards-compatible fallback for existing deployments.
+    const mailer = String(process.env.MAIL_MAILER || '').trim().toLowerCase();
+    const mailHost = process.env.MAIL_HOST || process.env.SMTP_HOST;
+    const mailUser = process.env.MAIL_USERNAME || process.env.SMTP_USER;
+    const mailPass = process.env.MAIL_PASSWORD || process.env.SMTP_PASS;
+    const mailPort = Number(process.env.MAIL_PORT || process.env.SMTP_PORT || 587);
     const useEnvSmtp =
       !cfg.email_enabled &&
       !cfg.email_smtp_host &&
-      Boolean(process.env.SMTP_HOST && process.env.SMTP_USER);
+      (mailer === 'smtp' || (!mailer && Boolean(process.env.SMTP_HOST))) &&
+      Boolean(mailHost && mailUser && mailPass);
 
     if (!params.skipEnabledCheck && !cfg.email_enabled && !useEnvSmtp) {
       const errMsg =
@@ -264,20 +271,20 @@ export const emailService = {
     }
 
     const effectiveProvider: EmailProviderKey = useEnvSmtp ? 'custom_smtp' : cfg.email_provider;
-    const secretsToScrub = [cfg.email_smtp_pass, cfg.email_api_key, process.env.SMTP_PASS || ''];
+    const secretsToScrub = [cfg.email_smtp_pass, cfg.email_api_key, mailPass || ''];
 
     try {
       const result = await dispatchViaEmailProvider(effectiveProvider, {
-        smtpHost: useEnvSmtp ? String(process.env.SMTP_HOST || '') : cfg.email_smtp_host,
-        smtpPort: useEnvSmtp ? Number(process.env.SMTP_PORT || 587) : cfg.email_smtp_port,
-        smtpSecure: useEnvSmtp ? Number(process.env.SMTP_PORT) === 465 : cfg.email_smtp_secure,
-        smtpUser: useEnvSmtp ? String(process.env.SMTP_USER || '') : cfg.email_smtp_user,
-        smtpPass: useEnvSmtp ? String(process.env.SMTP_PASS || '') : cfg.email_smtp_pass,
+        smtpHost: useEnvSmtp ? String(mailHost || '') : cfg.email_smtp_host,
+        smtpPort: useEnvSmtp ? mailPort : cfg.email_smtp_port,
+        smtpSecure: useEnvSmtp ? (String(process.env.MAIL_SCHEME || '').toLowerCase() === 'smtps' || mailPort === 465) : cfg.email_smtp_secure,
+        smtpUser: useEnvSmtp ? String(mailUser || '') : cfg.email_smtp_user,
+        smtpPass: useEnvSmtp ? String(mailPass || '') : cfg.email_smtp_pass,
         apiUrl: cfg.email_api_url,
         apiKey: cfg.email_api_key,
         domain: cfg.email_domain,
-        senderAddress: cfg.email_sender_address || (useEnvSmtp ? String(process.env.SMTP_USER || '') : ''),
-        senderName: cfg.email_sender_name || PLATFORM_NAME,
+        senderAddress: cfg.email_sender_address || (useEnvSmtp ? String(process.env.MAIL_FROM_ADDRESS || mailUser || '') : ''),
+        senderName: cfg.email_sender_name || process.env.MAIL_FROM_NAME || PLATFORM_NAME,
         to,
         subject: params.subject,
         html: params.html,
@@ -386,7 +393,7 @@ export const emailService = {
    * Sends Account Email Verification with token
    */
   async sendVerificationEmail(email: string, token: string, name: string): Promise<void> {
-    const verifyUrl = `${APP_URL}?verify_token=${token}`;
+    const verifyUrl = `${FRONTEND_URL}?verify_token=${token}`;
     const subject = 'Verify Your Email Address - AR Market BD';
     const html = `
       <div style="font-family: sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
@@ -429,7 +436,7 @@ export const emailService = {
    * Sends Password Reset Email with secure short-lived token
    */
   async sendPasswordResetEmail(email: string, token: string, name: string): Promise<void> {
-    const resetUrl = `${APP_URL}?reset_token=${token}`;
+    const resetUrl = `${FRONTEND_URL}?reset_token=${token}`;
     const subject = 'Reset Your Password - AR Market BD';
     const html = `
       <div style="font-family: sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">

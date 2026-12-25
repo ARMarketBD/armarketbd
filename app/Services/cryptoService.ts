@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { APP_KEY, JWT_ACCESS_SECRET, NODE_ENV } from '../../config/app';
 
 const ALGORITHM = 'aes-256-gcm';
 const ENCRYPTED_PREFIX = 'enc:v1:';
@@ -7,7 +8,7 @@ let ephemeralRuntimeKey: Buffer | null = null;
 let ephemeralOtpSecret: Buffer | null = null;
 
 function resolveEncryptionKey(): Buffer {
-  const raw = (process.env.APP_ENCRYPTION_KEY || '').trim();
+  const raw = (APP_KEY || process.env.APP_ENCRYPTION_KEY || '').trim();
   if (raw) {
     if (/^[0-9a-fA-F]{64}$/.test(raw)) {
       return Buffer.from(raw, 'hex');
@@ -18,9 +19,9 @@ function resolveEncryptionKey(): Buffer {
   if (!ephemeralRuntimeKey) {
     // Ephemeral process-local key when APP_ENCRYPTION_KEY is not configured in env (never hardcoded or stored in DB)
     ephemeralRuntimeKey = crypto.randomBytes(32);
-    if (process.env.NODE_ENV === 'production') {
+    if (NODE_ENV === 'production') {
       console.warn(
-        '[Communication Security] APP_ENCRYPTION_KEY is missing in production environment. Using ephemeral in-memory key; gateway secrets will need re-saving after restart until APP_ENCRYPTION_KEY is configured.'
+        '[Communication Security] APP_KEY is missing in production environment. Using ephemeral in-memory key; gateway secrets will need re-saving after restart until APP_ENCRYPTION_KEY is configured.'
       );
     }
   }
@@ -28,7 +29,7 @@ function resolveEncryptionKey(): Buffer {
 }
 
 function resolveOtpHmacKey(): Buffer {
-  const raw = (process.env.APP_ENCRYPTION_KEY || process.env.JWT_SECRET || process.env.JWT_ACCESS_SECRET || '').trim();
+  const raw = (APP_KEY || process.env.APP_ENCRYPTION_KEY || JWT_ACCESS_SECRET || process.env.JWT_SECRET || '').trim();
   if (raw) {
     return crypto.createHash('sha256').update(`otp-hmac:${raw}`, 'utf8').digest();
   }

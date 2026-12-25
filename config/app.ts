@@ -1,32 +1,52 @@
 import crypto from 'crypto';
 
-// Production must never start with predictable signing keys. Development keys are
-// ephemeral per process so tokens cannot be forged from committed source.
-const isProduction = process.env.NODE_ENV === 'production';
-const accessSecret = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
-const refreshSecret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET;
-if (isProduction && (!accessSecret || !refreshSecret || accessSecret.length < 32 || refreshSecret.length < 32)) {
-  throw new Error('JWT_ACCESS_SECRET and JWT_REFRESH_SECRET (or JWT_SECRET) must be configured with at least 32 characters in production.');
+// .env.example is the canonical application configuration.
+// APP_ENV=local maps to Node's development mode; production remains explicit.
+export const APP_ENV = process.env.APP_ENV || process.env.NODE_ENV || 'local';
+export const NODE_ENV = APP_ENV === 'local' ? 'development' : APP_ENV;
+export const APP_DEBUG = ['1', 'true', 'yes', 'on'].includes(
+  String(process.env.APP_DEBUG ?? (NODE_ENV !== 'production')).toLowerCase()
+);
+export const APP_LOCALE = process.env.APP_LOCALE || 'en';
+export const LOG_CHANNEL = process.env.LOG_CHANNEL || 'stack';
+export const LOG_LEVEL = process.env.LOG_LEVEL || 'debug';
+export const APP_KEY = process.env.APP_KEY || '';
+
+const isProduction = NODE_ENV === 'production';
+// JWT_SECRET is the single canonical signing secret. Derive independent keys
+// for access and refresh tokens so compromising one token type does not expose
+// the other signing key. Legacy variables remain supported during migration.
+const jwtSecret = process.env.JWT_SECRET || process.env.JWT_ACCESS_SECRET;
+const accessSecret = process.env.JWT_SECRET
+  ? crypto.createHmac('sha256', process.env.JWT_SECRET).update('armarket:jwt:access:v1').digest('hex')
+  : process.env.JWT_ACCESS_SECRET;
+const refreshSecret = process.env.JWT_REFRESH_SECRET || (jwtSecret
+  ? crypto.createHmac('sha256', process.env.JWT_SECRET || jwtSecret).update('armarket:jwt:refresh:v1').digest('hex')
+  : undefined);
+
+if (isProduction && (!jwtSecret || jwtSecret.length < 32 || !accessSecret || !refreshSecret)) {
+  throw new Error('JWT_SECRET must be configured with at least 32 characters in production.');
 }
+
 export const JWT_ACCESS_SECRET = accessSecret || crypto.randomBytes(48).toString('hex');
 export const JWT_REFRESH_SECRET = refreshSecret || crypto.randomBytes(48).toString('hex');
-export const CSRF_SECRET = process.env.CSRF_SECRET || crypto.randomBytes(32).toString('hex');
+export const CSRF_SECRET = process.env.CSRF_SECRET ||
+  (APP_KEY ? crypto.createHmac('sha256', APP_KEY).update('armarket:csrf:v1').digest('hex') : crypto.randomBytes(32).toString('hex'));
 
 export const ACCESS_TOKEN_EXPIRY = '15m'; // 15 minutes short-lived
 export const REFRESH_TOKEN_EXPIRY = '7d';  // 7 days long-lived
 
-export const PORT = Number(process.env.PORT) || 3000;
-export const NODE_ENV = process.env.NODE_ENV || 'development';
+export const PORT = Number(process.env.APP_PORT || process.env.PORT) || 3000;
 export const APP_URL = process.env.APP_URL || `http://localhost:${PORT}`;
-export const FRONTEND_URL = process.env.FRONTEND_URL || APP_URL;
+export const FRONTEND_URL = process.env.WEB_URL || process.env.FRONTEND_URL || APP_URL;
 export const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || 'support@armarketbd.com';
-export const PLATFORM_NAME = process.env.PLATFORM_NAME || 'AR Market BD';
+export const PLATFORM_NAME = process.env.APP_NAME || process.env.PLATFORM_NAME || 'AR Market BD';
 
 // Centralized Communication & OTP Configuration
 export const SMS_ENABLED_DEFAULT = String(process.env.SMS_ENABLED || 'false').toLowerCase() === 'true';
 export const SMS_DEFAULT_PROVIDER = process.env.SMS_DEFAULT_PROVIDER || 'ssl_wireless';
 /** Lets Paperfly settings point at the local test sandbox. Never active in production. */
-export const INTEGRATION_SANDBOX = process.env.INTEGRATION_SANDBOX === 'true' && process.env.NODE_ENV !== 'production';
+export const INTEGRATION_SANDBOX = process.env.INTEGRATION_SANDBOX === 'true' && NODE_ENV !== 'production';
 
 // Admins are alerted when the MiMSMS balance falls below this amount.
 export const SMS_LOW_BALANCE_ALERT = Math.max(0, Number(process.env.SMS_LOW_BALANCE_ALERT ?? 200) || 0);
