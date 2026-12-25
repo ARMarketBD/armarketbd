@@ -118,7 +118,7 @@ jobs:
           DB_CONNECTION: sqlite
           DB_DATABASE: /tmp/armarket-ci.db
 
-      - name: Query every SQLite application table through Drizzle\n        run: bunx vitest run tests/database/application-schema.test.ts\n        env:\n          DB_CONNECTION: sqlite\n          DB_URL: file:/tmp/armarket-app-schema.db\n\n      - name: Generate PostgreSQL schema migration
+      - name: Query every SQLite application table through Drizzle\n        run: bunx vitest run tests/database/application-schema.test.ts\n        env:\n          DB_CONNECTION: sqlite\n          DB_URL: file:/tmp/armarket-ci.db\n\n      - name: Generate PostgreSQL schema migration
         run: bunx drizzle-kit generate --name=ci-pgsql-schema
         env:
           DB_CONNECTION: pgsql
