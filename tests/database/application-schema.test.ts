@@ -50,6 +50,8 @@ const loadDriver = (specifier: string) => import(specifier);\n\nasync function o
       password: process.env.DB_PASSWORD ?? 'armarket_test',
       database: process.env.DB_DATABASE ?? 'armarket',
       connectionLimit: 5,
+      allowPublicKeyRetrieval: true,
+      ssl: { rejectUnauthorized: false },
     });
     return {
       db: drizzle(pool, { schema, mode: 'default' }),
