@@ -150,6 +150,15 @@ export function validateExternalGatewayUrl(rawUrl: string, allowEmpty = true): s
   return parsed.toString();
 }
 
+/** True when both addresses belong to the same server, so a saved key may be sent to either. */
+export function isSameGateway(a: string, b: string): boolean {
+  try {
+    return new URL(a).origin === new URL(b).origin;
+  } catch {
+    return false;
+  }
+}
+
 export function validateSmtpHost(rawHost: string, allowEmpty = true): string {
   const trimmed = String(rawHost || '').trim();
   if (!trimmed) {
