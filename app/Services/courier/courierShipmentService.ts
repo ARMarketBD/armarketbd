@@ -377,6 +377,19 @@ export async function syncShipment(id: string): Promise<void> {
   updateOrderFromShipments(latest.order_id);
 }
 
+/** Checks one parcel at once, for an admin who does not want to wait for the next check. */
+export async function checkShipmentNow(id: string): Promise<void> {
+  const shipment = getShipment(id);
+  if (!shipment) throw new CourierSettingsError('Shipment not found.');
+  if (!ACTIVE_STATUSES.includes(shipment.status)) throw new CourierSettingsError('Only a parcel that is with the courier can be checked.');
+  try {
+    await syncShipment(id);
+  } catch (err) {
+    if (err instanceof CourierError) throw new CourierSettingsError(err.message);
+    throw err;
+  }
+}
+
 export async function syncActiveShipments(limit = 20): Promise<void> {
   if (!getCourierConfig().enabled) return;
   const due = sqlite

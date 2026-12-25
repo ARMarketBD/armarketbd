@@ -4,6 +4,18 @@ Set `APP_ENCRYPTION_KEY` and `APP_URL` on the server first (see `.env.example`).
 
 Enter all account details in the admin screens. Never put them in code, `.env` files in git, issues or pull requests.
 
+## Automated tests with sandboxes
+
+`tests/sandbox` holds small local servers that follow the Paperfly and MiMSMS documents: they check the login, required fields, known thanas and repeated orders. No real SMS or parcel is sent.
+
+| Level | Command | What it covers |
+|---|---|---|
+| Unit | `bun run test:server` | Delivery results, cash amounts, time zones, retries, one rule at a time |
+| Feature | `bun run test:server` (`integrationSandbox.test.ts`) | The app's own API with the sandboxes, over HTTP |
+| End to end | `bun run test:e2e:sandbox` | The same steps in a browser, with a temporary database |
+
+To try it by hand, run `bun run sandbox`. It prints the addresses and made-up logins to enter in the admin screens. Start the app with `INTEGRATION_SANDBOX=true`, which Paperfly needs for a local address and which is ignored in production.
+
 ## MiMSMS (SMS and OTP)
 
 ### Setup
@@ -11,13 +23,10 @@ Enter all account details in the admin screens. Never put them in code, `.env` f
 2. In **Communication Settings > SMS**, choose MiMSMS and enter the username (panel login email), API key and Sender ID.
 3. Turn off Sandbox Test Mode, turn on the SMS gateway, and save.
 
-### Live test (issue #56)
-Each message uses paid credit.
-- [ ] **Test SMS Connection** delivers a message to your phone.
-- [ ] A new registration receives its OTP, and the code works.
-- [ ] A password reset receives its OTP, and the code works.
-- [ ] After about 5 minutes, **Communication Logs** shows the messages as Delivered.
-- [ ] **Refresh Balance** shows the same balance as the MiMSMS panel.
+### Before using it with real customers
+The sandbox tests cover the whole flow, but not your account. Once, with the real account (each message uses paid credit):
+- Use **Test SMS Connection** with your own number, and check that the message arrives.
+- After about 5 minutes, check that **Communication Logs** shows Delivered.
 
 ### Problems
 | What you see | What to check |
@@ -34,14 +43,8 @@ Each message uses paid credit.
 3. Use **Test connection**, then turn Paperfly on.
 4. Ask sellers to add their pickup details. Approved sellers are then registered automatically.
 
-### Live test (issue #50)
-Get the owner's approval first, because this creates real records at Paperfly. Paperfly sends every ready order while it is on, so test at a quiet time.
-- [ ] One test seller becomes Registered. If the status is "Needs code", copy the merchant code from the Paperfly panel.
-- [ ] One test order becomes Ready For Shipment and gets a tracking number.
-- [ ] The Paperfly panel shows the same address and cash amount.
-- [ ] After pickup, the tracking page shows the first event.
-- [ ] Cancelling a test order also cancels it in the Paperfly panel.
-- [ ] The owner approves leaving Paperfly on.
+### Before using it with real customers
+The sandbox tests cover the whole flow, but Paperfly's real answers can differ from its documents. Once, with the owner's approval, send one real order, compare the address and cash amount in the Paperfly panel, then cancel it. Paperfly sends every ready order while it is on, so do this at a quiet time.
 
 ### Ask Paperfly first
 - How is a new seller's merchant code returned?

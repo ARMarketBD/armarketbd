@@ -247,6 +247,16 @@ const ShipmentsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
                       Send again
                     </button>
                   )}
+                  {canEdit && !row.cancel_state && ['submitted', 'picked', 'in_transit', 'out_for_delivery', 'on_hold'].includes(row.status) && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void act(() => courierApi.checkShipment(row.id), 'Parcel status is up to date.')}
+                      className={plainButton}
+                    >
+                      Check now
+                    </button>
+                  )}
                   {canEdit && row.cancel_state === 'failed' && (
                     <button
                       type="button"

@@ -199,6 +199,25 @@ describe('settings and client', () => {
     expect(() => saveCourierSettings({ api_base_url: 'https://169.254.169.254' }, 'test')).toThrow();
   });
 
+  it('accepts the local test sandbox only outside production', async () => {
+    for (const [nodeEnv, flag, allowed] of [
+      ['development', 'true', true],
+      ['production', 'true', false],
+      ['development', '', false],
+    ] as const) {
+      vi.resetModules();
+      vi.stubEnv('NODE_ENV', nodeEnv);
+      vi.stubEnv('INTEGRATION_SANDBOX', flag);
+      // config/app.ts refuses to start in production without these.
+      vi.stubEnv('JWT_ACCESS_SECRET', 'test-only-access-secret-0123456789abcdef');
+      vi.stubEnv('JWT_REFRESH_SECRET', 'test-only-refresh-secret-0123456789abcdef');
+      expect((await import('../../config/app')).INTEGRATION_SANDBOX).toBe(allowed);
+    }
+    vi.unstubAllEnvs();
+    // Without the sandbox setting, a local address is refused like any other address without https.
+    expect(() => saveCourierSettings({ api_base_url: 'http://127.0.0.1:4901' }, 'test')).toThrow(/https/);
+  });
+
   it('asks for the credentials again before sending them to another address', () => {
     const api_base_url = 'https://evil.example.com';
     expect(() => saveCourierSettings({ api_base_url }, 'test')).toThrow(/again/);
