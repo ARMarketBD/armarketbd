@@ -1883,7 +1883,8 @@ export function getAnalyticsModuleData(
       rows.push({
         orderId: o.id,
         courierName: courier,
-        trackingCode: o.courier_dispatch?.tracking_id || o.tracking_code || '—',
+        // Older orders may hold a generated test number, so show only real courier numbers.
+        trackingCode: (o.courier_dispatch?.provider === 'paperfly' && o.courier_dispatch.tracking_id) || '—',
         district,
         shipmentDate: toBstDateStr(shipDateIso),
         deliveryDate: delDateIso ? toBstDateStr(delDateIso) : 'Pending',

@@ -1252,7 +1252,7 @@ function saveOrdersToDisk() {
         order_segment, coupon_code, coupon_discount, applied_discount, is_free_shipping, coupon_funded_by,
         commission_rate, commission_amount, status, status_history, invoice_number, invoice_url,
         delivery_partner, tracking_code, estimated_delivery, shipping_cost, shipping_address,
-        idempotency_key, created_at, updated_at
+        idempotency_key, courier_dispatch, created_at, updated_at
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
@@ -1264,7 +1264,7 @@ function saveOrdersToDisk() {
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?, ?
+        ?, ?, ?, ?
       )
       ON CONFLICT(id) DO UPDATE SET
         buyer_id = excluded.buyer_id,
@@ -1324,6 +1324,7 @@ function saveOrdersToDisk() {
         shipping_cost = excluded.shipping_cost,
         shipping_address = excluded.shipping_address,
         idempotency_key = COALESCE(excluded.idempotency_key, orders.idempotency_key),
+        courier_dispatch = excluded.courier_dispatch,
         updated_at = excluded.updated_at
     `);
 
@@ -1370,6 +1371,7 @@ function saveOrdersToDisk() {
         o.shipping_cost ? Number(o.shipping_cost) : null,
         o.shipping_address || null,
         o.idempotency_key || null,
+        o.courier_dispatch ? JSON.stringify(o.courier_dispatch) : null,
         o.created_at || new Date().toISOString(), o.updated_at || new Date().toISOString()
       );
     }

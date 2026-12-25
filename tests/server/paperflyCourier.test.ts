@@ -1,8 +1,9 @@
+import fs from 'node:fs';
 import http from 'node:http';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initializeDatabase, sqlite } from '../../database/drizzle';
+import { initializeDatabase, parseOrderRow, sqlite } from '../../database/drizzle';
 import { db } from '../../app/Repositories/db';
 import { getOrderAmountDue, splitCollectionAmount } from '../../app/Services/courier/collectionAmount';
 import {
@@ -31,7 +32,9 @@ import {
 } from '../../app/Services/courier/courierShipmentService';
 import { importCourierAreas, listThanaMatches, saveThanaMatch } from '../../app/Services/courier/thanaMapService';
 import { parsePaperflyTime } from '../../app/Services/courier/paperflyClient';
+import { getIvrSettings } from '../../app/Services/ivrService';
 import { tokenService } from '../../app/Services/tokenService';
+import { PLATFORM_SETTINGS_FILE } from '../../config/paths';
 import { adminRouter } from '../../routes/adminRoutes';
 import { sellerRouter } from '../../routes/sellerRoutes';
 
@@ -185,6 +188,7 @@ describe('settings and client', () => {
       expect(stored).not.toContain(secret);
       expect(shown).not.toContain(secret);
     }
+    expect(getCourierSettingsMasked()).toMatchObject({ password_masked: '••••••••', username_masked: '••••••••' });
     saveCourierSettings({ password: '••••••••test', api_key: '' }, 'test');
     expect(getCourierSettingsMasked()).toMatchObject({ has_password: true, has_api_key: true });
   });
@@ -329,6 +333,8 @@ describe('sending shipments', () => {
     expect(sent(sellerB)).toMatchObject({ merchantCode: 'M-MAIN', packagePrice: '250' });
     expect(shipments.every((s) => /^TRACK-/.test(s.tracking_number!))).toBe(true);
     expect(db.findOrderById(id)!.courier_dispatch).toMatchObject({ provider: 'paperfly' });
+    // Also stored in the database, so it is still there after a restart.
+    expect(parseOrderRow(sqlite.prepare('SELECT * FROM orders WHERE id = ?').get(id)).courier_dispatch.provider).toBe('paperfly');
     expect(orderStatus(id)).toBe('ready_for_shipment');
   });
 
@@ -626,6 +632,20 @@ describe('courier API permissions', () => {
     expect(saved.body.settings.warehouse_address).toBe('Road 5');
     expect(JSON.stringify(saved.body)).not.toContain(SECRETS.api_key);
     expect((await call('PUT', settings, admin, { payout_mode: 'gold' })).status).toBe(400);
+  });
+
+  it('never sends the calling service key to the browser, and keeps it when the masked key is saved', async () => {
+    const admin = addUser('admin', { admin_type: 'super_admin' });
+    const settings = '/api/admin/platform-settings';
+    const key = 'pbx-test-secret-key-1234567890';
+    const save = (data: object) => call('POST', settings, admin, { section: 'ipNumberApi', data });
+    const saved = await save({ gatewayUrl: 'https://pbx.example.com', apiAuthKey: key });
+    const shown = (await call('GET', settings, admin)).body.settings.ipNumberApi;
+    const ivr = (await call('GET', '/api/admin/ivr/settings', admin)).body;
+    for (const response of [saved.body, shown, ivr]) expect(JSON.stringify(response)).not.toContain(key);
+    expect(fs.readFileSync(PLATFORM_SETTINGS_FILE, 'utf-8')).not.toContain(key);
+    await save({ ...shown, supportTransferExt: '202' });
+    expect(getIvrSettings()).toMatchObject({ apiAuthKey: key, supportTransferExt: '202' });
   });
 
   it('lets a seller change only their own pickup details', async () => {

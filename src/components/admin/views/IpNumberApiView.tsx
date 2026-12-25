@@ -39,7 +39,7 @@ export const IpNumberApiView: React.FC<IpNumberApiViewProps> = ({ onShowToast })
   const canEdit = hasModuleActionPermission(user, 'ip-number-api', 'edit');
   // Form State
   const [gatewayUrl, setGatewayUrl] = useState('https://api.your-pbx-provider.com/v1');
-  const [apiAuthKey, setApiAuthKey] = useState('pbx_live_key_9938a8e104fbd73a8829');
+  const [apiAuthKey, setApiAuthKey] = useState('');
   const [showKey, setShowKey] = useState(false);
 
   // IVR Logic State

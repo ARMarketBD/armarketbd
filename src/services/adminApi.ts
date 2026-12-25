@@ -442,8 +442,7 @@ export const adminApi = {
    */
   async updateOrderStatus(
     orderId: string,
-    status: OrderRecord['status'],
-    courier_dispatch?: any
+    status: OrderRecord['status']
   ): Promise<{ success: boolean; order?: OrderRecord; message?: string; error?: string }> {
     try {
       const cleanOrderId = String(orderId || '').trim();
@@ -454,7 +453,6 @@ export const adminApi = {
         method: 'PATCH',
         body: JSON.stringify({
           status,
-          courier_dispatch,
           order_id: cleanOrderId,
           id: cleanOrderId,
         }),
@@ -475,7 +473,6 @@ export const adminApi = {
         method: 'POST',
         body: JSON.stringify({
           status,
-          courier_dispatch,
           order_id: cleanOrderId,
           id: cleanOrderId,
         }),
@@ -697,7 +694,7 @@ export const adminApi = {
   /**
    * Update Courier Shipment Status
    */
-  async updateCourierStatus(id: string, status: string): Promise<{ success: boolean; product?: any; trackingId?: string; message?: string; error?: string }> {
+  async updateCourierStatus(id: string, status: string): Promise<{ success: boolean; product?: any; message?: string; error?: string }> {
     try {
       const res = await secureFetch(`/api/admin/products/${id}/courier-status`, {
         method: 'PATCH',
@@ -707,7 +704,7 @@ export const adminApi = {
       if (!res.ok) {
         return { success: false, error: json.error || 'Failed to update courier status' };
       }
-      return { success: true, product: json.product, trackingId: json.trackingId, message: json.message };
+      return { success: true, product: json.product, message: json.message };
     } catch {
       return { success: false, error: 'Network error updating courier status' };
     }

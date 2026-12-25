@@ -95,7 +95,8 @@ export function getCourierSettingsMasked() {
   const secrets = Object.fromEntries(
     Object.entries(SECRET_FIELDS).flatMap(([field, column]) => [
       [`has_${field}`, Boolean(row[column])],
-      [`${field}_masked`, row[column] ? maskSecretPreview(row[column]) : ''],
+      // Four letters of a password or username would give too much away.
+      [`${field}_masked`, !row[column] ? '' : field === 'password' || field === 'username' ? '••••••••' : maskSecretPreview(row[column])],
     ])
   );
   const texts = Object.fromEntries(Object.keys(TEXT_FIELDS).map((field) => [field, row[field] || '']));

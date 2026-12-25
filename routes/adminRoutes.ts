@@ -28,6 +28,7 @@ import {
 import { MAX_PRODUCT_IMAGES, normalizeProductMediaInput } from '../app/Support/productMedia';
 import {
   getIvrSettings,
+  hideIvrKey,
   saveIvrSettings,
   triggerTestCall,
   dispatchOutboundIvrCall,
@@ -1170,7 +1171,7 @@ function saveSettingsToDisk() {
 adminRouter.get('/platform-settings', (_req: Request, res: Response): void => {
   res.json({
     success: true,
-    settings: platformSettings,
+    settings: { ...platformSettings, ipNumberApi: hideIvrKey(platformSettings.ipNumberApi) },
   });
 });
 
@@ -1182,27 +1183,24 @@ adminRouter.post('/platform-settings', (req: Request, res: Response): void => {
     const { section, data } = req.body;
     if (section === 'ipNumberApi' && data) {
       const saved = saveIvrSettings(data);
-      platformSettings.ipNumberApi = {
-        ...data,
-        apiAuthKey: saved.apiAuthKey,
-        encryptedAuthKey: saved.encryptedAuthKey,
-      };
+      platformSettings.ipNumberApi = { ...hideIvrKey(saved), encryptedAuthKey: saved.encryptedAuthKey };
     } else if (section && data) {
       platformSettings[section] = {
         ...platformSettings[section],
         ...data,
       };
     } else if (data) {
-      if (data.ipNumberApi) {
-        saveIvrSettings(data.ipNumberApi);
-      }
       platformSettings = { ...platformSettings, ...data };
+      if (data.ipNumberApi) {
+        const saved = saveIvrSettings(data.ipNumberApi);
+        platformSettings.ipNumberApi = { ...hideIvrKey(saved), encryptedAuthKey: saved.encryptedAuthKey };
+      }
     }
     saveSettingsToDisk();
     res.json({
       success: true,
       message: 'Platform settings saved successfully.',
-      settings: platformSettings,
+      settings: { ...platformSettings, ipNumberApi: hideIvrKey(platformSettings.ipNumberApi) },
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to save settings.' });
@@ -1586,7 +1584,7 @@ adminRouter.get('/ivr/settings', (_req: Request, res: Response): void => {
     const config = getIvrSettings();
     res.json({
       success: true,
-      settings: config,
+      settings: hideIvrKey(config),
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch IVR settings' });

@@ -105,15 +105,13 @@ export function decryptSecret(cipherText: string): string {
 }
 
 /**
- * Mask secret key for safe UI display (e.g., "pbx_live_key_9938...8829")
+ * Mask secret key for safe UI display (e.g., "••••••••8829")
  */
 export function maskSecret(key: string): string {
   if (!key) return '';
   const plain = decryptSecret(key);
   if (plain.length <= 10) return '••••••••••••';
-  const prefix = plain.substring(0, 12);
-  const suffix = plain.substring(plain.length - 4);
-  return `${prefix}••••••••${suffix}`;
+  return `••••••••${plain.slice(-4)}`;
 }
 
 export interface IvrConfig {
@@ -170,13 +168,22 @@ export function getIvrSettings(): IvrConfig {
   return { ...DEFAULT_IVR_CONFIG, encryptedAuthKey: encryptSecret(DEFAULT_IVR_CONFIG.apiAuthKey) };
 }
 
+/** Settings without the key, for the admin screen and for the shared settings file. */
+export function hideIvrKey<T extends Partial<IvrConfig>>(settings: T): Omit<T, 'encryptedAuthKey'> {
+  const { encryptedAuthKey, ...rest } = settings;
+  const key = String(settings.apiAuthKey || encryptedAuthKey || '');
+  return { ...rest, apiAuthKey: key.includes('•') ? key : maskSecret(key) };
+}
+
 /**
  * Saves IP Number & IVR settings to disk with strict encryption
  */
 export function saveIvrSettings(settings: Partial<IvrConfig>): IvrConfig {
   try {
     const current = getIvrSettings();
-    const plainAuthKey = (settings.apiAuthKey !== undefined ? settings.apiAuthKey : current.apiAuthKey).trim();
+    // The screen shows the saved key as dots. Sending that back, or nothing, keeps the saved key.
+    const sentKey = String(settings.apiAuthKey || '').trim();
+    const plainAuthKey = sentKey && !sentKey.includes('•') ? sentKey : current.apiAuthKey.trim();
     const encryptedKey = encryptSecret(plainAuthKey);
 
     const updated: IvrConfig = {

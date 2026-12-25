@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import { ParcelTimeline } from '../components/ParcelTimeline';
 
 interface OrderTrackingPageProps {
   orderId?: string;
@@ -508,26 +509,11 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
                   )}
                 </p>
               </div>
-
-              {order?.courier_dispatch?.tracking_id && (
-                <div className="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-xl space-y-1">
-                  <div className="flex items-center justify-between text-emerald-900 font-bold text-[11px]">
-                    <span className="flex items-center gap-1.5">
-                      <Truck className="w-3.5 h-3.5 text-emerald-700" />
-                      Courier Dispatched ({order.courier_dispatch.provider?.toUpperCase()})
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="text-emerald-700">Consignment Tracking ID:</span>
-                    <span className="font-mono font-black text-emerald-950">
-                      {order.courier_dispatch.tracking_id}
-                    </span>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         </div>
+
+        <ParcelTimeline parcels={order?.shipments} />
 
         {/* Ordered Items Summary */}
         {order?.items && order.items.length > 0 && (

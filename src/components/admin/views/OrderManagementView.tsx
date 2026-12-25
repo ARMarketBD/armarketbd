@@ -23,7 +23,7 @@ import {
   Radio,
 } from 'lucide-react';
 import { adminApi, OrderRecord } from '../../../services/adminApi';
-import { courierService } from '../../../services/courierService';
+import { courierApi } from '../../../services/courierApi';
 import { PaginationControl } from '../../PaginationControl';
 import { usePagination } from '../../../hooks/usePagination';
 import { InvoiceView } from '../../InvoiceView';
@@ -42,12 +42,16 @@ interface OrderManagementViewProps {
   onShowToast: (msg: string) => void;
 }
 
+/** Older orders may hold a tracking number that was generated for testing and means nothing to a courier. */
+const isRealCourierShipment = (order: OrderRecord) => order.courier_dispatch?.provider === 'paperfly';
+
 type FilterTabKey = 'all' | 'retail' | 'wholesale' | 'import' | 'delivered' | 'cancelled';
 
 export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShowToast }) => {
   const { user } = useAuth();
   const canEdit = hasModuleActionPermission(user, 'order-management', 'edit');
   const canExport = hasModuleActionPermission(user, 'order-management', 'export_csv');
+  const canSendCourier = hasModuleActionPermission(user, 'manage-courier', 'edit');
   const canControlIvr = hasModuleActionPermission(user, 'confirmation-calls', 'edit') || canEdit;
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,39 +115,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
     setProcessingId(orderId);
 
     try {
-      // Check Courier API Trigger conditions
-      const courierTrigger = courierService.shouldTriggerCourier(targetOrder, nextStatus);
-      const courierConfig = courierService.getSettings();
-
-      let courierDispatchData = targetOrder.courier_dispatch;
-
-      if (courierTrigger.shouldTrigger) {
-        if (courierConfig.is_enabled) {
-          // Automatic Courier API Dispatch
-          const dispatchRes = await courierService.dispatchOrder(targetOrder);
-          if (dispatchRes.success && dispatchRes.tracking_id) {
-            courierDispatchData = {
-              provider: dispatchRes.provider,
-              tracking_id: dispatchRes.tracking_id,
-              consignment_id: dispatchRes.consignment_id,
-              dispatched_at: new Date().toISOString(),
-              courier_status: 'in_transit',
-              pickup_requested: true,
-              raw_payload: dispatchRes.payload,
-              last_sync_at: new Date().toISOString(),
-            };
-            onShowToast(
-              `⚡ Courier API Activated! Dispatched to ${dispatchRes.provider.toUpperCase()} (Tracking: ${dispatchRes.tracking_id})`
-            );
-          }
-        } else {
-          onShowToast(
-            `Status changed to "${nextStatus.replace(/_/g, ' ')}", but Courier API is OFF. Turn ON in Manage Courier to auto-dispatch.`
-          );
-        }
-      }
-
-      const res = await adminApi.updateOrderStatus(targetOrder.id, nextStatus, courierDispatchData);
+      const res = await adminApi.updateOrderStatus(targetOrder.id, nextStatus);
       if (res.success) {
         const updatedRecord = res.order;
         setOrders((prev) =>
@@ -158,7 +130,6 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
               : {
                   ...o,
                   status: nextStatus,
-                  courier_dispatch: courierDispatchData,
                   updated_at: new Date().toISOString(),
                 };
           })
@@ -177,9 +148,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
           );
         } catch {}
 
-        if (!courierTrigger.shouldTrigger) {
-          onShowToast(`Order #${cleanId} status updated to ${nextStatus.replace(/_/g, ' ').toUpperCase()}`);
-        }
+        onShowToast(`Order #${cleanId} status updated to ${nextStatus.replace(/_/g, ' ').toUpperCase()}`);
       } else {
         onShowToast(res.error || 'Failed to update order status');
       }
@@ -191,57 +160,14 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
     }
   };
 
-  // Manual Override: "Send To Courier Now"
-  const handleManualSendToCourier = async (order: OrderRecord) => {
+  const handleSendToCourier = async (order: OrderRecord) => {
     setProcessingId(order.id);
     try {
-      const dispatchRes = await courierService.dispatchOrder(order, true);
-      if (dispatchRes.success && dispatchRes.tracking_id) {
-        const updatedDispatch = {
-          provider: dispatchRes.provider,
-          tracking_id: dispatchRes.tracking_id,
-          consignment_id: dispatchRes.consignment_id,
-          dispatched_at: new Date().toISOString(),
-          courier_status: 'in_transit' as const,
-          pickup_requested: true,
-          raw_payload: dispatchRes.payload,
-          last_sync_at: new Date().toISOString(),
-        };
-
-        await adminApi.updateOrderStatus(order.id, 'shipped');
-
-        setOrders((prev) =>
-          prev.map((o) =>
-            o.id === order.id
-              ? {
-                  ...o,
-                  status: 'shipped',
-                  courier_dispatch: updatedDispatch,
-                }
-              : o
-          )
-        );
-
-        window.dispatchEvent(
-          new CustomEvent('order-status-updated', {
-            detail: { orderId: order.id, nextStatus: 'shipped', timestamp: Date.now() },
-          })
-        );
-        try {
-          localStorage.setItem(
-            'ar_last_order_sync',
-            JSON.stringify({ orderId: order.id, nextStatus: 'shipped', timestamp: Date.now() })
-          );
-        } catch {}
-
-        onShowToast(
-          `Manual Push: Dispatched to ${dispatchRes.provider.toUpperCase()}! Tracking ID: ${dispatchRes.tracking_id}`
-        );
-      } else {
-        onShowToast(dispatchRes.message || 'Failed to dispatch to courier');
-      }
-    } catch {
-      onShowToast('Network error during courier dispatch');
+      await courierApi.sendOrder(order.id);
+      onShowToast(`Order ${order.id} is being sent to the courier. Follow it in Manage Courier.`);
+      await loadOrders();
+    } catch (err: any) {
+      onShowToast(err?.message || 'Could not send the order to the courier.');
     } finally {
       setProcessingId(null);
     }
@@ -469,9 +395,9 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
         ord.status,
         ord.payment_status || 'pending',
         ord.ivr_status || 'N/A',
-        ord.courier_dispatch?.provider || 'N/A',
-        ord.courier_dispatch?.tracking_id || 'N/A',
-        ord.courier_dispatch?.courier_status || 'pending',
+        (isRealCourierShipment(ord) && ord.courier_dispatch?.provider) || 'N/A',
+        (isRealCourierShipment(ord) && ord.courier_dispatch?.tracking_id) || 'N/A',
+        (isRealCourierShipment(ord) && ord.courier_dispatch?.courier_status) || 'not sent',
       ];
     });
 
@@ -607,7 +533,11 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                   const isImport = isOrderImport(ord) || activeTab === 'import';
                   const isWholesale = !isImport && (isOrderWholesale(ord) || activeTab === 'wholesale');
                   const isRetail = !isImport && !isWholesale;
-                  const isDispatched = Boolean(ord.courier_dispatch?.tracking_id);
+                  const hasOldReference = Boolean(ord.courier_dispatch?.tracking_id) && !isRealCourierShipment(ord);
+                  const canSendToCourier =
+                    canSendCourier &&
+                    !isRealCourierShipment(ord) &&
+                    ['ready_for_shipment', 'ready_for_bangladesh_delivery', 'shipped'].includes(ord.status);
 
                   return (
                     <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
@@ -754,19 +684,19 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                       <td className="py-3 px-4">
                         <div className="space-y-1">
                           {/* Courier status */}
-                          {isDispatched ? (
+                          {isRealCourierShipment(ord) ? (
                             <div>
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 border border-teal-200 text-[#008080] font-mono text-[10px] font-bold">
                                 <span>{ord.courier_dispatch?.provider?.toUpperCase()}:</span>
-                                <span>{ord.courier_dispatch?.tracking_id}</span>
+                                <span>{ord.courier_dispatch?.tracking_id || 'No number yet'}</span>
                               </span>
                               <div className="text-[9px] text-slate-400">
                                 Courier: <strong className="capitalize text-slate-700">{ord.courier_dispatch?.courier_status}</strong>
                               </div>
                             </div>
                           ) : (
-                            <span className="text-[10px] text-slate-400 italic block">
-                              Courier: Not Dispatched
+                            <span className="text-[10px] text-slate-500 block">
+                              {hasOldReference ? 'Not sent (old test reference)' : 'Not sent to a courier'}
                             </span>
                           )}
                         </div>
@@ -829,21 +759,20 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                             </select>
                           )}
 
-                          {/* Manual Override Button: Send To Courier Now */}
-                          {canEdit && (
+                          {canSendToCourier && (
                             <button
                               type="button"
-                              onClick={() => handleManualSendToCourier(ord)}
+                              onClick={() => handleSendToCourier(ord)}
                               disabled={processingId === ord.id}
                               className="px-2.5 py-1 text-xs font-bold bg-[#008080] hover:bg-[#006666] text-white rounded-lg transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                              title="Manually dispatch to courier immediately"
+                              title="Send this order to the courier"
                             >
                               {processingId === ord.id ? (
                                 <RefreshCw className="w-3 h-3 animate-spin" />
                               ) : (
                                 <Send className="w-3 h-3" />
                               )}
-                              <span>{isDispatched ? 'Re-send' : 'Send To Courier'}</span>
+                              <span>Send To Courier</span>
                             </button>
                           )}
                         </div>

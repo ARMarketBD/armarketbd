@@ -192,6 +192,7 @@ export const ordersTable = sqliteTable('orders', {
   shipping_cost: real('shipping_cost'),
   shipping_address: text('shipping_address'),
   idempotency_key: text('idempotency_key'),
+  courier_dispatch: text('courier_dispatch'), // JSON summary for order lists; courier_shipments holds the real data
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
 });

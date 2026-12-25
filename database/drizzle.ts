@@ -435,6 +435,7 @@ export function initializeDatabase() {
       shipping_cost REAL,
       shipping_address TEXT,
       idempotency_key TEXT,
+      courier_dispatch TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -1449,6 +1450,7 @@ export function initializeDatabase() {
       ['total_bd_delivery_charge', 'REAL'],
       ['grand_total', 'REAL'],
       ['buyer_thana', 'TEXT'],
+      ['courier_dispatch', 'TEXT'],
     ];
     for (const [colName, colDef] of importerOrderCols) {
       if (!orderCols.includes(colName)) {
@@ -2327,6 +2329,8 @@ export function parseOrderRow(row: any): any {
     commission_rate: row.commission_rate ? Number(row.commission_rate) : undefined,
     commission_amount: row.commission_amount ? Number(row.commission_amount) : undefined,
     shipping_cost: row.shipping_cost ? Number(row.shipping_cost) : undefined,
+    courier_dispatch:
+      typeof row.courier_dispatch === 'string' ? safeJsonParse(row.courier_dispatch, undefined) : row.courier_dispatch || undefined,
     idempotency_key: row.idempotency_key || undefined,
   };
 }

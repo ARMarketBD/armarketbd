@@ -70,6 +70,7 @@ import { uploadOptimizedImage, isSupportedImageFile } from '../services/imageUpl
 import { OptimizedImage } from '../components/OptimizedImage';
 import { InvoiceView } from '../components/InvoiceView';
 import { SellerReviewsView } from '../components/seller/SellerReviewsView';
+import { PickupReminder, SellerPickupView } from '../components/seller/SellerPickupView';
 import {
   SellerPaymentMethodsView,
   SellerPayoutMethod,
@@ -1693,6 +1694,13 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       locked: !isApproved,
     },
     {
+      key: 'pickup',
+      label: 'Pickup Details',
+      icon: Truck,
+      subItems: ['Contact', 'Pickup Address'],
+      locked: false,
+    },
+    {
       key: 'payment_methods',
       label: 'Payment Methods',
       icon: CreditCard,
@@ -3251,7 +3259,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           {/* 1. Dashboard View (Unlocked & Mockup Synchronized) */}
           {activeTab === 'dashboard' && isApproved && (
             <div className="space-y-4 sm:space-y-5">
-              
+              <PickupReminder onOpen={() => setActiveTab('pickup')} />
               {/* ================= HERO WELCOME BANNER ================= */}
               <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#005252] via-[#008080] to-[#0A9E9E] p-5 sm:p-7 text-white shadow-lg shadow-[#008080]/15">
                 {/* Date Badge Top Right */}
@@ -5352,6 +5360,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             </div>
           )}
 
+          {activeTab === 'pickup' && <SellerPickupView onShowToast={onShowToast} />}
+
           {/* 4.5 Payment Methods View */}
           {activeTab === 'payment_methods' && (
             <SellerPaymentMethodsView
@@ -5875,7 +5885,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           )}
 
           {/* Fallback view for other unlocked tabs */}
-          {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && activeTab !== 'notifications_tab' && activeTab !== 'payment_methods' && activeTab !== 'earnings' && activeTab !== 'deductions' && activeTab !== 'reviews' && activeTab !== 'groups' && activeTab !== 'support' && isApproved && (
+          {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && activeTab !== 'notifications_tab' && activeTab !== 'payment_methods' && activeTab !== 'pickup' && activeTab !== 'earnings' && activeTab !== 'deductions' && activeTab !== 'reviews' && activeTab !== 'groups' && activeTab !== 'support' && isApproved && (
             <div className="space-y-4 py-8 text-center">
               <div className="w-12 h-12 rounded-2xl bg-[#008080]/10 text-[#008080] flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />
