@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { mysqlTable as sqliteTable, text, varchar, int as integer, double as real } from 'drizzle-orm/mysql-core';
 
 export const usersTable = sqliteTable('users', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   name: text('name').notNull(),
   email: varchar('email', { length: 320 }).notNull().unique(),
   password_hash: text('password_hash').notNull(),
@@ -75,7 +75,7 @@ export const usersTable = sqliteTable('users', {
 });
 
 export const productsTable = sqliteTable('products', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   seller_id: text('seller_id').notNull(),
   seller_name: text('seller_name'),
   title: text('title').notNull(),
@@ -135,7 +135,7 @@ export const productsTable = sqliteTable('products', {
 });
 
 export const ordersTable = sqliteTable('orders', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   buyer_id: text('buyer_id').notNull(),
   buyer_name: text('buyer_name').notNull(),
   buyer_customer_id: text('buyer_customer_id'),
@@ -200,7 +200,7 @@ export const ordersTable = sqliteTable('orders', {
 });
 
 export const categoriesTable = sqliteTable('categories', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   name: text('name').notNull(),
   slug: text('slug').notNull(),
   icon: text('icon'),
@@ -213,7 +213,7 @@ export const categoriesTable = sqliteTable('categories', {
 });
 
 export const brandsTable = sqliteTable('brands', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   name: text('name').notNull(),
   slug: text('slug').notNull(),
   logo_url: text('logo_url'),
@@ -223,7 +223,7 @@ export const brandsTable = sqliteTable('brands', {
 });
 
 export const couponsTable = sqliteTable('coupons', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   code: varchar('code', { length: 191 }).notNull().unique(),
   discount_type: text('discount_type').notNull(),
   value: real('value').notNull(),
@@ -249,7 +249,7 @@ export const couponsTable = sqliteTable('coupons', {
 });
 
 export const commissionSettingsTable = sqliteTable('commission_settings', {
-  id: text('id').primaryKey(), // singleton
+  id: varchar('id', { length: 191 }).primaryKey(), // singleton
   platform_commission_enabled: integer('platform_commission_enabled').default(1),
   category_commission_enabled: integer('category_commission_enabled').default(1),
   seller_commission_enabled: integer('seller_commission_enabled').default(1),
@@ -267,7 +267,7 @@ export const commissionSettingsTable = sqliteTable('commission_settings', {
 });
 
 export const activityLogsTable = sqliteTable('activity_logs', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   action: text('action').notNull(),
   category: text('category').notNull(),
   actor_id: text('actor_id'),
@@ -282,7 +282,7 @@ export const activityLogsTable = sqliteTable('activity_logs', {
 });
 
 export const communicationSettingsTable = sqliteTable('communication_settings', {
-  id: text('id').primaryKey(), // 'default'
+  id: varchar('id', { length: 191 }).primaryKey(), // 'default'
   sms_enabled: integer('sms_enabled').notNull().default(0),
   sms_provider: text('sms_provider').notNull().default(sql`('ssl_wireless')`),
   sms_api_url: text('sms_api_url'),
@@ -320,7 +320,7 @@ export const communicationSettingsTable = sqliteTable('communication_settings', 
 });
 
 export const otpVerificationsTable = sqliteTable('otp_verifications', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   user_id: text('user_id'),
   phone_normalized: text('phone_normalized').notNull(),
   purpose: text('purpose').notNull(), // 'registration' | 'password_reset'
@@ -341,7 +341,7 @@ export const otpVerificationsTable = sqliteTable('otp_verifications', {
 });
 
 export const notificationJobsTable = sqliteTable('notification_jobs', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   idempotency_key: varchar('idempotency_key', { length: 191 }).notNull().unique(),
   channel: text('channel').notNull(), // 'email' | 'sms'
   category: text('category').notNull(), // 'order_status' | 'seller_status' | 'otp' | 'system'
@@ -359,7 +359,7 @@ export const notificationJobsTable = sqliteTable('notification_jobs', {
 });
 
 export const communicationLogsTable = sqliteTable('communication_logs', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   channel: text('channel').notNull(), // 'sms' | 'email' | 'in_app'
   category: text('category').notNull(), // 'otp_registration' | 'otp_password_reset' | 'order_status' | 'seller_status' | 'connection_test'
   provider: text('provider').notNull(),
@@ -373,7 +373,7 @@ export const communicationLogsTable = sqliteTable('communication_logs', {
 
 
 export const reviewsTable = sqliteTable('reviews', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   user_id: text('user_id').notNull(),
   user_name: text('user_name'),
   product_id: text('product_id').notNull(),
@@ -393,7 +393,7 @@ export const reviewsTable = sqliteTable('reviews', {
 });
 
 export const ticketsTable = sqliteTable('tickets', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   user_id: text('user_id').notNull(),
   user_name: text('user_name').notNull(),
   user_email: text('user_email').notNull(),
@@ -407,7 +407,7 @@ export const ticketsTable = sqliteTable('tickets', {
 });
 
 export const sellerWithdrawalsTable = sqliteTable('seller_withdrawals', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   request_code: text('request_code'),
   seller_id: text('seller_id').notNull(),
   seller_name: text('seller_name'),
@@ -431,7 +431,7 @@ export const sellerWithdrawalsTable = sqliteTable('seller_withdrawals', {
 });
 
 export const blogCategoriesTable = sqliteTable('blog_categories', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   name: text('name').notNull(),
   slug: varchar('slug', { length: 191 }).notNull().unique(),
   created_at: text('created_at').notNull(),
@@ -439,7 +439,7 @@ export const blogCategoriesTable = sqliteTable('blog_categories', {
 });
 
 export const blogsTable = sqliteTable('blogs', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   title: text('title').notNull(),
   slug: varchar('slug', { length: 191 }).notNull().unique(),
   short_description: text('short_description').notNull(),
@@ -457,7 +457,7 @@ export const blogsTable = sqliteTable('blogs', {
 });
 
 export const feedCommentsTable = sqliteTable('feed_comments', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   post_id: text('post_id').notNull(),
   user_id: text('user_id'),
   author_name: text('author_name').notNull(),
@@ -475,7 +475,7 @@ export const feedCommentsTable = sqliteTable('feed_comments', {
 });
 
 export const feedReportsTable = sqliteTable('feed_reports', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   report_type: text('report_type').notNull(), // 'post' | 'comment'
   reason: text('reason').notNull(),
   details: text('details'),
@@ -505,7 +505,7 @@ export const feedReportsTable = sqliteTable('feed_reports', {
 });
 
 export const feedContentOverridesTable = sqliteTable('feed_content_overrides', {
-  target_key: text('target_key').primaryKey(), // '<post|comment>:<id>'
+  target_key: varchar('target_key', { length: 191 }).primaryKey(), // '<post|comment>:<id>'
   target_type: text('target_type').notNull(),
   target_id: text('target_id').notNull(),
   status: text('status').notNull().default(sql`('published')`), // 'published' | 'removed' | 'suspended' | 'deleted'
@@ -515,7 +515,7 @@ export const feedContentOverridesTable = sqliteTable('feed_content_overrides', {
 });
 
 export const kycDocumentsTable = sqliteTable('kyc_documents', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   seller_id: text('seller_id').notNull(),
   field_type: text('field_type').notNull().default(sql`('general')`), // 'nid_front' | 'nid_back' | 'trade_license' | 'photo' | 'general'
   sha256: text('sha256').notNull(),
@@ -535,7 +535,7 @@ export const kycDocumentsTable = sqliteTable('kyc_documents', {
 });
 
 export const kycJobsTable = sqliteTable('kyc_jobs', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   doc_id: text('doc_id').notNull(),
   seller_id: text('seller_id').notNull(),
   sha256: text('sha256').notNull(),
@@ -548,7 +548,7 @@ export const kycJobsTable = sqliteTable('kyc_jobs', {
 });
 
 export const platformExpensesTable = sqliteTable('platform_expenses', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   category: text('category').notNull(), // 'operational' | 'marketing' | 'refund' | 'other'
   title: text('title').notNull(),
   amount: real('amount').notNull(),
@@ -560,7 +560,7 @@ export const platformExpensesTable = sqliteTable('platform_expenses', {
 });
 
 export const analyticsEventsTable = sqliteTable('analytics_events', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   event_type: text('event_type').notNull(), // 'product_view' | 'page_view' | 'checkout_start'
   product_id: text('product_id'),
   seller_id: text('seller_id'),
@@ -573,14 +573,14 @@ export const analyticsEventsTable = sqliteTable('analytics_events', {
 });
 
 export const levelConfigsTable = sqliteTable('level_configs', {
-  id: text('id').primaryKey(), // 'seller' | 'customer'
+  id: varchar('id', { length: 191 }).primaryKey(), // 'seller' | 'customer'
   config_json: text('config_json').notNull(),
   updated_by: text('updated_by'),
   updated_at: text('updated_at').notNull(),
 });
 
 export const userLevelStatesTable = sqliteTable('user_level_states', {
-  user_id: text('user_id').primaryKey(),
+  user_id: varchar('user_id', { length: 191 }).primaryKey(),
   role_scope: text('role_scope').notNull(), // 'seller' | 'customer'
   current_level: text('current_level').notNull().default(sql`('unqualified')`), // 'unqualified' | 'bronze' | 'silver' | 'gold'
   eligible_level: text('eligible_level').notNull().default(sql`('unqualified')`),
@@ -594,7 +594,7 @@ export const userLevelStatesTable = sqliteTable('user_level_states', {
 });
 
 export const levelHistoryTable = sqliteTable('level_history', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   user_id: text('user_id').notNull(),
   user_name: text('user_name'),
   user_role: text('user_role').notNull(), // 'seller' | 'customer'
@@ -608,7 +608,7 @@ export const levelHistoryTable = sqliteTable('level_history', {
 });
 
 export const lowStockNotificationsTable = sqliteTable('low_stock_notifications', {
-  product_id: text('product_id').primaryKey(),
+  product_id: varchar('product_id', { length: 191 }).primaryKey(),
   seller_id: text('seller_id').notNull(),
   last_notified_stock: integer('last_notified_stock').notNull().default(0),
   last_notified_at: text('last_notified_at').notNull(),
@@ -619,7 +619,7 @@ export const lowStockNotificationsTable = sqliteTable('low_stock_notifications',
 });
 
 export const siteBrandingTable = sqliteTable('site_branding', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   dashboard_logo_url: text('dashboard_logo_url'),
   storefront_logo_url: text('storefront_logo_url'),
   invoice_logo_url: text('invoice_logo_url'),
@@ -640,7 +640,7 @@ export const siteBrandingTable = sqliteTable('site_branding', {
 });
 
 export const countriesTable = sqliteTable('countries', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   name: text('name').notNull(),
   code: text('code').notNull(),
   is_active: integer('is_active').notNull().default(1),
@@ -649,8 +649,8 @@ export const countriesTable = sqliteTable('countries', {
 });
 
 export const districtsTable = sqliteTable('districts', {
-  id: text('id').primaryKey(),
-  country_id: text('country_id')
+  id: varchar('id', { length: 191 }).primaryKey(),
+  country_id: varchar('country_id', { length: 191 })
     .notNull()
     .references(() => countriesTable.id, { onDelete: 'restrict' }),
   name: text('name').notNull(),
@@ -663,8 +663,8 @@ export const districtsTable = sqliteTable('districts', {
 });
 
 export const thanasTable = sqliteTable('thanas', {
-  id: text('id').primaryKey(),
-  district_id: text('district_id')
+  id: varchar('id', { length: 191 }).primaryKey(),
+  district_id: varchar('district_id', { length: 191 })
     .notNull()
     .references(() => districtsTable.id, { onDelete: 'restrict' }),
   name: text('name').notNull(),
@@ -674,7 +674,7 @@ export const thanasTable = sqliteTable('thanas', {
 });
 
 export const locationDisplaySettingsTable = sqliteTable('location_display_settings', {
-  page_key: text('page_key').primaryKey(),
+  page_key: varchar('page_key', { length: 191 }).primaryKey(),
   label: text('label').notNull(),
   show_country: integer('show_country').notNull().default(1),
   show_district: integer('show_district').notNull().default(1),
@@ -683,7 +683,7 @@ export const locationDisplaySettingsTable = sqliteTable('location_display_settin
 });
 
 export const chatSettingsTable = sqliteTable('chat_settings', {
-  id: text('id').primaryKey(), // 'singleton'
+  id: varchar('id', { length: 191 }).primaryKey(), // 'singleton'
   assistant_name: text('assistant_name').notNull().default(sql`('Sobai AI')`),
   subtitle: text('subtitle').notNull().default(sql`('Your Smart Shopping Assistant')`),
   welcome_message: text('welcome_message')
@@ -696,7 +696,7 @@ export const chatSettingsTable = sqliteTable('chat_settings', {
 });
 
 export const chatFaqsTable = sqliteTable('chat_faqs', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   question: text('question').notNull(),
   answer: text('answer').notNull(),
   sort_order: integer('sort_order').notNull().default(0),
@@ -706,7 +706,7 @@ export const chatFaqsTable = sqliteTable('chat_faqs', {
 });
 
 export const chatSessionsTable = sqliteTable('chat_sessions', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   session_type: text('session_type').notNull(), // 'guest' | 'registered'
   user_id: text('user_id'),
   guest_token_hash: text('guest_token_hash'),
@@ -730,8 +730,8 @@ export const chatSessionsTable = sqliteTable('chat_sessions', {
 });
 
 export const chatMessagesTable = sqliteTable('chat_messages', {
-  id: text('id').primaryKey(),
-  session_id: text('session_id')
+  id: varchar('id', { length: 191 }).primaryKey(),
+  session_id: varchar('session_id', { length: 191 })
     .notNull()
     .references(() => chatSessionsTable.id, { onDelete: 'cascade' }),
   sender_role: text('sender_role').notNull(), // 'guest' | 'customer' | 'admin' | 'employee' | 'system'
@@ -746,7 +746,7 @@ export const chatMessagesTable = sqliteTable('chat_messages', {
 });
 
 export const rbacRolesTable = sqliteTable('rbac_roles', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   name: text('name').notNull(),
   description: text('description'),
   is_system_protected: integer('is_system_protected').notNull().default(0),
@@ -758,13 +758,13 @@ export const rbacRolesTable = sqliteTable('rbac_roles', {
 });
 
 export const employeeIdSequenceTable = sqliteTable('employee_id_sequence', {
-  id: text('id').primaryKey(), // 'employee'
+  id: varchar('id', { length: 191 }).primaryKey(), // 'employee'
   last_seq: integer('last_seq').notNull().default(0),
   updated_at: text('updated_at').notNull(),
 });
 
 export const employeeProfilesTable = sqliteTable('employee_profiles', {
-  user_id: text('user_id').primaryKey(),
+  user_id: varchar('user_id', { length: 191 }).primaryKey(),
   employee_id: varchar('employee_id', { length: 64 }).notNull().unique(),
   role_id: text('role_id'),
   nid_number: text('nid_number').notNull(),
@@ -783,7 +783,7 @@ export const employeeProfilesTable = sqliteTable('employee_profiles', {
 });
 
 export const employeeDocumentsTable = sqliteTable('employee_documents', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   employee_user_id: text('employee_user_id').notNull(),
   doc_type: text('doc_type').notNull(), // 'nid_front' | 'nid_back' | 'photo'
   webp_rel_path: text('webp_rel_path').notNull(),
@@ -795,7 +795,7 @@ export const employeeDocumentsTable = sqliteTable('employee_documents', {
 });
 
 export const employeeAuditLogsTable = sqliteTable('employee_audit_logs', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   actor_id: text('actor_id'),
   actor_name: text('actor_name'),
   actor_email: text('actor_email'),
@@ -811,7 +811,7 @@ export const employeeAuditLogsTable = sqliteTable('employee_audit_logs', {
 });
 
 export const feedPostsTable = sqliteTable('feed_posts', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   author_id: text('author_id').notNull(),
   author_role: text('author_role').notNull().default(sql`('buyer')`),
   content_type: text('content_type').notNull().default(sql`('general')`),
@@ -860,7 +860,7 @@ export const feedSavesTable = sqliteTable('feed_saves', {
 });
 
 export const feedSharesTable = sqliteTable('feed_shares', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   post_id: text('post_id').notNull(),
   user_id: text('user_id').notNull(),
   channel: text('channel').notNull().default(sql`('copy_link')`),
@@ -889,7 +889,7 @@ export const userFollowsTable = sqliteTable('user_follows', {
 });
 
 export const profileViewsTable = sqliteTable('profile_views', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   profile_user_id: text('profile_user_id').notNull(),
   viewer_id: text('viewer_id'),
   session_key: text('session_key'),
@@ -905,7 +905,7 @@ export const userInterestsTable = sqliteTable('user_interests', {
 });
 
 export const feedGroupsTable = sqliteTable('feed_groups', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   name: text('name').notNull(),
   slug: varchar('slug', { length: 191 }).notNull().unique(),
   description: text('description'),
@@ -929,7 +929,7 @@ export const feedGroupMembersTable = sqliteTable('feed_group_members', {
 });
 
 export const feedNotificationsTable = sqliteTable('feed_notifications', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   user_id: text('user_id').notNull(),
   actor_id: text('actor_id'),
   actor_name: text('actor_name'),
@@ -948,7 +948,7 @@ export const feedNotificationsTable = sqliteTable('feed_notifications', {
 });
 
 export const feedRankingConfigTable = sqliteTable('feed_ranking_config', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   weights_json: text('weights_json').notNull(),
   recycling_config_json: text('recycling_config_json').notNull(),
   carousel_config_json: text('carousel_config_json').notNull(),
@@ -958,7 +958,7 @@ export const feedRankingConfigTable = sqliteTable('feed_ranking_config', {
 
 /** SMS waiting for a delivery report. Rows, and the phone numbers in them, are deleted after the final result. */
 export const smsDeliveryChecksTable = sqliteTable('sms_delivery_checks', {
-  log_id: text('log_id').primaryKey(),
+  log_id: varchar('log_id', { length: 191 }).primaryKey(),
   tracking_id: text('tracking_id').notNull(),
   recipient_enc: text('recipient_enc').notNull(),
   attempts: integer('attempts').notNull().default(0),
@@ -975,7 +975,7 @@ export const courierAreasTable = sqliteTable('courier_areas', {
 
 /** Phone calls. Only a masked number is kept, and call audio is never stored. */
 export const callLogsTable = sqliteTable('call_logs', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   provider_call_id: text('provider_call_id'),
   direction: text('direction').notNull(), // 'outbound' | 'inbound'
   purpose: text('purpose').notNull(), // 'confirmation' | 'retry' | 'test' | 'inbound'
@@ -1000,7 +1000,7 @@ export const callEventsTable = sqliteTable('call_events', {
 });
 
 export const homepageBannersTable = sqliteTable('homepage_banners', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   kind: text('kind').notNull(), // 'main' | 'side' | 'category'
   badge: text('badge').notNull().default(sql`('')`),
   title: text('title').notNull().default(sql`('')`),
@@ -1017,7 +1017,7 @@ export const homepageBannersTable = sqliteTable('homepage_banners', {
 });
 
 export const courierSettingsTable = sqliteTable('courier_settings', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   provider: text('provider').notNull().default(sql`('paperfly')`),
   is_enabled: integer('is_enabled').notNull().default(0),
   api_base_url: text('api_base_url'),
@@ -1045,7 +1045,7 @@ export const courierSettingsTable = sqliteTable('courier_settings', {
 });
 
 export const courierMerchantsTable = sqliteTable('courier_merchants', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   provider: text('provider').notNull().default(sql`('paperfly')`),
   seller_id: text('seller_id').notNull(),
   merchant_code: text('merchant_code'),
@@ -1066,7 +1066,7 @@ export const courierMerchantsTable = sqliteTable('courier_merchants', {
 });
 
 export const courierShipmentsTable = sqliteTable('courier_shipments', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   provider: text('provider').notNull().default(sql`('paperfly')`),
   order_id: text('order_id').notNull(),
   seller_id: text('seller_id').notNull(),
@@ -1100,8 +1100,8 @@ export const courierShipmentsTable = sqliteTable('courier_shipments', {
 });
 
 export const courierShipmentEventsTable = sqliteTable('courier_shipment_events', {
-  id: text('id').primaryKey(),
-  shipment_id: text('shipment_id').notNull().references(() => courierShipmentsTable.id, { onDelete: 'cascade' }),
+  id: varchar('id', { length: 191 }).primaryKey(),
+  shipment_id: varchar('shipment_id', { length: 191 }).notNull().references(() => courierShipmentsTable.id, { onDelete: 'cascade' }),
   event_type: text('event_type').notNull(),
   message: text('message'),
   occurred_at: text('occurred_at').notNull(),
@@ -1109,9 +1109,9 @@ export const courierShipmentEventsTable = sqliteTable('courier_shipment_events',
 });
 
 export const courierThanaMapTable = sqliteTable('courier_thana_map', {
-  id: text('id').primaryKey(),
+  id: varchar('id', { length: 191 }).primaryKey(),
   provider: text('provider').notNull().default(sql`('paperfly')`),
-  thana_id: text('thana_id').notNull().references(() => thanasTable.id, { onDelete: 'cascade' }),
+  thana_id: varchar('thana_id', { length: 191 }).notNull().references(() => thanasTable.id, { onDelete: 'cascade' }),
   courier_district: text('courier_district').notNull(),
   courier_thana: text('courier_thana').notNull(),
   created_at: text('created_at').notNull(),
