@@ -52,7 +52,7 @@ test('captures and checks the core UI at mobile, tablet and desktop sizes in bot
         await page.goto(route.path, { waitUntil: 'domcontentloaded' });
         await page.locator('body').waitFor({ state: 'visible' });
         await page.waitForTimeout(700);
-        await expect(page.locator('html').evaluate((element) => element.classList.contains('dark'))).resolves.toBe(theme === 'dark');
+        expect(await page.locator('html').evaluate((element) => element.classList.contains('dark'))).toBe(theme === 'dark');
 
         const screenshotPath = testInfo.outputPath(`ui-review/${route.name}-${viewport.width}-${theme}.png`);
         await page.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled' });
@@ -117,12 +117,12 @@ test('theme selector changes the theme and remembers the choice', async ({ page 
   await expect(page.locator('html')).not.toHaveClass(/dark/);
 });
 
-test('cart and sign-in dialogs open and can be dismissed', async ({ page }) => {
+test('cart and sign-in dialogs open and can be dismissed', async ({ page }, testInfo) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Cart' }).click();
   const cartDialog = page.getByRole('dialog');
   await expect(cartDialog).toBeVisible();
-  await page.screenshot({ path: testInfoPath('cart-dialog.png'), fullPage: true, animations: 'disabled' });
+  await page.screenshot({ path: testInfo.outputPath('ui-review-dialogs/cart-dialog.png'), fullPage: true, animations: 'disabled' });
   await page.keyboard.press('Escape');
   await expect(cartDialog).toBeHidden();
 
