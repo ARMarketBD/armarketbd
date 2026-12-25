@@ -218,6 +218,6 @@ Send a test message to a phone number you control. Confirm receipt and review th
 
 Check the endpoint URL, authentication, HTTP method, request fields, response format and provider logs.
 
-## Automated Testing
+## Automated Tests
 
 Run bun run test:server for server-side tests. The integration sandbox includes a local MiMSMS-compatible server and does not send paid SMS messages. Run bun run sandbox to start the sandbox manually, and start the application with INTEGRATION_SANDBOX=true.
