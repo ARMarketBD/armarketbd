@@ -1,0 +1,103 @@
+name: Database services
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: databases-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  provision:
+    name: Provision SQLite, PostgreSQL, and MySQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: armarket
+          POSTGRES_USER: armarket
+          POSTGRES_PASSWORD: armarket_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U armarket -d armarket"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: armarket
+          MYSQL_USER: armarket
+          MYSQL_PASSWORD: armarket_test
+          MYSQL_ROOT_PASSWORD: root_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -proot_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+
+    env:
+      DB_DATABASE: armarket
+      DB_USERNAME: armarket
+      DB_PASSWORD: armarket_test
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: armarket
+      PGPASSWORD: armarket_test
+      PGDATABASE: armarket
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_TCP_PORT: 3306
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Verify PostgreSQL is ready
+        run: |
+          for attempt in $(seq 1 30); do
+            if pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE"; then
+              break
+            fi
+            sleep 2
+          done
+          pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE"
+        env:
+          PGPASSWORD: ${{ env.PGPASSWORD }}
+
+      - name: Verify MySQL is ready
+        run: |
+          for attempt in $(seq 1 30); do
+            if mysqladmin ping -h 127.0.0.1 -P 3306 -u root -proot_test --silent; then
+              break
+            fi
+            sleep 2
+          done
+          mysqladmin ping -h 127.0.0.1 -P 3306 -u root -proot_test
+
+      - name: Verify SQLite runtime
+        run: |
+          node --input-type=module -e "import { DatabaseSync } from 'node:sqlite'; const db = new DatabaseSync(':memory:'); db.exec('CREATE TABLE probe (id INTEGER PRIMARY KEY, value TEXT NOT NULL)'); db.prepare('INSERT INTO probe (value) VALUES (?)').run('ready'); if (db.prepare('SELECT value FROM probe').get()?.value !== 'ready') process.exit(1); db.close();"
+
+      - name: Run database configuration tests
+        run: bunx vitest run tests/database/config.test.ts tests/database/connections.test.ts
+
+      - name: Report runtime implementation gate
+        run: |
+          echo "::notice::Database containers are provisioned and reachable. Full application-level PostgreSQL/MySQL verification remains gated on the Drizzle runtime and repository conversion; this job does not claim those drivers are implemented."
