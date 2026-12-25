@@ -86,8 +86,7 @@ describe(`application schema query coverage: ${process.env.DB_CONNECTION ?? 'sql
         }
       }
 
-      expect(failures, failures.join('
-')).toEqual([]);
+      expect(failures, failures.join('\\n')).toEqual([]);
     } finally {
       await runtime.close();
     }
