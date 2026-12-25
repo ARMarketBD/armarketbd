@@ -54,15 +54,11 @@ DB_CONNECTION=mysql DB_URL=mysql://user:password@db.example.com:3306/armarket do
 
 The Blueprint builds the Docker image, generates a JWT secret, and prompts you to provide `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` as secret environment values. Use a valid email and a unique password of at least 16 characters. On the first production startup, the app creates that email as the super-admin if it does not already exist. Later restarts do not reset or change the existing account's password. No database service, shell access, or manual CLI command is required.
 
-The Blueprint uses the Free plan and SQLite, for staging and demos. **The database and uploads are lost at each restart, deploy or spin-down**, because the Free plan has no persistent disk.
+The Blueprint uses the Free plan and runs PostgreSQL inside the same container as the app. Render generates its password. Do not add a PostgreSQL service in the dashboard. After a deploy, `/api/health` should answer `"driver":"pgsql"`.
 
-For data that must last, use a PostgreSQL or MySQL server elsewhere through `DB_CONNECTION` and `DB_URL`, or move to a paid plan and run PostgreSQL in the container:
+This is for staging and demos. **The database and uploads are lost at each restart, deploy or spin-down**, because the Free plan has no persistent disk. In a local test with the limits of the Free plan (512 MB, 0.1 CPU), starting took about 70 seconds.
 
-1. In `render.yaml`, choose a paid plan and add a `disk` mounted at `/var/lib/postgresql/data`.
-2. Set `DB_CONNECTION=pgsql`, `SELF_HOSTED_POSTGRES=true` and a generated `DB_PASSWORD`.
-3. Deploy, and check that `/api/health` answers `"driver":"pgsql"`. Restart the service and check that new data is still there.
-
-The app does not copy data from SQLite. Uploads are not on that disk, so use external object storage for them.
+For data that must last, choose a paid plan in `render.yaml` and add a `disk` mounted at `/var/lib/postgresql/data`, or use a server elsewhere through `DB_CONNECTION` and `DB_URL` without `SELF_HOSTED_POSTGRES`. Uploads are not on that disk, so use external object storage for them.
 
 ## Runtime
 
