@@ -15,8 +15,12 @@ if [[ "${SELF_HOSTED_POSTGRES:-false}" == "true" ]]; then
     exit 1
   fi
 
-  mkdir -p "$(dirname "$PGDATA")"
-  chown -R postgres:postgres "$(dirname "$PGDATA")"
+  # The Render disk is mounted at the parent path. Change ownership only on
+  # the mount root and PostgreSQL data directory; recursive chown on every
+  # boot would scan the entire database and cause long, avoidable restarts.
+  mkdir -p "$(dirname "$PGDATA")" "$PGDATA"
+  chown postgres:postgres "$(dirname "$PGDATA")" "$PGDATA"
+  chmod 700 "$PGDATA"
 
   if [[ ! -s "$PGDATA/PG_VERSION" ]]; then
     echo "[postgres] Initializing persistent data directory..."
@@ -35,12 +39,18 @@ if [[ "${SELF_HOSTED_POSTGRES:-false}" == "true" ]]; then
   trap stop_postgres EXIT INT TERM
 
   echo "[postgres] Waiting for database readiness..."
+  ready=false
   for attempt in $(seq 1 30); do
     if gosu postgres "$PG_BIN/pg_isready" -h 127.0.0.1 -p "${DB_PORT:-5432}" >/dev/null 2>&1; then
+      ready=true
       break
     fi
     sleep 2
   done
+  if [[ "$ready" != "true" ]]; then
+    echo "[postgres] PostgreSQL did not become ready within 60 seconds" >&2
+    exit 1
+  fi
   gosu postgres "$PG_BIN/pg_isready" -h 127.0.0.1 -p "${DB_PORT:-5432}"
 
   echo "[postgres] Ensuring application role and database exist..."
