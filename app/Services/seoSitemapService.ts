@@ -57,6 +57,9 @@ export function getRobotsTxt(siteOrigin: string): string {
     'Disallow: /admin',
     'Disallow: /api/',
     'Disallow: /account',
+    'Disallow: /login',
+    'Disallow: /register',
+    'Disallow: /verify',
     'Disallow: /customer-dashboard',
     'Disallow: /seller/',
     'Disallow: /checkout',
@@ -132,7 +135,7 @@ async function buildSnapshot(siteOrigin: string): Promise<SitemapSnapshot> {
 
   const pages: SitemapEntry[] = [
     '/', '/shop', '/retail', '/wholesale', '/import', '/sellers',
-    '/about', '/contact', '/categories', '/brands',
+    '/about', '/contact', '/brands',
     '/trending-products', '/best-products', '/blog',
   ].map((route) => ({ loc: `${origin}${route}` }));
 
