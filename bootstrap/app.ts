@@ -74,6 +74,20 @@ async function startServer() {
   // Trust proxy for secure cookie handling in Cloud Run / reverse proxies
   app.set('trust proxy', 1);
 
+  // Private SPA routes must not appear in search results. Do not block them in
+  // robots.txt: crawlers need to read this response header. API authentication
+  // and ProtectedRoute remain the actual access controls.
+  app.use((req, res, next) => {
+    const pathname = String(req.path || '/');
+    const privateRoute = /^\\/(?:admin|login|register|verify|account|customer-dashboard|checkout)(?:\\/|$)/i.test(pathname)
+      || /^\\/seller\\//i.test(pathname)
+      || /^\\/track(?:\\/|$)/i.test(pathname)
+      || /^\\/profile\\/me(?:\\/|$)/i.test(pathname)
+      || /^\\/market-feed\\/search(?:\\/|$)/i.test(pathname);
+    if (privateRoute) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
+
   // Credentialed CORS is restricted to explicitly configured first-party origins.
   const allowedOrigins = new Set(
     [FRONTEND_URL, APP_URL, process.env.CORS_ALLOWED_ORIGINS]
@@ -205,13 +219,13 @@ async function startServer() {
 
   // Search-engine discovery endpoints are generated from current public marketplace data.
   app.get('/robots.txt', (req, res) => {
-    res.type('text/plain').set('Cache-Control', 'public, max-age=300').send(getRobotsTxt(getSitemapSiteOrigin(`${req.protocol}://${req.get('host')}`)));
+    res.type('text/plain').set('Cache-Control', 'public, max-age=60').send(getRobotsTxt(getSitemapSiteOrigin(`${req.protocol}://${req.get('host')}`)));
   });
 
   app.get('/sitemap.xml', async (req, res) => {
     try {
       const xml = await getSitemapIndexXml(getSitemapSiteOrigin(`${req.protocol}://${req.get('host')}`));
-      res.type('application/xml').set('Cache-Control', 'public, max-age=300').send(xml);
+      res.type('application/xml').set('Cache-Control', 'public, max-age=60').send(xml);
     } catch (error) {
       console.error('[SEO] Failed to generate sitemap index:', error);
       res.status(500).type('text/plain').send('Sitemap generation failed.');
@@ -299,9 +313,12 @@ async function startServer() {
   app.get('/api/products/public', (_req, res) => {
     try {
       const allProducts = db.getAllProducts();
-      const publicProducts = allProducts.filter(
-        (p) => p.status === 'active' || (!p.status && Number(p.stock || 0) > 0)
-      );
+      const publicProducts = allProducts.filter((p) => {
+        const status = String(p.status || '').trim().toLowerCase();
+        if (['draft', 'archived', 'deleted', 'private'].includes(status)) return false;
+        if ((p as any).noindex === true || (p as any).is_indexable === false || /noindex/i.test(String((p as any).meta_robots || ''))) return false;
+        return status === 'active' || status === 'out_of_stock' || (!status && Number(p.stock || 0) > 0);
+      });
       res.json({ success: true, products: publicProducts });
     } catch (err) {
       console.error('Error fetching public products:', err);

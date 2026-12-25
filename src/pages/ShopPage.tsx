@@ -179,6 +179,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({
         title: 'Shop Products | AR Market BD',
         description: 'Explore retail, wholesale, and import products from AR Market BD sellers.',
         canonicalPath: '/shop',
+        breadcrumbs: [{ name: 'Home', url: '/' }, { name: 'Shop', url: '/shop' }],
       });
       return;
     }
@@ -191,6 +192,11 @@ export const ShopPage: React.FC<ShopPageProps> = ({
       ogTitle: categoryTitle,
       ogDescription: categoryDescription,
       canonicalPath: `/shop?category=${encodeURIComponent(selectedCategory)}`,
+      breadcrumbs: [
+        { name: 'Home', url: '/' },
+        { name: 'Categories', url: '/categories' },
+        { name: selectedCategory, url: `/shop?category=${encodeURIComponent(selectedCategory)}` },
+      ],
       jsonLd: {
         '@context': 'https://schema.org',
         '@type': 'CollectionPage',
