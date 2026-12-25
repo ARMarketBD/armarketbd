@@ -29,7 +29,7 @@ The data volume is preserved. To remove the application and its data, run `docke
 1. Open the Render Blueprint deployment flow and connect this repository.
 2. Select the repository's `render.yaml` Blueprint and deploy.
 
-The Blueprint builds the Docker image, generates a JWT secret, and configures the application. No database service or manual port configuration is required.
+The Blueprint builds the Docker image, generates a JWT secret, and prompts you to provide `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` as secret environment values. Use a valid email and a unique password of at least 16 characters. On the first production startup, the app creates that email as the super-admin if it does not already exist. Later restarts do not reset or change the existing account's password. No database service, shell access, or manual CLI command is required.
 
 **Free-instance limitation:** Render's filesystem is ephemeral. The SQLite database, uploads, and other local files can be lost when the service restarts, redeploys, or spins down. This deployment is for demos and previews, not persistent production data. Use persistent infrastructure and external object storage before handling real customer or marketplace data.
 
