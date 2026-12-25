@@ -2,6 +2,7 @@ import React from 'react';
 import { useAuth } from '../context/AuthContext';
 import { ShieldAlert, ShieldCheck, Lock, ArrowLeft, LogIn, RefreshCw } from 'lucide-react';
 import { Button } from './ui/button';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from './ui/empty';
 
 interface ProtectedRouteProps {
   allowedRoles?: Array<'admin' | 'seller' | 'buyer'>;
@@ -37,17 +38,18 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   if (!isAuthenticated || !user) {
     return (
       <div className="min-h-screen bg-muted/40 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-card rounded-2xl border border-border shadow-xl p-8 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-primary/8 border border-primary/30 text-primary flex items-center justify-center mx-auto mb-5 shadow-xs">
-            <Lock className="w-8 h-8" />
-          </div>
-
-          <h2 className="text-xl font-bold text-foreground">Admin Authorization Required</h2>
-          <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+        <Empty className="w-full bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Lock />
+</EmptyMedia>
+<EmptyTitle>Admin Authorization Required</EmptyTitle>
+<EmptyDescription>
             This protected Super Admin Portal is restricted to verified system administrators. Please sign in with your admin credentials to proceed.
-          </p>
-
-          <div className="mt-6 flex flex-col sm:flex-row gap-3">
+          </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<div className="mt-6 flex flex-col sm:flex-row gap-3">
             {onOpenAuth && (
               <Button
                 type="button"
@@ -69,7 +71,8 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
               </Button>
             )}
           </div>
-        </div>
+</EmptyContent>
+</Empty>
       </div>
     );
   }
@@ -78,20 +81,21 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return (
       <div className="min-h-screen bg-muted/40 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-card rounded-2xl border border-destructive/20 shadow-xl p-8 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-destructive/8 border border-destructive/30 text-destructive flex items-center justify-center mx-auto mb-5 shadow-xs">
-            <ShieldAlert className="w-8 h-8" />
-          </div>
-
-          <h2 className="text-xl font-bold text-foreground">Access Denied (HTTP 403)</h2>
-          <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+        <Empty className="w-full bg-card rounded-2xl border border-destructive/20">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<ShieldAlert />
+</EmptyMedia>
+<EmptyTitle>Access Denied (HTTP 403)</EmptyTitle>
+<EmptyDescription>
             Your account <span className="font-semibold text-foreground">{user.email}</span> is signed in with the role{' '}
             <span className="font-mono text-xs font-bold text-destructive uppercase bg-destructive/8 px-1.5 py-0.5 rounded">
               {user.role}
             </span>. This dashboard requires <strong className="text-foreground">Super Admin</strong> privileges.
-          </p>
-
-          <div className="mt-6 flex flex-col gap-2.5">
+          </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<div className="mt-6 flex flex-col gap-2.5">
             <Button
               type="button"
               onClick={async () => {
@@ -114,7 +118,8 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
               </Button>
             )}
           </div>
-        </div>
+</EmptyContent>
+</Empty>
       </div>
     );
   }

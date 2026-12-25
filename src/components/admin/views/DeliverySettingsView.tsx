@@ -24,6 +24,9 @@ import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Label } from '../../ui/label';
 
 interface DeliverySettingsViewProps {
   onShowToast: (message: string) => void;
@@ -217,11 +220,11 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
       {/* 1. Header Section */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-border">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1.5">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1.5">
             <Truck className="w-3.5 h-3.5" />
             <span>Shipping & Logistics Settings</span>
           </div>
-          <h1 className="text-2xl font-black text-foreground tracking-tight font-display">
+          <h1 className="text-2xl font-bold text-foreground tracking-tight font-display">
             Advanced District & Weight-Based Delivery Settings
           </h1>
           <p className="text-xs text-muted-foreground max-w-2xl mt-1">
@@ -274,26 +277,26 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
       {/* 2. Global Extra Weight & Formula Explainer Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Global Weight Charge Input Card */}
-        <div className="bg-card p-6 rounded-2xl border border-border shadow-2xs space-y-4">
+        <Card className="block p-6 space-y-4 gap-0 overflow-visible">
           <div className="flex items-center gap-2.5 text-primary">
             <div className="p-2.5 rounded-xl bg-primary/8 border border-primary/30">
               <Scale className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-extrabold text-sm text-foreground">Global Extra Per KG Charge</h3>
-              <p className="text-[11px] text-muted-foreground">Applied when shipment weight exceeds 1.0 KG</p>
+              <h3 className="font-bold text-sm text-foreground">Global Extra Per KG Charge</h3>
+              <p className="text-2xs text-muted-foreground">Applied when shipment weight exceeds 1.0 KG</p>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-foreground mb-1.5">
+            <Label htmlFor="delivery-settings-extra-charge-per-additional" className="block text-xs font-bold text-foreground mb-1.5">
               Extra Charge per Additional KG (BDT / ৳)
-            </label>
+            </Label>
             <div className="relative">
-              <div className="absolute left-3.5 top-1/2 -translate-y-1/2 font-extrabold text-primary text-sm">
+              <div className="absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-primary text-sm">
                 ৳
               </div>
-              <Input
+              <Input id="delivery-settings-extra-charge-per-additional"
                 type="number"
                 min="0"
                 step="1"
@@ -308,10 +311,10 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
             </div>
           </div>
 
-          <p className="text-[11px] text-muted-foreground leading-relaxed bg-warning/6 border border-warning/30 p-3 rounded-xl text-warning">
+          <p className="text-2xs text-muted-foreground leading-relaxed bg-warning/6 border border-warning/30 p-3 rounded-xl text-warning">
             <strong>Note:</strong> The first <strong>1.0 KG</strong> is included in the District Base Charge. Weights above 1.0 KG incur this <strong>৳{globalExtraPerKg}/KG</strong> rate across all configured Bangladesh districts.
           </p>
-        </div>
+        </Card>
 
         {/* Dynamic Formula Explainer */}
         <div className="lg:col-span-2 bg-foreground text-background p-6 rounded-2xl shadow-md relative overflow-hidden flex flex-col justify-between">
@@ -319,39 +322,36 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
 
           <div>
             <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2 text-background/85 font-extrabold text-xs uppercase tracking-wider">
+              <div className="flex items-center gap-2 text-background/85 font-bold text-xs uppercase tracking-wider">
                 <Zap className="w-4 h-4 text-background/85" />
                 <span>Server-Side Delivery Formula Rules</span>
               </div>
-              <span className="text-[10px] bg-primary/20 text-background/85 border border-primary/30 px-2 py-0.5 rounded-full font-mono">
-                Smart Grouping Engine Active
-              </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs mt-2">
               <div className="p-3.5 rounded-xl bg-black/80 border border-border space-y-1">
                 <div className="font-bold text-white/80 text-xs">Retail & Wholesale Products</div>
-                <div className="font-mono text-[11px] text-white/80">
+                <div className="font-mono text-2xs text-white/80">
                   Delivery = District Base Charge + ((Total Weight - 1) × ৳{globalExtraPerKg})
                 </div>
-                <div className="text-[10px] text-white/65">
+                <div className="text-2xs text-white/65">
                   (If Total Weight ≤ 1.0 KG, Extra Weight Charge is ৳0)
                 </div>
               </div>
 
               <div className="p-3.5 rounded-xl bg-black/80 border border-border space-y-1">
                 <div className="font-bold text-white/80 text-xs">Importer Segment Products</div>
-                <div className="font-mono text-[11px] text-rating">
+                <div className="font-mono text-2xs text-rating">
                   Total Delivery = BD Import Cost + BD Delivery Charge
                 </div>
-                <div className="text-[10px] text-white/65">
+                <div className="text-2xs text-white/65">
                   (Includes Bonded customs clearance + door-to-door courier)
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-background/20 flex flex-wrap items-center justify-between text-[11px] text-background/65 gap-2">
+          <div className="mt-4 pt-3 border-t border-background/20 flex flex-wrap items-center justify-between text-2xs text-background/65 gap-2">
             <div className="flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-background/85" />
               <span>Items from the same seller share 1 Base Charge & combined weight at Checkout</span>
@@ -364,12 +364,12 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
       </div>
 
       {/* 3. District Base Delivery Charge Table Section */}
-      <div className="bg-card rounded-2xl border border-border shadow-2xs overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         {/* Table Toolbar */}
         <div className="p-5 border-b border-border bg-muted/50 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="font-extrabold text-base text-foreground flex items-center gap-2">
+              <h3 className="font-bold text-base text-foreground flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-primary" />
                 <span>Bangladesh District Base Delivery Charge Table ({districts.length} Districts)</span>
               </h3>
@@ -381,7 +381,7 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
             {/* Quick Bulk Setting Presets */}
             {canEdit && (
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                <span className="text-2xs font-bold text-muted-foreground uppercase tracking-wider">
                   Quick Presets:
                 </span>
                 <Button
@@ -416,7 +416,7 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
             </div>
 
             <div>
-              <NativeSelect
+              <NativeSelect aria-label="All Divisions / Regions"
                 value={selectedDivision}
                 onChange={(e) => setSelectedDivision(e.target.value)}
                 className="w-full"
@@ -461,7 +461,7 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
                       <TableCell className="font-mono text-muted-foreground whitespace-normal">
                         {idx + 1}
                       </TableCell>
-                      <TableCell className="font-extrabold text-foreground whitespace-normal">
+                      <TableCell className="font-bold text-foreground whitespace-normal">
                         <span>{district.name}</span>
                       </TableCell>
                       <TableCell className="text-muted-foreground font-semibold whitespace-normal">
@@ -470,25 +470,25 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
                       <TableCell className="whitespace-normal">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {district.is_inside_dhaka ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-primary/14 text-primary border border-primary/30">
+                            <Badge variant="soft" >
                               Inside Dhaka
-                            </span>
+                            </Badge>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-muted text-muted-foreground border border-border">
+                            <Badge variant="secondary" >
                               Outside Dhaka
-                            </span>
+                            </Badge>
                           )}
                           {isUnconfigured && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-warning/14 text-warning border border-warning/30">
+                            <Badge variant="warning" >
                               Not Configured
-                            </span>
+                            </Badge>
                           )}
                         </div>
                       </TableCell>
                       <TableCell className="text-right whitespace-normal">
                         <div className="inline-flex items-center gap-1">
-                          <span className="font-extrabold text-muted-foreground text-xs">৳</span>
-                          <Input
+                          <span className="font-bold text-muted-foreground text-xs">৳</span>
+                          <Input aria-label="Not set"
                             type="number"
                             min="0"
                             step="5"
@@ -526,7 +526,7 @@ export const DeliverySettingsView: React.FC<DeliverySettingsViewProps> = ({ onSh
             </Button>
           )}
         </div>
-      </div>
+      </Card>
     </div>
   );
 };

@@ -56,7 +56,7 @@ describe('Shop by Category - Redesigned Right-Side Category Cards', () => {
       expect(btn.querySelectorAll('img')).toHaveLength(0);
       expect(btn.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
       expect(btn.className).toContain('rounded-2xl');
-      expect(btn.innerHTML).toContain('bg-muted');
+      expect(btn.innerHTML).toContain('data-slot="badge"');
       expect(btn.innerHTML).toContain('bg-primary');
     });
 
@@ -90,7 +90,7 @@ describe('Shop by Category - Redesigned Right-Side Category Cards', () => {
     expect(mobileButtons).toHaveLength(8);
     mobileButtons.forEach((btn) => {
       expect(btn.querySelectorAll('img')).toHaveLength(0);
-      expect(btn.innerHTML).toContain('bg-muted');
+      expect(btn.innerHTML).toContain('data-slot="badge"');
       expect(btn.innerHTML).toContain('bg-primary');
     });
 

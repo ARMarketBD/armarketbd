@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button } from './ui/button';
+import { Card } from './ui/card';
 
 interface AppErrorBoundaryState {
   hasError: boolean;
@@ -30,11 +31,11 @@ export class AppErrorBoundary extends React.Component<
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-muted/40 flex items-center justify-center p-6 font-sans text-foreground">
-          <div className="max-w-md w-full bg-card rounded-2xl border border-border shadow-lg p-6 text-center space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto font-extrabold text-xl">
+          <Card className="block max-w-md w-full shadow-lg p-6 text-center space-y-4 gap-0 overflow-visible">
+            <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto font-bold text-xl">
               AR
             </div>
-            <h1 className="text-lg font-extrabold text-foreground">
+            <h1 className="text-lg font-bold text-foreground">
               Something went wrong loading the page
             </h1>
             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -47,7 +48,7 @@ export class AppErrorBoundary extends React.Component<
             >
               Reload Storefront
             </Button>
-          </div>
+          </Card>
         </div>
       );
     }

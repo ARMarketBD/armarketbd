@@ -38,7 +38,7 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
                 <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 text-success" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-base sm:text-2xl font-black sm:font-bold text-foreground tracking-tight font-display leading-snug">
+                <h2 className="text-base sm:text-2xl font-bold sm:font-bold text-foreground tracking-tight font-display leading-snug">
                   Retail Products Section
                 </h2>
               </div>
@@ -88,7 +88,7 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
                 <Package className="w-4 h-4 sm:w-5 sm:h-5 text-warning" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-base sm:text-2xl font-black sm:font-bold text-foreground tracking-tight font-display leading-snug">
+                <h2 className="text-base sm:text-2xl font-bold sm:font-bold text-foreground tracking-tight font-display leading-snug">
                   Wholesale Products Section
                 </h2>
               </div>
@@ -138,7 +138,7 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
                 <Globe className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-base sm:text-2xl font-black sm:font-bold text-foreground tracking-tight font-display leading-snug">
+                <h2 className="text-base sm:text-2xl font-bold sm:font-bold text-foreground tracking-tight font-display leading-snug">
                   Import Products Section
                 </h2>
               </div>

@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { ManageMarketFeedView } from '../../src/components/admin/views/ManageMarketFeedView';
 import { MarketFeedPage } from '../../src/pages/MarketFeedPage';
+import { withFeedPosts } from './feedPosts';
 import { AccountBannedModal } from '../../src/components/AccountBannedModal';
 import {
   FeedReportRecord,
@@ -426,7 +427,7 @@ describe('Market Feed Post & Comment Report UI Workflows', () => {
   });
 
   it('MarketFeedPage opens Report Comment & Report Post modals with standardized reasons and shows feed restriction notice when feed_restricted', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(withFeedPosts(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/api/posts')) {
         return {
@@ -446,7 +447,7 @@ describe('Market Feed Post & Comment Report UI Workflows', () => {
         ok: true,
         json: async () => ({ success: true, statusMap: {}, groups: [], products: [] }),
       } as Response;
-    });
+    }));
 
     const submitSpy = vi.spyOn(marketFeedReportApi, 'submitReport').mockResolvedValue({
       success: true,
@@ -455,7 +456,7 @@ describe('Market Feed Post & Comment Report UI Workflows', () => {
 
     render(<MarketFeedPage />);
 
-    // Expand comment menu on default open thread (`post-own-1` starts expanded)
+    fireEvent.click((await screen.findAllByRole('button', { name: /comment/i }))[0]);
     const commentMenuBtns = await screen.findAllByLabelText(/Comment actions for/i);
     expect(commentMenuBtns.length).toBeGreaterThan(0);
     fireEvent.click(commentMenuBtns[0]);

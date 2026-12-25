@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
 import { OptimizedImage } from './OptimizedImage';
 import { Button } from './ui/button';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 
 export interface PostImageLightboxProps {
   images: string[];
@@ -31,11 +32,6 @@ export const PostImageLightbox: React.FC<PostImageLightboxProps> = ({
     if (safeImages.length === 0) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-        return;
-      }
       if (safeImages.length > 1 && e.key === 'ArrowLeft') {
         e.preventDefault();
         setIsZoomed(false);
@@ -49,21 +45,16 @@ export const PostImageLightbox: React.FC<PostImageLightboxProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, safeImages.length]);
+  }, [safeImages.length]);
 
   if (safeImages.length === 0) return null;
 
   const activeSrc = safeImages[currentIndex] || safeImages[0];
 
   return (
-    <div
-      data-testid="post-image-lightbox"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Full image view"
-      className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-6 bg-black/90 backdrop-blur-sm animate-in fade-in duration-150"
-      onClick={onClose}
-    >
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent data-testid="post-image-lightbox" showCloseButton={false} aria-describedby={undefined} onClick={onClose} className="flex items-center justify-center top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 rounded-none bg-transparent p-4 ring-0 sm:max-w-none">
+        <DialogTitle className="sr-only">Full image view</DialogTitle>
       {/* Top Toolbar */}
       <div
         className="fixed top-3 sm:top-5 left-4 right-4 z-[125] flex items-center justify-between gap-3 pointer-events-none"
@@ -162,6 +153,7 @@ export const PostImageLightbox: React.FC<PostImageLightboxProps> = ({
           <ChevronRight />
         </Button>
       )}
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

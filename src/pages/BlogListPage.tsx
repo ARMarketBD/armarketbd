@@ -5,6 +5,8 @@ import { BlogCategory, BlogPost } from '../types/blog';
 import { resetDefaultSeo, updatePageSeo } from '../utils/seo';
 import { BlogCard } from '../components/BlogCard';
 import { Button } from '../components/ui/button';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../components/ui/empty';
+import { Spinner } from '../components/ui/spinner';
 
 interface BlogListPageProps {
   onNavigatePage: (page: string, urlPath?: string) => void;
@@ -81,7 +83,7 @@ export const BlogListPage: React.FC<BlogListPageProps> = ({ onNavigatePage }) =>
               <BookOpen className="w-4 h-4 text-brand-foreground/80" />
               <span>Official Editorial Hub</span>
             </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight font-display text-brand-foreground">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight font-display text-brand-foreground">
               AR Market BD Blog
             </h1>
             <p className="text-sm sm:text-base text-brand-foreground/90 leading-relaxed max-w-2xl">
@@ -127,7 +129,7 @@ export const BlogListPage: React.FC<BlogListPageProps> = ({ onNavigatePage }) =>
         {/* Loading State */}
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3 text-muted-foreground">
-            <Loader2 className="w-7 h-7 animate-spin text-primary" />
+            <Spinner className="w-7 h-7 text-primary" />
             <span className="text-xs font-semibold">Loading articles...</span>
           </div>
         ) : error ? (
@@ -142,19 +144,22 @@ export const BlogListPage: React.FC<BlogListPageProps> = ({ onNavigatePage }) =>
             </Button>
           </div>
         ) : blogs.length === 0 ? (
-          <div className="bg-card rounded-2xl border border-border p-12 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto">
-              <BookOpen className="w-6 h-6" />
-            </div>
-            <h2 className="text-lg font-bold text-foreground font-display">
+          <Empty className="bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<BookOpen />
+</EmptyMedia>
+<EmptyTitle>
               No published articles yet
-            </h2>
-            <p className="text-xs text-muted-foreground max-w-md mx-auto">
+            </EmptyTitle>
+<EmptyDescription>
               {selectedCategory !== 'all'
                 ? 'No published articles match the selected category right now.'
                 : 'Check back soon for new guides and marketplace stories from AR Market BD.'}
-            </p>
-            {selectedCategory !== 'all' && (
+            </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+{selectedCategory !== 'all' && (
               <Button
                 type="button"
                 onClick={() => handleSelectCategory('all')}
@@ -162,7 +167,8 @@ export const BlogListPage: React.FC<BlogListPageProps> = ({ onNavigatePage }) =>
                 Show All Articles
               </Button>
             )}
-          </div>
+</EmptyContent>
+</Empty>
         ) : (
           <>
             {/* 3-Column Blog Grid */}

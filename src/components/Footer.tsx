@@ -136,7 +136,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
       {/* =====================================================================
           1. TOP SERVICE BENEFITS BAR (Light Mint/Cyan + Teal Icons + Wave)
          ===================================================================== */}
-      <div className="relative bg-[linear-gradient(180deg,#F2FEFD_0%,#DFF9F7_62%,#C8F3F0_100%)] text-primary">
+      <div className="relative bg-gradient-to-b from-card to-primary/15 text-primary">
         {/* Subtle Upper Highlight Wave Contour */}
         <svg
           className="pointer-events-none absolute inset-x-0 top-0 h-8 w-full"
@@ -146,7 +146,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
         >
           <path
             d="M0,18 C320,42 740,2 1120,26 C1280,36 1380,22 1440,12 L1440,0 L0,0 Z"
-            fill="#FFFFFF"
+            fill="var(--card)"
             fillOpacity="0.65"
           />
         </svg>
@@ -155,7 +155,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-primary/25">
             {/* Benefit 1 */}
             <div className="flex items-center gap-3.5 py-3 sm:py-2 lg:px-6 lg:first:pl-0">
-              <div className="w-12 h-12 rounded-2xl bg-[linear-gradient(145deg,#00C6B7_0%,#007C82_55%,#003B40_100%)] text-brand-foreground flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-brand-accent text-brand-foreground flex items-center justify-center shrink-0">
                 <Truck className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
@@ -170,7 +170,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
 
             {/* Benefit 2 */}
             <div className="flex items-center gap-3.5 py-3 sm:py-2 lg:px-6">
-              <div className="w-12 h-12 rounded-2xl bg-[linear-gradient(145deg,#00C6B7_0%,#007C82_55%,#003B40_100%)] text-brand-foreground flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-brand-accent text-brand-foreground flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
@@ -185,7 +185,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
 
             {/* Benefit 3 */}
             <div className="flex items-center gap-3.5 py-3 sm:py-2 lg:px-6">
-              <div className="w-12 h-12 rounded-2xl bg-[linear-gradient(145deg,#00C6B7_0%,#007C82_55%,#003B40_100%)] text-brand-foreground flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-brand-accent text-brand-foreground flex items-center justify-center shrink-0">
                 <CreditCard className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
@@ -200,7 +200,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
 
             {/* Benefit 4 */}
             <div className="flex items-center gap-3.5 py-3 sm:py-2 lg:px-6 lg:last:pr-0">
-              <div className="w-12 h-12 rounded-2xl bg-[linear-gradient(145deg,#00C6B7_0%,#007C82_55%,#003B40_100%)] text-brand-foreground flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-brand-accent text-brand-foreground flex items-center justify-center shrink-0">
                 <Headphones className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
@@ -250,7 +250,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
       {/* =====================================================================
           2. MAIN 6-COLUMN FOOTER (Deep Teal Gradient + Dotted Sides + Wave)
          ===================================================================== */}
-      <div className="relative bg-[linear-gradient(135deg,#00343A_0%,#003B40_48%,#005B60_100%)]">
+      <div className="dark relative bg-brand text-brand-foreground">
         {/* Subtle Left Dotted Pattern */}
         <svg
           className="hidden sm:block pointer-events-none absolute left-0 top-6 h-48 w-24 opacity-45"
@@ -310,7 +310,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                   />
                 ) : (
                   <>
-                    <div className="w-11 h-11 rounded-2xl bg-[linear-gradient(145deg,#00D6C7_0%,#008B8F_55%,#004950_100%)] text-brand-foreground flex items-center justify-center font-bold border border-primary/30 shrink-0">
+                    <div className="w-11 h-11 rounded-2xl bg-brand-accent text-brand-foreground flex items-center justify-center font-bold border border-primary/30 shrink-0">
                       <Store className="w-5 h-5" aria-hidden="true" />
                     </div>
                     <div className="min-w-0">
@@ -324,7 +324,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
 
               <p
                 data-testid="footer-brand-description"
-                className="text-xs sm:text-[13px] text-brand-foreground/90 leading-relaxed max-w-sm"
+                className="text-xs sm:text-sm text-brand-foreground/90 leading-relaxed max-w-sm"
               >
                 {resolvedBrandDescription}
               </p>
@@ -371,7 +371,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
               <ul
                 className={`${
                   openMobileSections.legal ? 'block pt-1 pb-2' : 'hidden'
-                } md:block space-y-2.5 text-[13px]`}
+                } md:block space-y-2.5 text-sm`}
               >
                 {activeLegalLinks.map((link) => {
                   const safeHref = sanitizeFooterLinkHref(link.url);
@@ -454,7 +454,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
               <ul
                 className={`${
                   openMobileSections.segments ? 'block pt-1 pb-2' : 'hidden'
-                } md:block space-y-2.5 text-[13px]`}
+                } md:block space-y-2.5 text-sm`}
               >
                 <li>
                   <Button
@@ -531,7 +531,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
               <ul
                 className={`${
                   openMobileSections.hub ? 'block pt-1 pb-2' : 'hidden'
-                } md:block space-y-2.5 text-[13px]`}
+                } md:block space-y-2.5 text-sm`}
               >
                 <li>
                   <Button
@@ -634,7 +634,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
               <ul
                 className={`${
                   openMobileSections.account ? 'block pt-1 pb-2' : 'hidden'
-                } md:block space-y-2.5 text-[13px]`}
+                } md:block space-y-2.5 text-sm`}
               >
                 <li>
                   <Button
@@ -683,7 +683,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
               <h3 className="text-xs font-bold uppercase tracking-wider text-brand-foreground">
                 Contact Us
               </h3>
-              <div className="space-y-2.5 text-xs sm:text-[13px] text-brand-foreground/90">
+              <div className="space-y-2.5 text-xs sm:text-sm text-brand-foreground/90">
                 <div data-testid="footer-company-address" className="flex items-start gap-2.5">
                   <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
                   <span className="leading-snug text-brand-foreground/90">{resolvedAddress}</span>
@@ -793,7 +793,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
 
             {/* bKash */}
             <div className="inline-flex items-center gap-1.5 select-none" aria-label="bKash">
-              <span className="text-[13px] font-bold tracking-tight text-brand-foreground">
+              <span className="text-sm font-bold tracking-tight text-brand-foreground">
                 bKash
               </span>
               <svg viewBox="0 0 24 20" className="w-5 h-4 shrink-0" aria-hidden="true">
@@ -812,7 +812,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                   fill="#FFF200"
                 />
               </svg>
-              <span className="text-[13px] font-bold tracking-tight text-brand-foreground">
+              <span className="text-sm font-bold tracking-tight text-brand-foreground">
                 Nagad
               </span>
             </div>
@@ -826,7 +826,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                 />
                 <circle cx="14" cy="9" r="1.6" fill="#FFFFFF" />
               </svg>
-              <span className="text-[13px] font-bold tracking-tight text-brand-foreground">
+              <span className="text-sm font-bold tracking-tight text-brand-foreground">
                 Rocket
               </span>
             </div>
@@ -834,17 +834,17 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
             {/* Bank Transfer */}
             <div className="inline-flex items-center gap-1.5 select-none text-brand-foreground/90" aria-label="Bank Transfer">
               <Landmark className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-              <span className="text-[12px] font-semibold tracking-tight text-brand-foreground">
+              <span className="text-xs font-semibold tracking-tight text-brand-foreground">
                 Bank Transfer
               </span>
             </div>
 
             {/* SSLCommerz */}
             <div className="inline-flex items-center gap-1 select-none" aria-label="ssl commerce">
-              <span className="text-[12px] font-extrabold tracking-tight text-primary uppercase">
+              <span className="text-xs font-bold tracking-tight text-primary uppercase">
                 SSL
               </span>
-              <span className="text-[12px] font-semibold tracking-tight text-brand-foreground">
+              <span className="text-xs font-semibold tracking-tight text-brand-foreground">
                 Commerce
               </span>
             </div>

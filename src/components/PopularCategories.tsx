@@ -22,6 +22,7 @@ import {
 } from '../services/sliderService';
 import { OptimizedImage } from './OptimizedImage';
 import { Button } from './ui/button';
+import { Badge } from './ui/badge';
 
 interface PopularCategoriesProps {
   onSelectCategory: (categoryName: string) => void;
@@ -253,17 +254,17 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
               className="absolute inset-0 w-full h-full object-cover object-right opacity-35 z-0"
             />
             <div className="relative z-10 max-w-[65%] space-y-1">
-              <h2 className="text-base font-black text-brand-foreground tracking-tight font-display leading-tight">
+              <h2 className="text-base font-bold text-brand-foreground tracking-tight font-display leading-tight">
                 Shop by Category
               </h2>
-              <p className="text-[11px] text-brand-foreground/90 font-medium leading-tight">
+              <p className="text-2xs text-brand-foreground/90 font-medium leading-tight">
                 Find what you need, all in one place.
               </p>
               <div className="pt-1">
-                <span className="inline-flex items-center gap-1 px-3 py-1 bg-card hover:bg-muted text-primary text-[11px] font-extrabold rounded-full shadow-xs">
+                <Badge variant="outline" >
                   <span>Browse All</span>
                   <ArrowRight className="w-3 h-3 text-primary" />
-                </span>
+                </Badge>
               </div>
             </div>
           </div>
@@ -284,7 +285,7 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
               const isSelected = activeCategory === cat.name || activeCategory === cat.fullName;
               const cleanCount = cat.count.replace(/^\(|\)$/g, '');
               return (
-                <button
+                <Button variant="plain" size="plain"
                   key={cat.id}
                   type="button"
                   onClick={() => {
@@ -336,20 +337,20 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
                   </div>
 
                   {/* Category Name */}
-                  <span className="relative z-10 text-[11px] font-bold text-foreground line-clamp-1 mt-1 leading-tight group-hover:text-primary transition-colors">
+                  <span className="relative z-10 text-2xs font-bold text-foreground line-clamp-1 mt-1 leading-tight group-hover:text-primary transition-colors">
                     {cat.name}
                   </span>
 
                   {/* Bottom Pill Badge + Teal Circular Arrow */}
                   <div className="relative z-10 w-full flex items-center justify-between gap-1 mt-1.5">
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-muted text-primary text-[8.5px] font-semibold leading-none truncate">
+                    <Badge variant="secondary" className="min-w-0 shrink px-1.5 text-2xs">
                       {cleanCount}
-                    </span>
+                    </Badge>
                     <span className="shrink-0 w-4 h-4 rounded-full bg-primary group-hover:bg-primary/90 text-primary-foreground flex items-center justify-center shadow-2xs transition-colors">
                       <ArrowRight className="w-2.5 h-2.5 text-primary-foreground" strokeWidth={2.5} aria-hidden="true" />
                     </span>
                   </div>
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -393,11 +394,11 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
 
             {/* Top Text Content (Fixed Position) */}
             <div className="space-y-1 relative z-10 max-w-[60%]">
-              <h2 className="text-lg sm:text-xl font-black text-white tracking-tight font-display leading-tight drop-shadow-sm">
+              <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight font-display leading-tight drop-shadow-sm">
                 Shop by<br />Category
               </h2>
 
-              <p className="text-[10px] sm:text-[11px] font-medium text-white/85 leading-snug drop-shadow-xs">
+              <p className="text-2xs font-medium text-white/85 leading-snug drop-shadow-xs">
                 Find what you need, all in one place.
               </p>
             </div>
@@ -443,7 +444,7 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
               const cleanItemCount = cat.itemCount.replace(/^\(|\)$/g, '');
 
               return (
-                <button
+                <Button variant="plain" size="plain"
                   key={cat.id}
                   type="button"
                   onClick={() => {
@@ -497,15 +498,15 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
                   </div>
 
                   {/* Category Title */}
-                  <h3 className="relative z-10 font-bold text-[11px] sm:text-xs text-foreground group-hover:text-primary transition-colors leading-tight line-clamp-1">
+                  <h3 className="relative z-10 font-bold text-2xs sm:text-xs text-foreground group-hover:text-primary transition-colors leading-tight line-clamp-1">
                     {cat.name}
                   </h3>
 
                   {/* Bottom Row: Light Teal Pill Product Count Badge + Teal Circular Arrow Button */}
                   <div className="relative z-10 w-full flex items-center justify-between gap-1 mt-1.5">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-muted text-primary group-hover:bg-primary/22 group-hover:text-primary text-[9px] sm:text-[10px] font-semibold leading-tight truncate transition-colors">
+                    <Badge variant="secondary" className="min-w-0 shrink px-1.5 text-2xs">
                       {cleanItemCount}
-                    </span>
+                    </Badge>
                     <span className="shrink-0 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-primary group-hover:bg-primary/90 text-primary-foreground flex items-center justify-center shadow-xs transition-all duration-200 group-hover:scale-105">
                       <ArrowRight
                         className="w-3 h-3 text-primary-foreground transition-transform duration-200 group-hover:translate-x-0.5"
@@ -514,7 +515,7 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
                       />
                     </span>
                   </div>
-                </button>
+                </Button>
               );
             })}
           </div>

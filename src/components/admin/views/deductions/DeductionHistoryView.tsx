@@ -25,6 +25,7 @@ import { cn } from '../../../../lib/utils';
 import { Input } from '../../../ui/input';
 import { NativeSelect, NativeSelectOption } from '../../../ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
+import { Card } from '../../../ui/card';
 
 interface DeductionHistoryViewProps {
   onShowToast: (msg: string) => void;
@@ -159,7 +160,7 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-extrabold text-foreground tracking-tight">
+          <h2 className="text-xl font-bold text-foreground tracking-tight">
             Deduction History &amp; Audit Trail
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
@@ -189,7 +190,7 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
       </div>
 
       {/* Filters */}
-      <div className="bg-card rounded-2xl border border-border p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 shadow-2xs">
+      <Card className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 overflow-visible">
         <div className="relative lg:col-span-2">
           <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-2.5" />
           <Input
@@ -200,7 +201,7 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
             className="pl-8"
           />
         </div>
-        <NativeSelect
+        <NativeSelect aria-label="All Sellers"
           value={sellerId}
           onChange={(e) => setSellerId(e.target.value)}
         >
@@ -211,7 +212,7 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <NativeSelect
+        <NativeSelect aria-label="All Types"
           value={deductionType}
           onChange={(e) => setDeductionType(e.target.value)}
         >
@@ -219,7 +220,7 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
           <NativeSelectOption value="automatic">Automatic</NativeSelectOption>
           <NativeSelectOption value="manual">Manual</NativeSelectOption>
         </NativeSelect>
-        <NativeSelect
+        <NativeSelect aria-label="All Statuses"
           value={status}
           onChange={(e) => setStatus(e.target.value)}
         >
@@ -230,20 +231,20 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
           <NativeSelectOption value="reversed">Reversed</NativeSelectOption>
         </NativeSelect>
         <div className="flex items-center gap-1.5">
-          <Input
+          <Input aria-label="From date"
             type="date"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
             className="w-1/2"
           />
-          <Input
+          <Input aria-label="To date"
             type="date"
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
             className="w-1/2"
           />
         </div>
-      </div>
+      </Card>
 
       {/* Tabs */}
       <div className="flex items-center gap-2 border-b border-border">
@@ -271,7 +272,7 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
       </div>
 
       {tab === 'transactions' && (
-        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
+        <Card className="block overflow-hidden gap-0 py-0">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -297,19 +298,19 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
                     <TableRow key={tx.id}>
                       <TableCell className="whitespace-nowrap">
                         <p className="font-mono font-bold text-foreground">{tx.transaction_id}</p>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-2xs text-muted-foreground">
                           {new Date(tx.created_at).toLocaleString('en-GB')}
                         </p>
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         <p className="font-bold text-foreground">{tx.seller_store_name || tx.seller_name}</p>
-                        <p className="text-[11px] font-mono text-muted-foreground">{tx.seller_shop_id || tx.seller_id}</p>
+                        <p className="text-2xs font-mono text-muted-foreground">{tx.seller_shop_id || tx.seller_id}</p>
                       </TableCell>
                       <TableCell className="max-w-xs whitespace-normal">
                         <p className="font-semibold text-foreground capitalize">
                           {tx.deduction_type} • {tx.setting_name || tx.category}
                         </p>
-                        <p className="text-[11px] text-muted-foreground">{tx.reason}</p>
+                        <p className="text-2xs text-muted-foreground">{tx.reason}</p>
                       </TableCell>
                       <TableCell className="text-right font-mono font-bold text-foreground whitespace-normal">
                         {formatBDT(tx.total_amount)}
@@ -333,7 +334,7 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
                           )}
                           {tx.status.replace('_', ' ')}
                         </p>
-                        <p className="text-[11px] text-muted-foreground">By: {tx.created_by_name}</p>
+                        <p className="text-2xs text-muted-foreground">By: {tx.created_by_name}</p>
                       </TableCell>
                       <TableCell className="text-right whitespace-normal">
                         {canViewInvoices ? (
@@ -346,7 +347,7 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
                             {tx.invoice_number}
                           </Button>
                         ) : (
-                          <span className="font-mono text-[11px] text-muted-foreground">{tx.invoice_number}</span>
+                          <span className="font-mono text-2xs text-muted-foreground">{tx.invoice_number}</span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -355,11 +356,11 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
               </TableBody>
             </Table>
           </div>
-        </div>
+        </Card>
       )}
 
       {tab === 'adjustments' && (
-        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
+        <Card className="block overflow-hidden gap-0 py-0">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -384,7 +385,7 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
                     <TableRow key={adj.id}>
                       <TableCell className="whitespace-normal">
                         <p className="font-mono font-bold text-foreground">{adj.adjustment_code}</p>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-2xs text-muted-foreground">
                           {new Date(adj.created_at).toLocaleString('en-GB')}
                         </p>
                       </TableCell>
@@ -394,7 +395,7 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
                           {adj.trigger_type.replace('_', ' ')}
                         </p>
                         {adj.source_order_id && (
-                          <p className="text-[11px] font-mono text-muted-foreground">Order #{adj.source_order_id}</p>
+                          <p className="text-2xs font-mono text-muted-foreground">Order #{adj.source_order_id}</p>
                         )}
                       </TableCell>
                       <TableCell className="text-right font-mono font-bold text-success whitespace-normal">
@@ -414,7 +415,7 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
                             {adj.statement_invoice_number}
                           </Button>
                         ) : (
-                          <span className="font-mono text-[11px] text-muted-foreground">
+                          <span className="font-mono text-2xs text-muted-foreground">
                             {adj.statement_invoice_number}
                           </span>
                         )}
@@ -425,11 +426,11 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
               </TableBody>
             </Table>
           </div>
-        </div>
+        </Card>
       )}
 
       {tab === 'audit' && (
-        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
+        <Card className="block overflow-hidden gap-0 py-0">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -461,12 +462,12 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
                       <TableCell className="font-semibold text-foreground whitespace-normal">{log.actor_name}</TableCell>
                       <TableCell className="whitespace-normal">
                         {log.seller_name && <p className="font-semibold text-foreground">{log.seller_name}</p>}
-                        {log.order_id && <p className="text-[11px] font-mono text-muted-foreground">#{log.order_id}</p>}
+                        {log.order_id && <p className="text-2xs font-mono text-muted-foreground">#{log.order_id}</p>}
                       </TableCell>
                       <TableCell className="max-w-md whitespace-normal">
                         {log.reason && <p className="text-foreground font-medium">{log.reason}</p>}
                         {log.new_value && (
-                          <p className="text-[10px] font-mono text-muted-foreground truncate">
+                          <p className="text-2xs font-mono text-muted-foreground truncate">
                             {JSON.stringify(log.new_value)}
                           </p>
                         )}
@@ -477,7 +478,7 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
               </TableBody>
             </Table>
           </div>
-        </div>
+        </Card>
       )}
 
       <DeductionInvoiceModal

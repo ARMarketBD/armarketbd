@@ -10,6 +10,9 @@ import { mergeAndSortBrands, RankedBrand } from '../utils/brandRanking';
 import { Button } from '../components/ui/button';
 import { NativeSelect, NativeSelectOption } from '../components/ui/native-select';
 import { Checkbox } from '../components/ui/checkbox';
+import { Input } from '../components/ui/input';
+import { Badge } from '../components/ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../components/ui/empty';
 
 interface BrandsPageProps {
   onSelectBrand: (brandName: string) => void;
@@ -121,7 +124,7 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
   return (
     <div className="min-h-screen bg-muted/40 pb-12">
       {/* Marketplace brand hero */}
-      <section className="relative isolate overflow-hidden border-b border-primary/40 bg-[linear-gradient(112deg,#003f3a_0%,#006e65_48%,#00a99b_100%)] text-white">
+      <section className="relative isolate overflow-hidden border-b border-primary/40 dark bg-gradient-to-r from-brand to-brand-accent text-brand-foreground">
         <div className="pointer-events-none absolute -left-24 -top-36 h-[420px] w-[620px] rounded-full border-[34px] border-primary/30" />
         <div className="pointer-events-none absolute -right-24 -top-48 h-[520px] w-[520px] rounded-full border-[26px] border-primary/30" />
         <div className="pointer-events-none absolute bottom-[-210px] left-[37%] h-[390px] w-[390px] rounded-full bg-primary/20 blur-3xl" />
@@ -134,7 +137,7 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
               <ChevronRight className="h-3.5 w-3.5 opacity-70" />
               <span className="text-white">All Brands</span>
             </div>
-            <h1 className="font-display text-3xl font-black leading-[1.08] tracking-tight text-white sm:text-4xl lg:text-[46px]">
+            <h1 className="font-display text-3xl font-bold leading-[1.08] tracking-tight text-white sm:text-4xl lg:text-[46px]">
               All Marketplace <span className="text-primary">Brands</span>
             </h1>
             <p className="mt-3 max-w-xl text-sm font-medium leading-6 text-primary sm:text-base">
@@ -156,8 +159,8 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
               <div className="absolute -top-7 left-1/2 h-10 w-20 -translate-x-1/2 rounded-t-full border-[5px] border-b-0 border-brand-foreground/30 shadow-lg" />
               <ShoppingBag className="absolute h-[118px] w-[118px] text-brand-foreground/15" strokeWidth={1.2} />
               <div className="relative z-10 text-center">
-                <div className="text-[29px] font-black leading-none tracking-tight">AR</div>
-                <div className="mt-1 text-[18px] font-extrabold leading-none">Market BD</div>
+                <div className="text-[29px] font-bold leading-none tracking-tight">AR</div>
+                <div className="mt-1 text-[18px] font-bold leading-none">Market BD</div>
                 <div className="mx-auto mt-3 h-1 w-12 rounded-full bg-card/90" />
               </div>
             </div>
@@ -169,13 +172,13 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
           <div className="relative z-10 w-full">
             <label className="flex h-[58px] items-center gap-3 rounded-full border border-white/50 bg-white/15 px-5 shadow-[0_12px_30px_rgba(0,40,36,0.18)] backdrop-blur-md transition focus-within:bg-white/20 focus-within:ring-2 focus-within:ring-card/40">
               <Search className="h-6 w-6 shrink-0 text-white" />
-              <input
+              <Input
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search brands (e.g. Samsung, Apple, Nike...)"
                 aria-label="Search brands"
-                className="w-full min-w-0 bg-transparent text-sm font-medium text-white outline-none placeholder:text-primary/90"
+                className="h-auto border-0 px-0 shadow-none focus-visible:ring-0 dark:bg-transparent w-full min-w-0 bg-transparent text-sm font-medium text-white outline-none placeholder:text-primary/90"
               />
               {searchQuery && (
                 <Button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search" variant="ghost" size="icon">
@@ -189,7 +192,7 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
 
       <main className="mx-auto max-w-[1720px] px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 text-lg font-extrabold tracking-tight text-foreground">
+          <div className="flex items-center gap-3 text-lg font-bold tracking-tight text-foreground">
             <Layers className="h-7 w-7 text-primary" />
             <span>Showing {filteredAndSortedBrands.length} Brands</span>
           </div>
@@ -223,30 +226,30 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
         <div className="grid items-start gap-6 lg:grid-cols-[228px_minmax(0,1fr)]">
           <aside className="overflow-hidden rounded-2xl border border-primary/30 bg-card shadow-[0_5px_18px_rgba(0,128,120,0.07)]">
             <div className="flex items-center justify-between bg-gradient-to-r from-brand-accent to-brand-accent px-4 py-3 text-brand-foreground">
-              <span className="text-sm font-extrabold">Filter Brands</span>
+              <span className="text-sm font-bold">Filter Brands</span>
               <Filter className="h-4 w-4" />
             </div>
             <div className="p-4">
-              <div className="mb-3 flex items-center gap-2 text-sm font-extrabold text-foreground">
+              <div className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground">
                 <Grid2X2 className="h-4 w-4 text-primary" /> Category
               </div>
               <div className="space-y-2.5">
                 {categoryOptions.map(([category, count]) => (
-                  <label key={category} className="flex cursor-pointer items-center gap-2.5 text-[13px] text-primary hover:text-primary">
+                  <label key={category} className="flex cursor-pointer items-center gap-2.5 text-sm text-primary hover:text-primary">
                     <Checkbox checked={selectedCategories.includes(category)} onCheckedChange={() => toggleValue(category, selectedCategories, setSelectedCategories)} />
                     <span className="min-w-0 flex-1">{category}</span>
-                    <span className="text-[11px] text-primary">({count})</span>
+                    <span className="text-2xs text-primary">({count})</span>
                   </label>
                 ))}
               </div>
 
               <div className="my-5 border-t border-border" />
-              <div className="mb-3 flex items-center gap-2 text-sm font-extrabold text-foreground">
+              <div className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground">
                 <Star className="h-4 w-4 fill-primary text-primary" /> Popular Brands
               </div>
               <div className="space-y-2.5">
                 {popularBrands.map((brand) => (
-                  <label key={brand.id} className="flex cursor-pointer items-center gap-2.5 text-[13px] text-primary hover:text-primary">
+                  <label key={brand.id} className="flex cursor-pointer items-center gap-2.5 text-sm text-primary hover:text-primary">
                     <Checkbox checked={selectedPopularBrands.includes(brand.name)} onCheckedChange={() => toggleValue(brand.name, selectedPopularBrands, setSelectedPopularBrands)} />
                     <span>{brand.name}</span>
                   </label>
@@ -264,9 +267,9 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-card/90 text-primary shadow-md">
                   <ShoppingBag className="h-8 w-8" />
                 </div>
-                <div className="text-sm font-black leading-tight">Shop Trusted<br />Brands Only</div>
+                <div className="text-sm font-bold leading-tight">Shop Trusted<br />Brands Only</div>
               </div>
-              <div className="relative mt-3 flex items-center gap-1.5 text-[10px] font-bold text-brand-foreground/95">
+              <div className="relative mt-3 flex items-center gap-1.5 text-2xs font-bold text-brand-foreground/95">
                 <ShieldCheck className="h-3.5 w-3.5" /> Quality You Can Trust
               </div>
             </div>
@@ -298,18 +301,18 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
                               {logo ? (
                                 <img src={logo} alt={brand.name} referrerPolicy="no-referrer" className="h-10 max-w-[118px] object-contain object-left mix-blend-multiply" />
                               ) : (
-                                <span className="font-display text-xl font-black tracking-tight text-primary">{brand.wordmark || brand.name}</span>
+                                <span className="font-display text-xl font-bold tracking-tight text-primary">{brand.wordmark || brand.name}</span>
                               )}
                             </div>
-                            <h2 className="font-display text-[15px] font-extrabold leading-tight text-primary transition-colors group-hover:text-primary">{brand.name}</h2>
-                            <p className="mt-1 line-clamp-2 text-[11px] leading-[1.4] text-primary">{brand.description}</p>
-                            <p className="mt-1 text-[10px] font-semibold text-primary">{formatCount(brand.soldQuantity)} sold</p>
+                            <h2 className="font-display text-base font-bold leading-tight text-primary transition-colors group-hover:text-primary">{brand.name}</h2>
+                            <p className="mt-1 line-clamp-2 text-2xs leading-[1.4] text-primary">{brand.description}</p>
+                            <p className="mt-1 text-2xs font-semibold text-primary">{formatCount(brand.soldQuantity)} sold</p>
                           </div>
                           <div className="mt-3 flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1.5 text-[10px] font-semibold text-primary">
+                            <Badge variant="secondary" >
                               <ShoppingCart className="h-3.5 w-3.5 text-primary" />
                               {formatCount(brand.productsCount)}+ Products
-                            </span>
+                            </Badge>
                             <Button type="button" onClick={(event) => { event.stopPropagation(); handleSelect(brand.name); }} size="sm">
                               View Brand <ArrowRight data-icon="inline-end" />
                             </Button>
@@ -321,12 +324,12 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
                           <div className="absolute inset-0 bg-gradient-to-r from-muted/30 via-transparent to-card/10" />
                         </div>
                         {featured && (
-                          <span className="absolute right-3 top-0 z-20 inline-flex -translate-y-px items-center gap-1 rounded-b-xl bg-gradient-to-r from-brand-accent to-brand-accent px-3 py-1.5 text-[10px] font-extrabold text-brand-foreground shadow-md">
+                          <span className="absolute right-3 top-0 z-20 inline-flex -translate-y-px items-center gap-1 rounded-b-xl bg-gradient-to-r from-brand-accent to-brand-accent px-3 py-1.5 text-2xs font-bold text-brand-foreground shadow-md">
                             {index === 0 ? <Star className="h-3 w-3 fill-current" /> : <ShieldCheck className="h-3 w-3" />}
                             {index === 0 ? 'Popular' : 'Top Brand'}
                           </span>
                         )}
-                        <div className="absolute bottom-3 right-3 z-10 rounded-full border border-white/80 bg-card/85 px-2 py-1 text-[9px] font-bold text-primary shadow-sm backdrop-blur-sm">
+                        <div className="absolute bottom-3 right-3 z-10 rounded-full border border-white/80 bg-card/85 px-2 py-1 text-2xs font-bold text-primary shadow-sm backdrop-blur-sm">
                           <Globe className="mr-1 inline h-3 w-3 text-primary" />{brand.origin}
                         </div>
                       </div>
@@ -335,14 +338,20 @@ export const BrandsPage: React.FC<BrandsPageProps> = ({
                 })}
               </div>
             ) : (
-              <div className="rounded-2xl border border-border bg-card px-6 py-16 text-center shadow-sm">
-                <Search className="mx-auto mb-4 h-10 w-10 text-primary" />
-                <h3 className="text-lg font-bold text-primary">No Brands Found</h3>
-                <p className="mt-2 text-sm text-primary">No brands match your current search or filters.</p>
-                <Button type="button" onClick={() => { setSearchQuery(''); setSelectedCategories([]); setSelectedPopularBrands([]); }} size="lg" className="mt-5">
+              <Empty className="rounded-2xl border border-border bg-card">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Search />
+</EmptyMedia>
+<EmptyTitle>No Brands Found</EmptyTitle>
+<EmptyDescription>No brands match your current search or filters.</EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button type="button" onClick={() => { setSearchQuery(''); setSelectedCategories([]); setSelectedPopularBrands([]); }} size="lg" className="mt-5">
                   Reset Filters
                 </Button>
-              </div>
+</EmptyContent>
+</Empty>
             )}
           </section>
         </div>

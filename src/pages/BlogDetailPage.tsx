@@ -11,6 +11,8 @@ import {
 import { OptimizedImage } from '../components/OptimizedImage';
 import { BlogCard } from '../components/BlogCard';
 import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
+import { Spinner } from '../components/ui/spinner';
 
 interface BlogDetailPageProps {
   slug: string;
@@ -91,7 +93,7 @@ export const BlogDetailPage: React.FC<BlogDetailPageProps> = ({ slug, onNavigate
   if (loading) {
     return (
       <div className="min-h-[65vh] flex flex-col items-center justify-center gap-3 text-muted-foreground bg-muted/40">
-        <Loader2 className="w-7 h-7 animate-spin text-primary" />
+        <Spinner className="w-7 h-7 text-primary" />
         <span className="text-xs font-semibold">Loading article...</span>
       </div>
     );
@@ -100,7 +102,7 @@ export const BlogDetailPage: React.FC<BlogDetailPageProps> = ({ slug, onNavigate
   if (notFound || !blog) {
     return (
       <div className="min-h-[65vh] bg-muted/40 flex items-center justify-center px-4 py-16">
-        <div className="max-w-md w-full bg-card rounded-2xl border border-border p-8 text-center space-y-4 shadow-sm">
+        <Card className="block max-w-md w-full p-8 text-center space-y-4 gap-0 overflow-visible">
           <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto">
             <BookOpen className="w-6 h-6" />
           </div>
@@ -116,7 +118,7 @@ export const BlogDetailPage: React.FC<BlogDetailPageProps> = ({ slug, onNavigate
             <ArrowLeft data-icon="inline-start" />
             <span>Back to Blog</span>
           </Button>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -158,7 +160,7 @@ export const BlogDetailPage: React.FC<BlogDetailPageProps> = ({ slug, onNavigate
             </time>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-foreground tracking-tight leading-[1.18] font-display">
+          <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-bold text-foreground tracking-tight leading-[1.18] font-display">
             {blog.title}
           </h1>
 
@@ -184,7 +186,7 @@ export const BlogDetailPage: React.FC<BlogDetailPageProps> = ({ slug, onNavigate
 
         {/* Formatted Editorial Blog Content */}
         <div
-          className="max-w-[780px] mx-auto text-[16px] sm:text-[17px] leading-[1.8] text-foreground [&_h2]:font-display [&_h2]:text-2xl sm:[&_h2]:text-[28px] [&_h2]:font-bold [&_h2]:text-foreground [&_h2]:mt-10 [&_h2]:mb-4 [&_h2]:tracking-tight [&_h3]:font-display [&_h3]:text-xl sm:[&_h3]:text-[22px] [&_h3]:font-bold [&_h3]:text-foreground [&_h3]:mt-8 [&_h3]:mb-3 [&_p]:my-5 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-5 [&_ul]:space-y-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-5 [&_ol]:space-y-2 [&_li]:leading-relaxed [&_strong]:font-bold [&_strong]:text-foreground [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_a]:font-semibold hover:[&_a]:text-primary [&_img]:w-full [&_img]:rounded-xl [&_img]:my-7 [&_img]:border [&_img]:border-border [&_blockquote]:my-6 [&_blockquote]:px-5 [&_blockquote]:py-4 [&_blockquote]:rounded-xl [&_blockquote]:bg-muted [&_blockquote]:text-foreground [&_blockquote]:italic"
+          className="max-w-[780px] mx-auto text-base sm:text-[17px] leading-[1.8] text-foreground [&_h2]:font-display [&_h2]:text-2xl sm:[&_h2]:text-[28px] [&_h2]:font-bold [&_h2]:text-foreground [&_h2]:mt-10 [&_h2]:mb-4 [&_h2]:tracking-tight [&_h3]:font-display [&_h3]:text-xl sm:[&_h3]:text-[22px] [&_h3]:font-bold [&_h3]:text-foreground [&_h3]:mt-8 [&_h3]:mb-3 [&_p]:my-5 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-5 [&_ul]:space-y-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-5 [&_ol]:space-y-2 [&_li]:leading-relaxed [&_strong]:font-bold [&_strong]:text-foreground [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_a]:font-semibold hover:[&_a]:text-primary [&_img]:w-full [&_img]:rounded-xl [&_img]:my-7 [&_img]:border [&_img]:border-border [&_blockquote]:my-6 [&_blockquote]:px-5 [&_blockquote]:py-4 [&_blockquote]:rounded-xl [&_blockquote]:bg-muted [&_blockquote]:text-foreground [&_blockquote]:italic"
           dangerouslySetInnerHTML={{ __html: safeHtml }}
         />
       </article>

@@ -16,6 +16,9 @@ import type { FeedNotificationItem } from '../types/marketplace';
 import { marketFeedApi } from '../services/marketFeedApi';
 import { OptimizedImage } from './OptimizedImage';
 import { Button } from './ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from './ui/empty';
+import { Spinner } from './ui/spinner';
 
 interface MarketFeedNotificationBellProps {
   userId?: string | null;
@@ -73,7 +76,6 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
 
   const refreshUnread = useCallback(async () => {
     if (!userId) {
@@ -126,17 +128,6 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
     }
   }, [isOpen, userId, loadNotifications]);
 
-  useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    if (isOpen) {
-      document.addEventListener('mousedown', handleOutsideClick);
-    }
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [isOpen]);
 
   const handleNotificationClick = async (item: FeedNotificationItem) => {
     if (!item.isRead) {
@@ -158,18 +149,12 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
   };
 
   return (
-    <div ref={containerRef} className="relative shrink-0">
-      <Button
+    <div  className="relative shrink-0">
+      <Popover open={isOpen} onOpenChange={(open) => (open && !userId ? onOpenAuth?.() : setIsOpen(open))}>
+<PopoverTrigger asChild>
+<Button
         type="button"
         aria-label="Market Feed Notifications"
-        aria-expanded={isOpen}
-        onClick={() => {
-          if (!userId) {
-            onOpenAuth?.();
-            return;
-          }
-          setIsOpen((prev) => !prev);
-        }}
         variant={isOpen ? 'default' : 'outline'} size="sm"
         title="Market Feed Notifications"
       >
@@ -178,7 +163,7 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
         {unreadCount > 0 && (
           <span
             data-testid="market-feed-notif-badge"
-            className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums ${
+            className={`min-w-[18px] h-[18px] px-1 rounded-full text-2xs font-bold flex items-center justify-center tabular-nums ${
               isOpen ? 'bg-card text-primary' : 'bg-primary text-primary-foreground'
             }`}
           >
@@ -186,20 +171,16 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
           </span>
         )}
       </Button>
+</PopoverTrigger>
 
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-label="Market Feed Notification Center"
-          className="absolute right-0 mt-2 w-[320px] sm:w-[370px] bg-card rounded-2xl border border-border shadow-2xl z-50 overflow-hidden"
-        >
+      <PopoverContent align="end" aria-label="Market Feed Notification Center" className="block w-[320px] sm:w-[370px] overflow-hidden p-0">
           {/* Dropdown Header */}
           <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2 bg-muted">
             <div>
-              <h4 className="text-xs font-extrabold text-foreground">
+              <h4 className="text-xs font-bold text-foreground">
                 Market Feed Notifications
               </h4>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-2xs text-muted-foreground">
                 Likes, comments, shares, polls, follows &amp; groups
               </p>
             </div>
@@ -229,22 +210,24 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
           <div className="max-h-[380px] overflow-y-auto custom-scrollbar divide-y divide-border">
             {isLoading && notifications.length === 0 ? (
               <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                <Spinner className="w-5 h-5 text-primary" />
                 <span>Loading Market Feed alerts...</span>
               </div>
             ) : notifications.length === 0 ? (
-              <div className="py-10 px-6 text-center space-y-1.5">
-                <div className="w-10 h-10 rounded-full bg-primary/8 text-primary flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-5 h-5" />
-                </div>
-                <p className="text-xs font-bold text-foreground">No Market Feed notifications yet</p>
-                <p className="text-[11px] text-muted-foreground">
+              <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<CheckCircle2 />
+</EmptyMedia>
+<EmptyTitle>No Market Feed notifications yet</EmptyTitle>
+<EmptyDescription>
                   Interactions on your posts, polls, followers, and groups appear here.
-                </p>
-              </div>
+                </EmptyDescription>
+</EmptyHeader>
+</Empty>
             ) : (
               notifications.map((item) => (
-                <button
+                <Button variant="plain" size="plain"
                   key={item.id}
                   type="button"
                   onClick={() => handleNotificationClick(item)}
@@ -275,10 +258,10 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className={`text-[11px] truncate ${
+                        className={`text-2xs truncate ${
                           item.isRead
                             ? 'font-semibold text-foreground'
-                            : 'font-extrabold text-foreground'
+                            : 'font-bold text-foreground'
                         }`}
                       >
                         {item.title}
@@ -287,14 +270,14 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
                         <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
                       )}
                     </div>
-                    <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
+                    <p className="text-2xs text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
                       {item.body}
                     </p>
-                    <span className="text-[10px] text-muted-foreground mt-1 block">
+                    <span className="text-2xs text-muted-foreground mt-1 block">
                       {formatNotifTime(item.createdAt)}
                     </span>
                   </div>
-                </button>
+                </Button>
               ))
             )}
           </div>
@@ -312,8 +295,8 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
               </Button>
             </div>
           )}
-        </div>
-      )}
+        </PopoverContent>
+</Popover>
     </div>
   );
 };

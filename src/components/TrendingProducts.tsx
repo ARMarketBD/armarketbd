@@ -58,7 +58,7 @@ export const TrendingProducts: React.FC<TrendingProductsProps> = ({
               <div className="text-xs font-bold uppercase tracking-wider text-primary hidden md:block">
                 Hot Picks This Week (7-Day Activity)
               </div>
-              <h2 className="text-lg md:text-3xl font-black text-foreground tracking-tight font-display">
+              <h2 className="text-lg md:text-3xl font-bold text-foreground tracking-tight font-display">
                 Trending Products
               </h2>
             </div>

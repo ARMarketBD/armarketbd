@@ -3,6 +3,7 @@ import { X, Printer, Download, FileText, CheckCircle2, AlertTriangle, RotateCcw 
 import { DeductionInvoiceDto } from '../services/deductionApi';
 import { useSiteBranding } from '../hooks/useSiteBranding';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { Button } from './ui/button';
 
 interface DeductionInvoiceModalProps {
   invoice: DeductionInvoiceDto | null;
@@ -89,39 +90,39 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
             </div>
             <div>
               <DialogTitle className="text-sm font-bold text-foreground">{invoice.invoiceNumber}</DialogTitle>
-              <p className="text-[11px] text-muted-foreground">Official Financial Document • AR Market BD</p>
+              <p className="text-2xs text-muted-foreground">Official Financial Document • AR Market BD</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             {canDownload && (
               <>
-                <button
+                <Button variant="plain" size="plain"
                   type="button"
                   onClick={handlePrint}
                   className="px-3 py-1.5 rounded-lg bg-card border border-border hover:bg-muted text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   Print
-                </button>
-                <button
+                </Button>
+                <Button variant="plain" size="plain"
                   type="button"
                   onClick={handleDownloadPdf}
                   className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Download PDF
-                </button>
+                </Button>
               </>
             )}
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={onClose}
               className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer"
               aria-label="Close invoice"
             >
               <X className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -139,18 +140,18 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
                 />
               ) : (
                 <div className="flex items-center gap-2">
-                  <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground font-black text-sm flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground font-bold text-sm flex items-center justify-center">
                     AR
                   </div>
-                  <span className="text-lg font-extrabold text-foreground tracking-tight">AR Market BD</span>
+                  <span className="text-lg font-bold text-foreground tracking-tight">AR Market BD</span>
                 </div>
               )}
               <p className="text-xs text-muted-foreground">Marketplace Financial Governance &amp; Seller Ledger</p>
             </div>
 
             <div className="sm:text-right space-y-1">
-              <p className="text-[11px] font-black uppercase tracking-wider text-primary">{docTitle}</p>
-              <p className="text-base font-extrabold text-foreground font-mono">{invoice.invoiceNumber}</p>
+              <p className="text-2xs font-bold uppercase tracking-wider text-primary">{docTitle}</p>
+              <p className="text-base font-bold text-foreground font-mono">{invoice.invoiceNumber}</p>
               <p className="text-xs text-muted-foreground">
                 Issued: {new Date(invoice.createdAt).toLocaleString('en-GB')}
               </p>
@@ -170,7 +171,7 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
           {/* Seller & Metadata Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-muted p-4 rounded-xl border border-border">
             <div className="space-y-1">
-              <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Seller Account Details</p>
+              <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Seller Account Details</p>
               <p className="text-sm font-bold text-foreground">{seller.storeName || seller.name || invoice.sellerName}</p>
               <p className="text-xs text-muted-foreground">Owner: {seller.name || invoice.sellerName}</p>
               <p className="text-xs text-muted-foreground font-mono">
@@ -185,7 +186,7 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
             </div>
 
             <div className="space-y-1 sm:text-right">
-              <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Transaction Reference</p>
+              <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Transaction Reference</p>
               {details.transactionId && (
                 <p className="text-xs text-foreground font-mono">
                   Transaction ID: <span className="font-bold">{details.transactionId}</span>
@@ -223,7 +224,7 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
           {/* Reason / Narrative */}
           {(details.reason || details.description || details.note) && (
             <div className="p-4 rounded-xl border border-border bg-card space-y-1.5">
-              <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+              <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                 {isReversal ? 'Reversal Reason' : isAdjustment ? 'Adjustment Note' : 'Deduction Reason'}
               </p>
               <p className="text-xs font-semibold text-foreground">{details.reason || details.note}</p>
@@ -231,7 +232,7 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
                 <p className="text-xs text-muted-foreground">{details.description}</p>
               )}
               {details.referenceDoc && (
-                <p className="text-[11px] text-muted-foreground font-mono">Reference: {details.referenceDoc}</p>
+                <p className="text-2xs text-muted-foreground font-mono">Reference: {details.referenceDoc}</p>
               )}
             </div>
           )}
@@ -273,7 +274,7 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
                   </tr>
                   <tr className="bg-primary/4">
                     <td className="px-4 py-3 font-bold text-foreground">New Available Balance</td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums font-extrabold text-primary">
+                    <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-primary">
                       {formatBDT(details.newBalance)}
                     </td>
                   </tr>
@@ -306,14 +307,14 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
                   </tr>
                   <tr className="bg-primary/4">
                     <td className="px-4 py-3 font-bold text-foreground">Remaining Outstanding Balance</td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums font-extrabold text-primary">
+                    <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-primary">
                       {formatBDT(details.remainingOutstanding)}
                     </td>
                   </tr>
                 </tbody>
               </table>
               {Array.isArray(details.linkedDeductions) && details.linkedDeductions.length > 0 && (
-                <div className="p-3 bg-muted border-t border-border text-[11px] text-muted-foreground">
+                <div className="p-3 bg-muted border-t border-border text-2xs text-muted-foreground">
                   <span className="font-bold text-foreground">Applied Against Invoices: </span>
                   {details.linkedDeductions
                     .map((ld: any) => `${ld.invoiceNumber} (${formatBDT(ld.allocated)})`)
@@ -357,7 +358,7 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
           )}
 
           {/* Footer Note */}
-          <div className="pt-4 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-muted-foreground">
+          <div className="pt-4 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-2xs text-muted-foreground">
             <span>System-generated official accounting record • AR Market BD</span>
             <span className="font-mono">Document ID: {invoice.id}</span>
           </div>

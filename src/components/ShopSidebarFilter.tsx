@@ -17,6 +17,9 @@ import {
 import { Button } from './ui/button';
 import { NativeSelect, NativeSelectOption } from './ui/native-select';
 import { Input } from './ui/input';
+import { Slider } from './ui/slider';
+import { Card } from './ui/card';
+import { Label } from './ui/label';
 
 export interface ShopSidebarFilterProps {
   pageKey?: 'shop' | 'retail' | 'wholesale' | 'import';
@@ -216,9 +219,9 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
       {/* ========================================================================= */}
       {/* 1. DYNAMIC CATEGORIES DROPDOWN BLOCK (Live Synced with Admin Panel)      */}
       {/* ========================================================================= */}
-      <div className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5">
+      <Card className="block p-4 sm:p-4.5 gap-0 overflow-visible">
         <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display flex items-center gap-1.5">
+          <h3 className="font-bold text-sm sm:text-base text-foreground font-display flex items-center gap-1.5">
             <span>Categories</span>
           </h3>
           {selectedCategory && (
@@ -234,7 +237,7 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
 
         {/* Dynamic Category Dropdown Menu */}
         <div className="relative">
-          <NativeSelect
+          <NativeSelect aria-label="Category"
             value={selectedCategory || ''}
             onChange={(e) => onSelectCategory(e.target.value ? e.target.value : null)}
             className="w-full"
@@ -272,83 +275,38 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
             </Button>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* ========================================================================= */}
       {/* 2. PRICE RANGE FILTER BLOCK                                               */}
       {/* ========================================================================= */}
-      <div className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5">
+      <Card className="block p-4 sm:p-4.5 gap-0 overflow-visible">
         <div className="border-b border-primary/20 pb-2.5 mb-3.5">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
+          <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
             Price Range
           </h3>
         </div>
 
         {/* Interactive Dual-Range Slider Track & Draggable Handles matching screenshot */}
-        <div className="relative py-3 px-1 mb-2">
-          {/* Base Background Bar */}
-          <div className="h-1.5 w-full bg-accent rounded-full relative">
-            {/* Active Teal Track between min and max */}
-            <div
-              className="absolute top-0 bottom-0 bg-primary rounded-full transition-all"
-              style={{
-                left: `${minPercent}%`,
-                width: `${Math.max(2, maxPercent - minPercent)}%`,
-              }}
-            />
-          </div>
-
-          {/* Min Handle Range Input */}
-          <input
-            type="range"
-            min="0"
-            max={maxPossiblePrice}
-            step="50"
-            value={sliderMin}
-            onChange={(e) => handleMinSlider(Number(e.target.value))}
-            className={`absolute inset-0 w-full h-full appearance-none bg-transparent pointer-events-none cursor-pointer ${
-              sliderMin > maxPossiblePrice - 1000 ? 'z-30' : 'z-20'
-            }
-              [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none
-              [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full
-              [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-primary-foreground
-              [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing
-              [&::-webkit-slider-thumb]:hover:scale-110 [&::-webkit-slider-thumb]:transition-transform
-              [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:h-5
-              [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-primary [&::-moz-range-thumb]:border-2
-              [&::-moz-range-thumb]:border-primary-foreground [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-grab`}
-            title={`Min Price: ৳${sliderMin}`}
-          />
-
-          {/* Max Handle Range Input */}
-          <input
-            type="range"
-            min="0"
-            max={maxPossiblePrice}
-            step="50"
-            value={sliderMax}
-            onChange={(e) => handleMaxSlider(Number(e.target.value))}
-            className="absolute inset-0 w-full h-full appearance-none bg-transparent pointer-events-none z-20 cursor-pointer
-              [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none
-              [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full
-              [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-primary-foreground
-              [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing
-              [&::-webkit-slider-thumb]:hover:scale-110 [&::-webkit-slider-thumb]:transition-transform
-              [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:h-5
-              [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-primary [&::-moz-range-thumb]:border-2
-              [&::-moz-range-thumb]:border-primary-foreground [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-grab"
-            title={`Max Price: ৳${sliderMax}`}
-          />
-        </div>
+        <Slider
+          min={0}
+          max={maxPossiblePrice}
+          step={50}
+          minStepsBetweenThumbs={1}
+          value={[sliderMin, sliderMax]}
+          onValueChange={([min, max]) => (min !== sliderMin ? handleMinSlider(min) : handleMaxSlider(max))}
+          aria-label="Price range"
+          className="mb-2 py-3"
+        />
 
         {/* Min / Max Input Fields */}
         <form onSubmit={handleApplyPrice} className="space-y-3">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[10px] font-semibold text-muted-foreground mb-1">
+              <Label htmlFor="shop-sidebar-filter-min" className="block text-2xs font-semibold text-muted-foreground mb-1">
                 Min
-              </label>
-              <Input
+              </Label>
+              <Input id="shop-sidebar-filter-min"
                 type="number"
                 min="0"
                 max={maxPossiblePrice}
@@ -359,10 +317,10 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
               />
             </div>
             <div>
-              <label className="block text-[10px] font-semibold text-muted-foreground mb-1">
+              <Label htmlFor="shop-sidebar-filter-max" className="block text-2xs font-semibold text-muted-foreground mb-1">
                 Max
-              </label>
-              <Input
+              </Label>
+              <Input id="shop-sidebar-filter-max"
                 type="number"
                 min="0"
                 max={maxPossiblePrice}
@@ -382,14 +340,14 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
             Apply Filter
           </Button>
         </form>
-      </div>
+      </Card>
 
       {/* ========================================================================= */}
       {/* 3. BRANDS FILTER BLOCK (Live Synced with Admin Panel)                      */}
       {/* ========================================================================= */}
-      <div className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5">
+      <Card className="block p-4 sm:p-4.5 gap-0 overflow-visible">
         <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
+          <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
             Brands
           </h3>
           {selectedBrand && (
@@ -405,7 +363,7 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
 
         {/* All Brands Dropdown Menu */}
         <div className="relative">
-          <NativeSelect
+          <NativeSelect aria-label="All Brands"
             value={selectedBrand}
             onChange={(e) => onSelectBrand(e.target.value)}
             className="w-full"
@@ -422,18 +380,18 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
             ))}
           </NativeSelect>
         </div>
-      </div>
+      </Card>
 
       {/* ========================================================================= */}
       {/* 4. SUPPLIER LOCATION & CASCADING DISTRICT FILTER BLOCK (Central DB)       */}
       {/* ========================================================================= */}
       {(showCountry || showDistrict || showThana) && (
-        <div
+        <Card
           data-testid="sidebar-location-filter"
-          className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5"
+          className="block p-4 sm:p-4.5 gap-0 overflow-visible"
         >
           <div className="border-b border-primary/20 pb-2.5 mb-2.5 flex items-center justify-between">
-            <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
+            <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
               Supplier Location
             </h3>
             {(selectedCountry || selectedCity || selectedThana) && (
@@ -454,7 +412,7 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
           {/* Step 1: Select Country */}
           {showCountry && (
             <div className="mb-3">
-              <label className="block text-[11px] font-bold text-muted-foreground mb-1.5">
+              <label className="block text-2xs font-bold text-muted-foreground mb-1.5">
                 Select Country
               </label>
               <div className="relative">
@@ -484,7 +442,7 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
           {showDistrict && (!showCountry || (selectedCountry && availableDistricts.length > 0)) && (
             <div className={showCountry ? 'pt-2 border-t border-border animate-in fade-in slide-in-from-top-1 duration-200' : ''}>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-[11px] font-bold text-muted-foreground flex items-center gap-1">
+                <label className="block text-2xs font-bold text-muted-foreground flex items-center gap-1">
                   <MapPin className="w-3 h-3 text-primary" />
                   <span>
                     {selectedCountry ? `Select District (${selectedCountry})` : 'Select District'}
@@ -525,7 +483,7 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
                   ))}
                 </NativeSelect>
               </div>
-              <p className="mt-1.5 text-[10px] text-muted-foreground leading-tight">
+              <p className="mt-1.5 text-2xs text-muted-foreground leading-tight">
                 {selectedCity
                   ? `Filtering suppliers located strictly in ${selectedCity}${selectedCountry ? `, ${selectedCountry}` : ''}`
                   : selectedCountry
@@ -538,7 +496,7 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
           {/* Step 3: Optional Thana (Enabled only when Location Display Settings turns Thana ON) */}
           {showThana && selectedCity && availableThanas.length > 0 && (
             <div className="pt-2.5 mt-2.5 border-t border-border animate-in fade-in slide-in-from-top-1 duration-200">
-              <label className="block text-[11px] font-bold text-muted-foreground mb-1.5">
+              <label className="block text-2xs font-bold text-muted-foreground mb-1.5">
                 Select Thana ({selectedCity})
               </label>
               <div className="relative">
@@ -558,15 +516,15 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
               </div>
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {/* ========================================================================= */}
       {/* 5. RATING FILTER BLOCK                                                    */}
       {/* ========================================================================= */}
-      <div className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5">
+      <Card className="block p-4 sm:p-4.5 gap-0 overflow-visible">
         <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
+          <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
             Rating
           </h3>
           {minRating !== null && (
@@ -630,7 +588,7 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
                 <Star className="w-3.5 h-3.5 fill-rating" />
                 <Star className="w-3.5 h-3.5 text-muted-foreground fill-muted-foreground" />
               </div>
-              <span className="text-[11px] font-semibold text-muted-foreground">
+              <span className="text-2xs font-semibold text-muted-foreground">
                 & Up
               </span>
             </div>
@@ -660,23 +618,23 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
                 <Star className="w-3.5 h-3.5 text-muted-foreground fill-muted-foreground" />
                 <Star className="w-3.5 h-3.5 text-muted-foreground fill-muted-foreground" />
               </div>
-              <span className="text-[11px] font-semibold text-muted-foreground">
+              <span className="text-2xs font-semibold text-muted-foreground">
                 & Up
               </span>
             </div>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* ========================================================================= */}
       {/* 6. SELLER LEVEL FILTER BLOCK (Bronze, Silver, Gold)                       */}
       {/* ========================================================================= */}
-      <div
+      <Card
         data-testid="sidebar-seller-level-filter"
-        className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5"
+        className="block p-4 sm:p-4.5 gap-0 overflow-visible"
       >
         <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
+          <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
             Seller Level
           </h3>
           {selectedSellerLevel !== 'all' && (
@@ -694,7 +652,7 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
           {SELLER_LEVEL_OPTIONS.map((option) => {
             const isSelected = selectedSellerLevel === option.value;
             return (
-              <button
+              <Button variant="plain" size="plain"
                 key={option.value}
                 type="button"
                 role="radio"
@@ -719,25 +677,25 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
                 <span
                   className={`text-xs ${
                     isSelected
-                      ? 'font-extrabold text-primary'
+                      ? 'font-bold text-primary'
                       : 'font-semibold text-foreground group-hover:text-foreground'
                   }`}
                 >
                   {option.label}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
-      </div>
+      </Card>
 
       {/* ========================================================================= */}
       {/* 7. VENDOR TYPE FILTER BLOCK                                               */}
       {/* ========================================================================= */}
       {!hideVendorType && (
-        <div className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5">
+        <Card className="block p-4 sm:p-4.5 gap-0 overflow-visible">
           <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
-            <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
+            <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
               Vendor Type
             </h3>
             {selectedVendorType !== 'all' && (
@@ -783,7 +741,7 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
                   <span
                     className={`text-xs ${
                       isSelected
-                        ? 'font-extrabold text-primary'
+                        ? 'font-bold text-primary'
                         : 'font-semibold text-foreground group-hover:text-foreground'
                     }`}
                   >
@@ -793,7 +751,7 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
               );
             })}
           </div>
-        </div>
+        </Card>
       )}
 
       {/* ========================================================================= */}

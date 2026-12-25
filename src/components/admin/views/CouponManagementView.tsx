@@ -40,6 +40,11 @@ import { Input } from '../../ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Switch } from '../../ui/switch';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../../ui/empty';
+import { Label } from '../../ui/label';
 
 interface CouponManagementViewProps {
   onShowToast: (message: string) => void;
@@ -360,16 +365,16 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
   return (
     <div className="space-y-6">
       {/* 1. Header Banner with "Add New Coupon" Button (Requirement 1) */}
-      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <Card className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-visible">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-primary bg-primary/8 px-2 py-0.5 rounded">
+            <Badge variant="soft" >
               Marketplace & E-commerce
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-[10px] uppercase font-bold tracking-wider text-primary bg-primary/8 px-2.5 py-0.5 rounded-full border border-primary/30">
+            </Badge>
+            <Badge variant="soft" >
               <Sparkles className="w-3 h-3 text-primary" />
               Smart Retention Ecosystem
-            </span>
+            </Badge>
           </div>
           <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
             <TicketPercent className="w-5 h-5 text-primary" />
@@ -393,57 +398,57 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
             </Button>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* 2. Key Metrics Overview (4 Metric Cards) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-card rounded-2xl p-4 border border-border shadow-xs">
+        <Card className="block p-4 gap-0 overflow-visible">
           <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>Total Coupons</span>
             <Tag className="w-4 h-4 text-primary" />
           </div>
-          <div className="text-2xl font-black text-foreground mt-2 font-mono">
+          <div className="text-2xl font-bold text-foreground mt-2 font-mono">
             {coupons.length}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1">Configured in ecosystem</p>
-        </div>
+          <p className="text-2xs text-muted-foreground mt-1">Configured in ecosystem</p>
+        </Card>
 
         <div className="bg-card rounded-2xl p-4 border border-primary/30 shadow-xs bg-gradient-to-br from-card to-primary/5">
           <div className="flex items-center justify-between text-xs font-semibold text-primary">
             <span>Active Campaigns</span>
             <CheckCircle2 className="w-4 h-4 text-primary" />
           </div>
-          <div className="text-2xl font-black text-foreground mt-2 font-mono">
+          <div className="text-2xl font-bold text-foreground mt-2 font-mono">
             {activeCount}
           </div>
-          <p className="text-[11px] text-primary mt-1">Live & claimable by buyers</p>
+          <p className="text-2xs text-primary mt-1">Live & claimable by buyers</p>
         </div>
 
-        <div className="bg-card rounded-2xl p-4 border border-border shadow-xs">
+        <Card className="block p-4 gap-0 overflow-visible">
           <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>Redemption Volume</span>
             <Users className="w-4 h-4 text-success" />
           </div>
-          <div className="text-2xl font-black text-foreground mt-2 font-mono">
+          <div className="text-2xl font-bold text-foreground mt-2 font-mono">
             {totalUses}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1">Successful checkout uses</p>
-        </div>
+          <p className="text-2xs text-muted-foreground mt-1">Successful checkout uses</p>
+        </Card>
 
-        <div className="bg-card rounded-2xl p-4 border border-border shadow-xs">
+        <Card className="block p-4 gap-0 overflow-visible">
           <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>Banner Popups</span>
             <Radio className="w-4 h-4 text-info animate-pulse" />
           </div>
-          <div className="text-2xl font-black text-foreground mt-2 font-mono">
+          <div className="text-2xl font-bold text-foreground mt-2 font-mono">
             {bannerPopupCount}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1">Live customer modals active</p>
-        </div>
+          <p className="text-2xs text-muted-foreground mt-1">Live customer modals active</p>
+        </Card>
       </div>
 
       {/* 3. Search & Filter Bar */}
-      <div className="bg-card rounded-2xl p-4 border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <Card className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 overflow-visible">
         {/* Filter Navigation Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
           {[
@@ -462,8 +467,8 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
               >
                 <span>{tab.label}</span>
                 <span
-                  className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-accent text-muted-foreground'
+                  className={`text-2xs font-bold px-1.5 py-0.2 rounded-full ${
+                    isActive ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-accent text-muted-foreground'
                   }`}
                 >
                   {tab.count}
@@ -493,18 +498,18 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
             </Button>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* 4. Coupons Ecosystem Table */}
-      <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="p-4 bg-muted border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
             <TicketPercent className="w-4 h-4 text-primary" />
-            <h3 className="text-sm font-black text-foreground uppercase tracking-wider">
+            <h3 className="text-sm font-bold text-foreground uppercase tracking-wider">
               Configured Promotional Vouchers ({filteredCoupons.length})
             </h3>
           </div>
-          <span className="text-[11px] font-bold text-muted-foreground">
+          <span className="text-2xs font-bold text-muted-foreground">
             Real-time validation engine
           </span>
         </div>
@@ -515,13 +520,18 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
             <p className="text-xs font-semibold">Loading promotional vouchers...</p>
           </div>
         ) : filteredCoupons.length === 0 ? (
-          <div className="py-16 text-center text-muted-foreground">
-            <TicketPercent className="w-10 h-10 mx-auto mb-3 text-muted-foreground" />
-            <p className="text-sm font-bold text-foreground">No matching coupons found</p>
-            <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
+          <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<TicketPercent />
+</EmptyMedia>
+<EmptyTitle>No matching coupons found</EmptyTitle>
+<EmptyDescription>
               Click &quot;Add New Coupon&quot; to configure your first retention voucher and trigger promotional popups.
-            </p>
-            {canCreate && (
+            </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+{canCreate && (
               <Button
                 type="button"
                 onClick={handleOpenCreateModal}
@@ -531,7 +541,8 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                 <span>Create Coupon</span>
               </Button>
             )}
-          </div>
+</EmptyContent>
+</Empty>
         ) : (
           <div className="overflow-x-auto">
             <Table>
@@ -553,7 +564,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     {/* Code & Value */}
                     <TableCell className="whitespace-normal">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-black text-sm text-foreground bg-muted px-2 py-0.5 rounded border border-border flex items-center gap-1.5">
+                        <span className="font-mono font-bold text-sm text-foreground bg-muted px-2 py-0.5 rounded border border-border flex items-center gap-1.5">
                           {coupon.code}
                           <Button
                             type="button"
@@ -570,7 +581,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                         </span>
                       </div>
                       <div className="mt-1 flex items-center gap-1.5">
-                        <span className="text-primary font-black text-xs">
+                        <span className="text-primary font-bold text-xs">
                           {coupon.discountType === 'percentage'
                             ? `${coupon.value}% OFF`
                             : coupon.discountType === 'fixed'
@@ -578,7 +589,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                             : 'FREE SHIPPING'}
                         </span>
                         {coupon.minPurchase > 0 && (
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-2xs text-muted-foreground">
                             (Min ৳{coupon.minPurchase})
                           </span>
                         )}
@@ -589,14 +600,14 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     <TableCell className="whitespace-normal">
                       <div className="flex flex-wrap gap-1 max-w-xs">
                         {coupon.firstOrderOnly ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-success/8 text-success border border-success/30">
+                          <Badge variant="success" >
                             <Trophy className="w-2.5 h-2.5" />
                             First Order Only
-                          </span>
+                          </Badge>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                          <Badge variant="secondary" >
                             All Eligible Accounts
-                          </span>
+                          </Badge>
                         )}
                       </div>
                     </TableCell>
@@ -606,10 +617,10 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                       <div className="font-semibold text-foreground">
                         {coupon.fundedBy}
                       </div>
-                      <div className="text-[11px] text-muted-foreground">
+                      <div className="text-2xs text-muted-foreground">
                         {coupon.categoryRestriction}
                       </div>
-                      <div className="text-[10px] text-muted-foreground">
+                      <div className="text-2xs text-muted-foreground">
                         {coupon.sellerType}
                       </div>
                     </TableCell>
@@ -629,7 +640,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                           }}
                         />
                       </div>
-                      <div className="text-[10px] text-muted-foreground mt-0.5">
+                      <div className="text-2xs text-muted-foreground mt-0.5">
                         Max 1 per account
                       </div>
                     </TableCell>
@@ -639,8 +650,8 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                       {coupon.firstOrderOnly ? (
                         <div>
                           <div className="text-success font-sans font-bold">Active until disabled</div>
-                          <div className="text-[10px] text-muted-foreground font-sans">No calendar expiry</div>
-                          <div className="text-[10px] text-primary font-sans font-semibold mt-0.5">
+                          <div className="text-2xs text-muted-foreground font-sans">No calendar expiry</div>
+                          <div className="text-2xs text-primary font-sans font-semibold mt-0.5">
                             Window: {coupon.popupDeadlineHours || 24}h
                           </div>
                         </div>
@@ -655,40 +666,40 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     {/* Banner Popup */}
                     <TableCell className="text-center whitespace-normal">
                       {coupon.status !== 'active' ? (
-                        <span className="inline-flex items-center text-[10px] font-semibold text-muted-foreground bg-muted px-2 py-0.5 rounded-full border border-border">
+                        <Badge variant="secondary" >
                           Inactive
-                        </span>
+                        </Badge>
                       ) : coupon.firstOrderOnly && coupon.promoteBannerPopup ? (
                         <div>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/8 text-primary border border-primary/30">
+                          <Badge variant="soft" >
                             <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
                             Popup Live
-                          </span>
-                          <div className="text-[10px] font-mono text-primary font-bold mt-0.5">
+                          </Badge>
+                          <div className="text-2xs font-mono text-primary font-bold mt-0.5">
                             {coupon.popupDeadlineHours || 24}h Window
                           </div>
                         </div>
                       ) : (
-                        <span className="text-[10px] text-muted-foreground">Disabled</span>
+                        <span className="text-2xs text-muted-foreground">Disabled</span>
                       )}
                     </TableCell>
 
                     {/* Status Toggle */}
                     <TableCell className="text-center whitespace-normal">
                       {coupon.status === 'expired' ? (
-                        <span
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-warning/8 text-warning border border-warning/30 shadow-2xs"
+                        <Badge variant="warning"
+                          
                           title="Status: Expired (Offer deadline passed, blocked at checkout)"
                         >
                           <span className="w-1.5 h-1.5 rounded-full bg-warning" />
                           Expired
-                        </span>
+                        </Badge>
                       ) : (
-                        <button
+                        <Button variant="plain" size="plain"
                           type="button"
                           disabled={!canEdit}
                           onClick={() => canEdit && handleToggleStatus(coupon)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold transition-all shadow-2xs ${
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-2xs font-bold transition-all shadow-2xs ${
                             canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
                           } ${
                             coupon.status === 'active'
@@ -709,7 +720,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                             }`}
                           />
                           {coupon.status === 'active' ? 'Active' : 'Inactive'}
-                        </button>
+                        </Button>
                       )}
                     </TableCell>
 
@@ -737,7 +748,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                           </Button>
                         )}
                         {!canEdit && !canDelete && (
-                          <span className="text-[11px] text-muted-foreground font-medium">View Only</span>
+                          <span className="text-2xs text-muted-foreground font-medium">View Only</span>
                         )}
                       </div>
                     </TableCell>
@@ -757,7 +768,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
           itemLabel="coupons"
           hideWhenEmpty
         />
-      </div>
+      </Card>
 
       {/* =========================================================================
           5. DEDICATED FORM MODAL (EXACTLY MATCHING THE USER SCREENSHOT - Req 2)
@@ -781,7 +792,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     {editingCoupon ? 'Configure Coupon Campaign' : 'Create Ecosystem Coupon'}
                   </DialogTitle>
                 </div>
-                <Button
+                <Button aria-label="Close"
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   variant="ghost" size="icon" className="rounded-full"
@@ -795,10 +806,10 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                 <div className={`grid grid-cols-1 ${formDiscountType === 'free_shipping' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3.5`}>
                   {/* COUPON CODE */}
                   <div>
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-primary mb-1.5">
+                    <Label htmlFor="coupon-management-coupon-code" className="block text-2xs font-bold uppercase tracking-wider text-primary mb-1.5">
                       COUPON CODE
-                    </label>
-                    <Input
+                    </Label>
+                    <Input id="coupon-management-coupon-code"
                       type="text"
                       value={formCode}
                       onChange={(e) => setFormCode(e.target.value.toUpperCase())}
@@ -810,11 +821,11 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
 
                   {/* DISCOUNT TYPE */}
                   <div>
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-primary mb-1.5">
+                    <Label htmlFor="coupon-management-discount-type" className="block text-2xs font-bold uppercase tracking-wider text-primary mb-1.5">
                       DISCOUNT TYPE
-                    </label>
+                    </Label>
                     <div className="relative">
-                      <NativeSelect
+                      <NativeSelect id="coupon-management-discount-type"
                         value={formDiscountType}
                         onChange={(e) => {
                           const val = e.target.value as any;
@@ -840,10 +851,10 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                   {/* VALUE (Automatically hidden when Free Shipping is selected) */}
                   {formDiscountType !== 'free_shipping' && (
                     <div className="animate-fade-in">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-primary mb-1.5">
+                      <Label htmlFor="coupon-management-value" className="block text-2xs font-bold uppercase tracking-wider text-primary mb-1.5">
                         VALUE
-                      </label>
-                      <Input
+                      </Label>
+                      <Input id="coupon-management-value"
                         type="number"
                         step="0.01"
                         min="0"
@@ -869,7 +880,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
 
                 {/* 2. CARD: RETENTION TRIGGERS */}
                 <div className="rounded-2xl border border-success/30 bg-success/4 p-4 space-y-3">
-                  <div className="flex items-center gap-1.5 text-success font-extrabold text-[11px] uppercase tracking-wider">
+                  <div className="flex items-center gap-1.5 text-success font-bold text-2xs uppercase tracking-wider">
                     <Trophy className="w-3.5 h-3.5 text-success" />
                     <span>RETENTION TRIGGERS</span>
                   </div>
@@ -884,56 +895,37 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                       <div className="text-xs font-bold text-foreground flex items-center gap-1.5 flex-wrap">
                         <span>First Order Only</span>
                         {formFirstOrderOnly && (
-                          <span className="text-[9px] font-black uppercase text-primary bg-primary/8 px-1.5 py-0.5 rounded-full border border-primary/30">
+                          <Badge variant="soft" >
                             New Account Offer
-                          </span>
+                          </Badge>
                         )}
                         {isFirstOrderToggleLocked && activeFirstOrderCoupon && (
-                          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase text-warning bg-warning/8 px-1.5 py-0.5 rounded-full border border-warning/30">
+                          <Badge variant="warning" >
                             <Lock className="w-2.5 h-2.5" />
                             Locked ({activeFirstOrderCoupon.code} Active)
-                          </span>
+                          </Badge>
                         )}
                       </div>
-                      <div className="text-[11px] text-muted-foreground font-medium mt-0.5">
+                      <div className="text-2xs text-muted-foreground font-medium mt-0.5">
                         Valid once for newly registered customer accounts created after this coupon launches. Calendar dates are hidden and the coupon stays active until manually disabled.
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      disabled={isFirstOrderToggleLocked}
-                      aria-disabled={isFirstOrderToggleLocked}
-                      onClick={() => {
+                    <Switch checked={formFirstOrderOnly} onCheckedChange={() => {
                         if (isFirstOrderToggleLocked) return;
                         const nextVal = !formFirstOrderOnly;
                         setFormFirstOrderOnly(nextVal);
                         if (nextVal && (!formPopupDeadlineHours || formPopupDeadlineHours === '0')) {
                           setFormPopupDeadlineHours('24');
                         }
-                      }}
-                      className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        isFirstOrderToggleLocked
-                          ? 'bg-accent cursor-not-allowed opacity-60'
-                          : formFirstOrderOnly
-                          ? 'bg-primary cursor-pointer'
-                          : 'bg-muted-foreground/30 cursor-pointer'
-                      }`}
-                      title={
+                      }} aria-label="First order only" disabled={isFirstOrderToggleLocked} title={
                         isFirstOrderToggleLocked && activeFirstOrderCoupon
                           ? `Locked: Active coupon "${activeFirstOrderCoupon.code}" already has First Order Only enabled.`
                           : 'Restrict coupon to first orders of new customer accounts created after launch'
-                      }
-                    >
-                      <span
-                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-card shadow ring-0 transition duration-200 ease-in-out ${
-                          formFirstOrderOnly ? 'translate-x-4' : 'translate-x-0'
-                        }`}
-                      />
-                    </button>
+                      } />
                   </div>
 
                   {activeFirstOrderCoupon && (
-                    <div className="p-2.5 rounded-xl bg-warning/7 border border-warning/30 text-[11px] text-warning flex items-start gap-2">
+                    <div className="p-2.5 rounded-xl bg-warning/7 border border-warning/30 text-2xs text-warning flex items-start gap-2">
                       <Lock className="w-3.5 h-3.5 text-warning shrink-0 mt-0.5" />
                       <span>
                         <strong>First Order Only Locked:</strong> Another active coupon (<strong>{activeFirstOrderCoupon.code}</strong>) already has First Order Only enabled. Turn off First Order Only on <strong>{activeFirstOrderCoupon.code}</strong> or set it to Inactive to unlock this option.
@@ -946,7 +938,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                 <div className="rounded-2xl border border-border bg-muted/50 p-4 space-y-4">
                   {/* Subhead A: FUNDING & MARKETPLACE LOGIC */}
                   <div>
-                    <div className="flex items-center gap-1.5 text-primary font-extrabold text-[11px] uppercase tracking-wider mb-2.5">
+                    <div className="flex items-center gap-1.5 text-primary font-bold text-2xs uppercase tracking-wider mb-2.5">
                       <DollarSign className="w-3.5 h-3.5 text-primary" />
                       <span>FUNDING & MARKETPLACE LOGIC</span>
                     </div>
@@ -954,11 +946,11 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       {/* Coupon Funded By */}
                       <div>
-                        <label className="block text-[10px] font-bold text-foreground mb-1">
+                        <Label htmlFor="coupon-management-coupon-funded-by" className="block text-2xs font-bold text-foreground mb-1">
                           Coupon Funded By
-                        </label>
+                        </Label>
                         <div className="relative">
-                          <NativeSelect
+                          <NativeSelect id="coupon-management-coupon-funded-by"
                             value={formFundedBy}
                             onChange={(e) => setFormFundedBy(e.target.value)}
                             className="w-full"
@@ -977,11 +969,11 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
 
                       {/* Apply For Seller Type */}
                       <div>
-                        <label className="block text-[10px] font-bold text-foreground mb-1">
+                        <Label htmlFor="coupon-management-apply-for-seller-type" className="block text-2xs font-bold text-foreground mb-1">
                           Apply For Seller Type
-                        </label>
+                        </Label>
                         <div className="relative">
-                          <NativeSelect
+                          <NativeSelect id="coupon-management-apply-for-seller-type"
                             value={formSellerType}
                             onChange={(e) => setFormSellerType(e.target.value)}
                             className="w-full"
@@ -1001,11 +993,11 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
 
                       {/* Category Restriction */}
                       <div>
-                        <label className="block text-[10px] font-bold text-foreground mb-1">
+                        <Label htmlFor="coupon-management-category-restriction" className="block text-2xs font-bold text-foreground mb-1">
                           Category Restriction
-                        </label>
+                        </Label>
                         <div className="relative">
-                          <NativeSelect
+                          <NativeSelect id="coupon-management-category-restriction"
                             value={formCategoryRestriction}
                             onChange={(e) => setFormCategoryRestriction(e.target.value)}
                             className="w-full"
@@ -1029,7 +1021,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
 
                   {/* Subhead B: USAGE LIMITS & VALIDITY */}
                   <div className="pt-2 border-t border-border">
-                    <div className="flex items-center gap-1.5 text-primary font-extrabold text-[11px] uppercase tracking-wider mb-2.5">
+                    <div className="flex items-center gap-1.5 text-primary font-bold text-2xs uppercase tracking-wider mb-2.5">
                       <Sliders className="w-3.5 h-3.5 text-primary" />
                       <span>USAGE LIMITS & VALIDITY</span>
                     </div>
@@ -1037,10 +1029,10 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     {/* 3 Numbers Row: MIN PURCHASE, MAX DISCOUNT, TOTAL USAGE LIMIT (Per User Limit enforced as 1 automatically) */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[10px] font-bold text-foreground mb-1 uppercase">
+                        <Label htmlFor="coupon-management-min-purchase" className="block text-2xs font-bold text-foreground mb-1 uppercase">
                           MIN PURCHASE
-                        </label>
-                        <Input
+                        </Label>
+                        <Input id="coupon-management-min-purchase"
                           type="number"
                           min="0"
                           value={formMinPurchase}
@@ -1051,10 +1043,10 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                       </div>
 
                       <div>
-                        <label className="block text-[10px] font-bold text-foreground mb-1 uppercase">
+                        <Label htmlFor="coupon-management-max-discount" className="block text-2xs font-bold text-foreground mb-1 uppercase">
                           MAX DISCOUNT
-                        </label>
-                        <Input
+                        </Label>
+                        <Input id="coupon-management-max-discount"
                           type="number"
                           min="0"
                           value={formMaxDiscount}
@@ -1065,10 +1057,10 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                       </div>
 
                       <div>
-                        <label className="block text-[10px] font-bold text-foreground mb-1 uppercase">
+                        <Label htmlFor="coupon-management-total-usage-limit" className="block text-2xs font-bold text-foreground mb-1 uppercase">
                           TOTAL USAGE LIMIT
-                        </label>
-                        <Input
+                        </Label>
+                        <Input id="coupon-management-total-usage-limit"
                           type="number"
                           min="1"
                           value={formTotalUsageLimit}
@@ -1082,7 +1074,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
 
                     {/* 2 Dates Row: Hidden when First Order Only is ON */}
                     {formFirstOrderOnly ? (
-                      <div className="mt-3 p-3 rounded-xl bg-primary/6 border border-primary/30 text-[11px] text-primary flex items-center gap-2">
+                      <div className="mt-3 p-3 rounded-xl bg-primary/6 border border-primary/30 text-2xs text-primary flex items-center gap-2">
                         <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
                         <span>
                           <strong>No Calendar Expiry:</strong> Start Date and Expiry Date are hidden while <strong>First Order Only</strong> is ON. This coupon remains active until manually disabled or deleted by an Admin, and max 1 redemption per account is enforced automatically.
@@ -1091,11 +1083,11 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
                         <div>
-                          <label className="block text-[10px] font-bold text-foreground mb-1">
+                          <Label htmlFor="coupon-management-start-date" className="block text-2xs font-bold text-foreground mb-1">
                             Start Date
-                          </label>
+                          </Label>
                           <div className="relative">
-                            <Input
+                            <Input id="coupon-management-start-date"
                               type="date"
                               value={formStartDate}
                               onChange={(e) => setFormStartDate(e.target.value)}
@@ -1106,11 +1098,11 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-bold text-foreground mb-1">
+                          <Label htmlFor="coupon-management-expiry-date" className="block text-2xs font-bold text-foreground mb-1">
                             Expiry Date
-                          </label>
+                          </Label>
                           <div className="relative">
-                            <Input
+                            <Input id="coupon-management-expiry-date"
                               type="date"
                               value={formExpiryDate}
                               onChange={(e) => setFormExpiryDate(e.target.value)}
@@ -1133,27 +1125,17 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                       <div className="text-xs font-bold text-foreground flex items-center gap-2">
                         <span>Promote via Banner Popup</span>
                         {formPromoteBannerPopup && (
-                          <span className="text-[10px] font-extrabold text-primary bg-card px-2 py-0.5 rounded-full border border-primary/30 shadow-2xs">
+                          <Badge variant="outline" >
                             Active
-                          </span>
+                          </Badge>
                         )}
                       </div>
-                      <div className="text-[11px] text-muted-foreground font-medium mt-0.5">
+                      <div className="text-2xs text-muted-foreground font-medium mt-0.5">
                         Show a promotional banner popup with live countdown timer on eligible new customers&apos; dashboards when First Order Only is enabled
                       </div>
                     </div>
 
-                    <Button
-                      type="button"
-                      onClick={() => setFormPromoteBannerPopup(!formPromoteBannerPopup)}
-                      variant={formPromoteBannerPopup ? 'default' : 'secondary'} size="xs" className="w-9"
-                    >
-                      <span
-                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-card shadow ring-0 transition duration-200 ease-in-out ${
-                          formPromoteBannerPopup ? 'translate-x-4' : 'translate-x-0'
-                        }`}
-                      />
-                    </Button>
+                    <Switch checked={formPromoteBannerPopup} onCheckedChange={() => setFormPromoteBannerPopup(!formPromoteBannerPopup)} aria-label="Promote with a banner popup" />
                   </div>
 
                   {/* DIRECT BANNER IMAGE UPLOAD OPTION (Visible when Toggle is ON) */}
@@ -1161,10 +1143,10 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     <div className="mt-3.5 pt-3 border-t border-primary/30 animate-fade-in space-y-2.5">
                       <div className="flex items-center justify-between">
                         <div>
-                          <label className="block text-[11px] font-black uppercase tracking-wider text-primary">
+                          <label className="block text-2xs font-bold uppercase tracking-wider text-primary">
                             Banner Popup Image Upload
                           </label>
-                          <p className="text-[10px] text-muted-foreground">
+                          <p className="text-2xs text-muted-foreground">
                             Upload a promotional image (PNG, JPG, WebP) to show directly inside the customer dashboard popup
                           </p>
                         </div>
@@ -1187,10 +1169,10 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                             <span className="text-xs font-bold text-foreground group-hover:text-primary">
                               {formBannerImage ? 'Change / Upload New Image' : 'Click to Upload Banner Image'}
                             </span>
-                            <span className="text-[10px] text-muted-foreground mt-0.5">
+                            <span className="text-2xs text-muted-foreground mt-0.5">
                               PNG, JPG, WebP (Max 5MB)
                             </span>
-                            <input
+                            <Input
                               type="file"
                               accept="image/*"
                               onChange={async (e) => {
@@ -1223,7 +1205,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                                 className="w-full h-full object-cover"
                               />
                               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                <span className="text-[10px] font-bold text-white bg-black/60 px-2 py-0.5 rounded">
+                                <span className="text-2xs font-bold text-white bg-black/60 px-2 py-0.5 rounded">
                                   Preview Active
                                 </span>
                               </div>
@@ -1231,7 +1213,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                           ) : (
                             <div className="w-full h-24 rounded-xl border border-dashed border-border bg-card/70 flex flex-col items-center justify-center text-muted-foreground text-center p-2">
                               <ImageIcon className="w-6 h-6 mb-1 text-muted-foreground" />
-                              <span className="text-[10px]">No image selected</span>
+                              <span className="text-2xs">No image selected</span>
                             </div>
                           )}
                         </div>
@@ -1242,10 +1224,10 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                   {/* Prominent Offer Validity Window (Hours) with Quick Select (24h, 48h, 72h) */}
                   <div className="mt-3.5 pt-3 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-primary">
+                      <Label htmlFor="coupon-management-offer-validity-window-hours" className="block text-2xs font-bold uppercase tracking-wider text-primary">
                         Offer Validity Window (Hours)
-                      </label>
-                      <p className="text-[10px] text-muted-foreground mt-0.5 max-w-sm">
+                      </Label>
+                      <p className="text-2xs text-muted-foreground mt-0.5 max-w-sm">
                         Set popup deadline (e.g. 24 Hours or 48 Hours). Once expired, the banner auto-vanishes from dashboard and the discount is void.
                       </p>
                     </div>
@@ -1265,7 +1247,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                       </div>
 
                       <div className="flex items-center gap-1">
-                        <Input
+                        <Input id="coupon-management-offer-validity-window-hours"
                           type="number"
                           min="1"
                           value={formPopupDeadlineHours}
@@ -1274,7 +1256,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                           required
                           className="w-16 font-mono text-center"
                         />
-                        <span className="text-[11px] font-bold text-muted-foreground">Hours</span>
+                        <span className="text-2xs font-bold text-muted-foreground">Hours</span>
                       </div>
                     </div>
                   </div>
@@ -1284,15 +1266,15 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                 <div className="pt-2 border-t border-border space-y-2">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold text-foreground">
+                      <label className="block text-2xs font-bold text-foreground">
                         Campaign Status
                       </label>
-                      <p className="text-[10px] text-muted-foreground">
+                      <p className="text-2xs text-muted-foreground">
                         Active coupons are live across platform. Inactive coupons are removed from customer dashboards and discounts are disabled.
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <button
+                      <Button variant="plain" size="plain"
                         type="button"
                         disabled={isActivateStatusLocked}
                         onClick={() => !isActivateStatusLocked && setFormStatus('active')}
@@ -1311,7 +1293,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                       >
                         <span className={`w-2 h-2 rounded-full ${formStatus === 'active' ? 'bg-success animate-pulse' : 'bg-muted-foreground/30'}`} />
                         Active
-                      </button>
+                      </Button>
                       <Button
                         type="button"
                         onClick={() => setFormStatus('inactive')}
@@ -1323,7 +1305,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     </div>
                   </div>
                   {isActivateStatusLocked && activeFirstOrderCoupon && (
-                    <p className="text-[10px] text-warning font-medium">
+                    <p className="text-2xs text-warning font-medium">
                       Cannot set this First Order Only coupon to Active while <strong>{activeFirstOrderCoupon.code}</strong> is already active. Turn off First Order Only above or deactivate <strong>{activeFirstOrderCoupon.code}</strong> first.
                     </p>
                   )}

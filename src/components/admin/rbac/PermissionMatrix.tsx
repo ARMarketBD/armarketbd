@@ -29,6 +29,8 @@ import {
 import { Input } from '../../ui/input';
 import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
+import { Badge } from '../../ui/badge';
+import { Card } from '../../ui/card';
 
 interface PermissionMatrixBaseProps {
   readOnly?: boolean;
@@ -224,22 +226,22 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
     if (!tag) return null;
     if (tag === 'from-role') {
       return (
-        <span className="ml-1 px-1 py-0.2 rounded text-[9px] font-bold bg-primary/8 text-primary border border-primary/20">
+        <Badge variant="soft" className="ml-1">
           Role
-        </span>
+        </Badge>
       );
     }
     if (tag === 'extra-grant') {
       return (
-        <span className="ml-1 px-1 py-0.2 rounded text-[9px] font-bold bg-success/8 text-success border border-success/30">
+        <Badge variant="success" className="ml-1">
           +Extra
-        </span>
+        </Badge>
       );
     }
     return (
-      <span className="ml-1 px-1 py-0.2 rounded text-[9px] font-bold bg-destructive/8 text-destructive border border-destructive/30">
+      <Badge variant="destructive" className="ml-1">
         Revoked
-      </span>
+      </Badge>
     );
   };
 
@@ -308,14 +310,14 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
       </div>
 
       {/* Permission Count Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-2xs text-muted-foreground">
         <span className="font-semibold">
           Active Granular Permissions:{' '}
-          <span className="text-primary font-black">{effectiveSelectedSet.size}</span> /{' '}
+          <span className="text-primary font-bold">{effectiveSelectedSet.size}</span> /{' '}
           {ALL_GRANULAR_PERMISSION_KEYS.length}
         </span>
         {props.mode === 'employee' && (
-          <div className="flex items-center gap-2 text-[10px]">
+          <div className="flex items-center gap-2 text-2xs">
             <span className="px-1.5 py-0.5 rounded bg-primary/8 text-primary border border-primary/20 font-bold">
               Role Default
             </span>
@@ -334,8 +336,8 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
         {filteredCategories.map((cat) => {
           const isCatExpanded = expandedCategories[cat.key];
           return (
-            <div key={cat.key} className="border border-border rounded-xl bg-card overflow-hidden shadow-2xs">
-              <button
+            <Card key={cat.key} className="block overflow-hidden gap-0 py-0">
+              <Button variant="plain" size="plain"
                 type="button"
                 onClick={() =>
                   setExpandedCategories((prev) => ({ ...prev, [cat.key]: !prev[cat.key] }))
@@ -349,14 +351,14 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                     <ChevronRight className="w-4 h-4 text-muted-foreground" />
                   )}
                   <Shield className="w-3.5 h-3.5 text-primary" />
-                  <span className="text-xs font-black uppercase tracking-wider text-foreground">
+                  <span className="text-xs font-bold uppercase tracking-wider text-foreground">
                     {cat.label}
                   </span>
-                  <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-card text-muted-foreground border border-border">
+                  <Badge variant="outline" >
                     {cat.modules.length} modules
-                  </span>
+                  </Badge>
                 </div>
-              </button>
+              </Button>
 
               {isCatExpanded && (
                 <div className="divide-y divide-border">
@@ -370,7 +372,7 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                               <LayoutDashboard className="w-4 h-4 text-primary" />
                               <div>
                                 <h4 className="text-xs font-bold text-foreground">{mod.label}</h4>
-                                <p className="text-[11px] text-muted-foreground">
+                                <p className="text-2xs text-muted-foreground">
                                   Control each of the 31 overview cards independently ({overviewSelectedCount}/31 selected)
                                 </p>
                               </div>
@@ -420,11 +422,11 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                                 );
                                 if (items.length === 0) return null;
                                 return (
-                                  <div
+                                  <Card
                                     key={grp.group}
-                                    className="bg-card rounded-xl border border-border p-3 space-y-2"
+                                    className="block p-3 space-y-2 gap-0 overflow-visible"
                                   >
-                                    <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                                    <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                                       {grp.title}
                                     </p>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -443,7 +445,7 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                                         </label>
                                       ))}
                                     </div>
-                                  </div>
+                                  </Card>
                                 );
                               })}
                             </div>
@@ -467,7 +469,7 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                               <BarChart3 className="w-4 h-4 text-primary" />
                               <div>
                                 <h4 className="text-xs font-bold text-foreground">{mod.label}</h4>
-                                <p className="text-[11px] text-muted-foreground">
+                                <p className="text-2xs text-muted-foreground">
                                   Control each of the 10 analytics modules independently ({analyticsSelectedCount}/10 selected)
                                 </p>
                               </div>
@@ -508,7 +510,7 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                           </div>
 
                           {analyticsModulesExpanded && (
-                            <div className="bg-card rounded-xl border border-border p-3">
+                            <Card className="block p-3 gap-0 overflow-visible">
                               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                 {items.map((aMod) => (
                                   <label
@@ -522,15 +524,15 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                                     />
                                     <span className="truncate font-medium">{aMod.label}</span>
                                     {aMod.isFinancial && (
-                                      <span className="px-1 py-0.2 rounded text-[9px] font-bold bg-warning/8 text-warning border border-warning/30 shrink-0">
+                                      <Badge variant="warning" className="shrink-0">
                                         Financial
-                                      </span>
+                                      </Badge>
                                     )}
                                     {renderBadge(aMod.key)}
                                   </label>
                                 ))}
                               </div>
-                            </div>
+                            </Card>
                           )}
                         </div>
                       );
@@ -551,7 +553,7 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                               <Shield className="w-4 h-4 text-primary" />
                               <div>
                                 <h4 className="text-xs font-bold text-foreground">{mod.label}</h4>
-                                <p className="text-[11px] text-muted-foreground">
+                                <p className="text-2xs text-muted-foreground">
                                   Control all 15 deduction, penalty, invoice, and reversal permissions independently ({deductionSelectedCount}/15 selected)
                                 </p>
                               </div>
@@ -580,7 +582,7 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                           </div>
 
                           {deductionPermsExpanded && (
-                            <div className="bg-card rounded-xl border border-border p-3">
+                            <Card className="block p-3 gap-0 overflow-visible">
                               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                 {items.map((perm) => (
                                   <label
@@ -597,7 +599,7 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                                   </label>
                                 ))}
                               </div>
-                            </div>
+                            </Card>
                           )}
                         </div>
                       );
@@ -636,7 +638,7 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                   })}
                 </div>
               )}
-            </div>
+            </Card>
           );
         })}
       </div>

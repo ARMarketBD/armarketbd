@@ -31,6 +31,8 @@ import { cn } from '../../../lib/utils';
 import { Input } from '../../ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
 
 type FeedStatusTab = 'all' | 'published' | 'unpublished';
 
@@ -184,7 +186,7 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
   return (
     <div className="space-y-5">
       {/* 1. Header Banner */}
-      <div className="bg-card rounded-2xl p-5 border border-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-xl bg-primary/8 text-primary flex items-center justify-center shrink-0">
             <MessageSquareShare className="w-5 h-5" />
@@ -210,51 +212,51 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
           />
           <span>Refresh</span>
         </Button>
-      </div>
+      </Card>
 
       {/* 2. Summary Stats Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-card p-4 rounded-xl border border-border shadow-2xs">
+        <Card className="block p-4 gap-0 overflow-visible">
           <p className="text-xs font-semibold text-muted-foreground">Total Feed Posts</p>
-          <p className="text-2xl font-extrabold text-foreground tabular-nums mt-1">
+          <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
             {stats.total}
           </p>
-          <span className="text-[11px] text-muted-foreground">All community & seller posts</span>
-        </div>
+          <span className="text-2xs text-muted-foreground">All community & seller posts</span>
+        </Card>
 
         <div className="bg-success/4 p-4 rounded-xl border border-success/20 shadow-2xs">
           <p className="text-xs font-semibold text-success">Published</p>
-          <p className="text-2xl font-extrabold text-success tabular-nums mt-1">
+          <p className="text-2xl font-bold text-success tabular-nums mt-1">
             {stats.published}
           </p>
-          <span className="text-[11px] text-success font-medium">
+          <span className="text-2xs text-success font-medium">
             Visible on public Market Feed
           </span>
         </div>
 
         <div className="bg-warning/4 p-4 rounded-xl border border-warning/20 shadow-2xs">
           <p className="text-xs font-semibold text-warning">Unpublished / Hidden</p>
-          <p className="text-2xl font-extrabold text-warning tabular-nums mt-1">
+          <p className="text-2xl font-bold text-warning tabular-nums mt-1">
             {stats.unpublished}
           </p>
-          <span className="text-[11px] text-warning font-medium">
+          <span className="text-2xs text-warning font-medium">
             Hidden from public feed
           </span>
         </div>
 
         <div className="bg-primary/4 p-4 rounded-xl border border-primary/20 shadow-2xs">
           <p className="text-xs font-semibold text-primary">Pinned Posts</p>
-          <p className="text-2xl font-extrabold text-primary tabular-nums mt-1">
+          <p className="text-2xl font-bold text-primary tabular-nums mt-1">
             {stats.pinned}
           </p>
-          <span className="text-[11px] text-primary font-medium">
+          <span className="text-2xs text-primary font-medium">
             Prioritized at top of stream
           </span>
         </div>
       </div>
 
       {/* 3. Status Filter Tabs & Search Toolbar */}
-      <div className="bg-card rounded-2xl p-3 border border-border shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <Card className="p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 overflow-visible">
         <div
           className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none"
           role="tablist"
@@ -273,9 +275,9 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
               >
                 <span>{tab.label}</span>
                 <span
-                  className={`text-[10px] font-black px-1.5 py-0.5 rounded-full tabular-nums ${
+                  className={`text-2xs font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
                     isActive
-                      ? 'bg-white/20 text-white'
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
                       : 'bg-accent text-foreground'
                   }`}
                 >
@@ -306,10 +308,10 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
             </Button>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* 4. Structured Moderation Data Table */}
-      <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -395,7 +397,7 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
                                   className="w-11 h-11 rounded-lg object-cover border border-border bg-muted"
                                 />
                                 {post.image_urls && post.image_urls.filter((u) => u && u.trim()).length > 1 && (
-                                  <span className="absolute -bottom-1 -right-1 px-1 py-0.2 rounded bg-black/90 text-white text-[9px] font-bold tabular-nums">
+                                  <span className="absolute -bottom-1 -right-1 px-1 py-0.2 rounded bg-black/90 text-white text-2xs font-bold tabular-nums">
                                     +{post.image_urls.filter((u) => u && u.trim()).length - 1}
                                   </span>
                                 )}
@@ -420,10 +422,10 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
                                     : post.content)}
                               </span>
                             </div>
-                            <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
+                            <p className="text-2xs text-muted-foreground line-clamp-2 leading-relaxed">
                               {post.content}
                             </p>
-                            <div className="flex items-center gap-2 text-[10px] text-muted-foreground font-mono tabular-nums pt-0.5">
+                            <div className="flex items-center gap-2 text-2xs text-muted-foreground font-mono tabular-nums pt-0.5">
                               <span>ID: {post.id}</span>
                               {post.image_url && (
                                 <span className="inline-flex items-center gap-0.5 font-sans text-muted-foreground">
@@ -451,7 +453,7 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
                               className="w-7 h-7 rounded-full object-cover border border-border shrink-0"
                             />
                           ) : (
-                            <div className="w-7 h-7 rounded-full bg-primary/8 text-primary flex items-center justify-center font-bold text-[10px] shrink-0">
+                            <div className="w-7 h-7 rounded-full bg-primary/8 text-primary flex items-center justify-center font-bold text-2xs shrink-0">
                               {(post.author_name || 'U').slice(0, 2).toUpperCase()}
                             </div>
                           )}
@@ -459,7 +461,7 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
                             <p className="font-semibold text-foreground truncate max-w-[150px]">
                               {post.author_name || 'Community User'}
                             </p>
-                            <p className="text-[10px] text-muted-foreground flex items-center gap-1 truncate max-w-[160px]">
+                            <p className="text-2xs text-muted-foreground flex items-center gap-1 truncate max-w-[160px]">
                               {post.author_store_name ? (
                                 <>
                                   <Store className="w-3 h-3 text-primary shrink-0" />
@@ -487,7 +489,7 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
                       <TableCell className="whitespace-nowrap">
                         <div className="flex flex-col items-start gap-1">
                           <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-2xs font-bold border ${
                               isUnpublished
                                 ? 'bg-warning/14 text-warning border-warning/30'
                                 : 'bg-success/14 text-success border-success/30'
@@ -507,10 +509,10 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
                           </span>
 
                           {post.is_pinned && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary/8 text-primary border border-primary/30">
+                            <Badge variant="soft" >
                               <Pin className="w-2.5 h-2.5" />
                               <span>Pinned</span>
-                            </span>
+                            </Badge>
                           )}
                         </div>
                       </TableCell>
@@ -614,7 +616,7 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
           loading={isLoading}
           hideWhenEmpty
         />
-      </div>
+      </Card>
 
       {/* Preview Modal */}
       {previewPost && (
@@ -630,7 +632,7 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
                 <MessageSquareShare className="w-5 h-5 text-primary" />
                 <DialogTitle className="font-bold text-foreground text-sm">Post Moderation Preview</DialogTitle>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setPreviewPost(null)}
                 variant="ghost" size="icon-xs"
@@ -643,14 +645,14 @@ export const FeedPostManagementView: React.FC<FeedPostManagementViewProps> = ({
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div>
                   <p className="text-xs font-bold text-foreground">{previewPost.author_name}</p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-2xs text-muted-foreground">
                     {previewPost.group || previewPost.tag || 'General Discussion'} ·{' '}
                     <span className="font-mono tabular-nums">{formatDate(previewPost.created_at)}</span>
                   </p>
                 </div>
 
                 <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-2xs font-bold border ${
                     previewPost.status === 'unpublished'
                       ? 'bg-warning/14 text-warning border-warning/30'
                       : 'bg-success/14 text-success border-success/30'

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Calendar, Download, X, Check, Filter } from 'lucide-react';
 import { DateRangeFilter } from '../../utils/csvExport';
 import { Button } from '../ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { Input } from '../ui/input';
 
 interface DateFilterExportBarProps {
@@ -34,7 +35,6 @@ export const DateFilterExportBar: React.FC<DateFilterExportBarProps> = ({
   const [endInput, setEndInput] = useState(dateRange.endDate || '');
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  const popoverRef = useRef<HTMLDivElement>(null);
 
   // Sync internal input state when external dateRange prop changes
   useEffect(() => {
@@ -44,29 +44,6 @@ export const DateFilterExportBar: React.FC<DateFilterExportBarProps> = ({
   }, [dateRange]);
 
   // Click outside listener
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleClickOutside = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
 
   const isRangeActive = Boolean(dateRange.startDate || dateRange.endDate);
 
@@ -156,12 +133,11 @@ export const DateFilterExportBar: React.FC<DateFilterExportBarProps> = ({
   return (
     <div className={`relative inline-flex items-center gap-2 ${className}`}>
       {/* 1. Date Filter Popover Trigger Button */}
-      <div className="relative" ref={popoverRef}>
-        <Button
+      <div className="relative" >
+        <Popover open={isOpen} onOpenChange={setIsOpen}>
+<PopoverTrigger asChild>
+<Button
           type="button"
-          onClick={() => setIsOpen((prev) => !prev)}
-          aria-expanded={isOpen}
-          aria-haspopup="dialog"
           variant="outline"
           title={isRangeActive ? 'Filter applied. Click to modify date range' : 'Filter records by date range'}
         >
@@ -180,10 +156,10 @@ export const DateFilterExportBar: React.FC<DateFilterExportBarProps> = ({
             </span>
           )}
         </Button>
+</PopoverTrigger>
 
         {/* Popover Dropdown Panel */}
-        {isOpen && (
-          <div className="absolute right-0 sm:right-auto sm:left-0 top-full mt-2 w-80 sm:w-88 bg-card rounded-2xl shadow-xl border border-border z-50 p-4 space-y-3.5 animate-in fade-in duration-150">
+        <PopoverContent align="start" className="block w-80 sm:w-88 p-4 space-y-3.5">
             <div className="flex items-center justify-between pb-2 border-b border-border">
               <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                 <Filter className="w-3.5 h-3.5 text-primary" />
@@ -202,7 +178,7 @@ export const DateFilterExportBar: React.FC<DateFilterExportBarProps> = ({
 
             {/* Quick Presets */}
             <div className="space-y-1">
-              <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Quick Presets</span>
+              <span className="text-2xs uppercase font-bold text-muted-foreground tracking-wider">Quick Presets</span>
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <Button
                   type="button"
@@ -246,7 +222,7 @@ export const DateFilterExportBar: React.FC<DateFilterExportBarProps> = ({
             <form onSubmit={handleApply} className="space-y-3 pt-1">
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <label htmlFor="csv-filter-start-date" className="block text-[11px] font-bold text-foreground mb-1">
+                  <label htmlFor="csv-filter-start-date" className="block text-2xs font-bold text-foreground mb-1">
                     Start Date
                   </label>
                   <Input
@@ -260,7 +236,7 @@ export const DateFilterExportBar: React.FC<DateFilterExportBarProps> = ({
                   />
                 </div>
                 <div>
-                  <label htmlFor="csv-filter-end-date" className="block text-[11px] font-bold text-foreground mb-1">
+                  <label htmlFor="csv-filter-end-date" className="block text-2xs font-bold text-foreground mb-1">
                     End Date
                   </label>
                   <Input
@@ -276,7 +252,7 @@ export const DateFilterExportBar: React.FC<DateFilterExportBarProps> = ({
               </div>
 
               {validationError && (
-                <div className="text-[11px] text-destructive bg-destructive/8 border border-destructive/30 rounded-lg px-2.5 py-1.5">
+                <div className="text-2xs text-destructive bg-destructive/8 border border-destructive/30 rounded-lg px-2.5 py-1.5">
                   {validationError}
                 </div>
               )}
@@ -308,8 +284,8 @@ export const DateFilterExportBar: React.FC<DateFilterExportBarProps> = ({
                 </div>
               </div>
             </form>
-          </div>
-        )}
+          </PopoverContent>
+</Popover>
       </div>
 
       {/* 2. Export CSV Button */}
@@ -323,7 +299,7 @@ export const DateFilterExportBar: React.FC<DateFilterExportBarProps> = ({
           <Download data-icon="inline-start" />
           <span>Export CSV</span>
           {typeof filteredCount === 'number' && (
-            <span className="text-[10px] font-mono opacity-85 px-1 py-0.2 bg-primary-foreground/20 rounded-md">
+            <span className="text-2xs font-mono opacity-85 px-1 py-0.2 bg-primary-foreground/20 rounded-md">
               {filteredCount}
             </span>
           )}

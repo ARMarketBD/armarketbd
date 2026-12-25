@@ -47,6 +47,8 @@ import { usePagination } from '../../../../hooks/usePagination';
 import PaginationControl from '../../../PaginationControl';
 import { Button } from '../../../ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
+import { Card } from '../../../ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../../../ui/empty';
 
 // ============================================================================
 // MODULE 1: BUSINESS OVERVIEW
@@ -172,7 +174,7 @@ export const BusinessOverviewDetailView: React.FC<BusinessOverviewProps> = ({
       {/* Business Health Score + Business Alerts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Weighted Business Health Score */}
-        <div className="lg:col-span-6 bg-card rounded-xl border border-border p-5 space-y-4">
+        <Card className="block lg:col-span-6 p-5 space-y-4 gap-0 overflow-visible">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -187,7 +189,7 @@ export const BusinessOverviewDetailView: React.FC<BusinessOverviewProps> = ({
               <span className={`text-xl font-bold tabular-nums block leading-none ${healthTier.color}`}>
                 {healthScore}/100
               </span>
-              <span className={`text-[10px] font-semibold uppercase tracking-wide ${healthTier.color}`}>
+              <span className={`text-2xs font-semibold uppercase tracking-wide ${healthTier.color}`}>
                 {healthTier.label}
               </span>
             </div>
@@ -210,7 +212,7 @@ export const BusinessOverviewDetailView: React.FC<BusinessOverviewProps> = ({
                   <span className="font-semibold text-foreground truncate">{f.label}</span>
                   <span className="font-bold text-foreground tabular-nums shrink-0">{f.value}</span>
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                <div className="flex items-center justify-between gap-2 text-2xs text-muted-foreground">
                   <span>Weight: {f.weight}%</span>
                   <span className="tabular-nums font-semibold text-muted-foreground">Score {f.score}/100</span>
                 </div>
@@ -223,10 +225,10 @@ export const BusinessOverviewDetailView: React.FC<BusinessOverviewProps> = ({
               </div>
             ))}
           </div>
-        </div>
+        </Card>
 
         {/* Business Alerts Panel */}
-        <div className="lg:col-span-6 bg-card rounded-xl border border-border p-5 flex flex-col">
+        <Card className="lg:col-span-6 p-5 flex flex-col gap-0 overflow-visible">
           <div className="flex items-center justify-between gap-2 mb-3">
             <div>
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -243,13 +245,17 @@ export const BusinessOverviewDetailView: React.FC<BusinessOverviewProps> = ({
           </div>
 
           {alerts.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-center py-10 px-4 border border-dashed border-border rounded-xl bg-muted/50">
-              <CheckCircle2 className="w-8 h-8 text-success mb-2" />
-              <p className="text-sm font-bold text-foreground">All Marketplace Thresholds Healthy</p>
-              <p className="text-xs text-muted-foreground mt-1 max-w-xs">
+            <Empty className="border border-dashed border-border rounded-xl">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<CheckCircle2 />
+</EmptyMedia>
+<EmptyTitle>All Marketplace Thresholds Healthy</EmptyTitle>
+<EmptyDescription>
                 No abnormal cancellation spikes, overdue shipments, or revenue drops detected in the active window.
-              </p>
-            </div>
+              </EmptyDescription>
+</EmptyHeader>
+</Empty>
           ) : (
             <div className="space-y-2.5 overflow-y-auto max-h-[360px] pr-1">
               {alerts.map((al, idx) => {
@@ -282,7 +288,7 @@ export const BusinessOverviewDetailView: React.FC<BusinessOverviewProps> = ({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-bold text-foreground">{al.title}</span>
-                          <span className="text-[11px] font-bold tabular-nums text-foreground">
+                          <span className="text-2xs font-bold tabular-nums text-foreground">
                             · {al.metricValue}
                           </span>
                         </div>
@@ -302,7 +308,7 @@ export const BusinessOverviewDetailView: React.FC<BusinessOverviewProps> = ({
               })}
             </div>
           )}
-        </div>
+        </Card>
       </div>
 
       {/* 5 Charts */}
@@ -315,8 +321,8 @@ export const BusinessOverviewDetailView: React.FC<BusinessOverviewProps> = ({
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={trendData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip />
               <Legend wrapperStyle={{ fontSize: '12px' }} />
               <Area
@@ -374,8 +380,8 @@ export const BusinessOverviewDetailView: React.FC<BusinessOverviewProps> = ({
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={orderGrowthData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip />
               <Bar dataKey="orders" name="Orders" fill={CHART_COLORS.teal} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -393,8 +399,8 @@ export const BusinessOverviewDetailView: React.FC<BusinessOverviewProps> = ({
               margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip />
               <Legend wrapperStyle={{ fontSize: '12px' }} />
               <Line type="monotone" dataKey="customers" name="New Customers" stroke={CHART_COLORS.indigo} strokeWidth={2} dot={false} />
@@ -478,27 +484,27 @@ export const SalesAnalyticsDetailView: React.FC<SalesAnalyticsProps> = ({ data, 
 
       {/* Segment Breakdown Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-card rounded-xl border border-border p-4 flex items-center justify-between">
+        <Card className="p-4 flex items-center justify-between flex-row gap-0 overflow-visible">
           <div>
             <span className="text-xs font-semibold text-muted-foreground">Retail Sales</span>
             <p className="text-lg font-bold text-foreground tabular-nums mt-0.5">{formatBdt(br.retailSales)}</p>
           </div>
           <span className="text-xs font-bold text-primary">B2C Retail</span>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4 flex items-center justify-between">
+        </Card>
+        <Card className="p-4 flex items-center justify-between flex-row gap-0 overflow-visible">
           <div>
             <span className="text-xs font-semibold text-muted-foreground">Wholesale Sales</span>
             <p className="text-lg font-bold text-foreground tabular-nums mt-0.5">{formatBdt(br.wholesaleSales)}</p>
           </div>
           <span className="text-xs font-bold text-info">B2B Bulk</span>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4 flex items-center justify-between">
+        </Card>
+        <Card className="p-4 flex items-center justify-between flex-row gap-0 overflow-visible">
           <div>
             <span className="text-xs font-semibold text-muted-foreground">Import Sales</span>
             <p className="text-lg font-bold text-foreground tabular-nums mt-0.5">{formatBdt(br.importSales)}</p>
           </div>
           <span className="text-xs font-bold text-warning">Direct Import</span>
-        </div>
+        </Card>
       </div>
 
       {/* 6 Sales Charts */}
@@ -507,8 +513,8 @@ export const SalesAnalyticsDetailView: React.FC<SalesAnalyticsProps> = ({ data, 
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={charts.dailyTrend || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Area type="monotone" dataKey="sales" name="Sales (৳)" stroke={CHART_COLORS.teal} fill={CHART_COLORS.teal} fillOpacity={0.15} strokeWidth={2} />
             </AreaChart>
@@ -519,8 +525,8 @@ export const SalesAnalyticsDetailView: React.FC<SalesAnalyticsProps> = ({ data, 
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.weeklyTrend || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Bar dataKey="sales" name="Weekly Sales (৳)" fill={CHART_COLORS.tealLight} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -531,8 +537,8 @@ export const SalesAnalyticsDetailView: React.FC<SalesAnalyticsProps> = ({ data, 
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={charts.monthlyTrend || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Line type="monotone" dataKey="sales" name="Monthly Sales (৳)" stroke={CHART_COLORS.indigo} strokeWidth={2.5} />
             </LineChart>
@@ -543,8 +549,8 @@ export const SalesAnalyticsDetailView: React.FC<SalesAnalyticsProps> = ({ data, 
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.yearlyTrend || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Bar dataKey="sales" name="Annual Sales (৳)" fill={CHART_COLORS.indigo} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -569,8 +575,8 @@ export const SalesAnalyticsDetailView: React.FC<SalesAnalyticsProps> = ({ data, 
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.byCategory || []} layout="vertical" margin={{ left: 16 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis type="number" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: '#334155' }} />
+              <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: 'var(--foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Bar dataKey="sales" name="Category Sales (৳)" fill={CHART_COLORS.teal} radius={[0, 4, 4, 0]} />
             </BarChart>
@@ -579,7 +585,7 @@ export const SalesAnalyticsDetailView: React.FC<SalesAnalyticsProps> = ({ data, 
       </div>
 
       {/* Sales Reports Table */}
-      <div className="bg-card rounded-xl border border-border overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-foreground">Sales Ledger Table</h3>
@@ -652,7 +658,7 @@ export const SalesAnalyticsDetailView: React.FC<SalesAnalyticsProps> = ({ data, 
           itemLabel="records"
           hideWhenEmpty
         />
-      </div>
+      </Card>
     </div>
   );
 };

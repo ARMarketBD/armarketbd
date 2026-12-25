@@ -3,6 +3,9 @@ import { Search, Users, FileText, Store, ArrowLeft, ShieldCheck, MapPin } from '
 import { OptimizedImage } from '../components/OptimizedImage';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
+import { Card } from '../components/ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../components/ui/empty';
+import { Badge } from '../components/ui/badge';
 
 export interface MarketFeedSearchPageProps {
   initialQuery?: string;
@@ -121,7 +124,7 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
         </div>
 
         {/* Search Header Bar */}
-        <div className="bg-card rounded-2xl border border-border p-4 sm:p-6 shadow-xs space-y-4">
+        <Card className="block p-4 sm:p-6 space-y-4 gap-0 overflow-visible">
           <form onSubmit={handleSearchSubmit} className="flex items-center gap-3">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -175,23 +178,25 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
               <span>Groups ({results.groups.length})</span>
             </Button>
           </div>
-        </div>
+        </Card>
 
         {/* Results Container */}
         {loading ? (
-          <div className="bg-card rounded-2xl border border-border p-12 text-center text-muted-foreground text-xs animate-pulse">
+          <Card className="block p-12 text-center text-muted-foreground text-xs animate-pulse gap-0 overflow-visible">
             Searching Market Feed...
-          </div>
+          </Card>
         ) : totalCount === 0 ? (
-          <div className="bg-card rounded-2xl border border-border p-12 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto">
-              <Search className="w-6 h-6" />
-            </div>
-            <h2 className="text-sm font-bold text-foreground font-display">No Results Found</h2>
-            <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+          <Empty className="bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Search />
+</EmptyMedia>
+<EmptyTitle>No Results Found</EmptyTitle>
+<EmptyDescription>
               No posts, profiles, or groups matched "{searchQuery}". Try searching with different keywords.
-            </p>
-          </div>
+            </EmptyDescription>
+</EmptyHeader>
+</Empty>
         ) : (
           <div className="space-y-6">
             {/* Profiles Section */}
@@ -202,12 +207,12 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {results.profiles.map((p) => (
-                    <div
+                    <Card
                       key={p.id}
                       onClick={() => onSelectProfile(p.id)}
-                      className="bg-card rounded-2xl border border-border p-4 hover:border-primary transition-colors cursor-pointer flex items-center gap-3.5 shadow-2xs group"
+                      className="p-4 hover:border-primary transition-colors cursor-pointer flex items-center gap-3.5 group flex-row overflow-visible"
                     >
-                      <div className="w-12 h-12 rounded-xl bg-primary/8 text-primary font-black flex items-center justify-center overflow-hidden shrink-0 border border-border">
+                      <div className="w-12 h-12 rounded-xl bg-primary/8 text-primary font-bold flex items-center justify-center overflow-hidden shrink-0 border border-border">
                         {p.avatar ? (
                           <OptimizedImage src={p.avatar} alt={p.name} className="w-full h-full object-cover" />
                         ) : (
@@ -221,10 +226,10 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
                           </h4>
                           {p.role === 'seller' && <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />}
                         </div>
-                        <p className="text-[11px] text-muted-foreground capitalize">{p.business_type || p.role}</p>
-                        {p.shop_id && <span className="font-mono text-[10px] text-muted-foreground">{p.shop_id}</span>}
+                        <p className="text-2xs text-muted-foreground capitalize">{p.business_type || p.role}</p>
+                        {p.shop_id && <span className="font-mono text-2xs text-muted-foreground">{p.shop_id}</span>}
                       </div>
-                    </div>
+                    </Card>
                   ))}
                 </div>
               </div>
@@ -238,12 +243,12 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {results.groups.map((g) => (
-                    <div
+                    <Card
                       key={g.id}
                       onClick={() => onNavigatePage('market-feed', `/market-feed?group=${encodeURIComponent(g.name)}`)}
-                      className="bg-card rounded-2xl border border-border p-4 hover:border-primary transition-colors cursor-pointer flex items-center gap-3.5 shadow-2xs group"
+                      className="p-4 hover:border-primary transition-colors cursor-pointer flex items-center gap-3.5 group flex-row overflow-visible"
                     >
-                      <div className="w-12 h-12 rounded-xl bg-primary/8 text-primary font-black flex items-center justify-center overflow-hidden shrink-0 border border-border">
+                      <div className="w-12 h-12 rounded-xl bg-primary/8 text-primary font-bold flex items-center justify-center overflow-hidden shrink-0 border border-border">
                         {g.image_url ? (
                           <OptimizedImage src={g.image_url} alt={g.name} className="w-full h-full object-cover" />
                         ) : (
@@ -254,12 +259,12 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
                         <h4 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors truncate">
                           {g.name}
                         </h4>
-                        <p className="text-[11px] text-muted-foreground truncate">{g.description}</p>
-                        <span className="text-[10px] font-semibold text-primary">
+                        <p className="text-2xs text-muted-foreground truncate">{g.description}</p>
+                        <span className="text-2xs font-semibold text-primary">
                           {g.members?.toLocaleString()} Members · {g.category}
                         </span>
                       </div>
-                    </div>
+                    </Card>
                   ))}
                 </div>
               </div>
@@ -273,10 +278,10 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
                 </h3>
                 <div className="space-y-3">
                   {results.posts.map((p) => (
-                    <div
+                    <Card
                       key={p.id}
                       onClick={() => onNavigatePage('market-feed', `/market-feed#${p.id}`)}
-                      className="bg-card rounded-2xl border border-border p-4 hover:border-primary transition-colors cursor-pointer shadow-2xs space-y-2 group"
+                      className="block p-4 hover:border-primary transition-colors cursor-pointer space-y-2 group gap-0 overflow-visible"
                     >
                       <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-full bg-primary/8 text-primary font-bold text-xs flex items-center justify-center overflow-hidden shrink-0">
@@ -290,17 +295,17 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
                           <h4 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors">
                             {p.author_name}
                           </h4>
-                          <span className="text-[10px] text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</span>
+                          <span className="text-2xs text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</span>
                         </div>
                         {p.tag && (
-                          <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/8 text-primary">
+                          <Badge variant="soft" className="ml-auto">
                             {p.tag}
-                          </span>
+                          </Badge>
                         )}
                       </div>
                       {(p.article_title || p.title) && <h5 className="text-xs font-bold text-foreground">{p.article_title || p.title}</h5>}
                       <p className="text-xs text-muted-foreground line-clamp-2">{p.content}</p>
-                    </div>
+                    </Card>
                   ))}
                 </div>
               </div>

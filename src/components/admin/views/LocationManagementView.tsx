@@ -34,6 +34,10 @@ import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { Checkbox } from '../../ui/checkbox';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../../ui/empty';
+import { Badge } from '../../ui/badge';
+import { Label } from '../../ui/label';
 
 export type LocationSectionMode =
   | 'countries'
@@ -558,24 +562,24 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
 
   if (loading) {
     return (
-      <div className="bg-card rounded-3xl border border-border p-12 flex flex-col items-center justify-center gap-3 shadow-xs">
+      <Card className="p-12 flex flex-col items-center justify-center gap-3 overflow-visible">
         <RefreshCw className="w-7 h-7 text-primary animate-spin" />
         <p className="text-xs font-bold text-muted-foreground">Loading Central Location Database...</p>
-      </div>
+      </Card>
     );
   }
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-200">
       {/* Header & Section Tabs */}
-      <div className="bg-card rounded-3xl border border-border p-6 shadow-2xs space-y-5">
+      <Card className="block p-6 space-y-5 gap-0 overflow-visible">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-2xs font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-2">
               <MapPin className="w-3.5 h-3.5" />
               <span>Central Location Management</span>
             </div>
-            <h1 className="text-2xl font-black text-foreground tracking-tight font-display">
+            <h1 className="text-2xl font-bold text-foreground tracking-tight font-display">
               Location Database & Storefront Display Control
             </h1>
             <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
@@ -616,26 +620,30 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
               );
             })}
         </div>
-      </div>
+      </Card>
 
       {!activeTabAllowed && (
-        <div className="bg-card rounded-3xl border border-destructive/30 p-8 text-center shadow-xs">
-          <Lock className="w-8 h-8 text-destructive mx-auto mb-2" />
-          <h3 className="font-extrabold text-sm text-foreground">Permission Restricted</h3>
-          <p className="text-xs text-muted-foreground mt-1">
+        <Empty className="bg-card rounded-3xl border border-destructive/30">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Lock />
+</EmptyMedia>
+<EmptyTitle>Permission Restricted</EmptyTitle>
+<EmptyDescription>
             You do not have permission to access this Location Management section. Contact a Super Admin.
-          </p>
-        </div>
+          </EmptyDescription>
+</EmptyHeader>
+</Empty>
       )}
 
       {/* ===================================================================== */}
       {/* SECTION 1: COUNTRY MANAGEMENT                                         */}
       {/* ===================================================================== */}
       {mode === 'countries' && canCountries && (
-        <div className="bg-card rounded-3xl border border-border shadow-2xs overflow-hidden">
+        <Card className="block overflow-hidden gap-0 py-0">
           <div className="p-5 border-b border-border bg-muted flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h2 className="font-extrabold text-base text-foreground flex items-center gap-2">
+              <h2 className="font-bold text-base text-foreground flex items-center gap-2">
                 <Globe className="w-4 h-4 text-primary" />
                 <span>Country Management ({countries.length} Countries)</span>
               </h2>
@@ -666,7 +674,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                 className="pl-10"
               />
             </div>
-            <NativeSelect
+            <NativeSelect aria-label="All Status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
             >
@@ -697,11 +705,11 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                 ) : (
                   filteredCountries.map((c) => (
                     <TableRow key={c.id}>
-                      <TableCell className="font-extrabold text-foreground whitespace-normal">{c.name}</TableCell>
+                      <TableCell className="font-bold text-foreground whitespace-normal">{c.name}</TableCell>
                       <TableCell className="whitespace-normal">
-                        <span className="px-2 py-0.5 rounded-md bg-muted border border-border font-mono font-bold text-foreground text-[11px]">
+                        <Badge variant="secondary" className="font-mono">
                           {c.code}
-                        </span>
+                        </Badge>
                       </TableCell>
                       <TableCell className="font-bold text-muted-foreground tabular-nums whitespace-normal">
                         {c.active_districts_count ?? 0} / {c.districts_count ?? 0} active
@@ -761,17 +769,17 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
               </TableBody>
             </Table>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* ===================================================================== */}
       {/* SECTION 2: DISTRICT MANAGEMENT                                        */}
       {/* ===================================================================== */}
       {mode === 'districts' && canDistricts && (
-        <div className="bg-card rounded-3xl border border-border shadow-2xs overflow-hidden">
+        <Card className="block overflow-hidden gap-0 py-0">
           <div className="p-5 border-b border-border bg-muted flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h2 className="font-extrabold text-base text-foreground flex items-center gap-2">
+              <h2 className="font-bold text-base text-foreground flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-primary" />
                 <span>
                   District Management ({filteredDistricts.length} Districts
@@ -806,7 +814,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
 
           <div className="p-4 border-b border-border grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+              <label className="block text-2xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 Country
               </label>
               <NativeSelect
@@ -824,7 +832,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+              <label className="block text-2xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 Search District
               </label>
               <div className="relative">
@@ -840,10 +848,10 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+              <Label htmlFor="location-management-status" className="block text-2xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 Status
-              </label>
-              <NativeSelect
+              </Label>
+              <NativeSelect id="location-management-status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as any)}
                 className="w-full"
@@ -880,7 +888,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                 ) : (
                   filteredDistricts.map((d) => (
                     <TableRow key={d.id}>
-                      <TableCell className="font-extrabold text-foreground whitespace-normal">
+                      <TableCell className="font-bold text-foreground whitespace-normal">
                         <span>{d.name}</span>
                       </TableCell>
                       <TableCell className="font-semibold text-muted-foreground whitespace-normal">
@@ -892,13 +900,13 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                       {selectedCountry?.code === 'BD' && (
                         <TableCell className="whitespace-normal">
                           {d.is_charge_configured ? (
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-primary/8 text-primary border border-primary/30 tabular-nums">
+                            <Badge variant="soft" className="tabular-nums">
                               ৳{d.base_charge}
-                            </span>
+                            </Badge>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-warning/8 text-warning border border-warning/30">
+                            <Badge variant="warning" >
                               Not Configured
-                            </span>
+                            </Badge>
                           )}
                         </TableCell>
                       )}
@@ -957,17 +965,17 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
               </TableBody>
             </Table>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* ===================================================================== */}
       {/* SECTION 3: THANA MANAGEMENT                                           */}
       {/* ===================================================================== */}
       {mode === 'thanas' && canThanas && (
-        <div className="bg-card rounded-3xl border border-border shadow-2xs overflow-hidden">
+        <Card className="block overflow-hidden gap-0 py-0">
           <div className="p-5 border-b border-border bg-muted flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h2 className="font-extrabold text-base text-foreground flex items-center gap-2">
+              <h2 className="font-bold text-base text-foreground flex items-center gap-2">
                 <Navigation className="w-4 h-4 text-primary" />
                 <span>
                   Thana Management
@@ -993,7 +1001,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
 
           <div className="p-4 border-b border-border grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+              <label className="block text-2xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 Country
               </label>
               <NativeSelect
@@ -1011,7 +1019,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+              <label className="block text-2xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 District
               </label>
               <NativeSelect
@@ -1034,7 +1042,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+              <label className="block text-2xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 Search Thana
               </label>
               <div className="relative">
@@ -1050,10 +1058,10 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+              <Label htmlFor="location-management-status-2" className="block text-2xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 Status
-              </label>
-              <NativeSelect
+              </Label>
+              <NativeSelect id="location-management-status-2"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as any)}
                 className="w-full"
@@ -1089,7 +1097,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                   filteredThanas.map((t, idx) => (
                     <TableRow key={t.id}>
                       <TableCell className="font-mono text-muted-foreground whitespace-normal">{idx + 1}</TableCell>
-                      <TableCell className="font-extrabold text-foreground whitespace-normal">{t.name}</TableCell>
+                      <TableCell className="font-bold text-foreground whitespace-normal">{t.name}</TableCell>
                       <TableCell className="font-semibold text-muted-foreground whitespace-normal">
                         {t.district_name || selectedDistrict?.name}
                       </TableCell>
@@ -1138,17 +1146,17 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
               </TableBody>
             </Table>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* ===================================================================== */}
       {/* SECTION 4: LOCATION DISPLAY SETTINGS                                  */}
       {/* ===================================================================== */}
       {mode === 'display-settings' && canDisplaySettings && (
-        <div className="bg-card rounded-3xl border border-border shadow-2xs overflow-hidden">
+        <Card className="block overflow-hidden gap-0 py-0">
           <div className="p-5 border-b border-border bg-muted flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h2 className="font-extrabold text-base text-foreground flex items-center gap-2">
+              <h2 className="font-bold text-base text-foreground flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-primary" />
                 <span>Location Display Settings</span>
               </h2>
@@ -1189,19 +1197,19 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
                   return (
                     <TableRow key={row.page_key}>
                       <TableCell className="whitespace-normal">
-                        <div className="font-extrabold text-foreground">{row.label}</div>
+                        <div className="font-bold text-foreground">{row.label}</div>
                         {isCheckout && (
-                          <span className="inline-block mt-0.5 text-[10px] font-bold text-primary">
+                          <span className="inline-block mt-0.5 text-2xs font-bold text-primary">
                             Country locked to Bangladesh automatically
                           </span>
                         )}
                       </TableCell>
                       <TableCell className="text-center whitespace-normal">
                         {isCheckout ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-muted text-muted-foreground border border-border">
+                          <Badge variant="secondary" >
                             <Lock className="w-3 h-3" />
                             <span>Hidden (BD Only)</span>
-                          </span>
+                          </Badge>
                         ) : (
                           <Button
                             type="button"
@@ -1242,7 +1250,7 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
               </TableBody>
             </Table>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* ===================================================================== */}
@@ -1258,10 +1266,10 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
           >
             <form onSubmit={handleSaveCountry} className="space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border">
-              <DialogTitle className="font-black text-base text-foreground">
+              <DialogTitle className="font-bold text-base text-foreground">
                 {editingCountry ? 'Edit Country' : 'Add New Country'}
               </DialogTitle>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setCountryModalOpen(false)}
                 variant="ghost" size="icon-xs"
@@ -1271,10 +1279,10 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-foreground mb-1">
+              <Label htmlFor="location-management-country-name" className="block text-xs font-bold text-foreground mb-1">
                 Country Name <span className="text-destructive">*</span>
-              </label>
-              <Input
+              </Label>
+              <Input id="location-management-country-name"
                 type="text"
                 required
                 value={countryNameInput}
@@ -1284,10 +1292,10 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-foreground mb-1">
+              <Label htmlFor="location-management-country-iso-code" className="block text-xs font-bold text-foreground mb-1">
                 Country ISO Code <span className="text-destructive">*</span>
-              </label>
-              <Input
+              </Label>
+              <Input id="location-management-country-iso-code"
                 type="text"
                 required
                 maxLength={5}
@@ -1336,12 +1344,12 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
           >
             <form onSubmit={handleSaveDistrict} className="space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border">
-              <DialogTitle className="font-black text-base text-foreground">
+              <DialogTitle className="font-bold text-base text-foreground">
                 {editingDistrict
                   ? 'Edit District'
                   : `Add District under ${selectedCountry?.name || ''}`}
               </DialogTitle>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setDistrictModalOpen(false)}
                 variant="ghost" size="icon-xs"
@@ -1351,10 +1359,10 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-foreground mb-1">
+              <Label htmlFor="location-management-district-name" className="block text-xs font-bold text-foreground mb-1">
                 District Name <span className="text-destructive">*</span>
-              </label>
-              <Input
+              </Label>
+              <Input id="location-management-district-name"
                 type="text"
                 required
                 value={distNameInput}
@@ -1365,10 +1373,10 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1">
+                <Label htmlFor="location-management-alternative-name" className="block text-xs font-bold text-foreground mb-1">
                   Alternative Name
-                </label>
-                <Input
+                </Label>
+                <Input id="location-management-alternative-name"
                   type="text"
                   value={distBnNameInput}
                   onChange={(e) => setDistBnNameInput(e.target.value)}
@@ -1377,10 +1385,10 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1">
+                <Label htmlFor="location-management-region-division" className="block text-xs font-bold text-foreground mb-1">
                   Region / Division
-                </label>
-                <Input
+                </Label>
+                <Input id="location-management-region-division"
                   type="text"
                   value={distDivisionInput}
                   onChange={(e) => setDistDivisionInput(e.target.value)}
@@ -1437,12 +1445,12 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
           >
             <form onSubmit={handleSaveThana} className="space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border">
-              <DialogTitle className="font-black text-base text-foreground">
+              <DialogTitle className="font-bold text-base text-foreground">
                 {editingThana
                   ? 'Edit Thana'
                   : `Add Thana under ${selectedDistrict?.name || ''}`}
               </DialogTitle>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setThanaModalOpen(false)}
                 variant="ghost" size="icon-xs"
@@ -1452,10 +1460,10 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-foreground mb-1">
+              <Label htmlFor="location-management-thana-upazila-name" className="block text-xs font-bold text-foreground mb-1">
                 Thana / Upazila Name <span className="text-destructive">*</span>
-              </label>
-              <Input
+              </Label>
+              <Input id="location-management-thana-upazila-name"
                 type="text"
                 required
                 value={thanaNameInput}

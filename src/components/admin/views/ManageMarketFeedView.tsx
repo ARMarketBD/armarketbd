@@ -46,6 +46,9 @@ import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { Textarea } from '../../ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Badge } from '../../ui/badge';
+import { Card } from '../../ui/card';
+import { Label } from '../../ui/label';
 
 interface ManageMarketFeedViewProps {
   onShowToast: (msg: string) => void;
@@ -527,31 +530,31 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
     switch (status) {
       case 'resolved':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded bg-success/8 text-success border border-success/30">
+          <Badge variant="success" >
             <CheckCircle2 className="w-3 h-3" />
             Resolved
-          </span>
+          </Badge>
         );
       case 'dismissed':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded bg-muted text-muted-foreground border border-border">
+          <Badge variant="secondary" >
             <XCircle className="w-3 h-3" />
             Dismissed
-          </span>
+          </Badge>
         );
       case 'escalated':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded bg-info/8 text-info border border-info/30">
+          <Badge variant="info" >
             <ArrowUpRight className="w-3 h-3" />
             Escalated
-          </span>
+          </Badge>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded bg-warning/8 text-warning border border-warning/30">
+          <Badge variant="warning" >
             <Clock className="w-3 h-3" />
             Pending
-          </span>
+          </Badge>
         );
     }
   };
@@ -560,27 +563,27 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
     switch (contentStatus) {
       case 'removed':
         return (
-          <span className="inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded bg-destructive/8 text-destructive border border-destructive/30">
+          <Badge variant="destructive" >
             Content Removed
-          </span>
+          </Badge>
         );
       case 'suspended':
         return (
-          <span className="inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded bg-warning/8 text-warning border border-warning/30">
+          <Badge variant="warning" >
             Content Suspended
-          </span>
+          </Badge>
         );
       case 'deleted':
         return (
-          <span className="inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded bg-foreground text-background">
+          <span className="inline-block px-1.5 py-0.5 text-2xs font-semibold rounded bg-foreground text-background">
             Deleted Permanently
           </span>
         );
       default:
         return (
-          <span className="inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded bg-primary/8 text-primary border border-primary/30">
+          <Badge variant="soft" >
             Content Visible
-          </span>
+          </Badge>
         );
     }
   };
@@ -594,7 +597,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
       <div className={compact ? 'space-y-2' : 'space-y-4'}>
         {( !compact || canEdit || canDelete ) && (
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+            <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
               Content Controls
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -657,7 +660,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
 
         {canEdit && (
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+            <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
               Reported User Controls
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -734,7 +737,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
 
         {canEdit && (
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+            <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
               Report Resolution
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -770,7 +773,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
         )}
 
         {!canEdit && !canDelete && compact && (
-          <p className="text-[11px] font-semibold text-muted-foreground">
+          <p className="text-2xs font-semibold text-muted-foreground">
             View-only access: Moderation enforcement actions require Edit or Delete permission.
           </p>
         )}
@@ -781,14 +784,14 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-card p-5 rounded-2xl border border-border shadow-2xs">
+      <Card className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-5 overflow-visible">
         <div>
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-primary/8 text-primary flex items-center justify-center border border-primary/20">
               <Flag className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg font-extrabold text-foreground font-display tracking-tight">
+              <h1 className="text-lg font-bold text-foreground font-display tracking-tight">
                 Manage Market Feed — Report Hub
               </h1>
               <p className="text-xs text-muted-foreground">
@@ -819,57 +822,57 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
             <span>Refresh</span>
           </Button>
         </div>
-      </div>
+      </Card>
 
       {/* Summary Metric Cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <div className="bg-card p-4 rounded-xl border border-border">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Post Reports</p>
-          <p className="text-2xl font-extrabold text-foreground tabular-nums mt-1">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Post Reports</p>
+          <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
             {counts.postTotal}
           </p>
-          <p className="text-[11px] text-warning font-semibold tabular-nums mt-0.5">
+          <p className="text-2xs text-warning font-semibold tabular-nums mt-0.5">
             {counts.postPending} pending
           </p>
-        </div>
+        </Card>
 
-        <div className="bg-card p-4 rounded-xl border border-border">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Comment Reports</p>
-          <p className="text-2xl font-extrabold text-foreground tabular-nums mt-1">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Comment Reports</p>
+          <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
             {counts.commentTotal}
           </p>
-          <p className="text-[11px] text-warning font-semibold tabular-nums mt-0.5">
+          <p className="text-2xs text-warning font-semibold tabular-nums mt-0.5">
             {counts.commentPending} pending
           </p>
-        </div>
+        </Card>
 
-        <div className="bg-card p-4 rounded-xl border border-border">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Escalated</p>
-          <p className="text-2xl font-extrabold text-info tabular-nums mt-1">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Escalated</p>
+          <p className="text-2xl font-bold text-info tabular-nums mt-1">
             {counts.escalated}
           </p>
-          <p className="text-[11px] text-muted-foreground font-medium mt-0.5">Higher Admin queue</p>
-        </div>
+          <p className="text-2xs text-muted-foreground font-medium mt-0.5">Higher Admin queue</p>
+        </Card>
 
-        <div className="bg-card p-4 rounded-xl border border-border">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Resolved</p>
-          <p className="text-2xl font-extrabold text-success tabular-nums mt-1">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Resolved</p>
+          <p className="text-2xl font-bold text-success tabular-nums mt-1">
             {counts.resolved}
           </p>
-          <p className="text-[11px] text-muted-foreground font-medium mt-0.5">Action completed</p>
-        </div>
+          <p className="text-2xs text-muted-foreground font-medium mt-0.5">Action completed</p>
+        </Card>
 
-        <div className="bg-card p-4 rounded-xl border border-border">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Dismissed</p>
-          <p className="text-2xl font-extrabold text-foreground tabular-nums mt-1">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Dismissed</p>
+          <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
             {counts.dismissed}
           </p>
-          <p className="text-[11px] text-muted-foreground font-medium mt-0.5">No violation found</p>
-        </div>
+          <p className="text-2xs text-muted-foreground font-medium mt-0.5">No violation found</p>
+        </Card>
       </div>
 
       {/* Main Report Hub Card */}
-      <div className="bg-card rounded-2xl border border-border shadow-2xs">
+      <Card className="block gap-0 py-0 overflow-visible">
         {/* Two Separate Tabs: Post Report & Comment Report */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 px-5 pt-4 pb-3 border-b border-border bg-muted rounded-t-2xl">
           <div className="flex items-center gap-2" role="tablist" aria-label="Report Type Tabs">
@@ -883,8 +886,8 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
               <FileText data-icon="inline-start" />
               <span>Post Report</span>
               <span
-                className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold tabular-nums ${
-                  activeTab === 'post' ? 'bg-white/20 text-white' : 'bg-muted text-foreground'
+                className={`px-1.5 py-0.5 rounded text-2xs font-bold tabular-nums ${
+                  activeTab === 'post' ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-foreground'
                 }`}
               >
                 {counts.postTotal}
@@ -901,8 +904,8 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
               <MessageSquare data-icon="inline-start" />
               <span>Comment Report</span>
               <span
-                className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold tabular-nums ${
-                  activeTab === 'comment' ? 'bg-white/20 text-white' : 'bg-muted text-foreground'
+                className={`px-1.5 py-0.5 rounded text-2xs font-bold tabular-nums ${
+                  activeTab === 'comment' ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-foreground'
                 }`}
               >
                 {counts.commentTotal}
@@ -990,11 +993,11 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                             <UserIcon className="w-3.5 h-3.5 text-primary shrink-0" />
                             <span>{report.reporter_name}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
+                          <div className="flex items-center gap-1.5 text-2xs text-muted-foreground tabular-nums">
                             <Phone className="w-3 h-3 text-muted-foreground shrink-0" />
                             <span>{report.reporter_phone || 'Not provided'}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground break-all">
+                          <div className="flex items-center gap-1.5 text-2xs text-muted-foreground break-all">
                             <Mail className="w-3 h-3 text-muted-foreground shrink-0" />
                             <span>{report.reporter_email || 'Not provided'}</span>
                           </div>
@@ -1008,35 +1011,35 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                             <UserIcon className="w-3.5 h-3.5 text-destructive shrink-0" />
                             <span>{report.reported_name}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
+                          <div className="flex items-center gap-1.5 text-2xs text-muted-foreground tabular-nums">
                             <Phone className="w-3 h-3 text-muted-foreground shrink-0" />
                             <span>{report.reported_phone || 'Not provided'}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground break-all">
+                          <div className="flex items-center gap-1.5 text-2xs text-muted-foreground break-all">
                             <Mail className="w-3 h-3 text-muted-foreground shrink-0" />
                             <span>{report.reported_email || 'Not provided'}</span>
                           </div>
                           {uState && (uState.is_banned || uState.is_suspended || uState.feed_restricted || uState.warnings_count > 0) && (
                             <div className="flex flex-wrap gap-1 pt-1">
                               {uState.is_banned && (
-                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-foreground text-background">
+                                <span className="px-1.5 py-0.5 text-2xs font-bold rounded bg-foreground text-background">
                                   Banned
                                 </span>
                               )}
                               {!uState.is_banned && uState.is_suspended && (
-                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-destructive/14 text-destructive">
+                                <Badge variant="destructive" >
                                   Suspended
-                                </span>
+                                </Badge>
                               )}
                               {uState.feed_restricted && (
-                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-warning/14 text-warning">
+                                <Badge variant="warning" >
                                   Feed Restricted
-                                </span>
+                                </Badge>
                               )}
                               {uState.warnings_count > 0 && (
-                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-warning/14 text-warning tabular-nums">
+                                <Badge variant="warning" className="tabular-nums">
                                   {uState.warnings_count} Warning{uState.warnings_count > 1 ? 's' : ''}
-                                </span>
+                                </Badge>
                               )}
                             </div>
                           )}
@@ -1047,11 +1050,11 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                       <TableCell className="min-w-[230px] max-w-[300px] whitespace-normal">
                         <p className="font-bold text-destructive">{report.reason}</p>
                         {report.details && (
-                          <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2">
+                          <p className="text-2xs text-muted-foreground mt-0.5 line-clamp-2">
                             Note: {report.details}
                           </p>
                         )}
-                        <div className="mt-1.5 p-2 rounded-lg bg-muted border border-border text-[11px] text-foreground">
+                        <div className="mt-1.5 p-2 rounded-lg bg-muted border border-border text-2xs text-foreground">
                           {report.content_title && (
                             <p className="font-bold text-foreground truncate mb-0.5">
                               {report.content_title}
@@ -1059,7 +1062,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                           )}
                           <p className="line-clamp-2">{report.content_snapshot}</p>
                           {report.content_media.length > 0 && (
-                            <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-primary">
+                            <div className="mt-1 inline-flex items-center gap-1 text-2xs font-semibold text-primary">
                               <ImageIcon className="w-3 h-3" />
                               <span>{report.content_media.length} media attached</span>
                             </div>
@@ -1073,7 +1076,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                           <div>{renderStatusBadge(report.status)}</div>
                           <div>{renderContentStatusTag(report.content_status)}</div>
                           {report.last_action && (
-                            <p className="text-[10px] text-muted-foreground">
+                            <p className="text-2xs text-muted-foreground">
                               Last: <span className="font-semibold">{report.last_action}</span>
                             </p>
                           )}
@@ -1085,7 +1088,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                         <div className="font-semibold text-foreground">
                           {formatTimestamp(report.created_at)}
                         </div>
-                        <div className="text-[10px] text-muted-foreground mt-0.5">ID: {report.id}</div>
+                        <div className="text-2xs text-muted-foreground mt-0.5">ID: {report.id}</div>
                       </TableCell>
 
                       {/* Action Buttons (Only View Content & 3-dot Menu outside; all other actions stay inside 3-dot Menu) */}
@@ -1145,7 +1148,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
           hideWhenEmpty
           className="rounded-b-2xl"
         />
-      </div>
+      </Card>
 
       {/* Portaled Complete 12-action dropdown menu (always above table/scroll containers with upward-aware placement) */}
       {(() => {
@@ -1380,13 +1383,13 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
             <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-muted">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 text-[11px] font-bold uppercase rounded bg-primary text-primary-foreground">
+                  <Badge >
                     {inspectedReport.report_type === 'comment' ? 'Comment Report' : 'Post Report'}
-                  </span>
+                  </Badge>
                   {renderStatusBadge(inspectedReport.status)}
                   {renderContentStatusTag(inspectedReport.content_status)}
                 </div>
-                <DialogTitle className="text-base font-extrabold text-foreground mt-1">
+                <DialogTitle className="text-base font-bold text-foreground mt-1">
                   Report Inspection — {inspectedReport.reason}
                 </DialogTitle>
               </div>
@@ -1405,7 +1408,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
               {/* Reporter vs Reported User Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="p-3.5 rounded-xl bg-muted border border-border space-y-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                     Reporter Information
                   </p>
                   <p className="font-bold text-foreground">{inspectedReport.reporter_name}</p>
@@ -1418,7 +1421,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                 </div>
 
                 <div className="p-3.5 rounded-xl bg-destructive/4 border border-destructive/30 space-y-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-destructive">
+                  <p className="text-2xs font-bold uppercase tracking-wider text-destructive">
                     Reported User Information
                   </p>
                   <p className="font-bold text-foreground">{inspectedReport.reported_name}</p>
@@ -1432,12 +1435,12 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
               </div>
 
               {/* Reported Content Body */}
-              <div className="p-4 rounded-xl bg-card border border-border space-y-2.5">
+              <Card className="block p-4 space-y-2.5 gap-0 overflow-visible">
                 <div className="flex items-center justify-between">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                     Reported {inspectedReport.report_type === 'comment' ? 'Comment' : 'Post'} Content
                   </p>
-                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                  <span className="text-2xs text-muted-foreground tabular-nums">
                     Post ID: {inspectedReport.post_id}
                     {inspectedReport.comment_id ? ` · Comment ID: ${inspectedReport.comment_id}` : ''}
                   </span>
@@ -1454,13 +1457,13 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                 </p>
 
                 {inspectedReport.details && (
-                  <div className="p-2.5 rounded-lg bg-warning/8 border border-warning/30 text-[11px] text-warning">
+                  <div className="p-2.5 rounded-lg bg-warning/8 border border-warning/30 text-2xs text-warning">
                     <strong>Reporter Note:</strong> {inspectedReport.details}
                   </div>
                 )}
 
                 {inspectedReport.escalation_note && (
-                  <div className="p-2.5 rounded-lg bg-info/8 border border-info/30 text-[11px] text-info">
+                  <div className="p-2.5 rounded-lg bg-info/8 border border-info/30 text-2xs text-info">
                     <strong>Escalation Note:</strong> {inspectedReport.escalation_note}
                   </div>
                 )}
@@ -1482,7 +1485,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                     ))}
                   </div>
                 )}
-              </div>
+              </Card>
 
               {/* All 12 Moderation Actions */}
               <div className="p-4 rounded-xl bg-muted border border-border">
@@ -1492,14 +1495,14 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
               {/* Action Audit History */}
               {inspectedReport.action_history.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                     Moderation Audit Trail
                   </p>
                   <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                     {inspectedReport.action_history.map((entry) => (
                       <div
                         key={entry.id}
-                        className="flex items-start justify-between gap-3 p-2.5 rounded-lg bg-muted border border-border text-[11px]"
+                        className="flex items-start justify-between gap-3 p-2.5 rounded-lg bg-muted border border-border text-2xs"
                       >
                         <div>
                           <span className="font-bold text-foreground">{entry.label}</span>
@@ -1508,7 +1511,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                             <p className="text-muted-foreground mt-0.5">{entry.note}</p>
                           )}
                         </div>
-                        <span className="text-[10px] text-muted-foreground tabular-nums whitespace-nowrap">
+                        <span className="text-2xs text-muted-foreground tabular-nums whitespace-nowrap">
                           {formatTimestamp(entry.created_at)}
                         </span>
                       </div>
@@ -1531,10 +1534,10 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <DialogTitle className="text-sm font-extrabold text-foreground">{promptState.title}</DialogTitle>
+                <DialogTitle className="text-sm font-bold text-foreground">{promptState.title}</DialogTitle>
                 <p className="text-xs text-muted-foreground mt-1">{promptState.description}</p>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setPromptState(null)}
                 variant="ghost" size="icon-xs"
@@ -1544,10 +1547,10 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-foreground">
+              <Label htmlFor="manage-market-feed-field" className="block text-xs font-bold text-foreground">
                 {promptState.inputLabel}
-              </label>
-              <Textarea
+              </Label>
+              <Textarea id="manage-market-feed-field"
                 rows={3}
                 value={promptNote}
                 onChange={(e) => setPromptNote(e.target.value)}
@@ -1563,7 +1566,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
               >
                 Cancel
               </Button>
-              <button
+              <Button variant="plain" size="plain"
                 type="button"
                 onClick={handleConfirmPrompt}
                 className={`px-4 py-2 text-xs font-bold text-white rounded-xl cursor-pointer ${
@@ -1575,7 +1578,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                 }`}
               >
                 {promptState.confirmLabel}
-              </button>
+              </Button>
             </div>
           </DialogContent>
         </Dialog>

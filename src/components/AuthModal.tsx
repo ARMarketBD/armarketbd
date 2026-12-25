@@ -22,6 +22,8 @@ import { OtpInputBoxes } from './OtpInputBoxes';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { Badge } from './ui/badge';
+import { Label } from './ui/label';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -400,7 +402,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         aria-describedby={undefined}
         className="sm:max-w-md overflow-hidden p-4 sm:p-7 flex flex-col max-h-[94vh] gap-0"
       >
-        <Button
+        <Button aria-label="Close"
           type="button"
           onClick={onClose}
           variant="ghost" size="icon-sm" className="absolute top-4 right-4"
@@ -466,16 +468,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'signin' && (
             <form onSubmit={handleLogin} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">
+                <Label htmlFor="auth-email-address-or-phone" className="block text-xs font-semibold text-foreground mb-1">
                   Email Address or Phone Number
-                </label>
+                </Label>
                 <div className="relative">
                   {isPhoneInput ? (
                     <Phone className="w-4 h-4 text-primary absolute left-3 top-1/2 -translate-y-1/2 transition-colors animate-in fade-in duration-150" />
                   ) : (
                     <Mail className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 transition-colors animate-in fade-in duration-150" />
                   )}
-                  <Input
+                  <Input id="auth-email-address-or-phone"
                     type="text"
                     required
                     value={email}
@@ -488,7 +490,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-foreground">Password</label>
+                  <Label htmlFor="auth-password" className="block text-xs font-semibold text-foreground">Password</Label>
                   <Button
                     type="button"
                     onClick={() => {
@@ -503,7 +505,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-password"
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
@@ -511,7 +513,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     placeholder="••••••••"
                     className="pl-9 pr-10"
                   />
-                  <Button
+                  <Button aria-label="Show or hide password"
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     variant="ghost" size="icon" className="absolute right-3 top-1/2 -translate-y-1/2"
@@ -542,16 +544,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <KeyRound className="w-3.5 h-3.5 text-primary" />
                   Two-Factor Security Verification
                 </p>
-                <p className="text-[11px] text-primary mt-1">
+                <p className="text-2xs text-primary mt-1">
                   Enter the 6-digit TOTP code from your Google Authenticator or Authy app.
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">
+                <Label htmlFor="auth-6-digit-authenticator-code" className="block text-xs font-semibold text-foreground mb-1">
                   6-Digit Authenticator Code
-                </label>
-                <Input
+                </Label>
+                <Input id="auth-6-digit-authenticator-code"
                   type="text"
                   maxLength={6}
                   required
@@ -591,10 +593,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'register' && (
             <form onSubmit={handleRegister} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">Full Name</label>
+                <Label htmlFor="auth-full-name" className="block text-xs font-semibold text-foreground mb-1">Full Name</Label>
                 <div className="relative">
                   <User className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-full-name"
                     type="text"
                     required
                     value={name}
@@ -606,10 +608,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">Email Address</label>
+                <Label htmlFor="auth-email-address" className="block text-xs font-semibold text-foreground mb-1">Email Address</Label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-email-address"
                     type="email"
                     required
                     value={email}
@@ -622,17 +624,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-foreground">Mobile Number</label>
-                  <span className="text-[10px] font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
+                  <Label htmlFor="auth-mobile-number" className="block text-xs font-semibold text-foreground">Mobile Number</Label>
+                  <span className="text-2xs font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
                 </div>
                 <div className="relative">
                   <div className="absolute left-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
                     <Phone className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-[11px] font-extrabold text-primary bg-primary/8 px-1.5 py-0.5 rounded border border-primary/30">
+                    <Badge variant="soft" >
                       BD +880
-                    </span>
+                    </Badge>
                   </div>
-                  <Input
+                  <Input id="auth-mobile-number"
                     type="tel"
                     required
                     maxLength={10}
@@ -642,14 +644,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     className="pl-24 font-mono"
                   />
                 </div>
-                <p className="text-[10px] text-muted-foreground mt-0.5">Prefix +880 is locked. Type remaining 10 digits (e.g. 1712345678).</p>
+                <p className="text-2xs text-muted-foreground mt-0.5">Prefix +880 is locked. Type remaining 10 digits (e.g. 1712345678).</p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">Set Password</label>
+                <Label htmlFor="auth-set-password" className="block text-xs font-semibold text-foreground mb-1">Set Password</Label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-set-password"
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
@@ -668,7 +670,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
 
                 {/* Password Strength Checklist */}
-                <div className="mt-1.5 grid grid-cols-2 gap-1 text-[10px] text-muted-foreground">
+                <div className="mt-1.5 grid grid-cols-2 gap-1 text-2xs text-muted-foreground">
                   <span className={`flex items-center gap-1 ${hasMinLength ? 'text-success font-bold' : ''}`}>
                     <CheckCircle2 className="w-3 h-3" /> Min 8 chars
                   </span>
@@ -688,10 +690,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">Confirm Password</label>
+                <Label htmlFor="auth-confirm-password" className="block text-xs font-semibold text-foreground mb-1">Confirm Password</Label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-confirm-password"
                     type={showConfirmPassword ? 'text' : 'password'}
                     required
                     value={confirmPassword}
@@ -750,17 +752,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <form onSubmit={handleForgotPassword} className="space-y-3.5">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-foreground">Registered Mobile Number</label>
-                  <span className="text-[10px] font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
+                  <Label htmlFor="auth-registered-mobile-number" className="block text-xs font-semibold text-foreground">Registered Mobile Number</Label>
+                  <span className="text-2xs font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
                 </div>
                 <div className="relative">
                   <div className="absolute left-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
                     <Phone className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-[11px] font-extrabold text-primary bg-primary/8 px-1.5 py-0.5 rounded border border-primary/30">
+                    <Badge variant="soft" >
                       BD +880
-                    </span>
+                    </Badge>
                   </div>
-                  <Input
+                  <Input id="auth-registered-mobile-number"
                     type="tel"
                     required
                     maxLength={10}
@@ -824,8 +826,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <form onSubmit={handleResetPassword} className="space-y-3.5">
               {!otpResetToken && (
                 <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1">Reset Token</label>
-                  <Input
+                  <Label htmlFor="auth-reset-token" className="block text-xs font-semibold text-foreground mb-1">Reset Token</Label>
+                  <Input id="auth-reset-token"
                     type="text"
                     required
                     value={tokenInput}
@@ -837,10 +839,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">New Password</label>
+                <Label htmlFor="auth-new-password" className="block text-xs font-semibold text-foreground mb-1">New Password</Label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-new-password"
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={newPassword}
@@ -848,7 +850,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     placeholder="Enter new strong password"
                     className="pl-9 pr-10"
                   />
-                  <Button
+                  <Button aria-label="Show or hide password"
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     variant="ghost" size="icon" className="absolute right-3 top-1/2 -translate-y-1/2"
@@ -859,10 +861,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">Confirm New Password</label>
+                <Label htmlFor="auth-confirm-new-password" className="block text-xs font-semibold text-foreground mb-1">Confirm New Password</Label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-confirm-new-password"
                     type={showConfirmPassword ? 'text' : 'password'}
                     required
                     value={confirmNewPassword}
@@ -870,7 +872,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     placeholder="Confirm new password"
                     className="pl-9 pr-10"
                   />
-                  <Button
+                  <Button aria-label="Show or hide password"
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     variant="ghost" size="icon" className="absolute right-3 top-1/2 -translate-y-1/2"
@@ -900,15 +902,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
               <div>
                 <h4 className="text-xs font-bold text-foreground">Email Verification</h4>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
+                <p className="text-2xs text-muted-foreground mt-0.5">
                   Confirm your email token to unlock B2B wholesale pricing and verified trade badges.
                 </p>
               </div>
 
               <div className="bg-muted p-3 rounded-xl border border-border text-left space-y-2">
-                <label className="block text-[11px] font-semibold text-foreground">Verification Token:</label>
+                <Label htmlFor="auth-verification-token" className="block text-2xs font-semibold text-foreground">Verification Token:</Label>
                 <div className="flex gap-2">
-                  <Input
+                  <Input id="auth-verification-token"
                     type="text"
                     value={tokenInput}
                     onChange={(e) => setTokenInput(e.target.value)}
@@ -977,7 +979,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </div>
 
         {/* Security Badge Footer */}
-        <div className="mt-2.5 py-1.5 px-3 bg-muted rounded-xl border border-border flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground shrink-0">
+        <div className="mt-2.5 py-1.5 px-3 bg-muted rounded-xl border border-border flex items-center justify-center gap-1.5 text-2xs text-muted-foreground shrink-0">
           <ShieldCheck className="w-3.5 h-3.5 text-primary" />
           <span>HTTP-Only Dual JWTs · SameSite=Strict · Anti-CSRF Protected</span>
         </div>

@@ -25,6 +25,9 @@ import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Label } from '../../ui/label';
 
 interface RolesPermissionsViewProps {
   onShowToast: (msg: string) => void;
@@ -190,13 +193,13 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-card rounded-2xl border border-border p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <Card className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-visible">
         <div className="flex items-start gap-3">
           <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
             <ShieldCheck className="w-6 h-6 text-primary" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-foreground tracking-tight">
+            <h2 className="text-lg font-bold text-foreground tracking-tight">
               Roles & Permissions
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -234,12 +237,12 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
             </Button>
           )}
         </div>
-      </div>
+      </Card>
 
       {activeTab === 'roles' ? (
         <div className="space-y-4">
           {/* Search Bar */}
-          <div className="bg-card rounded-xl border border-border p-3 flex items-center justify-between gap-3">
+          <Card className="p-3 flex items-center justify-between gap-3 flex-row overflow-visible">
             <div className="relative flex-1 max-w-md">
               <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5" />
               <Input
@@ -253,12 +256,12 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
             <div className="text-xs text-muted-foreground font-medium hidden sm:block">
               Showing <span className="font-bold text-foreground">{filteredRoles.length}</span> roles
             </div>
-          </div>
+          </Card>
 
           {loading ? (
-            <div className="bg-card rounded-2xl border border-border p-12 text-center text-xs text-muted-foreground">
+            <Card className="block p-12 text-center text-xs text-muted-foreground gap-0 overflow-visible">
               Loading roles and permissions...
-            </div>
+            </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {filteredRoles.map((role) => {
@@ -275,7 +278,7 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
                     <div className="space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <h3 className="text-sm font-extrabold text-foreground truncate flex items-center gap-1.5">
+                          <h3 className="text-sm font-bold text-foreground truncate flex items-center gap-1.5">
                             {role.is_system_protected && (
                               <Lock className="w-3.5 h-3.5 text-primary shrink-0" />
                             )}
@@ -284,17 +287,17 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
                           {role.is_system_protected ? (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary text-primary-foreground">
+                            <Badge >
                               System Protected
-                            </span>
+                            </Badge>
                           ) : role.is_template ? (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary/8 text-primary border border-primary/20">
+                            <Badge variant="soft" >
                               Starter Template
-                            </span>
+                            </Badge>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-muted text-foreground border border-border">
+                            <Badge variant="secondary" >
                               Custom Role
-                            </span>
+                            </Badge>
                           )}
                         </div>
                       </div>
@@ -303,7 +306,7 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
                         {role.description || 'No description provided.'}
                       </p>
 
-                      <div className="flex items-center gap-3 pt-1 text-[11px] text-muted-foreground">
+                      <div className="flex items-center gap-3 pt-1 text-2xs text-muted-foreground">
                         <span className="inline-flex items-center gap-1 font-semibold bg-muted px-2 py-1 rounded-lg border border-border">
                           <CheckCircle2 className="w-3.5 h-3.5 text-primary" />
                           {permCount} / {ALL_GRANULAR_PERMISSION_KEYS.length} permissions
@@ -366,12 +369,12 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
           )}
         </div>
       ) : (
-        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-xs">
+        <Card className="block overflow-hidden gap-0 py-0">
           <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
-            <h3 className="text-xs font-black uppercase tracking-wider text-foreground">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
               Role & Permission Change History
             </h3>
-            <span className="text-[11px] text-muted-foreground">{auditLogs.length} entries</span>
+            <span className="text-2xs text-muted-foreground">{auditLogs.length} entries</span>
           </div>
           {auditLogs.length === 0 ? (
             <div className="p-10 text-center text-xs text-muted-foreground">
@@ -399,9 +402,9 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
                         {log.actor_name || log.actor_email || 'System'}
                       </TableCell>
                       <TableCell className="whitespace-normal">
-                        <span className="px-2 py-0.5 rounded bg-primary/8 text-primary font-bold text-[10px] border border-primary/20">
+                        <Badge variant="soft" >
                           {log.action_type}
-                        </span>
+                        </Badge>
                       </TableCell>
                       <TableCell className="text-foreground font-medium whitespace-normal">
                         {log.target_name || log.target_employee_id || '-'}
@@ -415,7 +418,7 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
               </Table>
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {/* Create / Edit Role Modal */}
@@ -429,18 +432,18 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
           >
             <div className="px-5 py-4 bg-brand-accent text-brand-foreground flex items-center justify-between shrink-0">
               <div>
-                <DialogTitle className="text-sm font-extrabold">
+                <DialogTitle className="text-sm font-bold">
                   {editorReadOnly
                     ? `View Role: ${editingRole?.name}`
                     : editingRole
                     ? `Edit Role: ${editingRole.name}`
                     : 'Create New Custom Role'}
                 </DialogTitle>
-                <p className="text-[11px] text-brand-foreground/90">
+                <p className="text-2xs text-brand-foreground/90">
                   Every sidebar module, action, overview card, and analytics report is independently configurable.
                 </p>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setEditorOpen(false)}
                 variant="ghost" size="icon-sm"
@@ -461,10 +464,10 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">
+                  <Label htmlFor="roles-permissions-role-name" className="block text-xs font-bold text-foreground mb-1">
                     Role Name *
-                  </label>
-                  <Input
+                  </Label>
+                  <Input id="roles-permissions-role-name"
                     type="text"
                     required
                     disabled={editorReadOnly}
@@ -530,7 +533,7 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
                 <AlertCircle className="w-5 h-5 text-destructive" />
               </div>
               <div>
-                <DialogTitle className="text-sm font-extrabold text-foreground">Delete Role?</DialogTitle>
+                <DialogTitle className="text-sm font-bold text-foreground">Delete Role?</DialogTitle>
                 <p className="text-xs text-muted-foreground mt-1">
                   Are you sure you want to delete <strong>{deleteTarget.name}</strong>?
                   {deleteTarget.employee_count > 0

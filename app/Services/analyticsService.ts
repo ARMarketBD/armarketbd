@@ -1,10 +1,12 @@
 import { db, Order, Product, User, PlatformExpense, AnalyticsEventRecord } from '../Repositories/db';
 import { getAllReviews } from '../Repositories/db';
 import { sqlite } from '../../database/drizzle';
+import { getInventoryHealthStatus, isProductLowStock, isProductPubliclyLive } from '../../src/utils/inventory';
 import { isOrderInCommissionFreeWindow } from '../../src/utils/commissionFree';
 import {
   hasAnalyticsModulePermission,
   hasModuleActionPermission,
+  hasOverviewCardPermission,
 } from '../../src/utils/rbacCatalog';
 
 const BST_OFFSET_MS = 6 * 60 * 60 * 1000;
@@ -2082,4 +2084,157 @@ export function getAnalyticsModuleData(
 
   analyticsCache.set(cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, payload });
   return payload;
+}
+
+export interface DashboardOverview {
+  /** Real figures by dashboard card id; only the cards this user may see. */
+  cards: Record<string, { count: number; amount?: number }>;
+  /** Line charts by card id. changePercent is null when there is no earlier figure to compare with. */
+  charts: Record<string, { total: number; changePercent: number | null; points: Array<{ label: string; value: number }> }>;
+  alerts?: { pendingSellers: number; lowStockProducts: number };
+}
+
+const TOP_RATED_MIN_RATING = 4.8;
+
+/** Figures for the admin dashboard. Without dates it covers all time; the charts always show recent periods. */
+export function getDashboardOverview(user: User, filters: { startDate?: string; endDate?: string } = {}): DashboardOverview {
+  const { users, sellers, customers, orders, products, reviews, events, commSettings, sellerById, productById } =
+    loadRawSnapshot();
+  const isDate = (value?: string) => Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
+  const filtered = isDate(filters.startDate) || isDate(filters.endDate);
+  const start = isDate(filters.startDate) ? filters.startDate! : '0000-01-01';
+  const end = isDate(filters.endDate) ? filters.endDate! : '9999-12-31';
+  const inWindow = (date?: string | null) => !filtered || inBstRange(date, start, end);
+
+  const saleValue = (o: Order) => resolveOrderFinancials(o, commSettings, sellerById, productById).grossTotal;
+  const totalOf = (list: Order[]) => ({ count: list.length, amount: round2(list.reduce((sum, o) => sum + saleValue(o), 0)) });
+
+  const windowSellers = sellers.filter((s) => inWindow(s.created_at));
+  const windowProducts = products.filter((p) => inWindow(p.created_at));
+  const windowOrders = orders.filter((o) => inWindow(o.created_at));
+  const bySegment = (segment: string) =>
+    windowOrders.filter((o) => resolveOrderSegment(o, sellerById, productById) === segment);
+  const byStatus = (...statuses: string[]) => windowOrders.filter((o) => statuses.includes(normalizeOrderStatus(o)));
+  const sellerType = (type: string) => windowSellers.filter((s) => normalizeSellerType(s) === type).length;
+  const isOpen = (o: Order) => !isCancelledOrder(o) && !isReturnedOrder(o) && !isDeliveredOrder(o);
+  const paymentStatus = (o: Order) => String(o.payment_status || '').toLowerCase();
+
+  const ratings = new Map<string, number[]>();
+  for (const review of reviews) {
+    if (review.status === 'unpublished') continue;
+    const sellerId = review.seller_id || productById.get(review.product_id)?.seller_id;
+    if (sellerId) ratings.set(sellerId, [...(ratings.get(sellerId) || []), Number(review.rating || 0)]);
+  }
+  const topRated = windowSellers.filter((s) => {
+    const list = ratings.get(s.id);
+    return list && list.reduce((a, b) => a + b, 0) / list.length >= TOP_RATED_MIN_RATING;
+  });
+
+  const groups = (
+    sqlite.prepare("SELECT created_at FROM feed_groups WHERE status = 'active' AND is_blocked = 0").all() as Array<{ created_at: string }>
+  ).filter((g) => inWindow(g.created_at));
+  const groupPosts = (
+    sqlite
+      .prepare("SELECT created_at FROM feed_posts WHERE group_id IS NOT NULL AND group_id != '' AND status = 'published'")
+      .all() as Array<{ created_at: string }>
+  ).filter((p) => inWindow(p.created_at));
+
+  const pendingAdvance = windowOrders.filter((o) => isOpen(o) && o.requires_advance && paymentStatus(o) === 'advance_pending');
+  const advancePaid = windowOrders.filter(
+    (o) => isOpen(o) && (o.is_advance_paid || ['advance_verified', 'full_verified'].includes(paymentStatus(o)))
+  );
+  const waitingForStock = windowOrders.filter(
+    (o) =>
+      ['pending', 'confirmed'].includes(normalizeOrderStatus(o)) &&
+      (o.items || []).some((item) => {
+        const product = productById.get(item.product_id);
+        return product && ['low_stock', 'out_of_stock'].includes(getInventoryHealthStatus(product));
+      })
+  );
+  const advanceTotal = (list: Order[]) => ({
+    count: list.length,
+    amount: round2(list.reduce((sum, o) => sum + Number(o.advance_amount || 0), 0)),
+  });
+
+  const cards: DashboardOverview['cards'] = {
+    total_customers: { count: customers.filter((c) => inWindow(c.created_at)).length },
+    total_sellers: { count: windowSellers.length },
+    total_retailers: { count: sellerType('Retailer') },
+    total_wholesalers: { count: sellerType('Wholesaler') },
+    total_importers: { count: sellerType('Importer') },
+    active_sellers: { count: new Set(windowProducts.filter((p) => p.status === 'active').map((p) => p.seller_id)).size },
+    verified_sellers: { count: windowSellers.filter((s) => s.seller_status === 'approved').length },
+    top_rated_sellers: { count: topRated.length },
+    live_products: { count: windowProducts.filter((p) => isProductPubliclyLive(p)).length },
+    out_of_stock_products: { count: windowProducts.filter((p) => getInventoryHealthStatus(p) === 'out_of_stock').length },
+    total_orders: { count: windowOrders.length },
+    wholesale_orders: { count: bySegment('wholesale').length },
+    importer_orders: { count: bySegment('import').length },
+    total_revenue: totalOf(windowOrders),
+    direct_sales: totalOf(bySegment('retail')),
+    total_groups: { count: groups.length },
+    group_posts: { count: groupPosts.length },
+    pending_advance: advanceTotal(pendingAdvance),
+    advance_paid: advanceTotal(advancePaid),
+    hold_low_stock: { count: waitingForStock.length },
+    processing: totalOf(byStatus('processing', 'packing', 'import_processing')),
+    shipped: totalOf(byStatus('shipped', 'ready_for_shipment', 'awaiting_bangladesh_shipment', 'ready_for_bangladesh_delivery')),
+    delivered: totalOf(windowOrders.filter(isDeliveredOrder)),
+    cancelled_orders: { count: windowOrders.filter(isCancelledOrder).length },
+    returns_refunds: { count: windowOrders.filter((o) => isReturnedOrder(o) || paymentStatus(o) === 'refunded').length },
+  };
+
+  // Charts: the last 7 days against the 7 before, and the last 6 months.
+  const today = toBstDateStr(new Date());
+  const days = Array.from({ length: 14 }, (_, i) => addDaysBst(today, i - 13));
+  const [year, month] = today.split('-').map(Number);
+  const months = Array.from({ length: 6 }, (_, i) => new Date(Date.UTC(year, month - 6 + i, 1)).toISOString().slice(0, 7));
+  const label = (date: string, options: Intl.DateTimeFormatOptions) =>
+    new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
+  const change = (current: number, previous: number) =>
+    previous > 0 ? Math.round(((current - previous) / previous) * 1000) / 10 : null;
+  const sum = (values: number[]) => round2(values.reduce((a, b) => a + b, 0));
+
+  const daily = (valueOn: (day: string) => number) => {
+    const values = days.map(valueOn);
+    const total = sum(values.slice(7));
+    return {
+      total,
+      changePercent: change(total, sum(values.slice(0, 7))),
+      points: days.slice(7).map((day, i) => ({ label: label(day, { weekday: 'short' }), value: values[i + 7] })),
+    };
+  };
+  const monthly = (valueIn: (monthKey: string) => number) => {
+    const values = months.map(valueIn);
+    return {
+      total: values[5],
+      changePercent: change(values[5], values[4]),
+      points: months.map((key, i) => ({ label: label(`${key}-01`, { month: 'short' }), value: values[i] })),
+    };
+  };
+  const views = events.filter((e) => e.event_type === 'page_view' || e.event_type === 'product_view');
+  const members = users.filter((u) => u.role === 'buyer' || u.role === 'seller');
+
+  const charts: DashboardOverview['charts'] = {
+    chart_daily_sales: daily((day) => sum(orders.filter((o) => toBstDateStr(o.created_at) === day).map(saleValue))),
+    chart_monthly_revenue: monthly((key) => sum(orders.filter((o) => toBstMonthStr(o.created_at) === key).map(saleValue))),
+    chart_user_growth: monthly((key) => members.filter((u) => toBstMonthStr(u.created_at) <= key).length),
+    chart_platform_activity: daily((day) => views.filter((e) => toBstDateStr(e.created_at) === day).length),
+  };
+
+  const permitted = <T>(items: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(Object.entries(items).filter(([cardId]) => hasOverviewCardPermission(user, cardId)));
+
+  return {
+    cards: permitted(cards),
+    charts: permitted(charts),
+    ...(hasOverviewCardPermission(user, 'realtime_alerts')
+      ? {
+          alerts: {
+            pendingSellers: sellers.filter((s) => s.seller_status === 'pending').length,
+            lowStockProducts: products.filter((p) => isProductLowStock(p)).length,
+          },
+        }
+      : {}),
+  };
 }

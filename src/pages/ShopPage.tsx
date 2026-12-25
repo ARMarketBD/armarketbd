@@ -18,6 +18,9 @@ import {
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '../components/ui/sheet';
+import { Card } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../components/ui/empty';
 
 interface ShopPageProps {
   products: Product[];
@@ -242,7 +245,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({
             <span className="text-primary font-semibold">Shop Catalog</span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground font-display tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground font-display tracking-tight">
             Explore All Products
           </h1>
         </div>
@@ -293,7 +296,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({
           {/* MAIN CATALOG CONTENT AREA */}
           <div className="lg:col-span-9 space-y-5">
             {/* Top Toolbar: Mobile Filters Button, Show Limit Selector & Grid/List View Toggle */}
-            <div className="bg-card rounded-xl border border-border p-3 sm:p-3.5 flex items-center justify-between gap-3 text-xs shadow-2xs">
+            <Card className="p-3 sm:p-3.5 flex items-center justify-between gap-3 text-xs flex-row overflow-visible">
               {/* Mobile Filter Button (visible only on small/medium screens) */}
               <Button
                 type="button"
@@ -303,7 +306,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                 <Filter data-icon="inline-start" />
                 <span>Filters</span>
                 {activeFiltersCount > 0 && (
-                  <span className="w-4.5 h-4.5 rounded-full bg-primary text-primary-foreground text-[10px] flex items-center justify-center font-bold">
+                  <span className="w-4.5 h-4.5 rounded-full bg-primary text-primary-foreground text-2xs flex items-center justify-center font-bold">
                     {activeFiltersCount}
                   </span>
                 )}
@@ -321,30 +324,30 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                   }}
                 />
               </div>
-            </div>
+            </Card>
 
             {/* Active Filter Chips */}
             {activeFiltersCount > 0 && (
               <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                <span className="text-2xs font-bold text-muted-foreground uppercase tracking-wider">
                   Active Filters:
                 </span>
                 {selectedCategory && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                  <Badge variant="soft" >
                     <span>Category: {selectedCategory}</span>
-                    <Button
+                    <Button aria-label="Close"
                       type="button"
                       onClick={() => onSelectCategory(null)}
                       variant="ghost" size="icon"
                     >
                       <X />
                     </Button>
-                  </span>
+                  </Badge>
                 )}
                 {(priceMin > 0 || priceMax < 10000) && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                  <Badge variant="soft" >
                     <span>Price: ৳{priceMin} - ৳{priceMax}</span>
-                    <Button
+                    <Button aria-label="Close"
                       type="button"
                       onClick={() => {
                         setPriceMin(0);
@@ -354,24 +357,24 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                     >
                       <X />
                     </Button>
-                  </span>
+                  </Badge>
                 )}
                 {selectedBrand && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                  <Badge variant="soft" >
                     <span>Brand: {selectedBrand}</span>
-                    <Button
+                    <Button aria-label="Clear"
                       type="button"
                       onClick={() => setSelectedBrand('')}
                       variant="ghost" size="icon"
                     >
                       <X />
                     </Button>
-                  </span>
+                  </Badge>
                 )}
                 {selectedCountry && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                  <Badge variant="soft" >
                     <span>Country: {selectedCountry}</span>
-                    <Button
+                    <Button aria-label="Clear"
                       type="button"
                       onClick={() => {
                         setSelectedCountry('');
@@ -382,12 +385,12 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                     >
                       <X />
                     </Button>
-                  </span>
+                  </Badge>
                 )}
                 {selectedCity && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                  <Badge variant="soft" >
                     <span>District: {selectedCity}</span>
-                    <Button
+                    <Button aria-label="Clear"
                       type="button"
                       onClick={() => {
                         setSelectedCity('');
@@ -397,77 +400,83 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                     >
                       <X />
                     </Button>
-                  </span>
+                  </Badge>
                 )}
                 {selectedThana && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                  <Badge variant="soft" >
                     <span>Thana: {selectedThana}</span>
-                    <Button
+                    <Button aria-label="Clear"
                       type="button"
                       onClick={() => setSelectedThana('')}
                       variant="ghost" size="icon"
                     >
                       <X />
                     </Button>
-                  </span>
+                  </Badge>
                 )}
                 {minRating !== null && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                  <Badge variant="soft" >
                     <span>Rating: {minRating}★ & Up</span>
-                    <Button
+                    <Button aria-label="Close"
                       type="button"
                       onClick={() => setMinRating(null)}
                       variant="ghost" size="icon"
                     >
                       <X />
                     </Button>
-                  </span>
+                  </Badge>
                 )}
                 {selectedSellerLevel !== 'all' && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                  <Badge variant="soft" >
                     <span>Seller Level: {formatSellerLevelDisplayName(selectedSellerLevel)}</span>
-                    <Button
+                    <Button aria-label="Close"
                       type="button"
                       onClick={() => setSelectedSellerLevel('all')}
                       variant="ghost" size="icon"
                     >
                       <X />
                     </Button>
-                  </span>
+                  </Badge>
                 )}
                 {activeSegment !== 'all' && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                  <Badge variant="soft" >
                     <span className="capitalize">Type: {activeSegment}</span>
-                    <Button
+                    <Button aria-label="Close"
                       type="button"
                       onClick={() => setActiveSegment('all')}
                       variant="ghost" size="icon"
                     >
                       <X />
                     </Button>
-                  </span>
+                  </Badge>
                 )}
               </div>
             )}
 
             {/* Product Grid */}
             {filteredProducts.length === 0 ? (
-              <div className="bg-card rounded-2xl border border-border p-12 text-center flex flex-col items-center justify-center">
-                <ShoppingBag className="w-12 h-12 text-muted-foreground mb-3" />
-                <h3 className="text-base font-bold text-foreground">
+              <Empty className="bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<ShoppingBag />
+</EmptyMedia>
+<EmptyTitle>
                   No products match your filters
-                </h3>
-                <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+                </EmptyTitle>
+<EmptyDescription>
                   Try clearing some filter criteria or adjusting your price range to see available products.
-                </p>
-                <Button
+                </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
                   type="button"
                   onClick={handleClearAllFilters}
                   size="lg" className="mt-4"
                 >
                   Clear All Filters
                 </Button>
-              </div>
+</EmptyContent>
+</Empty>
             ) : (
               <>
                 {viewMode === 'grid' ? (
@@ -530,11 +539,11 @@ export const ShopPage: React.FC<ShopPageProps> = ({
             <div className="p-4 bg-card border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Filter className="w-4 h-4 text-primary" />
-                <SheetTitle className="font-extrabold text-sm text-foreground font-display">
+                <SheetTitle className="font-bold text-sm text-foreground font-display">
                   Filter Products
                 </SheetTitle>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
                 variant="secondary" size="icon"

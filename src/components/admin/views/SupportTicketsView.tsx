@@ -5,9 +5,12 @@ import { PaginationControl } from '../../PaginationControl';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 import { Button } from '../../ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { cn } from '../../../lib/utils';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
 
 export const SupportTicketsView: React.FC = () => {
   const { user } = useAuth();
@@ -19,49 +22,6 @@ export const SupportTicketsView: React.FC = () => {
   const [ticketToDelete, setTicketToDelete] = useState<any | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
-  const [dropdownPosition, setDropdownPosition] = useState<{
-    top?: number;
-    bottom?: number;
-    right: number;
-    openUpward: boolean;
-  } | null>(null);
-
-  const handleToggleDropdown = (e: React.MouseEvent<HTMLButtonElement>, ticketId: string) => {
-    e.stopPropagation();
-    if (activeDropdownId === ticketId) {
-      setActiveDropdownId(null);
-      setDropdownPosition(null);
-      return;
-    }
-
-    const rect = e.currentTarget.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const menuHeight = 150; // estimated dropdown menu height
-    const openUpward = spaceBelow < menuHeight && rect.top > menuHeight;
-
-    setDropdownPosition({
-      top: openUpward ? undefined : rect.bottom + 6,
-      bottom: openUpward ? window.innerHeight - rect.top + 6 : undefined,
-      right: Math.max(16, window.innerWidth - rect.right),
-      openUpward,
-    });
-    setActiveDropdownId(ticketId);
-  };
-
-  useEffect(() => {
-    const handleScrollOrResize = () => {
-      if (activeDropdownId) {
-        setActiveDropdownId(null);
-        setDropdownPosition(null);
-      }
-    };
-    window.addEventListener('scroll', handleScrollOrResize, true);
-    window.addEventListener('resize', handleScrollOrResize);
-    return () => {
-      window.removeEventListener('scroll', handleScrollOrResize, true);
-      window.removeEventListener('resize', handleScrollOrResize);
-    };
-  }, [activeDropdownId]);
 
   const fetchTickets = async () => {
     setLoading(true);
@@ -191,14 +151,14 @@ export const SupportTicketsView: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Total Tickets</p>
-              <h3 className="text-2xl font-extrabold text-foreground mt-1">{totalTickets}</h3>
+              <p className="text-2xs font-bold text-muted-foreground uppercase tracking-wider">Total Tickets</p>
+              <h3 className="text-2xl font-bold text-foreground mt-1">{totalTickets}</h3>
             </div>
             <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold">
               <RefreshCw className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-[10px] text-muted-foreground mt-2 flex items-center gap-1">
+          <p className="text-2xs text-muted-foreground mt-2 flex items-center gap-1">
             <span className="font-bold text-primary">All inquiries</span> in system
           </p>
         </div>
@@ -214,14 +174,14 @@ export const SupportTicketsView: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold text-warning uppercase tracking-wider">Pending Tickets</p>
-              <h3 className="text-2xl font-extrabold text-foreground mt-1">{pendingTickets}</h3>
+              <p className="text-2xs font-bold text-warning uppercase tracking-wider">Pending Tickets</p>
+              <h3 className="text-2xl font-bold text-foreground mt-1">{pendingTickets}</h3>
             </div>
             <div className="w-10 h-10 rounded-xl bg-warning/8 text-warning flex items-center justify-center font-bold">
               <Clock className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-[10px] text-muted-foreground mt-2 flex items-center gap-1">
+          <p className="text-2xs text-muted-foreground mt-2 flex items-center gap-1">
             <span className="font-bold text-warning">Awaiting resolution</span>
           </p>
         </div>
@@ -237,14 +197,14 @@ export const SupportTicketsView: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold text-success uppercase tracking-wider">Resolved Tickets</p>
-              <h3 className="text-2xl font-extrabold text-foreground mt-1">{resolvedTickets}</h3>
+              <p className="text-2xs font-bold text-success uppercase tracking-wider">Resolved Tickets</p>
+              <h3 className="text-2xl font-bold text-foreground mt-1">{resolvedTickets}</h3>
             </div>
             <div className="w-10 h-10 rounded-xl bg-success/8 text-success flex items-center justify-center font-bold">
               <CheckCircle className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-[10px] text-muted-foreground mt-2 flex items-center gap-1">
+          <p className="text-2xs text-muted-foreground mt-2 flex items-center gap-1">
             <span className="font-bold text-success">Successfully closed</span>
           </p>
         </div>
@@ -260,14 +220,14 @@ export const SupportTicketsView: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold text-destructive uppercase tracking-wider">Rejected Tickets</p>
-              <h3 className="text-2xl font-extrabold text-foreground mt-1">{rejectedTickets}</h3>
+              <p className="text-2xs font-bold text-destructive uppercase tracking-wider">Rejected Tickets</p>
+              <h3 className="text-2xl font-bold text-foreground mt-1">{rejectedTickets}</h3>
             </div>
             <div className="w-10 h-10 rounded-xl bg-destructive/8 text-destructive flex items-center justify-center font-bold">
               <XCircle className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-[10px] text-muted-foreground mt-2 flex items-center gap-1">
+          <p className="text-2xs text-muted-foreground mt-2 flex items-center gap-1">
             <span className="font-bold text-destructive">Rejected inquiries</span>
           </p>
         </div>
@@ -283,14 +243,14 @@ export const SupportTicketsView: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold text-primary uppercase tracking-wider">Account & Logistics</p>
-              <h3 className="text-2xl font-extrabold text-foreground mt-1">{accountLogisticsCount}</h3>
+              <p className="text-2xs font-bold text-primary uppercase tracking-wider">Account & Logistics</p>
+              <h3 className="text-2xl font-bold text-foreground mt-1">{accountLogisticsCount}</h3>
             </div>
             <div className="w-10 h-10 rounded-xl bg-primary/8 text-primary flex items-center justify-center font-bold">
               <ShieldAlert className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-[10px] text-muted-foreground mt-2 flex items-center gap-1">
+          <p className="text-2xs text-muted-foreground mt-2 flex items-center gap-1">
             <span className="font-bold text-primary">Delivery & account</span> issues
           </p>
         </div>
@@ -299,11 +259,11 @@ export const SupportTicketsView: React.FC = () => {
       {loading ? (
         <div className="text-center p-12 text-muted-foreground text-sm">Loading tickets from database...</div>
       ) : filteredTickets.length === 0 ? (
-        <div className="text-center p-12 bg-card rounded-2xl border border-border text-muted-foreground text-sm">
+        <Card className="block text-center p-12 text-muted-foreground text-sm gap-0 overflow-visible">
           No support tickets match the selected filter.
-        </div>
+        </Card>
       ) : (
-        <div className="bg-card rounded-2xl shadow-sm border border-border">
+        <Card className="block gap-0 py-0 overflow-visible">
           <div className="overflow-x-auto overflow-y-visible">
             <Table>
               <TableHeader>
@@ -324,14 +284,14 @@ export const SupportTicketsView: React.FC = () => {
                     <TableRow key={t.id}>
                       <TableCell className="align-top whitespace-normal">
                         <div className="font-bold text-foreground">{t.user_name || 'Customer'}</div>
-                        <div className="text-muted-foreground text-[11px]">{t.user_email}</div>
-                        <div className="text-[10px] text-muted-foreground font-mono mt-0.5">ID: {t.id}</div>
+                        <div className="text-muted-foreground text-2xs">{t.user_email}</div>
+                        <div className="text-2xs text-muted-foreground font-mono mt-0.5">ID: {t.id}</div>
                       </TableCell>
                       <TableCell className="align-top max-w-xs whitespace-normal">
                         {t.category && (
-                          <span className="inline-block px-2 py-0.5 rounded-md bg-primary/8 text-primary font-semibold text-[10px] mb-1">
+                          <Badge variant="soft" className="mb-1">
                             {t.category}
-                          </span>
+                          </Badge>
                         )}
                         <div className="font-semibold text-foreground">{t.subject || t.title}</div>
                       </TableCell>
@@ -344,7 +304,7 @@ export const SupportTicketsView: React.FC = () => {
                             href={t.attachment_url.trim()}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/8 text-primary hover:bg-primary/14 font-bold text-[11px] transition-colors"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/8 text-primary hover:bg-primary/14 font-bold text-2xs transition-colors"
                           >
                             <img
                               src={t.attachment_url.trim()}
@@ -357,7 +317,7 @@ export const SupportTicketsView: React.FC = () => {
                             <span>View Image</span>
                           </a>
                         ) : (
-                          <span className="text-muted-foreground text-[11px]">None</span>
+                          <span className="text-muted-foreground text-2xs">None</span>
                         )}
                       </TableCell>
                       <TableCell className="align-top whitespace-nowrap text-muted-foreground">
@@ -365,7 +325,7 @@ export const SupportTicketsView: React.FC = () => {
                       </TableCell>
                       <TableCell className="align-top whitespace-nowrap">
                         <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-2xs font-bold ${
                             status === 'resolved'
                               ? 'bg-success/8 text-success border border-success/30'
                               : status === 'rejected'
@@ -379,82 +339,56 @@ export const SupportTicketsView: React.FC = () => {
                       <TableCell className="align-top text-right whitespace-nowrap">
                         {canEdit || canDelete ? (
                           <div className="relative inline-block text-right">
-                            <Button
+                            <DropdownMenu modal={false} open={activeDropdownId === t.id} onOpenChange={(open) => setActiveDropdownId(open ? t.id : null)}>
+<DropdownMenuTrigger asChild>
+<Button
                               type="button"
-                              onClick={(e) => handleToggleDropdown(e, t.id)}
                               variant="secondary" size="sm"
                             >
                               <span>Actions</span>
                               <ChevronDown data-icon="inline-end" className={cn('transition-transform', activeDropdownId === t.id ? 'rotate-180' : '')} />
                             </Button>
-                            {activeDropdownId === t.id && dropdownPosition && (
-                              <>
-                                <div
-                                  className="fixed inset-0 z-40 bg-transparent"
-                                  onClick={() => {
-                                    setActiveDropdownId(null);
-                                    setDropdownPosition(null);
-                                  }}
-                                />
-                                <div
-                                  style={{
-                                    position: 'fixed',
-                                    top: dropdownPosition.top !== undefined ? `${dropdownPosition.top}px` : 'auto',
-                                    bottom: dropdownPosition.bottom !== undefined ? `${dropdownPosition.bottom}px` : 'auto',
-                                    right: `${dropdownPosition.right}px`,
-                                  }}
-                                  className={`w-48 rounded-2xl bg-card shadow-2xl border border-border z-50 py-1.5 text-left animate-in fade-in zoom-in-95 duration-100 ${
-                                    dropdownPosition.openUpward ? 'origin-bottom-right' : 'origin-top-right'
-                                  }`}
-                                >
+</DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48 py-1.5">
                                   {canEdit && status !== 'resolved' && (
-                                    <Button
-                                      type="button"
-                                      onClick={() => {
+                                    <DropdownMenuItem
+                                      onSelect={() => {
                                         updateStatus(t.id, 'resolved');
                                         setActiveDropdownId(null);
-                                        setDropdownPosition(null);
                                       }}
-                                      variant="ghost" className="w-full"
                                     >
                                       <CheckCircle data-icon="inline-start" />
                                       <span>Mark Resolved</span>
-                                    </Button>
+                                    </DropdownMenuItem>
                                   )}
                                   {canEdit && status !== 'rejected' && (
-                                    <Button
-                                      type="button"
-                                      onClick={() => {
+                                    <DropdownMenuItem
+                                      onSelect={() => {
                                         updateStatus(t.id, 'rejected');
                                         setActiveDropdownId(null);
-                                        setDropdownPosition(null);
                                       }}
-                                      variant="ghost" className="w-full"
                                     >
                                       <XCircle data-icon="inline-start" />
                                       <span>Mark Rejected</span>
-                                    </Button>
+                                    </DropdownMenuItem>
                                   )}
                                   {canDelete && (
-                                    <Button
-                                      type="button"
-                                      onClick={() => {
+                                    <DropdownMenuItem
+                                      onSelect={() => {
                                         setTicketToDelete(t);
                                         setActiveDropdownId(null);
-                                        setDropdownPosition(null);
                                       }}
-                                      variant="destructive" className="w-full"
+                                      variant="destructive" 
                                     >
                                       <Trash2 data-icon="inline-start" />
                                       <span>Delete Ticket</span>
-                                    </Button>
+                                    </DropdownMenuItem>
                                   )}
-                                </div>
-                              </>
-                            )}
+                                </DropdownMenuContent>
+</DropdownMenu>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground font-medium">View Only</span>
+                          <span className="text-2xs text-muted-foreground font-medium">View Only</span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -475,7 +409,7 @@ export const SupportTicketsView: React.FC = () => {
             hideWhenEmpty
             className="rounded-b-2xl"
           />
-        </div>
+        </Card>
       )}
 
       {/* Delete Confirmation Modal */}

@@ -26,6 +26,8 @@ import { Input } from '../../../ui/input';
 import { NativeSelect, NativeSelectOption } from '../../../ui/native-select';
 import { Textarea } from '../../../ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../../../ui/dialog';
+import { Card } from '../../../ui/card';
+import { Label } from '../../../ui/label';
 
 interface AutomaticDeductionSettingsViewProps {
   onShowToast: (msg: string) => void;
@@ -226,7 +228,7 @@ export const AutomaticDeductionSettingsView: React.FC<AutomaticDeductionSettings
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-extrabold text-foreground tracking-tight">
+          <h2 className="text-xl font-bold text-foreground tracking-tight">
             Automatic Deduction Settings
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
@@ -277,7 +279,7 @@ export const AutomaticDeductionSettingsView: React.FC<AutomaticDeductionSettings
       </div>
 
       {activeTab === 'rules' && (
-        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
+        <Card className="block overflow-hidden gap-0 py-0">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -369,11 +371,11 @@ export const AutomaticDeductionSettingsView: React.FC<AutomaticDeductionSettings
               </TableBody>
             </Table>
           </div>
-        </div>
+        </Card>
       )}
 
       {activeTab === 'schedules' && (
-        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
+        <Card className="block overflow-hidden gap-0 py-0">
           <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
             <p className="text-xs text-muted-foreground">
               Pending schedules automatically cancel if the related order reaches Shipped status (permanently exempt) or is cancelled/rejected before execution.
@@ -411,7 +413,7 @@ export const AutomaticDeductionSettingsView: React.FC<AutomaticDeductionSettings
                     <TableRow key={sc.id}>
                       <TableCell className="whitespace-normal">
                         <p className="font-mono font-bold text-foreground">#{sc.order_id}</p>
-                        <p className="text-[11px] text-muted-foreground">{sc.setting_name}</p>
+                        <p className="text-2xs text-muted-foreground">{sc.setting_name}</p>
                       </TableCell>
                       <TableCell className="font-semibold text-foreground whitespace-normal">{sc.seller_name}</TableCell>
                       <TableCell className="text-muted-foreground whitespace-normal">
@@ -426,13 +428,13 @@ export const AutomaticDeductionSettingsView: React.FC<AutomaticDeductionSettings
                       <TableCell className="whitespace-normal">
                         <span className="capitalize font-semibold text-foreground">{sc.status}</span>
                         {sc.is_held && (
-                          <span className="ml-1.5 text-[10px] font-bold text-warning">(Held)</span>
+                          <span className="ml-1.5 text-2xs font-bold text-warning">(Held)</span>
                         )}
                         {sc.cancellation_reason && (
-                          <p className="text-[10px] text-muted-foreground">{sc.cancellation_reason}</p>
+                          <p className="text-2xs text-muted-foreground">{sc.cancellation_reason}</p>
                         )}
                         {sc.last_error && (
-                          <p className="text-[10px] text-destructive">{sc.last_error}</p>
+                          <p className="text-2xs text-destructive">{sc.last_error}</p>
                         )}
                       </TableCell>
                       <TableCell className="text-right whitespace-normal">
@@ -440,6 +442,7 @@ export const AutomaticDeductionSettingsView: React.FC<AutomaticDeductionSettings
                           <Button
                             type="button"
                             onClick={() => handleToggleScheduleHold(sc)}
+ aria-label={sc.is_held ? 'Resume' : 'Hold'}
                             variant="outline" size="xs"
                           >
                             {sc.is_held ? (
@@ -453,7 +456,7 @@ export const AutomaticDeductionSettingsView: React.FC<AutomaticDeductionSettings
                             )}
                           </Button>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground">—</span>
+                          <span className="text-2xs text-muted-foreground">—</span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -462,7 +465,7 @@ export const AutomaticDeductionSettingsView: React.FC<AutomaticDeductionSettings
               </TableBody>
             </Table>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Create / Edit Rule Modal */}
@@ -481,7 +484,7 @@ export const AutomaticDeductionSettingsView: React.FC<AutomaticDeductionSettings
                   {editingRule ? 'Edit Automatic Deduction Rule' : 'Create Automatic Deduction Rule'}
                 </DialogTitle>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setModalOpen(false)}
                 variant="ghost" size="icon-xs"
@@ -492,8 +495,8 @@ export const AutomaticDeductionSettingsView: React.FC<AutomaticDeductionSettings
 
             <form onSubmit={handleSaveRule} className="p-6 space-y-4 text-xs">
               <div>
-                <label className="block font-bold text-foreground mb-1">Setting Name *</label>
-                <Input
+                <Label htmlFor="automatic-deduction-settings-setting-name" className="block font-bold text-foreground mb-1">Setting Name *</Label>
+                <Input id="automatic-deduction-settings-setting-name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -504,8 +507,8 @@ export const AutomaticDeductionSettingsView: React.FC<AutomaticDeductionSettings
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-foreground mb-1">Fixed Amount (BDT) *</label>
-                  <Input
+                  <Label htmlFor="automatic-deduction-settings-fixed-amount-bdt" className="block font-bold text-foreground mb-1">Fixed Amount (BDT) *</Label>
+                  <Input id="automatic-deduction-settings-fixed-amount-bdt"
                     type="number"
                     min="1"
                     step="0.01"
@@ -517,8 +520,8 @@ export const AutomaticDeductionSettingsView: React.FC<AutomaticDeductionSettings
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-foreground mb-1">Trigger Event</label>
-                  <Input
+                  <Label htmlFor="automatic-deduction-settings-trigger-event" className="block font-bold text-foreground mb-1">Trigger Event</Label>
+                  <Input id="automatic-deduction-settings-trigger-event"
                     type="text"
                     value="Order Confirmed"
                     readOnly
@@ -528,8 +531,8 @@ export const AutomaticDeductionSettingsView: React.FC<AutomaticDeductionSettings
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-foreground mb-1">Time Duration *</label>
-                  <Input
+                  <Label htmlFor="automatic-deduction-settings-time-duration" className="block font-bold text-foreground mb-1">Time Duration *</Label>
+                  <Input id="automatic-deduction-settings-time-duration"
                     type="number"
                     min="1"
                     step="1"
@@ -540,8 +543,8 @@ export const AutomaticDeductionSettingsView: React.FC<AutomaticDeductionSettings
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-foreground mb-1">Unit *</label>
-                  <NativeSelect
+                  <Label htmlFor="automatic-deduction-settings-unit" className="block font-bold text-foreground mb-1">Unit *</Label>
+                  <NativeSelect id="automatic-deduction-settings-unit"
                     value={durationUnit}
                     onChange={(e) => setDurationUnit(e.target.value as 'days' | 'weeks' | 'months')}
                     className="w-full"

@@ -55,6 +55,9 @@ import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { Textarea } from '../../ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../../ui/empty';
+import { Badge } from '../../ui/badge';
 
 interface LevelManagementViewProps {
   mode: 'overview' | 'seller' | 'customer' | 'settings';
@@ -661,33 +664,37 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
 
   if (loading) {
     return (
-      <div className="bg-card rounded-3xl border border-border p-12 flex flex-col items-center justify-center gap-3 shadow-xs">
+      <Card className="p-12 flex flex-col items-center justify-center gap-3 overflow-visible">
         <RefreshCw className="w-7 h-7 text-primary animate-spin" />
         <p className="text-xs font-bold text-muted-foreground">Loading Level Management System...</p>
-      </div>
+      </Card>
     );
   }
 
   if (accessError) {
     return (
-      <div className="bg-card rounded-3xl border border-destructive/30 p-8 text-center max-w-xl mx-auto shadow-xs">
-        <ShieldAlert className="w-10 h-10 text-destructive mx-auto mb-3" />
-        <h3 className="text-base font-extrabold text-foreground">Access Restricted</h3>
-        <p className="text-xs text-muted-foreground mt-1">{accessError}</p>
-      </div>
+      <Empty className="bg-card rounded-3xl border border-destructive/30">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<ShieldAlert />
+</EmptyMedia>
+<EmptyTitle>Access Restricted</EmptyTitle>
+<EmptyDescription>{accessError}</EmptyDescription>
+</EmptyHeader>
+</Empty>
     );
   }
 
   return (
     <div className="space-y-6">
       {/* Top Header & Navigation Tabs */}
-      <div className="bg-card rounded-3xl border border-border p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <Card className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 overflow-visible">
         <div className="flex items-start gap-3.5">
           <div className="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
             {mode === 'settings' ? <Sliders className="w-6 h-6" /> : <Trophy className="w-6 h-6" />}
           </div>
           <div>
-            <h1 className="text-lg sm:text-xl font-extrabold text-foreground font-display tracking-tight">
+            <h1 className="text-lg sm:text-xl font-bold text-foreground font-display tracking-tight">
               {mode === 'overview'
                 ? 'Level Management Overview'
                 : mode === 'seller'
@@ -718,7 +725,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
             <span>{recalculating ? 'Recalculating...' : 'Recalculate All'}</span>
           </Button>
         </div>
-      </div>
+      </Card>
 
       {/* ================= MODE 1: OVERVIEW ================= */}
       {mode === 'overview' && overview && (
@@ -726,11 +733,11 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
           {/* Seller & Customer Level Summary Cards */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Seller Summary */}
-            <div className="bg-card rounded-3xl border border-border p-5 shadow-xs space-y-4">
+            <Card className="block p-5 space-y-4 gap-0 overflow-visible">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Store className="w-4 h-4 text-primary" />
-                  <h2 className="text-sm font-extrabold text-foreground">Seller Level Summary</h2>
+                  <h2 className="text-sm font-bold text-foreground">Seller Level Summary</h2>
                 </div>
                 <Button
                   type="button"
@@ -743,61 +750,61 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 rounded-2xl bg-warning/6 border border-warning/30">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-warning">Bronze</span>
+                    <span className="text-2xs font-bold text-warning">Bronze</span>
                     <img
                       src={overview.badges.bronze}
                       alt="Bronze Seller"
                       className="w-5 h-5 object-contain"
                     />
                   </div>
-                  <div className="text-2xl font-black text-foreground mt-1 tabular-nums">
+                  <div className="text-2xl font-bold text-foreground mt-1 tabular-nums">
                     {overview.sellerAnalytics.totalBronzeSellers}
                   </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-muted border border-border">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-foreground">Silver</span>
+                    <span className="text-2xs font-bold text-foreground">Silver</span>
                     <img
                       src={overview.badges.silver}
                       alt="Silver Seller"
                       className="w-5 h-5 object-contain"
                     />
                   </div>
-                  <div className="text-2xl font-black text-foreground mt-1 tabular-nums">
+                  <div className="text-2xl font-bold text-foreground mt-1 tabular-nums">
                     {overview.sellerAnalytics.totalSilverSellers}
                   </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-warning/6 border border-warning/30">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-warning">Gold</span>
+                    <span className="text-2xs font-bold text-warning">Gold</span>
                     <img
                       src={overview.badges.gold}
                       alt="Gold Seller"
                       className="w-5 h-5 object-contain"
                     />
                   </div>
-                  <div className="text-2xl font-black text-foreground mt-1 tabular-nums">
+                  <div className="text-2xl font-bold text-foreground mt-1 tabular-nums">
                     {overview.sellerAnalytics.totalGoldSellers}
                   </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-primary/6 border border-primary/30">
-                  <span className="text-[11px] font-bold text-primary">Recently Upgraded</span>
-                  <div className="text-2xl font-black text-primary mt-1 tabular-nums">
+                  <span className="text-2xs font-bold text-primary">Recently Upgraded</span>
+                  <div className="text-2xl font-bold text-primary mt-1 tabular-nums">
                     {overview.sellerAnalytics.recentlyUpgradedSellers}
                   </div>
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-2xs text-muted-foreground">
                     +{overview.sellerAnalytics.totalUnqualifiedSellers} Not Qualified
                   </span>
                 </div>
               </div>
-            </div>
+            </Card>
 
             {/* Customer Summary */}
-            <div className="bg-card rounded-3xl border border-border p-5 shadow-xs space-y-4">
+            <Card className="block p-5 space-y-4 gap-0 overflow-visible">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Users className="w-4 h-4 text-primary" />
-                  <h2 className="text-sm font-extrabold text-foreground">Customer Level Summary (Private)</h2>
+                  <h2 className="text-sm font-bold text-foreground">Customer Level Summary (Private)</h2>
                 </div>
                 <Button
                   type="button"
@@ -809,43 +816,43 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 rounded-2xl bg-warning/6 border border-warning/30">
-                  <span className="text-[11px] font-bold text-warning">Bronze</span>
-                  <div className="text-2xl font-black text-foreground mt-1 tabular-nums">
+                  <span className="text-2xs font-bold text-warning">Bronze</span>
+                  <div className="text-2xl font-bold text-foreground mt-1 tabular-nums">
                     {overview.customerAnalytics.totalBronzeCustomers}
                   </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-muted border border-border">
-                  <span className="text-[11px] font-bold text-foreground">Silver</span>
-                  <div className="text-2xl font-black text-foreground mt-1 tabular-nums">
+                  <span className="text-2xs font-bold text-foreground">Silver</span>
+                  <div className="text-2xl font-bold text-foreground mt-1 tabular-nums">
                     {overview.customerAnalytics.totalSilverCustomers}
                   </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-warning/6 border border-warning/30">
-                  <span className="text-[11px] font-bold text-warning">Gold</span>
-                  <div className="text-2xl font-black text-foreground mt-1 tabular-nums">
+                  <span className="text-2xs font-bold text-warning">Gold</span>
+                  <div className="text-2xl font-bold text-foreground mt-1 tabular-nums">
                     {overview.customerAnalytics.totalGoldCustomers}
                   </div>
                 </div>
                 <div className="p-3 rounded-2xl bg-primary/6 border border-primary/30">
-                  <span className="text-[11px] font-bold text-primary">Recently Upgraded</span>
-                  <div className="text-2xl font-black text-primary mt-1 tabular-nums">
+                  <span className="text-2xs font-bold text-primary">Recently Upgraded</span>
+                  <div className="text-2xl font-bold text-primary mt-1 tabular-nums">
                     {overview.customerAnalytics.recentlyUpgradedCustomers}
                   </div>
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-2xs text-muted-foreground">
                     +{overview.customerAnalytics.totalUnqualifiedCustomers} Not Qualified
                   </span>
                 </div>
               </div>
-            </div>
+            </Card>
           </div>
 
           {/* Analytics Charts (Gated by level:view_reports) */}
           {permissions['level:view_reports'] !== false && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <div className="bg-card rounded-3xl border border-border p-5 shadow-xs">
+              <Card className="block p-5 gap-0 overflow-visible">
                 <div className="flex items-center gap-2 mb-4">
                   <BarChart3 className="w-4 h-4 text-primary" />
-                  <h3 className="text-sm font-extrabold text-foreground">Level Distribution Chart</h3>
+                  <h3 className="text-sm font-bold text-foreground">Level Distribution Chart</h3>
                 </div>
                 <div className="w-full h-64 min-h-[256px]">
                   <ResponsiveContainer width="100%" height={256}>
@@ -860,12 +867,12 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-              </div>
+              </Card>
 
-              <div className="bg-card rounded-3xl border border-border p-5 shadow-xs">
+              <Card className="block p-5 gap-0 overflow-visible">
                 <div className="flex items-center gap-2 mb-4">
                   <Award className="w-4 h-4 text-primary" />
-                  <h3 className="text-sm font-extrabold text-foreground">Monthly Level Upgrades</h3>
+                  <h3 className="text-sm font-bold text-foreground">Monthly Level Upgrades</h3>
                 </div>
                 <div className="w-full h-64 min-h-[256px]">
                   <ResponsiveContainer width="100%" height={256}>
@@ -894,14 +901,14 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
-              </div>
+              </Card>
             </div>
           )}
 
           {/* Eligible But Not Upgraded + Manual Changes Log */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="bg-card rounded-3xl border border-border p-5 shadow-xs">
-              <h3 className="text-sm font-extrabold text-foreground mb-3 flex items-center gap-2">
+            <Card className="block p-5 gap-0 overflow-visible">
+              <h3 className="text-sm font-bold text-foreground mb-3 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-warning" />
                 <span>Eligible But Not Upgraded Users</span>
               </h3>
@@ -919,24 +926,24 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                       <div>
                         <p className="font-bold text-foreground">
                           {u.name}{' '}
-                          <span className="text-[10px] uppercase px-1.5 py-0.5 rounded bg-accent text-foreground">
+                          <Badge variant="secondary" >
                             {u.role_scope}
-                          </span>
+                          </Badge>
                         </p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">{u.reason}</p>
+                        <p className="text-2xs text-muted-foreground mt-0.5">{u.reason}</p>
                       </div>
                       <div className="text-right shrink-0">
-                        <div className="text-[10px] text-muted-foreground">Current: {u.current_level_label}</div>
-                        <div className="text-[11px] font-bold text-primary">Eligible: {u.eligible_level_label}</div>
+                        <div className="text-2xs text-muted-foreground">Current: {u.current_level_label}</div>
+                        <div className="text-2xs font-bold text-primary">Eligible: {u.eligible_level_label}</div>
                       </div>
                     </div>
                   ))}
                 </div>
               )}
-            </div>
+            </Card>
 
-            <div className="bg-card rounded-3xl border border-border p-5 shadow-xs">
-              <h3 className="text-sm font-extrabold text-foreground mb-3 flex items-center gap-2">
+            <Card className="block p-5 gap-0 overflow-visible">
+              <h3 className="text-sm font-bold text-foreground mb-3 flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-primary" />
                 <span>Recent Manual Changes Log</span>
               </h3>
@@ -952,14 +959,14 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                       <div>
                         <p className="font-bold text-foreground">
                           {item.user_name}{' '}
-                          <span className="text-[10px] uppercase text-muted-foreground">({item.user_role})</span>
+                          <span className="text-2xs uppercase text-muted-foreground">({item.user_role})</span>
                         </p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                        <p className="text-2xs text-muted-foreground mt-0.5">
                           {item.previous_level} → <strong className="text-primary">{item.new_level}</strong>
                         </p>
-                        <p className="text-[11px] text-muted-foreground italic mt-0.5">“{item.reason}”</p>
+                        <p className="text-2xs text-muted-foreground italic mt-0.5">“{item.reason}”</p>
                       </div>
-                      <div className="text-right text-[10px] text-muted-foreground shrink-0">
+                      <div className="text-right text-2xs text-muted-foreground shrink-0">
                         <div>{item.changed_by_name}</div>
                         <div>{new Date(item.created_at).toLocaleDateString()}</div>
                       </div>
@@ -967,14 +974,14 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                   ))}
                 </div>
               )}
-            </div>
+            </Card>
           </div>
 
           {/* Complete Level History Audit Table */}
           {permissions['level:view_history'] !== false && (
-            <div className="bg-card rounded-3xl border border-border p-5 shadow-xs space-y-4 overflow-hidden">
+            <Card className="block p-5 space-y-4 overflow-hidden gap-0">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h3 className="text-sm font-extrabold text-foreground flex items-center gap-2">
+                <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <History className="w-4 h-4 text-primary" />
                   <span>Level History & Audit Log</span>
                 </h3>
@@ -992,7 +999,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                       className="pl-8 w-52"
                     />
                   </div>
-                  <NativeSelect
+                  <NativeSelect aria-label="All Roles"
                     value={historyFilterRole}
                     onChange={(e) => {
                       setHistoryFilterRole(e.target.value as any);
@@ -1003,7 +1010,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                     <NativeSelectOption value="seller">Sellers Only</NativeSelectOption>
                     <NativeSelectOption value="customer">Customers Only</NativeSelectOption>
                   </NativeSelect>
-                  <NativeSelect
+                  <NativeSelect aria-label="All Change Types"
                     value={historyFilterType}
                     onChange={(e) => {
                       setHistoryFilterType(e.target.value as any);
@@ -1034,7 +1041,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                   setHistoryPage(1);
                 }}
               />
-            </div>
+            </Card>
           )}
         </div>
       )}
@@ -1047,7 +1054,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
             data-testid="seller-level-summary-cards"
             className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5"
           >
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() =>
                 setSellerTierFilter((prev) => (prev === 'unqualified' ? 'all' : 'unqualified'))
@@ -1059,16 +1066,16 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-muted-foreground">Not Qualified</span>
+                <span className="text-2xs font-bold text-muted-foreground">Not Qualified</span>
                 <Store className="w-4 h-4 text-muted-foreground" />
               </div>
-              <div className="text-2xl font-black text-foreground mt-1.5 tabular-nums">
+              <div className="text-2xl font-bold text-foreground mt-1.5 tabular-nums">
                 {sellerSummary.unqualified}
               </div>
-              <span className="text-[10px] text-muted-foreground">Bronze – Not Qualified</span>
-            </button>
+              <span className="text-2xs text-muted-foreground">Bronze – Not Qualified</span>
+            </Button>
 
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() => setSellerTierFilter((prev) => (prev === 'bronze' ? 'all' : 'bronze'))}
               className={`text-left p-4 rounded-2xl border bg-warning/6 shadow-xs transition-all cursor-pointer ${
@@ -1078,20 +1085,20 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-warning">Bronze Seller</span>
+                <span className="text-2xs font-bold text-warning">Bronze Seller</span>
                 <img
                   src={sellerConfig.badges.bronze || DEFAULT_BADGE_URLS.bronze}
                   alt="Bronze Seller"
                   className="w-5 h-5 object-contain"
                 />
               </div>
-              <div className="text-2xl font-black text-foreground mt-1.5 tabular-nums">
+              <div className="text-2xl font-bold text-foreground mt-1.5 tabular-nums">
                 {sellerSummary.bronze}
               </div>
-              <span className="text-[10px] text-warning">Active Bronze Tier</span>
-            </button>
+              <span className="text-2xs text-warning">Active Bronze Tier</span>
+            </Button>
 
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() => setSellerTierFilter((prev) => (prev === 'silver' ? 'all' : 'silver'))}
               className={`text-left p-4 rounded-2xl border bg-muted shadow-xs transition-all cursor-pointer ${
@@ -1101,20 +1108,20 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-foreground">Silver Seller</span>
+                <span className="text-2xs font-bold text-foreground">Silver Seller</span>
                 <img
                   src={sellerConfig.badges.silver || DEFAULT_BADGE_URLS.silver}
                   alt="Silver Seller"
                   className="w-5 h-5 object-contain"
                 />
               </div>
-              <div className="text-2xl font-black text-foreground mt-1.5 tabular-nums">
+              <div className="text-2xl font-bold text-foreground mt-1.5 tabular-nums">
                 {sellerSummary.silver}
               </div>
-              <span className="text-[10px] text-muted-foreground">Active Silver Tier</span>
-            </button>
+              <span className="text-2xs text-muted-foreground">Active Silver Tier</span>
+            </Button>
 
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() => setSellerTierFilter((prev) => (prev === 'gold' ? 'all' : 'gold'))}
               className={`text-left p-4 rounded-2xl border bg-warning/6 shadow-xs transition-all cursor-pointer ${
@@ -1124,20 +1131,20 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-warning">Gold Seller</span>
+                <span className="text-2xs font-bold text-warning">Gold Seller</span>
                 <img
                   src={sellerConfig.badges.gold || DEFAULT_BADGE_URLS.gold}
                   alt="Gold Seller"
                   className="w-5 h-5 object-contain"
                 />
               </div>
-              <div className="text-2xl font-black text-foreground mt-1.5 tabular-nums">
+              <div className="text-2xl font-bold text-foreground mt-1.5 tabular-nums">
                 {sellerSummary.gold}
               </div>
-              <span className="text-[10px] text-warning">Active Gold Tier</span>
-            </button>
+              <span className="text-2xs text-warning">Active Gold Tier</span>
+            </Button>
 
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() =>
                 setSellerTierFilter((prev) => (prev === 'eligible_near' ? 'all' : 'eligible_near'))
@@ -1149,26 +1156,26 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-primary">Eligible / Next Level</span>
+                <span className="text-2xs font-bold text-primary">Eligible / Next Level</span>
                 <TrendingUp className="w-4 h-4 text-primary" />
               </div>
-              <div className="text-2xl font-black text-primary mt-1.5 tabular-nums">
+              <div className="text-2xl font-bold text-primary mt-1.5 tabular-nums">
                 {sellerSummary.eligibleOrNear}
               </div>
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-2xs text-muted-foreground">
                 {sellerSummary.eligibleNow} Eligible · {sellerSummary.nearNext} Near (≥75%)
               </span>
-            </button>
+            </Button>
           </div>
 
           {/* Seller Level Roster */}
-          <div className="bg-card rounded-3xl border border-border p-5 shadow-xs space-y-4">
+          <Card className="block p-5 space-y-4 gap-0 overflow-visible">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-extrabold text-foreground">
+                <h2 className="text-sm font-bold text-foreground">
                   Seller Level Roster ({filteredSellers.length})
                 </h2>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-2xs text-muted-foreground">
                   Showing {filteredSellers.length} of {sellerSummary.total} marketplace sellers
                 </p>
               </div>
@@ -1183,7 +1190,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                     className="pl-8 w-56"
                   />
                 </div>
-                <NativeSelect
+                <NativeSelect aria-label="All Levels"
                   value={sellerTierFilter}
                   onChange={(e) => setSellerTierFilter(e.target.value as any)}
                 >
@@ -1216,7 +1223,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                     <TableRow key={s.id}>
                       <TableCell className="whitespace-normal">
                         <div className="font-bold text-foreground">{s.name}</div>
-                        <div className="text-[10px] text-muted-foreground font-mono">
+                        <div className="text-2xs text-muted-foreground font-mono">
                           {s.shop_id} · {s.owner_name}
                         </div>
                       </TableCell>
@@ -1228,7 +1235,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                       <TableCell className="tabular-nums whitespace-normal">{s.metrics.accountAgeDays}d</TableCell>
                       <TableCell className="whitespace-normal">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold ${getTierPillClasses(
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-2xs font-bold ${getTierPillClasses(
                             s.current_level
                           )}`}
                         >
@@ -1239,12 +1246,12 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                         </span>
                       </TableCell>
                       <TableCell className="whitespace-normal">
-                        <div className="text-[11px] font-semibold text-foreground">{s.eligible_level_label}</div>
+                        <div className="text-2xs font-semibold text-foreground">{s.eligible_level_label}</div>
                         {s.is_manual_override && (
-                          <span className="text-[10px] font-bold text-info">Manual Override</span>
+                          <span className="text-2xs font-bold text-info">Manual Override</span>
                         )}
                         {s.in_grace_period && s.grace_expires_at && (
-                          <div className="text-[10px] font-bold text-warning">
+                          <div className="text-2xs font-bold text-warning">
                             Grace ends {new Date(s.grace_expires_at).toLocaleDateString()}
                           </div>
                         )}
@@ -1295,12 +1302,12 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               onPageChange={sellerRosterPagination.setPage}
               onPageSizeChange={sellerRosterPagination.setPageSize}
             />
-          </div>
+          </Card>
 
           {/* Seller History */}
           {permissions['level:view_history'] !== false && (
-            <div className="bg-card rounded-3xl border border-border p-5 shadow-xs space-y-3 overflow-hidden">
-              <h3 className="text-sm font-extrabold text-foreground">Seller Level Change History</h3>
+            <Card className="block p-5 space-y-3 overflow-hidden gap-0">
+              <h3 className="text-sm font-bold text-foreground">Seller Level Change History</h3>
               <div className={sellerHistoryLoading ? 'opacity-60 transition-opacity' : ''}>
                 <HistoryTable rows={sellerHistory} />
               </div>
@@ -1318,7 +1325,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                   setSellerHistoryPage(1);
                 }}
               />
-            </div>
+            </Card>
           )}
         </div>
       )}
@@ -1331,7 +1338,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
             data-testid="customer-level-summary-cards"
             className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5"
           >
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() =>
                 setCustomerTierFilter((prev) => (prev === 'unqualified' ? 'all' : 'unqualified'))
@@ -1343,16 +1350,16 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-muted-foreground">Not Qualified</span>
+                <span className="text-2xs font-bold text-muted-foreground">Not Qualified</span>
                 <Users className="w-4 h-4 text-muted-foreground" />
               </div>
-              <div className="text-2xl font-black text-foreground mt-1.5 tabular-nums">
+              <div className="text-2xl font-bold text-foreground mt-1.5 tabular-nums">
                 {customerSummary.unqualified}
               </div>
-              <span className="text-[10px] text-muted-foreground">Bronze – Not Qualified</span>
-            </button>
+              <span className="text-2xs text-muted-foreground">Bronze – Not Qualified</span>
+            </Button>
 
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() => setCustomerTierFilter((prev) => (prev === 'bronze' ? 'all' : 'bronze'))}
               className={`text-left p-4 rounded-2xl border bg-warning/6 shadow-xs transition-all cursor-pointer ${
@@ -1362,16 +1369,16 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-warning">Bronze Customer</span>
+                <span className="text-2xs font-bold text-warning">Bronze Customer</span>
                 <Award className="w-4 h-4 text-warning" />
               </div>
-              <div className="text-2xl font-black text-foreground mt-1.5 tabular-nums">
+              <div className="text-2xl font-bold text-foreground mt-1.5 tabular-nums">
                 {customerSummary.bronze}
               </div>
-              <span className="text-[10px] text-warning">Private Bronze Tier</span>
-            </button>
+              <span className="text-2xs text-warning">Private Bronze Tier</span>
+            </Button>
 
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() => setCustomerTierFilter((prev) => (prev === 'silver' ? 'all' : 'silver'))}
               className={`text-left p-4 rounded-2xl border bg-muted shadow-xs transition-all cursor-pointer ${
@@ -1381,16 +1388,16 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-foreground">Silver Customer</span>
+                <span className="text-2xs font-bold text-foreground">Silver Customer</span>
                 <Award className="w-4 h-4 text-muted-foreground" />
               </div>
-              <div className="text-2xl font-black text-foreground mt-1.5 tabular-nums">
+              <div className="text-2xl font-bold text-foreground mt-1.5 tabular-nums">
                 {customerSummary.silver}
               </div>
-              <span className="text-[10px] text-muted-foreground">Private Silver Tier</span>
-            </button>
+              <span className="text-2xs text-muted-foreground">Private Silver Tier</span>
+            </Button>
 
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() => setCustomerTierFilter((prev) => (prev === 'gold' ? 'all' : 'gold'))}
               className={`text-left p-4 rounded-2xl border bg-warning/6 shadow-xs transition-all cursor-pointer ${
@@ -1400,16 +1407,16 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-warning">Gold Customer</span>
+                <span className="text-2xs font-bold text-warning">Gold Customer</span>
                 <Award className="w-4 h-4 text-warning" />
               </div>
-              <div className="text-2xl font-black text-foreground mt-1.5 tabular-nums">
+              <div className="text-2xl font-bold text-foreground mt-1.5 tabular-nums">
                 {customerSummary.gold}
               </div>
-              <span className="text-[10px] text-warning">Private Gold Tier</span>
-            </button>
+              <span className="text-2xs text-warning">Private Gold Tier</span>
+            </Button>
 
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() =>
                 setCustomerTierFilter((prev) => (prev === 'eligible_near' ? 'all' : 'eligible_near'))
@@ -1421,26 +1428,26 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-primary">Eligible / Next Level</span>
+                <span className="text-2xs font-bold text-primary">Eligible / Next Level</span>
                 <TrendingUp className="w-4 h-4 text-primary" />
               </div>
-              <div className="text-2xl font-black text-primary mt-1.5 tabular-nums">
+              <div className="text-2xl font-bold text-primary mt-1.5 tabular-nums">
                 {customerSummary.eligibleOrNear}
               </div>
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-2xs text-muted-foreground">
                 {customerSummary.eligibleNow} Eligible · {customerSummary.nearNext} Near (≥75%)
               </span>
-            </button>
+            </Button>
           </div>
 
           {/* Customer Level Roster */}
-          <div className="bg-card rounded-3xl border border-border p-5 shadow-xs space-y-4">
+          <Card className="block p-5 space-y-4 gap-0 overflow-visible">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-extrabold text-foreground">
+                <h2 className="text-sm font-bold text-foreground">
                   Customer Level Roster ({filteredCustomers.length})
                 </h2>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-2xs text-muted-foreground">
                   Showing {filteredCustomers.length} of {customerSummary.total} customers (Private Loyalty Tiers)
                 </p>
               </div>
@@ -1455,7 +1462,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                     className="pl-8 w-56"
                   />
                 </div>
-                <NativeSelect
+                <NativeSelect aria-label="All Levels"
                   value={customerTierFilter}
                   onChange={(e) => setCustomerTierFilter(e.target.value as any)}
                 >
@@ -1486,7 +1493,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                     <TableRow key={c.id}>
                       <TableCell className="whitespace-normal">
                         <div className="font-bold text-foreground">{c.name}</div>
-                        <div className="text-[10px] text-muted-foreground font-mono">{c.customer_id}</div>
+                        <div className="text-2xs text-muted-foreground font-mono">{c.customer_id}</div>
                       </TableCell>
                       <TableCell className="font-bold tabular-nums whitespace-normal">{c.metrics.completedOrders}</TableCell>
                       <TableCell className="font-bold tabular-nums text-primary whitespace-normal">
@@ -1494,7 +1501,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] font-bold ${getTierPillClasses(
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full border text-2xs font-bold ${getTierPillClasses(
                             c.current_level
                           )}`}
                         >
@@ -1502,12 +1509,12 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                         </span>
                       </TableCell>
                       <TableCell className="whitespace-normal">
-                        <div className="text-[11px] font-semibold text-foreground">{c.eligible_level_label}</div>
+                        <div className="text-2xs font-semibold text-foreground">{c.eligible_level_label}</div>
                         {c.is_manual_override && (
-                          <span className="text-[10px] font-bold text-info">Manual Override</span>
+                          <span className="text-2xs font-bold text-info">Manual Override</span>
                         )}
                         {c.in_grace_period && c.grace_expires_at && (
-                          <div className="text-[10px] font-bold text-warning">
+                          <div className="text-2xs font-bold text-warning">
                             Grace ends {new Date(c.grace_expires_at).toLocaleDateString()}
                           </div>
                         )}
@@ -1558,12 +1565,12 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               onPageChange={customerRosterPagination.setPage}
               onPageSizeChange={customerRosterPagination.setPageSize}
             />
-          </div>
+          </Card>
 
           {/* Customer History */}
           {permissions['level:view_history'] !== false && (
-            <div className="bg-card rounded-3xl border border-border p-5 shadow-xs space-y-3 overflow-hidden">
-              <h3 className="text-sm font-extrabold text-foreground">Customer Level Change History</h3>
+            <Card className="block p-5 space-y-3 overflow-hidden gap-0">
+              <h3 className="text-sm font-bold text-foreground">Customer Level Change History</h3>
               <div className={customerHistoryLoading ? 'opacity-60 transition-opacity' : ''}>
                 <HistoryTable rows={customerHistory} />
               </div>
@@ -1581,7 +1588,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                   setCustomerHistoryPage(1);
                 }}
               />
-            </div>
+            </Card>
           )}
         </div>
       )}
@@ -1598,7 +1605,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-extrabold text-foreground flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
                       <Store className="w-4 h-4 text-primary" />
                       <span>Seller Level Requirements (Bronze / Silver / Gold)</span>
                     </h2>
@@ -1624,7 +1631,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                     return (
                       <div key={tier} className="p-4 rounded-2xl border border-border bg-muted space-y-3">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-extrabold uppercase tracking-wide text-foreground">
+                          <span className="text-xs font-bold uppercase tracking-wide text-foreground">
                             {TIER_LABELS.seller[tier]}
                           </span>
                           <img
@@ -1635,7 +1642,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                         </div>
                         <div className="grid grid-cols-2 gap-2.5 text-xs">
                           <label className="space-y-1">
-                            <span className="text-[11px] font-semibold text-muted-foreground">Min Completed Orders</span>
+                            <span className="text-2xs font-semibold text-muted-foreground">Min Completed Orders</span>
                             <Input
                               type="number"
                               min={0}
@@ -1654,7 +1661,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                             />
                           </label>
                           <label className="space-y-1">
-                            <span className="text-[11px] font-semibold text-muted-foreground">Completion Rate (%)</span>
+                            <span className="text-2xs font-semibold text-muted-foreground">Completion Rate (%)</span>
                             <Input
                               type="number"
                               min={0}
@@ -1675,7 +1682,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                             />
                           </label>
                           <label className="space-y-1">
-                            <span className="text-[11px] font-semibold text-muted-foreground">Min Avg Rating (0-5)</span>
+                            <span className="text-2xs font-semibold text-muted-foreground">Min Avg Rating (0-5)</span>
                             <Input
                               type="number"
                               min={0}
@@ -1696,7 +1703,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                             />
                           </label>
                           <label className="space-y-1">
-                            <span className="text-[11px] font-semibold text-muted-foreground">Account Age (Days)</span>
+                            <span className="text-2xs font-semibold text-muted-foreground">Account Age (Days)</span>
                             <Input
                               type="number"
                               min={0}
@@ -1723,9 +1730,9 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
 
               {/* Original 3D Badge Assets & Seller Grace Period */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                <div className="lg:col-span-2 bg-card rounded-3xl border border-border p-5 shadow-xs space-y-4">
+                <Card className="block lg:col-span-2 p-5 space-y-4 gap-0 overflow-visible">
                   <div>
-                    <h2 className="text-sm font-extrabold text-foreground">
+                    <h2 className="text-sm font-bold text-foreground">
                       Original 3D Seller Badge Assets (Unmodified)
                     </h2>
                     <p className="text-xs text-muted-foreground">
@@ -1741,20 +1748,20 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                           key={tier}
                           className="p-4 rounded-2xl border border-border bg-muted flex flex-col items-center text-center gap-3"
                         >
-                          <span className="text-xs font-extrabold text-foreground">{TIER_LABELS.seller[tier]}</span>
-                          <div className="w-16 h-16 rounded-2xl bg-card border border-border flex items-center justify-center p-2 shadow-2xs">
+                          <span className="text-xs font-bold text-foreground">{TIER_LABELS.seller[tier]}</span>
+                          <Card className="w-16 h-16 flex items-center justify-center p-2 flex-row gap-0 overflow-visible">
                             <img
                               src={badgeUrl}
                               alt={`${TIER_LABELS.seller[tier]} Badge`}
                               className="w-12 h-12 object-contain"
                             />
-                          </div>
+                          </Card>
                           {canManageBadges && (
                             <div className="flex flex-col w-full gap-1.5">
-                              <label className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-[11px] font-bold cursor-pointer">
+                              <label className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-2xs font-bold cursor-pointer">
                                 <Upload className="w-3 h-3" />
                                 <span>{uploadingTier === tier ? 'Uploading...' : 'Upload Badge'}</span>
-                                <input
+                                <Input
                                   type="file"
                                   accept="image/*"
                                   className="hidden"
@@ -1776,12 +1783,12 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                       );
                     })}
                   </div>
-                </div>
+                </Card>
 
                 {/* Seller Grace Period Settings */}
-                <div className="bg-card rounded-3xl border border-border p-5 shadow-xs flex flex-col justify-between space-y-4">
+                <Card className="p-5 flex flex-col justify-between space-y-4 gap-0 overflow-visible">
                   <div>
-                    <h2 className="text-sm font-extrabold text-foreground flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
                       <Clock className="w-4 h-4 text-primary" />
                       <span>Downgrade Grace Period</span>
                     </h2>
@@ -1812,7 +1819,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                       </Button>
                     )}
                   </div>
-                </div>
+                </Card>
               </div>
           </div>
 
@@ -1825,7 +1832,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-extrabold text-foreground flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
                       <Users className="w-4 h-4 text-primary" />
                       <span>Customer Level Requirements (Private Loyalty Tiers)</span>
                     </h2>
@@ -1850,11 +1857,11 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                     const disabled = !permissions['level:manage_customer_requirements'];
                     return (
                       <div key={tier} className="p-4 rounded-2xl border border-border bg-muted space-y-3">
-                        <span className="text-xs font-extrabold uppercase tracking-wide text-foreground block">
+                        <span className="text-xs font-bold uppercase tracking-wide text-foreground block">
                           {TIER_LABELS.customer[tier]}
                         </span>
                         <label className="block space-y-1 text-xs">
-                          <span className="text-[11px] font-semibold text-muted-foreground">Min Completed Orders</span>
+                          <span className="text-2xs font-semibold text-muted-foreground">Min Completed Orders</span>
                           <Input
                             type="number"
                             min={0}
@@ -1873,7 +1880,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                           />
                         </label>
                         <label className="block space-y-1 text-xs">
-                          <span className="text-[11px] font-semibold text-muted-foreground">Min Total Purchase (৳)</span>
+                          <span className="text-2xs font-semibold text-muted-foreground">Min Total Purchase (৳)</span>
                           <Input
                             type="number"
                             min={0}
@@ -1899,9 +1906,9 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
               </form>
 
               {/* Customer Grace Period */}
-              <div className="bg-card rounded-3xl border border-border p-5 shadow-xs flex flex-col justify-between space-y-4">
+              <Card className="p-5 flex flex-col justify-between space-y-4 gap-0 overflow-visible">
                 <div>
-                  <h2 className="text-sm font-extrabold text-foreground flex items-center gap-2">
+                  <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
                     <Clock className="w-4 h-4 text-primary" />
                     <span>Customer Grace Period</span>
                   </h2>
@@ -1932,7 +1939,7 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
                     </Button>
                   )}
                 </div>
-              </div>
+              </Card>
           </div>
         </div>
       )}
@@ -1948,12 +1955,12 @@ export const LevelManagementView: React.FC<LevelManagementViewProps> = ({
           >
             <div className="px-5 py-4 bg-muted border-b border-border flex items-center justify-between">
               <div>
-                <DialogTitle className="text-sm font-extrabold text-foreground">Manual Level Override</DialogTitle>
-                <p className="text-[11px] text-muted-foreground">
+                <DialogTitle className="text-sm font-bold text-foreground">Manual Level Override</DialogTitle>
+                <p className="text-2xs text-muted-foreground">
                   {manualModal.userName} ({manualModal.roleScope === 'seller' ? 'Seller' : 'Customer'})
                 </p>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setManualModal(null)}
                 variant="ghost" size="icon-sm"
@@ -2043,14 +2050,14 @@ const HistoryTable: React.FC<{ rows: LevelHistoryItem[] }> = ({ rows }) => {
               </TableCell>
               <TableCell className="whitespace-normal">
                 <div className="font-bold text-foreground">{h.user_name}</div>
-                <div className="text-[10px] uppercase text-muted-foreground">{h.user_role}</div>
+                <div className="text-2xs uppercase text-muted-foreground">{h.user_role}</div>
               </TableCell>
               <TableCell className="font-semibold text-foreground whitespace-nowrap">
                 {h.previous_level} → <span className="text-primary font-bold">{h.new_level}</span>
               </TableCell>
               <TableCell className="whitespace-nowrap">
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  className={`px-2 py-0.5 rounded-full text-2xs font-bold ${
                     h.change_type === 'auto_upgrade'
                       ? 'bg-success/8 text-success border border-success/30'
                       : h.change_type === 'auto_downgrade'

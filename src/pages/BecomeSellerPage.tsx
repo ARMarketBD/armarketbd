@@ -30,6 +30,8 @@ import { Button } from '../components/ui/button';
 import { NativeSelect, NativeSelectOption } from '../components/ui/native-select';
 import { Input } from '../components/ui/input';
 import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog';
+import { Badge } from '../components/ui/badge';
+import { Label } from '../components/ui/label';
 
 
 
@@ -307,11 +309,11 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
 
       <div className="relative mx-auto max-w-[1600px] px-5 sm:px-7 lg:px-10">
         <div className="mx-auto mb-10 max-w-3xl text-center sm:mb-12">
-          <div className="inline-flex items-center gap-2 rounded-full border-2 border-primary bg-card/95 px-5 py-2 text-[12px] font-extrabold uppercase tracking-[0.015em] text-primary shadow-[0_2px_8px_rgba(0,128,120,0.06)]">
+          <div className="inline-flex items-center gap-2 rounded-full border-2 border-primary bg-card/95 px-5 py-2 text-xs font-bold uppercase tracking-[0.015em] text-primary shadow-[0_2px_8px_rgba(0,128,120,0.06)]">
             <ShieldCheck className="h-5 w-5 fill-primary text-white" strokeWidth={2.5} />
             <span>AR MARKET BD SELLER PROGRAM</span>
           </div>
-          <h1 className="mt-5 font-display text-[36px] font-extrabold leading-[1.12] tracking-[-0.035em] text-foreground sm:text-[48px] lg:text-[58px]">
+          <h1 className="mt-5 font-display text-[36px] font-bold leading-[1.12] tracking-[-0.035em] text-foreground sm:text-[48px] lg:text-[58px]">
             Choose Seller Category
           </h1>
         </div>
@@ -321,7 +323,7 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
             const IconComp = cat.icon;
             const details = categoryDetails[cat.title];
             return (
-              <button
+              <Button variant="plain" size="plain"
                 key={cat.key}
                 type="button"
                 onClick={() => handleGetStarted(cat.key)}
@@ -334,7 +336,7 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
                   className="absolute inset-0 h-full w-full object-cover"
                   draggable={false}
                 />
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -350,7 +352,7 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
             className="block sm:max-w-lg p-6 sm:p-8 max-h-[calc(100dvh-2rem)] overflow-y-auto"
           >
             {/* Modal Close Button */}
-            <Button
+            <Button aria-label="Close"
               onClick={() => setIsRegisterOpen(false)}
               variant="ghost" size="icon" className="absolute top-5 right-5 rounded-full"
             >
@@ -359,9 +361,9 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
 
             {/* Header */}
             <div className="mb-6">
-              <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider mb-2">
+              <Badge variant="soft" className="mb-2">
                 {selectedCategory} Merchant Account
-              </span>
+              </Badge>
               <DialogTitle className="text-2xl font-bold text-foreground font-display">
                 Register as {selectedCategory}
               </DialogTitle>
@@ -402,10 +404,10 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
             <form onSubmit={handleRegisterSubmit} className="space-y-4">
               {/* 1. Business Type (Dynamic based on selection) */}
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1">
+                <Label htmlFor="become-seller-business-type" className="block text-xs font-bold text-foreground mb-1">
                   BUSINESS TYPE <span className="text-destructive">*</span>
-                </label>
-                <NativeSelect
+                </Label>
+                <NativeSelect id="become-seller-business-type"
                   value={businessType}
                   onChange={(e) => setBusinessType(e.target.value)}
                   className="w-full"
@@ -418,12 +420,12 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
 
               {/* 2. Store / Company Name */}
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1">
+                <Label htmlFor="become-seller-store-company-name" className="block text-xs font-bold text-foreground mb-1">
                   Store / Company Name <span className="text-destructive">*</span>
-                </label>
+                </Label>
                 <div className="relative">
                   <Store className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="become-seller-store-company-name"
                     type="text"
                     required
                     value={companyName}
@@ -436,12 +438,12 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
 
               {/* 3. Owner Full Name */}
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1">
+                <Label htmlFor="become-seller-owner-full-name" className="block text-xs font-bold text-foreground mb-1">
                   Owner Full Name <span className="text-destructive">*</span>
-                </label>
+                </Label>
                 <div className="relative">
                   <User className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="become-seller-owner-full-name"
                     type="text"
                     required
                     value={ownerName}
@@ -454,12 +456,12 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
 
               {/* 4. Email Address */}
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1">
+                <Label htmlFor="become-seller-email-address" className="block text-xs font-bold text-foreground mb-1">
                   Email Address <span className="text-destructive">*</span>
-                </label>
+                </Label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="become-seller-email-address"
                     type="email"
                     required
                     value={email}
@@ -473,19 +475,19 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
               {/* 5. Mobile Number */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-bold text-foreground">
+                  <Label htmlFor="become-seller-mobile-number" className="block text-xs font-bold text-foreground">
                     Mobile Number <span className="text-destructive">*</span>
-                  </label>
-                  <span className="text-[10px] font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
+                  </Label>
+                  <span className="text-2xs font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
                 </div>
                 <div className="relative">
                   <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
                     <Phone className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-[11px] font-extrabold text-primary bg-primary/8 px-1.5 py-0.5 rounded border border-primary/30">
+                    <Badge variant="soft" >
                       BD +880
-                    </span>
+                    </Badge>
                   </div>
-                  <Input
+                  <Input id="become-seller-mobile-number"
                     type="tel"
                     required
                     maxLength={10}
@@ -495,7 +497,7 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
                     className="pl-24 font-mono"
                   />
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-2xs text-muted-foreground mt-1">
                   Prefix +880 is locked. Type remaining 10 digits (e.g. 1712345678).
                 </p>
               </div>
@@ -503,12 +505,12 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
               {/* 6 & 7. Set Password & Confirm Password */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">
+                  <Label htmlFor="become-seller-set-password" className="block text-xs font-bold text-foreground mb-1">
                     Set Password <span className="text-destructive">*</span>
-                  </label>
+                  </Label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                    <Input
+                    <Input id="become-seller-set-password"
                       type={showPassword ? 'text' : 'password'}
                       required
                       value={password}
@@ -528,12 +530,12 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">
+                  <Label htmlFor="become-seller-confirm-password" className="block text-xs font-bold text-foreground mb-1">
                     Confirm Password <span className="text-destructive">*</span>
-                  </label>
+                  </Label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                    <Input
+                    <Input id="become-seller-confirm-password"
                       type={showConfirmPassword ? 'text' : 'password'}
                       required
                       value={confirmPassword}
@@ -554,7 +556,7 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
               </div>
 
               {/* Password Requirements Checklist */}
-              <div className="p-3 bg-muted border border-border rounded-xl space-y-1 text-[10px]">
+              <div className="p-3 bg-muted border border-border rounded-xl space-y-1 text-2xs">
                 <div className="grid grid-cols-2 gap-1">
                   <span className={`flex items-center gap-1 ${hasMinLength ? 'text-success font-bold' : 'text-muted-foreground'}`}>
                     <Check className="w-3 h-3" /> Min 8 chars
@@ -592,7 +594,7 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
                 </Button>
               </div>
 
-              <p className="text-[10px] text-muted-foreground text-center pt-2">
+              <p className="text-2xs text-muted-foreground text-center pt-2">
                 By registering, you agree to AR Market BD Seller Merchant Terms, Escrow Agreements, and Security Policies.
               </p>
             </form>

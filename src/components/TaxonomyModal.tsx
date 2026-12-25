@@ -41,7 +41,7 @@ export const TaxonomyModal: React.FC<TaxonomyModalProps> = ({
             </div>
           </div>
 
-          <Button
+          <Button aria-label="Close"
             type="button"
             onClick={onClose}
             variant="ghost" size="icon-sm"
@@ -53,7 +53,7 @@ export const TaxonomyModal: React.FC<TaxonomyModalProps> = ({
         <div className="flex-1 overflow-y-auto py-4">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {BRANDS.map((brand) => (
-              <button
+              <Button variant="plain" size="plain"
                 key={brand.id}
                 type="button"
                 onClick={() => {
@@ -62,13 +62,13 @@ export const TaxonomyModal: React.FC<TaxonomyModalProps> = ({
                 }}
                 className="p-4 rounded-xl border border-border hover:border-primary hover:bg-primary/4 transition-all text-center cursor-pointer group flex flex-col items-center"
               >
-                <span className="text-sm font-extrabold text-foreground group-hover:text-primary">
+                <span className="text-sm font-bold text-foreground group-hover:text-primary">
                   {brand.name}
                 </span>
-                <span className="text-[11px] text-muted-foreground tabular-nums mt-1">
+                <span className="text-2xs text-muted-foreground tabular-nums mt-1">
                   {brand.productsCount}+ catalog items ({brand.origin})
                 </span>
-              </button>
+              </Button>
             ))}
           </div>
         </div>

@@ -83,7 +83,7 @@ export const SidebarProductSlider: React.FC<SidebarProductSliderProps> = ({
               {title}
             </h3>
             {subtitle && (
-              <p className="text-[11px] text-muted-foreground truncate">
+              <p className="text-2xs text-muted-foreground truncate">
                 {subtitle}
               </p>
             )}
@@ -129,7 +129,7 @@ export const SidebarProductSlider: React.FC<SidebarProductSliderProps> = ({
 
             return (
               <div key={product.id} className="w-full shrink-0">
-                <button
+                <Button variant="plain" size="plain"
                   type="button"
                   onClick={() => onSelectProduct(product)}
                   className="w-full text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl block"
@@ -153,14 +153,14 @@ export const SidebarProductSlider: React.FC<SidebarProductSliderProps> = ({
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-primary/8 via-muted to-muted text-primary/70 gap-1.5 px-3 text-center">
                         <Package className="w-7 h-7" />
-                        <span className="text-[11px] font-medium text-muted-foreground truncate max-w-full">
+                        <span className="text-2xs font-medium text-muted-foreground truncate max-w-full">
                           {product.category}
                         </span>
                       </div>
                     )}
 
                     {discountPercent > 0 && (
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-primary text-primary-foreground text-[10px] font-bold tabular-nums shadow-xs">
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-primary text-primary-foreground text-2xs font-bold tabular-nums shadow-xs">
                         -{discountPercent}%
                       </span>
                     )}
@@ -168,34 +168,34 @@ export const SidebarProductSlider: React.FC<SidebarProductSliderProps> = ({
 
                   {/* Product Details */}
                   <div className="pt-2.5 space-y-1">
-                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground truncate">
+                    <div className="flex items-center gap-1.5 text-2xs text-muted-foreground truncate">
                       <span className="truncate">{product.category}</span>
                       <span aria-hidden="true">·</span>
                       <span className="truncate">{product.seller.name}</span>
                     </div>
 
-                    <h4 className="text-xs sm:text-[13px] font-semibold text-foreground group-hover:text-primary transition-colors line-clamp-2 leading-snug min-h-[2.25rem]">
+                    <h4 className="text-xs sm:text-sm font-semibold text-foreground group-hover:text-primary transition-colors line-clamp-2 leading-snug min-h-[2.25rem]">
                       {product.title}
                     </h4>
 
                     <div className="pt-1 flex items-baseline justify-between gap-2">
                       <div className="flex items-baseline gap-1.5 min-w-0">
-                        <span className="text-sm font-extrabold text-primary tabular-nums">
+                        <span className="text-sm font-bold text-primary tabular-nums">
                           ৳{product.price.toLocaleString()}
                         </span>
                         {product.originalPrice && product.originalPrice > product.price && (
-                          <span className="text-[11px] text-muted-foreground line-through tabular-nums">
+                          <span className="text-2xs text-muted-foreground line-through tabular-nums">
                             ৳{product.originalPrice.toLocaleString()}
                           </span>
                         )}
                       </div>
-                      <span className="text-[11px] font-semibold text-muted-foreground group-hover:text-primary inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 transition-colors">
+                      <span className="text-2xs font-semibold text-muted-foreground group-hover:text-primary inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 transition-colors">
                         <span>View</span>
                         <ChevronRight className="w-3 h-3" />
                       </span>
                     </div>
                   </div>
-                </button>
+                </Button>
               </div>
             );
           })}
@@ -233,7 +233,7 @@ export const SidebarProductSlider: React.FC<SidebarProductSliderProps> = ({
             })}
           </div>
 
-          <span className="text-[10px] font-medium text-muted-foreground tabular-nums shrink-0">
+          <span className="text-2xs font-medium text-muted-foreground tabular-nums shrink-0">
             {safeIndex + 1} / {products.length}
           </span>
         </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { adminApi, CallHistoryItem } from '../../services/adminApi';
 import { PaginationControl } from '../PaginationControl';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
+import { Card } from '../ui/card';
 
 const STATUS_LABELS: Record<string, string> = {
   starting: 'Starting',
@@ -48,7 +49,7 @@ export const CallHistory: React.FC<{ search: string }> = ({ search }) => {
   }, [search, page, pageSize]);
 
   return (
-    <div className="bg-card rounded-2xl border border-border overflow-hidden">
+    <Card className="block overflow-hidden gap-0 py-0">
       {error && <p className="p-4 text-xs font-semibold text-destructive">{error}</p>}
       <div className="overflow-x-auto">
         <Table>
@@ -100,6 +101,6 @@ export const CallHistory: React.FC<{ search: string }> = ({ search }) => {
         }}
         hideWhenEmpty
       />
-    </div>
+    </Card>
   );
 };

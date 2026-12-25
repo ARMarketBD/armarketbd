@@ -39,6 +39,7 @@ import {
 import { usePagination } from '../../../../hooks/usePagination';
 import PaginationControl from '../../../PaginationControl';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
+import { Card } from '../../../ui/card';
 
 // ============================================================================
 // MODULE 9: DELIVERY & OPERATIONS ANALYTICS
@@ -73,22 +74,22 @@ export const DeliveryOperationsDetailView: React.FC<{ data: any }> = ({ data }) 
 
       {/* Operational Rates Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-card rounded-xl border border-border p-4">
+        <Card className="block p-4 gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Delivery Success Rate</span>
           <p className="text-xl font-bold text-primary tabular-nums mt-1">{Number(m.deliverySuccessRate || 0).toFixed(1)}%</p>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4">
+        </Card>
+        <Card className="block p-4 gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Delivery Failure Rate</span>
           <p className="text-xl font-bold text-destructive tabular-nums mt-1">{Number(m.deliveryFailureRate || 0).toFixed(1)}%</p>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4">
+        </Card>
+        <Card className="block p-4 gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Return-to-Origin (RTO) Rate</span>
           <p className="text-xl font-bold text-warning tabular-nums mt-1">{Number(m.rtoRate || 0).toFixed(1)}%</p>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4">
+        </Card>
+        <Card className="block p-4 gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Delivery Charge Collected</span>
           <p className="text-xl font-bold text-primary tabular-nums mt-1">{formatBdt(m.deliveryChargeCollected)}</p>
-        </div>
+        </Card>
       </div>
 
       {/* 4 Charts */}
@@ -111,8 +112,8 @@ export const DeliveryOperationsDetailView: React.FC<{ data: any }> = ({ data }) 
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.courierPerformance || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip />
               <Legend wrapperStyle={{ fontSize: '12px' }} />
               <Bar dataKey="delivered" name="Delivered" fill={CHART_COLORS.emerald} radius={[4, 4, 0, 0]} />
@@ -126,8 +127,8 @@ export const DeliveryOperationsDetailView: React.FC<{ data: any }> = ({ data }) 
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.districtSales || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="district" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="district" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any, name: any) => (String(name).includes('Sales') ? formatBdt(Number(v)) : v)} />
               <Bar dataKey="sales" name="District Sales (৳)" fill={CHART_COLORS.teal} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -138,8 +139,8 @@ export const DeliveryOperationsDetailView: React.FC<{ data: any }> = ({ data }) 
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={charts.deliveryTimeTrend || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip />
               <Line type="monotone" dataKey="avgHours" name="Avg Hours" stroke={CHART_COLORS.indigo} strokeWidth={2.5} />
             </LineChart>
@@ -148,7 +149,7 @@ export const DeliveryOperationsDetailView: React.FC<{ data: any }> = ({ data }) 
       </div>
 
       {/* Shipments Table */}
-      <div className="bg-card rounded-xl border border-border overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-foreground">Delivery & Courier Shipment Ledger</h3>
@@ -203,7 +204,7 @@ export const DeliveryOperationsDetailView: React.FC<{ data: any }> = ({ data }) 
           itemLabel="shipments"
           hideWhenEmpty
         />
-      </div>
+      </Card>
     </div>
   );
 };
@@ -259,8 +260,8 @@ export const MarketingTrafficDetailView: React.FC<{ data: any }> = ({ data }) =>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={charts.trafficTrend || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip />
               <Legend wrapperStyle={{ fontSize: '12px' }} />
               <Line type="monotone" dataKey="pageViews" name="Page Views" stroke={CHART_COLORS.teal} strokeWidth={2} />
@@ -316,8 +317,8 @@ export const MarketingTrafficDetailView: React.FC<{ data: any }> = ({ data }) =>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.couponPerformance || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Legend wrapperStyle={{ fontSize: '12px' }} />
               <Bar dataKey="revenue" name="Revenue (৳)" fill={CHART_COLORS.teal} radius={[4, 4, 0, 0]} />
@@ -328,7 +329,7 @@ export const MarketingTrafficDetailView: React.FC<{ data: any }> = ({ data }) =>
       </div>
 
       {/* Coupon ROI Table */}
-      <div className="bg-card rounded-xl border border-border overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-foreground">Coupon & Campaign Performance</h3>
@@ -387,7 +388,7 @@ export const MarketingTrafficDetailView: React.FC<{ data: any }> = ({ data }) =>
           itemLabel="coupons"
           hideWhenEmpty
         />
-      </div>
+      </Card>
     </div>
   );
 };

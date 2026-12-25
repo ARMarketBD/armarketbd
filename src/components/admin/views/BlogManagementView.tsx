@@ -32,6 +32,10 @@ import { Textarea } from '../../ui/textarea';
 import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../../ui/empty';
+import { Spinner } from '../../ui/spinner';
+import { Label } from '../../ui/label';
 
 interface BlogManagementViewProps {
   onShowToast: (msg: string) => void;
@@ -354,7 +358,7 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
               onClick={handleSaveBlog}
               disabled={saving}
             >
-              {saving ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Save data-icon="inline-start" />}
+              {saving ? <Spinner data-icon="inline-start"  /> : <Save data-icon="inline-start" />}
               <span>{saving ? 'Saving...' : 'Save Blog'}</span>
             </Button>
           </div>
@@ -363,13 +367,13 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
         <form onSubmit={handleSaveBlog} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Main Content Column (2/3 width) */}
           <div className="lg:col-span-2 space-y-5">
-            <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-5 shadow-2xs">
+            <Card className="block p-5 sm:p-6 space-y-5 gap-0 overflow-visible">
               {/* 1. Blog Title */}
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1.5">
+                <Label htmlFor="blog-management-blog-title" className="block text-xs font-bold text-foreground mb-1.5">
                   Blog Title <span className="text-destructive">*</span>
-                </label>
-                <Input
+                </Label>
+                <Input id="blog-management-blog-title"
                   type="text"
                   required
                   value={formState.title}
@@ -384,7 +388,7 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                   <label className="block text-xs font-bold text-foreground">
                     Short Description <span className="text-destructive">*</span>
                   </label>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-2xs text-muted-foreground">
                     {formState.short_description.length} chars
                   </span>
                 </div>
@@ -410,10 +414,10 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                   onError={onShowToast}
                 />
               </div>
-            </div>
+            </Card>
 
             {/* SEO Configuration Card */}
-            <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-4 shadow-2xs">
+            <Card className="block p-5 sm:p-6 space-y-4 gap-0 overflow-visible">
               <div className="flex items-center gap-2 border-b border-border pb-3">
                 <Globe className="w-4 h-4 text-primary" />
                 <h3 className="text-sm font-bold text-foreground font-display">
@@ -461,7 +465,7 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-xs font-bold text-foreground">SEO Title</label>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-2xs text-muted-foreground">
                     {(formState.seo_title || formState.title).length}/70 recommended
                   </span>
                 </div>
@@ -477,7 +481,7 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-xs font-bold text-foreground">Meta Description</label>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-2xs text-muted-foreground">
                     {(formState.meta_description || formState.short_description).length}/160 recommended
                   </span>
                 </div>
@@ -490,13 +494,13 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                   placeholder="Optional concise snippet for Google Search results (defaults to Short Description)"
                 />
               </div>
-            </div>
+            </Card>
           </div>
 
           {/* Right Settings Column (1/3 width) */}
           <div className="space-y-5">
             {/* 7. Publish Status & 6. Author Name */}
-            <div className="bg-card rounded-2xl border border-border p-5 space-y-4 shadow-2xs">
+            <Card className="block p-5 space-y-4 gap-0 overflow-visible">
               <h3 className="text-sm font-bold text-foreground font-display border-b border-border pb-2.5">
                 Publishing Details
               </h3>
@@ -575,11 +579,11 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
 
                 {showAddCategory && (
                   <div className="mt-2.5 p-3 rounded-xl bg-muted border border-border space-y-2">
-                    <label className="block text-[11px] font-bold text-muted-foreground">
+                    <Label htmlFor="blog-management-new-category-name" className="block text-2xs font-bold text-muted-foreground">
                       New Category Name
-                    </label>
+                    </Label>
                     <div className="flex items-center gap-2">
-                      <Input
+                      <Input id="blog-management-new-category-name"
                         type="text"
                         value={newCategoryName}
                         onChange={(e) => setNewCategoryName(e.target.value)}
@@ -604,15 +608,15 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                   </div>
                 )}
               </div>
-            </div>
+            </Card>
 
             {/* 3. Featured Image (16:9 preview + Upload) */}
-            <div className="bg-card rounded-2xl border border-border p-5 space-y-3 shadow-2xs">
+            <Card className="block p-5 space-y-3 gap-0 overflow-visible">
               <div className="flex items-center justify-between border-b border-border pb-2.5">
                 <h3 className="text-sm font-bold text-foreground font-display">
                   Featured Image
                 </h3>
-                <span className="text-[11px] text-muted-foreground">16:9 Cover</span>
+                <span className="text-2xs text-muted-foreground">16:9 Cover</span>
               </div>
 
               {formState.featured_image ? (
@@ -644,37 +648,37 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                   </div>
                 </div>
               ) : (
-                <button
+                <Button variant="plain" size="plain"
                   type="button"
                   onClick={() => featuredFileRef.current?.click()}
                   disabled={uploadingCover}
                   className="aspect-video w-full rounded-xl border-2 border-dashed border-border hover:border-primary bg-muted hover:bg-primary/4 flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer p-4 text-center"
                 >
                   {uploadingCover ? (
-                    <Loader2 className="w-7 h-7 animate-spin text-primary" />
+                    <Spinner className="w-7 h-7 text-primary" />
                   ) : (
                     <ImagePlus className="w-7 h-7 text-primary" />
                   )}
                   <span className="text-xs font-bold">
                     {uploadingCover ? 'Uploading Cover Image...' : 'Upload Featured Cover Image'}
                   </span>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-2xs text-muted-foreground">
                     JPG, PNG, WebP, or AVIF (Recommended 16:9)
                   </span>
-                </button>
+                </Button>
               )}
 
-              <input
+              <Input
                 ref={featuredFileRef}
                 type="file"
                 accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif"
                 onChange={handleFeaturedImageUpload}
                 className="hidden"
               />
-            </div>
+            </Card>
 
             {/* Bottom Form Actions */}
-            <div className="bg-card rounded-2xl border border-border p-4 flex items-center gap-3 shadow-2xs">
+            <Card className="p-4 flex items-center gap-3 flex-row overflow-visible">
               <Button
                 type="button"
                 onClick={handleCancelForm}
@@ -687,10 +691,10 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                 disabled={saving}
                 size="lg" className="flex-1"
               >
-                {saving ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Save data-icon="inline-start" />}
+                {saving ? <Spinner data-icon="inline-start"  /> : <Save data-icon="inline-start" />}
                 <span>{saving ? 'Saving...' : 'Save Blog'}</span>
               </Button>
-            </div>
+            </Card>
           </div>
         </form>
       </div>
@@ -703,7 +707,7 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
   return (
     <div className="space-y-6">
       {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-card rounded-2xl border border-border p-5 shadow-2xs">
+      <Card className="flex flex-wrap items-center justify-between gap-4 p-5 flex-row overflow-visible">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
             <FileText className="w-5 h-5" />
@@ -726,10 +730,10 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
             <span>Add New Blog</span>
           </Button>
         )}
-      </div>
+      </Card>
 
       {/* Filter & Search Bar */}
-      <div className="bg-card rounded-2xl border border-border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+      <Card className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 overflow-visible">
         <div className="flex items-center gap-1.5 bg-muted p-1 rounded-xl w-fit">
           <Button
             type="button"
@@ -764,29 +768,32 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
             className="pl-9"
           />
         </div>
-      </div>
+      </Card>
 
       {/* Uploaded Blogs Table */}
-      <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
+      <Card className="block overflow-hidden gap-0 py-0">
         {loading ? (
           <div className="py-16 flex flex-col items-center justify-center gap-3 text-muted-foreground">
-            <Loader2 className="w-6 h-6 animate-spin text-primary" />
+            <Spinner className="w-6 h-6 text-primary" />
             <span className="text-xs font-semibold">Loading uploaded blogs...</span>
           </div>
         ) : filteredBlogs.length === 0 ? (
-          <div className="py-16 px-4 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mx-auto">
-              <FileText className="w-6 h-6" />
-            </div>
-            <h3 className="text-sm font-bold text-foreground">
+          <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<FileText />
+</EmptyMedia>
+<EmptyTitle>
               {blogs.length === 0 ? 'No blogs created yet' : 'No matching blog posts'}
-            </h3>
-            <p className="text-xs text-muted-foreground max-w-md mx-auto">
+            </EmptyTitle>
+<EmptyDescription>
               {blogs.length === 0
                 ? 'Click "Add New Blog" to write your first marketplace guide or announcement.'
                 : 'Try adjusting your search query or publish status filter.'}
-            </p>
-            {blogs.length === 0 && canCreate && (
+            </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+{blogs.length === 0 && canCreate && (
               <Button
                 type="button"
                 onClick={handleOpenCreateForm}
@@ -795,7 +802,8 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                 <span>Add New Blog</span>
               </Button>
             )}
-          </div>
+</EmptyContent>
+</Empty>
         ) : (
           <div className="overflow-x-auto">
             <Table>
@@ -836,7 +844,7 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                         <p className="font-bold text-foreground text-sm line-clamp-1">
                           {blog.title}
                         </p>
-                        <p className="text-[11px] font-mono text-muted-foreground truncate mt-0.5">
+                        <p className="text-2xs font-mono text-muted-foreground truncate mt-0.5">
                           /blog/{blog.slug}
                         </p>
                       </TableCell>
@@ -876,7 +884,7 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                                 title={isPublished ? 'Unpublish Blog' : 'Publish Blog'}
                               >
                                 {isToggling ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  <Spinner className="w-3.5 h-3.5" />
                                 ) : isPublished ? (
                                   <EyeOff className="w-3.5 h-3.5" />
                                 ) : (
@@ -910,7 +918,7 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                           )}
 
                           {!canEdit && !canDelete && (
-                            <span className="text-[11px] text-muted-foreground font-medium">View Only</span>
+                            <span className="text-2xs text-muted-foreground font-medium">View Only</span>
                           )}
                         </div>
                       </TableCell>
@@ -932,7 +940,7 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
           loading={loading}
           hideWhenEmpty
         />
-      </div>
+      </Card>
 
       {/* Delete Confirmation Modal */}
       {blogToDelete && (
@@ -974,7 +982,7 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                 disabled={deleting}
                 variant="destructive"
               >
-                {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {deleting && <Spinner className="w-3.5 h-3.5" />}
                 <span>{deleting ? 'Deleting...' : 'Confirm Delete'}</span>
               </Button>
             </div>

@@ -70,6 +70,7 @@ import { SobaiAIDrawer } from './components/SobaiAIDrawer';
 import { CheckCircle2, X, Mail, Home, ShoppingBag, Heart, ShoppingCart, User, Lock, Store, PhoneCall, MessageCircle, LayoutGrid } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './components/ui/button';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from './components/ui/empty';
 
 export default function App() {
   // Routing Helper to parse initial path
@@ -1396,15 +1397,18 @@ export default function App() {
         {activePage === 'checkout' && (
           !user ? (
             <div className="min-h-[70vh] flex items-center justify-center p-4">
-              <div className="max-w-md w-full bg-card rounded-3xl p-8 shadow-xl border border-border text-center space-y-4">
-                <div className="w-16 h-16 rounded-2xl bg-primary/8 border border-primary/30 text-primary flex items-center justify-center mx-auto shadow-xs">
-                  <Lock className="w-8 h-8" />
-                </div>
-                <h2 className="text-xl font-bold text-foreground">Sign In Required for Checkout</h2>
-                <p className="text-xs text-muted-foreground leading-relaxed">
+              <Empty className="w-full bg-card rounded-3xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Lock />
+</EmptyMedia>
+<EmptyTitle>Sign In Required for Checkout</EmptyTitle>
+<EmptyDescription>
                   Please sign in or register an account to access secure multi-vendor checkout and complete your retail, wholesale, or import orders.
-                </p>
-                <div className="pt-2 flex flex-col gap-2">
+                </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<div className="pt-2 flex flex-col gap-2">
                   <Button
                     type="button"
                     onClick={() => {
@@ -1435,7 +1439,8 @@ export default function App() {
                     ← Continue Shopping
                   </Button>
                 </div>
-              </div>
+</EmptyContent>
+</Empty>
             </div>
           ) : (
             <CheckoutPage
@@ -1584,7 +1589,7 @@ export default function App() {
         >
           <div className="grid grid-cols-4 items-center">
             {/* 1. Home */}
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() => {
                 handleNavigatePage('home', '/');
@@ -1593,31 +1598,31 @@ export default function App() {
               className="flex flex-col items-center justify-center py-1 transition-colors cursor-pointer relative group"
             >
               <Home className={`w-5 h-5 ${activePage === 'home' || activePage === '' ? 'text-primary' : 'text-muted-foreground'}`} />
-              <span className={`text-[11px] font-semibold mt-1 leading-none ${activePage === 'home' || activePage === '' ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
+              <span className={`text-2xs font-semibold mt-1 leading-none ${activePage === 'home' || activePage === '' ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
                 Home
               </span>
               {(activePage === 'home' || activePage === '') && (
                 <span className="w-7 h-0.5 bg-primary rounded-full mt-1" />
               )}
-            </button>
+            </Button>
 
             {/* 2. Category (replaces previous Wishlist slot) */}
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() => handleNavigatePage('categories', '/categories')}
               className="flex flex-col items-center justify-center py-1 border-l border-border transition-colors cursor-pointer relative group"
             >
               <LayoutGrid className={`w-5 h-5 ${activePage === 'categories' ? 'text-primary' : 'text-muted-foreground'}`} />
-              <span className={`text-[11px] font-semibold mt-1 leading-none ${activePage === 'categories' ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
+              <span className={`text-2xs font-semibold mt-1 leading-none ${activePage === 'categories' ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
                 Category
               </span>
               {activePage === 'categories' && (
                 <span className="w-7 h-0.5 bg-primary rounded-full mt-1" />
               )}
-            </button>
+            </Button>
 
             {/* 3. Wishlist (replaces previous Account slot) */}
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() => setIsWishlistOpen(true)}
               className="flex flex-col items-center justify-center py-1 border-l border-border transition-colors cursor-pointer relative group"
@@ -1625,33 +1630,33 @@ export default function App() {
               <div className="relative">
                 <Heart className={`w-5 h-5 ${isWishlistOpen ? 'text-primary' : 'text-muted-foreground'}`} />
                 {wishlistIds.length > 0 && (
-                  <span className="absolute -top-1 -right-1.5 w-3.5 h-3.5 bg-destructive text-destructive-foreground text-[9px] font-bold rounded-full flex items-center justify-center tabular-nums">
+                  <span className="absolute -top-1 -right-1.5 w-3.5 h-3.5 bg-destructive text-destructive-foreground text-2xs font-bold rounded-full flex items-center justify-center tabular-nums">
                     {wishlistIds.length}
                   </span>
                 )}
               </div>
-              <span className={`text-[11px] font-semibold mt-1 leading-none ${isWishlistOpen ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
+              <span className={`text-2xs font-semibold mt-1 leading-none ${isWishlistOpen ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
                 Wishlist
               </span>
               {isWishlistOpen && (
                 <span className="w-7 h-0.5 bg-primary rounded-full mt-1" />
               )}
-            </button>
+            </Button>
 
             {/* 4. Chat */}
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() => setIsChatAssistantOpen(true)}
               className="flex flex-col items-center justify-center py-1 border-l border-border transition-colors cursor-pointer relative group"
             >
               <MessageCircle className={`w-5 h-5 ${isChatAssistantOpen ? 'text-primary' : 'text-muted-foreground'}`} />
-              <span className={`text-[11px] font-semibold mt-1 leading-none ${isChatAssistantOpen ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
+              <span className={`text-2xs font-semibold mt-1 leading-none ${isChatAssistantOpen ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
                 Chat
               </span>
               {isChatAssistantOpen && (
                 <span className="w-7 h-0.5 bg-primary rounded-full mt-1" />
               )}
-            </button>
+            </Button>
           </div>
         </div>
       )}

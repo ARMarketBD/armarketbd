@@ -154,7 +154,7 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
       </h3>
       <p
         className={`${
-          compactMobile ? 'mt-0.5 sm:mt-1 text-[10px] sm:text-[11px]' : 'mt-1 text-[11px]'
+          compactMobile ? 'mt-0.5 sm:mt-1 text-2xs' : 'mt-1 text-2xs'
         } font-bold uppercase tracking-[0.06em] text-primary max-w-full truncate`}
       >
         {subLabel}
@@ -168,14 +168,14 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
       >
         <span
           className={`${
-            compactMobile ? 'px-2 sm:px-2.5 text-[10px] sm:text-[11px]' : 'px-2.5 text-[11px]'
+            compactMobile ? 'px-2 sm:px-2.5 text-2xs' : 'px-2.5 text-2xs'
           } py-0.5 rounded-full font-semibold bg-muted text-muted-foreground whitespace-nowrap`}
         >
           {leftPill}
         </span>
         <span
           className={`${
-            compactMobile ? 'px-2 sm:px-2.5 text-[10px] sm:text-[11px]' : 'px-2.5 text-[11px]'
+            compactMobile ? 'px-2 sm:px-2.5 text-2xs' : 'px-2.5 text-2xs'
           } py-0.5 rounded-full font-semibold bg-success/8 text-success whitespace-nowrap`}
         >
           {rightPill}
@@ -199,7 +199,7 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
           <div
             data-testid={`seller-stat-products-${seller.id}`}
             className={`${
-              compactMobile ? 'text-[13px] sm:text-base' : 'text-[15px] sm:text-base'
+              compactMobile ? 'text-sm sm:text-base' : 'text-base sm:text-base'
             } font-bold text-primary tabular-nums leading-tight`}
           >
             {formatCompactStatCount(seller.productsCount)}
@@ -207,8 +207,8 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
           <div
             className={`${
               compactMobile
-                ? 'text-[8.5px] sm:text-[10px] tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
-                : 'text-[9.5px] sm:text-[10px] tracking-wider mt-1'
+                ? 'text-2xs tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
+                : 'text-2xs tracking-wider mt-1'
             } font-semibold uppercase text-muted-foreground`}
           >
             PRODUCTS
@@ -218,7 +218,7 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
           <div
             data-testid={`seller-stat-sales-${seller.id}`}
             className={`${
-              compactMobile ? 'text-[13px] sm:text-base' : 'text-[15px] sm:text-base'
+              compactMobile ? 'text-sm sm:text-base' : 'text-base sm:text-base'
             } font-bold text-primary tabular-nums leading-tight`}
           >
             {formatCompactStatCount(seller.salesCount ?? 0)}
@@ -226,8 +226,8 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
           <div
             className={`${
               compactMobile
-                ? 'text-[8.5px] sm:text-[10px] tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
-                : 'text-[9.5px] sm:text-[10px] tracking-wider mt-1'
+                ? 'text-2xs tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
+                : 'text-2xs tracking-wider mt-1'
             } font-semibold uppercase text-muted-foreground`}
           >
             SALES
@@ -237,7 +237,7 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
           <div
             data-testid={`seller-stat-rating-${seller.id}`}
             className={`${
-              compactMobile ? 'text-[13px] sm:text-base' : 'text-[15px] sm:text-base'
+              compactMobile ? 'text-sm sm:text-base' : 'text-base sm:text-base'
             } font-bold text-primary tabular-nums leading-tight`}
           >
             {formatSellerRatingStat(seller.rating)}
@@ -245,8 +245,8 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
           <div
             className={`${
               compactMobile
-                ? 'text-[8.5px] sm:text-[10px] tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
-                : 'text-[9.5px] sm:text-[10px] tracking-wider mt-1'
+                ? 'text-2xs tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
+                : 'text-2xs tracking-wider mt-1'
             } font-semibold uppercase text-muted-foreground`}
           >
             RATING
@@ -256,7 +256,7 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
           <div
             data-testid={`seller-stat-reviews-${seller.id}`}
             className={`${
-              compactMobile ? 'text-[13px] sm:text-base' : 'text-[15px] sm:text-base'
+              compactMobile ? 'text-sm sm:text-base' : 'text-base sm:text-base'
             } font-bold text-primary tabular-nums leading-tight`}
           >
             {formatCompactStatCount(seller.reviewsCount ?? 0)}
@@ -264,8 +264,8 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
           <div
             className={`${
               compactMobile
-                ? 'text-[8.5px] sm:text-[10px] tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
-                : 'text-[9.5px] sm:text-[10px] tracking-wider mt-1'
+                ? 'text-2xs tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
+                : 'text-2xs tracking-wider mt-1'
             } font-semibold uppercase text-muted-foreground`}
           >
             REVIEWS

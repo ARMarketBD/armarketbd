@@ -246,11 +246,10 @@ describe('Marketplace Branding Multi-Surface Propagation & SEO Sync', () => {
       <GeneralModuleView
         viewKey="marketplace-settings"
         onShowToast={toastSpy}
-        onNavigateView={() => {}}
       />
     );
 
-    expect(screen.getByText('Marketplace Governance Settings')).toBeTruthy();
+    expect(screen.getByText('Marketplace Settings')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Save Settings/i })).toBeTruthy();
     expect(screen.getByText('Dashboard Logo')).toBeTruthy();
     expect(screen.getByText('Storefront Header & Footer Logo')).toBeTruthy();
@@ -285,21 +284,6 @@ describe('Marketplace Branding Multi-Surface Propagation & SEO Sync', () => {
     await waitFor(() => {
       expect(toastSpy).toHaveBeenCalledWith('Marketplace Settings saved and synchronized!');
     });
-  });
-
-  it('preserves standard governance controls on other GeneralModuleView modules', () => {
-    render(
-      <GeneralModuleView
-        viewKey="advance-payment"
-        onShowToast={() => {}}
-        onNavigateView={() => {}}
-      />
-    );
-
-    expect(screen.getByText('Module Status')).toBeTruthy();
-    expect(screen.getByText('Primary Parameter Value')).toBeTruthy();
-    expect(screen.getByText(/Audit Documentation/i)).toBeTruthy();
-    expect(screen.getByText(/Synchronized/i)).toBeTruthy();
   });
 
   it('opens Add/Edit modal with rich-text details editor, updates Footer dynamically, and renders sanitized page content', async () => {
@@ -363,7 +347,6 @@ describe('Marketplace Branding Multi-Surface Propagation & SEO Sync', () => {
         <GeneralModuleView
           viewKey="marketplace-settings"
           onShowToast={toastSpy}
-          onNavigateView={() => {}}
         />
         <Footer onNavigatePage={navSpy} />
       </>
@@ -557,7 +540,6 @@ describe('Marketplace Branding Multi-Surface Propagation & SEO Sync', () => {
         <GeneralModuleView
           viewKey="marketplace-settings"
           onShowToast={toastSpy}
-          onNavigateView={() => {}}
         />
         <Footer onNavigatePage={() => {}} />
       </>

@@ -16,6 +16,10 @@ import { secureFetch } from '../../services/authApi';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Checkbox } from '../ui/checkbox';
+import { Card } from '../ui/card';
+import { Badge } from '../ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../ui/empty';
+import { Label } from '../ui/label';
 
 export type PayoutProvider = 'bKash' | 'Nagad' | 'Rocket' | 'Bank Account';
 export type MfsAccountType = 'Personal' | 'Agent' | 'Merchant';
@@ -293,7 +297,7 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div>
           <h2 className="text-xl font-bold text-foreground font-display flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
@@ -309,15 +313,15 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
           <ShieldCheck className="w-4 h-4 text-primary" />
           <span>Encrypted Payout Storage</span>
         </div>
-      </div>
+      </Card>
 
       {/* Main Split Grid: Add/Edit Form (Left) & Saved Accounts (Right) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Left: Add / Update Payout Account Form */}
-        <div className="xl:col-span-7 bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-xs space-y-5">
+        <Card className="block xl:col-span-7 p-5 sm:p-6 space-y-5 gap-0 overflow-visible">
           <div className="flex items-center justify-between border-b border-border pb-3.5">
             <div>
-              <h3 className="text-sm font-extrabold text-foreground flex items-center gap-2">
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 {editingId ? (
                   <>
                     <Edit2 className="w-4 h-4 text-primary" />
@@ -330,7 +334,7 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
                   </>
                 )}
               </h3>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
+              <p className="text-2xs text-muted-foreground mt-0.5">
                 Select a payment channel below and enter accurate account credentials.
               </p>
             </div>
@@ -355,7 +359,7 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
               {PROVIDERS.map((prov) => {
                 const isSelected = selectedProvider === prov.id;
                 return (
-                  <button
+                  <Button variant="plain" size="plain"
                     key={prov.id}
                     type="button"
                     onClick={() => setSelectedProvider(prov.id)}
@@ -367,7 +371,7 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
                   >
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <span
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs shrink-0 ${prov.iconBg}`}
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${prov.iconBg}`}
                       >
                         {prov.id === 'Bank Account' ? (
                           <Landmark className="w-3.5 h-3.5" />
@@ -377,9 +381,9 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
                       </span>
                       {isSelected && <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />}
                     </div>
-                    <p className="text-xs font-extrabold text-foreground leading-tight">{prov.label}</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5 leading-tight">{prov.sublabel}</p>
-                  </button>
+                    <p className="text-xs font-bold text-foreground leading-tight">{prov.label}</p>
+                    <p className="text-2xs text-muted-foreground mt-0.5 leading-tight">{prov.sublabel}</p>
+                  </Button>
                 );
               })}
             </div>
@@ -390,10 +394,10 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
             {selectedProvider === 'Bank Account' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-foreground mb-1.5">
+                  <Label htmlFor="seller-payment-methods-bank-name" className="block text-xs font-bold text-foreground mb-1.5">
                     Bank Name <span className="text-destructive">*</span>
-                  </label>
-                  <Input
+                  </Label>
+                  <Input id="seller-payment-methods-bank-name"
                     type="text"
                     required
                     value={bankName}
@@ -403,10 +407,10 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1.5">
+                  <Label htmlFor="seller-payment-methods-account-holder-name" className="block text-xs font-bold text-foreground mb-1.5">
                     Account Holder Name <span className="text-destructive">*</span>
-                  </label>
-                  <Input
+                  </Label>
+                  <Input id="seller-payment-methods-account-holder-name"
                     type="text"
                     required
                     value={bankHolderName}
@@ -416,10 +420,10 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1.5">
+                  <Label htmlFor="seller-payment-methods-account-number" className="block text-xs font-bold text-foreground mb-1.5">
                     Account Number <span className="text-destructive">*</span>
-                  </label>
-                  <Input
+                  </Label>
+                  <Input id="seller-payment-methods-account-number"
                     type="text"
                     required
                     value={bankAccountNumber}
@@ -430,10 +434,10 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1.5">
+                  <Label htmlFor="seller-payment-methods-branch-name" className="block text-xs font-bold text-foreground mb-1.5">
                     Branch Name <span className="text-destructive">*</span>
-                  </label>
-                  <Input
+                  </Label>
+                  <Input id="seller-payment-methods-branch-name"
                     type="text"
                     required
                     value={branchName}
@@ -443,10 +447,10 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1.5">
+                  <Label htmlFor="seller-payment-methods-routing-swift-code" className="block text-xs font-bold text-foreground mb-1.5">
                     Routing / SWIFT Code <span className="text-destructive">*</span>
-                  </label>
-                  <Input
+                  </Label>
+                  <Input id="seller-payment-methods-routing-swift-code"
                     type="text"
                     required
                     value={routingCode}
@@ -482,12 +486,12 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-foreground mb-1.5">
+                    <Label htmlFor="seller-payment-methods-account-number-2" className="block text-xs font-bold text-foreground mb-1.5">
                       {selectedProvider} Account Number <span className="text-destructive">*</span>
-                    </label>
+                    </Label>
                     <div className="relative">
                       <Smartphone className="w-4 h-4 text-primary absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <Input
+                      <Input id="seller-payment-methods-account-number-2"
                         type="tel"
                         required
                         value={mfsNumber}
@@ -499,10 +503,10 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-foreground mb-1.5">
+                    <Label htmlFor="seller-payment-methods-account-holder-name-optional" className="block text-xs font-bold text-foreground mb-1.5">
                       Account Holder Name <span className="text-muted-foreground font-normal">(Optional)</span>
-                    </label>
-                    <Input
+                    </Label>
+                    <Input id="seller-payment-methods-account-holder-name-optional"
                       type="text"
                       value={mfsHolderName}
                       onChange={(e) => setMfsHolderName(e.target.value)}
@@ -545,20 +549,20 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
               </Button>
             </div>
           </form>
-        </div>
+        </Card>
 
         {/* Right: Configured Payout Accounts List */}
-        <div className="xl:col-span-5 bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-xs space-y-4">
+        <Card className="block xl:col-span-5 p-5 sm:p-6 space-y-4 gap-0 overflow-visible">
           <div className="flex items-center justify-between border-b border-border pb-3.5">
             <div>
-              <h3 className="text-sm font-extrabold text-foreground">Saved Payout Accounts</h3>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
+              <h3 className="text-sm font-bold text-foreground">Saved Payout Accounts</h3>
+              <p className="text-2xs text-muted-foreground mt-0.5">
                 Accounts available for Earnings & Withdraw disbursements.
               </p>
             </div>
-            <span className="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-primary/10 text-primary">
+            <Badge variant="soft" >
               {paymentMethods.length} Saved
-            </span>
+            </Badge>
           </div>
 
           {isLoading ? (
@@ -567,15 +571,17 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
               <span>Loading configured payout accounts...</span>
             </div>
           ) : paymentMethods.length === 0 ? (
-            <div className="py-10 px-4 rounded-2xl bg-muted border border-dashed border-border text-center space-y-2">
-              <div className="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto">
-                <CreditCard className="w-5 h-5" />
-              </div>
-              <h4 className="text-xs font-extrabold text-foreground">No Payout Account Configured</h4>
-              <p className="text-[11px] text-muted-foreground max-w-xs mx-auto leading-relaxed">
+            <Empty className="rounded-2xl border border-dashed border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<CreditCard />
+</EmptyMedia>
+<EmptyTitle>No Payout Account Configured</EmptyTitle>
+<EmptyDescription>
                 Add your bKash, Nagad, Rocket, or Bank Account details using the form to receive store earnings seamlessly.
-              </p>
-            </div>
+              </EmptyDescription>
+</EmptyHeader>
+</Empty>
           ) : (
             <div className="space-y-3">
               {paymentMethods.map((pm) => {
@@ -598,30 +604,30 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3 min-w-0">
                         <div
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs shrink-0 ${provMeta.iconBg}`}
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${provMeta.iconBg}`}
                         >
                           {isBank ? <Landmark className="w-4 h-4" /> : provMeta.label.charAt(0)}
                         </div>
                         <div className="min-w-0 space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-extrabold text-foreground">{provMeta.label}</span>
+                            <span className="text-xs font-bold text-foreground">{provMeta.label}</span>
                             {!isBank && pm.account_type && (
                               <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${provMeta.badgeClass}`}
+                                className={`text-2xs font-bold px-2 py-0.5 rounded-full border ${provMeta.badgeClass}`}
                               >
                                 {pm.account_type}
                               </span>
                             )}
                             {pm.is_default && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">
+                              <Badge >
                                 <Star className="w-2.5 h-2.5 fill-current" />
                                 Primary
-                              </span>
+                              </Badge>
                             )}
                           </div>
 
                           {isBank ? (
-                            <div className="text-[11px] text-muted-foreground space-y-0.5">
+                            <div className="text-2xs text-muted-foreground space-y-0.5">
                               <p className="font-bold text-foreground">{pm.bank_name}</p>
                               <p className="font-mono font-bold text-foreground">A/C: {displayNumber}</p>
                               <p>
@@ -632,8 +638,8 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
                               </p>
                             </div>
                           ) : (
-                            <div className="text-[11px] text-muted-foreground space-y-0.5">
-                              <p className="font-mono font-extrabold text-sm text-foreground">{displayNumber}</p>
+                            <div className="text-2xs text-muted-foreground space-y-0.5">
+                              <p className="font-mono font-bold text-sm text-foreground">{displayNumber}</p>
                               {pm.account_holder_name && (
                                 <p>
                                   Holder: <span className="font-semibold text-foreground">{pm.account_holder_name}</span>
@@ -681,7 +687,7 @@ export const SellerPaymentMethodsView: React.FC<SellerPaymentMethodsViewProps> =
               })}
             </div>
           )}
-        </div>
+        </Card>
       </div>
     </div>
   );

@@ -13,6 +13,7 @@ import { cn } from '../../../../lib/utils';
 import { Input } from '../../../ui/input';
 import { NativeSelect, NativeSelectOption } from '../../../ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
+import { Card } from '../../../ui/card';
 
 interface DeductionInvoicesViewProps {
   onShowToast: (msg: string) => void;
@@ -67,7 +68,7 @@ export const DeductionInvoicesView: React.FC<DeductionInvoicesViewProps> = ({ on
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-extrabold text-foreground tracking-tight">
+          <h2 className="text-xl font-bold text-foreground tracking-tight">
             Deduction Invoices &amp; Statements
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
@@ -87,7 +88,7 @@ export const DeductionInvoicesView: React.FC<DeductionInvoicesViewProps> = ({ on
       </div>
 
       {/* Filters */}
-      <div className="bg-card rounded-2xl border border-border p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 shadow-2xs">
+      <Card className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 overflow-visible">
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-2.5" />
           <Input
@@ -98,7 +99,7 @@ export const DeductionInvoicesView: React.FC<DeductionInvoicesViewProps> = ({ on
             className="pl-8"
           />
         </div>
-        <NativeSelect
+        <NativeSelect aria-label="All Document Types"
           value={type}
           onChange={(e) => setType(e.target.value)}
         >
@@ -107,7 +108,7 @@ export const DeductionInvoicesView: React.FC<DeductionInvoicesViewProps> = ({ on
           <NativeSelectOption value="adjustment_statement">Adjustment Statement (STMT-ADJ)</NativeSelectOption>
           <NativeSelectOption value="reversal">Reversal Credit Note (REV-DED)</NativeSelectOption>
         </NativeSelect>
-        <NativeSelect
+        <NativeSelect aria-label="All Sellers"
           value={sellerId}
           onChange={(e) => setSellerId(e.target.value)}
         >
@@ -118,10 +119,10 @@ export const DeductionInvoicesView: React.FC<DeductionInvoicesViewProps> = ({ on
             </NativeSelectOption>
           ))}
         </NativeSelect>
-      </div>
+      </Card>
 
       {/* Invoices Table */}
-      <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -159,7 +160,7 @@ export const DeductionInvoicesView: React.FC<DeductionInvoicesViewProps> = ({ on
                     </TableCell>
                     <TableCell className="whitespace-normal">
                       <p className="font-bold text-foreground">{inv.sellerName}</p>
-                      <p className="text-[11px] font-mono text-muted-foreground">
+                      <p className="text-2xs font-mono text-muted-foreground">
                         {inv.sellerShopId || inv.sellerId}
                       </p>
                     </TableCell>
@@ -185,7 +186,7 @@ export const DeductionInvoicesView: React.FC<DeductionInvoicesViewProps> = ({ on
             </TableBody>
           </Table>
         </div>
-      </div>
+      </Card>
 
       <DeductionInvoiceModal
         invoice={activeInvoice}

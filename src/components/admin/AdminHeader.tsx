@@ -25,7 +25,10 @@ import {
   mapViewKeyToModule,
 } from '../../utils/rbacCatalog';
 import { Button } from '../ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { ThemeToggle } from '../ThemeToggle';
+import { Badge } from '../ui/badge';
 
 interface AdminNotificationItem {
   id: string;
@@ -314,9 +317,6 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         return { category: 'Support & Live Chat', page: 'Live Chat' };
       case 'chat-settings':
         return { category: 'Platform & System Settings', page: 'Chat Settings' };
-      case 'social-footer':
-      case 'social-footer-links':
-        return { category: 'Platform & System Settings', page: 'Social & Footer Links' };
       case 'slider-settings':
         return { category: 'Platform & System Settings', page: 'Slider Settings' };
       case 'review-rating':
@@ -365,47 +365,40 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 
         {/* Notification Bell Button & Dropdown Panel */}
         <div className="relative">
-          <Button
+          <Popover open={notificationOpen} onOpenChange={setNotificationOpen}>
+<PopoverTrigger asChild>
+<Button
             type="button"
-            onClick={() => {
-              setNotificationOpen(!notificationOpen);
-              setProfileDropdownOpen(false);
-            }}
             variant="outline"
             title="System & Marketplace Notifications"
             aria-label="View notifications"
           >
             <Bell data-icon="inline-start" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-destructive text-destructive-foreground font-black text-[9px] shadow-xs">
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-destructive text-destructive-foreground font-bold text-2xs shadow-xs">
                 <span className="absolute inline-flex h-full w-full rounded-full bg-destructive opacity-75 animate-ping" />
                 <span className="relative z-10">{unreadCount}</span>
               </span>
             )}
           </Button>
+</PopoverTrigger>
 
           {/* Notification Popover Panel */}
-          {notificationOpen && (
-            <>
-              <div
-                onClick={() => setNotificationOpen(false)}
-                className="fixed inset-0 z-40"
-              />
-              <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-card rounded-2xl shadow-2xl border border-border z-50 animate-in fade-in zoom-in-95 duration-150 overflow-hidden">
+          <PopoverContent align="end" className="block w-80 sm:w-96 overflow-hidden p-0">
                 {/* Panel Header */}
                 <div className="px-4 py-3 bg-card border-b border-border flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-black text-foreground uppercase tracking-wider font-display">
+                    <h3 className="text-xs font-bold text-foreground uppercase tracking-wider font-display">
                       Notifications
                     </h3>
                     {unreadCount > 0 ? (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-destructive/8 text-destructive border border-destructive/30">
+                      <Badge variant="destructive" >
                         {unreadCount} Unread
-                      </span>
+                      </Badge>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-muted text-muted-foreground">
+                      <Badge variant="secondary" >
                         All Read
-                      </span>
+                      </Badge>
                     )}
                   </div>
 
@@ -462,11 +455,11 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                               <h4 className={`text-xs font-bold truncate ${item.unread ? 'text-foreground' : 'text-foreground'}`}>
                                 {item.title}
                               </h4>
-                              <span className="text-[10px] text-muted-foreground shrink-0 font-medium">
+                              <span className="text-2xs text-muted-foreground shrink-0 font-medium">
                                 {item.time}
                               </span>
                             </div>
-                            <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2">
+                            <p className="text-2xs text-muted-foreground leading-snug line-clamp-2">
                               {item.description}
                             </p>
                           </div>
@@ -499,16 +492,16 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                     </Button>
                   </div>
                 )}
-              </div>
-            </>
-          )}
+              </PopoverContent>
+</Popover>
         </div>
 
         {/* Admin Account Dropdown */}
         <div className="relative">
-          <button
+          <DropdownMenu modal={false} open={profileDropdownOpen} onOpenChange={setProfileDropdownOpen}>
+<DropdownMenuTrigger asChild>
+<Button variant="plain" size="plain"
             type="button"
-            onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
             className="flex items-center gap-2 p-1 sm:p-1.5 rounded-xl hover:bg-muted transition-colors cursor-pointer border border-transparent hover:border-border"
           >
             <div className="w-8 h-8 rounded-lg bg-brand text-brand-foreground/80 flex items-center justify-center font-bold text-xs shadow-xs overflow-hidden">
@@ -522,77 +515,66 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
               <span className="text-xs font-semibold text-foreground leading-tight">
                 {user?.name || 'AR Super Admin'}
               </span>
-              <span className="text-[10px] text-muted-foreground font-mono leading-tight">
+              <span className="text-2xs text-muted-foreground font-mono leading-tight">
                 {user?.employee_id ? `${user.employee_id} · ${user.email}` : (user?.email || 'Administrator')}
               </span>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-muted-foreground hidden sm:block" />
-          </button>
+          </Button>
+</DropdownMenuTrigger>
 
-          {profileDropdownOpen && (
-            <>
-              <div
-                onClick={() => setProfileDropdownOpen(false)}
-                className="fixed inset-0 z-40"
-              />
-              <div className="absolute right-0 mt-2 w-64 bg-card rounded-xl shadow-xl border border-border py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+          <DropdownMenuContent align="end" className="w-64 py-1.5">
                 <div className="px-3.5 py-2 border-b border-border">
                   <p className="text-xs font-bold text-foreground">{user?.name || 'AR Super Admin'}</p>
-                  <p className="text-[11px] text-muted-foreground font-mono truncate">{user?.email || 'Administrator'}</p>
+                  <p className="text-2xs text-muted-foreground font-mono truncate">{user?.email || 'Administrator'}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-primary/14 text-primary">
+                    <Badge variant="soft" >
                       {roleBadgeLabel}
-                    </span>
+                    </Badge>
                     {user?.employee_id ? (
-                      <span className="text-[10px] font-mono text-muted-foreground">{user.employee_id}</span>
+                      <span className="text-2xs font-mono text-muted-foreground">{user.employee_id}</span>
                     ) : isFullAdmin ? (
-                      <span className="text-[10px] text-muted-foreground">Full Access</span>
+                      <span className="text-2xs text-muted-foreground">Full Access</span>
                     ) : null}
                   </div>
                 </div>
 
                 <div className="py-1">
-                  <Button
-                    type="button"
-                    onClick={() => {
+                  <DropdownMenuItem
+                    onSelect={() => {
                       setProfileDropdownOpen(false);
                       onOpenProfileSecurity();
                     }}
-                    variant="ghost" className="w-full justify-start"
                   >
                     <Key data-icon="inline-start" />
                     Edit Profile / Security Settings
-                  </Button>
+                  </DropdownMenuItem>
 
-                  <Button
-                    type="button"
-                    onClick={() => {
+                  <DropdownMenuItem
+                    onSelect={() => {
                       setProfileDropdownOpen(false);
                       onNavigateHome();
                     }}
-                    variant="ghost" className="w-full justify-start"
                   >
                     <ExternalLink data-icon="inline-start" />
                     Visit Marketplace Storefront
-                  </Button>
+                  </DropdownMenuItem>
                 </div>
 
                 <div className="border-t border-border pt-1">
-                  <Button
-                    type="button"
-                    onClick={() => {
+                  <DropdownMenuItem
+                    onSelect={() => {
                       setProfileDropdownOpen(false);
                       onExitDashboard();
                     }}
-                    variant="destructive" className="w-full justify-start"
+                    variant="destructive" 
                   >
                     <LogOut data-icon="inline-start" />
                     Exit Dashboard (Logout)
-                  </Button>
+                  </DropdownMenuItem>
                 </div>
-              </div>
-            </>
-          )}
+              </DropdownMenuContent>
+</DropdownMenu>
         </div>
       </div>
     </header>

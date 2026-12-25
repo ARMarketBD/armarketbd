@@ -17,6 +17,7 @@ import { DeductionInvoiceModal } from '../DeductionInvoiceModal';
 import { Button } from '../ui/button';
 import { cn } from '../../lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
+import { Card } from '../ui/card';
 
 interface SellerDeductionsViewProps {
   initialInvoiceNumber?: string | null;
@@ -92,7 +93,7 @@ export const SellerDeductionsView: React.FC<SellerDeductionsViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-4 bg-card p-5 rounded-2xl border border-border shadow-2xs">
+      <Card className="flex items-center justify-between flex-wrap gap-4 p-5 flex-row overflow-visible">
         <div>
           <h2 className="text-lg font-bold text-foreground font-display flex items-center gap-2">
             <ShieldAlert className="w-5 h-5 text-primary" />
@@ -112,7 +113,7 @@ export const SellerDeductionsView: React.FC<SellerDeductionsViewProps> = ({
           <RefreshCw data-icon="inline-start" className={cn(loading ? 'animate-spin' : '')} />
           Refresh
         </Button>
-      </div>
+      </Card>
 
       {/* Outstanding Warning Banner */}
       {fin && fin.totalOutstandingDeduction > 0 && (
@@ -131,45 +132,45 @@ export const SellerDeductionsView: React.FC<SellerDeductionsViewProps> = ({
 
       {/* 4 Financial Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-card rounded-2xl border border-border p-4 shadow-2xs">
+        <Card className="block p-4 gap-0 overflow-visible">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-bold uppercase text-muted-foreground">Available Balance</span>
+            <span className="text-2xs font-bold uppercase text-muted-foreground">Available Balance</span>
             <Wallet className="w-4 h-4 text-primary" />
           </div>
-          <p className="text-xl font-extrabold text-primary font-mono tabular-nums">
+          <p className="text-xl font-bold text-primary font-mono tabular-nums">
             {formatBDT(fin?.currentAvailableBalance)}
           </p>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="text-2xs text-muted-foreground mt-1">
             Escrow Locked: <span className="font-mono">{formatBDT(fin?.escrowLockedAmount)}</span>
           </p>
-        </div>
+        </Card>
 
-        <div className="bg-card rounded-2xl border border-border p-4 shadow-2xs">
-          <span className="text-[11px] font-bold uppercase text-muted-foreground">Total Deducted</span>
-          <p className="text-xl font-extrabold text-foreground font-mono tabular-nums mt-1.5">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <span className="text-2xs font-bold uppercase text-muted-foreground">Total Deducted</span>
+          <p className="text-xl font-bold text-foreground font-mono tabular-nums mt-1.5">
             {formatBDT(totalDeductedCombined)}
           </p>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="text-2xs text-muted-foreground mt-1">
             Auto: <span className="font-mono">{formatBDT(fin?.totalAutomaticDeductions)}</span> • Manual:{' '}
             <span className="font-mono">{formatBDT(fin?.totalManualPenalties)}</span>
           </p>
-        </div>
+        </Card>
 
-        <div className="bg-card rounded-2xl border border-border p-4 shadow-2xs">
-          <span className="text-[11px] font-bold uppercase text-muted-foreground">Total Outstanding Due</span>
-          <p className="text-xl font-extrabold text-warning font-mono tabular-nums mt-1.5">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <span className="text-2xs font-bold uppercase text-muted-foreground">Total Outstanding Due</span>
+          <p className="text-xl font-bold text-warning font-mono tabular-nums mt-1.5">
             {formatBDT(fin?.totalOutstandingDeduction)}
           </p>
-          <p className="text-[11px] text-muted-foreground mt-1">Auto-settles on delivered orders</p>
-        </div>
+          <p className="text-2xs text-muted-foreground mt-1">Auto-settles on delivered orders</p>
+        </Card>
 
-        <div className="bg-card rounded-2xl border border-border p-4 shadow-2xs">
-          <span className="text-[11px] font-bold uppercase text-muted-foreground">Total Adjusted</span>
-          <p className="text-xl font-extrabold text-success font-mono tabular-nums mt-1.5">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <span className="text-2xs font-bold uppercase text-muted-foreground">Total Adjusted</span>
+          <p className="text-xl font-bold text-success font-mono tabular-nums mt-1.5">
             {formatBDT(fin?.totalAdjustedAmount)}
           </p>
-          <p className="text-[11px] text-muted-foreground mt-1">Cleared from subsequent earnings</p>
-        </div>
+          <p className="text-2xs text-muted-foreground mt-1">Cleared from subsequent earnings</p>
+        </Card>
       </div>
 
       {/* Tabs */}
@@ -198,7 +199,7 @@ export const SellerDeductionsView: React.FC<SellerDeductionsViewProps> = ({
       </div>
 
       {activeTab === 'deductions' && (
-        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
+        <Card className="block overflow-hidden gap-0 py-0">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -235,7 +236,7 @@ export const SellerDeductionsView: React.FC<SellerDeductionsViewProps> = ({
                       <TableRow key={d.id}>
                         <TableCell className="whitespace-nowrap">
                           <p className="font-mono font-bold text-foreground">{d.transaction_id}</p>
-                          <p className="text-[11px] text-muted-foreground">
+                          <p className="text-2xs text-muted-foreground">
                             {new Date(d.deduction_date || d.created_at).toLocaleDateString('en-GB')}
                           </p>
                         </TableCell>
@@ -243,9 +244,9 @@ export const SellerDeductionsView: React.FC<SellerDeductionsViewProps> = ({
                           <p className="font-semibold text-foreground capitalize">
                             {d.deduction_type} • {d.setting_name || d.category}
                           </p>
-                          <p className="text-[11px] text-muted-foreground">{d.reason}</p>
+                          <p className="text-2xs text-muted-foreground">{d.reason}</p>
                           {d.related_order_id && (
-                            <p className="text-[10px] font-mono text-muted-foreground mt-0.5">
+                            <p className="text-2xs font-mono text-muted-foreground mt-0.5">
                               Order #{d.related_order_id}
                             </p>
                           )}
@@ -256,7 +257,7 @@ export const SellerDeductionsView: React.FC<SellerDeductionsViewProps> = ({
                         <TableCell className="text-right font-mono whitespace-normal">
                           <p>Bal: {formatBDT(d.deducted_from_balance)}</p>
                           {d.adjusted_amount_applied > 0 && (
-                            <p className="text-[11px] text-success">
+                            <p className="text-2xs text-success">
                               Adj: {formatBDT(d.adjusted_amount_applied)}
                             </p>
                           )}
@@ -296,11 +297,11 @@ export const SellerDeductionsView: React.FC<SellerDeductionsViewProps> = ({
               </TableBody>
             </Table>
           </div>
-        </div>
+        </Card>
       )}
 
       {activeTab === 'adjustments' && (
-        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
+        <Card className="block overflow-hidden gap-0 py-0">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -324,7 +325,7 @@ export const SellerDeductionsView: React.FC<SellerDeductionsViewProps> = ({
                     <TableRow key={adj.id}>
                       <TableCell className="whitespace-normal">
                         <p className="font-mono font-bold text-foreground">{adj.adjustment_code}</p>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-2xs text-muted-foreground">
                           {new Date(adj.created_at).toLocaleString('en-GB')}
                         </p>
                       </TableCell>
@@ -333,7 +334,7 @@ export const SellerDeductionsView: React.FC<SellerDeductionsViewProps> = ({
                           {adj.trigger_type.replace('_', ' ')}
                         </p>
                         {adj.source_order_id && (
-                          <p className="text-[11px] font-mono text-muted-foreground">Order #{adj.source_order_id}</p>
+                          <p className="text-2xs font-mono text-muted-foreground">Order #{adj.source_order_id}</p>
                         )}
                       </TableCell>
                       <TableCell className="text-right font-mono font-bold text-success whitespace-normal">
@@ -358,11 +359,11 @@ export const SellerDeductionsView: React.FC<SellerDeductionsViewProps> = ({
               </TableBody>
             </Table>
           </div>
-        </div>
+        </Card>
       )}
 
       {activeTab === 'invoices' && (
-        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
+        <Card className="block overflow-hidden gap-0 py-0">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -410,7 +411,7 @@ export const SellerDeductionsView: React.FC<SellerDeductionsViewProps> = ({
               </TableBody>
             </Table>
           </div>
-        </div>
+        </Card>
       )}
 
       <DeductionInvoiceModal

@@ -34,10 +34,13 @@ import {
   DatePreset,
 } from '../../../services/analyticsApi';
 import { Button } from '../../ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 import { Input } from '../../ui/input';
 import { cn } from '../../../lib/utils';
 import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../../ui/empty';
 
 export interface AnalyticsModuleMeta {
   key: AnalyticsModuleKey;
@@ -135,16 +138,16 @@ export const DATE_PRESET_OPTIONS: Array<{ value: DatePreset; label: string }> = 
 ];
 
 export const CHART_COLORS = {
-  teal: '#008080',
-  tealLight: '#14B8A6',
-  emerald: '#16A34A',
-  indigo: '#4F46E5',
-  amber: '#D97706',
-  crimson: '#DC2626',
-  slate: '#64748B',
+  teal: 'var(--chart-1)',
+  tealLight: 'var(--chart-6)',
+  emerald: 'var(--chart-4)',
+  indigo: 'var(--chart-2)',
+  amber: 'var(--chart-3)',
+  crimson: 'var(--chart-5)',
+  slate: 'var(--muted-foreground)',
 };
 
-export const PIE_PALETTE = ['#008080', '#4F46E5', '#D97706', '#16A34A', '#DC2626', '#0EA5E9'];
+export const PIE_PALETTE = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)'];
 
 export function formatBdt(amount: number | null | undefined): string {
   const num = Number(amount || 0);
@@ -197,20 +200,10 @@ export const AnalyticsHeaderBar: React.FC<AnalyticsHeaderBarProps> = ({
   onBackToMain,
 }) => {
   const [exportOpen, setExportOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const onDocClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setExportOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, []);
 
   return (
-    <div className="bg-card rounded-xl border border-border p-4 sm:p-5 space-y-4">
+    <Card className="block p-4 sm:p-5 space-y-4 gap-0 overflow-visible">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="min-w-0">
           {onBackToMain && (
@@ -242,18 +235,18 @@ export const AnalyticsHeaderBar: React.FC<AnalyticsHeaderBarProps> = ({
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-muted text-xs text-foreground">
             <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
-            <select
+            <NativeSelect
               aria-label="Global date filter"
               value={filters.preset}
               onChange={(e) => onFiltersChange({ preset: e.target.value as DatePreset })}
-              className="bg-transparent font-semibold text-foreground focus:outline-none cursor-pointer pr-1"
+              size="sm"
             >
               {DATE_PRESET_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
+                <NativeSelectOption key={opt.value} value={opt.value}>
                   {opt.label}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </div>
 
           {filters.preset === 'custom' && (
@@ -286,42 +279,39 @@ export const AnalyticsHeaderBar: React.FC<AnalyticsHeaderBarProps> = ({
           </Button>
 
           {canExport && (
-            <div className="relative" ref={menuRef}>
-              <Button
+            <div className="relative" >
+              <DropdownMenu modal={false} open={exportOpen} onOpenChange={setExportOpen}>
+<DropdownMenuTrigger asChild>
+<Button
                 type="button"
-                onClick={() => setExportOpen((p) => !p)}
                 disabled={isExportingPdf}
               >
                 <Download data-icon="inline-start" />
                 <span>{isExportingPdf ? 'Exporting PDF...' : 'Export Reports'}</span>
               </Button>
+</DropdownMenuTrigger>
 
-              {exportOpen && (
-                <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-card border border-border shadow-lg py-1 z-30">
-                  <Button
-                    type="button"
-                    onClick={() => {
+              <DropdownMenuContent align="end" className="w-44 py-1">
+                  <DropdownMenuItem
+                    onSelect={() => {
                       setExportOpen(false);
                       onExportPdf();
                     }}
-                    variant="ghost" className="w-full justify-start"
                   >
                     <FileText data-icon="inline-start" />
                     <span>Export PDF Report</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => {
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
                       setExportOpen(false);
                       onExportCsv();
                     }}
-                    variant="ghost" className="w-full justify-start"
                   >
                     <FileSpreadsheet data-icon="inline-start" />
                     <span>Export CSV Data</span>
-                  </Button>
-                </div>
-              )}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+</DropdownMenu>
             </div>
           )}
         </div>
@@ -342,7 +332,7 @@ export const AnalyticsHeaderBar: React.FC<AnalyticsHeaderBarProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </Card>
   );
 };
 
@@ -376,7 +366,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
   const hasActiveFilter = allowedFilters.some((k) => filters[k] && filters[k] !== 'all');
 
   return (
-    <div className="bg-card rounded-xl border border-border px-4 py-3 flex flex-wrap items-center gap-2.5">
+    <Card className="px-4 py-3 flex flex-wrap items-center gap-2.5 flex-row overflow-visible">
       <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground mr-1">
         <Filter className="w-3.5 h-3.5 text-primary" />
         <span>Filters</span>
@@ -498,7 +488,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
           <span>Reset</span>
         </Button>
       )}
-    </div>
+    </Card>
   );
 };
 
@@ -539,7 +529,7 @@ export const KpiMetricCard: React.FC<KpiMetricCardProps> = ({
       : 'text-muted-foreground';
 
   return (
-    <div className="bg-card rounded-xl border border-border p-4 flex flex-col justify-between gap-3">
+    <Card className="p-4 flex flex-col justify-between gap-3 overflow-visible">
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-semibold text-muted-foreground leading-snug">{label}</span>
         <div className="w-8 h-8 rounded-lg bg-primary/8 text-primary flex items-center justify-center shrink-0">
@@ -553,14 +543,14 @@ export const KpiMetricCard: React.FC<KpiMetricCardProps> = ({
             <Lock className="w-3.5 h-3.5 text-warning" />
             <span>Financial Restricted</span>
           </div>
-          <p className="text-[11px] text-muted-foreground">Requires Financial Analytics access</p>
+          <p className="text-2xs text-muted-foreground">Requires Financial Analytics access</p>
         </div>
       ) : (
         <div>
           <div className="text-xl sm:text-2xl font-bold text-foreground tabular-nums tracking-tight">
             {value}
           </div>
-          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-2xs">
             <span className="text-muted-foreground tabular-nums truncate">
               {footnote || previousLabel || 'Current period'}
             </span>
@@ -579,7 +569,7 @@ export const KpiMetricCard: React.FC<KpiMetricCardProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </Card>
   );
 };
 
@@ -601,7 +591,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
   children,
   rightSlot,
 }) => (
-  <div className="bg-card rounded-xl border border-border p-4 sm:p-5 flex flex-col">
+  <Card className="p-4 sm:p-5 flex flex-col gap-0 overflow-visible">
     <div className="flex items-start justify-between gap-2 mb-4">
       <div className="min-w-0">
         <h3 className="text-sm font-bold text-foreground truncate">{title}</h3>
@@ -617,21 +607,21 @@ export const ChartCard: React.FC<ChartCardProps> = ({
     ) : (
       <div className="w-full h-[250px] min-w-0">{children}</div>
     )}
-  </div>
+  </Card>
 );
 
 // --- Loading Skeleton / Error / Financial Restricted ---
 export const AnalyticsSkeleton: React.FC = () => (
   <div className="space-y-5 animate-pulse" aria-label="Loading analytics">
-    <div className="h-24 bg-card rounded-xl border border-border" />
+    <Card className="block h-24 gap-0 py-0 overflow-visible" />
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="h-28 bg-card rounded-xl border border-border" />
+        <Card key={i} className="block h-28 gap-0 py-0 overflow-visible" />
       ))}
     </div>
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div className="h-72 bg-card rounded-xl border border-border" />
-      <div className="h-72 bg-card rounded-xl border border-border" />
+      <Card className="block h-72 gap-0 py-0 overflow-visible" />
+      <Card className="block h-72 gap-0 py-0 overflow-visible" />
     </div>
   </div>
 );
@@ -640,39 +630,47 @@ export const AnalyticsErrorState: React.FC<{
   message: string;
   onRetry: () => void;
 }> = ({ message, onRetry }) => (
-  <div className="bg-card rounded-xl border border-destructive/30 p-8 text-center space-y-3">
-    <div className="w-11 h-11 rounded-full bg-destructive/8 text-destructive flex items-center justify-center mx-auto">
-      <AlertCircle className="w-6 h-6" />
-    </div>
-    <h3 className="text-base font-bold text-foreground">Unable to load analytics report</h3>
-    <p className="text-xs text-muted-foreground max-w-md mx-auto">{message}</p>
-    <Button
+  <Empty className="bg-card rounded-xl border border-destructive/30">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<AlertCircle />
+</EmptyMedia>
+<EmptyTitle>Unable to load analytics report</EmptyTitle>
+<EmptyDescription>{message}</EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
       type="button"
       onClick={onRetry}
     >
       Retry Loading
     </Button>
-  </div>
+</EmptyContent>
+</Empty>
 );
 
 export const FinancialRestrictedNotice: React.FC<{
   onBack: () => void;
 }> = ({ onBack }) => (
-  <div className="bg-card rounded-xl border border-warning/30 p-8 text-center space-y-3">
-    <div className="w-11 h-11 rounded-full bg-warning/8 text-warning flex items-center justify-center mx-auto">
-      <Lock className="w-6 h-6" />
-    </div>
-    <h3 className="text-base font-bold text-foreground">Sensitive Financial Access Required</h3>
-    <p className="text-xs text-muted-foreground max-w-md mx-auto">
+  <Empty className="bg-card rounded-xl border border-warning/30">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Lock />
+</EmptyMedia>
+<EmptyTitle>Sensitive Financial Access Required</EmptyTitle>
+<EmptyDescription>
       Your employee account does not have the Financial Analytics permission required to view Net Profit, Platform Commission, or Payment Ledger details. Contact a Super Admin to grant access.
-    </p>
-    <Button
+    </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
       type="button"
       onClick={onBack}
     >
       Return to Analytics Hub
     </Button>
-  </div>
+</EmptyContent>
+</Empty>
 );
 
 // --- Entity Detail Inspector Modal (Order / Seller / Customer / Product / Transaction) ---
@@ -698,7 +696,7 @@ export const EntityInspectorModal: React.FC<{
       >
         <div className="flex items-start justify-between gap-3 pb-3 border-b border-border">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+            <span className="text-2xs font-semibold uppercase tracking-wider text-primary">
               {entity.type} Details
             </span>
             <DialogTitle className="text-lg font-bold text-foreground mt-0.5">{entity.title}</DialogTitle>
@@ -757,7 +755,7 @@ export const EntityInspectorModal: React.FC<{
                     <div key={`inspector-item-${it.product_id || 'item'}-${idx}`} className="px-3 py-2 flex items-center justify-between gap-2 bg-card">
                       <div className="min-w-0">
                         <p className="font-semibold text-foreground truncate">{it.title}</p>
-                        <p className="text-[11px] text-muted-foreground">Qty: {it.quantity}</p>
+                        <p className="text-2xs text-muted-foreground">Qty: {it.quantity}</p>
                       </div>
                       <span className="font-semibold text-foreground tabular-nums">
                         {formatBdt(Number(it.price || 0) * Number(it.quantity || 0))}

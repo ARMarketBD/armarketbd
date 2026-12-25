@@ -3,6 +3,7 @@ import { ArrowRight, ChevronLeft, ChevronRight, Store } from 'lucide-react';
 import { Seller } from '../types/marketplace';
 import { SellerProfileCard, mapPublicSellerRecord } from './SellerProfileCard';
 import { Button } from './ui/button';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from './ui/empty';
 
 interface FeaturedSellersProps {
   onVisitSeller: (seller: Seller) => void;
@@ -355,7 +356,7 @@ export const FeaturedSellers: React.FC<FeaturedSellersProps> = ({
         {/* Section Header */}
         <div className="flex items-center justify-between gap-2 sm:gap-4 mb-5 sm:mb-9">
           <div>
-            <h2 className="text-lg sm:text-2xl md:text-3xl font-black sm:font-bold text-foreground tracking-tight font-display">
+            <h2 className="text-lg sm:text-2xl md:text-3xl font-bold sm:font-bold text-foreground tracking-tight font-display">
               Featured Sellers
             </h2>
           </div>
@@ -397,13 +398,17 @@ export const FeaturedSellers: React.FC<FeaturedSellersProps> = ({
         {loading ? (
           <div className="py-12 text-center text-xs text-muted-foreground">Loading verified sellers...</div>
         ) : sellersList.length === 0 ? (
-          <div className="py-16 text-center bg-card rounded-2xl border border-border">
-            <Store className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
-            <h3 className="text-sm font-bold text-foreground">No Approved Sellers Yet</h3>
-            <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
+          <Empty className="bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Store />
+</EmptyMedia>
+<EmptyTitle>No Approved Sellers Yet</EmptyTitle>
+<EmptyDescription>
               Newly registered merchant accounts will appear here once approved by the administrator.
-            </p>
-          </div>
+            </EmptyDescription>
+</EmptyHeader>
+</Empty>
         ) : (
           <div
             ref={scrollContainerRef}

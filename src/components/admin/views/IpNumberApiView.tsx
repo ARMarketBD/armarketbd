@@ -5,13 +5,10 @@ import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
+import { Input } from '../../ui/input';
 
-const inputClass =
-  'w-full px-3.5 py-2.5 text-xs border border-border rounded-xl bg-card focus:outline-none focus:border-primary disabled:opacity-60';
 const labelClass = 'block text-xs font-bold text-foreground space-y-1.5';
 const cardClass = 'bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-4';
-const buttonClass =
-  'px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold disabled:opacity-60 cursor-pointer';
 
 const EMPTY: IpNumberApiSettings = {
   gatewayUrl: '',
@@ -102,26 +99,26 @@ export const IpNumberApiView: React.FC<{ onShowToast: (msg: string) => void }> =
       <form onSubmit={handleSave}>
         <fieldset disabled={!canEdit || !saved} className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
           <div className={cardClass}>
-            <h3 className="text-sm font-extrabold text-foreground">Calling provider</h3>
+            <h3 className="text-sm font-bold text-foreground">Calling provider</h3>
             <label className={labelClass}>
               <span>API address</span>
-              <input
+              <Input
                 type="url"
                 value={form.gatewayUrl}
                 onChange={(e) => set({ gatewayUrl: e.target.value })}
                 placeholder="https://"
-                className={inputClass}
+                
               />
             </label>
             <label className={labelClass}>
               <span>API key</span>
-              <input
+              <Input
                 type="password"
                 autoComplete="new-password"
                 value={newKey}
                 onChange={(e) => setNewKey(e.target.value)}
                 placeholder={saved?.apiAuthKey ? `Saved (${saved.apiAuthKey}). Type to replace` : 'Not set'}
-                className={inputClass}
+                
               />
             </label>
             <div className="text-xs text-foreground space-y-1.5">
@@ -149,7 +146,7 @@ export const IpNumberApiView: React.FC<{ onShowToast: (msg: string) => void }> =
           </div>
 
           <div className={cardClass}>
-            <h3 className="text-sm font-extrabold text-foreground">Call rules</h3>
+            <h3 className="text-sm font-bold text-foreground">Call rules</h3>
             <label className="flex items-center justify-between gap-4 text-xs font-bold text-foreground">
               <span>
                 Call again when nobody answers
@@ -163,40 +160,40 @@ export const IpNumberApiView: React.FC<{ onShowToast: (msg: string) => void }> =
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className={labelClass}>
                 <span>Most calls for one order</span>
-                <input
+                <Input
                   type="number"
                   min={1}
                   max={10}
                   value={form.maxRetries}
                   onChange={(e) => set({ maxRetries: Number(e.target.value) })}
-                  className={inputClass}
+                  
                 />
               </label>
               <label className={labelClass}>
                 <span>Minutes between calls</span>
-                <input
+                <Input
                   type="number"
                   min={1}
                   max={240}
                   value={form.retryInterval}
                   onChange={(e) => set({ retryInterval: Number(e.target.value) })}
-                  className={inputClass}
+                  
                 />
               </label>
             </div>
             <label className={labelClass}>
               <span>Support extension (when the customer presses 9)</span>
-              <input
+              <Input
                 value={form.supportTransferExt}
                 onChange={(e) => set({ supportTransferExt: e.target.value })}
                 placeholder="101"
-                className={inputClass}
+                
               />
             </label>
             {canEdit && (
-              <button type="submit" disabled={busy} className={buttonClass}>
+              <Button type="submit" disabled={busy} >
                 Save settings
-              </button>
+              </Button>
             )}
           </div>
         </fieldset>
@@ -205,22 +202,22 @@ export const IpNumberApiView: React.FC<{ onShowToast: (msg: string) => void }> =
       {canEdit && saved?.isConfigured && (
         <form onSubmit={handleTest} className={cardClass}>
           <div>
-            <h3 className="text-sm font-extrabold text-foreground">Test call</h3>
+            <h3 className="text-sm font-bold text-foreground">Test call</h3>
             <p className="text-xs text-muted-foreground mt-1">This places a real call with the saved settings, and may cost money.</p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 sm:max-w-md">
-            <input
+            <Input
               type="tel"
               required
               aria-label="Your phone number"
               value={testPhone}
               onChange={(e) => setTestPhone(e.target.value)}
               placeholder="Your phone number"
-              className={inputClass}
+              
             />
-            <button type="submit" disabled={busy} className={`${buttonClass} whitespace-nowrap`}>
+            <Button type="submit" disabled={busy} >
               {busy ? 'Calling...' : 'Call me'}
-            </button>
+            </Button>
           </div>
           {testResult && (
             <p

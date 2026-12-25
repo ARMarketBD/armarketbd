@@ -23,6 +23,9 @@ import { authApi } from '../services/authApi';
 import { OtpInputBoxes } from '../components/OtpInputBoxes';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
+import { Card } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { Label } from '../components/ui/label';
 
 interface AuthPageProps {
   initialMode?: 'login' | 'register' | 'verify' | 'forgot' | 'reset';
@@ -420,7 +423,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 <ShieldCheck className="w-5 h-5 text-brand-foreground/80 shrink-0 mt-0.5" />
                 <div>
                   <h4 className="font-bold text-brand-foreground">Dual-Token Cookie Protection</h4>
-                  <p className="text-[11px] text-brand-foreground/90">
+                  <p className="text-2xs text-brand-foreground/90">
                     15-minute Access Token & 7-day SHA-256 hashed Refresh Token stored strictly in HTTP-Only, SameSite=Strict cookies.
                   </p>
                 </div>
@@ -430,7 +433,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 <KeyRound className="w-5 h-5 text-brand-foreground/80 shrink-0 mt-0.5" />
                 <div>
                   <h4 className="font-bold text-brand-foreground">Two-Factor Authentication (TOTP)</h4>
-                  <p className="text-[11px] text-brand-foreground/90">
+                  <p className="text-2xs text-brand-foreground/90">
                     Industry standard speakeasy TOTP verification compatible with Google Authenticator and Authy.
                   </p>
                 </div>
@@ -440,7 +443,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 <Lock className="w-5 h-5 text-brand-foreground/80 shrink-0 mt-0.5" />
                 <div>
                   <h4 className="font-bold text-brand-foreground">Anti-CSRF & Bcrypt Hashing</h4>
-                  <p className="text-[11px] text-brand-foreground/90">
+                  <p className="text-2xs text-brand-foreground/90">
                     Bcrypt password hashing with cost factor 12 and double-submit Anti-CSRF header verification.
                   </p>
                 </div>
@@ -450,12 +453,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
           <div className="mt-8 pt-6 border-t border-brand-foreground/15 flex items-center justify-between text-xs text-brand-foreground/80">
             <span>AR Market BD Engine</span>
-            <span className="text-[11px] text-brand-foreground/80">Secure SSL Protected</span>
+            <span className="text-2xs text-brand-foreground/80">Secure SSL Protected</span>
           </div>
         </div>
 
         {/* Right Col: Interactive Auth Form Card */}
-        <div className="lg:col-span-7 bg-card rounded-3xl p-4 sm:p-8 md:p-10 shadow-xl border border-border">
+        <Card className="block lg:col-span-7 p-4 sm:p-8 md:p-10 shadow-xl gap-0 overflow-visible">
           {/* Tabs header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border pb-3 sm:pb-4 mb-6 gap-3">
             <div className="flex items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
@@ -509,7 +512,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <AlertCircle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
               <div className="flex-1">
                 <p className="font-bold">Authentication Notice</p>
-                <p className="text-[11px] text-destructive mt-0.5">{errorMessage}</p>
+                <p className="text-2xs text-destructive mt-0.5">{errorMessage}</p>
               </div>
             </div>
           )}
@@ -519,7 +522,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <CheckCircle2 className="w-4 h-4 text-success shrink-0 mt-0.5" />
               <div className="flex-1">
                 <p className="font-bold">Success</p>
-                <p className="text-[11px] text-success mt-0.5">{successMessage}</p>
+                <p className="text-2xs text-success mt-0.5">{successMessage}</p>
               </div>
             </div>
           )}
@@ -528,10 +531,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           {mode === 'login' && (
             <form onSubmit={handleLoginSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">Email Address</label>
+                <Label htmlFor="auth-email-address" className="block text-xs font-semibold text-foreground mb-1">Email Address</Label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-email-address"
                     type="email"
                     required
                     value={email}
@@ -544,7 +547,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-foreground">Password</label>
+                  <Label htmlFor="auth-password" className="block text-xs font-semibold text-foreground">Password</Label>
                   <Button
                     type="button"
                     onClick={() => {
@@ -559,7 +562,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 </div>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-password"
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
@@ -567,7 +570,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     placeholder="••••••••"
                     className="pl-10 pr-10"
                   />
-                  <Button
+                  <Button aria-label="Show or hide password"
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     variant="ghost" size="icon" className="absolute right-3.5 top-1/2 -translate-y-1/2"
@@ -596,16 +599,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   <KeyRound className="w-4 h-4 text-primary" />
                   Two-Factor Authentication Code Required
                 </h4>
-                <p className="text-[11px] text-primary">
+                <p className="text-2xs text-primary">
                   Open your <strong>Google Authenticator</strong> or compatible TOTP app and enter the active 6-digit verification code.
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">
+                <Label htmlFor="auth-6-digit-authenticator-code" className="block text-xs font-semibold text-foreground mb-1">
                   6-Digit Authenticator Code
-                </label>
-                <Input
+                </Label>
+                <Input id="auth-6-digit-authenticator-code"
                   type="text"
                   maxLength={6}
                   required
@@ -643,10 +646,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           {mode === 'register' && (
             <form onSubmit={handleRegisterSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">Full Name</label>
+                <Label htmlFor="auth-full-name" className="block text-xs font-semibold text-foreground mb-1">Full Name</Label>
                 <div className="relative">
                   <User className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-full-name"
                     type="text"
                     required
                     value={name}
@@ -658,10 +661,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">Email Address</label>
+                <Label htmlFor="auth-email-address-2" className="block text-xs font-semibold text-foreground mb-1">Email Address</Label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-email-address-2"
                     type="email"
                     required
                     value={email}
@@ -674,17 +677,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-foreground">Mobile Number</label>
-                  <span className="text-[10px] font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
+                  <Label htmlFor="auth-mobile-number" className="block text-xs font-semibold text-foreground">Mobile Number</Label>
+                  <span className="text-2xs font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
                 </div>
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
                     <Phone className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-xs font-extrabold text-primary bg-primary/8 px-1.5 py-0.5 rounded border border-primary/30">
+                    <Badge variant="soft" >
                       BD +880
-                    </span>
+                    </Badge>
                   </div>
-                  <Input
+                  <Input id="auth-mobile-number"
                     type="tel"
                     required
                     maxLength={10}
@@ -694,14 +697,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     className="pl-28 font-mono"
                   />
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">Prefix +880 is locked. Type remaining 10 digits (e.g. 1712345678).</p>
+                <p className="text-2xs text-muted-foreground mt-1">Prefix +880 is locked. Type remaining 10 digits (e.g. 1712345678).</p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">Set Password</label>
+                <Label htmlFor="auth-set-password" className="block text-xs font-semibold text-foreground mb-1">Set Password</Label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-set-password"
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
@@ -720,7 +723,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 </div>
 
                 {/* Password Criteria */}
-                <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px] text-muted-foreground">
+                <div className="mt-2 grid grid-cols-2 gap-1.5 text-2xs text-muted-foreground">
                   <span className={`flex items-center gap-1 ${hasMinLength ? 'text-success font-bold' : ''}`}>
                     <CheckCircle2 className="w-3.5 h-3.5" /> 8+ Characters
                   </span>
@@ -740,10 +743,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">Confirm Password</label>
+                <Label htmlFor="auth-confirm-password" className="block text-xs font-semibold text-foreground mb-1">Confirm Password</Label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-confirm-password"
                     type={showConfirmPassword ? 'text' : 'password'}
                     required
                     value={confirmPassword}
@@ -812,9 +815,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </div>
 
               <div className="bg-muted p-4 rounded-2xl border border-border text-left space-y-3">
-                <label className="block text-xs font-semibold text-foreground">Enter Verification Token:</label>
+                <Label htmlFor="auth-enter-verification-token" className="block text-xs font-semibold text-foreground">Enter Verification Token:</Label>
                 <div className="flex gap-2">
-                  <Input
+                  <Input id="auth-enter-verification-token"
                     type="text"
                     value={tokenInput}
                     onChange={(e) => setTokenInput(e.target.value)}
@@ -855,17 +858,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-foreground">Registered Mobile Number</label>
-                  <span className="text-[10px] font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
+                  <Label htmlFor="auth-registered-mobile-number" className="block text-xs font-semibold text-foreground">Registered Mobile Number</Label>
+                  <span className="text-2xs font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
                 </div>
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
                     <Phone className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-xs font-extrabold text-primary bg-primary/8 px-1.5 py-0.5 rounded border border-primary/30">
+                    <Badge variant="soft" >
                       BD +880
-                    </span>
+                    </Badge>
                   </div>
-                  <Input
+                  <Input id="auth-registered-mobile-number"
                     type="tel"
                     required
                     maxLength={10}
@@ -936,8 +939,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
               {!otpResetToken && (
                 <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1">Reset Token</label>
-                  <Input
+                  <Label htmlFor="auth-reset-token" className="block text-xs font-semibold text-foreground mb-1">Reset Token</Label>
+                  <Input id="auth-reset-token"
                     type="text"
                     required
                     value={tokenInput}
@@ -949,10 +952,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">New Password</label>
+                <Label htmlFor="auth-new-password" className="block text-xs font-semibold text-foreground mb-1">New Password</Label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-new-password"
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={newPassword}
@@ -960,7 +963,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     placeholder="Enter new strong password"
                     className="pl-10 pr-10"
                   />
-                  <Button
+                  <Button aria-label="Show or hide password"
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     variant="ghost" size="icon" className="absolute right-3.5 top-1/2 -translate-y-1/2"
@@ -971,10 +974,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">Confirm New Password</label>
+                <Label htmlFor="auth-confirm-new-password" className="block text-xs font-semibold text-foreground mb-1">Confirm New Password</Label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <Input
+                  <Input id="auth-confirm-new-password"
                     type={showConfirmPassword ? 'text' : 'password'}
                     required
                     value={confirmNewPassword}
@@ -982,7 +985,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     placeholder="Confirm new password"
                     className="pl-10 pr-10"
                   />
-                  <Button
+                  <Button aria-label="Show or hide password"
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     variant="ghost" size="icon" className="absolute right-3.5 top-1/2 -translate-y-1/2"
@@ -1002,7 +1005,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </Button>
             </form>
           )}
-        </div>
+        </Card>
       </div>
     </div>
   );

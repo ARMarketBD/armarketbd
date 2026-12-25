@@ -39,6 +39,7 @@ import { usePagination } from '../../../../hooks/usePagination';
 import PaginationControl from '../../../PaginationControl';
 import { Button } from '../../../ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
+import { Card } from '../../../ui/card';
 
 // ============================================================================
 // MODULE 5: SELLER ANALYTICS
@@ -80,27 +81,27 @@ export const SellerAnalyticsDetailView: React.FC<SellerAnalyticsProps> = ({
 
       {/* Seller Type Split + Activation */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="bg-card rounded-xl border border-border p-4">
+        <Card className="block p-4 gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Retailers</span>
           <p className="text-xl font-bold text-primary tabular-nums mt-1">{formatNumber(types.Retailer)}</p>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4">
+        </Card>
+        <Card className="block p-4 gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Wholesalers</span>
           <p className="text-xl font-bold text-info tabular-nums mt-1">{formatNumber(types.Wholesaler)}</p>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4">
+        </Card>
+        <Card className="block p-4 gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Importers</span>
           <p className="text-xl font-bold text-warning tabular-nums mt-1">{formatNumber(types.Importer)}</p>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4">
+        </Card>
+        <Card className="block p-4 gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Seller Activation Rate</span>
           <p className="text-xl font-bold text-success tabular-nums mt-1">{Number(k.activationRate || 0).toFixed(1)}%</p>
-        </div>
+        </Card>
       </div>
 
       {/* Top vs Lowest Performing Sellers */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="bg-card rounded-xl border border-border p-5 space-y-3">
+        <Card className="block p-5 space-y-3 gap-0 overflow-visible">
           <h3 className="text-sm font-bold text-foreground">Top Performing Sellers</h3>
           <div className="divide-y divide-border">
             {topSellers.length === 0 ? (
@@ -123,9 +124,9 @@ export const SellerAnalyticsDetailView: React.FC<SellerAnalyticsProps> = ({
               ))
             )}
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-card rounded-xl border border-border p-5 space-y-3">
+        <Card className="block p-5 space-y-3 gap-0 overflow-visible">
           <h3 className="text-sm font-bold text-foreground">Lowest Performing Sellers</h3>
           <div className="divide-y divide-border">
             {lowSellers.length === 0 ? (
@@ -148,7 +149,7 @@ export const SellerAnalyticsDetailView: React.FC<SellerAnalyticsProps> = ({
               ))
             )}
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* 4 Charts */}
@@ -157,8 +158,8 @@ export const SellerAnalyticsDetailView: React.FC<SellerAnalyticsProps> = ({
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={charts.registrationTrend || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip />
               <Area type="monotone" dataKey="count" name="New Sellers" stroke={CHART_COLORS.teal} fill={CHART_COLORS.teal} fillOpacity={0.15} strokeWidth={2} />
             </AreaChart>
@@ -183,8 +184,8 @@ export const SellerAnalyticsDetailView: React.FC<SellerAnalyticsProps> = ({
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.topSellerPerformance || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Bar dataKey="sales" name="Total Sales (৳)" fill={CHART_COLORS.teal} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -200,8 +201,8 @@ export const SellerAnalyticsDetailView: React.FC<SellerAnalyticsProps> = ({
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.revenueContribution || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Bar dataKey="commission" name="Commission (৳)" fill={CHART_COLORS.indigo} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -210,7 +211,7 @@ export const SellerAnalyticsDetailView: React.FC<SellerAnalyticsProps> = ({
       </div>
 
       {/* Seller Table */}
-      <div className="bg-card rounded-xl border border-border overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-foreground">Seller Directory & Performance Table</h3>
@@ -275,7 +276,7 @@ export const SellerAnalyticsDetailView: React.FC<SellerAnalyticsProps> = ({
           itemLabel="sellers"
           hideWhenEmpty
         />
-      </div>
+      </Card>
     </div>
   );
 };
@@ -321,26 +322,26 @@ export const CustomerAnalyticsDetailView: React.FC<CustomerAnalyticsProps> = ({ 
 
       {/* 4 Behavioral Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-card rounded-xl border border-border p-4">
+        <Card className="block p-4 gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Repeat Purchase Rate</span>
           <p className="text-xl font-bold text-primary tabular-nums mt-1">{Number(m.repeatPurchaseRate || 0).toFixed(1)}%</p>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4">
+        </Card>
+        <Card className="block p-4 gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Customer Retention</span>
           <p className="text-xl font-bold text-info tabular-nums mt-1">{Number(m.customerRetention || 0).toFixed(1)}%</p>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4">
+        </Card>
+        <Card className="block p-4 gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Average Purchase Value</span>
           <p className="text-xl font-bold text-foreground tabular-nums mt-1">{formatBdt(m.averagePurchaseValue)}</p>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4">
+        </Card>
+        <Card className="block p-4 gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Customer Order Frequency</span>
           <p className="text-xl font-bold text-foreground tabular-nums mt-1">{Number(m.customerOrderFrequency || 0).toFixed(2)}x</p>
-        </div>
+        </Card>
       </div>
 
       {/* Top Customers Leaderboard */}
-      <div className="bg-card rounded-xl border border-border p-5 space-y-3">
+      <Card className="block p-5 space-y-3 gap-0 overflow-visible">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-primary" />
@@ -353,7 +354,7 @@ export const CustomerAnalyticsDetailView: React.FC<CustomerAnalyticsProps> = ({ 
             <p className="text-xs text-muted-foreground col-span-full py-4 text-center">No customer spend recorded yet.</p>
           ) : (
             topCustomers.map((c, idx) => (
-              <button
+              <Button variant="plain" size="plain"
                 key={`top-customer-${c.customerId || 'unknown'}-${idx}`}
                 type="button"
                 onClick={() => onInspect({ type: 'customer', title: c.customerName, data: c })}
@@ -361,12 +362,12 @@ export const CustomerAnalyticsDetailView: React.FC<CustomerAnalyticsProps> = ({ 
               >
                 <p className="text-xs font-bold text-primary truncate">{c.customerName}</p>
                 <p className="text-base font-bold text-foreground tabular-nums mt-1">{formatBdt(c.totalPurchase)}</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">{c.totalOrders} orders in window</p>
-              </button>
+                <p className="text-2xs text-muted-foreground mt-0.5 tabular-nums">{c.totalOrders} orders in window</p>
+              </Button>
             ))
           )}
         </div>
-      </div>
+      </Card>
 
       {/* 3 Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -374,8 +375,8 @@ export const CustomerAnalyticsDetailView: React.FC<CustomerAnalyticsProps> = ({ 
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={charts.registrationTrend || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip />
               <Area type="monotone" dataKey="count" name="Customers" stroke={CHART_COLORS.teal} fill={CHART_COLORS.teal} fillOpacity={0.16} strokeWidth={2} />
             </AreaChart>
@@ -386,8 +387,8 @@ export const CustomerAnalyticsDetailView: React.FC<CustomerAnalyticsProps> = ({ 
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.topCustomerSales || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Bar dataKey="purchase" name="Total Purchase (৳)" fill={CHART_COLORS.indigo} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -410,7 +411,7 @@ export const CustomerAnalyticsDetailView: React.FC<CustomerAnalyticsProps> = ({ 
       </div>
 
       {/* Customer Table */}
-      <div className="bg-card rounded-xl border border-border overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-foreground">Customer Analytics Table</h3>
@@ -471,7 +472,7 @@ export const CustomerAnalyticsDetailView: React.FC<CustomerAnalyticsProps> = ({ 
           itemLabel="customers"
           hideWhenEmpty
         />
-      </div>
+      </Card>
     </div>
   );
 };

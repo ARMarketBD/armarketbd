@@ -18,6 +18,9 @@ import { Button } from '../ui/button';
 import { cn } from '../../lib/utils';
 import { Textarea } from '../ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { NativeSelect, NativeSelectOption } from '../ui/native-select';
+import { Card } from '../ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../ui/empty';
 
 interface SellerReviewItem {
   id: string;
@@ -159,7 +162,7 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
   return (
     <div className="space-y-6">
       {/* 1. Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-card p-6 rounded-2xl border border-border shadow-xs">
+      <Card className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-6 overflow-visible">
         <div>
           <div className="flex items-center gap-2">
             <div className="w-10 h-10 rounded-xl bg-primary/8 text-primary flex items-center justify-center font-bold">
@@ -184,7 +187,7 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
           <RefreshCw data-icon="inline-start" className={cn(isLoading ? 'animate-spin' : '')} />
           <span>Refresh</span>
         </Button>
-      </div>
+      </Card>
 
       {/* 2. Seller Rating Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
@@ -193,7 +196,7 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
           <div>
             <span className="text-xs text-primary font-bold">Store Rating</span>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-3xl font-extrabold text-primary font-display">
+              <span className="text-3xl font-bold text-primary font-display">
                 {stats.averageRating}
               </span>
               <span className="text-xs text-primary font-medium">/ 5.0</span>
@@ -217,27 +220,27 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
         </div>
 
         {/* Total Reviews */}
-        <div className="bg-card p-5 rounded-2xl border border-border shadow-xs flex items-center justify-between">
+        <Card className="p-5 flex items-center justify-between flex-row gap-0 overflow-visible">
           <div>
             <span className="text-xs text-muted-foreground font-semibold">Total Feedback</span>
-            <p className="text-2xl sm:text-3xl font-extrabold text-foreground font-display mt-1">
+            <p className="text-2xl sm:text-3xl font-bold text-foreground font-display mt-1">
               {stats.total}
             </p>
-            <p className="text-[11px] text-muted-foreground mt-1">Verified customer reviews</p>
+            <p className="text-2xs text-muted-foreground mt-1">Verified customer reviews</p>
           </div>
           <div className="w-12 h-12 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center">
             <MessageSquare className="w-6 h-6" />
           </div>
-        </div>
+        </Card>
 
         {/* Customer Replies Sent */}
         <div className="bg-success/4 p-5 rounded-2xl border border-success/20 shadow-xs flex items-center justify-between">
           <div>
             <span className="text-xs text-success font-semibold">Replied Reviews</span>
-            <p className="text-2xl sm:text-3xl font-extrabold text-success font-display mt-1">
+            <p className="text-2xl sm:text-3xl font-bold text-success font-display mt-1">
               {stats.repliedCount}
             </p>
-            <p className="text-[11px] text-success mt-1">Seller responses sent</p>
+            <p className="text-2xs text-success mt-1">Seller responses sent</p>
           </div>
           <div className="w-12 h-12 rounded-2xl bg-card text-success flex items-center justify-center shadow-2xs">
             <CheckCircle2 className="w-6 h-6" />
@@ -248,10 +251,10 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
         <div className="bg-warning/4 p-5 rounded-2xl border border-warning/20 shadow-xs flex items-center justify-between">
           <div>
             <span className="text-xs text-warning font-semibold">Awaiting Reply</span>
-            <p className="text-2xl sm:text-3xl font-extrabold text-warning font-display mt-1">
+            <p className="text-2xl sm:text-3xl font-bold text-warning font-display mt-1">
               {stats.pendingReplyCount}
             </p>
-            <p className="text-[11px] text-warning mt-1">Opportunities to connect</p>
+            <p className="text-2xs text-warning mt-1">Opportunities to connect</p>
           </div>
           <div className="w-12 h-12 rounded-2xl bg-card text-warning flex items-center justify-center shadow-2xs">
             <Clock className="w-6 h-6" />
@@ -260,7 +263,7 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
       </div>
 
       {/* 3. Filter Controls Bar */}
-      <div className="bg-card p-4 rounded-2xl border border-border shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <Card className="p-4 flex flex-wrap items-center justify-between gap-3 flex-row overflow-visible">
         <div className="flex items-center gap-2 flex-wrap">
           <Button
             type="button"
@@ -288,21 +291,21 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5 bg-muted px-3 py-1.5 rounded-xl border border-border text-xs">
             <Star className="w-3.5 h-3.5 text-muted-foreground" />
-            <select
+            <NativeSelect aria-label="All Ratings"
               value={ratingFilter}
               onChange={(e) => setRatingFilter(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-foreground focus:outline-hidden cursor-pointer"
+              size="sm"
             >
-              <option value="all">All Ratings</option>
-              <option value="5">5 Stars only</option>
-              <option value="4">4 Stars only</option>
-              <option value="3">3 Stars only</option>
-              <option value="2">2 Stars only</option>
-              <option value="1">1 Star only</option>
-            </select>
+              <NativeSelectOption value="all">All Ratings</NativeSelectOption>
+              <NativeSelectOption value="5">5 Stars only</NativeSelectOption>
+              <NativeSelectOption value="4">4 Stars only</NativeSelectOption>
+              <NativeSelectOption value="3">3 Stars only</NativeSelectOption>
+              <NativeSelectOption value="2">2 Stars only</NativeSelectOption>
+              <NativeSelectOption value="1">1 Star only</NativeSelectOption>
+            </NativeSelect>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* 4. Reviews List */}
       {isLoading ? (
@@ -312,26 +315,28 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
           ))}
         </div>
       ) : filteredReviews.length === 0 ? (
-        <div className="bg-card border border-dashed border-border rounded-2xl p-12 text-center space-y-3">
-          <div className="w-12 h-12 bg-primary/8 text-primary flex items-center justify-center rounded-2xl mx-auto">
-            <Star className="w-6 h-6" />
-          </div>
-          <h3 className="font-bold text-foreground text-sm">No reviews found</h3>
-          <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+        <Empty className="bg-card border border-dashed border-border rounded-2xl">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Star />
+</EmptyMedia>
+<EmptyTitle>No reviews found</EmptyTitle>
+<EmptyDescription>
             {ratingFilter !== 'all' || replyFilter !== 'all'
               ? 'No reviews match your selected filter criteria.'
               : 'You have not received any customer reviews on your products yet. Keep delivering quality service!'}
-          </p>
-        </div>
+          </EmptyDescription>
+</EmptyHeader>
+</Empty>
       ) : (
         <div className="space-y-4">
           {filteredReviews.map((rev) => {
             const hasReplied = Boolean(rev.seller_reply);
 
             return (
-              <div
+              <Card
                 key={rev.id}
-                className="bg-card rounded-2xl border border-border p-5 shadow-xs hover:border-border transition-all space-y-3"
+                className="block p-5 hover:border-border transition-all space-y-3 gap-0 overflow-visible"
               >
                 {/* Product & Customer Details Row */}
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-border">
@@ -350,7 +355,7 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
                       <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5 flex-wrap">
                         <span className="font-semibold text-foreground">{rev.user_name || 'Customer'}</span>
                         <span>•</span>
-                        <span className="font-mono text-muted-foreground text-[11px]">Order {rev.order_id}</span>
+                        <span className="font-mono text-muted-foreground text-2xs">Order {rev.order_id}</span>
                       </div>
                     </div>
                   </div>
@@ -370,7 +375,7 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
                       <span className="text-xs font-bold text-warning ml-1">{rev.rating}.0</span>
                     </div>
 
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-2xs text-muted-foreground">
                       {new Date(rev.created_at).toLocaleDateString([], {
                         year: 'numeric',
                         month: 'short',
@@ -410,7 +415,7 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
                         <span>Your Seller Reply</span>
                       </span>
                       {rev.seller_reply_at && (
-                        <span className="text-[10px] text-primary font-medium">
+                        <span className="text-2xs text-primary font-medium">
                           {new Date(rev.seller_reply_at).toLocaleDateString()}
                         </span>
                       )}
@@ -428,7 +433,7 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
                         <span>AR Market Official Platform Reply</span>
                       </span>
                       {rev.admin_reply_at && (
-                        <span className="text-[10px] text-info font-medium">
+                        <span className="text-2xs text-info font-medium">
                           {new Date(rev.admin_reply_at).toLocaleDateString()}
                         </span>
                       )}
@@ -439,7 +444,7 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
 
                 {/* Action Bar: Strict Reply-Only access for Seller */}
                 <div className="pt-2 flex items-center justify-between border-t border-border">
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-2xs text-muted-foreground">
                     {hasReplied ? '✓ Replied to customer' : 'Awaiting your reply'}
                   </span>
 
@@ -452,7 +457,7 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
                     <span>{hasReplied ? 'Edit Reply' : 'Seller Reply'}</span>
                   </Button>
                 </div>
-              </div>
+              </Card>
             );
           })}
         </div>
@@ -474,7 +479,7 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
                   {activeReplyReview.seller_reply ? 'Edit Your Seller Reply' : 'Reply to Customer Review'}
                 </DialogTitle>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setActiveReplyReview(null)}
                 variant="ghost" size="icon-xs"
@@ -495,7 +500,7 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
 
               {/* Quick Template Chips */}
               <div className="space-y-1">
-                <span className="text-[11px] font-bold text-muted-foreground block">Quick Templates:</span>
+                <span className="text-2xs font-bold text-muted-foreground block">Quick Templates:</span>
                 <div className="flex flex-wrap gap-1.5">
                   <Button
                     type="button"
@@ -538,7 +543,7 @@ export const SellerReviewsView: React.FC<SellerReviewsViewProps> = ({ onShowToas
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder="Write a polite, professional reply to this customer..."
                 />
-                <span className="text-[10px] text-muted-foreground block text-right">
+                <span className="text-2xs text-muted-foreground block text-right">
                   {replyText.length} characters
                 </span>
               </div>

@@ -39,6 +39,8 @@ import { cn } from '../../../lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
 
 interface OrderManagementViewProps {
   onShowToast: (msg: string) => void;
@@ -341,7 +343,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
   return (
     <div className="space-y-5">
       {/* 1. Header & Search Input Bar */}
-      <div className="bg-card rounded-2xl p-5 border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <Card className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-visible">
         <div>
           <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
             <ShoppingCart className="w-5 h-5 text-primary" />
@@ -394,10 +396,10 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
             <span className="hidden sm:inline">Refresh</span>
           </Button>
         </div>
-      </div>
+      </Card>
 
       {/* 2. Order Type & Status Navigation Tabs */}
-      <div className="bg-card rounded-2xl p-2 border border-border shadow-xs">
+      <Card className="block p-2 gap-0 overflow-visible">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
           {filterTabs.map((tab) => {
             const isActive = activeTab === tab.key;
@@ -410,9 +412,9 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
               >
                 <span>{tab.label}</span>
                 <span
-                  className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
+                  className={`text-2xs font-bold px-1.5 py-0.2 rounded-full ${
                     isActive
-                      ? 'bg-white/20 text-white'
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
                       : 'bg-accent text-muted-foreground group-hover:bg-muted-foreground/30'
                   }`}
                 >
@@ -422,10 +424,10 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
             );
           })}
         </div>
-      </div>
+      </Card>
 
       {/* Orders Table */}
-      <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -461,11 +463,11 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                     <TableRow key={ord.id}>
                       <TableCell className="font-mono font-bold text-foreground whitespace-normal">
                         <div className="text-foreground">{ord.id}</div>
-                        <div className="text-[11px] font-sans font-extrabold text-primary">
+                        <div className="text-2xs font-sans font-bold text-primary">
                           ৳{ord.total_amount.toLocaleString()}
                         </div>
                         {(ord.paid_amount || ord.advance_amount) ? (
-                          <div className="text-[10px] font-sans font-bold text-success">
+                          <div className="text-2xs font-sans font-bold text-success">
                             Paid: ৳{(ord.paid_amount || ord.advance_amount || 0).toLocaleString()}{' '}
                             {ord.transaction_id ? `(${ord.transaction_id})` : ''}
                           </div>
@@ -476,16 +478,16 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-semibold text-foreground">{ord.buyer_name}</span>
                           {ord.buyer_customer_id && (
-                            <span className="text-[9px] font-mono font-extrabold px-1.5 py-0.2 rounded bg-foreground text-background/85">
+                            <span className="text-2xs font-mono font-bold px-1.5 py-0.2 rounded bg-foreground text-background/85">
                               {ord.buyer_customer_id}
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] text-muted-foreground">
+                        <div className="text-2xs text-muted-foreground">
                           {ord.buyer_district || 'Dhaka'} {ord.buyer_phone ? `· ${ord.buyer_phone}` : ''}
                         </div>
                         {ord.customer_level_summary && (
-                          <div className="mt-1 inline-flex flex-wrap items-center gap-1.5 px-2 py-0.5 rounded-lg bg-primary/6 border border-primary/30 text-[10px]">
+                          <div className="mt-1 inline-flex flex-wrap items-center gap-1.5 px-2 py-0.5 rounded-lg bg-primary/6 border border-primary/30 text-2xs">
                             <span className="font-bold text-primary">
                               {ord.customer_level_summary.level_label}
                             </span>
@@ -519,7 +521,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                                     }}
                                   />
                                 ) : (
-                                  <div className="w-8 h-8 rounded-lg border border-primary/30 bg-primary/8 text-primary font-black text-[10px] flex items-center justify-center shrink-0 uppercase">
+                                  <div className="w-8 h-8 rounded-lg border border-primary/30 bg-primary/8 text-primary font-bold text-2xs flex items-center justify-center shrink-0 uppercase">
                                     {(i.title || 'P').slice(0, 2)}
                                   </div>
                                 )}
@@ -527,7 +529,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                                   <div className="font-medium text-foreground truncate text-xs">
                                     {i.title}
                                   </div>
-                                  <div className="text-[10px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
+                                  <div className="text-2xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
                                     <span className="font-bold text-primary">
                                       Qty: {i.quantity}
                                       {i.packaging_type === 'per_carton'
@@ -552,11 +554,11 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                       <TableCell className="whitespace-normal">
                         <div className="flex flex-col gap-1 items-start">
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            className={`text-2xs font-bold px-2 py-0.5 rounded-full ${
                               ord.status === 'manual_review_needed'
-                                ? 'bg-warning/14 text-warning border border-warning/30 font-black animate-pulse'
+                                ? 'bg-warning/14 text-warning border border-warning/30 font-bold animate-pulse'
                                 : ord.status === 'ready_for_shipment' || ord.status === 'ready_for_bangladesh_delivery'
-                                ? 'bg-primary/14 text-primary border border-primary/30 font-black animate-pulse'
+                                ? 'bg-primary/14 text-primary border border-primary/30 font-bold animate-pulse'
                                 : ord.status === 'completed' || ord.status === 'delivered'
                                 ? 'bg-success/8 text-success border border-success/30'
                                 : ord.status === 'shipped'
@@ -579,22 +581,22 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
 
                           {/* Segment Badge */}
                           {isImport && (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-extrabold text-info bg-info/8 border border-info/30 px-1.5 py-0.2 rounded">
+                            <Badge variant="info" >
                               <Globe className="w-2.5 h-2.5" />
                               Importer
-                            </span>
+                            </Badge>
                           )}
                           {isWholesale && (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-extrabold text-warning bg-warning/8 border border-warning/30 px-1.5 py-0.2 rounded">
+                            <Badge variant="warning" >
                               <Store className="w-2.5 h-2.5" />
                               Wholesaler
-                            </span>
+                            </Badge>
                           )}
                           {isRetail && (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-extrabold text-success bg-success/8 border border-success/30 px-1.5 py-0.2 rounded">
+                            <Badge variant="success" >
                               <Package className="w-2.5 h-2.5" />
                               Retailer
-                            </span>
+                            </Badge>
                           )}
                         </div>
                       </TableCell>
@@ -604,16 +606,16 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                           {/* Courier status */}
                           {isRealCourierShipment(ord) ? (
                             <div>
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary/8 border border-primary/30 text-primary font-mono text-[10px] font-bold">
+                              <Badge variant="soft" className="font-mono">
                                 <span>{ord.courier_dispatch?.provider?.toUpperCase()}:</span>
                                 <span>{ord.courier_dispatch?.tracking_id || 'No number yet'}</span>
-                              </span>
-                              <div className="text-[9px] text-muted-foreground">
+                              </Badge>
+                              <div className="text-2xs text-muted-foreground">
                                 Courier: <strong className="capitalize text-foreground">{ord.courier_dispatch?.courier_status}</strong>
                               </div>
                             </div>
                           ) : (
-                            <span className="text-[10px] text-muted-foreground block">
+                            <span className="text-2xs text-muted-foreground block">
                               {hasOldReference ? 'Not sent (old test reference)' : 'Not sent to a courier'}
                             </span>
                           )}
@@ -635,7 +637,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
 
                           {/* Status Dropdown */}
                           {canEdit && (
-                            <NativeSelect
+                            <NativeSelect aria-label="Confirmed"
                               value={ord.status}
                               disabled={processingId === ord.id}
                               onChange={(e) => handleUpdateStatus(ord.id, e.target.value as any)}
@@ -710,7 +712,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
           onPageChange={ordersPagination.setPage}
           onPageSizeChange={ordersPagination.setPageSize}
         />
-      </div>
+      </Card>
 
       {/* FULL INVOICE VIEW MODAL */}
       {activeInvoiceOrder && (
@@ -728,12 +730,12 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                 </div>
                 <div>
                   <DialogTitle className="text-sm font-bold">Official Order Invoice</DialogTitle>
-                  <p className="text-[11px] text-brand-foreground/90 font-mono">
+                  <p className="text-2xs text-brand-foreground/90 font-mono">
                     Order #{activeInvoiceOrder.id} · Customer: {activeInvoiceOrder.buyer_name}
                   </p>
                 </div>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setActiveInvoiceOrder(null)}
                 variant="ghost" size="icon-sm"
@@ -751,7 +753,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
               />
             </div>
             <div className="p-3 bg-muted border-t border-border flex items-center justify-between shrink-0">
-              <span className="text-[11px] text-muted-foreground font-mono">
+              <span className="text-2xs text-muted-foreground font-mono">
                 Admin Invoice Preview · All Seller & Customer Details Included
               </span>
               <Button

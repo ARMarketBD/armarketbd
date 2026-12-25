@@ -6,6 +6,8 @@ import { OptimizedImage } from './OptimizedImage';
 import { SellerLevelBadge } from './SellerLevelBadge';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from './ui/empty';
+import { Spinner } from './ui/spinner';
 
 interface FollowConnectionsModalProps {
   isOpen: boolean;
@@ -100,15 +102,15 @@ export const FollowConnectionsModal: React.FC<FollowConnectionsModalProps> = ({
               )}
             </div>
             <div className="min-w-0">
-              <DialogTitle className="text-sm font-extrabold text-foreground truncate">
+              <DialogTitle className="text-sm font-bold text-foreground truncate">
                 {displayName}
               </DialogTitle>
-              <p className="text-[11px] text-muted-foreground truncate">
+              <p className="text-2xs text-muted-foreground truncate">
                 {profileUser?.business_type ||
                   (profileUser?.role === 'seller' ? 'Verified Seller' : 'Community Member')}
               </p>
               {profileUser?.location && (
-                <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5 truncate">
+                <p className="text-2xs text-muted-foreground flex items-center gap-1 mt-0.5 truncate">
                   <MapPin className="w-3 h-3 text-primary shrink-0" />
                   <span className="truncate">{profileUser.location}</span>
                 </p>
@@ -157,7 +159,7 @@ export const FollowConnectionsModal: React.FC<FollowConnectionsModalProps> = ({
             onClick={() => setActiveTab('followers')}
             variant={activeTab === 'followers' ? 'outline' : 'ghost'} size="lg"
           >
-            <span className="block text-sm font-extrabold tabular-nums text-foreground">
+            <span className="block text-sm font-bold tabular-nums text-foreground">
               {followers.length}
             </span>
             <span>Followers</span>
@@ -168,14 +170,14 @@ export const FollowConnectionsModal: React.FC<FollowConnectionsModalProps> = ({
             onClick={() => setActiveTab('following')}
             variant={activeTab === 'following' ? 'outline' : 'ghost'} size="lg"
           >
-            <span className="block text-sm font-extrabold tabular-nums text-foreground">
+            <span className="block text-sm font-bold tabular-nums text-foreground">
               {following.length}
             </span>
             <span>Following</span>
           </Button>
 
           <div className="py-2.5 text-xs text-muted-foreground border-b-2 border-transparent">
-            <span className="block text-sm font-extrabold tabular-nums text-foreground">
+            <span className="block text-sm font-bold tabular-nums text-foreground">
               {postsCount}
             </span>
             <span>Posts</span>
@@ -186,16 +188,20 @@ export const FollowConnectionsModal: React.FC<FollowConnectionsModalProps> = ({
         <div className="flex-1 overflow-y-auto custom-scrollbar divide-y divide-border p-2">
           {isLoading ? (
             <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="w-5 h-5 animate-spin text-primary" />
+              <Spinner className="w-5 h-5 text-primary" />
               <span>Loading connections...</span>
             </div>
           ) : list.length === 0 ? (
-            <div className="py-10 text-center text-xs text-muted-foreground space-y-1.5">
-              <Users className="w-7 h-7 text-muted-foreground mx-auto" />
-              <p className="font-semibold text-foreground">
+            <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Users />
+</EmptyMedia>
+<EmptyTitle>
                 {activeTab === 'followers' ? 'No followers yet' : 'Not following anyone yet'}
-              </p>
-            </div>
+              </EmptyTitle>
+</EmptyHeader>
+</Empty>
           ) : (
             list.map((person) => {
               const labelName =
@@ -210,7 +216,7 @@ export const FollowConnectionsModal: React.FC<FollowConnectionsModalProps> = ({
                   key={person.id}
                   className="flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-muted transition-colors"
                 >
-                  <button
+                  <Button variant="plain" size="plain"
                     type="button"
                     onClick={() => loadProfile(person.id)}
                     className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer flex-1"
@@ -242,11 +248,11 @@ export const FollowConnectionsModal: React.FC<FollowConnectionsModalProps> = ({
                           />
                         )}
                       </div>
-                      <span className="text-[10px] text-muted-foreground capitalize">
+                      <span className="text-2xs text-muted-foreground capitalize">
                         {person.business_type || person.role}
                       </span>
                     </div>
-                  </button>
+                  </Button>
 
                   {!isMe && (
                     <Button

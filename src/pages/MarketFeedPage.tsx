@@ -7,8 +7,6 @@ import {
   Share2,
   Bookmark,
   Users,
-  Calendar,
-  Newspaper,
   TrendingUp,
   MapPin,
   ShieldCheck,
@@ -66,7 +64,6 @@ import {
   FeedCarouselConfig,
   FeedNotificationItem,
 } from '../types/marketplace';
-import { MARKET_FEED_POSTS } from '../data/mockData';
 import { DiscoverGroupsCarousel, UnjoinedGroupItem } from '../components/DiscoverGroupsCarousel';
 import { HorizontalProductDiscovery } from '../components/HorizontalProductDiscovery';
 import { MarketFeedNotificationBell } from '../components/MarketFeedNotificationBell';
@@ -92,10 +89,18 @@ import { marketFeedApi } from '../services/marketFeedApi';
 import { renderTextWithMentions, MentionInput } from '../utils/mentions';
 import { PostImageLightbox } from '../components/PostImageLightbox';
 import { Button } from '../components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { Input } from '../components/ui/input';
 import { cn } from '../lib/utils';
 import { Textarea } from '../components/ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog';
+import { confirmAction } from '../components/ConfirmDialog';
+import { reportGroup } from '../services/groupReportService';
+import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
+import { Card } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../components/ui/empty';
+import { Spinner } from '../components/ui/spinner';
 
 interface MarketFeedPageProps {
   products?: Product[];
@@ -286,8 +291,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     postRestrictionMessage = 'Your account must be Approved by Super Admin to create posts.';
   }
 
-  // Smart Feed State (Initialized with MARKET_FEED_POSTS baseline, updated dynamically by server algorithm)
-  const [posts, setPosts] = useState<MarketFeedPost[]>(MARKET_FEED_POSTS);
+  const [posts, setPosts] = useState<MarketFeedPost[]>([]);
   const [isLoadingFeed, setIsLoadingFeed] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -333,7 +337,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
 
   // Expanded Comments per post
-  const [openComments, setOpenComments] = useState<Record<string, boolean>>({ 'post-own-1': true });
+  const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
   const [commentValidationErrors, setCommentValidationErrors] = useState<Record<string, string>>({});
   const [isSubmittingCommentPostId, setIsSubmittingCommentPostId] = useState<string | null>(null);
@@ -375,6 +379,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   // Group Report Modal State
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [reportingGroupName, setReportingGroupName] = useState<string | null>(null);
+  const [isReportingGroup, setIsReportingGroup] = useState(false);
   const [reportReason, setReportReason] = useState('Spam or Scam Content');
 
   // Post & Comment Report Modal State
@@ -1413,7 +1418,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
   const handleDeletePost = async (postId: string) => {
     setActionMenuPostId(null);
-    if (!window.confirm('Are you sure you want to delete this post?')) return;
+    if (!(await confirmAction({ title: 'Delete this post?', action: 'Delete', destructive: true }))) return;
 
     // Instant optimistic UI purge
     setPosts((prev) => prev.filter((p) => p.id !== postId));
@@ -1812,7 +1817,6 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
       showToast('Please sign in to join groups.');
       return;
     }
-    
     setActionLoadingGroup(groupName);
     const currentlyJoined = user.joined_groups?.some(g => g.name.toLowerCase() === groupName.toLowerCase());
 
@@ -1910,10 +1914,19 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     }
   };
 
-  const handleSubmitReport = () => {
-    showToast(`⚠️ Report submitted for "${reportingGroupName}". Ticket #${Date.now().toString().slice(-6)} created for Admin review.`);
-    setIsReportModalOpen(false);
-    setReportingGroupName(null);
+  const handleSubmitReport = async () => {
+    if (!reportingGroupName || isReportingGroup) return;
+    setIsReportingGroup(true);
+    try {
+      await reportGroup({ name: reportingGroupName, reason: reportReason });
+      showToast(`Report sent for "${reportingGroupName}". You can follow it in your support tickets.`);
+      setIsReportModalOpen(false);
+      setReportingGroupName(null);
+    } catch (err: any) {
+      showToast(err?.message || 'The report could not be sent. Please try again.');
+    } finally {
+      setIsReportingGroup(false);
+    }
   };
 
   const handleInGroupPostSubmit = async (e: React.FormEvent) => {
@@ -2056,7 +2069,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               />
               <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
                 {searchFilter && (
-                  <Button
+                  <Button aria-label="Clear"
                     type="button"
                     onClick={() => setSearchFilter('')}
                     variant="ghost" size="icon-xs"
@@ -2123,7 +2136,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
              ========================================================================= */}
           <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 lg:h-full lg:overflow-y-auto custom-scrollbar space-y-4 lg:pr-1.5 pb-6">
             {/* 1. Main Profile Card */}
-            <div className="bg-card rounded-2xl border border-border shadow-2xs overflow-hidden">
+            <Card className="block overflow-hidden gap-0 py-0">
               {/* Cover Banner */}
               <div className="h-20 sm:h-22 w-full relative bg-gradient-to-r from-brand-accent to-brand overflow-hidden">
                 <OptimizedImage
@@ -2179,7 +2192,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   {profileTitle}
                 </p>
 
-                <div className="flex items-center justify-center gap-1 text-[11px] text-muted-foreground mt-1.5">
+                <div className="flex items-center justify-center gap-1 text-2xs text-muted-foreground mt-1.5">
                   <MapPin className="w-3 h-3 text-primary" />
                   <span>{profileLocation}</span>
                 </div>
@@ -2188,20 +2201,20 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 {isSeller && (
                   <div className="mt-3 pt-2 border-t border-border flex items-center justify-center">
                     {isSellerApproved && !isSellerLocked ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-success bg-success/8 border border-success/30 px-2 py-0.5 rounded-full">
+                      <Badge variant="success" >
                         <Check className="w-3 h-3" />
                         <span>Merchant Approved</span>
-                      </span>
+                      </Badge>
                     ) : isSellerLocked ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-destructive bg-destructive/8 border border-destructive/30 px-2 py-0.5 rounded-full">
+                      <Badge variant="destructive" >
                         <Lock className="w-3 h-3" />
                         <span>Account Locked</span>
-                      </span>
+                      </Badge>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-warning bg-warning/8 border border-warning/30 px-2 py-0.5 rounded-full">
+                      <Badge variant="warning" >
                         <AlertTriangle className="w-3 h-3" />
                         <span className="uppercase">{sellerStatus}</span> · Approval Needed
-                      </span>
+                      </Badge>
                     )}
                   </div>
                 )}
@@ -2219,20 +2232,20 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       onClick={() => setConnectionsModalTarget({ userId: user.id, tab: 'followers' })}
                       variant="ghost" size="sm"
                     >
-                      <span className="block text-sm font-extrabold text-foreground tabular-nums">
+                      <span className="block text-sm font-bold text-foreground tabular-nums">
                         {myProfileStats.followersCount}
                       </span>
-                      <span className="text-[11px] font-medium text-muted-foreground">Followers</span>
+                      <span className="text-2xs font-medium text-muted-foreground">Followers</span>
                     </Button>
                     <Button
                       type="button"
                       onClick={() => setConnectionsModalTarget({ userId: user.id, tab: 'following' })}
                       variant="ghost" size="sm"
                     >
-                      <span className="block text-sm font-extrabold text-foreground tabular-nums">
+                      <span className="block text-sm font-bold text-foreground tabular-nums">
                         {myProfileStats.followingCount}
                       </span>
-                      <span className="text-[11px] font-medium text-muted-foreground">Following</span>
+                      <span className="text-2xs font-medium text-muted-foreground">Following</span>
                     </Button>
                   </div>
                   <div className="border-t border-border" />
@@ -2241,7 +2254,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
               {/* 2. Analytics Section */}
               <div className="px-4 py-3 text-xs space-y-2.5">
-                <button
+                <Button variant="plain" size="plain"
                   type="button"
                   onClick={() => setIsAnalyticsModalOpen(true)}
                   className="w-full flex items-center justify-between group cursor-pointer text-left"
@@ -2254,9 +2267,9 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       {viewersCount.toLocaleString()}
                     </span>
                   </div>
-                </button>
+                </Button>
 
-                <button
+                <Button variant="plain" size="plain"
                   type="button"
                   onClick={() => setIsAnalyticsModalOpen(true)}
                   className="w-full flex items-center justify-between group cursor-pointer text-left"
@@ -2269,7 +2282,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       {postImpressions.toLocaleString()}
                     </span>
                   </div>
-                </button>
+                </Button>
 
                 <Button
                   type="button"
@@ -2289,7 +2302,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
               {/* 3. Quick Navigation List */}
               <div className="px-2 py-2 text-xs space-y-0.5">
-                <button
+                <Button variant="plain" size="plain"
                   type="button"
                   onClick={() => {
                     setActiveFilter('saved');
@@ -2305,12 +2318,12 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     <Bookmark className={`w-3.5 h-3.5 ${activeFilter === 'saved' ? 'text-primary' : 'text-muted-foreground'}`} />
                     <span>Saved Items</span>
                   </div>
-                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-muted text-muted-foreground tabular-nums">
+                  <Badge variant="secondary" className="tabular-nums">
                     {user ? realSavedItemsCount : 0}
-                  </span>
-                </button>
+                  </Badge>
+                </Button>
 
-                <button
+                <Button variant="plain" size="plain"
                   type="button"
                   onClick={() => {
                     setActiveFilter('community');
@@ -2326,41 +2339,17 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     <Users className={`w-3.5 h-3.5 ${activeFilter === 'community' ? 'text-primary' : 'text-muted-foreground'}`} />
                     <span>Joined Channels & Groups</span>
                   </div>
-                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-primary/8 text-primary tabular-nums">
+                  <Badge variant="soft" className="tabular-nums">
                     {user ? realJoinedGroupsCount : 0}
-                  </span>
-                </button>
+                  </Badge>
+                </Button>
 
-                <button
-                  type="button"
-                  onClick={() => showToast('Subscribed to "Trade Pulse BD" Weekly Newsletter!')}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-foreground hover:bg-muted transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Newspaper className="w-3.5 h-3.5 text-muted-foreground" />
-                    <span>Newsletters</span>
-                  </div>
-                  <span className="text-[10px] text-primary font-medium">Trade Pulse</span>
-                </button>
 
-                <button
-                  type="button"
-                  onClick={() => showToast('Next Event: Q4 Global Importers Summit · Oct 15, Dhaka')}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-foreground hover:bg-muted transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-                    <span>Events & Expos</span>
-                  </div>
-                  <span className="text-[10px] font-bold text-warning bg-warning/8 px-1.5 py-0.2 rounded">
-                    Oct 15
-                  </span>
-                </button>
               </div>
-            </div>
+            </Card>
 
             {/* 4. Trending Topics Widget (Left Card 2) */}
-            <div className="bg-card rounded-2xl border border-border shadow-2xs p-4">
+            <Card className="block p-4 gap-0 overflow-visible">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wider">
                   <TrendingUp className="w-3.5 h-3.5 text-primary" />
@@ -2380,13 +2369,13 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 {trendingTopics.length === 0 ? (
                   <div className="py-2 px-1.5 text-xs text-muted-foreground flex items-center justify-between">
                     <span>No trending topics yet</span>
-                    <span className="text-[10px] tabular-nums">0 posts</span>
+                    <span className="text-2xs tabular-nums">0 posts</span>
                   </div>
                 ) : (
                   trendingTopics.map((topic) => {
                     const isActive = selectedTag === topic.tag;
                     return (
-                      <button
+                      <Button variant="plain" size="plain"
                         key={topic.tag}
                         type="button"
                         onClick={() => {
@@ -2405,17 +2394,17 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                           <span className={`text-xs block ${isActive ? 'text-primary' : 'text-foreground'}`}>
                             {topic.label}
                           </span>
-                          <span className="text-[10px] text-muted-foreground tabular-nums">
+                          <span className="text-2xs text-muted-foreground tabular-nums">
                             {topic.postsCount.toLocaleString()} {topic.postsCount === 1 ? 'post' : 'posts'}
                           </span>
                         </div>
-                        <span className="text-[10px] font-mono text-muted-foreground">›</span>
-                      </button>
+                        <span className="text-2xs font-mono text-muted-foreground">›</span>
+                      </Button>
                     );
                   })
                 )}
               </div>
-            </div>
+            </Card>
           </aside>
 
           {/* =========================================================================
@@ -2424,7 +2413,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
           <main className="lg:col-span-8 xl:col-span-6 h-auto lg:h-full lg:overflow-y-auto custom-scrollbar space-y-4 pr-0 lg:pr-1.5 pb-8">
             {/* 1. Post Creator Box (Visible only when user is logged in) */}
             {user && (
-              <div className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-5">
+              <Card className="block p-4 sm:p-5 gap-0 overflow-visible">
                 {/* Status / Feed Restriction Warning Alert Box */}
                 {isPostingRestricted && (
                   <div className="mb-3.5 p-3.5 bg-warning/8 border border-warning/30 rounded-xl flex items-start gap-3 text-xs text-warning">
@@ -2441,12 +2430,12 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                           ? 'Seller Account Locked'
                           : 'Merchant Approval Required'}
                       </p>
-                      <p className="text-[11px] text-warning mt-0.5 leading-relaxed">
+                      <p className="text-2xs text-warning mt-0.5 leading-relaxed">
                         {postRestrictionMessage}
                       </p>
                       {!user?.feed_restricted && !user?.is_suspended && !user?.is_banned && (
-                        <div className="flex items-center gap-2 mt-1.5 text-[10px] text-warning">
-                          <span>Status: <strong className="uppercase font-extrabold">{sellerStatus}</strong></span>
+                        <div className="flex items-center gap-2 mt-1.5 text-2xs text-warning">
+                          <span>Status: <strong className="uppercase font-bold">{sellerStatus}</strong></span>
                           <span>·</span>
                           <span>Posts &amp; media publishing will unlock once KYC is verified by Super Admin.</span>
                         </div>
@@ -2484,7 +2473,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     <span>Poll</span>
                   </Button>
                 </div>
-              </div>
+              </Card>
             )}
 
             {/* 2. Mobile & Tablet Horizontal Feed Filter Bar (Moved to Right Sidebar on Desktop xl+) */}
@@ -2499,7 +2488,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     variant={isActive ? 'outline' : 'ghost'} size="sm"
                   >
                     <span>{tab.label}</span>
-                    <span className="tabular-nums text-[11px] opacity-80">({tab.count})</span>
+                    <span className="tabular-nums text-2xs opacity-80">({tab.count})</span>
                   </Button>
                 );
               })}
@@ -2509,7 +2498,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
             {isLoadingFeed && filteredPosts.length === 0 ? (
               <div className="space-y-4">
                 {[1, 2].map((sk) => (
-                  <div key={sk} className="bg-card rounded-2xl border border-border p-5 space-y-3 animate-pulse">
+                  <Card key={sk} className="block p-5 space-y-3 animate-pulse gap-0 overflow-visible">
                     <div className="flex items-center gap-3">
                       <div className="w-11 h-11 rounded-full bg-accent" />
                       <div className="space-y-1.5 flex-1">
@@ -2519,19 +2508,22 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     </div>
                     <div className="h-3 w-full bg-muted rounded" />
                     <div className="h-3 w-4/5 bg-muted rounded" />
-                  </div>
+                  </Card>
                 ))}
               </div>
             ) : filteredPosts.length === 0 ? (
-              <div className="bg-card rounded-2xl border border-border p-10 text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto">
-                  <Search className="w-6 h-6 text-primary" />
-                </div>
-                <h4 className="text-sm font-bold text-foreground">No active posts found in this stream</h4>
-                <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
+              <Empty className="bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Search />
+</EmptyMedia>
+<EmptyTitle>No active posts found in this stream</EmptyTitle>
+<EmptyDescription>
                   Posts from suspended or locked sellers are automatically hidden from the marketplace. Try resetting your filters to view active community trade updates.
-                </p>
-                <Button
+                </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
                   type="button"
                   onClick={() => {
                     setActiveFilter('all');
@@ -2541,7 +2533,8 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 >
                   Reset All Filters
                 </Button>
-              </div>
+</EmptyContent>
+</Empty>
             ) : null}
 
             {/* 4. Unified Smart Personalized Feed Stream */}
@@ -2591,7 +2584,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                               {groupName ? (
                                 <div
                                   onClick={openPostGroupModal}
-                                  className="w-11 h-11 rounded-xl bg-primary/14 text-primary flex items-center justify-center font-black text-sm border border-primary/20 shadow-2xs overflow-hidden shrink-0 cursor-pointer hover:opacity-90"
+                                  className="w-11 h-11 rounded-xl bg-primary/14 text-primary flex items-center justify-center font-bold text-sm border border-primary/20 shadow-2xs overflow-hidden shrink-0 cursor-pointer hover:opacity-90"
                                 >
                                   {getGroupAvatar(groupName) ? (
                                     <OptimizedImage
@@ -2633,7 +2626,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                     <div className="flex items-center gap-2">
                                       <span
                                         onClick={openPostGroupModal}
-                                        className="text-sm font-black text-foreground hover:text-primary cursor-pointer transition-colors truncate"
+                                        className="text-sm font-bold text-foreground hover:text-primary cursor-pointer transition-colors truncate"
                                       >
                                         {groupName}
                                       </span>
@@ -2654,7 +2647,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                         )}
                                     </div>
 
-                                    <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5 flex-wrap">
+                                    <div className="flex items-center gap-2 text-2xs text-muted-foreground mt-0.5 flex-wrap">
                                       <div
                                         onClick={() => {
                                           const targetUid = post.authorId || post.author.id;
@@ -2671,7 +2664,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                             className="w-full h-full object-cover"
                                           />
                                         ) : (
-                                          <span className="w-full h-full flex items-center justify-center text-[8px] font-bold text-muted-foreground">
+                                          <span className="w-full h-full flex items-center justify-center text-2xs font-bold text-muted-foreground">
                                             {post.author.name.substring(0, 2).toUpperCase()}
                                           </span>
                                         )}
@@ -2771,7 +2764,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                       })()}
                                     </div>
 
-                                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-0.5">
+                                    <div className="flex items-center gap-1.5 text-2xs text-muted-foreground mt-0.5">
                                       <span>{post.timeAgo}</span>
                                       <span aria-hidden="true">·</span>
                                       <Globe className="w-3 h-3 text-muted-foreground" aria-label="Public" />
@@ -2792,28 +2785,26 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
                       {/* Header Actions: 3-Dot Menu */}
                       <div className="relative">
-                        <Button
+                        <DropdownMenu modal={false} open={actionMenuPostId === post.id} onOpenChange={(open) => setActionMenuPostId(open ? post.id : null)}>
+<DropdownMenuTrigger asChild>
+<Button aria-label="More actions"
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActionMenuPostId(actionMenuPostId === post.id ? null : post.id);
-                          }}
+                          onClick={(e) => e.stopPropagation()}
                           variant={actionMenuPostId === post.id ? 'secondary' : 'ghost'} size="icon-sm"
                         >
                           <MoreHorizontal />
                         </Button>
+</DropdownMenuTrigger>
 
-                        {actionMenuPostId === post.id && (
-                          <div className="absolute right-0 mt-2 w-48 bg-card rounded-xl shadow-xl border border-border z-50 overflow-hidden animate-in fade-in zoom-in duration-100">
+                        <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()} className="w-48 overflow-hidden">
                             {post.group && user?.joined_groups?.some(g => g.name === post.group) && (
-                              <Button
-                                type="button"
-                                onClick={() => handleToggleGroupJoin(post.group!)}
-                                variant="destructive" size="lg" className="w-full justify-start"
+                              <DropdownMenuItem
+                                onSelect={() => handleToggleGroupJoin(post.group!)}
+                                variant="destructive"  
                               >
                                 <UserMinus data-icon="inline-start" />
                                 <span>Leave Group</span>
-                              </Button>
+                              </DropdownMenuItem>
                             )}
 
                             {(() => {
@@ -2827,70 +2818,59 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                               if (isAuthor) {
                                 return (
                                   <>
-                                    <Button
-                                      type="button"
-                                      onClick={() => handleOpenEditModal(post)}
-                                      variant="outline" size="lg" className="w-full justify-start"
+                                    <DropdownMenuItem
+                                      onSelect={() => handleOpenEditModal(post)}
                                     >
                                       <Pencil data-icon="inline-start" />
                                       <span>Edit Post</span>
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      onClick={() => handleDeletePost(post.id)}
-                                      variant="destructive" size="lg" className="w-full justify-start"
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onSelect={() => handleDeletePost(post.id)}
+                                      variant="destructive"  
                                     >
                                       <Trash2 data-icon="inline-start" />
                                       <span>Delete Post</span>
-                                    </Button>
+                                    </DropdownMenuItem>
                                   </>
                                 );
                               }
 
                               return (
                                 <>
-                                  <Button
-                                    type="button"
-                                    onClick={() => {
+                                  <DropdownMenuItem
+                                    onSelect={() => {
                                       handleToggleSave(post.id);
                                       setActionMenuPostId(null);
                                     }}
-                                    variant="outline" size="lg" className="w-full justify-start"
                                   >
                                     <Bookmark data-icon="inline-start" className={cn(post.isSaved ? 'fill-primary' : '')} />
                                     <span>{post.isSaved ? 'Unsave Post' : 'Save Post'}</span>
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    onClick={() => handleHidePost(post.id)}
-                                    variant="outline" size="lg" className="w-full justify-start"
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onSelect={() => handleHidePost(post.id)}
                                   >
                                     <EyeOff data-icon="inline-start" />
                                     <span>Hide Post</span>
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    onClick={() => handleOpenReportPostModal(post)}
-                                    variant="ghost" size="lg" className="w-full justify-start"
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onSelect={() => handleOpenReportPostModal(post)}
                                   >
                                     <Flag data-icon="inline-start" />
                                     <span>Report Post</span>
-                                  </Button>
+                                  </DropdownMenuItem>
                                   {post.group && (
-                                    <Button
-                                      type="button"
-                                      onClick={() => handleReportGroup(post.group!)}
-                                      variant="outline" size="lg" className="w-full justify-start"
+                                    <DropdownMenuItem
+                                      onSelect={() => handleReportGroup(post.group!)}
                                     >
                                       <Flag data-icon="inline-start" />
                                       <span>Report Group</span>
-                                    </Button>
+                                    </DropdownMenuItem>
                                   )}
                                 </>
                               );
                             })()}
-                          </div>
-                        )}
+                          </DropdownMenuContent>
+</DropdownMenu>
                       </div>
                           </div>
                         );
@@ -2941,13 +2921,13 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                           <div className="flex items-start justify-between gap-3">
                             <div className="space-y-1 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-primary">
+                                <span className="inline-flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wider text-primary">
                                   <BarChart3 className="w-3.5 h-3.5 shrink-0" />
                                   <span>Community Poll</span>
                                 </span>
                                 {(post.poll.endsAt || post.poll.isClosed) && (
                                   <span
-                                    className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                    className={`inline-flex items-center gap-1 text-2xs font-bold px-2 py-0.5 rounded-full border ${
                                       isPollClosed
                                         ? 'bg-accent text-foreground border-border'
                                         : 'bg-primary/8 text-primary border-primary/30'
@@ -2958,11 +2938,11 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                   </span>
                                 )}
                               </div>
-                              <h4 className="text-sm sm:text-[15px] font-bold text-foreground leading-snug">
+                              <h4 className="text-sm sm:text-base font-bold text-foreground leading-snug">
                                 {post.poll.question}
                               </h4>
                             </div>
-                            <span className="text-[11px] font-semibold text-muted-foreground tabular-nums whitespace-nowrap shrink-0 mt-0.5">
+                            <span className="text-2xs font-semibold text-muted-foreground tabular-nums whitespace-nowrap shrink-0 mt-0.5">
                               {post.poll.totalVotes}{' '}
                               {post.poll.totalVotes === 1 ? 'vote' : 'votes'}
                             </span>
@@ -2973,7 +2953,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                               const isSelected = post.poll?.userSelectedOptionId === opt.id;
                               const isVoting = votingPostId === post.id;
                               return (
-                                <button
+                                <Button variant="plain" size="plain"
                                   key={opt.id}
                                   type="button"
                                   role="radio"
@@ -3015,7 +2995,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                       </span>
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                                      <span className="text-[11px] text-muted-foreground">
+                                      <span className="text-2xs text-muted-foreground">
                                         ({opt.votesCount})
                                       </span>
                                       <span
@@ -3027,17 +3007,17 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                       </span>
                                     </div>
                                   </div>
-                                </button>
+                                </Button>
                               );
                             })}
                           </div>
 
                           {isPollClosed ? (
-                            <p className="text-[11px] text-muted-foreground font-medium">
+                            <p className="text-2xs text-muted-foreground font-medium">
                               This poll has ended. Final results are locked.
                             </p>
                           ) : post.poll.userSelectedOptionId ? (
-                            <p className="text-[11px] text-muted-foreground">
+                            <p className="text-2xs text-muted-foreground">
                               Your vote is recorded. Click another choice anytime to change your vote.
                             </p>
                           ) : null}
@@ -3061,7 +3041,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                         {post.mediaUrls.slice(0, 4).map((imgSrc, imgIdx) => {
                           const extraCount = post.mediaUrls!.length - 4;
                           return (
-                            <button
+                            <Button variant="plain" size="plain"
                               key={imgIdx}
                               type="button"
                               onClick={() =>
@@ -3086,11 +3066,11 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                 className="w-full h-full object-cover hover:scale-[1.01] transition-transform duration-300"
                               />
                               {imgIdx === 3 && extraCount > 0 && (
-                                <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-lg font-extrabold tabular-nums">
+                                <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-lg font-bold tabular-nums">
                                   +{extraCount}
                                 </div>
                               )}
-                            </button>
+                            </Button>
                           );
                         })}
                       </div>
@@ -3111,7 +3091,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                           </div>
                         </div>
                       ) : (
-                        <button
+                        <Button variant="plain" size="plain"
                           type="button"
                           onClick={() =>
                             setLightboxState({
@@ -3130,7 +3110,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover max-h-[460px] hover:scale-[1.01] transition-transform duration-300"
                           />
-                        </button>
+                        </Button>
                       )
                     ) : null}
 
@@ -3138,10 +3118,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     <div className="px-4 sm:px-5 py-2.5 flex items-center justify-between text-xs text-muted-foreground border-b border-border">
                       <div className="flex items-center gap-1.5">
                         <div className="flex -space-x-1 items-center">
-                          <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[9px] font-bold">
+                          <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xs font-bold">
                             👍
                           </span>
-                          <span className="w-4 h-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center text-[9px] font-bold">
+                          <span className="w-4 h-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center text-2xs font-bold">
                             ❤️
                           </span>
                         </div>
@@ -3260,7 +3240,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                 {commentValidationErrors[post.id] && (
                                   <div
                                     role="alert"
-                                    className="px-3 py-2 rounded-xl bg-destructive/8 border border-destructive/30 text-destructive text-[11px] font-semibold flex items-start gap-2"
+                                    className="px-3 py-2 rounded-xl bg-destructive/8 border border-destructive/30 text-destructive text-2xs font-semibold flex items-start gap-2"
                                   >
                                     <AlertTriangle className="w-3.5 h-3.5 text-destructive shrink-0 mt-0.5" />
                                     <span>{commentValidationErrors[post.id]}</span>
@@ -3285,7 +3265,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                             </div>
                           )
                         ) : (
-                          <div className="flex items-center justify-between gap-3 p-3 bg-card border border-border rounded-xl text-xs text-muted-foreground">
+                          <Card className="flex items-center justify-between gap-3 p-3 text-xs text-muted-foreground flex-row overflow-visible">
                             <span>Please login to like or comment on posts.</span>
                             {onOpenAuth && (
                               <Button
@@ -3296,7 +3276,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                 Login
                               </Button>
                             )}
-                          </div>
+                          </Card>
                         )}
 
                         {/* Existing Comments List */}
@@ -3331,7 +3311,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                         className="w-7 h-7 rounded-full object-cover border border-border"
                                       />
                                     </div>
-                                    <div className="flex-1 bg-card p-3 rounded-2xl border border-border shadow-2xs text-xs relative">
+                                    <Card className="block flex-1 p-3 text-xs relative gap-0 overflow-visible">
                                       <div className="flex items-center justify-between mb-1 gap-2">
                                         <strong className="text-foreground font-bold inline-flex items-center gap-1">
                                           <Button
@@ -3353,7 +3333,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                           />
                                         </strong>
                                         <div className="flex items-center gap-1.5 shrink-0 relative">
-                                          <span className="text-[10px] text-muted-foreground">
+                                          <span className="text-2xs text-muted-foreground">
                                             {comm.timeAgo}
                                           </span>
                                           <Button
@@ -3397,13 +3377,13 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                           )}
                                         </div>
                                       </div>
-                                      <p className="text-[11px] text-muted-foreground mb-1">
+                                      <p className="text-2xs text-muted-foreground mb-1">
                                         {comm.author.role}
                                       </p>
                                       <div className="text-foreground leading-relaxed">
                                         {renderTextWithMentions(comm.content, handleSelectProfile)}
                                       </div>
-                                    </div>
+                                    </Card>
                                   </div>
                                 );
                               })}
@@ -3504,7 +3484,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   >
                     {isLoadingMore ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <Spinner className="w-4 h-4" />
                         <span>Loading more posts...</span>
                       </>
                     ) : (
@@ -3520,7 +3500,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               COLUMN 3 (RIGHT SIDEBAR): Vertical Feed Filter Panel (Desktop xl+)
              ========================================================================= */}
           <aside className="hidden xl:block xl:col-span-3 xl:h-full xl:overflow-y-auto custom-scrollbar space-y-4 xl:pl-1 pb-6">
-            <div className="bg-card rounded-2xl border border-border shadow-2xs p-4">
+            <Card className="block p-4 gap-0 overflow-visible">
               <div className="flex items-center justify-between pb-3 mb-3 border-b border-border">
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-lg bg-primary/8 text-primary flex items-center justify-center">
@@ -3530,7 +3510,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     <h3 className="text-xs font-bold text-foreground tracking-tight">
                       Feed Filters
                     </h3>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-2xs text-muted-foreground">
                       Switch stream view
                     </p>
                   </div>
@@ -3573,7 +3553,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                         <span className="truncate whitespace-nowrap">{tab.label}</span>
                       </span>
                       <span
-                        className={`tabular-nums text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                        className={`tabular-nums text-2xs font-bold px-2 py-0.5 rounded-md shrink-0 ${
                           isActive
                             ? 'bg-primary text-primary-foreground'
                             : 'bg-muted text-muted-foreground'
@@ -3587,7 +3567,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               </nav>
 
               {(selectedTag || searchFilter.trim()) && (
-                <div className="mt-3 pt-3 border-t border-border space-y-1.5 text-[11px] text-muted-foreground">
+                <div className="mt-3 pt-3 border-t border-border space-y-1.5 text-2xs text-muted-foreground">
                   {selectedTag && (
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate">
@@ -3618,7 +3598,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   )}
                 </div>
               )}
-            </div>
+            </Card>
 
             {/* Featured Products Auto-Slider (Top slot below Feed Filters when available) */}
             <SidebarProductSlider
@@ -3664,14 +3644,14 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 />
                 <div>
                   <DialogTitle className="text-sm font-bold text-foreground">{profileName}</DialogTitle>
-                  <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <div className="flex items-center gap-1 text-2xs text-muted-foreground">
                     <Globe className="w-3 h-3 text-muted-foreground" />
                     <span>Post to Verified Public Traders</span>
                   </div>
                 </div>
               </div>
 
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
                 variant="ghost" size="icon-sm"
@@ -3764,7 +3744,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       <span className="text-xs font-bold text-foreground">
                         Choices ({pollOptions.length}/6)
                       </span>
-                      <span className="text-[11px] text-muted-foreground">Single choice vote</span>
+                      <span className="text-2xs text-muted-foreground">Single choice vote</span>
                     </div>
 
                     {pollOptions.map((optValue, idx) => (
@@ -3831,7 +3811,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       <div className="pt-1">
                         <label
                           htmlFor="poll-custom-end-date"
-                          className="block text-[11px] font-semibold text-muted-foreground mb-1"
+                          className="block text-2xs font-semibold text-muted-foreground mb-1"
                         >
                           Custom End Date &amp; Time
                         </label>
@@ -3856,7 +3836,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       <ImageIcon className="w-4 h-4 text-primary" />
                       <span>Upload Photos ({newImageUrls.length}/8)</span>
                     </span>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-2xs text-muted-foreground">
                       All image formats · Auto AVIF/WebP
                     </span>
                   </div>
@@ -3876,7 +3856,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                         ? 'Maximum 8 images reached'
                         : 'Select Multiple Images'}
                     </span>
-                    <input
+                    <Input
                       type="file"
                       multiple
                       accept="image/*"
@@ -3968,10 +3948,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 </div>
                 <div>
                   <DialogTitle className="text-sm font-bold text-foreground">Trade Analytics</DialogTitle>
-                  <p className="text-[11px] text-muted-foreground">Past 7 Days Performance</p>
+                  <p className="text-2xs text-muted-foreground">Past 7 Days Performance</p>
                 </div>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsAnalyticsModalOpen(false)}
                 variant="ghost" size="icon-sm"
@@ -3984,20 +3964,20 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div className="p-3.5 bg-muted border border-border rounded-xl">
                   <span className="text-muted-foreground block">Profile Viewers</span>
-                  <span className="text-xl font-black text-foreground block mt-1 tabular-nums">
+                  <span className="text-xl font-bold text-foreground block mt-1 tabular-nums">
                     {viewersCount.toLocaleString()}
                   </span>
-                  <span className="text-[10px] text-muted-foreground font-medium block mt-0.5">
+                  <span className="text-2xs text-muted-foreground font-medium block mt-0.5">
                     Recorded profile visits
                   </span>
                 </div>
 
                 <div className="p-3.5 bg-muted border border-border rounded-xl">
                   <span className="text-muted-foreground block">Post Impressions</span>
-                  <span className="text-xl font-black text-primary block mt-1 tabular-nums">
+                  <span className="text-xl font-bold text-primary block mt-1 tabular-nums">
                     {postImpressions.toLocaleString()}
                   </span>
-                  <span className="text-[10px] text-muted-foreground font-medium block mt-0.5">
+                  <span className="text-2xs text-muted-foreground font-medium block mt-0.5">
                     Total views across your posts
                   </span>
                 </div>
@@ -4007,15 +3987,15 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 <strong className="text-primary font-bold block">Top Performing Post</strong>
                 {topPerformingPost ? (
                   <>
-                    <p className="text-[11px] text-muted-foreground line-clamp-2">
+                    <p className="text-2xs text-muted-foreground line-clamp-2">
                       {topPerformingPost.title || topPerformingPost.preview || 'Published post'}
                     </p>
-                    <span className="text-[10px] text-muted-foreground font-medium block tabular-nums">
+                    <span className="text-2xs text-muted-foreground font-medium block tabular-nums">
                       {topPerformingPost.likesCount.toLocaleString()} likes · {topPerformingPost.commentsCount.toLocaleString()} comments · {topPerformingPost.sharesCount.toLocaleString()} shares
                     </span>
                   </>
                 ) : (
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-2xs text-muted-foreground">
                     No published posts yet. Create a post to see real engagement metrics.
                   </p>
                 )}
@@ -4079,7 +4059,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               <div className="absolute -bottom-7 left-5 right-5 flex items-end justify-between gap-3 z-30">
                 <div className="flex items-end gap-3 min-w-0">
                   <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-card p-1 border-2 border-card shadow-lg shrink-0 overflow-hidden">
-                    <div className="w-full h-full rounded-xl bg-primary/14 text-primary flex items-center justify-center font-black text-xl overflow-hidden">
+                    <div className="w-full h-full rounded-xl bg-primary/14 text-primary flex items-center justify-center font-bold text-xl overflow-hidden">
                       {selectedGroupForModal.image_url ? (
                         <OptimizedImage
                           src={selectedGroupForModal.image_url}
@@ -4095,12 +4075,12 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
                   <div className="mb-1 text-brand-foreground drop-shadow-sm min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <DialogTitle className="text-base sm:text-lg font-black text-brand-foreground truncate">
+                      <DialogTitle className="text-base sm:text-lg font-bold text-brand-foreground truncate">
                         {selectedGroupForModal.name}
                       </DialogTitle>
                       <ShieldCheck className="w-4 h-4 text-brand-foreground/80 shrink-0" />
                     </div>
-                    <p className="text-[11px] text-brand-foreground/90 font-medium flex items-center gap-2">
+                    <p className="text-2xs text-brand-foreground/90 font-medium flex items-center gap-2">
                       <span className="flex items-center gap-1">
                         <Globe className="w-3 h-3 text-brand-foreground/80" />
                         <span>Public Group</span>
@@ -4119,10 +4099,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   {/* Join / Joined State */}
                   {user?.joined_groups?.some((g) => g.name.toLowerCase() === selectedGroupForModal.name.toLowerCase()) ||
                   optimisticJoinedGroupNames.has(selectedGroupForModal.name.toLowerCase()) ? (
-                    <span className="px-3 py-1.5 bg-success/90 text-success-foreground text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 backdrop-blur-xs">
+                    <Badge variant="success" >
                       <Check className="w-3.5 h-3.5" />
                       <span>Joined</span>
-                    </span>
+                    </Badge>
                   ) : (
                     <Button
                       type="button"
@@ -4137,27 +4117,24 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
                   {/* 3-Dot Action Menu Button */}
                   <div className="relative">
-                    <Button
+                    <DropdownMenu modal={false} open={groupBannerDropdownOpen} onOpenChange={setGroupBannerDropdownOpen}>
+<DropdownMenuTrigger asChild>
+<Button
                       type="button"
-                      onClick={() => setGroupBannerDropdownOpen(!groupBannerDropdownOpen)}
                       variant="outline" size="icon"
                       aria-label="Group Options"
                     >
                       <MoreHorizontal />
                     </Button>
+</DropdownMenuTrigger>
 
                     {/* Dropdown Menu: High z-index (9999), absolute positioning, never clipped */}
-                    {groupBannerDropdownOpen && (
-                      <div
-                        className="absolute right-0 top-full mt-2 w-48 bg-card rounded-xl shadow-2xl border border-border py-1.5 animate-in fade-in zoom-in-95 duration-100"
-                        style={{ zIndex: 9999 }}
-                      >
+                    <DropdownMenuContent align="end" className="w-48 py-1.5">
                         {/* Option 1: Leave Group - ONLY when current user is already a member */}
                         {(user?.joined_groups?.some((g) => g.name.toLowerCase() === selectedGroupForModal.name.toLowerCase()) ||
                           optimisticJoinedGroupNames.has(selectedGroupForModal.name.toLowerCase())) && (
-                          <Button
-                            type="button"
-                            onClick={() => {
+                          <DropdownMenuItem
+                            onSelect={() => {
                               setGroupBannerDropdownOpen(false);
                               handleToggleGroupJoin(selectedGroupForModal.name);
                               setOptimisticJoinedGroupNames((prev) => {
@@ -4166,46 +4143,43 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                 return next;
                               });
                             }}
-                            variant="destructive" className="w-full justify-start"
+                            variant="destructive" 
                           >
                             <UserMinus data-icon="inline-start" />
                             <span>Leave Group</span>
-                          </Button>
+                          </DropdownMenuItem>
                         )}
 
                         {/* Option 2: Report Group - Visible for all users */}
-                        <Button
-                          type="button"
-                          onClick={() => {
+                        <DropdownMenuItem
+                          onSelect={() => {
                             setGroupBannerDropdownOpen(false);
                             setReportingGroupName(selectedGroupForModal.name);
                             setIsReportModalOpen(true);
                           }}
-                          variant="ghost" className="w-full justify-start"
                         >
                           <Flag data-icon="inline-start" />
                           <span>Report Group</span>
-                        </Button>
+                        </DropdownMenuItem>
 
                         {/* Option 3: Delete Group - Visible ONLY to Group Creator or Admin */}
                         {(user?.role === 'admin' ||
                           (user && selectedGroupForModal.created_by && String(selectedGroupForModal.created_by) === String(user.id)) ||
                           (user && user.joined_groups?.some((g: any) => g.name.toLowerCase() === selectedGroupForModal.name.toLowerCase() && (g.isCreator || g.created_by === user.id)))) && (
-                          <Button
-                            type="button"
-                            onClick={() => {
+                          <DropdownMenuItem
+                            onSelect={() => {
                               setGroupBannerDropdownOpen(false);
                               setDeletingGroup(selectedGroupForModal);
                               setIsDeleteModalOpen(true);
                             }}
-                            variant="destructive" className="w-full justify-start"
+                            variant="destructive" 
                           >
                             <Trash2 data-icon="inline-start" />
                             <span>Delete Group</span>
-                          </Button>
+                          </DropdownMenuItem>
                         )}
-                      </div>
-                    )}
+                      </DropdownMenuContent>
+</DropdownMenu>
                   </div>
                 </div>
               </div>
@@ -4227,14 +4201,14 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
               {/* In-Group Post Composer (Logged-in users only) */}
               {user && (
-                <div className="p-4 bg-card border border-border rounded-2xl shadow-2xs space-y-3">
+                <Card className="block p-4 space-y-3 gap-0 overflow-visible">
                   <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                     <Send className="w-3.5 h-3.5 text-primary" />
                     <span>Post in {selectedGroupForModal.name}</span>
                   </div>
 
                   <form onSubmit={handleInGroupPostSubmit} className="space-y-2.5">
-                    <Input
+                    <Input aria-label="Headline / Topic (optional)"
                       type="text"
                       value={inGroupPostTitle}
                       onChange={(e) => setInGroupPostTitle(e.target.value)}
@@ -4257,7 +4231,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       </Button>
                     </div>
                   </form>
-                </div>
+                </Card>
               )}
 
               {/* Group Posts Stream */}
@@ -4272,11 +4246,15 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     p.group?.toLowerCase() === selectedGroupForModal.name.toLowerCase() ||
                     p.tag?.toLowerCase() === selectedGroupForModal.name.toLowerCase()
                 ).length === 0 ? (
-                  <div className="p-6 text-center bg-muted rounded-2xl border border-dashed border-border space-y-1.5">
-                    <Users className="w-8 h-8 text-muted-foreground mx-auto" />
-                    <p className="text-xs font-bold text-foreground">No posts in this group yet</p>
-                    <p className="text-[11px] text-muted-foreground">Be the first to post a discussion topic or trade lead!</p>
-                  </div>
+                  <Empty className="rounded-2xl border border-dashed border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Users />
+</EmptyMedia>
+<EmptyTitle>No posts in this group yet</EmptyTitle>
+<EmptyDescription>Be the first to post a discussion topic or trade lead!</EmptyDescription>
+</EmptyHeader>
+</Empty>
                 ) : (
                   <div className="space-y-3">
                     {posts
@@ -4298,7 +4276,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                               className="w-5 h-5 rounded-full object-cover border border-border"
                             />
                             <span className="text-xs font-bold text-foreground">{grpPost.author.name}</span>
-                            <span className="text-[10px] text-muted-foreground">· {grpPost.timeAgo}</span>
+                            <span className="text-2xs text-muted-foreground">· {grpPost.timeAgo}</span>
                           </div>
                           <p className="text-xs font-semibold text-foreground">{grpPost.title}</p>
                           <p className="text-xs text-muted-foreground leading-relaxed">{grpPost.content || grpPost.preview}</p>
@@ -4329,10 +4307,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 </div>
                 <div>
                   <DialogTitle className="text-sm font-bold text-foreground">Report Community Group</DialogTitle>
-                  <p className="text-[11px] text-muted-foreground truncate max-w-xs">{reportingGroupName}</p>
+                  <p className="text-2xs text-muted-foreground truncate max-w-xs">{reportingGroupName}</p>
                 </div>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsReportModalOpen(false)}
                 variant="ghost" size="icon-sm"
@@ -4345,7 +4323,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               <label className="block text-xs font-bold text-foreground">
                 Why are you reporting this group?
               </label>
-              <div className="space-y-2">
+              <RadioGroup value={reportReason} onValueChange={setReportReason} className="block space-y-2">
                 {[
                   'Spam or Scam Content',
                   'Counterfeit or Illegal Products',
@@ -4361,17 +4339,11 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                         : 'border-border hover:bg-muted text-foreground'
                     }`}
                   >
-                    <input
-                      type="radio"
-                      name="reportReason"
-                      checked={reportReason === cat}
-                      onChange={() => setReportReason(cat)}
-                      className="accent-primary"
-                    />
+                    <RadioGroupItem value={cat} />
                     <span>{cat}</span>
                   </label>
                 ))}
-              </div>
+              </RadioGroup>
             </div>
 
             <div className="pt-3 flex items-center justify-end gap-2 border-t border-border">
@@ -4385,6 +4357,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               <Button
                 type="button"
                 onClick={handleSubmitReport}
+                disabled={isReportingGroup}
                 variant="destructive"
               >
                 Submit Report
@@ -4421,7 +4394,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   <DialogTitle className="text-sm font-bold text-foreground">
                     {reportingComment ? 'Report Comment' : 'Report Post'}
                   </DialogTitle>
-                  <p className="text-[11px] text-muted-foreground truncate max-w-xs">
+                  <p className="text-2xs text-muted-foreground truncate max-w-xs">
                     By {reportingComment ? reportingComment.author.name : reportingPost.author.name}
                   </p>
                 </div>
@@ -4444,7 +4417,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               <label className="block text-xs font-bold text-foreground">
                 Why are you reporting this {reportingComment ? 'comment' : 'post'}?
               </label>
-              <div className="space-y-2">
+              <RadioGroup value={postReportReason} onValueChange={setPostReportReason} className="block space-y-2">
                 {MARKET_FEED_REPORT_REASONS.map((cat) => (
                   <label
                     key={cat}
@@ -4454,17 +4427,11 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                         : 'border-border hover:bg-muted text-foreground'
                     }`}
                   >
-                    <input
-                      type="radio"
-                      name="postReportReason"
-                      checked={postReportReason === cat}
-                      onChange={() => setPostReportReason(cat)}
-                      className="accent-primary"
-                    />
+                    <RadioGroupItem value={cat} />
                     <span>{cat}</span>
                   </label>
                 ))}
-              </div>
+              </RadioGroup>
 
               <div className="pt-1">
                 <label className="block text-xs font-bold text-foreground mb-1">
@@ -4525,8 +4492,8 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 <AlertOctagon className="w-5 h-5 text-destructive" />
               </div>
               <div>
-                <DialogTitle className="text-sm font-black text-foreground">Permanently Delete Group?</DialogTitle>
-                <p className="text-[11px] text-destructive font-semibold">Irreversible action</p>
+                <DialogTitle className="text-sm font-bold text-foreground">Permanently Delete Group?</DialogTitle>
+                <p className="text-2xs text-destructive font-semibold">Irreversible action</p>
               </div>
             </div>
 
@@ -4580,7 +4547,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 </div>
                 <div>
                   <DialogTitle className="text-sm font-bold text-foreground">Login Required</DialogTitle>
-                  <p className="text-[11px] text-muted-foreground">Market Feed Interaction</p>
+                  <p className="text-2xs text-muted-foreground">Market Feed Interaction</p>
                 </div>
               </div>
               <Button
@@ -4631,10 +4598,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
           >
             <div className="p-4 sm:p-5 border-b border-border flex items-center justify-between gap-3">
               <div>
-                <DialogTitle className="text-sm font-extrabold text-foreground">
+                <DialogTitle className="text-sm font-bold text-foreground">
                   Discover Unjoined Groups
                 </DialogTitle>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-2xs text-muted-foreground">
                   Active trade communities you haven&apos;t joined yet
                 </p>
               </div>
@@ -4659,7 +4626,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     key={grp.id || grp.name}
                     className="flex items-center justify-between gap-3 p-3 rounded-xl hover:bg-muted transition-colors"
                   >
-                    <button
+                    <Button variant="plain" size="plain"
                       type="button"
                       onClick={() => {
                         setIsAllGroupsModalOpen(false);
@@ -4682,11 +4649,11 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       </div>
                       <div className="min-w-0">
                         <h4 className="text-xs font-bold text-foreground truncate">{grp.name}</h4>
-                        <p className="text-[11px] text-muted-foreground truncate">
+                        <p className="text-2xs text-muted-foreground truncate">
                           {grp.members || 1} Members · {grp.description || 'Trade discussion group'}
                         </p>
                       </div>
-                    </button>
+                    </Button>
                     <Button
                       type="button"
                       disabled={actionLoadingGroup === grp.name}
@@ -4728,4 +4695,3 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   );
 };
 
-export const GroupPage = MarketFeedPage;

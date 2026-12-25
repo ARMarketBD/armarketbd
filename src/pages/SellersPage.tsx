@@ -30,6 +30,9 @@ import { Button } from '../components/ui/button';
 import { NativeSelect, NativeSelectOption } from '../components/ui/native-select';
 import { Input } from '../components/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '../components/ui/sheet';
+import { Card } from '../components/ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../components/ui/empty';
+import { Badge } from '../components/ui/badge';
 
 interface SellersPageProps {
   onVisitSeller?: (seller: Seller) => void;
@@ -108,9 +111,9 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
   return (
     <div className="w-full space-y-3.5 select-none text-foreground">
       {/* 1. Categories Filter Block */}
-      <div className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5">
+      <Card className="block p-4 sm:p-4.5 gap-0 overflow-visible">
         <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
+          <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
             Categories
           </h3>
           {selectedCategory && (
@@ -139,16 +142,16 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
             ))}
           </NativeSelect>
         </div>
-      </div>
+      </Card>
 
       {/* 2. Supplier Location Filter Block (Central Location DB) */}
       {(showCountry || showDistrict || showThana) && (
-        <div
+        <Card
           data-testid="sellers-location-filter"
-          className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5"
+          className="block p-4 sm:p-4.5 gap-0 overflow-visible"
         >
           <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
-            <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
+            <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
               Supplier Location
             </h3>
             {(selectedCountry || selectedDistrict || selectedThana) && (
@@ -168,7 +171,7 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
 
           {showCountry && (
             <div className="mb-3">
-              <label className="block text-[11px] font-bold text-muted-foreground mb-1.5">
+              <label className="block text-2xs font-bold text-muted-foreground mb-1.5">
                 Select Country
               </label>
               <div className="relative">
@@ -195,7 +198,7 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
 
           {showDistrict && (!showCountry || (selectedCountry && availableDistricts.length > 0)) && (
             <div className={showCountry ? 'pt-2 border-t border-border' : ''}>
-              <label className="block text-[11px] font-bold text-muted-foreground mb-1.5 flex items-center gap-1">
+              <label className="block text-2xs font-bold text-muted-foreground mb-1.5 flex items-center gap-1">
                 <MapPin className="w-3 h-3 text-primary" />
                 <span>
                   {selectedCountry ? `Select District (${selectedCountry})` : 'Select District'}
@@ -228,7 +231,7 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
 
           {showThana && selectedDistrict && availableThanas.length > 0 && (
             <div className="pt-2.5 mt-2.5 border-t border-border">
-              <label className="block text-[11px] font-bold text-muted-foreground mb-1.5">
+              <label className="block text-2xs font-bold text-muted-foreground mb-1.5">
                 Select Thana ({selectedDistrict})
               </label>
               <div className="relative">
@@ -248,13 +251,13 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
               </div>
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {/* 3. Rating Filter Block */}
-      <div className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5">
+      <Card className="block p-4 sm:p-4.5 gap-0 overflow-visible">
         <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
+          <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
             Rating
           </h3>
           {minRating !== null && (
@@ -272,7 +275,7 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
           {[5, 4, 3].map((stars) => {
             const isSelected = minRating === stars;
             return (
-              <button
+              <Button variant="plain" size="plain"
                 key={stars}
                 type="button"
                 onClick={() => onSelectRating(isSelected ? null : stars)}
@@ -303,24 +306,24 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
                     ))}
                   </div>
                   {stars < 5 && (
-                    <span className="text-[11px] font-semibold text-muted-foreground">
+                    <span className="text-2xs font-semibold text-muted-foreground">
                       & Up
                     </span>
                   )}
                 </div>
-              </button>
+              </Button>
             );
           })}
         </div>
-      </div>
+      </Card>
 
       {/* 4. Seller Level Filter Block (Bronze, Silver, Gold) */}
-      <div
+      <Card
         data-testid="sidebar-seller-level-filter"
-        className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5"
+        className="block p-4 sm:p-4.5 gap-0 overflow-visible"
       >
         <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
+          <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
             Seller Level
           </h3>
           {selectedSellerLevel !== 'all' && (
@@ -338,7 +341,7 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
           {SELLER_LEVEL_OPTIONS.map((option) => {
             const isSelected = selectedSellerLevel === option.value;
             return (
-              <button
+              <Button variant="plain" size="plain"
                 key={option.value}
                 type="button"
                 role="radio"
@@ -363,25 +366,25 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
                 <span
                   className={`text-xs ${
                     isSelected
-                      ? 'font-extrabold text-primary'
+                      ? 'font-bold text-primary'
                       : 'font-semibold text-foreground group-hover:text-foreground'
                   }`}
                 >
                   {option.label}
                 </span>
-                <span className="ml-auto text-[11px] font-semibold text-muted-foreground tabular-nums">
+                <span className="ml-auto text-2xs font-semibold text-muted-foreground tabular-nums">
                   {sellerLevelCounts[option.value]}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
-      </div>
+      </Card>
 
       {/* 5. Vendor Type Filter Block */}
-      <div className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5">
+      <Card className="block p-4 sm:p-4.5 gap-0 overflow-visible">
         <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
+          <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
             Vendor Type
           </h3>
           {selectedVendorType !== 'all' && (
@@ -399,7 +402,7 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
           {(['Retailer', 'Wholesaler', 'Importer'] as const).map((type) => {
             const isSelected = selectedVendorType === type;
             return (
-              <button
+              <Button variant="plain" size="plain"
                 key={type}
                 type="button"
                 onClick={() => onSelectVendorType(isSelected ? 'all' : type)}
@@ -419,17 +422,17 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
                 <span
                   className={`text-xs ${
                     isSelected
-                      ? 'font-extrabold text-primary'
+                      ? 'font-bold text-primary'
                       : 'font-semibold text-foreground group-hover:text-foreground'
                   }`}
                 >
                   {type}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
-      </div>
+      </Card>
 
       {/* 6. Red "Clear All Filters" Reset Button */}
       <Button
@@ -693,13 +696,17 @@ export const SellersPage: React.FC<SellersPageProps> = ({
         {loading ? (
           <div className="py-20 text-center text-xs text-muted-foreground">Loading directory...</div>
         ) : sellersList.length === 0 ? (
-          <div className="py-24 text-center bg-card rounded-3xl border border-border shadow-xs">
-            <Store className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
-            <h3 className="text-base font-bold text-foreground">No Approved Sellers Found</h3>
-            <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
+          <Empty className="bg-card rounded-3xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Store />
+</EmptyMedia>
+<EmptyTitle>No Approved Sellers Found</EmptyTitle>
+<EmptyDescription>
               There are currently no active approved merchants in the directory.
-            </p>
-          </div>
+            </EmptyDescription>
+</EmptyHeader>
+</Empty>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Desktop Left Filter Sidebar */}
@@ -737,7 +744,7 @@ export const SellersPage: React.FC<SellersPageProps> = ({
             {/* Main Seller Directory Content */}
             <div className="lg:col-span-9 space-y-5">
               {/* Top Toolbar */}
-              <div className="bg-card rounded-xl border border-border p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
+              <Card className="p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs flex-row overflow-visible">
                 <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
                   <Button
                     type="button"
@@ -747,7 +754,7 @@ export const SellersPage: React.FC<SellersPageProps> = ({
                     <Filter data-icon="inline-start" />
                     <span>Filters</span>
                     {activeFiltersCount > 0 && (
-                      <span className="w-4.5 h-4.5 rounded-full bg-primary text-primary-foreground text-[10px] flex items-center justify-center font-bold">
+                      <span className="w-4.5 h-4.5 rounded-full bg-primary text-primary-foreground text-2xs flex items-center justify-center font-bold">
                         {activeFiltersCount}
                       </span>
                     )}
@@ -808,30 +815,30 @@ export const SellersPage: React.FC<SellersPageProps> = ({
                     </div>
                   </div>
                 </div>
-              </div>
+              </Card>
 
               {/* Active Filter Chips */}
               {activeFiltersCount > 0 && (
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                  <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                  <span className="text-2xs font-bold text-muted-foreground uppercase tracking-wider">
                     Active Filters:
                   </span>
                   {selectedCategory && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                    <Badge variant="soft" >
                       <span>Category: {selectedCategory}</span>
-                      <Button
+                      <Button aria-label="Clear"
                         type="button"
                         onClick={() => setSelectedCategory('')}
                         variant="ghost" size="icon"
                       >
                         <X />
                       </Button>
-                    </span>
+                    </Badge>
                   )}
                   {selectedCountry && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                    <Badge variant="soft" >
                       <span>Country: {selectedCountry}</span>
-                      <Button
+                      <Button aria-label="Clear"
                         type="button"
                         onClick={() => {
                           setSelectedCountry('');
@@ -842,12 +849,12 @@ export const SellersPage: React.FC<SellersPageProps> = ({
                       >
                         <X />
                       </Button>
-                    </span>
+                    </Badge>
                   )}
                   {selectedDistrict && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                    <Badge variant="soft" >
                       <span>District: {selectedDistrict}</span>
-                      <Button
+                      <Button aria-label="Clear"
                         type="button"
                         onClick={() => {
                           setSelectedDistrict('');
@@ -857,77 +864,83 @@ export const SellersPage: React.FC<SellersPageProps> = ({
                       >
                         <X />
                       </Button>
-                    </span>
+                    </Badge>
                   )}
                   {selectedThana && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                    <Badge variant="soft" >
                       <span>Thana: {selectedThana}</span>
-                      <Button
+                      <Button aria-label="Clear"
                         type="button"
                         onClick={() => setSelectedThana('')}
                         variant="ghost" size="icon"
                       >
                         <X />
                       </Button>
-                    </span>
+                    </Badge>
                   )}
                   {minRating !== null && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                    <Badge variant="soft" >
                       <span>Rating: {minRating}★ & Up</span>
-                      <Button
+                      <Button aria-label="Close"
                         type="button"
                         onClick={() => setMinRating(null)}
                         variant="ghost" size="icon"
                       >
                         <X />
                       </Button>
-                    </span>
+                    </Badge>
                   )}
                   {selectedSellerLevel !== 'all' && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                    <Badge variant="soft" >
                       <span>Seller Level: {formatSellerLevelDisplayName(selectedSellerLevel)}</span>
-                      <Button
+                      <Button aria-label="Close"
                         type="button"
                         onClick={() => setSelectedSellerLevel('all')}
                         variant="ghost" size="icon"
                       >
                         <X />
                       </Button>
-                    </span>
+                    </Badge>
                   )}
                   {selectedVendorType !== 'all' && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
+                    <Badge variant="soft" >
                       <span>Vendor Type: {selectedVendorType}</span>
-                      <Button
+                      <Button aria-label="Close"
                         type="button"
                         onClick={() => setSelectedVendorType('all')}
                         variant="ghost" size="icon"
                       >
                         <X />
                       </Button>
-                    </span>
+                    </Badge>
                   )}
                 </div>
               )}
 
               {/* Filtered Grid or Filtered Empty State */}
               {filteredSellers.length === 0 ? (
-                <div className="bg-card rounded-2xl border border-border p-12 text-center flex flex-col items-center justify-center">
-                  <Store className="w-12 h-12 text-muted-foreground mb-3" />
-                  <h3 className="text-base font-bold text-foreground">
+                <Empty className="bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Store />
+</EmptyMedia>
+<EmptyTitle>
                     No sellers match your filters
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+                  </EmptyTitle>
+<EmptyDescription>
                     Try clearing some filter criteria or selecting a different seller level to view matching merchants.
-                  </p>
-                  <Button
+                  </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
                     type="button"
                     onClick={handleClearAllFilters}
                     size="lg" className="mt-4"
                   >
                     Clear All Filters
                   </Button>
-                </div>
+</EmptyContent>
+</Empty>
               ) : (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-5">
@@ -940,7 +953,7 @@ export const SellersPage: React.FC<SellersPageProps> = ({
                       />
                     ))}
                   </div>
-                  <div className="mt-8 bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+                  <Card className="block mt-8 overflow-hidden gap-0 py-0">
                     <PaginationControl
                       page={sellersPagination.page}
                       totalPages={sellersPagination.totalPages}
@@ -952,7 +965,7 @@ export const SellersPage: React.FC<SellersPageProps> = ({
                       hideWhenEmpty
                       className="border-t-0"
                     />
-                  </div>
+                  </Card>
                 </>
               )}
             </div>
@@ -972,11 +985,11 @@ export const SellersPage: React.FC<SellersPageProps> = ({
             <div className="p-4 bg-card border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Filter className="w-4 h-4 text-primary" />
-                <SheetTitle className="font-extrabold text-sm text-foreground font-display">
+                <SheetTitle className="font-bold text-sm text-foreground font-display">
                   Filter Sellers
                 </SheetTitle>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
                 variant="secondary" size="icon"

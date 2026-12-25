@@ -21,6 +21,7 @@ import { Button } from './ui/button';
 import { NativeSelect, NativeSelectOption } from './ui/native-select';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
+import { Card } from './ui/card';
 
 export interface SupportCategoryOption {
   value: string;
@@ -154,9 +155,9 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
         : 'bg-warning/8 text-warning border-warning/30';
 
     return (
-      <div
+      <Card
         key={t.id}
-        className="p-4 sm:p-5 border border-border rounded-2xl bg-card hover:border-primary/30 transition-colors flex flex-col sm:flex-row justify-between sm:items-center gap-3 text-xs shadow-2xs"
+        className="p-4 sm:p-5 hover:border-primary/30 transition-colors flex flex-col sm:flex-row justify-between sm:items-center gap-3 text-xs overflow-visible"
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
@@ -169,7 +170,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
               {t.description || t.message}
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground mt-2">
+          <div className="flex flex-wrap items-center gap-2 text-2xs text-muted-foreground mt-2">
             <span className="font-mono text-muted-foreground">ID: {t.id}</span>
             <span aria-hidden="true">·</span>
             <span>Category: {t.category || 'General'}</span>
@@ -193,11 +194,11 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
           </div>
         </div>
         <span
-          className={`px-3 py-1 rounded-full text-[10px] font-bold border self-start sm:self-center shrink-0 tracking-wide ${statusClasses}`}
+          className={`px-3 py-1 rounded-full text-2xs font-bold border self-start sm:self-center shrink-0 tracking-wide ${statusClasses}`}
         >
           {(t.status || 'Pending').toUpperCase()}
         </span>
-      </div>
+      </Card>
     );
   };
 
@@ -208,11 +209,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
     >
       {/* ================= HERO BANNER (Dark Emerald-Teal Gradient + 3D Vector Illustration) ================= */}
       <div
-        className="relative overflow-hidden text-white px-5 sm:px-8 lg:px-10 pt-8 pb-16 sm:pt-10 sm:pb-20"
-        style={{
-          background:
-            'linear-gradient(125deg, #022C2A 0%, #034B3E 45%, #066B53 100%)',
-        }}
+        className="dark relative overflow-hidden bg-gradient-to-br from-brand to-brand-accent text-brand-foreground px-5 sm:px-8 lg:px-10 pt-8 pb-16 sm:pt-10 sm:pb-20"
       >
         {/* Ambient Emerald Glow & Translucent Wave Ribbons */}
         <svg
@@ -437,7 +434,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                 <span>We&apos;re here to help</span>
               </span>
 
-              <h2 className="mt-3 text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight">
+              <h2 className="mt-3 text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight leading-tight">
                 <span className="text-white">Help &amp; </span>
                 <span className="text-primary">Support</span>
               </h2>
@@ -457,7 +454,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                   <p className="text-xs font-bold text-white leading-tight">
                     Fast Response
                   </p>
-                  <p className="text-[11px] text-primary/85 mt-0.5">
+                  <p className="text-2xs text-primary/85 mt-0.5">
                     Within 24-48 Hours
                   </p>
                 </div>
@@ -471,7 +468,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                   <p className="text-xs font-bold text-white leading-tight">
                     Trusted Support
                   </p>
-                  <p className="text-[11px] text-primary/85 mt-0.5">
+                  <p className="text-2xs text-primary/85 mt-0.5">
                     Your Data is Safe
                   </p>
                 </div>
@@ -485,7 +482,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                   <p className="text-xs font-bold text-white leading-tight">
                     Expert Team
                   </p>
-                  <p className="text-[11px] text-primary/85 mt-0.5">
+                  <p className="text-2xs text-primary/85 mt-0.5">
                     Always Here
                   </p>
                 </div>
@@ -498,7 +495,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
       {/* ================= MAIN CONTENT STACK (Overlapping Hero Curve) ================= */}
       <div className="relative z-10 -mt-10 sm:-mt-12 px-3 sm:px-6 lg:px-8 pb-6 sm:pb-8 space-y-5 max-w-6xl mx-auto">
         {/* Card 1: Top Tabs + Open a Support Ticket Form Card */}
-        <div className="bg-card rounded-2xl border border-border shadow-lg shadow-success/5 relative overflow-hidden">
+        <Card className="block shadow-lg shadow-success/5 relative overflow-hidden gap-0 py-0">
           {/* Subtle Bottom-Right Mint Wave Accent */}
           <svg
             aria-hidden="true"
@@ -560,7 +557,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                 <span className="hidden sm:inline">My Support Tickets</span>
                 {tickets.length > 0 && (
                   <span
-                    className={`ml-0.5 text-[11px] font-bold tabular-nums shrink-0 ${
+                    className={`ml-0.5 text-2xs font-bold tabular-nums shrink-0 ${
                       activeSubTab === 'tickets' ? 'text-primary' : 'text-primary'
                     }`}
                   >
@@ -648,7 +645,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                         >
                           Browse Files
                         </label>
-                        <input
+                        <Input
                           id={fileInputId}
                           type="file"
                           accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
@@ -656,7 +653,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                           className="hidden"
                         />
                       </div>
-                      <p className="text-[11px] text-info mt-1">
+                      <p className="text-2xs text-info mt-1">
                         Supports: JPG, PNG, PDF (Max 10MB)
                       </p>
                     </div>
@@ -679,7 +676,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                           <p className="font-semibold text-foreground truncate">
                             {attachment.name}
                           </p>
-                          <p className="text-[10px] text-muted-foreground tabular-nums">
+                          <p className="text-2xs text-muted-foreground tabular-nums">
                             {(attachment.size / 1024).toFixed(0)} KB
                           </p>
                         </div>
@@ -814,11 +811,11 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
               )}
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Card 2: Bottom "My Support Tickets" Summary Card (Visible below form on Create New Ticket view) */}
         {activeSubTab === 'create' && (
-          <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden relative">
+          <Card className="block overflow-hidden relative gap-0 py-0">
             <div className="px-5 sm:px-7 py-4 sm:py-5 flex items-center justify-between gap-4 border-b border-border">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="w-11 h-11 rounded-2xl bg-primary/18 text-primary flex items-center justify-center shrink-0 border border-primary/30">
@@ -868,7 +865,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                 {tickets.slice(0, 3).map(renderTicketRow)}
               </div>
             )}
-          </div>
+          </Card>
         )}
       </div>
     </div>

@@ -60,6 +60,7 @@ import {
 } from '../../utils/rbacCatalog';
 import { ShieldAlert } from 'lucide-react';
 import { Button } from '../../components/ui/button';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../../components/ui/empty';
 
 interface AdminDashboardPageProps {
   onNavigateHome: () => void;
@@ -629,15 +630,18 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">
             <div className="w-full max-w-full">
               {!isActiveViewAllowed ? (
-                <div className="bg-card rounded-2xl border border-border p-10 text-center max-w-lg mx-auto my-8 space-y-3 shadow-xs">
-                  <div className="w-12 h-12 rounded-2xl bg-destructive/8 border border-destructive/30 text-destructive flex items-center justify-center mx-auto">
-                    <ShieldAlert className="w-6 h-6" />
-                  </div>
-                  <h2 className="text-base font-extrabold text-foreground">Access Restricted</h2>
-                  <p className="text-xs text-muted-foreground">
+                <Empty className="bg-card rounded-2xl border border-border my-8">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<ShieldAlert />
+</EmptyMedia>
+<EmptyTitle>Access Restricted</EmptyTitle>
+<EmptyDescription>
                     Your account does not have permission to view this module. Contact your Super Admin if you need access.
-                  </p>
-                  {firstPermittedView && (
+                  </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+{firstPermittedView && (
                     <Button
                       type="button"
                       onClick={() => handleSelectView(firstPermittedView)}
@@ -645,7 +649,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       Go to Permitted Workspace
                     </Button>
                   )}
-                </div>
+</EmptyContent>
+</Empty>
               ) : (
                 <>
               {activeView === 'overview' && (
@@ -878,69 +883,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 <DeductionInvoicesView onShowToast={onShowToast} />
               )}
 
-              {/* All other modules handled smoothly with specialized controls */}
-              {![
-                'overview',
-                'analytics-reports',
-                'activity-logs',
-                'seller-verification',
-                'payment-requests',
-                'seller-withdrawals',
-                'manage-sellers',
-                'manage-customers',
-                'order-management',
-                'manage-product',
-                'low-stock-products',
-                'delivery-settings',
-                'location-management',
-                'location-management-countries',
-                'location-management-districts',
-                'location-management-thanas',
-                'location-management-display',
-                'manage-courier',
-                'confirmation-calls',
-                'advance-payment',
-                'advance-payment-settings',
-                'advance-payment-orders',
-                'category',
-                'brand',
-                'commission-settings',
-                'special-offers',
-                'website-seo',
-                'seo-general-identity',
-                'seo-xml-sitemap',
-                'seo-robots-txt',
-                'ip-number-api',
-                'coupon',
-                'support-tickets',
-                'review-rating',
-                'manage-feed-post',
-                'manage-market-feed',
-                'blog-management',
-                'level-management',
-                'level-management-seller',
-                'level-management-customer',
-                'level-management-settings',
-                'role-permission',
-                'admin-management',
-                'live-chat',
-                'chat-settings',
-                'communication-settings',
-                'communication-sms',
-                'communication-email',
-                'communication-logs',
-                'seller-deduction-management',
-                'seller-deduction-dashboard',
-                'seller-deduction-auto',
-                'seller-deduction-manual',
-                'seller-deduction-records',
-                'seller-deduction-history',
-                'seller-deduction-invoices',
-              ].includes(activeView) && (
+              {(activeView === 'marketplace-settings' || activeView === 'slider-settings') && (
                 <GeneralModuleView
                   viewKey={activeView}
                   onShowToast={onShowToast}
-                  onNavigateView={handleSelectView}
                 />
               )}
                 </>

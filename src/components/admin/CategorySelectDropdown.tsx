@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Search, Check, Layers, Image as ImageIcon } from 'lucide-react';
 import { categoryService, CategoryItem } from '../../services/categoryService';
 import { Input } from '../ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
+import { Button } from '../ui/button';
 
 interface CategorySelectDropdownProps {
   value: string;
@@ -31,24 +33,6 @@ export const CategorySelectDropdown: React.FC<CategorySelectDropdownProps> = ({
   }, [isOpen]);
 
   // Click outside listener
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      // Auto-focus search input
-      setTimeout(() => {
-        searchInputRef.current?.focus();
-      }, 50);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
 
   // Filter categories based on search query
   const filteredCategories = categories.filter((cat) =>
@@ -67,21 +51,22 @@ export const CategorySelectDropdown: React.FC<CategorySelectDropdownProps> = ({
   };
 
   return (
-    <div ref={containerRef} className={`relative ${className}`}>
+    <div  className={`relative ${className}`}>
       {/* Hidden input for HTML form requirement */}
-      <input
+      <Input
         type="text"
         required={required}
         value={value}
         onChange={() => {}}
-        className="sr-only"
+        className="sr-only size-px p-0"
         tabIndex={-1}
       />
 
       {/* Dropdown Trigger Button */}
-      <button
+      <Popover open={isOpen} onOpenChange={setIsOpen}>
+<PopoverTrigger asChild>
+<Button variant="plain" size="plain"
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
         className={`w-full px-3.5 py-2.5 rounded-xl border bg-card text-left transition-all cursor-pointer flex items-center justify-between gap-2 shadow-2xs ${
           isOpen
             ? 'border-primary ring-2 ring-ring/15'
@@ -113,7 +98,7 @@ export const CategorySelectDropdown: React.FC<CategorySelectDropdownProps> = ({
                 <span className="font-bold text-xs text-foreground block truncate">
                   {selectedCategory.name}
                 </span>
-                <span className="text-[10px] text-muted-foreground block truncate">
+                <span className="text-2xs text-muted-foreground block truncate">
                   {selectedCategory.itemCount ? `${selectedCategory.itemCount.toLocaleString()} items in catalog` : 'Active Category'}
                 </span>
               </div>
@@ -140,11 +125,11 @@ export const CategorySelectDropdown: React.FC<CategorySelectDropdownProps> = ({
             isOpen ? 'rotate-180 text-primary' : ''
           }`}
         />
-      </button>
+      </Button>
+</PopoverTrigger>
 
       {/* Dropdown Menu Modal/Popover */}
-      {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-card rounded-2xl border border-border shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-100 flex flex-col max-h-72">
+      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) overflow-hidden flex flex-col max-h-72 p-0">
           {/* Search Header */}
           <div className="p-2.5 border-b border-border bg-muted shrink-0">
             <div className="relative">
@@ -172,7 +157,7 @@ export const CategorySelectDropdown: React.FC<CategorySelectDropdownProps> = ({
               filteredCategories.map((cat) => {
                 const isSelected = cat.name.toLowerCase() === (value || '').toLowerCase();
                 return (
-                  <button
+                  <Button variant="plain" size="plain"
                     key={cat.id}
                     type="button"
                     onClick={() => handleSelect(cat.name)}
@@ -204,7 +189,7 @@ export const CategorySelectDropdown: React.FC<CategorySelectDropdownProps> = ({
                         <p className="text-xs font-bold text-foreground truncate leading-snug">
                           {cat.name}
                         </p>
-                        <p className="text-[10px] text-muted-foreground truncate">
+                        <p className="text-2xs text-muted-foreground truncate">
                           {cat.itemCount ? `${cat.itemCount.toLocaleString()} products` : 'Verified Category'}
                         </p>
                       </div>
@@ -215,13 +200,13 @@ export const CategorySelectDropdown: React.FC<CategorySelectDropdownProps> = ({
                         <Check className="w-3 h-3" />
                       </div>
                     )}
-                  </button>
+                  </Button>
                 );
               })
             )}
           </div>
-        </div>
-      )}
+        </PopoverContent>
+</Popover>
     </div>
   );
 };

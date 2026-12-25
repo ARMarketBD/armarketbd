@@ -26,6 +26,11 @@ import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { cn } from '../../../lib/utils';
 import { Textarea } from '../../ui/textarea';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Spinner } from '../../ui/spinner';
+import { Label } from '../../ui/label';
+import { Switch } from '../../ui/switch';
 
 interface CategoryFormViewProps {
   initialCategoryId?: string | null;
@@ -359,11 +364,11 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
             <ArrowLeft />
           </Button>
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1">
               <Layers className="w-3 h-3" />
               <span>{isEditing ? 'Modify Category' : 'Standalone Category Creation'}</span>
             </div>
-            <h1 className="text-2xl font-black text-foreground tracking-tight font-display">
+            <h1 className="text-2xl font-bold text-foreground tracking-tight font-display">
               {isEditing ? `Edit Category: ${name || 'Category'}` : 'Add New Category'}
             </h1>
             <p className="text-xs text-muted-foreground">
@@ -378,8 +383,8 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
           {/* Main Info Column (2 spans) */}
           <div className="lg:col-span-2 space-y-6">
             {/* Core Identification Card */}
-            <div className="bg-card p-6 rounded-2xl border border-border shadow-2xs space-y-4">
-              <h3 className="font-extrabold text-sm text-foreground flex items-center gap-2">
+            <Card className="block p-6 space-y-4 gap-0 overflow-visible">
+              <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
                 <Tag className="w-4 h-4 text-primary" />
                 <span>Category Core Identification</span>
               </h3>
@@ -387,17 +392,17 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
               <div className="space-y-4">
                 {/* Category Name */}
                 <div>
-                  <label className="block text-xs font-extrabold text-foreground mb-1.5">
+                  <Label htmlFor="category-form-category-name" className="block text-xs font-bold text-foreground mb-1.5">
                     Category Name <span className="text-destructive">*</span>
-                  </label>
-                  <Input
+                  </Label>
+                  <Input id="category-form-category-name"
                     type="text"
                     required
                     value={name}
                     onChange={(e) => handleNameChange(e.target.value)}
                     placeholder="e.g. Smart Electronics / Organic Spices / Traditional Handloom"
                   />
-                  <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1.5">
+                  <p className="text-2xs text-muted-foreground mt-1 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-primary" />
                     <span>Typing triggers real-time zero-API local SEO auto-fill below.</span>
                   </p>
@@ -405,14 +410,14 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
 
                 {/* SEO Slug */}
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1.5">
+                  <Label htmlFor="category-form-seo-slug" className="block text-xs font-bold text-foreground mb-1.5">
                     SEO Slug <span className="text-destructive">*</span>
-                  </label>
+                  </Label>
                   <div className="relative">
                     <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground">
                       armarketbd.com/category/
                     </span>
-                    <Input
+                    <Input id="category-form-seo-slug"
                       type="text"
                       required
                       value={slug}
@@ -426,10 +431,10 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                   </div>
                 </div>
               </div>
-            </div>
+            </Card>
 
             {/* Local Meta Engine Section (Zero 3rd Party API, 100% Native) */}
-            <div className="bg-card p-6 rounded-2xl border border-border shadow-2xs space-y-4 relative overflow-hidden">
+            <Card className="block p-6 space-y-4 relative overflow-hidden gap-0">
               {/* Background Ambient Glow */}
               <div className="absolute -right-8 -top-8 w-32 h-32 bg-primary/10 rounded-full blur-2xl pointer-events-none" />
 
@@ -439,18 +444,18 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                     <Zap className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="font-extrabold text-sm text-foreground flex flex-wrap items-center gap-1.5">
+                    <h3 className="font-bold text-sm text-foreground flex flex-wrap items-center gap-1.5">
                       <span>Local Meta Engine (Zero 3rd Party API)</span>
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-primary/14 text-primary border border-primary/30">
+                      <Badge variant="soft" >
                         Live Auto-Fill
-                      </span>
+                      </Badge>
                       {activeStrategyLabel && (
-                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-warning/8 text-warning border border-warning/30">
+                        <Badge variant="warning" >
                           {activeStrategyLabel}
-                        </span>
+                        </Badge>
                       )}
                     </h3>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-2xs text-muted-foreground">
                       Deterministic smart algorithm generates Google ranking-friendly SEO on the fly.
                     </p>
                   </div>
@@ -472,7 +477,7 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="font-bold text-foreground">SEO Meta Title</label>
-                    <span className={`text-[10px] font-mono ${seoTitle.length > 60 ? 'text-destructive font-bold' : 'text-success font-bold'}`}>
+                    <span className={`text-2xs font-mono ${seoTitle.length > 60 ? 'text-destructive font-bold' : 'text-success font-bold'}`}>
                       {seoTitle.length}/60 chars (Max 60 Chars)
                     </span>
                   </div>
@@ -491,7 +496,7 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="font-bold text-foreground">SEO Meta Description</label>
-                    <span className={`text-[10px] font-mono ${seoDescription.length >= 150 && seoDescription.length <= 160 ? 'text-success font-bold' : 'text-muted-foreground'}`}>
+                    <span className={`text-2xs font-mono ${seoDescription.length >= 150 && seoDescription.length <= 160 ? 'text-success font-bold' : 'text-muted-foreground'}`}>
                       {seoDescription.length}/160 chars (150-160 Chars recommended)
                     </span>
                   </div>
@@ -509,12 +514,12 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                 {/* SEO Keywords */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-bold text-foreground">SEO Keywords (Comma Separated)</label>
-                    <span className="text-[10px] text-primary font-bold">
+                    <Label htmlFor="category-form-seo-keywords-comma-separated" className="font-bold text-foreground">SEO Keywords (Comma Separated)</Label>
+                    <span className="text-2xs text-primary font-bold">
                       {seoKeywords ? `${seoKeywords.split(',').filter(Boolean).length} Keywords (6-8 BD Long-Tail)` : '6-8 BD Long-Tail'}
                     </span>
                   </div>
-                  <Input
+                  <Input id="category-form-seo-keywords-comma-separated"
                     type="text"
                     value={seoKeywords}
                     onChange={(e) => {
@@ -528,35 +533,35 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
 
                 {/* Live Google Search Snippet Preview */}
                 <div className="p-3.5 rounded-xl bg-muted border border-border space-y-1">
-                  <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider flex items-center gap-1">
+                  <span className="text-2xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1">
                     <Eye className="w-3 h-3 text-primary" />
                     <span>Google Search Result Snippet Preview</span>
                   </span>
                   <div className="text-xs text-info font-semibold hover:underline cursor-pointer truncate">
                     {seoTitle || 'Category Name | AR Market BD'}
                   </div>
-                  <div className="text-[11px] text-success font-mono">
+                  <div className="text-2xs text-success font-mono">
                     https://armarketbd.com/category/{slug || 'category-slug'}
                   </div>
-                  <p className="text-[11px] text-muted-foreground line-clamp-2 leading-tight">
+                  <p className="text-2xs text-muted-foreground line-clamp-2 leading-tight">
                     {seoDescription || 'Browse wholesale, retail and import products at AR Market BD.'}
                   </p>
                 </div>
               </div>
-            </div>
+            </Card>
           </div>
 
           {/* Media & Toggles Column (1 span) */}
           <div className="space-y-6">
             {/* Hidden Native File Inputs */}
-            <input
+            <Input
               type="file"
               ref={logoFileInputRef}
               onChange={handleLogoFileChange}
               accept="image/png,image/jpeg,image/jpg,image/webp,image/avif,image/gif,image/svg+xml"
               className="hidden"
             />
-            <input
+            <Input
               type="file"
               ref={bannerFileInputRef}
               onChange={handleBannerFileChange}
@@ -565,15 +570,15 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
             />
 
             {/* Logo / Icon Upload Card */}
-            <div className="bg-card p-5 rounded-2xl border border-border shadow-2xs space-y-3">
+            <Card className="block p-5 space-y-3 gap-0 overflow-visible">
               <div className="flex items-center justify-between">
-                <h3 className="font-extrabold text-sm text-foreground flex items-center gap-2">
+                <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
                   <ImageIcon className="w-4 h-4 text-primary" />
                   <span>Logo / Category Icon</span>
                 </h3>
-                <span className="text-[10px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+                <Badge variant="secondary" >
                   Max 2MB
-                </span>
+                </Badge>
               </div>
 
               {/* Native Upload & Preview Container */}
@@ -592,9 +597,9 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
               >
                 {isUploadingLogo ? (
                   <div className="py-6 flex flex-col items-center justify-center space-y-2">
-                    <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                    <Spinner className="w-8 h-8 text-primary" />
                     <p className="text-xs font-bold text-foreground">Uploading to server storage...</p>
-                    <span className="text-[10px] text-muted-foreground">Validating MIME & security headers</span>
+                    <span className="text-2xs text-muted-foreground">Validating MIME & security headers</span>
                   </div>
                 ) : logoUrl?.trim() ? (
                   <div className="w-full flex flex-col items-center space-y-3">
@@ -616,12 +621,12 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
 
                     {/* Metadata badge */}
                     <div className="flex flex-col items-center gap-1">
-                      <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-success/8 text-success border border-success/30">
+                      <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-2xs font-bold bg-success/8 text-success border border-success/30">
                         <ShieldCheck className="w-3 h-3 text-success" />
                         <span>Secure Server Hosted</span>
                       </div>
                       {logoMeta && (
-                        <p className="text-[10px] text-muted-foreground font-mono truncate max-w-[200px]">
+                        <p className="text-2xs text-muted-foreground font-mono truncate max-w-[200px]">
                           {logoMeta.name} ({logoMeta.size})
                         </p>
                       )}
@@ -654,7 +659,7 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                       <p className="text-xs font-bold text-foreground">
                         Select device image from native file manager
                       </p>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                      <p className="text-2xs text-muted-foreground mt-0.5">
                         Supports PNG, JPG, JPEG, WEBP, SVG (Max 2MB)
                       </p>
                     </div>
@@ -678,18 +683,18 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                   <span className="leading-tight">{logoError}</span>
                 </div>
               )}
-            </div>
+            </Card>
 
             {/* Promo Banner Card */}
-            <div className="bg-card p-5 rounded-2xl border border-border shadow-2xs space-y-3">
+            <Card className="block p-5 space-y-3 gap-0 overflow-visible">
               <div className="flex items-center justify-between">
-                <h3 className="font-extrabold text-sm text-foreground flex items-center gap-2">
+                <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
                   <Globe className="w-4 h-4 text-primary" />
                   <span>Promo Banner Asset</span>
                 </h3>
-                <span className="text-[10px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+                <Badge variant="secondary" >
                   Max 5MB • 1200x400
-                </span>
+                </Badge>
               </div>
 
               {/* Native Upload & Banner Preview Container */}
@@ -708,9 +713,9 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
               >
                 {isUploadingBanner ? (
                   <div className="py-6 flex flex-col items-center justify-center space-y-2">
-                    <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                    <Spinner className="w-8 h-8 text-primary" />
                     <p className="text-xs font-bold text-foreground">Uploading banner to server storage...</p>
-                    <span className="text-[10px] text-muted-foreground">Validating format & high-res boundaries</span>
+                    <span className="text-2xs text-muted-foreground">Validating format & high-res boundaries</span>
                   </div>
                 ) : bannerUrl?.trim() ? (
                   <div className="w-full flex flex-col items-center space-y-3">
@@ -732,12 +737,12 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
 
                     {/* Metadata badge */}
                     <div className="flex flex-col items-center gap-1">
-                      <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-success/8 text-success border border-success/30">
+                      <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-2xs font-bold bg-success/8 text-success border border-success/30">
                         <ShieldCheck className="w-3 h-3 text-success" />
                         <span>Secure Server Hosted (1200x400 Header)</span>
                       </div>
                       {bannerMeta && (
-                        <p className="text-[10px] text-muted-foreground font-mono truncate max-w-[220px]">
+                        <p className="text-2xs text-muted-foreground font-mono truncate max-w-[220px]">
                           {bannerMeta.name} ({bannerMeta.size})
                         </p>
                       )}
@@ -770,7 +775,7 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                       <p className="text-xs font-bold text-foreground">
                         Select device banner from native file manager
                       </p>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                      <p className="text-2xs text-muted-foreground mt-0.5">
                         Recommended: 1200x400 • PNG, JPG, JPEG, WEBP, SVG (Max 5MB)
                       </p>
                     </div>
@@ -794,56 +799,32 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                   <span className="leading-tight">{bannerError}</span>
                 </div>
               )}
-            </div>
+            </Card>
 
             {/* Toggles & Visibility Card */}
-            <div className="bg-card p-5 rounded-2xl border border-border shadow-2xs space-y-4">
-              <h3 className="font-extrabold text-sm text-foreground">
+            <Card className="block p-5 space-y-4 gap-0 overflow-visible">
+              <h3 className="font-bold text-sm text-foreground">
                 Placement & Visibility Controls
               </h3>
 
               {/* Featured Hub Toggle Switch */}
               <div className="flex items-center justify-between p-3 rounded-xl bg-muted border border-border">
                 <div>
-                  <span className="font-extrabold text-xs text-foreground block">Featured Hub</span>
-                  <span className="text-[10px] text-muted-foreground">Show on homepage popular hub grid</span>
+                  <span className="font-bold text-xs text-foreground block">Featured Hub</span>
+                  <span className="text-2xs text-muted-foreground">Show on homepage popular hub grid</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsFeatured(!isFeatured)}
-                  className={`w-12 h-6 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                    isFeatured ? 'bg-primary' : 'bg-muted-foreground/30'
-                  }`}
-                >
-                  <div
-                    className={`bg-card w-5 h-5 rounded-full shadow-md transform transition-transform ${
-                      isFeatured ? 'translate-x-6' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
+                <Switch checked={isFeatured} onCheckedChange={setIsFeatured} aria-label="Featured" />
               </div>
 
               {/* Active Status Toggle Switch */}
               <div className="flex items-center justify-between p-3 rounded-xl bg-muted border border-border">
                 <div>
-                  <span className="font-extrabold text-xs text-foreground block">Active Status</span>
-                  <span className="text-[10px] text-muted-foreground">Visible for product assignments</span>
+                  <span className="font-bold text-xs text-foreground block">Active Status</span>
+                  <span className="text-2xs text-muted-foreground">Visible for product assignments</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsActive(!isActive)}
-                  className={`w-12 h-6 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                    isActive ? 'bg-primary' : 'bg-muted-foreground/30'
-                  }`}
-                >
-                  <div
-                    className={`bg-card w-5 h-5 rounded-full shadow-md transform transition-transform ${
-                      isActive ? 'translate-x-6' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
+                <Switch checked={isActive} onCheckedChange={setIsActive} aria-label="Active" />
               </div>
-            </div>
+            </Card>
 
             {/* Final Action Submission Card */}
             <div className="p-4 rounded-2xl bg-primary/6 border border-primary/30 space-y-3">
@@ -851,7 +832,7 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                 <ShieldCheck className="w-4 h-4 text-primary" />
                 <span>Ready to establish global category</span>
               </div>
-              <p className="text-[11px] text-muted-foreground leading-tight">
+              <p className="text-2xs text-muted-foreground leading-tight">
                 All metadata and URL slugs will be instantly indexed into the AR Market BD taxonomy.
               </p>
               <Button

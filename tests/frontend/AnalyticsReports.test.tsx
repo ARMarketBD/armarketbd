@@ -10,6 +10,7 @@ import {
   normalizeCssColorValue,
   sanitizeClonedDocumentColors,
 } from '../../src/utils/analyticsExport';
+import { openMenu } from './openMenu';
 
 // Mock Recharts ResponsiveContainer for jsdom compatibility
 vi.mock('recharts', async () => {
@@ -158,8 +159,8 @@ describe('Analytics & Reports Frontend Dashboard & RBAC', () => {
     });
 
     // Export CSV
-    fireEvent.click(screen.getByRole('button', { name: /Export Reports/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Export CSV Data/i }));
+    openMenu(screen.getByRole('button', { name: /Export Reports/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Export CSV Data/i }));
     expect(mockExportCsv).toHaveBeenCalledTimes(1);
   });
 

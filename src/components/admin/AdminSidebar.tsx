@@ -25,7 +25,6 @@ import {
   Globe,
   MessagesSquare,
   AlertTriangle,
-  Share2,
   Star,
   LogOut,
   ChevronDown,
@@ -118,9 +117,7 @@ export type AdminViewKey =
   | 'ip-number-api'
   | 'live-chat'
   | 'chat-settings'
-  | 'social-footer'
   | 'slider-settings'
-  | 'social-footer-links'
   | 'review-rating'
   | 'support-tickets'
   | 'communication-settings'
@@ -182,11 +179,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [seoExpanded, setSeoExpanded] = useState(
     activeView.startsWith('seo-') || activeView === 'website-seo'
-  );
-  const [socialFooterExpanded, setSocialFooterExpanded] = useState(
-    activeView === 'social-footer' ||
-      activeView === 'slider-settings' ||
-      activeView === 'social-footer-links'
   );
   const [levelExpanded, setLevelExpanded] = useState(
     activeView.startsWith('level-management')
@@ -476,7 +468,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   label: 'Confirmation Calls',
                   icon: PhoneCall,
                   badge: liveCallsCount > 0 ? liveCallsCount : undefined,
-                  badgeColor: 'bg-info text-info-foreground font-black animate-pulse shadow-xs',
+                  badgeColor: 'bg-info text-info-foreground font-bold animate-pulse shadow-xs',
                 },
               ]
             : []),
@@ -573,7 +565,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   label: 'Manage Sellers',
                   icon: Users,
                   badge: newSellersCount > 0 ? newSellersCount : undefined,
-                  badgeColor: 'bg-destructive text-destructive-foreground font-black animate-pulse shadow-xs',
+                  badgeColor: 'bg-destructive text-destructive-foreground font-bold animate-pulse shadow-xs',
                 },
               ]
             : []),
@@ -584,7 +576,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   label: 'Manage Customers',
                   icon: UserCheck,
                   badge: newCustomersCount > 0 ? newCustomersCount : undefined,
-                  badgeColor: 'bg-destructive text-destructive-foreground font-black animate-pulse shadow-xs',
+                  badgeColor: 'bg-destructive text-destructive-foreground font-bold animate-pulse shadow-xs',
                 },
               ]
             : []),
@@ -642,17 +634,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             ? [{ key: 'chat-settings' as AdminViewKey, label: 'Chat Settings', icon: Sliders }]
             : []),
           ...(canShow('social-footer')
-            ? [
-                {
-                  key: 'social-footer' as AdminViewKey,
-                  label: 'Social & Footer',
-                  icon: Share2,
-                  subItems: [
-                    { key: 'slider-settings' as AdminViewKey, label: 'Slider Settings', icon: Sliders },
-                    { key: 'social-footer-links' as AdminViewKey, label: 'Social & Footer Links', icon: Share2 },
-                  ],
-                },
-              ]
+            ? [{ key: 'slider-settings' as AdminViewKey, label: 'Slider Settings', icon: Sliders }]
             : []),
           ...(canShow('review-rating')
             ? [{ key: 'review-rating' as AdminViewKey, label: 'Review & Rating Settings', icon: Star }]
@@ -742,12 +724,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         if (next && !activeView.startsWith('seo-')) {
           onSelectView('seo-general-identity');
         }
-      } else if (item.key === 'social-footer') {
-        const next = !socialFooterExpanded;
-        setSocialFooterExpanded(next);
-        if (next && activeView !== 'slider-settings' && activeView !== 'social-footer-links') {
-          onSelectView('slider-settings');
-        }
       } else if (item.key === 'communication-settings') {
         const next = !communicationExpanded;
         setCommunicationExpanded(next);
@@ -812,7 +788,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
               className="pl-8"
             />
             {searchQuery && (
-              <Button
+              <Button aria-label="Clear"
                 type="button"
                 onClick={() => setSearchQuery('')}
                 variant="ghost" size="icon" className="absolute right-2.5 top-2"
@@ -828,7 +804,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           {filteredCategories.map((category) => (
             <div key={category.title}>
               {/* Category Heading in Light Cyan / Bluish Teal uppercase */}
-              <h3 className="px-2.5 text-[10px] font-black uppercase tracking-wider text-primary mb-1.5">
+              <h3 className="px-2.5 text-2xs font-bold uppercase tracking-wider text-primary mb-1.5">
                 {category.title}
               </h3>
               <div className="space-y-0.5">
@@ -841,8 +817,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                       ? levelExpanded || activeView.startsWith('level-management')
                       : item.key === 'website-seo'
                       ? seoExpanded
-                      : item.key === 'social-footer'
-                      ? socialFooterExpanded
                       : item.key === 'communication-settings'
                       ? communicationExpanded || activeView.startsWith('communication-')
                       : item.key === 'seller-deduction-management'
@@ -856,7 +830,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
                   return (
                     <div key={item.key}>
-                      <button
+                      <Button variant="plain" size="plain"
                         type="button"
                         onClick={() => handleItemClick(item)}
                         className={`w-full flex items-center justify-between px-2.5 py-2 text-xs font-medium transition-all group cursor-pointer ${
@@ -879,7 +853,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                         <div className="flex items-center gap-1.5 shrink-0">
                           {item.badge !== undefined && Number(item.badge) > 0 && (
                             <span
-                              className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${
+                              className={`px-1.5 py-0.5 text-2xs font-bold rounded-full ${
                                 item.badgeColor || 'bg-warning text-foreground'
                               }`}
                             >
@@ -897,7 +871,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                             </span>
                           )}
                         </div>
-                      </button>
+                      </Button>
 
                       {/* Expandable Sub-items (Website & SEO, Social & Footer) */}
                       {item.subItems && isExpanded && (
@@ -977,36 +951,36 @@ const AdminSidebarBrandHeader: React.FC<{ onCloseMobile: () => void }> = ({ onCl
                   className="max-h-7 w-auto max-w-full object-contain"
                 />
               </div>
-              <span className="text-[10px] px-1.5 py-0.5 font-bold bg-brand-foreground/20 text-brand-foreground rounded shrink-0 whitespace-nowrap">
+              <span className="text-2xs px-1.5 py-0.5 font-bold bg-brand-foreground/20 text-brand-foreground rounded shrink-0 whitespace-nowrap">
                 {badgeText}
               </span>
             </div>
-            <p className="text-[11px] text-brand-foreground/90 font-medium truncate">
+            <p className="text-2xs text-brand-foreground/90 font-medium truncate">
               {hubSubtitle}
             </p>
           </div>
         ) : (
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-card text-primary flex items-center justify-center font-black text-sm shadow-md shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-card text-primary flex items-center justify-center font-bold text-sm shadow-md shrink-0">
               AR
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-brand-foreground text-sm tracking-tight font-display truncate">
+                <span className="font-bold text-brand-foreground text-sm tracking-tight font-display truncate">
                   AR Market BD
                 </span>
-                <span className="text-[10px] px-1.5 py-0.5 font-bold bg-brand-foreground/20 text-brand-foreground rounded shrink-0 whitespace-nowrap">
+                <span className="text-2xs px-1.5 py-0.5 font-bold bg-brand-foreground/20 text-brand-foreground rounded shrink-0 whitespace-nowrap">
                   {badgeText}
                 </span>
               </div>
-              <p className="text-[11px] text-brand-foreground/90 font-medium truncate">
+              <p className="text-2xs text-brand-foreground/90 font-medium truncate">
                 {hubSubtitle}
               </p>
             </div>
           </div>
         )}
       </div>
-      <Button
+      <Button aria-label="Close"
         type="button"
         onClick={onCloseMobile}
         variant="ghost" size="icon-xs" className="lg:hidden"

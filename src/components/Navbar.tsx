@@ -23,6 +23,8 @@ import { ThemeToggle } from './ThemeToggle';
 import { Button } from './ui/button';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from './ui/input-group';
 import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
+import { NativeSelect, NativeSelectOption } from './ui/native-select';
+import { Input } from './ui/input';
 
 interface NavbarProps {
   cartCount: number;
@@ -190,7 +192,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     <>
     <header ref={headerRef} className="sticky top-0 z-40 w-full bg-card shadow-[0_2px_12px_rgba(0,128,128,0.06)] border-b border-border">
       {/* Top Banner Bar for Trust / Multi-Vendor highlight */}
-      <div className="bg-brand-accent text-brand-foreground text-[12px] py-1.5 px-4 sm:px-6 lg:px-8 hidden md:block">
+      <div className="bg-brand-accent text-brand-foreground text-xs py-1.5 px-4 sm:px-6 lg:px-8 hidden md:block">
         <div className="max-w-[1720px] mx-auto flex items-center justify-between">
           <div className="flex items-center gap-6">
             <span className="flex items-center gap-1.5">
@@ -244,7 +246,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               {mobileMenuOpen ? <X /> : <Menu />}
             </Button>
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() => onNavigatePage('home', '/')}
               className="flex items-center gap-2.5 group text-left cursor-pointer"
@@ -264,20 +266,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
                   <div className="flex flex-col">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xl font-black tracking-tight text-foreground group-hover:text-primary transition-colors leading-none font-display">
+                      <span className="text-xl font-bold tracking-tight text-foreground group-hover:text-primary transition-colors leading-none font-display">
                         AR <span className="text-primary">Market BD</span>
                       </span>
                     </div>
-                    <span className="hidden md:block text-[10px] uppercase font-semibold text-muted-foreground tracking-wider mt-0.5">
+                    <span className="hidden md:block text-2xs uppercase font-semibold text-muted-foreground tracking-wider mt-0.5">
                       Multi-Vendor Marketplace
                     </span>
-                    <span className="block md:hidden text-[10px] font-semibold text-muted-foreground tracking-normal mt-0.5">
+                    <span className="block md:hidden text-2xs font-semibold text-muted-foreground tracking-normal mt-0.5">
                       Buy • Sell • Grow Together
                     </span>
                   </div>
                 </>
               )}
-            </button>
+            </Button>
           </div>
 
           {/* Large Search Bar in the Middle */}
@@ -285,19 +287,19 @@ export const Navbar: React.FC<NavbarProps> = ({
             <form onSubmit={handleSearchSubmit}>
               <InputGroup className="h-11">
                 <InputGroupAddon className="self-stretch border-r border-border py-0 pr-0">
-                  <select
+                  <NativeSelect
                     aria-label="Search in"
                     value={selectedCategory}
                     onChange={(e) => setSelectedCategory(e.target.value)}
-                    className="h-full bg-transparent pr-2 text-xs font-semibold text-foreground outline-none dark:bg-card"
+                    size="sm"
                   >
-                    <option value="All">All Segments</option>
-                    <option value="Retail">Retail Store</option>
-                    <option value="Wholesale">Wholesale (B2B)</option>
-                    <option value="Import">Direct Imports</option>
-                    <option value="Fashion">Fashion</option>
-                    <option value="Electronics">Electronics</option>
-                  </select>
+                    <NativeSelectOption value="All">All Segments</NativeSelectOption>
+                    <NativeSelectOption value="Retail">Retail Store</NativeSelectOption>
+                    <NativeSelectOption value="Wholesale">Wholesale (B2B)</NativeSelectOption>
+                    <NativeSelectOption value="Import">Direct Imports</NativeSelectOption>
+                    <NativeSelectOption value="Fashion">Fashion</NativeSelectOption>
+                    <NativeSelectOption value="Electronics">Electronics</NativeSelectOption>
+                  </NativeSelect>
                 </InputGroupAddon>
                 <InputGroupInput
                   type="text"
@@ -321,7 +323,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Right Icons: Wishlist, Cart, User on Desktop; Cart, Account, 3-bar Menu on Mobile */}
           <div className="flex items-center gap-1.5 sm:gap-3">
             {/* Desktop Wishlist Icon */}
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={onOpenWishlist}
               className="md:order-1 relative p-2.5 text-foreground hover:text-primary hover:bg-primary/5 rounded-xl transition-colors cursor-pointer hidden md:flex flex-col items-center"
@@ -329,17 +331,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Heart className="w-5 h-5" />
               {wishlistCount > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 bg-destructive text-destructive-foreground text-[10px] font-bold rounded-full flex items-center justify-center tabular-nums shadow-xs">
+                <span className="absolute top-1 right-1 w-4 h-4 bg-destructive text-destructive-foreground text-2xs font-bold rounded-full flex items-center justify-center tabular-nums shadow-xs">
                   {wishlistCount}
                 </span>
               )}
-              <span className="text-[10px] font-medium text-muted-foreground mt-0.5">
+              <span className="text-2xs font-medium text-muted-foreground mt-0.5">
                 Wishlist
               </span>
-            </button>
+            </Button>
 
             {/* Cart Icon (1st action icon on Mobile; 2nd on Desktop) */}
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={onOpenCart}
               aria-label="Cart"
@@ -347,19 +349,19 @@ export const Navbar: React.FC<NavbarProps> = ({
               title="Cart"
             >
               <ShoppingCart className="size-5" />
-              <span className="absolute -top-1 -right-1 md:top-1 md:right-1 min-w-4 h-4 px-1 bg-destructive text-destructive-foreground text-[10px] font-bold rounded-full flex items-center justify-center tabular-nums shadow-xs">
+              <span className="absolute -top-1 -right-1 md:top-1 md:right-1 min-w-4 h-4 px-1 bg-destructive text-destructive-foreground text-2xs font-bold rounded-full flex items-center justify-center tabular-nums shadow-xs">
                 {cartCount > 0 ? cartCount : 2}
               </span>
-              <span className="text-[10px] font-medium text-muted-foreground hidden md:block mt-0.5">
+              <span className="text-2xs font-medium text-muted-foreground hidden md:block mt-0.5">
                 Cart
               </span>
-            </button>
+            </Button>
 
             <ThemeToggle className="order-1 md:order-2" />
 
             {/* Mobile Account Icon (2nd action icon on Mobile, right after Cart) */}
             <div ref={accountContainerRef} className="order-2 md:hidden relative">
-              <button
+              <Button variant="plain" size="plain"
                 type="button"
                 onClick={() => {
                   if (!user) {
@@ -408,7 +410,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 ) : (
                   <User className="w-5 h-5 text-foreground" />
                 )}
-              </button>
+              </Button>
 
               {!user && mobileAccountMenuOpen && (
                 <div
@@ -445,7 +447,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Desktop User Icon / Account button */}
             {user ? (
-              <button
+              <Button variant="plain" size="plain"
                 type="button"
                 onClick={() => {
                   if (user.role === 'admin') {
@@ -472,7 +474,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     {user.role === 'seller' && <SellerLevelBadge sellerId={user.id} size="xs" />}
                     {user.two_factor_enabled && <Lock className="w-2.5 h-2.5 text-primary" />}
                   </span>
-                  <span className="text-[10px] text-muted-foreground leading-tight font-mono">
+                  <span className="text-2xs text-muted-foreground leading-tight font-mono">
                     {user.role === 'buyer'
                       ? (user.customer_id || 'Customer')
                       : user.role === 'seller'
@@ -480,7 +482,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       : 'Super Admin'}
                   </span>
                 </div>
-              </button>
+              </Button>
             ) : (
               <div className="hidden md:flex md:order-3 items-center gap-2">
                 <Button
@@ -513,7 +515,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="relative flex items-center rounded-full border border-border bg-muted hover:bg-card focus-within:bg-card focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/15 transition-all overflow-hidden"
           >
             <Search className="w-4 h-4 text-muted-foreground ml-4 shrink-0 pointer-events-none" />
-            <input
+            <Input
               type="text"
               value={searchQuery}
               onChange={(e) => {
@@ -521,7 +523,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onSearch(e.target.value, selectedCategory);
               }}
               placeholder="Search products, brands..."
-              className="w-full pl-2.5 pr-4 py-2.5 text-xs text-foreground placeholder:text-muted-foreground bg-transparent focus:outline-none"
+              className="h-auto border-0 px-0 shadow-none focus-visible:ring-0 dark:bg-transparent w-full pl-2.5 pr-4 py-2.5 text-xs text-foreground placeholder:text-muted-foreground bg-transparent focus:outline-none"
             />
           </form>
         </div>
@@ -550,7 +552,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   (link.id === 'home' && (activePage === '' || activePage === 'home')) ||
                   (link.id === 'blog' && activePage === 'blog-detail');
                 return (
-                  <button
+                  <Button variant="plain" size="plain"
                     key={link.id}
                     type="button"
                     onClick={() => {
@@ -558,7 +560,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     }}
                     className={`shrink-0 px-3 sm:px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                       isActive
-                        ? 'text-primary bg-card font-black shadow-md'
+                        ? 'text-primary bg-card font-bold shadow-md'
                         : link.isSpecial
                         ? 'text-brand-foreground bg-primary/30 hover:bg-primary/50 border border-brand-foreground/30 shadow-2xs'
                         : 'text-brand-foreground/90 hover:text-brand-foreground hover:bg-brand-foreground/15 border border-transparent'
@@ -571,7 +573,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <span className={`w-1.5 h-1.5 rounded-full ${link.dotColor === 'bg-primary' ? 'bg-brand-foreground/70' : link.dotColor} inline-block`} />
                     )}
                     <span>{link.label}</span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -608,7 +610,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shadow-2xs">
                 <Store className="w-4 h-4 text-primary-foreground" />
               </div>
-              <span className="text-sm font-black tracking-tight text-foreground">
+              <span className="text-sm font-bold tracking-tight text-foreground">
                 AR <span className="text-primary">Market BD</span>
               </span>
             </div>

@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, ArrowLeft, CheckCircle2, Clock, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Input } from './ui/input';
+import { Button } from './ui/button';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from './ui/empty';
 
 interface OtpInputBoxesProps {
   title?: string;
@@ -147,18 +150,22 @@ export const OtpInputBoxes: React.FC<OtpInputBoxesProps> = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="p-4 rounded-2xl bg-primary/6 border border-primary/30 text-center space-y-1.5">
-        <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center mx-auto shadow-xs">
-          <ShieldCheck className="w-5 h-5" />
-        </div>
-        <h3 className="text-sm font-bold text-foreground">{title}</h3>
-        <p className="text-xs text-muted-foreground">{subtitle}</p>
-        {phoneMasked && (
+      <Empty className="rounded-2xl border border-primary/30">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<ShieldCheck />
+</EmptyMedia>
+<EmptyTitle>{title}</EmptyTitle>
+<EmptyDescription>{subtitle}</EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+{phoneMasked && (
           <p className="text-xs font-mono font-bold text-primary">
             Sent to: {phoneMasked}
           </p>
         )}
-      </div>
+</EmptyContent>
+</Empty>
 
       {errorMessage && (
         <div className="p-3 bg-destructive/8 border border-destructive/30 text-destructive rounded-xl text-xs flex items-start gap-2">
@@ -180,7 +187,7 @@ export const OtpInputBoxes: React.FC<OtpInputBoxesProps> = ({
         </label>
         <div className="flex items-center justify-center gap-2 sm:gap-2.5" onPaste={handlePaste}>
           {digits.map((digit, idx) => (
-            <input
+            <Input
               key={idx}
               ref={(el) => {
                 inputRefs.current[idx] = el;
@@ -200,7 +207,7 @@ export const OtpInputBoxes: React.FC<OtpInputBoxesProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center justify-between text-[11px] text-muted-foreground px-1">
+      <div className="flex items-center justify-between text-2xs text-muted-foreground px-1">
         <span className="inline-flex items-center gap-1 font-medium tabular-nums">
           <Clock className="w-3.5 h-3.5 text-primary" />
           {expirySecondsLeft > 0
@@ -208,7 +215,7 @@ export const OtpInputBoxes: React.FC<OtpInputBoxesProps> = ({
             : 'OTP expired — please resend'}
         </span>
 
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={handleResendClick}
           disabled={cooldownLeft > 0 || resending}
@@ -220,26 +227,26 @@ export const OtpInputBoxes: React.FC<OtpInputBoxesProps> = ({
             : cooldownLeft > 0
             ? `Resend in ${cooldownLeft}s`
             : 'Resend OTP'}
-        </button>
+        </Button>
       </div>
 
-      <button
+      <Button variant="plain" size="plain"
         type="submit"
         disabled={loading || code.length !== 6 || expirySecondsLeft === 0}
         className="w-full py-3 px-4 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs sm:text-sm rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {loading ? 'Verifying OTP...' : submitLabel}
-      </button>
+      </Button>
 
       {onBack && (
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={onBack}
           className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer pt-1"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>
-        </button>
+        </Button>
       )}
     </form>
   );

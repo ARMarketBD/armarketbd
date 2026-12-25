@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { OptimizedImage } from '../components/OptimizedImage';
 import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Textarea } from '../components/ui/textarea';
 
 export interface MentionUser {
   id: string;
@@ -260,7 +262,7 @@ export const MentionInput: React.FC<MentionInputProps> = ({
   return (
     <div className="relative w-full">
       {isSingleLine ? (
-        <input
+        <Input aria-label={placeholder}
           ref={inputRef as React.RefObject<HTMLInputElement>}
           type="text"
           value={value}
@@ -273,7 +275,7 @@ export const MentionInput: React.FC<MentionInputProps> = ({
           className={className}
         />
       ) : (
-        <textarea
+        <Textarea aria-label={placeholder}
           ref={inputRef as React.RefObject<HTMLTextAreaElement>}
           value={value}
           onChange={handleInputChange}
@@ -295,15 +297,15 @@ export const MentionInput: React.FC<MentionInputProps> = ({
           aria-label="User mention suggestions"
           className={`absolute ${positionClasses} bg-card border border-border rounded-xl shadow-2xl max-h-56 overflow-y-auto z-[90]`}
         >
-          <div className="p-2.5 text-[10px] font-bold text-muted-foreground uppercase tracking-wider border-b border-border flex items-center justify-between bg-muted rounded-t-xl sticky top-0 backdrop-blur-xs">
+          <div className="p-2.5 text-2xs font-bold text-muted-foreground uppercase tracking-wider border-b border-border flex items-center justify-between bg-muted rounded-t-xl sticky top-0 backdrop-blur-xs">
             <span className="flex items-center gap-1.5 text-primary">
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
               Mention User or Merchant
             </span>
-            <span className="text-[9px] text-muted-foreground font-normal">Press Enter or click to choose</span>
+            <span className="text-2xs text-muted-foreground font-normal">Press Enter or click to choose</span>
           </div>
           {filteredUsers.slice(0, 6).map((u, idx) => (
-            <button
+            <Button variant="plain" size="plain"
               key={u.id}
               type="button"
               role="option"
@@ -326,9 +328,9 @@ export const MentionInput: React.FC<MentionInputProps> = ({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-bold truncate">{u.store_name || u.name}</div>
-                <div className="text-[10px] text-muted-foreground capitalize">{u.role}</div>
+                <div className="text-2xs text-muted-foreground capitalize">{u.role}</div>
               </div>
-            </button>
+            </Button>
           ))}
         </div>
       )}

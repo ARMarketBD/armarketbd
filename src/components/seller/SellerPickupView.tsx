@@ -3,6 +3,7 @@ import { MapPin } from 'lucide-react';
 import { courierApi, PickupDetails } from '../../services/courierApi';
 import { PickupDetailsForm } from '../PickupDetailsForm';
 import { Button } from '../ui/button';
+import { Card } from '../ui/card';
 
 export const SellerPickupView: React.FC<{ onShowToast: (msg: string) => void }> = ({ onShowToast }) => {
   const [pickup, setPickup] = useState<PickupDetails | null>(null);
@@ -16,9 +17,9 @@ export const SellerPickupView: React.FC<{ onShowToast: (msg: string) => void }> 
   }, []);
 
   return (
-    <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-5 max-w-3xl">
+    <Card className="block p-5 sm:p-6 space-y-5 max-w-3xl gap-0 overflow-visible">
       <div>
-        <h2 className="text-base font-extrabold text-foreground flex items-center gap-2">
+        <h2 className="text-base font-bold text-foreground flex items-center gap-2">
           <MapPin className="w-5 h-5 text-primary" />
           Pickup details
         </h2>
@@ -42,7 +43,7 @@ export const SellerPickupView: React.FC<{ onShowToast: (msg: string) => void }> 
           />
         </>
       )}
-    </div>
+    </Card>
   );
 };
 

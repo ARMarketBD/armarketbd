@@ -2,6 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { UploadCloud, X, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { KYC_MAX_FILE_BYTES, isStrictKycImageFile } from '../services/imageUploadService';
 import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Card } from './ui/card';
+import { Badge } from './ui/badge';
+import { Spinner } from './ui/spinner';
 
 interface KycFileUploadProps {
   label: string;
@@ -216,12 +220,12 @@ export const KycFileUpload: React.FC<KycFileUploadProps> = ({
           {label} {required && <span className="text-destructive">*</span>}
         </label>
         {aspectHint && (
-          <span className="text-[10px] text-muted-foreground font-medium">{aspectHint}</span>
+          <span className="text-2xs text-muted-foreground font-medium">{aspectHint}</span>
         )}
       </div>
 
       {/* Hidden native input enforcing JPG, JPEG, PNG, WebP, and AVIF */}
-      <input
+      <Input
         ref={fileInputRef}
         type="file"
         accept="image/jpeg,image/jpg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif"
@@ -246,7 +250,7 @@ export const KycFileUpload: React.FC<KycFileUploadProps> = ({
         >
           <div className="w-10 h-10 rounded-xl bg-primary/8 text-primary flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
             {isUploading ? (
-              <Loader2 className="w-5 h-5 text-primary animate-spin" />
+              <Spinner className="w-5 h-5 text-primary" />
             ) : (
               <UploadCloud className="w-5 h-5 text-primary" />
             )}
@@ -262,12 +266,12 @@ export const KycFileUpload: React.FC<KycFileUploadProps> = ({
                 </>
               )}
             </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">{helperText}</p>
+            <p className="text-2xs text-muted-foreground mt-0.5">{helperText}</p>
           </div>
         </div>
       ) : (
         /* When image is uploaded -> Live Preview with Close/Delete button */
-        <div className="relative rounded-2xl border border-border bg-card p-3 shadow-2xs group">
+        <Card className="block relative p-3 group gap-0 overflow-visible">
           {/* Top-Right Prominent Close / Delete Button */}
           <Button
             type="button"
@@ -295,7 +299,7 @@ export const KycFileUpload: React.FC<KycFileUploadProps> = ({
             />
             {isUploading && (
               <div className="absolute inset-0 bg-card/80 backdrop-blur-2xs flex items-center justify-center gap-2 text-xs font-bold text-primary">
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Spinner className="w-4 h-4" />
                 <span>Converting to private AVIF...</span>
               </div>
             )}
@@ -303,18 +307,18 @@ export const KycFileUpload: React.FC<KycFileUploadProps> = ({
 
           {/* Preview Details & Status */}
           <div className="mt-2.5 flex items-center justify-between text-xs gap-2">
-            <div className="flex items-center gap-1.5 text-success font-bold text-[11px] min-w-0">
+            <div className="flex items-center gap-1.5 text-success font-bold text-2xs min-w-0">
               <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0" />
               <span className="truncate max-w-[180px]">
                 {fileDetails ? fileDetails.name : 'Image uploaded ready'}
               </span>
               {fileDetails?.format && (
-                <span className="px-1.5 py-0.5 rounded bg-primary/8 text-primary border border-primary/30 text-[9px] font-extrabold shrink-0">
+                <Badge variant="soft" className="shrink-0">
                   {fileDetails.format}
-                </span>
+                </Badge>
               )}
               {fileDetails?.size && (
-                <span className="text-[10px] text-muted-foreground font-medium shrink-0">
+                <span className="text-2xs text-muted-foreground font-medium shrink-0">
                   ({fileDetails.size})
                 </span>
               )}
@@ -329,7 +333,7 @@ export const KycFileUpload: React.FC<KycFileUploadProps> = ({
               Change Photo
             </Button>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Error message */}

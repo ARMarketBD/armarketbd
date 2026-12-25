@@ -2,6 +2,7 @@ import React from 'react';
 import { Store } from 'lucide-react';
 import { FooterLegalLinkItem } from '../services/brandingService';
 import { RichContentRenderer } from '../components/RichContentRenderer';
+import { Card } from '../components/ui/card';
 
 interface AboutPageProps {
   customLink?: FooterLegalLinkItem | null;
@@ -15,7 +16,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ customLink, onNavigatePage
   return (
     <div className="py-8 bg-muted/40 min-h-[calc(100vh-200px)]">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-card rounded-3xl border border-border p-8 sm:p-12 shadow-xs">
+        <Card className="block p-8 sm:p-12 gap-0 overflow-visible">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-12 h-12 rounded-2xl bg-primary/8 text-primary flex items-center justify-center font-bold text-2xl shadow-xs">
               <Store className="w-6 h-6 text-primary" />
@@ -75,7 +76,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ customLink, onNavigatePage
               </p>
             </div>
           )}
-        </div>
+        </Card>
       </div>
     </div>
   );

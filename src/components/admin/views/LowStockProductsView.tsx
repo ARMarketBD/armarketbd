@@ -23,6 +23,9 @@ import { cn } from '../../../lib/utils';
 import { Input } from '../../ui/input';
 import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Card } from '../../ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyContent, EmptyDescription } from '../../ui/empty';
+import { Badge } from '../../ui/badge';
 
 interface LowStockProductsViewProps {
   onShowToast: (msg: string) => void;
@@ -171,13 +174,13 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-card rounded-3xl border border-border p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div className="flex items-start gap-3">
           <div className="w-11 h-11 rounded-2xl bg-warning/8 text-warning border border-warning/30 flex items-center justify-center shrink-0">
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-lg sm:text-xl font-black text-foreground font-display">
+            <h1 className="text-lg sm:text-xl font-bold text-foreground font-display">
               Low Stock Products
             </h1>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -194,55 +197,55 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
           <RefreshCw data-icon="inline-start" className={cn(isLoading ? 'animate-spin' : '')} />
           <span>Refresh Inventory</span>
         </Button>
-      </div>
+      </Card>
 
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-card rounded-2xl border border-border p-4 shadow-2xs flex items-center justify-between">
+        <Card className="p-4 flex items-center justify-between flex-row gap-0 overflow-visible">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
               Low Stock Items (&le; {LOW_STOCK_THRESHOLD})
             </p>
-            <p className="text-2xl font-black text-foreground mt-1 tabular-nums">
+            <p className="text-2xl font-bold text-foreground mt-1 tabular-nums">
               {summary.lowStockCount}
             </p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-warning/8 text-warning border border-warning/30 flex items-center justify-center">
             <Package className="w-5 h-5" />
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-card rounded-2xl border border-border p-4 shadow-2xs flex items-center justify-between">
+        <Card className="p-4 flex items-center justify-between flex-row gap-0 overflow-visible">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
               Critical Stock (&le; 3 units)
             </p>
-            <p className="text-2xl font-black text-destructive mt-1 tabular-nums">
+            <p className="text-2xl font-bold text-destructive mt-1 tabular-nums">
               {summary.criticalCount}
             </p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-destructive/8 text-destructive border border-destructive/30 flex items-center justify-center">
             <BellRing className="w-5 h-5" />
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-card rounded-2xl border border-border p-4 shadow-2xs flex items-center justify-between">
+        <Card className="p-4 flex items-center justify-between flex-row gap-0 overflow-visible">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
               Auto-Hidden Out of Stock
             </p>
-            <p className="text-2xl font-black text-foreground mt-1 tabular-nums">
+            <p className="text-2xl font-bold text-foreground mt-1 tabular-nums">
               {summary.outOfStockCount}
             </p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-muted text-muted-foreground border border-border flex items-center justify-center">
             <AlertTriangle className="w-5 h-5" />
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="bg-card rounded-2xl border border-border p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <Card className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 overflow-visible">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <Input
@@ -283,43 +286,51 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
             <NativeSelectOption value="importer">Importer</NativeSelectOption>
           </NativeSelect>
         </div>
-      </div>
+      </Card>
 
       {/* Main Content */}
       {errorMsg ? (
-        <div className="bg-card rounded-2xl border border-destructive/30 p-8 text-center space-y-3">
-          <AlertTriangle className="w-8 h-8 text-destructive mx-auto" />
-          <p className="text-sm font-bold text-foreground">{errorMsg}</p>
-          <Button
+        <Empty className="bg-card rounded-2xl border border-destructive/30">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<AlertTriangle />
+</EmptyMedia>
+<EmptyTitle>{errorMsg}</EmptyTitle>
+</EmptyHeader>
+<EmptyContent>
+<Button
             type="button"
             onClick={() => loadLowStockProducts(true)}
           >
             Retry
           </Button>
-        </div>
+</EmptyContent>
+</Empty>
       ) : isLoading ? (
-        <div className="bg-card rounded-2xl border border-border p-12 text-center space-y-3">
+        <Card className="block p-12 text-center space-y-3 gap-0 overflow-visible">
           <RefreshCw className="w-7 h-7 text-primary animate-spin mx-auto" />
           <p className="text-xs font-bold text-muted-foreground">Scanning live product inventory...</p>
-        </div>
+        </Card>
       ) : filteredProducts.length === 0 ? (
-        <div className="bg-card rounded-2xl border border-border p-12 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto border border-primary/30">
-            <CheckCircle2 className="w-6 h-6" />
-          </div>
-          <h3 className="text-base font-bold text-foreground">
+        <Empty className="bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<CheckCircle2 />
+</EmptyMedia>
+<EmptyTitle>
             {products.length === 0
               ? 'All Active Products Have Healthy Stock'
               : 'No Low Stock Products Match Your Filter'}
-          </h3>
-          <p className="text-xs text-muted-foreground max-w-md mx-auto">
+          </EmptyTitle>
+<EmptyDescription>
             {products.length === 0
               ? `No live products currently have stock between 1 and ${LOW_STOCK_THRESHOLD} units.`
               : 'Try clearing your search query or switching filters.'}
-          </p>
-        </div>
+          </EmptyDescription>
+</EmptyHeader>
+</Empty>
       ) : (
-        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
+        <Card className="block overflow-hidden gap-0 py-0">
           {/* Desktop Table */}
           <div className="hidden lg:block overflow-x-auto">
             <Table>
@@ -356,7 +367,7 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
                             <p className="font-bold text-foreground leading-snug line-clamp-2">
                               {item.title}
                             </p>
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[11px] text-muted-foreground">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-2xs text-muted-foreground">
                               <span className="font-mono">{item.sku || item.id}</span>
                               <span>&middot;</span>
                               <span className="font-semibold text-primary">{item.category}</span>
@@ -372,7 +383,7 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
                       {/* Remaining Stock */}
                       <TableCell className="align-top whitespace-normal">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold border tabular-nums ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border tabular-nums ${
                             isCritical
                               ? 'bg-destructive/8 text-destructive border-destructive/30'
                               : 'bg-warning/8 text-warning border-warning/30'
@@ -381,7 +392,7 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
                           <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                           <span>{item.stock} left</span>
                         </span>
-                        <p className="text-[10px] font-semibold text-muted-foreground mt-1">
+                        <p className="text-2xs font-semibold text-muted-foreground mt-1">
                           {isCritical ? 'Critical low stock' : `Threshold <= ${LOW_STOCK_THRESHOLD}`}
                         </p>
                       </TableCell>
@@ -393,21 +404,21 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
                             <Store className="w-3.5 h-3.5 text-primary shrink-0" />
                             <span>{item.store_name}</span>
                           </div>
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-muted-foreground">
                             <span className="inline-flex items-center gap-1">
                               <User className="w-3 h-3 text-muted-foreground" />
                               {item.seller_name}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded bg-muted border border-border text-[10px] font-bold text-foreground">
+                            <Badge variant="secondary" >
                               {item.business_type}
-                            </span>
+                            </Badge>
                             {item.shop_id && (
-                              <span className="font-mono text-[10px] text-muted-foreground">
+                              <span className="font-mono text-2xs text-muted-foreground">
                                 {item.shop_id}
                               </span>
                             )}
                           </div>
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-2xs text-muted-foreground">
                             {item.seller_phone && (
                               <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                                 <Phone className="w-3 h-3 text-muted-foreground" />
@@ -426,7 +437,7 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
 
                       {/* Notification Log */}
                       <TableCell className="align-top whitespace-normal">
-                        <div className="space-y-1 text-[11px]">
+                        <div className="space-y-1 text-2xs">
                           <p className="font-semibold text-foreground">
                             {formatTimestamp(item.last_notified_at)}
                           </p>
@@ -454,7 +465,7 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
                             <span>{isSending ? 'Sending...' : 'Send Notification'}</span>
                           </Button>
                         ) : (
-                          <span className="text-[11px] font-semibold text-muted-foreground">View Only</span>
+                          <span className="text-2xs font-semibold text-muted-foreground">View Only</span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -488,13 +499,13 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
                         <h3 className="text-xs font-bold text-foreground leading-snug">
                           {item.title}
                         </h3>
-                        <p className="text-[11px] text-muted-foreground mt-0.5 font-mono">
+                        <p className="text-2xs text-muted-foreground mt-0.5 font-mono">
                           {item.sku || item.id} &middot; ৳{item.price.toLocaleString('en-BD')}
                         </p>
                       </div>
                     </div>
                     <span
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border shrink-0 tabular-nums ${
+                      className={`px-2.5 py-1 rounded-lg text-2xs font-bold border shrink-0 tabular-nums ${
                         isCritical
                           ? 'bg-destructive/8 text-destructive border-destructive/30'
                           : 'bg-warning/8 text-warning border-warning/30'
@@ -504,15 +515,15 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
                     </span>
                   </div>
 
-                  <div className="bg-muted rounded-xl border border-border p-3 space-y-1 text-[11px]">
+                  <div className="bg-muted rounded-xl border border-border p-3 space-y-1 text-2xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-foreground flex items-center gap-1.5">
                         <Store className="w-3.5 h-3.5 text-primary" />
                         {item.store_name}
                       </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-card border border-border text-foreground">
+                      <Badge variant="outline" >
                         {item.business_type}
-                      </span>
+                      </Badge>
                     </div>
                     <p className="text-muted-foreground">
                       {item.seller_name} {item.shop_id ? `(${item.shop_id})` : ''}
@@ -524,7 +535,7 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
                   </div>
 
                   <div className="flex items-center justify-between gap-3 pt-1">
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-2xs text-muted-foreground">
                       Last alert: <span className="font-semibold text-foreground">{formatTimestamp(item.last_notified_at)}</span>
                     </div>
                     {canEdit ? (
@@ -541,7 +552,7 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
                         <span>{isSending ? 'Sending...' : 'Send Notification'}</span>
                       </Button>
                     ) : (
-                      <span className="text-[11px] font-semibold text-muted-foreground">View Only</span>
+                      <span className="text-2xs font-semibold text-muted-foreground">View Only</span>
                     )}
                   </div>
                 </div>
@@ -559,7 +570,7 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
             itemLabel="low stock products"
             hideWhenEmpty
           />
-        </div>
+        </Card>
       )}
     </div>
   );

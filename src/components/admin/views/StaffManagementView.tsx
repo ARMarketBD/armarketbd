@@ -40,6 +40,9 @@ import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { Textarea } from '../../ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Label } from '../../ui/label';
 
 interface StaffManagementViewProps {
   onShowToast: (msg: string) => void;
@@ -508,13 +511,13 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-card rounded-2xl border border-border p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <Card className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-visible">
         <div className="flex items-start gap-3">
           <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
             <UserCog className="w-6 h-6 text-primary" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-foreground tracking-tight">
+            <h2 className="text-lg font-bold text-foreground tracking-tight">
               Staff Management
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -533,30 +536,30 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
             Add Staff Member
           </Button>
         )}
-      </div>
+      </Card>
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-card rounded-xl border border-border p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Total Staff</p>
-          <p className="text-2xl font-black text-foreground mt-1">{counts.total}</p>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-success">Active</p>
-          <p className="text-2xl font-black text-success mt-1">{counts.active}</p>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-warning">Suspended</p>
-          <p className="text-2xl font-black text-warning mt-1">{counts.suspended}</p>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-destructive">Banned</p>
-          <p className="text-2xl font-black text-destructive mt-1">{counts.banned}</p>
-        </div>
+        <Card className="block p-4 gap-0 overflow-visible">
+          <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Total Staff</p>
+          <p className="text-2xl font-bold text-foreground mt-1">{counts.total}</p>
+        </Card>
+        <Card className="block p-4 gap-0 overflow-visible">
+          <p className="text-2xs font-bold uppercase tracking-wider text-success">Active</p>
+          <p className="text-2xl font-bold text-success mt-1">{counts.active}</p>
+        </Card>
+        <Card className="block p-4 gap-0 overflow-visible">
+          <p className="text-2xs font-bold uppercase tracking-wider text-warning">Suspended</p>
+          <p className="text-2xl font-bold text-warning mt-1">{counts.suspended}</p>
+        </Card>
+        <Card className="block p-4 gap-0 overflow-visible">
+          <p className="text-2xs font-bold uppercase tracking-wider text-destructive">Banned</p>
+          <p className="text-2xl font-bold text-destructive mt-1">{counts.banned}</p>
+        </Card>
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-card rounded-xl border border-border p-3.5 flex flex-col md:flex-row items-stretch md:items-center gap-3">
+      <Card className="p-3.5 flex flex-col md:flex-row items-stretch md:items-center gap-3 overflow-visible">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5" />
           <Input
@@ -567,7 +570,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
             className="pl-9"
           />
         </div>
-        <NativeSelect
+        <NativeSelect aria-label="All Roles"
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
         >
@@ -578,7 +581,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <NativeSelect
+        <NativeSelect aria-label="All Statuses"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
         >
@@ -587,10 +590,10 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
           <NativeSelectOption value="suspended">Suspended</NativeSelectOption>
           <NativeSelectOption value="banned">Banned</NativeSelectOption>
         </NativeSelect>
-      </div>
+      </Card>
 
       {/* Directory Table */}
-      <div className="bg-card rounded-3xl border border-border shadow-2xs">
+      <Card className="block gap-0 py-0 overflow-visible">
         {loading ? (
           <div className="p-12 text-center text-xs text-muted-foreground">Loading staff accounts...</div>
         ) : filteredStaff.length === 0 ? (
@@ -624,7 +627,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                               alt={member.name}
                               className="w-full h-full object-cover"
                               fallback={
-                                <span className="text-xs font-extrabold text-primary">
+                                <span className="text-xs font-bold text-primary">
                                   {member.name.charAt(0).toUpperCase()}
                                 </span>
                               }
@@ -634,37 +637,37 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                             <p className="font-bold text-foreground flex items-center gap-1.5">
                               <span>{member.name}</span>
                               {member.is_super_admin_protected && (
-                                <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-primary text-primary-foreground inline-flex items-center gap-1">
+                                <Badge >
                                   <Lock className="w-2.5 h-2.5" />
                                   Protected
-                                </span>
+                                </Badge>
                               )}
                             </p>
-                            <p className="text-[11px] text-muted-foreground">{member.designation || member.role_name}</p>
+                            <p className="text-2xs text-muted-foreground">{member.designation || member.role_name}</p>
                           </div>
                         </div>
                       </TableCell>
 
                       <TableCell className="whitespace-normal">
-                        <span className="font-mono text-[11px] font-bold text-primary bg-primary/8 px-2 py-0.5 rounded border border-primary/30 inline-block mb-1">
+                        <Badge variant="soft" className="font-mono mb-1">
                           {member.employee_id || (member.is_super_admin_protected ? 'SUPER-ADMIN' : 'Unassigned')}
-                        </span>
-                        <p className="text-[11px] text-foreground">{member.email}</p>
-                        {member.phone && <p className="text-[11px] text-muted-foreground">{member.phone}</p>}
+                        </Badge>
+                        <p className="text-2xs text-foreground">{member.email}</p>
+                        {member.phone && <p className="text-2xs text-muted-foreground">{member.phone}</p>}
                       </TableCell>
 
                       <TableCell className="whitespace-normal">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary/8 text-primary border border-primary/20">
+                          <Badge variant="soft" >
                             {member.role_name}
-                          </span>
+                          </Badge>
                           {hasOverrides && (
-                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-warning/8 text-warning border border-warning/30">
+                            <Badge variant="warning" >
                               +{member.individual_permissions_add.length} / -{member.individual_permissions_revoke.length} Override
-                            </span>
+                            </Badge>
                           )}
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-1">
+                        <p className="text-2xs text-muted-foreground mt-1">
                           {member.is_super_admin_protected
                             ? `${ALL_GRANULAR_PERMISSION_KEYS.length} / ${ALL_GRANULAR_PERMISSION_KEYS.length} permissions`
                             : `${member.effective_permissions.length} granular permissions`}
@@ -673,27 +676,27 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
 
                       <TableCell className="whitespace-normal">
                         {member.account_status === 'active' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-success/8 text-success border border-success/30">
+                          <Badge variant="success" >
                             <CheckCircle2 className="w-3 h-3" />
                             Active
-                          </span>
+                          </Badge>
                         )}
                         {member.account_status === 'suspended' && (
                           <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-warning/8 text-warning border border-warning/30">
+                            <Badge variant="warning" >
                               <Clock className="w-3 h-3" />
                               Suspended
-                            </span>
-                            <p className="text-[10px] font-mono text-warning">
+                            </Badge>
+                            <p className="text-2xs font-mono text-warning">
                               {formatRemainingDuration(member.suspended_until, nowMs)} left
                             </p>
                           </div>
                         )}
                         {member.account_status === 'banned' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-destructive/8 text-destructive border border-destructive/30">
+                          <Badge variant="destructive" >
                             <Ban className="w-3 h-3" />
                             Banned
-                          </span>
+                          </Badge>
                         )}
                       </TableCell>
 
@@ -843,7 +846,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
           loading={loading}
           hideWhenEmpty
         />
-      </div>
+      </Card>
 
       {/* Add / Edit Staff Modal */}
       {formOpen && (
@@ -856,16 +859,16 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
           >
             <div className="px-5 py-4 bg-brand-accent text-brand-foreground flex items-center justify-between shrink-0">
               <div>
-                <DialogTitle className="text-sm font-extrabold">
+                <DialogTitle className="text-sm font-bold">
                   {editingStaff
                     ? `Edit Staff Member: ${editingStaff.name} (${editingStaff.employee_id})`
                     : 'Add New Staff Member'}
                 </DialogTitle>
-                <p className="text-[11px] text-brand-foreground/90">
+                <p className="text-2xs text-brand-foreground/90">
                   Uploaded NID images and personal photo are converted server-side to private WebP files.
                 </p>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setFormOpen(false)}
                 variant="ghost" size="icon-sm"
@@ -877,8 +880,8 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
             <form onSubmit={handleSubmitStaff} className="flex-1 overflow-y-auto p-5 space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">Full Name *</label>
-                  <Input
+                  <Label htmlFor="staff-management-full-name" className="block text-xs font-bold text-foreground mb-1">Full Name *</Label>
+                  <Input id="staff-management-full-name"
                     type="text"
                     required
                     value={fullName}
@@ -887,8 +890,8 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">Phone Number *</label>
-                  <Input
+                  <Label htmlFor="staff-management-phone-number" className="block text-xs font-bold text-foreground mb-1">Phone Number *</Label>
+                  <Input id="staff-management-phone-number"
                     type="text"
                     required
                     value={phone}
@@ -897,8 +900,8 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">Email *</label>
-                  <Input
+                  <Label htmlFor="staff-management-email" className="block text-xs font-bold text-foreground mb-1">Email *</Label>
+                  <Input id="staff-management-email"
                     type="email"
                     required
                     value={email}
@@ -907,8 +910,8 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">Designation *</label>
-                  <Input
+                  <Label htmlFor="staff-management-designation" className="block text-xs font-bold text-foreground mb-1">Designation *</Label>
+                  <Input id="staff-management-designation"
                     type="text"
                     required
                     value={designation}
@@ -917,8 +920,8 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">NID Number *</label>
-                  <Input
+                  <Label htmlFor="staff-management-nid-number" className="block text-xs font-bold text-foreground mb-1">NID Number *</Label>
+                  <Input id="staff-management-nid-number"
                     type="text"
                     required
                     value={nidNumber}
@@ -927,8 +930,8 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">Assigned Role</label>
-                  <NativeSelect
+                  <Label htmlFor="staff-management-assigned-role" className="block text-xs font-bold text-foreground mb-1">Assigned Role</Label>
+                  <NativeSelect id="staff-management-assigned-role"
                     value={selectedRoleId}
                     onChange={(e) => setSelectedRoleId(e.target.value)}
                     className="w-full"
@@ -942,10 +945,10 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                   </NativeSelect>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">
+                  <Label htmlFor="staff-management-field" className="block text-xs font-bold text-foreground mb-1">
                     {editingStaff ? 'New Password (optional)' : 'Password *'}
-                  </label>
-                  <Input
+                  </Label>
+                  <Input id="staff-management-field"
                     type="password"
                     required={!editingStaff}
                     minLength={8}
@@ -955,10 +958,10 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">
+                  <Label htmlFor="staff-management-field-2" className="block text-xs font-bold text-foreground mb-1">
                     {editingStaff ? 'Confirm New Password' : 'Confirm Password *'}
-                  </label>
-                  <Input
+                  </Label>
+                  <Input id="staff-management-field-2"
                     type="password"
                     required={!editingStaff || Boolean(password)}
                     value={confirmPassword}
@@ -972,14 +975,14 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
               <div className="bg-muted rounded-xl border border-border p-4 space-y-3">
                 <div className="flex items-center gap-2">
                   <FileImage className="w-4 h-4 text-primary" />
-                  <h4 className="text-xs font-extrabold text-foreground">
+                  <h4 className="text-xs font-bold text-foreground">
                     Identity & Personal Photo Verification (Auto-Converted to Private WebP)
                   </h4>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {/* NID Front */}
-                  <div className="bg-card rounded-xl border border-border p-3 space-y-2">
-                    <label className="block text-[11px] font-bold text-foreground">NID Front Side</label>
+                  <Card className="block p-3 space-y-2 gap-0 overflow-visible">
+                    <label className="block text-2xs font-bold text-foreground">NID Front Side</label>
                     <div className="h-28 rounded-lg bg-muted border border-dashed border-border flex items-center justify-center overflow-hidden">
                       {nidFrontPreview ? (
                         <img src={nidFrontPreview} alt="NID Front Preview" className="h-full w-full object-contain" />
@@ -988,16 +991,16 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                           docUrl={editingStaff.nid_front_url}
                           alt="Existing NID Front"
                           className="h-full w-full object-contain"
-                          fallback={<span className="text-[11px] text-muted-foreground">Stored WebP</span>}
+                          fallback={<span className="text-2xs text-muted-foreground">Stored WebP</span>}
                         />
                       ) : (
-                        <span className="text-[11px] text-muted-foreground">No file selected</span>
+                        <span className="text-2xs text-muted-foreground">No file selected</span>
                       )}
                     </div>
-                    <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/8 hover:bg-primary/14 text-primary text-[11px] font-bold cursor-pointer border border-primary/20">
+                    <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/8 hover:bg-primary/14 text-primary text-2xs font-bold cursor-pointer border border-primary/20">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload NID Front</span>
-                      <input
+                      <Input
                         type="file"
                         accept="image/*"
                         className="hidden"
@@ -1011,11 +1014,11 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                         }
                       />
                     </label>
-                  </div>
+                  </Card>
 
                   {/* NID Back */}
-                  <div className="bg-card rounded-xl border border-border p-3 space-y-2">
-                    <label className="block text-[11px] font-bold text-foreground">NID Back Side</label>
+                  <Card className="block p-3 space-y-2 gap-0 overflow-visible">
+                    <label className="block text-2xs font-bold text-foreground">NID Back Side</label>
                     <div className="h-28 rounded-lg bg-muted border border-dashed border-border flex items-center justify-center overflow-hidden">
                       {nidBackPreview ? (
                         <img src={nidBackPreview} alt="NID Back Preview" className="h-full w-full object-contain" />
@@ -1024,16 +1027,16 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                           docUrl={editingStaff.nid_back_url}
                           alt="Existing NID Back"
                           className="h-full w-full object-contain"
-                          fallback={<span className="text-[11px] text-muted-foreground">Stored WebP</span>}
+                          fallback={<span className="text-2xs text-muted-foreground">Stored WebP</span>}
                         />
                       ) : (
-                        <span className="text-[11px] text-muted-foreground">No file selected</span>
+                        <span className="text-2xs text-muted-foreground">No file selected</span>
                       )}
                     </div>
-                    <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/8 hover:bg-primary/14 text-primary text-[11px] font-bold cursor-pointer border border-primary/20">
+                    <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/8 hover:bg-primary/14 text-primary text-2xs font-bold cursor-pointer border border-primary/20">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload NID Back</span>
-                      <input
+                      <Input
                         type="file"
                         accept="image/*"
                         className="hidden"
@@ -1047,11 +1050,11 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                         }
                       />
                     </label>
-                  </div>
+                  </Card>
 
                   {/* Personal Photo */}
-                  <div className="bg-card rounded-xl border border-border p-3 space-y-2">
-                    <label className="block text-[11px] font-bold text-foreground">Personal Photo</label>
+                  <Card className="block p-3 space-y-2 gap-0 overflow-visible">
+                    <label className="block text-2xs font-bold text-foreground">Personal Photo</label>
                     <div className="h-28 rounded-lg bg-muted border border-dashed border-border flex items-center justify-center overflow-hidden">
                       {photoPreview ? (
                         <img src={photoPreview} alt="Personal Photo Preview" className="h-full w-full object-contain" />
@@ -1060,16 +1063,16 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                           docUrl={editingStaff.photo_url}
                           alt="Existing Personal Photo"
                           className="h-full w-full object-contain"
-                          fallback={<span className="text-[11px] text-muted-foreground">Stored WebP</span>}
+                          fallback={<span className="text-2xs text-muted-foreground">Stored WebP</span>}
                         />
                       ) : (
-                        <span className="text-[11px] text-muted-foreground">No file selected</span>
+                        <span className="text-2xs text-muted-foreground">No file selected</span>
                       )}
                     </div>
-                    <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/8 hover:bg-primary/14 text-primary text-[11px] font-bold cursor-pointer border border-primary/20">
+                    <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/8 hover:bg-primary/14 text-primary text-2xs font-bold cursor-pointer border border-primary/20">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload Photo</span>
-                      <input
+                      <Input
                         type="file"
                         accept="image/*"
                         className="hidden"
@@ -1083,16 +1086,16 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                         }
                       />
                     </label>
-                  </div>
+                  </Card>
                 </div>
               </div>
 
               {/* Granular Individual Permission Overrides */}
               <div className="space-y-2">
-                <h4 className="text-xs font-extrabold text-foreground">
+                <h4 className="text-xs font-bold text-foreground">
                   Granular Permission Matrix & Individual Overrides
                 </h4>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-2xs text-muted-foreground">
                   Defaults inherit from the selected role. Checking or unchecking any item stores an individual grant or revoke override specifically for this employee.
                 </p>
                 <PermissionMatrix
@@ -1138,14 +1141,14 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
           >
             <div className="px-5 py-4 bg-brand-accent text-brand-foreground flex items-center justify-between shrink-0">
               <div>
-                <DialogTitle className="text-sm font-extrabold">
+                <DialogTitle className="text-sm font-bold">
                   Staff Profile & Verified Documents — {inspectTarget.name}
                 </DialogTitle>
-                <p className="text-[11px] text-brand-foreground/90 font-mono">
+                <p className="text-2xs text-brand-foreground/90 font-mono">
                   {inspectTarget.employee_id || 'Protected Super Admin'} · {inspectTarget.email}
                 </p>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setInspectTarget(null)}
                 variant="ghost" size="icon-sm"
@@ -1157,19 +1160,19 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div className="p-3 rounded-xl bg-muted border border-border">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">Designation</p>
+                  <p className="text-2xs font-bold uppercase text-muted-foreground">Designation</p>
                   <p className="font-bold text-foreground mt-0.5">{inspectTarget.designation || '-'}</p>
                 </div>
                 <div className="p-3 rounded-xl bg-muted border border-border">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">Phone</p>
+                  <p className="text-2xs font-bold uppercase text-muted-foreground">Phone</p>
                   <p className="font-bold text-foreground mt-0.5">{inspectTarget.phone || '-'}</p>
                 </div>
                 <div className="p-3 rounded-xl bg-muted border border-border">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">NID Number</p>
+                  <p className="text-2xs font-bold uppercase text-muted-foreground">NID Number</p>
                   <p className="font-mono font-bold text-foreground mt-0.5">{inspectTarget.nid_number || '-'}</p>
                 </div>
                 <div className="p-3 rounded-xl bg-muted border border-border">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">Assigned Role</p>
+                  <p className="text-2xs font-bold uppercase text-muted-foreground">Assigned Role</p>
                   <p className="font-bold text-primary mt-0.5">{inspectTarget.role_name}</p>
                 </div>
               </div>
@@ -1193,41 +1196,41 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
 
               {/* Protected WebP Documents */}
               <div className="space-y-2">
-                <h4 className="text-xs font-extrabold text-foreground flex items-center gap-1.5">
+                <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-primary" />
                   Private Authenticated WebP Documents
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="border border-border rounded-xl p-3 bg-muted space-y-1.5">
-                    <p className="text-[11px] font-bold text-foreground">Personal Photo (.webp)</p>
+                    <p className="text-2xs font-bold text-foreground">Personal Photo (.webp)</p>
                     <div className="h-40 rounded-lg bg-card border border-border flex items-center justify-center overflow-hidden">
                       <ProtectedStaffImage
                         docUrl={inspectTarget.photo_url}
                         alt="Personal Photo"
                         className="h-full w-full object-contain"
-                        fallback={<span className="text-[11px] text-muted-foreground">Not uploaded</span>}
+                        fallback={<span className="text-2xs text-muted-foreground">Not uploaded</span>}
                       />
                     </div>
                   </div>
                   <div className="border border-border rounded-xl p-3 bg-muted space-y-1.5">
-                    <p className="text-[11px] font-bold text-foreground">NID Front (.webp)</p>
+                    <p className="text-2xs font-bold text-foreground">NID Front (.webp)</p>
                     <div className="h-40 rounded-lg bg-card border border-border flex items-center justify-center overflow-hidden">
                       <ProtectedStaffImage
                         docUrl={inspectTarget.nid_front_url}
                         alt="NID Front"
                         className="h-full w-full object-contain"
-                        fallback={<span className="text-[11px] text-muted-foreground">Not uploaded</span>}
+                        fallback={<span className="text-2xs text-muted-foreground">Not uploaded</span>}
                       />
                     </div>
                   </div>
                   <div className="border border-border rounded-xl p-3 bg-muted space-y-1.5">
-                    <p className="text-[11px] font-bold text-foreground">NID Back (.webp)</p>
+                    <p className="text-2xs font-bold text-foreground">NID Back (.webp)</p>
                     <div className="h-40 rounded-lg bg-card border border-border flex items-center justify-center overflow-hidden">
                       <ProtectedStaffImage
                         docUrl={inspectTarget.nid_back_url}
                         alt="NID Back"
                         className="h-full w-full object-contain"
-                        fallback={<span className="text-[11px] text-muted-foreground">Not uploaded</span>}
+                        fallback={<span className="text-2xs text-muted-foreground">Not uploaded</span>}
                       />
                     </div>
                   </div>
@@ -1236,7 +1239,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
 
               {/* Staff Audit Timeline */}
               <div className="space-y-2">
-                <h4 className="text-xs font-extrabold text-foreground flex items-center gap-1.5">
+                <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
                   <History className="w-3.5 h-3.5 text-primary" />
                   Account Audit Timeline
                 </h4>
@@ -1250,15 +1253,15 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                       {inspectLogs.map((log) => (
                         <div key={log.id} className="px-4 py-2.5 text-xs flex items-start justify-between gap-3">
                           <div>
-                            <span className="px-1.5 py-0.5 rounded bg-primary/8 text-primary font-bold text-[10px]">
+                            <Badge variant="soft" >
                               {log.action_type}
-                            </span>
+                            </Badge>
                             {log.reason && <p className="text-foreground mt-1">{log.reason}</p>}
-                            <p className="text-[10px] text-muted-foreground mt-0.5">
+                            <p className="text-2xs text-muted-foreground mt-0.5">
                               By {log.actor_name || log.actor_email || 'System'}
                             </p>
                           </div>
-                          <span className="text-[10px] text-muted-foreground shrink-0">
+                          <span className="text-2xs text-muted-foreground shrink-0">
                             {new Date(log.created_at).toLocaleString()}
                           </span>
                         </div>
@@ -1287,7 +1290,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                 <Clock className="w-5 h-5 text-warning" />
               </div>
               <div>
-                <DialogTitle className="text-sm font-extrabold text-foreground">
+                <DialogTitle className="text-sm font-bold text-foreground">
                   Suspend {suspendTarget.name}
                 </DialogTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -1298,10 +1301,10 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1">
+                <Label htmlFor="staff-management-suspension-duration" className="block text-xs font-bold text-foreground mb-1">
                   Suspension Duration
-                </label>
-                <NativeSelect
+                </Label>
+                <NativeSelect id="staff-management-suspension-duration"
                   value={suspendPreset}
                   onChange={(e) => setSuspendPreset(e.target.value)}
                   className="w-full"
@@ -1316,10 +1319,10 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
 
               {suspendPreset === 'custom' && (
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">
+                  <Label htmlFor="staff-management-custom-expiry-date-time" className="block text-xs font-bold text-foreground mb-1">
                     Custom Expiry Date & Time *
-                  </label>
-                  <Input
+                  </Label>
+                  <Input id="staff-management-custom-expiry-date-time"
                     type="datetime-local"
                     required
                     value={suspendCustomUntil}
@@ -1377,7 +1380,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                 <Ban className="w-5 h-5 text-destructive" />
               </div>
               <div>
-                <DialogTitle className="text-sm font-extrabold text-foreground">
+                <DialogTitle className="text-sm font-bold text-foreground">
                   Ban {banTarget.name}
                 </DialogTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -1434,7 +1437,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                 <AlertTriangle className="w-5 h-5 text-destructive" />
               </div>
               <div>
-                <DialogTitle className="text-sm font-extrabold text-foreground">
+                <DialogTitle className="text-sm font-bold text-foreground">
                   Permanently Delete {deleteTarget.name}?
                 </DialogTitle>
                 <p className="text-xs text-muted-foreground mt-1">

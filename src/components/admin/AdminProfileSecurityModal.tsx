@@ -19,6 +19,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { Label } from '../ui/label';
 
 interface AdminProfileSecurityModalProps {
   isOpen: boolean;
@@ -149,7 +150,7 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
               <p className="text-xs text-brand-foreground/90">Manage super administrator identity and access credentials</p>
             </div>
           </div>
-          <Button
+          <Button aria-label="Close"
             type="button"
             onClick={onClose}
             variant="ghost" size="icon-sm"
@@ -206,10 +207,10 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
           <form onSubmit={handleSaveProfile} className="p-6 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">
+                <Label htmlFor="admin-profile-security-full-name" className="block text-xs font-semibold text-foreground mb-1">
                   Full Name
-                </label>
-                <Input
+                </Label>
+                <Input id="admin-profile-security-full-name"
                   type="text"
                   required
                   value={name}
@@ -219,11 +220,11 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">
+                <Label htmlFor="admin-profile-security-admin-email-address" className="block text-xs font-semibold text-foreground mb-1">
                   Admin Email Address
-                </label>
+                </Label>
                 <div className="relative">
-                  <Input
+                  <Input id="admin-profile-security-admin-email-address"
                     type="email"
                     required
                     value={email}
@@ -238,11 +239,11 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">
+                <Label htmlFor="admin-profile-security-phone-number" className="block text-xs font-semibold text-foreground mb-1">
                   Phone Number
-                </label>
+                </Label>
                 <div className="relative">
-                  <Input
+                  <Input id="admin-profile-security-phone-number"
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
@@ -267,10 +268,10 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
+              <Label htmlFor="admin-profile-security-bio-operations-role" className="block text-xs font-semibold text-foreground mb-1">
                 Bio / Operations Role
-              </label>
-              <Textarea
+              </Label>
+              <Textarea id="admin-profile-security-bio-operations-role"
                 rows={2}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
@@ -301,10 +302,10 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
         {activeTab === 'security' && (
           <form onSubmit={handleSaveSecurity} className="p-6 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
+              <Label htmlFor="admin-profile-security-admin-email-address-can" className="block text-xs font-semibold text-foreground mb-1">
                 Admin Email Address (Can be changed anytime)
-              </label>
-              <Input
+              </Label>
+              <Input id="admin-profile-security-admin-email-address-can"
                 type="email"
                 required
                 value={email}
@@ -314,18 +315,18 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
+              <Label htmlFor="admin-profile-security-current-password" className="block text-xs font-semibold text-foreground mb-1">
                 Current Password
-              </label>
+              </Label>
               <div className="relative">
-                <Input
+                <Input id="admin-profile-security-current-password"
                   type={showCurrentPassword ? 'text' : 'password'}
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   className="pr-10"
                   placeholder="Enter current password"
                 />
-                <Button
+                <Button aria-label="Show or hide password"
                   type="button"
                   onClick={() => setShowCurrentPassword(!showCurrentPassword)}
                   variant="ghost" size="icon" className="absolute right-3 top-2.5"
@@ -337,18 +338,18 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">
+                <Label htmlFor="admin-profile-security-new-password" className="block text-xs font-semibold text-foreground mb-1">
                   New Password
-                </label>
+                </Label>
                 <div className="relative">
-                  <Input
+                  <Input id="admin-profile-security-new-password"
                     type={showNewPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     className="pr-10"
                     placeholder="Min. 8 characters"
                   />
-                  <Button
+                  <Button aria-label="Show or hide password"
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
                     variant="ghost" size="icon" className="absolute right-3 top-2.5"
@@ -359,10 +360,10 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">
+                <Label htmlFor="admin-profile-security-confirm-new-password" className="block text-xs font-semibold text-foreground mb-1">
                   Confirm New Password
-                </label>
-                <Input
+                </Label>
+                <Input id="admin-profile-security-confirm-new-password"
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}

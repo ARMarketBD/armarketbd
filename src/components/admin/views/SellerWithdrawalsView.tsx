@@ -25,6 +25,10 @@ import { Input } from '../../ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { Textarea } from '../../ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { Card } from '../../ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../../ui/empty';
+import { Badge } from '../../ui/badge';
 
 interface SellerWithdrawalsViewProps {
   onShowToast: (msg: string) => void;
@@ -247,13 +251,13 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Row */}
-      <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+      <Card className="p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 flex-row overflow-visible">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
             <Wallet className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-foreground tracking-tight font-display">
+            <h2 className="text-lg font-bold text-foreground tracking-tight font-display">
               Payment Requests
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -273,11 +277,11 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
           <RefreshCw data-icon="inline-start" className={cn(refreshing ? 'animate-spin' : '')} />
           <span>Refresh Requests</span>
         </Button>
-      </div>
+      </Card>
 
       {/* 4 Summary Stat Cards (Single-Elevation, Click-to-Filter) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={() => setFilter((prev) => (prev === 'pending' ? 'all' : 'pending'))}
           className={`text-left p-5 rounded-2xl border transition-all cursor-pointer ${
@@ -291,19 +295,19 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
               <Clock className="w-3.5 h-3.5 text-warning" />
               <span>Pending</span>
             </span>
-            <span className="text-[11px] font-bold text-warning font-mono tabular-nums">
+            <span className="text-2xs font-bold text-warning font-mono tabular-nums">
               {aggregates.pendingCount} req
             </span>
           </div>
-          <p className="text-2xl font-extrabold text-foreground mt-2 font-mono tabular-nums">
+          <p className="text-2xl font-bold text-foreground mt-2 font-mono tabular-nums">
             {formatCurrency(aggregates.pendingAmount)}
           </p>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="text-2xs text-muted-foreground mt-1">
             {filter === 'pending' ? 'Filtered to pending' : 'Awaiting initial review'}
           </p>
-        </button>
+        </Button>
 
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={() => setFilter((prev) => (prev === 'ready' ? 'all' : 'ready'))}
           className={`text-left p-5 rounded-2xl border transition-all cursor-pointer ${
@@ -317,19 +321,19 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
               <Sparkles className="w-3.5 h-3.5 text-primary" />
               <span>Ready</span>
             </span>
-            <span className="text-[11px] font-bold text-primary font-mono tabular-nums">
+            <span className="text-2xs font-bold text-primary font-mono tabular-nums">
               {aggregates.readyCount} req
             </span>
           </div>
-          <p className="text-2xl font-extrabold text-foreground mt-2 font-mono tabular-nums">
+          <p className="text-2xl font-bold text-foreground mt-2 font-mono tabular-nums">
             {formatCurrency(aggregates.readyAmount)}
           </p>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="text-2xs text-muted-foreground mt-1">
             {filter === 'ready' ? 'Filtered to ready payouts' : 'Ready for payout transfer'}
           </p>
-        </button>
+        </Button>
 
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={() => setFilter((prev) => (prev === 'paid' ? 'all' : 'paid'))}
           className={`text-left p-5 rounded-2xl border transition-all cursor-pointer ${
@@ -343,19 +347,19 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
               <CheckCircle2 className="w-3.5 h-3.5 text-success" />
               <span>Paid</span>
             </span>
-            <span className="text-[11px] font-bold text-success font-mono tabular-nums">
+            <span className="text-2xs font-bold text-success font-mono tabular-nums">
               {aggregates.paidCount} settled
             </span>
           </div>
-          <p className="text-2xl font-extrabold text-foreground mt-2 font-mono tabular-nums">
+          <p className="text-2xl font-bold text-foreground mt-2 font-mono tabular-nums">
             {formatCurrency(aggregates.paidAmount)}
           </p>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="text-2xs text-muted-foreground mt-1">
             {filter === 'paid' ? 'Filtered to paid payouts' : 'Completed seller settlements'}
           </p>
-        </button>
+        </Button>
 
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={() => setFilter((prev) => (prev === 'rejected' ? 'all' : 'rejected'))}
           className={`text-left p-5 rounded-2xl border transition-all cursor-pointer ${
@@ -369,21 +373,21 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
               <XCircle className="w-3.5 h-3.5 text-destructive" />
               <span>Rejected</span>
             </span>
-            <span className="text-[11px] font-bold text-destructive font-mono tabular-nums">
+            <span className="text-2xs font-bold text-destructive font-mono tabular-nums">
               {aggregates.rejectedCount} req
             </span>
           </div>
-          <p className="text-2xl font-extrabold text-foreground mt-2 font-mono tabular-nums">
+          <p className="text-2xl font-bold text-foreground mt-2 font-mono tabular-nums">
             {formatCurrency(aggregates.rejectedAmount)}
           </p>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="text-2xs text-muted-foreground mt-1">
             {filter === 'rejected' ? 'Filtered to rejected requests' : 'Refunded to seller balance'}
           </p>
-        </button>
+        </Button>
       </div>
 
       {/* Payment Requests Table Card */}
-      <div className="bg-card border border-border rounded-2xl overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         {/* Toolbar */}
         <div className="p-4 sm:p-5 border-b border-border flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1 p-1 bg-muted rounded-xl">
@@ -396,7 +400,7 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                 { id: 'rejected', label: `Rejected (${aggregates.rejectedCount})` },
               ] as const
             ).map((tab) => (
-              <button
+              <Button variant="plain" size="plain"
                 key={tab.id}
                 type="button"
                 onClick={() => setFilter(tab.id)}
@@ -415,7 +419,7 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                 }`}
               >
                 {tab.label}
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -429,7 +433,7 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
               className="pl-8 pr-8"
             />
             {searchQuery && (
-              <Button
+              <Button aria-label="Clear"
                 type="button"
                 onClick={() => setSearchQuery('')}
                 variant="ghost" size="icon" className="absolute right-2.5 top-2"
@@ -446,17 +450,19 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
             Loading seller payment requests...
           </div>
         ) : filteredWithdrawals.length === 0 ? (
-          <div className="p-12 text-center space-y-2">
-            <div className="w-11 h-11 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mx-auto">
-              <Wallet className="w-5 h-5" />
-            </div>
-            <p className="text-xs font-bold text-foreground">
+          <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Wallet />
+</EmptyMedia>
+<EmptyTitle>
               No payment requests match your current filter
-            </p>
-            <p className="text-[11px] text-muted-foreground">
+            </EmptyTitle>
+<EmptyDescription>
               Seller withdrawal requests will appear here immediately with their Request ID, Shop details, and Payout account.
-            </p>
-          </div>
+            </EmptyDescription>
+</EmptyHeader>
+</Empty>
         ) : (
           <div className="overflow-x-auto">
             <Table>
@@ -487,9 +493,9 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                     <TableRow key={wd.id}>
                       {/* Payment Request ID */}
                       <TableCell className="whitespace-nowrap">
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-primary/8 text-primary border border-primary/20 font-mono text-[11px] font-bold tracking-tight">
+                        <Badge variant="soft" className="font-mono">
                           {requestIdDisplay}
-                        </span>
+                        </Badge>
                       </TableCell>
 
                       {/* Shop Name & Shop ID */}
@@ -498,7 +504,7 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                           <Store className="w-3.5 h-3.5 text-primary shrink-0" />
                           <span>{wd.store_name || wd.seller_name || 'Seller Store'}</span>
                         </div>
-                        <div className="text-[11px] text-muted-foreground font-mono mt-0.5">
+                        <div className="text-2xs text-muted-foreground font-mono mt-0.5">
                           {wd.shop_id || wd.seller_id}
                         </div>
                       </TableCell>
@@ -506,12 +512,12 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                       {/* Seller Email */}
                       <TableCell className="whitespace-nowrap">
                         {wd.seller_email ? (
-                          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-foreground">
+                          <div className="inline-flex items-center gap-1.5 text-2xs font-mono text-foreground">
                             <Mail className="w-3 h-3 text-muted-foreground shrink-0" />
                             <span>{wd.seller_email}</span>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground">—</span>
+                          <span className="text-2xs text-muted-foreground">—</span>
                         )}
                       </TableCell>
 
@@ -530,17 +536,17 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                               {formatProviderLabel(wd.payment_provider)}
                               {wd.account_type ? ` (${wd.account_type})` : ''}
                             </div>
-                            <div className="text-[11px] text-muted-foreground font-mono tabular-nums">
+                            <div className="text-2xs text-muted-foreground font-mono tabular-nums">
                               {wd.account_number}
                             </div>
                             {wd.bank_name && (
-                              <div className="text-[10px] text-muted-foreground">
+                              <div className="text-2xs text-muted-foreground">
                                 {wd.bank_name}
                                 {wd.branch_name ? ` — ${wd.branch_name}` : ''}
                               </div>
                             )}
                             {wd.account_holder_name && (
-                              <div className="text-[10px] text-muted-foreground">
+                              <div className="text-2xs text-muted-foreground">
                                 Holder: {wd.account_holder_name}
                               </div>
                             )}
@@ -574,7 +580,7 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
 
                       {/* Amount (BDT ৳) */}
                       <TableCell className="text-right whitespace-nowrap">
-                        <span className="font-extrabold text-foreground font-mono tabular-nums">
+                        <span className="font-bold text-foreground font-mono tabular-nums">
                           {formatCurrency(wd.amount)}
                         </span>
                       </TableCell>
@@ -582,25 +588,25 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                       {/* Status Badge */}
                       <TableCell className="text-center whitespace-nowrap">
                         {isPaid ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-success/8 text-success border-success/30">
+                          <Badge variant="success" >
                             <CheckCircle2 className="w-3 h-3" />
                             <span>Paid</span>
-                          </span>
+                          </Badge>
                         ) : isReady ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-primary/8 text-primary border-primary/30">
+                          <Badge variant="soft" >
                             <Sparkles className="w-3 h-3" />
                             <span>Ready</span>
-                          </span>
+                          </Badge>
                         ) : isRejected ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-destructive/8 text-destructive border-destructive/30">
+                          <Badge variant="destructive" >
                             <XCircle className="w-3 h-3" />
                             <span>Rejected</span>
-                          </span>
+                          </Badge>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-warning/8 text-warning border-warning/30">
+                          <Badge variant="warning" >
                             <Clock className="w-3 h-3" />
                             <span>Pending</span>
-                          </span>
+                          </Badge>
                         )}
                       </TableCell>
 
@@ -608,30 +614,22 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                       <TableCell className="text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-2">
                           {canEdit ? (
-                            <select
+                            <NativeSelect
                               aria-label={`Change status for ${requestIdDisplay}`}
                               disabled={isBusy}
                               value={actionValue}
                               onChange={(e) =>
                                 handleStatusChange(wd, e.target.value as ActionStatusValue)
                               }
-                              className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring/30 disabled:opacity-50 ${
-                                isPaid
-                                  ? 'bg-success/8 border-success/30 text-success'
-                                  : isReady
-                                  ? 'bg-primary/8 border-primary/40 text-primary'
-                                  : isRejected
-                                  ? 'bg-destructive/8 border-destructive/30 text-destructive'
-                                  : 'bg-warning/8 border-warning/30 text-warning'
-                              }`}
+                              size="sm"
                             >
-                              <option value="pending">Pending</option>
-                              <option value="ready">Ready</option>
-                              <option value="completed">Paid</option>
-                              <option value="rejected">Rejected</option>
-                            </select>
+                              <NativeSelectOption value="pending">Pending</NativeSelectOption>
+                              <NativeSelectOption value="ready">Ready</NativeSelectOption>
+                              <NativeSelectOption value="completed">Paid</NativeSelectOption>
+                              <NativeSelectOption value="rejected">Rejected</NativeSelectOption>
+                            </NativeSelect>
                           ) : (
-                            <span className="text-[11px] text-muted-foreground font-medium">View Only</span>
+                            <span className="text-2xs text-muted-foreground font-medium">View Only</span>
                           )}
                         </div>
                       </TableCell>
@@ -653,7 +651,7 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
           loading={loading}
           hideWhenEmpty
         />
-      </div>
+      </Card>
 
       {/* Reject Reason Modal */}
       {rejectModalItem && (
@@ -671,7 +669,7 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                   Reject Payment Request {rejectModalItem.request_code || rejectModalItem.id}
                 </DialogTitle>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setRejectModalItem(null)}
                 variant="ghost" size="icon-xs"
@@ -692,7 +690,7 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                 &apos;s available balance and notify the seller.
               </p>
               <div>
-                <label className="block text-[11px] font-bold text-foreground mb-1">
+                <label className="block text-2xs font-bold text-foreground mb-1">
                   Reason / Admin Note (Optional)
                 </label>
                 <Textarea

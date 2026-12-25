@@ -29,6 +29,8 @@ import { Button } from '../../ui/button';
 import { cn } from '../../../lib/utils';
 import { Input } from '../../ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
 
 interface ManageCustomersViewProps {
   onShowToast: (msg: string) => void;
@@ -125,12 +127,12 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-primary bg-primary/8 px-2 py-0.5 rounded">
+            <Badge variant="soft" >
               User & Admin Management
-            </span>
+            </Badge>
           </div>
           <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
             <UserCheck className="w-5 h-5 text-primary" />
@@ -161,10 +163,10 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
             <span>Refresh Customers</span>
           </Button>
         </div>
-      </div>
+      </Card>
 
       {/* Search Bar */}
-      <div className="bg-card rounded-2xl p-4 border border-border shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+      <Card className="p-4 flex flex-col sm:flex-row items-center justify-between gap-3 overflow-visible">
         <div className="text-xs text-muted-foreground font-medium">
           Total Customers: <span className="font-bold text-foreground">{customers.length}</span>
         </div>
@@ -179,10 +181,10 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
             className="pl-9"
           />
         </div>
-      </div>
+      </Card>
 
       {/* Customers Table */}
-      <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -199,7 +201,7 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
               {paginatedCustomers.map((cust) => (
                 <TableRow key={cust.id}>
                   <TableCell className="whitespace-normal">
-                    <span className="text-[11px] font-mono font-extrabold px-2 py-0.5 rounded-md bg-foreground text-background/85 border border-primary/30 shadow-2xs">
+                    <span className="text-2xs font-mono font-bold px-2 py-0.5 rounded-md bg-foreground text-background/85 border border-primary/30 shadow-2xs">
                       {cust.customer_id}
                     </span>
                   </TableCell>
@@ -216,12 +218,12 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
                         <div className="font-bold text-foreground flex items-center gap-1.5">
                           <span>{cust.name}</span>
                           {cust.is_verified && (
-                            <span className="text-[9px] font-semibold text-success bg-success/8 px-1 py-0.2 rounded border border-success/30 flex items-center gap-0.5">
+                            <Badge variant="success" >
                               <ShieldCheck className="w-2.5 h-2.5 text-success" /> Verified
-                            </span>
+                            </Badge>
                           )}
                         </div>
-                        <div className="text-[11px] text-muted-foreground font-mono">{cust.email}</div>
+                        <div className="text-2xs text-muted-foreground font-mono">{cust.email}</div>
                       </div>
                     </div>
                   </TableCell>
@@ -261,7 +263,7 @@ export const ManageCustomersView: React.FC<ManageCustomersViewProps> = ({ onShow
           onPageChange={customersPagination.setPage}
           onPageSizeChange={customersPagination.setPageSize}
         />
-      </div>
+      </Card>
     </div>
   );
 };

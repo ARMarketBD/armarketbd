@@ -25,6 +25,8 @@ import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
 
 interface CategoryListViewProps {
   onNavigateToAdd: () => void;
@@ -105,11 +107,11 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
       {/* 1. Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1.5">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1.5">
             <Layers className="w-3.5 h-3.5" />
             <span>Marketplace Taxonomy</span>
           </div>
-          <h1 className="text-2xl font-black text-foreground tracking-tight font-display">
+          <h1 className="text-2xl font-bold text-foreground tracking-tight font-display">
             Category Management
           </h1>
           <p className="text-xs text-muted-foreground max-w-2xl mt-1">
@@ -142,7 +144,7 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
       </div>
 
       {/* 2. Search & Filter Bar */}
-      <div className="bg-card p-4 rounded-2xl border border-border shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
+      <Card className="p-4 flex flex-col sm:flex-row items-center justify-between gap-3 overflow-visible">
         <div className="relative w-full sm:w-80">
           <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
           <Input
@@ -171,10 +173,10 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
             </Button>
           ))}
         </div>
-      </div>
+      </Card>
 
       {/* 3. Dynamic Category Table */}
-      <div className="bg-card rounded-2xl border border-border shadow-2xs overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -218,10 +220,10 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
                           )}
                         </div>
                         <div>
-                          <span className="font-extrabold text-foreground text-xs block hover:text-primary cursor-pointer">
+                          <span className="font-bold text-foreground text-xs block">
                             {cat.name}
                           </span>
-                          <span className="text-[11px] font-mono text-muted-foreground">
+                          <span className="text-2xs font-mono text-muted-foreground">
                             /{cat.slug}
                           </span>
                         </div>
@@ -239,7 +241,7 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
                           />
                         </div>
                       ) : (
-                        <span className="text-[10px] text-muted-foreground italic">No Banner</span>
+                        <span className="text-2xs text-muted-foreground italic">No Banner</span>
                       )}
                     </TableCell>
 
@@ -250,11 +252,11 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
 
                     {/* Featured Hub Badge / Toggle */}
                     <TableCell className="whitespace-normal">
-                      <button
+                      <Button variant="plain" size="plain"
                         type="button"
                         disabled={!canEdit}
                         onClick={() => canEdit && handleToggleFeatured(cat)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black transition-colors ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-2xs font-bold transition-colors ${
                           canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
                         } ${
                           cat.is_featured
@@ -265,16 +267,16 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
                       >
                         <Star className={`w-3 h-3 ${cat.is_featured ? 'fill-rating text-warning' : ''}`} />
                         <span>{cat.is_featured ? 'Featured Hub' : 'Standard'}</span>
-                      </button>
+                      </Button>
                     </TableCell>
 
                     {/* Active Status Badge / Toggle */}
                     <TableCell className="whitespace-normal">
-                      <button
+                      <Button variant="plain" size="plain"
                         type="button"
                         disabled={!canEdit}
                         onClick={() => canEdit && handleToggleActive(cat)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black transition-colors ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-2xs font-bold transition-colors ${
                           canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
                         } ${
                           cat.is_active
@@ -294,15 +296,15 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
                             <span>Inactive</span>
                           </>
                         )}
-                      </button>
+                      </Button>
                     </TableCell>
 
                     {/* SEO Health Badge */}
                     <TableCell className="whitespace-normal">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary/8 text-primary border border-primary/30 text-[10px] font-bold">
+                      <Badge variant="soft" >
                         <Sparkles className="w-3 h-3" />
                         <span>AI Meta Ready</span>
-                      </span>
+                      </Badge>
                     </TableCell>
 
                     {/* Actions: Edit & Delete */}
@@ -333,7 +335,7 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
                         )}
 
                         {!canEdit && !canDelete && (
-                          <span className="text-[11px] text-muted-foreground font-medium">View Only</span>
+                          <span className="text-2xs text-muted-foreground font-medium">View Only</span>
                         )}
                       </div>
                     </TableCell>
@@ -353,7 +355,7 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
           onPageChange={categoryPagination.setPage}
           onPageSizeChange={categoryPagination.setPageSize}
         />
-      </div>
+      </Card>
 
       {/* 4. Delete Confirmation Modal */}
       {deletingCategory && (
@@ -377,7 +379,7 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
               </p>
             </div>
 
-            <div className="p-3 bg-muted rounded-xl border border-border text-[11px] font-mono text-foreground space-y-1">
+            <div className="p-3 bg-muted rounded-xl border border-border text-2xs font-mono text-foreground space-y-1">
               <div>Slug: /{deletingCategory.slug}</div>
               <div>Products: {deletingCategory.itemCount} Items currently indexed</div>
             </div>

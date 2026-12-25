@@ -28,6 +28,9 @@ import { Input } from '../../ui/input';
 import { Button } from '../../ui/button';
 import { cn } from '../../../lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Badge } from '../../ui/badge';
+import { Card } from '../../ui/card';
+import { Label } from '../../ui/label';
 
 export type CommunicationTabMode = 'sms' | 'email' | 'logs';
 
@@ -56,39 +59,39 @@ function StatusBadge({ status }: { status?: string }) {
   const s = String(status || 'disconnected').toLowerCase();
   if (s === 'connected' || s === 'sent' || s === 'delivered') {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-success/8 text-success border border-success/30">
+      <Badge variant="success" >
         <CheckCircle2 className="w-3 h-3" />
         {s === 'delivered' ? 'Delivered' : s === 'sent' ? 'Sent' : 'Connected'}
-      </span>
+      </Badge>
     );
   }
   if (s === 'sandbox') {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-warning/8 text-warning border border-warning/30">
+      <Badge variant="warning" >
         <FlaskConical className="w-3 h-3" />
         Sandbox Mode
-      </span>
+      </Badge>
     );
   }
   if (s === 'waiting' || s === 'unconfirmed') {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-muted text-foreground border border-border">
+      <Badge variant="secondary" >
         {s === 'waiting' ? 'Waiting for report' : 'No report'}
-      </span>
+      </Badge>
     );
   }
   if (s === 'error' || s === 'failed' || s === 'permanent_failure' || s === 'undelivered') {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-destructive/8 text-destructive border border-destructive/30">
+      <Badge variant="destructive" >
         <AlertCircle className="w-3 h-3" />
         {s === 'undelivered' ? 'Not delivered' : s === 'permanent_failure' ? 'Permanent Failure' : s === 'failed' ? 'Failed' : 'Error'}
-      </span>
+      </Badge>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-muted text-muted-foreground border border-border">
+    <Badge variant="secondary" >
       Disconnected
-    </span>
+    </Badge>
   );
 }
 
@@ -414,20 +417,20 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-2xs">
+      <Card className="block p-5 sm:p-6 gap-0 overflow-visible">
         <div>
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary mb-1">
             <ShieldCheck className="w-4 h-4" />
             <span>Platform &amp; System Settings</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-foreground">
+          <h1 className="text-xl sm:text-2xl font-bold text-foreground">
             Communication Settings
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             Manage centralized SMS OTP gateways, transactional Email delivery, and encrypted dispatch audit logs.
           </p>
         </div>
-      </div>
+      </Card>
 
       {!canEdit && activeTab !== 'logs' && (
         <div className="bg-warning/8 border border-warning/30 text-warning rounded-xl px-4 py-3 text-xs font-semibold flex items-center gap-2">
@@ -445,7 +448,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
               <div>
-                <h2 className="text-base font-extrabold text-foreground">SMS Gateway Configuration</h2>
+                <h2 className="text-base font-bold text-foreground">SMS Gateway Configuration</h2>
                 <p className="text-xs text-muted-foreground">
                   Used for Customer/Seller Registration OTP and Forgot Password OTP verification.
                 </p>
@@ -461,7 +464,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                   <label className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-muted cursor-pointer">
                     <div>
                       <div className="text-xs font-bold text-foreground">Enable SMS Gateway</div>
-                      <div className="text-[11px] text-muted-foreground">Allow live OTP &amp; SMS dispatch</div>
+                      <div className="text-2xs text-muted-foreground">Allow live OTP &amp; SMS dispatch</div>
                     </div>
                     <Checkbox
                       checked={smsEnabled}
@@ -473,7 +476,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                   <label className="flex items-center justify-between p-3.5 rounded-xl border border-warning/30 bg-warning/4 cursor-pointer">
                     <div>
                       <div className="text-xs font-bold text-foreground">Sandbox Test Mode</div>
-                      <div className="text-[11px] text-muted-foreground">Test OTP flows locally without carrier billing</div>
+                      <div className="text-2xs text-muted-foreground">Test OTP flows locally without carrier billing</div>
                     </div>
                     <Checkbox
                       checked={smsSandboxMode}
@@ -486,7 +489,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 <label className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-muted cursor-pointer">
                   <div>
                     <div className="text-xs font-bold text-foreground">Order Status SMS</div>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-2xs text-muted-foreground">
                       Text customers when an order is confirmed, shipped, delivered or cancelled. Each SMS uses credit.
                     </div>
                   </div>
@@ -498,8 +501,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 </label>
 
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1.5">SMS Provider</label>
-                  <NativeSelect
+                  <Label htmlFor="communication-settings-sms-provider" className="block text-xs font-bold text-foreground mb-1.5">SMS Provider</Label>
+                  <NativeSelect id="communication-settings-sms-provider"
                     value={smsProvider}
                     disabled={!canEdit}
                     onChange={(e) => setSmsProvider(e.target.value as any)}
@@ -511,7 +514,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                       </NativeSelectOption>
                     ))}
                   </NativeSelect>
-                  <p className="text-[11px] text-muted-foreground mt-1">
+                  <p className="text-2xs text-muted-foreground mt-1">
                     {SMS_PROVIDERS.find((p) => p.value === smsProvider)?.hint}
                   </p>
                 </div>
@@ -532,7 +535,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                         placeholder="The email you use to sign in to MiMSMS"
                       />
                     </div>
-                    <div className="p-3.5 rounded-xl border border-primary/30 bg-primary/8 text-[11px] text-foreground">
+                    <div className="p-3.5 rounded-xl border border-primary/30 bg-primary/8 text-2xs text-foreground">
                       <div className="font-bold text-foreground mb-1">Before you send, in your MiMSMS panel:</div>
                       <ol className="list-decimal pl-4 space-y-0.5">
                         <li>Create and activate an API key.</li>
@@ -545,10 +548,10 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-foreground mb-1.5">
+                    <Label htmlFor="communication-settings-api-url" className="block text-xs font-bold text-foreground mb-1.5">
                       API URL {smsProvider === 'custom_http' ? '(Required)' : '(Optional Override)'}
-                    </label>
-                    <Input
+                    </Label>
+                    <Input id="communication-settings-api-url"
                       type="url"
                       value={smsApiUrl}
                       disabled={!canEdit}
@@ -558,8 +561,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-foreground mb-1.5">Sender ID / Masking</label>
-                    <Input
+                    <Label htmlFor="communication-settings-sender-id-masking" className="block text-xs font-bold text-foreground mb-1.5">Sender ID / Masking</Label>
+                    <Input id="communication-settings-sender-id-masking"
                       type="text"
                       value={smsSenderId}
                       disabled={!canEdit}
@@ -572,9 +575,9 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-bold text-foreground">
+                      <Label htmlFor="communication-settings-field" className="text-xs font-bold text-foreground">
                         {smsProvider === 'twilio' ? 'Account SID (API Key)' : 'API Key / Token'}
-                      </label>
+                      </Label>
                       {settings?.has_sms_api_key && canEdit && (
                         <Button
                           type="button"
@@ -585,7 +588,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                         </Button>
                       )}
                     </div>
-                    <Input
+                    <Input id="communication-settings-field"
                       type="password"
                       autoComplete="new-password"
                       value={smsApiKeyInput}
@@ -601,9 +604,9 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
 
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-bold text-foreground">
+                      <Label htmlFor="communication-settings-field-2" className="text-xs font-bold text-foreground">
                         {smsProvider === 'twilio' ? 'Auth Token (Secret)' : 'API Secret (Optional)'}
-                      </label>
+                      </Label>
                       {settings?.has_sms_api_secret && canEdit && (
                         <Button
                           type="button"
@@ -614,7 +617,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                         </Button>
                       )}
                     </div>
-                    <Input
+                    <Input id="communication-settings-field-2"
                       type="password"
                       autoComplete="new-password"
                       value={smsApiSecretInput}
@@ -646,15 +649,15 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
           </form>
 
           {/* SMS Test Connection Panel */}
-          <div className="bg-card rounded-2xl border border-border p-6 space-y-4 shadow-2xs h-fit">
-            <h3 className="text-sm font-extrabold text-foreground">Test SMS Connection</h3>
+          <Card className="block p-6 space-y-4 h-fit gap-0 overflow-visible">
+            <h3 className="text-sm font-bold text-foreground">Test SMS Connection</h3>
             <p className="text-xs text-muted-foreground">
               Saves no fake status — performs a real test dispatch through your saved SMS configuration or Sandbox Test Mode.
             </p>
 
             <div>
-              <label className="block text-xs font-bold text-foreground mb-1.5">Test Mobile Number</label>
-              <Input
+              <Label htmlFor="communication-settings-test-mobile-number" className="block text-xs font-bold text-foreground mb-1.5">Test Mobile Number</Label>
+              <Input id="communication-settings-test-mobile-number"
                 type="tel"
                 value={smsTestPhone}
                 disabled={!canEdit}
@@ -687,7 +690,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
               </div>
             )}
 
-            <div className="pt-3 border-t border-border space-y-1.5 text-[11px] text-muted-foreground">
+            <div className="pt-3 border-t border-border space-y-1.5 text-2xs text-muted-foreground">
               <div className="flex justify-between">
                 <span>Current Status:</span>
                 <span className="font-bold text-foreground">{settings?.sms_connection_status || 'disconnected'}</span>
@@ -708,7 +711,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
             </div>
 
             {settings?.sms_provider === 'mimsms' && (
-              <div className="pt-3 border-t border-border space-y-1.5 text-[11px] text-muted-foreground">
+              <div className="pt-3 border-t border-border space-y-1.5 text-2xs text-muted-foreground">
                 <div className="flex justify-between">
                   <span>SMS Balance:</span>
                   <span className="font-bold text-foreground tabular-nums">{settings.sms_balance ?? 'Not checked'}</span>
@@ -736,7 +739,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 )}
               </div>
             )}
-          </div>
+          </Card>
         </div>
       )}
 
@@ -749,7 +752,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
               <div>
-                <h2 className="text-base font-extrabold text-foreground">Email Gateway Configuration</h2>
+                <h2 className="text-base font-bold text-foreground">Email Gateway Configuration</h2>
                 <p className="text-xs text-muted-foreground">
                   Delivers Order Status emails and Seller Verification / Account Status emails asynchronously.
                 </p>
@@ -765,7 +768,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                   <label className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-muted cursor-pointer">
                     <div>
                       <div className="text-xs font-bold text-foreground">Enable Email Gateway</div>
-                      <div className="text-[11px] text-muted-foreground">Allow transactional email dispatch</div>
+                      <div className="text-2xs text-muted-foreground">Allow transactional email dispatch</div>
                     </div>
                     <Checkbox
                       checked={emailEnabled}
@@ -777,7 +780,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                   <label className="flex items-center justify-between p-3.5 rounded-xl border border-warning/30 bg-warning/4 cursor-pointer">
                     <div>
                       <div className="text-xs font-bold text-foreground">Sandbox Mode</div>
-                      <div className="text-[11px] text-muted-foreground">Capture emails locally for safe QA testing</div>
+                      <div className="text-2xs text-muted-foreground">Capture emails locally for safe QA testing</div>
                     </div>
                     <Checkbox
                       checked={emailSandboxMode}
@@ -788,8 +791,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1.5">Email Provider</label>
-                  <NativeSelect
+                  <Label htmlFor="communication-settings-email-provider" className="block text-xs font-bold text-foreground mb-1.5">Email Provider</Label>
+                  <NativeSelect id="communication-settings-email-provider"
                     value={emailProvider}
                     disabled={!canEdit}
                     onChange={(e) => setEmailProvider(e.target.value as any)}
@@ -801,7 +804,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                       </NativeSelectOption>
                     ))}
                   </NativeSelect>
-                  <p className="text-[11px] text-muted-foreground mt-1">
+                  <p className="text-2xs text-muted-foreground mt-1">
                     {EMAIL_PROVIDERS.find((p) => p.value === emailProvider)?.hint}
                   </p>
                 </div>
@@ -810,8 +813,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                   <div className="space-y-4 p-4 rounded-xl bg-muted border border-border">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                       <div className="sm:col-span-2">
-                        <label className="block text-xs font-bold text-foreground mb-1.5">SMTP Host</label>
-                        <Input
+                        <Label htmlFor="communication-settings-smtp-host" className="block text-xs font-bold text-foreground mb-1.5">SMTP Host</Label>
+                        <Input id="communication-settings-smtp-host"
                           type="text"
                           value={emailSmtpHost}
                           disabled={!canEdit}
@@ -820,8 +823,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-foreground mb-1.5">SMTP Port</label>
-                        <Input
+                        <Label htmlFor="communication-settings-smtp-port" className="block text-xs font-bold text-foreground mb-1.5">SMTP Port</Label>
+                        <Input id="communication-settings-smtp-port"
                           type="number"
                           value={emailSmtpPort}
                           disabled={!canEdit}
@@ -833,8 +836,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-bold text-foreground mb-1.5">SMTP Username</label>
-                        <Input
+                        <Label htmlFor="communication-settings-smtp-username" className="block text-xs font-bold text-foreground mb-1.5">SMTP Username</Label>
+                        <Input id="communication-settings-smtp-username"
                           type="text"
                           value={emailSmtpUser}
                           disabled={!canEdit}
@@ -845,7 +848,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
 
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
-                          <label className="text-xs font-bold text-foreground">SMTP Password</label>
+                          <Label htmlFor="communication-settings-smtp-password" className="text-xs font-bold text-foreground">SMTP Password</Label>
                           {settings?.has_email_smtp_pass && canEdit && (
                             <Button
                               type="button"
@@ -856,7 +859,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                             </Button>
                           )}
                         </div>
-                        <Input
+                        <Input id="communication-settings-smtp-password"
                           type="password"
                           autoComplete="new-password"
                           value={emailSmtpPassInput}
@@ -885,7 +888,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
-                          <label className="text-xs font-bold text-foreground">Provider API Key</label>
+                          <Label htmlFor="communication-settings-provider-api-key" className="text-xs font-bold text-foreground">Provider API Key</Label>
                           {settings?.has_email_api_key && canEdit && (
                             <Button
                               type="button"
@@ -896,7 +899,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                             </Button>
                           )}
                         </div>
-                        <Input
+                        <Input id="communication-settings-provider-api-key"
                           type="password"
                           autoComplete="new-password"
                           value={emailApiKeyInput}
@@ -912,8 +915,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
 
                       {emailProvider === 'mailgun' ? (
                         <div>
-                          <label className="block text-xs font-bold text-foreground mb-1.5">Mailgun Domain</label>
-                          <Input
+                          <Label htmlFor="communication-settings-mailgun-domain" className="block text-xs font-bold text-foreground mb-1.5">Mailgun Domain</Label>
+                          <Input id="communication-settings-mailgun-domain"
                             type="text"
                             value={emailDomain}
                             disabled={!canEdit}
@@ -923,10 +926,10 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                         </div>
                       ) : (
                         <div>
-                          <label className="block text-xs font-bold text-foreground mb-1.5">
+                          <Label htmlFor="communication-settings-api-url-optional-override" className="block text-xs font-bold text-foreground mb-1.5">
                             API URL (Optional Override)
-                          </label>
-                          <Input
+                          </Label>
+                          <Input id="communication-settings-api-url-optional-override"
                             type="url"
                             value={emailApiUrl}
                             disabled={!canEdit}
@@ -941,8 +944,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-foreground mb-1.5">Sender Email Address</label>
-                    <Input
+                    <Label htmlFor="communication-settings-sender-email-address" className="block text-xs font-bold text-foreground mb-1.5">Sender Email Address</Label>
+                    <Input id="communication-settings-sender-email-address"
                       type="email"
                       value={emailSenderAddress}
                       disabled={!canEdit}
@@ -951,8 +954,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-foreground mb-1.5">Sender Display Name</label>
-                    <Input
+                    <Label htmlFor="communication-settings-sender-display-name" className="block text-xs font-bold text-foreground mb-1.5">Sender Display Name</Label>
+                    <Input id="communication-settings-sender-display-name"
                       type="text"
                       value={emailSenderName}
                       disabled={!canEdit}
@@ -979,15 +982,15 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
           </form>
 
           {/* Email Test Connection Panel */}
-          <div className="bg-card rounded-2xl border border-border p-6 space-y-4 shadow-2xs h-fit">
-            <h3 className="text-sm font-extrabold text-foreground">Test Email Connection</h3>
+          <Card className="block p-6 space-y-4 h-fit gap-0 overflow-visible">
+            <h3 className="text-sm font-bold text-foreground">Test Email Connection</h3>
             <p className="text-xs text-muted-foreground">
               Verifies SMTP handshake / API credentials and optionally sends a real test email.
             </p>
 
             <div>
-              <label className="block text-xs font-bold text-foreground mb-1.5">Recipient Test Email</label>
-              <Input
+              <Label htmlFor="communication-settings-recipient-test-email" className="block text-xs font-bold text-foreground mb-1.5">Recipient Test Email</Label>
+              <Input id="communication-settings-recipient-test-email"
                 type="email"
                 value={emailTestRecipient}
                 disabled={!canEdit}
@@ -1020,7 +1023,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
               </div>
             )}
 
-            <div className="pt-3 border-t border-border space-y-1.5 text-[11px] text-muted-foreground">
+            <div className="pt-3 border-t border-border space-y-1.5 text-2xs text-muted-foreground">
               <div className="flex justify-between">
                 <span>Current Status:</span>
                 <span className="font-bold text-foreground">{settings?.email_connection_status || 'disconnected'}</span>
@@ -1039,7 +1042,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 </div>
               )}
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
@@ -1048,22 +1051,22 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
         <div className="space-y-4">
           {/* Queue KPI Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="bg-card rounded-xl border border-border p-4">
-              <div className="text-[11px] font-bold text-muted-foreground uppercase">Sent Emails/SMS</div>
-              <div className="text-xl font-extrabold text-success tabular-nums mt-1">{queueStats.sent}</div>
-            </div>
-            <div className="bg-card rounded-xl border border-border p-4">
-              <div className="text-[11px] font-bold text-muted-foreground uppercase">Pending Queue</div>
-              <div className="text-xl font-extrabold text-primary tabular-nums mt-1">{queueStats.pending}</div>
-            </div>
-            <div className="bg-card rounded-xl border border-border p-4">
-              <div className="text-[11px] font-bold text-muted-foreground uppercase">Retry Scheduled</div>
-              <div className="text-xl font-extrabold text-warning tabular-nums mt-1">{queueStats.failed}</div>
-            </div>
-            <div className="bg-card rounded-xl border border-border p-4 flex items-center justify-between gap-2">
+            <Card className="block p-4 gap-0 overflow-visible">
+              <div className="text-2xs font-bold text-muted-foreground uppercase">Sent Emails/SMS</div>
+              <div className="text-xl font-bold text-success tabular-nums mt-1">{queueStats.sent}</div>
+            </Card>
+            <Card className="block p-4 gap-0 overflow-visible">
+              <div className="text-2xs font-bold text-muted-foreground uppercase">Pending Queue</div>
+              <div className="text-xl font-bold text-primary tabular-nums mt-1">{queueStats.pending}</div>
+            </Card>
+            <Card className="block p-4 gap-0 overflow-visible">
+              <div className="text-2xs font-bold text-muted-foreground uppercase">Retry Scheduled</div>
+              <div className="text-xl font-bold text-warning tabular-nums mt-1">{queueStats.failed}</div>
+            </Card>
+            <Card className="p-4 flex items-center justify-between gap-2 flex-row overflow-visible">
               <div>
-                <div className="text-[11px] font-bold text-muted-foreground uppercase">Perm. Failed</div>
-                <div className="text-xl font-extrabold text-destructive tabular-nums mt-1">
+                <div className="text-2xs font-bold text-muted-foreground uppercase">Perm. Failed</div>
+                <div className="text-xl font-bold text-destructive tabular-nums mt-1">
                   {queueStats.permanent_failure}
                 </div>
               </div>
@@ -1077,10 +1080,10 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                   {flushingQueue ? 'Running...' : 'Flush Now'}
                 </Button>
               )}
-            </div>
+            </Card>
           </div>
 
-          <div className="bg-card rounded-2xl border border-border p-5 space-y-4 shadow-2xs">
+          <Card className="block p-5 space-y-4 gap-0 overflow-visible">
             {/* Filters */}
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative flex-1 min-w-[200px]">
@@ -1094,7 +1097,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 />
               </div>
 
-              <NativeSelect
+              <NativeSelect aria-label="All Channels"
                 value={logChannel}
                 onChange={(e) => setLogChannel(e.target.value)}
               >
@@ -1103,7 +1106,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 <NativeSelectOption value="email">Email</NativeSelectOption>
               </NativeSelect>
 
-              <NativeSelect
+              <NativeSelect aria-label="All Categories"
                 value={logCategory}
                 onChange={(e) => setLogCategory(e.target.value)}
               >
@@ -1117,7 +1120,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 <NativeSelectOption value="connection_test">Connection Test</NativeSelectOption>
               </NativeSelect>
 
-              <NativeSelect
+              <NativeSelect aria-label="All Statuses"
                 value={logStatus}
                 onChange={(e) => setLogStatus(e.target.value)}
               >
@@ -1142,7 +1145,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
               </Button>
             </div>
 
-            <div className="text-[11px] text-muted-foreground font-medium">
+            <div className="text-2xs text-muted-foreground font-medium">
               Showing {logs.length} of {logsTotal} audit entries. PII is masked and OTP codes/secrets are never recorded.
             </div>
 
@@ -1190,7 +1193,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 </TableBody>
               </Table>
             </div>
-          </div>
+          </Card>
         </div>
       )}
     </div>

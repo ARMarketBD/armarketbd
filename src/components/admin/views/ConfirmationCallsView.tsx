@@ -45,6 +45,9 @@ import { Button } from '../../ui/button';
 import { cn } from '../../../lib/utils';
 import { Input } from '../../ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../../ui/empty';
 
 interface ConfirmationCallsViewProps {
   onShowToast: (msg: string) => void;
@@ -233,16 +236,16 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
   return (
     <div className="space-y-6">
       {/* 1. Top Header Banner */}
-      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <Card className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-visible">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-primary bg-primary/8 px-2 py-0.5 rounded">
+            <Badge variant="soft" >
               Marketplace & E-commerce
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-[10px] uppercase font-bold tracking-wider text-success bg-success/8 px-2.5 py-0.5 rounded-full border border-success/30">
+            </Badge>
+            <Badge variant="success" >
               <span className="w-2 h-2 rounded-full bg-success animate-ping"></span>
               Updates automatically
-            </span>
+            </Badge>
           </div>
           <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
             <Radio className="w-5 h-5 text-primary" />
@@ -264,14 +267,14 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
             <span>Sync Live</span>
           </Button>
         </div>
-      </div>
+      </Card>
 
       {/* 2. Top Metric Statistics Cards (5 Cards Grid) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
         {/* Card 1: Active Calls */}
         <div className="bg-card rounded-2xl p-4 border border-info/30 shadow-xs relative overflow-hidden bg-gradient-to-br from-card to-info/5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-info">
+            <span className="text-2xs font-bold uppercase tracking-wider text-info">
               Call Now
             </span>
             <div className="p-2 rounded-xl bg-info/14 text-info">
@@ -279,22 +282,22 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-foreground font-mono">
+            <span className="text-2xl font-bold text-foreground font-mono">
               {stats.activeCount}
             </span>
             {stats.activeCount > 0 && (
-              <span className="text-[10px] font-extrabold text-info bg-info/14 px-1.5 py-0.2 rounded-full animate-pulse">
+              <Badge variant="info" >
                 First in line
-              </span>
+              </Badge>
             )}
           </div>
-          <p className="text-[10px] text-muted-foreground mt-1">Oldest orders</p>
+          <p className="text-2xs text-muted-foreground mt-1">Oldest orders</p>
         </div>
 
         {/* Card 2: In Call Queue */}
         <div className="bg-card rounded-2xl p-4 border border-warning/30 shadow-xs relative overflow-hidden bg-gradient-to-br from-card to-warning/5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-warning">
+            <span className="text-2xs font-bold uppercase tracking-wider text-warning">
               Call Queue
             </span>
             <div className="p-2 rounded-xl bg-warning/14 text-warning">
@@ -302,20 +305,20 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-foreground font-mono">
+            <span className="text-2xl font-bold text-foreground font-mono">
               {stats.queuedCount}
             </span>
-            <span className="text-[10px] font-bold text-warning bg-warning/14 px-1.5 py-0.2 rounded-full">
+            <Badge variant="warning" >
               In Waiting Line
-            </span>
+            </Badge>
           </div>
-          <p className="text-[10px] text-muted-foreground mt-1">Waiting for a call</p>
+          <p className="text-2xs text-muted-foreground mt-1">Waiting for a call</p>
         </div>
 
         {/* Card 3: Failed / Dropped */}
         <div className="bg-card rounded-2xl p-4 border border-destructive/30 shadow-xs relative overflow-hidden bg-gradient-to-br from-card to-destructive/5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-destructive">
+            <span className="text-2xs font-bold uppercase tracking-wider text-destructive">
               Failed / Busy
             </span>
             <div className="p-2 rounded-xl bg-destructive/14 text-destructive">
@@ -323,22 +326,22 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-foreground font-mono">
+            <span className="text-2xl font-bold text-foreground font-mono">
               {stats.failedCount}
             </span>
             {stats.failedCount > 0 && (
-              <span className="text-[10px] font-bold text-destructive bg-destructive/14 px-1.5 py-0.2 rounded-full">
+              <Badge variant="destructive" >
                 Attention
-              </span>
+              </Badge>
             )}
           </div>
-          <p className="text-[10px] text-muted-foreground mt-1">Call again or review</p>
+          <p className="text-2xs text-muted-foreground mt-1">Call again or review</p>
         </div>
 
         {/* Card 4: Confirmed Calls */}
         <div className="bg-card rounded-2xl p-4 border border-success/30 shadow-xs relative overflow-hidden bg-gradient-to-br from-card to-success/5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-success">
+            <span className="text-2xs font-bold uppercase tracking-wider text-success">
               Confirmed
             </span>
             <div className="p-2 rounded-xl bg-success/14 text-success">
@@ -346,20 +349,20 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-foreground font-mono">
+            <span className="text-2xl font-bold text-foreground font-mono">
               {stats.confirmedCount}
             </span>
-            <span className="text-[10px] font-bold text-success bg-success/14 px-1.5 py-0.2 rounded-full">
+            <Badge variant="success" >
               Orders
-            </span>
+            </Badge>
           </div>
-          <p className="text-[10px] text-muted-foreground mt-1">By phone or by staff</p>
+          <p className="text-2xs text-muted-foreground mt-1">By phone or by staff</p>
         </div>
 
         {/* Card 5: PBX Line Trunk Capacity */}
         <div className="bg-card rounded-2xl p-4 border border-primary/30 shadow-xs relative overflow-hidden bg-gradient-to-br from-card to-primary/5 col-span-2 sm:col-span-1">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
+            <span className="text-2xs font-bold uppercase tracking-wider text-primary">
               Call Now Places
             </span>
             <div className="p-2 rounded-xl bg-primary/14 text-primary">
@@ -367,19 +370,19 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-foreground font-mono">
+            <span className="text-2xl font-bold text-foreground font-mono">
               {stats.activeCount}/{stats.totalChannels}
             </span>
-            <span className="text-[10px] font-bold text-primary bg-primary/14 px-1.5 py-0.2 rounded-full">
+            <Badge variant="soft" >
               {stats.availableChannels} Free
-            </span>
+            </Badge>
           </div>
-          <p className="text-[10px] text-muted-foreground mt-1">Orders shown to staff at once</p>
+          <p className="text-2xs text-muted-foreground mt-1">Orders shown to staff at once</p>
         </div>
       </div>
 
       {/* 3. Filter Navigation Tabs & Real-Time Search Bar */}
-      <div className="bg-card rounded-2xl p-4 border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <Card className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 overflow-visible">
         {/* Navigation Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
           {[
@@ -401,9 +404,9 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                 <span>{tab.label}</span>
                 {tab.count !== null && (
                 <span
-                  className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
+                  className={`text-2xs font-bold px-1.5 py-0.2 rounded-full ${
                     isActive
-                      ? 'bg-white/20 text-white'
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
                       : 'bg-accent text-muted-foreground'
                   }`}
                 >
@@ -435,7 +438,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
             </Button>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* 4. MAIN PANELS ACCORDING TO USER REQUIREMENTS */}
 
@@ -447,25 +450,29 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
           <div className="p-4 bg-gradient-to-r from-info/10 to-primary/10 border-b border-info/20 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-info animate-ping"></span>
-              <h3 className="text-sm font-black text-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <h3 className="text-sm font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
                 <PhoneCall className="w-4 h-4 text-info" />
                 Call These Customers Now ({filteredActive.length})
               </h3>
             </div>
-            <span className="text-[11px] font-bold text-info bg-info/14 px-2 py-0.5 rounded-md font-mono">
+            <Badge variant="info" className="font-mono">
               {canCall ? 'Calling provider ready' : 'Call from your own phone'}
-            </span>
+            </Badge>
           </div>
 
           <div className="p-4">
             {filteredActive.length === 0 ? (
-              <div className="py-8 text-center text-muted-foreground">
-                <PhoneCall className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
-                <p className="text-xs font-semibold">No customers to call right now.</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
+              <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<PhoneCall />
+</EmptyMedia>
+<EmptyTitle>No customers to call right now.</EmptyTitle>
+<EmptyDescription>
                   New orders appear here.
-                </p>
-              </div>
+                </EmptyDescription>
+</EmptyHeader>
+</Empty>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filteredActive.map((call) => (
@@ -477,11 +484,11 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                     <div className="flex items-center justify-between">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-black text-sm text-foreground">
+                          <span className="font-mono font-bold text-sm text-foreground">
                             {call.orderId}
                           </span>
                         </div>
-                        <span className="text-[11px] text-muted-foreground font-medium">
+                        <span className="text-2xs text-muted-foreground font-medium">
                           {call.customerName}
                         </span>
                       </div>
@@ -496,7 +503,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                     {/* Middle Row: Phone & Amount */}
                     <div className="flex items-center justify-between text-xs pt-1 border-t border-info/20">
                       <div>
-                        <span className="text-[10px] text-muted-foreground block uppercase font-bold">
+                        <span className="text-2xs text-muted-foreground block uppercase font-bold">
                           Phone Number
                         </span>
                         <span className="font-mono font-bold text-foreground">
@@ -504,22 +511,22 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                         </span>
                       </div>
                       <div className="text-right">
-                        <span className="text-[10px] text-muted-foreground block uppercase font-bold">
+                        <span className="text-2xs text-muted-foreground block uppercase font-bold">
                           Order Amount
                         </span>
-                        <span className="font-sans font-black text-primary">
+                        <span className="font-sans font-bold text-primary">
                           ৳{call.amount.toLocaleString()}
                         </span>
                       </div>
                     </div>
 
                     {/* Status note */}
-                    <div className="p-2 rounded-xl bg-card border border-info/20 text-[11px] text-info flex items-center justify-between">
+                    <div className="p-2 rounded-xl bg-card border border-info/20 text-2xs text-info flex items-center justify-between">
                       <span className="flex items-center gap-1.5 font-medium">
                         <Radio className="w-3.5 h-3.5 text-info animate-pulse" />
                         {call.callStatus ? 'Call in progress. Waiting for the customer to press a key.' : 'Call the customer, then record the answer.'}
                       </span>
-                      <span className="text-[10px] font-mono font-bold text-muted-foreground">
+                      <span className="text-2xs font-mono font-bold text-muted-foreground">
                         Calls made: {call.attempts}
                       </span>
                     </div>
@@ -584,25 +591,29 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
           <div className="p-4 bg-gradient-to-r from-warning/10 to-warning/10 border-b border-warning/20 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-warning"></span>
-              <h3 className="text-sm font-black text-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <h3 className="text-sm font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-warning" />
                 Call Queue ({filteredQueue.length} Waiting in Line)
               </h3>
             </div>
-            <span className="text-[11px] font-bold text-warning bg-warning/14 px-2 py-0.5 rounded-md font-mono">
+            <Badge variant="warning" className="font-mono">
               Oldest order first
-            </span>
+            </Badge>
           </div>
 
           <div className="p-4">
             {filteredQueue.length === 0 ? (
-              <div className="py-8 text-center text-muted-foreground">
-                <Clock className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
-                <p className="text-xs font-semibold">Queue is currently clear.</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
+              <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Clock />
+</EmptyMedia>
+<EmptyTitle>Queue is currently clear.</EmptyTitle>
+<EmptyDescription>
                   New orders wait here in the order they were placed.
-                </p>
-              </div>
+                </EmptyDescription>
+</EmptyHeader>
+</Empty>
             ) : (
               <div className="overflow-x-auto">
                 <Table>
@@ -619,19 +630,19 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                     {paginatedQueue.map((item) => (
                       <TableRow key={item.orderId}>
                         <TableCell className="whitespace-normal">
-                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-warning/14 text-warning font-mono font-black text-xs border border-warning/30">
+                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-warning/14 text-warning font-mono font-bold text-xs border border-warning/30">
                             #{item.queuePosition}
                           </span>
                         </TableCell>
                         <TableCell className="font-mono font-bold whitespace-normal">
                           <div className="text-foreground">{item.orderId}</div>
-                          <div className="text-primary font-sans font-extrabold text-[11px]">
+                          <div className="text-primary font-sans font-bold text-2xs">
                             ৳{item.amount.toLocaleString()}
                           </div>
                         </TableCell>
                         <TableCell className="whitespace-normal">
                           <div className="font-semibold text-foreground">{item.customerName}</div>
-                          <div className="font-mono text-muted-foreground text-[11px]">{item.phone}</div>
+                          <div className="font-mono text-muted-foreground text-2xs">{item.phone}</div>
                         </TableCell>
                         <TableCell className="text-muted-foreground font-mono whitespace-normal">
                           {new Date(item.enqueuedAt).toLocaleTimeString()}
@@ -669,7 +680,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                               )}
                             </div>
                           ) : (
-                            <span className="text-[11px] font-semibold text-muted-foreground">View Only</span>
+                            <span className="text-2xs font-semibold text-muted-foreground">View Only</span>
                           )}
                         </TableCell>
                       </TableRow>
@@ -698,25 +709,29 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
           <div className="p-4 bg-gradient-to-r from-destructive/10 to-destructive/10 border-b border-destructive/20 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-destructive"></span>
-              <h3 className="text-sm font-black text-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <h3 className="text-sm font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
                 <PhoneMissed className="w-4 h-4 text-destructive" />
                 Failed Calls & Unanswered ({filteredFailed.length})
               </h3>
             </div>
-            <span className="text-[11px] font-bold text-destructive bg-destructive/14 px-2 py-0.5 rounded-md font-mono">
+            <Badge variant="destructive" className="font-mono">
               Needs another call
-            </span>
+            </Badge>
           </div>
 
           <div className="p-4">
             {filteredFailed.length === 0 ? (
-              <div className="py-8 text-center text-muted-foreground">
-                <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-success" />
-                <p className="text-xs font-semibold text-muted-foreground">No failed calls.</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
+              <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<CheckCircle2 />
+</EmptyMedia>
+<EmptyTitle>No failed calls.</EmptyTitle>
+<EmptyDescription>
                   Unanswered calls appear here.
-                </p>
-              </div>
+                </EmptyDescription>
+</EmptyHeader>
+</Empty>
             ) : (
               <div className="overflow-x-auto">
                 <Table>
@@ -734,19 +749,19 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                       <TableRow key={item.orderId}>
                         <TableCell className="font-mono font-bold whitespace-normal">
                           <div className="text-foreground">{item.orderId}</div>
-                          <div className="text-primary font-sans font-extrabold text-[11px]">
+                          <div className="text-primary font-sans font-bold text-2xs">
                             ৳{item.amount.toLocaleString()}
                           </div>
                         </TableCell>
                         <TableCell className="whitespace-normal">
                           <div className="font-semibold text-foreground">{item.customerName}</div>
-                          <div className="font-mono text-muted-foreground text-[11px]">{item.phone}</div>
+                          <div className="font-mono text-muted-foreground text-2xs">{item.phone}</div>
                         </TableCell>
                         <TableCell className="whitespace-normal">
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold text-2xs ${
                               item.ivr_status === 'manual_review_needed'
-                                ? 'bg-warning/14 text-warning border border-warning/30 font-black animate-pulse'
+                                ? 'bg-warning/14 text-warning border border-warning/30 font-bold animate-pulse'
                                 : 'bg-destructive/14 text-destructive border border-destructive/30'
                             }`}
                           >
@@ -754,7 +769,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                             {item.ivr_status.replace(/_/g, ' ').toUpperCase()}
                           </span>
                           {item.notes && (
-                            <p className="text-[10px] text-muted-foreground mt-0.5 max-w-xs truncate">
+                            <p className="text-2xs text-muted-foreground mt-0.5 max-w-xs truncate">
                               {item.notes}
                             </p>
                           )}
@@ -764,7 +779,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                             Calls made: {item.attempts}
                           </div>
                           {item.nextRetryAt && (
-                            <div className="text-warning text-[10px] font-bold">
+                            <div className="text-warning text-2xs font-bold">
                               Next: {new Date(item.nextRetryAt).toLocaleTimeString()}
                             </div>
                           )}
@@ -801,7 +816,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                               </Button>
                             </div>
                           ) : (
-                            <span className="text-[11px] font-semibold text-muted-foreground">View Only</span>
+                            <span className="text-2xs font-semibold text-muted-foreground">View Only</span>
                           )}
                         </TableCell>
                       </TableRow>
@@ -826,15 +841,15 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
 
       {/* SECTION D: RECENTLY CONFIRMED CALLS */}
       {(activeTab === 'all' || activeTab === 'confirmed') && filteredConfirmed.length > 0 && (
-        <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+        <Card className="block overflow-hidden gap-0 py-0">
           <div className="p-4 bg-muted border-b border-border flex items-center justify-between">
-            <h3 className="text-sm font-black text-foreground uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-sm font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-success" />
               Confirmed Orders Log ({filteredConfirmed.length})
             </h3>
-            <span className="text-[11px] font-bold text-success bg-success/8 px-2 py-0.5 rounded-md font-mono">
+            <Badge variant="success" className="font-mono">
               Confirmed by phone or by staff
-            </span>
+            </Badge>
           </div>
 
           <div className="p-4 overflow-x-auto">
@@ -856,7 +871,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                     </TableCell>
                     <TableCell className="whitespace-normal">
                       <div className="font-semibold text-foreground">{item.customerName}</div>
-                      <div className="font-mono text-muted-foreground text-[11px]">{item.phone}</div>
+                      <div className="font-mono text-muted-foreground text-2xs">{item.phone}</div>
                     </TableCell>
                     <TableCell className="font-mono font-bold text-primary whitespace-normal">
                       ৳{item.amount.toLocaleString()}
@@ -865,10 +880,10 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                       {item.notes || '—'}
                     </TableCell>
                     <TableCell className="whitespace-normal">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-success/8 text-success border border-success/30">
+                      <Badge variant="success" >
                         <CheckCircle2 className="w-3 h-3" />
                         CONFIRMED
-                      </span>
+                      </Badge>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -885,7 +900,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
             itemLabel="confirmed calls"
             hideWhenEmpty
           />
-        </div>
+        </Card>
       )}
     </div>
   );

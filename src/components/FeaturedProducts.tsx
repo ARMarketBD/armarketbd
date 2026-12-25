@@ -38,7 +38,7 @@ export const FeaturedProducts: React.FC<FeaturedProductsProps> = ({
               <Sparkles className="w-3.5 h-3.5 text-primary" />
               Promoted Highlights
             </div>
-            <h2 className="text-lg md:text-3xl lg:text-4xl font-black md:font-bold text-foreground tracking-tight font-display">
+            <h2 className="text-lg md:text-3xl lg:text-4xl font-bold md:font-bold text-foreground tracking-tight font-display">
               Featured Products Section
             </h2>
             <p className="hidden md:block text-sm text-muted-foreground mt-2">

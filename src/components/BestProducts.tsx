@@ -63,7 +63,7 @@ export const BestProducts: React.FC<BestProductsProps> = ({
               <div className="hidden md:block text-xs font-bold uppercase tracking-wider text-primary">
                 Customer Favorites & Top Vendors
               </div>
-              <h2 className="text-lg sm:text-2xl md:text-3xl font-black md:font-bold text-foreground tracking-tight font-display">
+              <h2 className="text-lg sm:text-2xl md:text-3xl font-bold md:font-bold text-foreground tracking-tight font-display">
                 Best Products
               </h2>
             </div>

@@ -183,43 +183,13 @@ describe('Granular RBAC & Staff Management Frontend Suite', () => {
   it('DashboardOverviewView renders only permitted cards and respects standalone overview:export_csv permission', async () => {
     vi.spyOn(adminApi, 'getOverviewStats').mockResolvedValue({
       success: true,
-      isFiltered: false,
-      daysCount: 0,
-      stats: {
-        totalCustomers: 120,
-        totalSellers: 30,
-        totalRetailers: 20,
-        totalWholesalers: 7,
-        totalImporters: 3,
-        activeSellers: 25,
-        verifiedSellers: 18,
-        topRatedSellers: 5,
-        liveProducts: 210,
-        totalOrders: 480,
-        outOfStockProducts: 6,
-        wholesaleOrders: 40,
-        importerOrders: 15,
-        totalRevenue: 980000,
-        directSales: 120000,
-        totalGroups: 12,
-        groupPosts: 54,
-        pendingAdvance: 4,
-        advancePaid: 10,
-        holdLowStock: 2,
-        processing: 11,
-        shipped: 9,
-        delivered: 420,
-        cancelledOrders: 14,
-        returnsRefunds: 5,
-        exchange: 2,
-        commissionEarned: 45000,
-        chartLabels: ['Mon', 'Tue'],
-        dailySalesSeries: [100, 200],
-        monthlyRevenueSeries: [500, 700],
-        userGrowthSeries: [10, 20],
-        platformActivitySeries: [15, 25],
+      data: {
+        totalSales: 0,
+        sellerCount: 0,
+        buyerCount: 0,
+        pendingVerifications: 0,
+        dashboard: { cards: { total_orders: { count: 487 } }, charts: {} },
       },
-      notifications: [],
     } as any);
 
     mockAuthState.user = {
@@ -242,6 +212,7 @@ describe('Granular RBAC & Staff Management Frontend Suite', () => {
     await waitFor(() => {
       expect(screen.getByText('Total Orders')).toBeTruthy();
     });
+    expect(screen.getByText('487')).toBeTruthy();
     expect(screen.queryByText('Total Customers')).toBeNull();
     expect(screen.queryByText('Total Revenue')).toBeNull();
     expect(screen.queryByText('Export CSV')).toBeNull();

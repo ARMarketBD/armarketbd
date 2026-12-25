@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { MarketFeedPage } from '../../src/pages/MarketFeedPage';
 import { MarketFeedSearchPage } from '../../src/pages/MarketFeedSearchPage';
+import { withFeedPosts } from './feedPosts';
 import { MentionInput, renderTextWithMentions } from '../../src/utils/mentions';
 
 const mockAuthState = vi.hoisted(() => ({
@@ -118,13 +119,14 @@ describe('Market Feed Search, Profile Clicks & Real-time @ Mentions', () => {
 
   it('Requirement 2: Post author avatar/name click navigates to dedicated profile page', async () => {
     const onSelectProfile = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(withFeedPosts()));
     render(<MarketFeedPage onSelectProfile={onSelectProfile} />);
 
     const authorBtn = (await screen.findAllByTestId('post-author-name-btn'))[0];
     expect(authorBtn).toBeTruthy();
 
     fireEvent.click(authorBtn);
-    expect(onSelectProfile).toHaveBeenCalledWith('usr_mehedi_hasan');
+    expect(onSelectProfile).toHaveBeenCalledWith('usr_author');
   });
 
   it('Requirement 3: Typing @ in MentionInput displays real-time profile suggestions and inserts @Name', async () => {
@@ -201,7 +203,7 @@ describe('Market Feed Search, Profile Clicks & Real-time @ Mentions', () => {
   it('Comment MentionInput renders suggestions popup ABOVE the input box with high z-index and no clipping', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockImplementation((url: string) => {
+      vi.fn(withFeedPosts((url: string) => {
         if (String(url).includes('/api/market-feed/users-list')) {
           return Promise.resolve({
             ok: true,
@@ -219,10 +221,11 @@ describe('Market Feed Search, Profile Clicks & Real-time @ Mentions', () => {
           });
         }
         return Promise.resolve({ ok: true, json: async () => ({ success: true }) });
-      })
+      }))
     );
 
     render(<MarketFeedPage />);
+    fireEvent.click((await screen.findAllByRole('button', { name: /comment/i }))[0]);
 
     const commentInputs = await screen.findAllByPlaceholderText('Add a comment or ask for pricing...');
     const commentInput = commentInputs[0];
@@ -246,6 +249,7 @@ describe('Market Feed Search, Profile Clicks & Real-time @ Mentions', () => {
   });
 
   it('Clicking post photo in MarketFeedPage opens Full Image Lightbox and closes via X button, outside click, and Esc key', async () => {
+    vi.stubGlobal('fetch', vi.fn(withFeedPosts()));
     render(<MarketFeedPage />);
 
     const photoButtons = await screen.findAllByLabelText(/View post photo/i);
@@ -274,7 +278,7 @@ describe('Market Feed Search, Profile Clicks & Real-time @ Mentions', () => {
     // 3. Open again and close via Escape key
     fireEvent.click(photoButtons[0]);
     await screen.findByTestId('post-image-lightbox');
-    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
     await waitFor(() => {
       expect(screen.queryByTestId('post-image-lightbox')).toBeNull();
     });

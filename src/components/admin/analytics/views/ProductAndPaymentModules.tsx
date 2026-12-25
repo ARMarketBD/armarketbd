@@ -40,6 +40,7 @@ import { usePagination } from '../../../../hooks/usePagination';
 import PaginationControl from '../../../PaginationControl';
 import { Button } from '../../../ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
+import { Card } from '../../../ui/card';
 
 // ============================================================================
 // MODULE 7: PRODUCT & CATEGORY ANALYTICS
@@ -81,7 +82,7 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
 
       {/* 4 Summary Leaderboards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-card rounded-xl border border-border p-4 space-y-2.5">
+        <Card className="block p-4 space-y-2.5 gap-0 overflow-visible">
           <h3 className="text-xs font-bold uppercase tracking-wider text-primary">Top Selling Products</h3>
           <div className="divide-y divide-border text-xs">
             {topSelling.slice(0, 5).map((p, idx) => (
@@ -98,9 +99,9 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
             ))}
             {topSelling.length === 0 && <p className="text-muted-foreground py-3">No sales data yet.</p>}
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-card rounded-xl border border-border p-4 space-y-2.5">
+        <Card className="block p-4 space-y-2.5 gap-0 overflow-visible">
           <h3 className="text-xs font-bold uppercase tracking-wider text-info">Most Viewed Products</h3>
           <div className="divide-y divide-border text-xs">
             {mostViewed.slice(0, 5).map((p, idx) => (
@@ -117,9 +118,9 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
             ))}
             {mostViewed.length === 0 && <p className="text-muted-foreground py-3">No view telemetry recorded.</p>}
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-card rounded-xl border border-border p-4 space-y-2.5">
+        <Card className="block p-4 space-y-2.5 gap-0 overflow-visible">
           <h3 className="text-xs font-bold uppercase tracking-wider text-warning">Low Selling Products</h3>
           <div className="divide-y divide-border text-xs">
             {lowSelling.slice(0, 5).map((p, idx) => (
@@ -136,9 +137,9 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
             ))}
             {lowSelling.length === 0 && <p className="text-muted-foreground py-3">No products found.</p>}
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-card rounded-xl border border-border p-4 space-y-2.5">
+        <Card className="block p-4 space-y-2.5 gap-0 overflow-visible">
           <h3 className="text-xs font-bold uppercase tracking-wider text-success">Best Performing Categories</h3>
           <div className="divide-y divide-border text-xs">
             {bestCats.slice(0, 5).map((c, idx) => (
@@ -149,7 +150,7 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
             ))}
             {bestCats.length === 0 && <p className="text-muted-foreground py-3">No category sales yet.</p>}
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* 4 Charts */}
@@ -158,8 +159,8 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.topProductSales || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Bar dataKey="sales" name="Product Sales (৳)" fill={CHART_COLORS.teal} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -170,8 +171,8 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.categoryPerformance || []} layout="vertical" margin={{ left: 16 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis type="number" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: '#334155' }} />
+              <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: 'var(--foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Bar dataKey="sales" name="Category Sales (৳)" fill={CHART_COLORS.indigo} radius={[0, 4, 4, 0]} />
             </BarChart>
@@ -196,8 +197,8 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={charts.monthlyProductSales || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Line type="monotone" dataKey="sales" name="Monthly Sales (৳)" stroke={CHART_COLORS.emerald} strokeWidth={2.5} />
             </LineChart>
@@ -206,7 +207,7 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
       </div>
 
       {/* Product Table */}
-      <div className="bg-card rounded-xl border border-border overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-foreground">Product & Category Performance Table</h3>
@@ -284,7 +285,7 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
           itemLabel="products"
           hideWhenEmpty
         />
-      </div>
+      </Card>
     </div>
   );
 };
@@ -344,7 +345,7 @@ export const PaymentFinancialDetailView: React.FC<PaymentFinancialProps> = ({ da
 
       {/* Payment Method Breakdown Cards + Chart */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-5 bg-card rounded-xl border border-border p-5 space-y-3">
+        <Card className="block lg:col-span-5 p-5 space-y-3 gap-0 overflow-visible">
           <h3 className="text-sm font-bold text-foreground">Payment Method Breakdown</h3>
           <div className="space-y-2.5">
             {methods.map((m, idx) => (
@@ -354,13 +355,13 @@ export const PaymentFinancialDetailView: React.FC<PaymentFinancialProps> = ({ da
               >
                 <div>
                   <p className="font-bold text-foreground">{m.method}</p>
-                  <p className="text-[11px] text-muted-foreground tabular-nums">{formatNumber(m.count)} transactions</p>
+                  <p className="text-2xs text-muted-foreground tabular-nums">{formatNumber(m.count)} transactions</p>
                 </div>
                 <span className="font-bold text-primary tabular-nums text-sm">{formatBdt(m.amount)}</span>
               </div>
             ))}
           </div>
-        </div>
+        </Card>
 
         <div className="lg:col-span-7">
           <ChartCard
@@ -371,8 +372,8 @@ export const PaymentFinancialDetailView: React.FC<PaymentFinancialProps> = ({ da
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={methods}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="method" tick={{ fontSize: 11, fill: '#64748B' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+                <XAxis dataKey="method" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
                 <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
                 <Bar dataKey="amount" name="Amount (৳)" fill={CHART_COLORS.teal} radius={[4, 4, 0, 0]} />
               </BarChart>
@@ -382,7 +383,7 @@ export const PaymentFinancialDetailView: React.FC<PaymentFinancialProps> = ({ da
       </div>
 
       {/* 7 Financial Report Sub-Tabs + Ledger Table */}
-      <div className="bg-card rounded-xl border border-border overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="px-4 py-3 border-b border-border bg-muted flex flex-wrap gap-1.5">
           {PAYMENT_REPORT_TABS.map((tab) => {
             const count = Array.isArray(reports[tab.key]) ? reports[tab.key].length : 0;
@@ -497,7 +498,7 @@ export const PaymentFinancialDetailView: React.FC<PaymentFinancialProps> = ({ da
           itemLabel={activeTab === 'sellerSettlements' ? 'settlements' : 'transactions'}
           hideWhenEmpty
         />
-      </div>
+      </Card>
     </div>
   );
 };

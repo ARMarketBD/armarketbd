@@ -48,6 +48,9 @@ import { Button } from '../components/ui/button';
 import { cn } from '../lib/utils';
 import { Textarea } from '../components/ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../components/ui/empty';
+import { Badge } from '../components/ui/badge';
+import { Card } from '../components/ui/card';
 
 export interface SelectedProductAttributes {
   selectedColor?: string;
@@ -635,22 +638,26 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
 
   if (!product) {
     return (
-      <div className="min-h-[60vh] bg-gradient-to-b from-muted via-muted to-card flex flex-col items-center justify-center px-4 py-16 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-muted border border-primary/30 flex items-center justify-center text-primary mb-4">
-          <Package className="w-8 h-8" />
-        </div>
-        <h2 className="text-xl font-extrabold text-foreground">Product Not Found</h2>
-        <p className="text-sm text-muted-foreground mt-1 max-w-md">
+      <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Package />
+</EmptyMedia>
+<EmptyTitle>Product Not Found</EmptyTitle>
+<EmptyDescription>
           This listing may have been updated or moved. Browse our verified catalog to explore available products.
-        </p>
-        <Button
+        </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
           type="button"
           onClick={() => onNavigatePage('shop', '/shop')}
           size="lg" className="mt-5"
         >
           Browse Marketplace
         </Button>
-      </div>
+</EmptyContent>
+</Empty>
     );
   }
 
@@ -800,7 +807,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 galleryImages.slice(0, 5).map((img, idx) => {
                   const isSelected = (galleryImages[activeImageIndex] ? activeImageIndex : 0) === idx;
                   return (
-                    <button
+                    <Button variant="plain" size="plain"
                       key={img.id}
                       type="button"
                       onClick={() => setActiveImageIndex(idx)}
@@ -824,7 +831,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                           </span>
                         </span>
                       )}
-                    </button>
+                    </Button>
                   );
                 })
               ) : (
@@ -849,24 +856,24 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
               {/* Top-Left In Stock / Out of Stock Pill */}
               <div className="absolute top-3.5 left-3.5 z-20">
                 {isOutOfStock ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-destructive text-destructive-foreground text-xs font-bold shadow-sm">
+                  <Badge variant="destructive" >
                     <span>Out of Stock</span>
-                  </span>
+                  </Badge>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary text-primary-foreground text-xs font-bold shadow-sm">
+                  <Badge >
                     <span className="w-4 h-4 rounded-full bg-warning text-primary flex items-center justify-center shrink-0">
                       <Check className="w-2.5 h-2.5 stroke-[3]" />
                     </span>
                     <span>In Stock</span>
-                  </span>
+                  </Badge>
                 )}
               </div>
 
               {/* Top-Right Teal Discount Badge */}
               {discountPercent > 0 && (
                 <div className="absolute top-3.5 right-3.5 z-20 bg-primary text-primary-foreground rounded-xl px-2.5 py-1.5 text-center shadow-md leading-tight">
-                  <span className="block text-sm font-black tabular-nums">{discountPercent}%</span>
-                  <span className="block text-[10px] font-bold tracking-wider uppercase">OFF</span>
+                  <span className="block text-sm font-bold tabular-nums">{discountPercent}%</span>
+                  <span className="block text-2xs font-bold tracking-wider uppercase">OFF</span>
                 </div>
               )}
 
@@ -922,7 +929,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 {galleryImages.map((img, idx) => {
                   const isSelected = (galleryImages[activeImageIndex] ? activeImageIndex : 0) === idx;
                   return (
-                    <button
+                    <Button variant="plain" size="plain"
                       key={img.id}
                       type="button"
                       onClick={() => setActiveImageIndex(idx)}
@@ -938,7 +945,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                         sizes="64px"
                         className="w-full h-full object-cover"
                       />
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -972,7 +979,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             </nav>
 
             {/* Title & Tagline */}
-            <h1 className="text-2xl sm:text-[26px] font-extrabold text-foreground font-display tracking-tight leading-snug">
+            <h1 className="text-2xl sm:text-[26px] font-bold text-foreground font-display tracking-tight leading-snug">
               {product.title}
             </h1>
             <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">{shortTagline}</p>
@@ -1061,7 +1068,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <h3 className="truncate text-sm font-extrabold text-foreground">{sellerProfile?.profile?.store_name || product.seller.name || 'Marketplace Store'}</h3>
+                        <h3 className="truncate text-sm font-bold text-foreground">{sellerProfile?.profile?.store_name || product.seller.name || 'Marketplace Store'}</h3>
                         {sellerProfile?.profile?.role === 'seller' && (
                           <SellerLevelBadge
                             sellerId={product.seller.id}
@@ -1096,11 +1103,11 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
 
             {/* Price Row + Soft Pink Discount Pill */}
             <div className="flex flex-wrap items-baseline gap-2.5 mt-4">
-              <span className="text-3xl sm:text-[34px] font-black text-primary font-display tabular-nums leading-none">
+              <span className="text-3xl sm:text-[34px] font-bold text-primary font-display tabular-nums leading-none">
                 ৳{product.price.toLocaleString()}
               </span>
               {isImport && importMetrics && (
-                <span className="text-xs font-extrabold text-muted-foreground">
+                <span className="text-xs font-bold text-muted-foreground">
                   / {importMetrics.packagingType === 'per_carton' ? `Carton (${importMetrics.piecesPerCarton} pcs)` : 'Piece'}
                 </span>
               )}
@@ -1110,9 +1117,9 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 </span>
               )}
               {discountPercent > 0 && (
-                <span className="px-2.5 py-0.5 rounded-full bg-muted text-destructive text-xs font-extrabold">
+                <Badge variant="secondary" >
                   {discountPercent}% OFF
-                </span>
+                </Badge>
               )}
             </div>
 
@@ -1145,9 +1152,9 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                       {isWholesale ? `Wholesale MOQ ${minMoq} · ` : 'Import Escrow · '}20% Advance Today
                     </span>
                   </span>
-                  <span className="font-extrabold tabular-nums">৳{advanceAmount.toLocaleString()}</span>
+                  <span className="font-bold tabular-nums">৳{advanceAmount.toLocaleString()}</span>
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <div className="flex items-center justify-between text-2xs text-muted-foreground">
                   <span>Remaining 80% Due on Delivery:</span>
                   <span className="font-bold text-foreground tabular-nums">৳{dueAmount.toLocaleString()}</span>
                 </div>
@@ -1161,25 +1168,25 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 className="mt-3.5 p-3.5 rounded-2xl bg-card border border-primary/30 shadow-2xs space-y-3"
               >
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-border">
-                  <span className="text-xs font-extrabold text-foreground flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                     <Globe className="w-3.5 h-3.5 text-primary" />
                     <span>Import Specs &amp; Shipping</span>
                   </span>
-                  <span className="text-[11px] font-bold text-primary bg-primary/8 px-2 py-0.5 rounded-lg border border-primary/30">
+                  <Badge variant="soft" >
                     Origin: {importMetrics.originCountry}
-                  </span>
+                  </Badge>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <div className="grid grid-cols-2 gap-2 text-2xs">
                   <div className="p-2 rounded-xl bg-muted border border-border">
-                    <span className="block text-[10px] text-muted-foreground font-semibold">Packaging</span>
-                    <span className="font-extrabold text-foreground">
+                    <span className="block text-2xs text-muted-foreground font-semibold">Packaging</span>
+                    <span className="font-bold text-foreground">
                       {importMetrics.packagingType === 'per_carton' ? 'Per Carton' : 'Per Piece'}
                     </span>
                   </div>
                   <div className="p-2 rounded-xl bg-muted border border-border">
-                    <span className="block text-[10px] text-muted-foreground font-semibold">MOQ</span>
-                    <span className="font-extrabold text-foreground">
+                    <span className="block text-2xs text-muted-foreground font-semibold">MOQ</span>
+                    <span className="font-bold text-foreground">
                       {importMetrics.minimumOrderQuantity}{' '}
                       {importMetrics.minimumOrderUnit === 'cartons' ? 'Cartons' : 'Pieces'}
                       {importMetrics.packagingType === 'per_carton'
@@ -1188,26 +1195,26 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     </span>
                   </div>
                   <div className="p-2 rounded-xl bg-muted border border-border">
-                    <span className="block text-[10px] text-muted-foreground font-semibold">
+                    <span className="block text-2xs text-muted-foreground font-semibold">
                       Weight / {importMetrics.packagingType === 'per_carton' ? 'Carton' : 'Piece'}
                     </span>
-                    <span className="font-mono font-extrabold text-foreground">
+                    <span className="font-mono font-bold text-foreground">
                       {importMetrics.effectiveUnitOrCartonWeightKg} KG
                     </span>
                   </div>
                   {importMetrics.effectiveUnitOrCartonCbm > 0 ? (
                     <div className="p-2 rounded-xl bg-muted border border-border">
-                      <span className="block text-[10px] text-muted-foreground font-semibold">
+                      <span className="block text-2xs text-muted-foreground font-semibold">
                         CBM / {importMetrics.packagingType === 'per_carton' ? 'Carton' : 'Piece'}
                       </span>
-                      <span className="font-mono font-extrabold text-foreground">
+                      <span className="font-mono font-bold text-foreground">
                         {importMetrics.effectiveUnitOrCartonCbm} CBM
                       </span>
                     </div>
                   ) : importMetrics.packagingType === 'per_carton' ? (
                     <div className="p-2 rounded-xl bg-muted border border-border">
-                      <span className="block text-[10px] text-muted-foreground font-semibold">Pieces / Carton</span>
-                      <span className="font-mono font-extrabold text-foreground">
+                      <span className="block text-2xs text-muted-foreground font-semibold">Pieces / Carton</span>
+                      <span className="font-mono font-bold text-foreground">
                         {importMetrics.piecesPerCarton} pcs
                       </span>
                     </div>
@@ -1216,7 +1223,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
 
                 {importMetrics.isSmartConfigured ? (
                   <div className="space-y-2">
-                    <span className="block text-[11px] font-bold text-foreground">
+                    <span className="block text-2xs font-bold text-foreground">
                       Select International Shipping Method:
                     </span>
                     <div className="grid grid-cols-1 gap-2">
@@ -1224,7 +1231,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                         const isSelected = importMetrics.selectedQuote?.method === q.method;
                         const isCheapest = importMetrics.quotes.length > 1 && importMetrics.defaultShippingMethod === q.method;
                         return (
-                          <button
+                          <Button variant="plain" size="plain"
                             key={q.method}
                             type="button"
                             data-testid={`pdp-shipping-option-${q.method}`}
@@ -1245,29 +1252,29 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                               </div>
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-xs font-extrabold text-foreground">{q.label}</span>
+                                  <span className="text-xs font-bold text-foreground">{q.label}</span>
                                   {isCheapest && (
-                                    <span className="px-1.5 py-0.5 rounded bg-success/14 text-success text-[9px] font-black uppercase">
+                                    <Badge variant="success" >
                                       Cheapest
-                                    </span>
+                                    </Badge>
                                   )}
                                 </div>
-                                <span className="block text-[10px] text-muted-foreground">
+                                <span className="block text-2xs text-muted-foreground">
                                   {q.calculationLabel} ·{' '}
                                   {q.isFixed ? `Flat ৳${q.rate.toLocaleString()}` : `৳${q.rate.toLocaleString()} ${q.unitLabel}`}
                                 </span>
                               </div>
                             </div>
-                            <span className="text-xs font-mono font-black text-primary shrink-0">
+                            <span className="text-xs font-mono font-bold text-primary shrink-0">
                               ৳{q.cost.toLocaleString()}
                             </span>
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
                   </div>
                 ) : (
-                  <div className="p-2.5 rounded-xl bg-warning/6 border border-warning/30 text-[11px] flex items-center justify-between">
+                  <div className="p-2.5 rounded-xl bg-warning/6 border border-warning/30 text-2xs flex items-center justify-between">
                     <span className="font-semibold text-warning">Import Freight (Flat Legacy Rate)</span>
                     <span className="font-mono font-bold text-warning">
                       ৳{importMetrics.importShippingCost.toLocaleString()}
@@ -1276,7 +1283,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 )}
 
                 {/* Live Line Summary for Current Quantity */}
-                <div className="pt-2 border-t border-border space-y-1 text-[11px]">
+                <div className="pt-2 border-t border-border space-y-1 text-2xs">
                   <div className="flex justify-between text-muted-foreground">
                     <span>
                       Total Pieces ({quantity}{' '}
@@ -1300,7 +1307,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                       ৳{importMetrics.importShippingCost.toLocaleString()}
                     </span>
                   </div>
-                  <div className="flex justify-between text-xs font-extrabold text-foreground pt-1 border-t border-border">
+                  <div className="flex justify-between text-xs font-bold text-foreground pt-1 border-t border-border">
                     <span>Estimated Total (excl. BD Delivery):</span>
                     <span className="font-mono text-primary">৳{totalPrice.toLocaleString()}</span>
                   </div>
@@ -1345,7 +1352,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                         {availableColors.map((color) => {
                           const isSelected = selectedColor === color.name;
                           return (
-                            <button
+                            <Button variant="plain" size="plain"
                               key={color.name}
                               type="button"
                               onClick={() => {
@@ -1437,7 +1444,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             {/* Quantity Stepper Row */}
             <div className={`flex items-center gap-3 ${hasAttributes ? 'mt-4' : 'mt-4 pt-3 border-t border-primary/20'}`}>
               <span className="text-xs sm:text-sm font-bold text-foreground w-[70px] shrink-0">Quantity:</span>
-              <div className="inline-flex items-center bg-card border border-border rounded-xl shadow-2xs overflow-hidden">
+              <Card className="inline-flex items-center overflow-hidden gap-0 py-0">
                 <Button
                   type="button"
                   aria-label="Decrease quantity"
@@ -1459,9 +1466,9 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 >
                   +
                 </Button>
-              </div>
+              </Card>
               {(isWholesale || isImport) && (
-                <span className="text-[11px] font-semibold text-muted-foreground">
+                <span className="text-2xs font-semibold text-muted-foreground">
                   Min {minMoq}{' '}
                   {isImport
                     ? importMetrics?.minimumOrderUnit === 'cartons'
@@ -1532,7 +1539,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   <h4 className="text-xs sm:text-sm font-bold text-foreground leading-tight">
                     100% Original Product
                   </h4>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">Guaranteed Quality</p>
+                  <p className="text-2xs text-muted-foreground mt-0.5">Guaranteed Quality</p>
                 </div>
               </div>
 
@@ -1542,7 +1549,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 </div>
                 <div className="min-w-0">
                   <h4 className="text-xs sm:text-sm font-bold text-foreground leading-tight">Fast Delivery</h4>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">Across Bangladesh</p>
+                  <p className="text-2xs text-muted-foreground mt-0.5">Across Bangladesh</p>
                 </div>
               </div>
 
@@ -1552,7 +1559,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 </div>
                 <div className="min-w-0">
                   <h4 className="text-xs sm:text-sm font-bold text-foreground leading-tight">Cash on Delivery</h4>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">Pay After Receive</p>
+                  <p className="text-2xs text-muted-foreground mt-0.5">Pay After Receive</p>
                 </div>
               </div>
 
@@ -1562,7 +1569,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 </div>
                 <div className="min-w-0">
                   <h4 className="text-xs sm:text-sm font-bold text-foreground leading-tight">Secure Payment</h4>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">bKash, Nagad &amp; More</p>
+                  <p className="text-2xs text-muted-foreground mt-0.5">bKash, Nagad &amp; More</p>
                 </div>
               </div>
             </div>
@@ -1580,7 +1587,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
               />
 
               <div className="relative z-10 max-w-[60%]">
-                <p className="text-lg sm:text-xl font-display font-extrabold italic leading-tight tracking-tight drop-shadow-xs">
+                <p className="text-lg sm:text-xl font-display font-bold italic leading-tight tracking-tight drop-shadow-xs">
                   Smart Choice
                   <br />
                   Better Life
@@ -1658,7 +1665,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   </div>
 
                   <div className="md:col-span-5 md:border-l md:border-border md:pl-5 space-y-2.5">
-                    <h4 className="text-xs sm:text-sm font-extrabold text-foreground">Key Features:</h4>
+                    <h4 className="text-xs sm:text-sm font-bold text-foreground">Key Features:</h4>
                     <ul className="space-y-2">
                       {keyFeatures.map((feat, i) => (
                         <li key={i} className="flex items-start gap-2 text-xs text-foreground">
@@ -1756,7 +1763,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
               {activeTab === 'reviews' && (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h3 className="text-base font-extrabold text-foreground">
+                    <h3 className="text-base font-bold text-foreground">
                       Verified Customer Reviews ({reviews.length})
                     </h3>
                     {isEligible && currentUser?.role !== 'seller' && (
@@ -1780,13 +1787,17 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   </div>
 
                   {reviews.length === 0 ? (
-                    <div className="p-6 text-center bg-muted rounded-xl border border-dashed border-primary/30">
-                      <MessageSquare className="w-7 h-7 text-muted-foreground mx-auto mb-2" />
-                      <p className="text-sm font-bold text-foreground">No written reviews yet</p>
-                      <p className="text-xs text-muted-foreground mt-1">
+                    <Empty className="rounded-xl border border-dashed border-primary/30">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<MessageSquare />
+</EmptyMedia>
+<EmptyTitle>No written reviews yet</EmptyTitle>
+<EmptyDescription>
                         Verified customers who have completed an order for this product can share their feedback here.
-                      </p>
-                    </div>
+                      </EmptyDescription>
+</EmptyHeader>
+</Empty>
                   ) : (
                     <ProductReviews reviews={reviews} />
                   )}
@@ -1825,7 +1836,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
           {/* Right Customer Reviews Summary Card (4 cols) */}
           <div className="lg:col-span-4 bg-card rounded-2xl border border-primary/30 shadow-sm p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2 mb-4">
-              <h3 className="text-base sm:text-lg font-extrabold text-foreground">Customer Reviews</h3>
+              <h3 className="text-base sm:text-lg font-bold text-foreground">Customer Reviews</h3>
               <Button
                 type="button"
                 onClick={handleViewAllReviews}
@@ -1839,7 +1850,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             <div className="flex items-center gap-5">
               {/* Average Score + Stars */}
               <div className="shrink-0">
-                <div className="text-4xl font-black text-foreground font-display tabular-nums leading-none">
+                <div className="text-4xl font-bold text-foreground font-display tabular-nums leading-none">
                   {reviewMetrics.avgScore}
                 </div>
                 <div className="flex items-center gap-0.5 text-rating mt-2">
@@ -1907,7 +1918,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 <span className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-xs shrink-0">
                   <ShoppingCart className="w-4 h-4" />
                 </span>
-                <h2 className="text-lg sm:text-xl font-extrabold text-foreground font-display">
+                <h2 className="text-lg sm:text-xl font-bold text-foreground font-display">
                   Related Products
                 </h2>
               </div>
@@ -1943,7 +1954,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   >
                     {/* Top-Right Teal Discount Pill */}
                     {relDiscount > 0 && (
-                      <span className="absolute top-2.5 right-2.5 z-10 px-2 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] sm:text-[11px] font-bold shadow-xs">
+                      <span className="absolute top-2.5 right-2.5 z-10 px-2 py-0.5 rounded-full bg-primary text-primary-foreground text-2xs font-bold shadow-xs">
                         {relDiscount}% OFF
                       </span>
                     )}
@@ -1971,13 +1982,13 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     <div className="p-3 sm:p-4 flex flex-col flex-1 justify-between">
                       <div>
                         <h3
-                          className="text-xs sm:text-sm md:text-[15px] font-bold text-foreground truncate group-hover:text-primary transition-colors"
+                          className="text-xs sm:text-sm md:text-base font-bold text-foreground truncate group-hover:text-primary transition-colors"
                           title={rel.title}
                         >
                           {rel.title}
                         </h3>
 
-                        <div className="flex items-center gap-1 mt-1 text-[11px] sm:text-xs text-muted-foreground">
+                        <div className="flex items-center gap-1 mt-1 text-2xs sm:text-xs text-muted-foreground">
                           <Star className="w-3.5 h-3.5 fill-rating text-rating shrink-0" />
                           <span className="font-semibold text-foreground tabular-nums">{rel.rating || 4.5}</span>
                           <span className="tabular-nums">({rel.reviewsCount || 0})</span>
@@ -1986,11 +1997,11 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
 
                       <div className="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-border">
                         <div className="flex items-baseline gap-1.5 min-w-0 flex-wrap">
-                          <span className="text-sm sm:text-lg font-black text-primary tabular-nums">
+                          <span className="text-sm sm:text-lg font-bold text-primary tabular-nums">
                             ৳{rel.price.toLocaleString()}
                           </span>
                           {rel.originalPrice && rel.originalPrice > rel.price && (
-                            <span className="text-[11px] sm:text-xs text-muted-foreground line-through tabular-nums">
+                            <span className="text-2xs sm:text-xs text-muted-foreground line-through tabular-nums">
                               ৳{rel.originalPrice.toLocaleString()}
                             </span>
                           )}
@@ -2065,10 +2076,9 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
       {/* FULLSCREEN IMAGE LIGHTBOX MODAL                                           */}
       {/* ========================================================================= */}
       {isFullscreenModalOpen && activeGalleryItem?.url && (
-        <div
-          onClick={() => setIsFullscreenModalOpen(false)}
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4"
-        >
+        <Dialog open onOpenChange={(open) => !open && setIsFullscreenModalOpen(false)}>
+        <DialogContent showCloseButton={false} aria-describedby={undefined} onClick={() => setIsFullscreenModalOpen(false)} className="flex flex-col items-center justify-center top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 rounded-none bg-transparent p-4 ring-0 sm:max-w-none">
+        <DialogTitle className="sr-only">{product.title}</DialogTitle>
           <Button
             type="button"
             onClick={() => setIsFullscreenModalOpen(false)}
@@ -2087,7 +2097,8 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
           <p className="text-white text-xs font-bold mt-4 bg-white/10 px-4 py-1.5 rounded-full">
             {product.title} · Press ESC or Click Outside to Close
           </p>
-        </div>
+        </DialogContent>
+        </Dialog>
       )}
 
       {/* ========================================================================= */}

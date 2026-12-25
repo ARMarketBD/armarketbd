@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Search, Check, Tag, Plus, Globe } from 'lucide-react';
 import { brandService, BrandItem } from '../../services/brandService';
 import { Input } from '../ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
+import { Button } from '../ui/button';
 
 interface BrandSelectDropdownProps {
   value: string;
@@ -31,23 +33,6 @@ export const BrandSelectDropdown: React.FC<BrandSelectDropdownProps> = ({
   }, [isOpen]);
 
   // Click outside listener
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      setTimeout(() => {
-        searchInputRef.current?.focus();
-      }, 50);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
 
   // Filter brands based on search query
   const filteredBrands = brands.filter((b) =>
@@ -79,20 +64,21 @@ export const BrandSelectDropdown: React.FC<BrandSelectDropdownProps> = ({
   );
 
   return (
-    <div ref={containerRef} className={`relative ${className}`}>
+    <div  className={`relative ${className}`}>
       {/* Hidden input for form sync */}
-      <input
+      <Input
         type="text"
         value={value}
         onChange={() => {}}
-        className="sr-only"
+        className="sr-only size-px p-0"
         tabIndex={-1}
       />
 
       {/* Trigger Button */}
-      <button
+      <Popover open={isOpen} onOpenChange={setIsOpen}>
+<PopoverTrigger asChild>
+<Button variant="plain" size="plain"
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
         className={`w-full px-3.5 py-2.5 rounded-xl border bg-card text-left transition-all cursor-pointer flex items-center justify-between gap-2 shadow-2xs ${
           isOpen
             ? 'border-primary ring-2 ring-ring/15'
@@ -116,7 +102,7 @@ export const BrandSelectDropdown: React.FC<BrandSelectDropdownProps> = ({
                     }}
                   />
                 ) : (
-                  <div className="w-full h-full bg-primary/10 text-primary font-black text-[10px] rounded flex items-center justify-center tracking-tighter">
+                  <div className="w-full h-full bg-primary/10 text-primary font-bold text-2xs rounded flex items-center justify-center tracking-tighter">
                     {selectedBrand.name.slice(0, 3).toUpperCase()}
                   </div>
                 )}
@@ -125,19 +111,19 @@ export const BrandSelectDropdown: React.FC<BrandSelectDropdownProps> = ({
                 <span className="font-bold text-xs text-foreground block truncate">
                   {selectedBrand.name}
                 </span>
-                <span className="text-[10px] text-muted-foreground block truncate">
+                <span className="text-2xs text-muted-foreground block truncate">
                   {selectedBrand.origin ? `${selectedBrand.origin} Brand` : 'Verified Brand'}
                 </span>
               </div>
             </>
           ) : value ? (
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-primary/8 border border-primary/30 text-primary font-bold text-[10px] flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-primary/8 border border-primary/30 text-primary font-bold text-2xs flex items-center justify-center shrink-0">
                 {value.slice(0, 3).toUpperCase()}
               </div>
               <div className="min-w-0">
                 <span className="font-bold text-xs text-foreground truncate block">{value}</span>
-                <span className="text-[10px] text-primary block">Custom Brand</span>
+                <span className="text-2xs text-primary block">Custom Brand</span>
               </div>
             </div>
           ) : (
@@ -155,11 +141,11 @@ export const BrandSelectDropdown: React.FC<BrandSelectDropdownProps> = ({
             isOpen ? 'rotate-180 text-primary' : ''
           }`}
         />
-      </button>
+      </Button>
+</PopoverTrigger>
 
       {/* Dropdown Menu Modal */}
-      {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-card rounded-2xl border border-border shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-100 flex flex-col max-h-72">
+      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) overflow-hidden flex flex-col max-h-72 p-0">
           {/* Search Header */}
           <div className="p-2.5 border-b border-border bg-muted shrink-0">
             <div className="relative">
@@ -181,7 +167,7 @@ export const BrandSelectDropdown: React.FC<BrandSelectDropdownProps> = ({
           <div className="overflow-y-auto p-1.5 space-y-1 flex-1 scrollbar-thin scrollbar-thumb-slate-200">
             {/* Custom Brand Option if user types something not in list */}
             {searchQuery.trim() && !hasExactMatch && (
-              <button
+              <Button variant="plain" size="plain"
                 type="button"
                 onClick={handleAddCustomBrand}
                 className="w-full flex items-center gap-2 p-2 rounded-xl text-left bg-primary/5 hover:bg-primary/8 border border-primary/30 text-primary font-bold text-xs transition-colors cursor-pointer"
@@ -191,9 +177,9 @@ export const BrandSelectDropdown: React.FC<BrandSelectDropdownProps> = ({
                 </div>
                 <div className="min-w-0">
                   <span className="block truncate">Use &quot;{searchQuery.trim()}&quot; as Brand</span>
-                  <span className="text-[10px] text-primary block">Add to platform brand catalog</span>
+                  <span className="text-2xs text-primary block">Add to platform brand catalog</span>
                 </div>
-              </button>
+              </Button>
             )}
 
             {filteredBrands.length === 0 && !searchQuery.trim() ? (
@@ -204,7 +190,7 @@ export const BrandSelectDropdown: React.FC<BrandSelectDropdownProps> = ({
               filteredBrands.map((b) => {
                 const isSelected = b.name.toLowerCase() === (value || '').toLowerCase();
                 return (
-                  <button
+                  <Button variant="plain" size="plain"
                     key={b.id}
                     type="button"
                     onClick={() => handleSelect(b.name)}
@@ -227,7 +213,7 @@ export const BrandSelectDropdown: React.FC<BrandSelectDropdownProps> = ({
                             }}
                           />
                         ) : (
-                          <div className="w-full h-full bg-primary/10 text-primary font-extrabold text-[10px] rounded flex items-center justify-center">
+                          <div className="w-full h-full bg-primary/10 text-primary font-bold text-2xs rounded flex items-center justify-center">
                             {b.name.slice(0, 3).toUpperCase()}
                           </div>
                         )}
@@ -238,7 +224,7 @@ export const BrandSelectDropdown: React.FC<BrandSelectDropdownProps> = ({
                         <p className="text-xs font-bold text-foreground truncate leading-snug">
                           {b.name}
                         </p>
-                        <p className="text-[10px] text-muted-foreground truncate flex items-center gap-1">
+                        <p className="text-2xs text-muted-foreground truncate flex items-center gap-1">
                           {b.origin && <span>{b.origin}</span>}
                           {b.productsCount && (
                             <>
@@ -255,13 +241,13 @@ export const BrandSelectDropdown: React.FC<BrandSelectDropdownProps> = ({
                         <Check className="w-3 h-3" />
                       </div>
                     )}
-                  </button>
+                  </Button>
                 );
               })
             )}
           </div>
-        </div>
-      )}
+        </PopoverContent>
+</Popover>
     </div>
   );
 };

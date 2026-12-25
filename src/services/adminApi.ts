@@ -15,6 +15,14 @@ export interface AdminOverviewStats {
     completedOrders: number;
     pendingOrders: number;
   };
+  dashboard?: {
+    cards: Record<string, { count: number; amount?: number }>;
+    charts: Record<
+      string,
+      { total: number; changePercent: number | null; points: Array<{ label: string; value: number }> }
+    >;
+    alerts?: { pendingSellers: number; lowStockProducts: number };
+  };
 }
 
 export interface SellerRecord {
@@ -281,9 +289,10 @@ export const adminApi = {
   /**
    * Fetch Super Admin aggregated metrics
    */
-  async getOverviewStats(): Promise<{ success: boolean; data?: AdminOverviewStats; error?: string }> {
+  async getOverviewStats(range: { startDate?: string; endDate?: string } = {}): Promise<{ success: boolean; data?: AdminOverviewStats; error?: string }> {
     try {
-      const res = await secureFetch('/api/admin/overview-stats');
+      const query = new URLSearchParams(Object.entries(range).filter(([, value]) => value) as string[][]).toString();
+      const res = await secureFetch(`/api/admin/overview-stats${query ? `?${query}` : ''}`);
       const json = await res.json();
       if (!res.ok) {
         return { success: false, error: json.error || 'Failed to retrieve overview stats' };

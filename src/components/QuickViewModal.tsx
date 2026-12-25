@@ -7,6 +7,7 @@ import { resolveProductAttributes } from '../utils/productAttributes';
 import { Button } from './ui/button';
 import { cn } from '../lib/utils';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { Badge } from './ui/badge';
 
 interface QuickViewModalProps {
   product: Product | null;
@@ -95,7 +96,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
         aria-describedby={undefined}
         className="block p-0 sm:max-w-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
-        <Button
+        <Button aria-label="Close"
           type="button"
           onClick={onClose}
           variant="secondary" size="icon" className="absolute top-4 right-4 z-20 rounded-full"
@@ -117,13 +118,13 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
             />
             {/* Top Badges */}
             <div className="absolute top-4 left-4 flex flex-col gap-1.5">
-              <span className="px-3 py-1 text-xs font-bold uppercase tracking-wider text-primary bg-card rounded-md shadow-xs">
+              <Badge variant="outline" >
                 {product.segment.toUpperCase()}
-              </span>
+              </Badge>
               {product.originCountry && (
-                <span className="px-3 py-1 text-xs font-bold text-foreground bg-card rounded-md shadow-xs">
+                <Badge variant="outline" >
                   {product.originCountry}
-                </span>
+                </Badge>
               )}
             </div>
           </div>
@@ -171,7 +172,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
 
               {/* Price */}
               <div className="mt-4 flex items-baseline gap-2">
-                <span className="text-2xl font-black text-primary tabular-nums font-display">
+                <span className="text-2xl font-bold text-primary tabular-nums font-display">
                   ${product.price.toFixed(2)}
                 </span>
                 {product.originalPrice && product.originalPrice > product.price && (
@@ -180,9 +181,9 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                   </span>
                 )}
                 {product.segment === 'wholesale' && (
-                  <span className="text-xs text-warning bg-warning/8 px-2 py-0.5 rounded font-semibold">
+                  <Badge variant="warning" >
                     Wholesale MOQ: {product.moq || 50} units
-                  </span>
+                  </Badge>
                 )}
               </div>
 
@@ -214,7 +215,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                         {availableColors.map((c) => {
                           const isSelected = selectedColor === c.name;
                           return (
-                            <button
+                            <Button variant="plain" size="plain"
                               key={c.name}
                               type="button"
                               title={c.name}
@@ -230,7 +231,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                             />
                           );
                         })}
-                        <span className="text-[11px] text-muted-foreground ml-1">
+                        <span className="text-2xs text-muted-foreground ml-1">
                           {selectedColor || 'Select'}
                         </span>
                       </div>
@@ -260,7 +261,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                     </div>
                   )}
                   {attrError && (
-                    <p className="text-[11px] font-bold text-destructive">{attrError}</p>
+                    <p className="text-2xs font-bold text-destructive">{attrError}</p>
                   )}
                 </div>
               )}

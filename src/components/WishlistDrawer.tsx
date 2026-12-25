@@ -4,6 +4,7 @@ import { Product } from '../types/marketplace';
 import { OptimizedImage } from './OptimizedImage';
 import { Button } from './ui/button';
 import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from './ui/empty';
 
 interface WishlistDrawerProps {
   isOpen: boolean;
@@ -43,7 +44,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
               </p>
             </div>
           </div>
-          <Button
+          <Button aria-label="Close"
             type="button"
             onClick={onClose}
             variant="ghost" size="icon-sm"
@@ -55,20 +56,26 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
         {/* List */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {items.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center p-6 text-muted-foreground">
-              <Heart className="w-12 h-12 text-muted-foreground mb-3 stroke-[1.5]" />
-              <h3 className="text-base font-semibold text-foreground">Wishlist is empty</h3>
-              <p className="text-xs text-muted-foreground mt-1 max-w-xs">
+            <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Heart />
+</EmptyMedia>
+<EmptyTitle>Wishlist is empty</EmptyTitle>
+<EmptyDescription>
                 Click the heart icon on any product card to save items for future purchases.
-              </p>
-              <Button
+              </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
                 type="button"
                 onClick={onClose}
                 className="mt-4"
               >
                 Browse Marketplace
               </Button>
-            </div>
+</EmptyContent>
+</Empty>
           ) : (
             items.map((product) => (
               <div

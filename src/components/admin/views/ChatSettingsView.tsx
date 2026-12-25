@@ -30,6 +30,9 @@ import { Input } from '../../ui/input';
 import { Textarea } from '../../ui/textarea';
 import { Checkbox } from '../../ui/checkbox';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Spinner } from '../../ui/spinner';
 
 interface ChatSettingsViewProps {
   onShowToast: (msg: string) => void;
@@ -218,29 +221,29 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
 
   if (loading) {
     return (
-      <div className="bg-card rounded-3xl border border-border p-12 flex flex-col items-center justify-center gap-3 shadow-xs">
-        <Loader2 className="w-7 h-7 text-primary animate-spin" />
+      <Card className="p-12 flex flex-col items-center justify-center gap-3 overflow-visible">
+        <Spinner className="w-7 h-7 text-primary" />
         <p className="text-xs font-bold text-muted-foreground">Loading Chat Settings...</p>
-      </div>
+      </Card>
     );
   }
 
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="bg-card rounded-2xl p-5 sm:p-6 border border-border shadow-xs flex items-center gap-3">
+      <Card className="p-5 sm:p-6 flex items-center gap-3 flex-row overflow-visible">
         <div className="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
           <MessagesSquare className="w-6 h-6" />
         </div>
         <div>
-          <h1 className="text-lg sm:text-xl font-extrabold text-foreground font-display">
+          <h1 className="text-lg sm:text-xl font-bold text-foreground font-display">
             Live Chat Settings & FAQ Manager
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
             Customize Live Chat name, colour theme, logo, welcome prompt, and manage customer FAQs.
           </p>
         </div>
-      </div>
+      </Card>
 
       {/* Appearance & Identity + Live Preview */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -249,7 +252,7 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
           className="lg:col-span-7 bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-xs space-y-4"
         >
           <div className="flex items-center justify-between border-b border-border pb-3">
-            <h2 className="text-sm font-extrabold text-foreground flex items-center gap-2">
+            <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
               <Palette className="w-4 h-4 text-primary" />
               <span>Chat Branding & Appearance</span>
             </h2>
@@ -294,14 +297,14 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
             <div className="space-y-1.5">
               <span className="font-bold text-foreground block">Theme Colour</span>
               <div className="flex items-center gap-2">
-                <input
+                <Input aria-label="Chat color"
                   type="color"
                   disabled={!canEdit}
                   value={/^#[0-9a-fA-F]{6}$/.test(themeColor) ? themeColor : '#008080'}
                   onChange={(e) => setThemeColor(e.target.value)}
                   className="w-11 h-10 rounded-xl border border-border p-0.5 cursor-pointer bg-card disabled:opacity-65"
                 />
-                <Input
+                <Input aria-label="#008080"
                   type="text"
                   disabled={!canEdit}
                   value={themeColor}
@@ -324,7 +327,7 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
                   <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-dashed border-primary/60 bg-primary/4 hover:bg-primary/8 text-primary font-bold cursor-pointer">
                     <Upload className="w-3.5 h-3.5" />
                     <span>{uploadingLogo ? 'Uploading...' : 'Upload Logo'}</span>
-                    <input
+                    <Input
                       type="file"
                       accept="image/*"
                       onChange={handleLogoUpload}
@@ -373,9 +376,9 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
         </form>
 
         {/* Live Preview Panel */}
-        <div className="lg:col-span-5 bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4">
+        <Card className="lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between gap-4 overflow-visible">
           <div className="space-y-3">
-            <h2 className="text-sm font-extrabold text-foreground">Live Chat Widget Preview</h2>
+            <h2 className="text-sm font-bold text-foreground">Live Chat Widget Preview</h2>
             <div className="rounded-2xl border border-border overflow-hidden shadow-md bg-muted">
               <div
                 className="p-4 text-white flex items-center gap-3"
@@ -392,23 +395,23 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
                 />
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-extrabold truncate">
+                    <span className="text-sm font-bold truncate">
                       {assistantName || 'Sobai AI'}
                     </span>
-                    <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-white/20">
+                    <span className="px-1.5 py-0.5 rounded-full text-2xs font-bold uppercase bg-white/20">
                       Online
                     </span>
                   </div>
-                  <p className="text-[11px] text-white/85 truncate">
+                  <p className="text-2xs text-white/85 truncate">
                     {subtitle || 'Your Smart Shopping Assistant'}
                   </p>
                 </div>
               </div>
 
               <div className="p-4 space-y-2.5">
-                <div className="max-w-[88%] rounded-2xl rounded-bl-xs bg-card border border-border p-3 text-xs text-foreground shadow-2xs">
+                <Card className="block max-w-[88%] rounded-bl-xs p-3 text-xs text-foreground gap-0 overflow-visible">
                   {welcomeMessage || DEFAULT_CHAT_SETTINGS.welcome_message}
-                </div>
+                </Card>
                 <div className="flex justify-end">
                   <div
                     className="max-w-[80%] rounded-2xl rounded-br-xs p-2.5 text-xs text-white font-semibold"
@@ -425,7 +428,7 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-primary/6 border border-primary/30 flex items-center gap-2.5 text-[11px] text-foreground">
+          <div className="p-3 rounded-xl bg-primary/6 border border-primary/30 flex items-center gap-2.5 text-2xs text-foreground">
             <Bot
               className="w-4 h-4 shrink-0"
               style={{
@@ -436,16 +439,16 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
               Changes reflect immediately on the storefront hero card &quot;Chat Now&quot; widget.
             </span>
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* FAQ Management Section */}
-      <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-xs space-y-4">
+      <Card className="block p-5 sm:p-6 space-y-4 gap-0 overflow-visible">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
           <div className="flex items-center gap-2">
             <HelpCircle className="w-5 h-5 text-primary" />
             <div>
-              <h2 className="text-sm font-extrabold text-foreground">
+              <h2 className="text-sm font-bold text-foreground">
                 Customer FAQs ({faqs.length})
               </h2>
               <p className="text-xs text-muted-foreground">
@@ -483,14 +486,14 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
               >
                 <div className="space-y-1 flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-card border border-border text-[10px] font-bold text-muted-foreground">
+                    <Badge variant="outline" >
                       #{faq.sort_order}
-                    </span>
+                    </Badge>
                     <h3 className="text-xs sm:text-sm font-bold text-foreground">{faq.question}</h3>
                     {!faq.is_active && (
-                      <span className="px-2 py-0.5 rounded-full bg-accent text-muted-foreground text-[10px] font-bold">
+                      <Badge variant="secondary" >
                         Hidden
-                      </span>
+                      </Badge>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">{faq.answer}</p>
@@ -528,14 +531,14 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
                     </Button>
                   )}
                   {!canEdit && !canDelete && (
-                    <span className="text-[11px] font-semibold text-muted-foreground">View Only</span>
+                    <span className="text-2xs font-semibold text-muted-foreground">View Only</span>
                   )}
                 </div>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Add / Edit FAQ Modal */}
       {faqModalOpen && (
@@ -548,10 +551,10 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
           >
             <form onSubmit={handleSaveFaq}>
             <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-              <DialogTitle className="text-sm font-extrabold text-foreground">
+              <DialogTitle className="text-sm font-bold text-foreground">
                 {editingFaq ? 'Edit FAQ Item' : 'Add New FAQ Item'}
               </DialogTitle>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setFaqModalOpen(false)}
                 variant="ghost" size="icon-sm"

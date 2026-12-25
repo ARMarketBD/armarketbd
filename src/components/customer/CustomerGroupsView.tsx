@@ -25,9 +25,16 @@ import { secureFetch } from '../../services/authApi';
 import { uploadOptimizedImage, isSupportedImageFile } from '../../services/imageUploadService';
 import { OptimizedImage } from '../OptimizedImage';
 import { Button } from '../ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { reportGroup } from '../../services/groupReportService';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+import { Card } from '../ui/card';
+import { Badge } from '../ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../ui/empty';
+import { Label } from '../ui/label';
 
 interface CustomerGroupsViewProps {
   userId?: string;
@@ -166,18 +173,22 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
     }
   };
 
-  const handleSubmitReport = (e: React.FormEvent) => {
+  const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeGroup) return;
     setIsSubmittingReport(true);
-    setTimeout(() => {
-      onShowToast(`⚠️ Report submitted for group "${activeGroup.name}". Our moderation team will review this.`);
-      setIsSubmittingReport(false);
+    try {
+      await reportGroup({ id: activeGroup.id, name: activeGroup.name, reason: reportCategory, details: reportDetails });
+      onShowToast(`Report sent for "${activeGroup.name}". You can follow it in your support tickets.`);
       setIsReportModalOpen(false);
       setIsBannerMenuOpen(false);
       setReportCategory('Spam, Scams or Fraudulent Deals');
       setReportDetails('');
-    }, 500);
+    } catch (err: any) {
+      onShowToast(err?.message || 'The report could not be sent. Please try again.');
+    } finally {
+      setIsSubmittingReport(false);
+    }
   };
 
   const handleToggleJoin = async (group: any) => {
@@ -216,12 +227,10 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
           const data = await res.json();
           const updated = data.success && data.groups ? data.groups : [...joinedGroups, group];
           onGroupsUpdate(updated);
-          
           // Update activeGroup state if the user joined while viewing
           if (activeGroup && activeGroup.name === group.name) {
             setActiveGroup({ ...group, isJoined: true });
           }
-          
           onShowToast(`🎉 Joined "${group.name}" successfully!`);
         }
     } catch (err) {
@@ -360,12 +369,12 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
         </Button>
 
         {/* Facebook-Style Group Cover Banner & Profile Header */}
-        <div className="bg-card rounded-3xl border border-border shadow-xl overflow-visible relative">
+        <Card className="block shadow-xl overflow-visible relative gap-0 py-0">
           <div className="h-48 sm:h-64 bg-gradient-to-r from-brand via-brand-accent to-brand-accent relative flex items-end p-6 rounded-t-3xl overflow-visible">
             <div className="absolute inset-0 bg-black/10 rounded-t-3xl pointer-events-none" />
             <div className="relative z-20 flex flex-col sm:flex-row sm:items-end justify-between gap-4 w-full">
               <div className="flex items-end gap-4 min-w-0">
-                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-card text-primary font-black text-2xl sm:text-3xl flex items-center justify-center shadow-2xl border-4 border-card shrink-0 overflow-hidden">
+                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-card text-primary font-bold text-2xl sm:text-3xl flex items-center justify-center shadow-2xl border-4 border-card shrink-0 overflow-hidden">
                   {activeGroup.image_url ? (
                     <OptimizedImage src={activeGroup.image_url} alt="Group" sizes="96px" className="w-full h-full object-cover" />
                   ) : (
@@ -373,7 +382,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                   )}
                 </div>
                 <div className="text-brand-foreground pb-1 min-w-0">
-                  <h1 className="text-xl sm:text-2xl font-black font-display leading-tight truncate">{activeGroup.name}</h1>
+                  <h1 className="text-xl sm:text-2xl font-bold font-display leading-tight truncate">{activeGroup.name}</h1>
                   <p className="text-xs text-brand-foreground/90 mt-0.5 flex items-center gap-2">
                     <span className="flex items-center gap-1 font-semibold">
                       <Users className="w-3.5 h-3.5 text-brand-foreground/80" />
@@ -401,77 +410,61 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
 
                 {/* 3-Dot Action Menu Button */}
                 <div className="relative">
-                  <Button
+                  <DropdownMenu modal={false} open={isBannerMenuOpen} onOpenChange={setIsBannerMenuOpen}>
+<DropdownMenuTrigger asChild>
+<Button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsBannerMenuOpen((prev) => !prev);
-                    }}
+                    onClick={(e) => e.stopPropagation()}
                     variant="outline" size="icon-lg"
                     title="Group Options"
                     aria-label="Group Options"
                   >
                     <MoreHorizontal />
                   </Button>
+</DropdownMenuTrigger>
 
                   {/* Dropdown Menu - Positioned with high z-index and top: 100% */}
-                  {isBannerMenuOpen && (
-                    <>
-                      {/* Click-away backdrop */}
-                      <div
-                        className="fixed inset-0 z-[9998]"
-                        onClick={() => setIsBannerMenuOpen(false)}
-                      />
-
-                      <div
-                        style={{ zIndex: 9999 }}
-                        className="absolute right-0 top-full mt-2 w-56 bg-card rounded-2xl shadow-2xl border border-border py-1.5 text-foreground animate-in fade-in zoom-in-95 duration-100 overflow-hidden z-[9999]"
-                      >
+                  <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()} className="w-56 py-1.5 overflow-hidden">
                         {/* Option 1: Leave Group (Only visible if currently joined as member) */}
                         {joined && (
-                          <Button
-                            type="button"
-                            onClick={() => {
+                          <DropdownMenuItem
+                            onSelect={() => {
                               setIsBannerMenuOpen(false);
                               handleToggleJoin(activeGroup);
                             }}
-                            variant="destructive" size="lg" className="w-full justify-start"
+                            variant="destructive"  
                           >
                             <UserMinus data-icon="inline-start" />
                             <span>Leave Group</span>
-                          </Button>
+                          </DropdownMenuItem>
                         )}
 
                         {/* Option 2: Report Group (Visible for all users) */}
-                        <Button
-                          type="button"
-                          onClick={() => {
+                        <DropdownMenuItem
+                          onSelect={() => {
                             setIsBannerMenuOpen(false);
                             setIsReportModalOpen(true);
                           }}
-                          variant="ghost" size="lg" className="w-full justify-start"
                         >
                           <Flag data-icon="inline-start" />
                           <span>Report Group</span>
-                        </Button>
+                        </DropdownMenuItem>
 
                         {/* Option 3: Delete Group (Visible ONLY for group creator or admin) */}
                         {isGroupAdminOrCreator && (
-                          <Button
-                            type="button"
-                            onClick={() => {
+                          <DropdownMenuItem
+                            onSelect={() => {
                               setIsBannerMenuOpen(false);
                               setIsDeleteModalOpen(true);
                             }}
-                            variant="destructive" size="lg" className="w-full justify-start"
+                            variant="destructive"  
                           >
                             <Trash2 data-icon="inline-start" />
                             <span>Delete Group</span>
-                          </Button>
+                          </DropdownMenuItem>
                         )}
-                      </div>
-                    </>
-                  )}
+                      </DropdownMenuContent>
+</DropdownMenu>
                 </div>
               </div>
             </div>
@@ -482,11 +475,11 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
               {activeGroup.description || 'Official community group for trade discussions, bulk inquiries, and supplier reviews.'}
             </p>
 
-            <span className="px-3 py-1 bg-primary/14 text-primary font-bold text-xs rounded-full border border-primary/30 shrink-0 self-start sm:self-auto">
+            <Badge variant="soft" className="shrink-0 self-start sm:self-auto">
               Public Group
-            </span>
+            </Badge>
           </div>
-        </div>
+        </Card>
 
         {/* Facebook-Style Inline Post Composer Box */}
         <div className={`bg-card rounded-2xl border border-border shadow-xs space-y-4 overflow-hidden ${!joined ? 'relative grayscale-[0.3]' : 'p-5'}`}>
@@ -559,21 +552,25 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
 
         {/* Group Posts Feed Stream */}
         <div className="space-y-4">
-          <h3 className="font-extrabold text-foreground text-sm flex items-center gap-2">
+          <h3 className="font-bold text-foreground text-sm flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-primary" />
             <span>Group Discussions ({groupPosts.length})</span>
           </h3>
 
           {groupPosts.length === 0 ? (
-            <div className="p-12 text-center bg-card rounded-2xl border border-border text-muted-foreground shadow-2xs space-y-2">
-              <MessageSquare className="w-8 h-8 mx-auto text-muted-foreground" />
-              <p className="font-bold text-xs text-foreground">No posts in this group yet</p>
-              <p className="text-[11px] text-muted-foreground">Be the first member to share an update or bulk inquiry above!</p>
-            </div>
+            <Empty className="bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<MessageSquare />
+</EmptyMedia>
+<EmptyTitle>No posts in this group yet</EmptyTitle>
+<EmptyDescription>Be the first member to share an update or bulk inquiry above!</EmptyDescription>
+</EmptyHeader>
+</Empty>
           ) : (
             <div className="space-y-4">
               {groupPosts.map((post, idx) => (
-                <div key={post.id || idx} className="bg-card p-5 rounded-2xl border border-border shadow-2xs space-y-3">
+                <Card key={post.id || idx} className="block p-5 space-y-3 gap-0 overflow-visible">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
                       <div className="w-9 h-9 rounded-xl bg-primary/8 text-primary font-bold text-xs flex items-center justify-center border border-primary/20">
@@ -581,15 +578,15 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                       </div>
                       <div>
                         <p className="font-bold text-xs text-foreground">{post.author_name || userName || 'Community Member'}</p>
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-2xs text-muted-foreground">
                           {post.created_at ? new Date(post.created_at).toLocaleDateString() : 'Just now'} · Public Group
                         </p>
                       </div>
                     </div>
 
-                    <span className="px-2.5 py-0.5 bg-primary/8 text-primary text-[10px] font-extrabold rounded-full border border-primary/20">
+                    <Badge variant="soft" >
                       Synced to Feed
-                    </span>
+                    </Badge>
                   </div>
 
                   <p className="text-xs text-foreground leading-relaxed">{post.content}</p>
@@ -599,7 +596,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                       <OptimizedImage src={post.image_url} alt="Post attachment" sizes="(max-width: 768px) 100vw, 700px" className="w-full h-full object-cover" />
                     </div>
                   )}
-                </div>
+                </Card>
               ))}
             </div>
           )}
@@ -621,10 +618,10 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                   </div>
                   <div>
                     <DialogTitle className="font-bold text-sm">Report Community Group</DialogTitle>
-                    <p className="text-[11px] text-brand-foreground/90 truncate max-w-[260px]">{activeGroup.name}</p>
+                    <p className="text-2xs text-brand-foreground/90 truncate max-w-[260px]">{activeGroup.name}</p>
                   </div>
                 </div>
-                <Button
+                <Button aria-label="Close"
                   type="button"
                   onClick={() => setIsReportModalOpen(false)}
                   variant="ghost" size="icon-xs"
@@ -638,7 +635,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                   <label className="block font-bold text-foreground mb-2">
                     Why are you reporting this group? *
                   </label>
-                  <div className="space-y-2">
+                  <RadioGroup value={reportCategory} onValueChange={setReportCategory} className="block space-y-2">
                     {[
                       'Spam, Scams or Fraudulent Deals',
                       'Counterfeit Goods or Misleading Product Details',
@@ -654,18 +651,11 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                             : 'bg-muted border-border text-foreground hover:bg-muted'
                         }`}
                       >
-                        <input
-                          type="radio"
-                          name="report_category"
-                          value={cat}
-                          checked={reportCategory === cat}
-                          onChange={(e) => setReportCategory(e.target.value)}
-                          className="accent-primary w-4 h-4 text-primary"
-                        />
+                        <RadioGroupItem value={cat} />
                         <span>{cat}</span>
                       </label>
                     ))}
-                  </div>
+                  </RadioGroup>
                 </div>
 
                 <div>
@@ -715,7 +705,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                   <AlertTriangle className="w-7 h-7" />
                 </div>
 
-                <DialogTitle className="text-base font-black text-foreground leading-tight">
+                <DialogTitle className="text-base font-bold text-foreground leading-tight">
                   Permanently Delete Group?
                 </DialogTitle>
 
@@ -723,7 +713,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                   Are you sure you want to permanently delete <strong className="text-foreground">"{activeGroup.name}"</strong>? All discussions, posts, and member links associated with this group will be deleted. This action cannot be undone.
                 </p>
 
-                <div className="p-3 bg-destructive/6 border border-destructive/30 rounded-xl text-left text-[11px] text-destructive space-y-1">
+                <div className="p-3 bg-destructive/6 border border-destructive/30 rounded-xl text-left text-2xs text-destructive space-y-1">
                   <p className="font-bold flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-destructive" />
                     <span>Permanent Administrative Action</span>
@@ -773,7 +763,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
               <Users className="w-3.5 h-3.5 text-brand-foreground/80" />
               <span>Community & Trade Groups Hub</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black font-display tracking-tight leading-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold font-display tracking-tight leading-tight">
               Connect, Trade & Share in Groups
             </h1>
             <p className="text-xs sm:text-sm text-brand-foreground/90 leading-relaxed">
@@ -817,15 +807,18 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
       {activeSubTab === 'my-groups' && (
         <div className="space-y-4">
           {joinedGroups.length === 0 ? (
-            <div className="p-10 text-center bg-card rounded-3xl border border-border shadow-xs space-y-3">
-              <div className="w-14 h-14 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto">
-                <Users className="w-7 h-7" />
-              </div>
-              <h3 className="font-extrabold text-base text-foreground">You haven't joined any groups yet</h3>
-              <p className="text-xs text-muted-foreground max-w-md mx-auto leading-relaxed">
+            <Empty className="bg-card rounded-3xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Users />
+</EmptyMedia>
+<EmptyTitle>You haven't joined any groups yet</EmptyTitle>
+<EmptyDescription>
                 Explore suggested trading groups or create your own community group to start publishing updates to the Market Feed.
-              </p>
-              <div className="flex items-center justify-center gap-3 pt-2">
+              </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<div className="flex items-center justify-center gap-3 pt-2">
                 <Button
                   type="button"
                   onClick={() => setActiveSubTab('discover')}
@@ -841,26 +834,27 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                   Create Group
                 </Button>
               </div>
-            </div>
+</EmptyContent>
+</Empty>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {joinedGroups.map((group, idx) => (
-                <div
+                <Card
                   key={group.id || idx}
                   onClick={() => setActiveGroup(group)}
-                  className="bg-card rounded-3xl border border-border shadow-2xs hover:shadow-lg transition-all flex flex-col cursor-pointer group overflow-hidden"
+                  className="hover:shadow-lg transition-all flex flex-col cursor-pointer group overflow-hidden gap-0 py-0"
                 >
                   {/* Group Card Header with Image */}
                   <div className="h-28 w-full bg-muted relative overflow-hidden">
                     {group.image_url ? (
                       <OptimizedImage src={group.image_url} alt={group.name} sizes="(max-width: 768px) 100vw, 400px" className="w-full h-full object-cover transition-transform group-hover:scale-105 duration-500" />
                     ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-brand-accent to-brand-accent flex items-center justify-center text-brand-foreground font-black text-2xl">
+                      <div className="w-full h-full bg-gradient-to-br from-brand-accent to-brand-accent flex items-center justify-center text-brand-foreground font-bold text-2xl">
                         {group.name.substring(0, 2).toUpperCase()}
                       </div>
                     )}
                     <div className="absolute top-2 left-2">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-primary bg-card/95 backdrop-blur px-2 py-1 rounded-lg border border-primary/20 shadow-sm">
+                      <span className="text-2xs font-bold uppercase tracking-widest text-primary bg-card/95 backdrop-blur px-2 py-1 rounded-lg border border-primary/20 shadow-sm">
                         Active Group
                       </span>
                     </div>
@@ -868,16 +862,16 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
 
                   <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
                     <div className="space-y-1.5">
-                      <h4 className="font-extrabold text-base text-foreground leading-tight group-hover:text-primary transition-colors line-clamp-1">
+                      <h4 className="font-bold text-base text-foreground leading-tight group-hover:text-primary transition-colors line-clamp-1">
                         {group.name}
                       </h4>
-                      <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
+                      <p className="text-2xs text-muted-foreground line-clamp-2 leading-relaxed">
                         {group.description || 'Active trading and discussion group.'}
                       </p>
                     </div>
 
                     <div className="pt-3 border-t border-border flex items-center justify-between">
-                      <div className="text-[11px] text-muted-foreground font-bold flex items-center gap-1.5">
+                      <div className="text-2xs text-muted-foreground font-bold flex items-center gap-1.5">
                         <Users className="w-3.5 h-3.5 text-primary" />
                         <span>{group.members || 1} Members</span>
                       </div>
@@ -896,7 +890,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                       </Button>
                     </div>
                   </div>
-                </div>
+                </Card>
               ))}
             </div>
           )}
@@ -912,22 +906,22 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
               const isLoadingThis = actionLoadingId === group.id;
 
               return (
-                <div
+                <Card
                   key={group.id}
                   onClick={() => setActiveGroup(group)}
-                  className="bg-card rounded-3xl border border-border shadow-2xs hover:shadow-lg transition-all flex flex-col cursor-pointer group overflow-hidden"
+                  className="hover:shadow-lg transition-all flex flex-col cursor-pointer group overflow-hidden gap-0 py-0"
                 >
                   {/* Group Card Header with Image */}
                   <div className="h-28 w-full bg-muted relative overflow-hidden">
                     {group.image_url ? (
                       <OptimizedImage src={group.image_url} alt={group.name} sizes="(max-width: 768px) 100vw, 400px" className="w-full h-full object-cover transition-transform group-hover:scale-105 duration-500" />
                     ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-brand-accent to-brand-accent flex items-center justify-center text-brand-foreground font-black text-2xl">
+                      <div className="w-full h-full bg-gradient-to-br from-brand-accent to-brand-accent flex items-center justify-center text-brand-foreground font-bold text-2xl">
                         {group.name.substring(0, 2).toUpperCase()}
                       </div>
                     )}
                     <div className="absolute top-2 left-2">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground bg-card/95 backdrop-blur px-2 py-1 rounded-lg border border-border shadow-sm">
+                      <span className="text-2xs font-bold uppercase tracking-widest text-muted-foreground bg-card/95 backdrop-blur px-2 py-1 rounded-lg border border-border shadow-sm">
                         Public Group
                       </span>
                     </div>
@@ -935,16 +929,16 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
 
                   <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
                     <div className="space-y-1.5">
-                      <h4 className="font-extrabold text-base text-foreground leading-tight group-hover:text-primary transition-colors line-clamp-1">
+                      <h4 className="font-bold text-base text-foreground leading-tight group-hover:text-primary transition-colors line-clamp-1">
                         {group.name}
                       </h4>
-                      <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
+                      <p className="text-2xs text-muted-foreground line-clamp-2 leading-relaxed">
                         {group.description}
                       </p>
                     </div>
 
                     <div className="pt-3 border-t border-border flex items-center justify-between">
-                      <div className="text-[11px] text-muted-foreground font-bold flex items-center gap-1.5">
+                      <div className="text-2xs text-muted-foreground font-bold flex items-center gap-1.5">
                         <Users className="w-3.5 h-3.5 text-primary" />
                         <span>{group.members} Members</span>
                       </div>
@@ -972,7 +966,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                       </Button>
                     </div>
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>
@@ -993,7 +987,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                 <Users className="w-5 h-5 text-brand-foreground/80" />
                 <DialogTitle className="font-bold text-sm sm:text-base">Create New Community Group</DialogTitle>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
                 variant="ghost" size="icon-sm"
@@ -1011,10 +1005,10 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                 </h4>
 
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">
+                  <Label htmlFor="customer-groups-group-name" className="block text-xs font-bold text-foreground mb-1">
                     Group Name *
-                  </label>
-                  <Input
+                  </Label>
+                  <Input id="customer-groups-group-name"
                     type="text"
                     value={newGroupName}
                     onChange={(e) => setNewGroupName(e.target.value)}
@@ -1058,13 +1052,13 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                           </Button>
                         </>
                       ) : (
-                        <span className="font-black text-xl text-primary">
+                        <span className="font-bold text-xl text-primary">
                           {(newGroupName?.[0] || 'G').toUpperCase()}
                         </span>
                       )}
                     </div>
                     <div className="flex-1 space-y-2">
-                      <input
+                      <Input
                         type="file"
                         ref={groupImageRef}
                         accept="image/*"
@@ -1079,7 +1073,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                         <Plus data-icon="inline-start" />
                         <span>{newGroupImage ? 'Change Profile Picture' : 'Upload Profile Picture'}</span>
                       </Button>
-                      <p className="text-[10px] text-muted-foreground font-medium leading-relaxed">
+                      <p className="text-2xs text-muted-foreground font-medium leading-relaxed">
                         PNG, JPG supported (Max 2MB).
                       </p>
                     </div>
@@ -1111,23 +1105,23 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>2. Live Market Feed Preview</span>
                   </h4>
-                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-primary/8 text-primary border border-primary/20 animate-pulse">
+                  <Badge variant="soft" >
                     Real-Time Preview
-                  </span>
+                  </Badge>
                 </div>
 
                 {/* Simulated Market Feed Card Container */}
-                <div className="bg-card rounded-3xl border border-border shadow-lg overflow-hidden transition-all">
+                <Card className="block shadow-lg overflow-hidden transition-all gap-0 py-0">
                   {/* Signature Brand Cover Banner (Always Teal Brand Gradient) */}
                   <div className="h-32 w-full bg-gradient-to-r from-brand-accent via-brand-accent to-brand-accent relative overflow-hidden flex items-center justify-center">
                     <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-black/10 pointer-events-none" />
                     <div className="absolute top-3 left-3">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-primary bg-card px-2.5 py-1 rounded-full shadow-sm">
+                      <Badge variant="outline" >
                         Community Group
-                      </span>
+                      </Badge>
                     </div>
                     <div className="absolute top-3 right-3">
-                      <span className="text-[10px] font-bold text-white bg-black/40 backdrop-blur-md px-2.5 py-1 rounded-full flex items-center gap-1">
+                      <span className="text-2xs font-bold text-white bg-black/40 backdrop-blur-md px-2.5 py-1 rounded-full flex items-center gap-1">
                         <Users className="w-3 h-3 text-white/80" />
                         <span>1 Member</span>
                       </span>
@@ -1137,7 +1131,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                   {/* Body Content */}
                   <div className="p-5 space-y-3">
                     <div className="flex items-start gap-3.5">
-                      <div className="w-14 h-14 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center font-black text-xl overflow-hidden shadow-md shrink-0 border-2 border-primary-foreground -mt-10 relative z-10">
+                      <div className="w-14 h-14 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center font-bold text-xl overflow-hidden shadow-md shrink-0 border-2 border-primary-foreground -mt-10 relative z-10">
                         {newGroupImage ? (
                           <OptimizedImage src={newGroupImage} alt="Avatar" sizes="56px" className="w-full h-full object-cover" />
                         ) : (
@@ -1145,10 +1139,10 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h5 className="font-extrabold text-sm sm:text-base text-foreground truncate">
+                        <h5 className="font-bold text-sm sm:text-base text-foreground truncate">
                           {newGroupName.trim() || 'Your Group Name Here'}
                         </h5>
-                        <p className="text-[11px] text-muted-foreground font-medium">
+                        <p className="text-2xs text-muted-foreground font-medium">
                           Created by {userName || 'Seller / Merchant'} · Public Community
                         </p>
                       </div>
@@ -1159,7 +1153,7 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                     </p>
 
                     <div className="pt-2 flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-muted-foreground">
+                      <span className="text-2xs font-bold text-muted-foreground">
                         Synced with Market Feed
                       </span>
                       <Button
@@ -1171,9 +1165,9 @@ export const CustomerGroupsView: React.FC<CustomerGroupsViewProps> = ({
                       </Button>
                     </div>
                   </div>
-                </div>
+                </Card>
 
-                <p className="text-[11px] text-muted-foreground text-center italic">
+                <p className="text-2xs text-muted-foreground text-center italic">
                   This preview updates dynamically as you type your group name, description, or upload your artwork.
                 </p>
               </div>

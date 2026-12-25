@@ -18,6 +18,8 @@ import { OptimizedImage } from './OptimizedImage';
 import { getCartItemMatchKey } from '../utils/productAttributes';
 import { Button } from './ui/button';
 import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
+import { Badge } from './ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from './ui/empty';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -65,14 +67,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <p className="text-xs text-muted-foreground">
                 {items.length} {items.length === 1 ? 'item' : 'items'}
                 {composition.isMixedCart && (
-                  <span className="ml-1.5 px-1.5 py-0.5 rounded-md bg-warning/14 text-warning font-extrabold text-[10px]">
+                  <Badge variant="warning" className="ml-1.5">
                     Mixed Cart
-                  </span>
+                  </Badge>
                 )}
               </p>
             </div>
           </div>
-          <Button
+          <Button aria-label="Close"
             type="button"
             onClick={onClose}
             variant="ghost" size="icon-sm"
@@ -84,16 +86,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         {/* Mixed Cart Advance Warning Banner */}
         {composition.requiresAdvance && items.length > 0 && (
           <div className="mx-4 mt-3 p-3.5 bg-warning/7 border border-warning/30 rounded-xl space-y-1.5 shadow-2xs">
-            <div className="flex items-center gap-1.5 font-extrabold text-warning text-xs">
+            <div className="flex items-center gap-1.5 font-bold text-warning text-xs">
               <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
               <span>Advance Payment Required</span>
             </div>
-            <p className="text-[11px] font-bold text-warning leading-snug">
+            <p className="text-2xs font-bold text-warning leading-snug">
               Your cart contains Wholesale or Import items. Please pay the required advance amount to confirm your order.
             </p>
-            <div className="pt-1.5 flex items-center justify-between text-[11px] text-warning border-t border-warning/30">
+            <div className="pt-1.5 flex items-center justify-between text-2xs text-warning border-t border-warning/30">
               <span className="font-medium">Mandatory Escrow Deposit:</span>
-              <span className="font-extrabold text-warning bg-warning/18 px-2 py-0.5 rounded-md">
+              <span className="font-bold text-warning bg-warning/18 px-2 py-0.5 rounded-md">
                 20% Advance (${financial.advanceAmount.toFixed(2)})
               </span>
             </div>
@@ -103,20 +105,26 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         {/* Items List */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {items.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center p-6 text-muted-foreground">
-              <ShoppingBag className="w-12 h-12 text-muted-foreground mb-3 stroke-[1.5]" />
-              <h3 className="text-base font-semibold text-foreground">Your cart is empty</h3>
-              <p className="text-xs text-muted-foreground mt-1 max-w-xs">
+            <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<ShoppingBag />
+</EmptyMedia>
+<EmptyTitle>Your cart is empty</EmptyTitle>
+<EmptyDescription>
                 Explore our Retail, Wholesale, or Import sections and add items to your cart.
-              </p>
-              <Button
+              </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
                 type="button"
                 onClick={onClose}
                 className="mt-4"
               >
                 Start Shopping
               </Button>
-            </div>
+</EmptyContent>
+</Empty>
           ) : (
             items.map((item) => {
               const itemKey = getCartItemMatchKey(item);
@@ -168,7 +176,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </div>
 
                     {(item.selectedColor || item.selectedSize) && (
-                      <p className="text-[11px] font-medium text-muted-foreground truncate">
+                      <p className="text-2xs font-medium text-muted-foreground truncate">
                         {[
                           item.selectedColor ? `Color: ${item.selectedColor}` : null,
                           item.selectedSize ? `Size: ${item.selectedSize}` : null,
@@ -197,21 +205,21 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           : null;
                       return (
                         <>
-                          <div className="flex items-center gap-2 text-[11px] text-muted-foreground flex-wrap">
+                          <div className="flex items-center gap-2 text-2xs text-muted-foreground flex-wrap">
                             {isWholesale && (
-                              <span className="inline-flex items-center gap-1 font-bold text-warning bg-warning/13 px-1.5 py-0.5 rounded text-[10px]">
+                              <Badge variant="warning" >
                                 <Boxes className="w-3 h-3" /> Wholesale
-                              </span>
+                              </Badge>
                             )}
                             {isImport && (
-                              <span className="inline-flex items-center gap-1 font-bold text-primary bg-primary/13 px-1.5 py-0.5 rounded text-[10px]">
+                              <Badge variant="soft" >
                                 <Globe className="w-3 h-3" /> Import{isCarton ? ' · Carton' : ''}
-                              </span>
+                              </Badge>
                             )}
                             {shipBadge && (
-                              <span className="inline-flex items-center font-bold text-info bg-info/14 px-1.5 py-0.5 rounded text-[10px]">
+                              <Badge variant="info" >
                                 {shipBadge}
-                              </span>
+                              </Badge>
                             )}
                             {!isWholesale && !isImport && (
                               <span className="capitalize text-muted-foreground font-medium">Retail</span>
@@ -226,7 +234,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           {/* Quantity Stepper */}
                           <div className="flex items-center justify-between mt-2 pt-1">
                             <div className="flex items-center border border-border rounded-md bg-card">
-                              <Button
+                              <Button aria-label="Decrease"
                                 type="button"
                                 disabled={item.quantity <= minMoq}
                                 onClick={() =>
@@ -242,7 +250,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                               <span className="px-2.5 text-xs font-semibold tabular-nums text-foreground">
                                 {item.quantity}
                               </span>
-                              <Button
+                              <Button aria-label="Add"
                                 type="button"
                                 disabled={typeof item.product.stock === 'number' && item.product.stock > 0 && item.quantity >= item.product.stock}
                                 onClick={() =>
@@ -313,7 +321,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 text-[11px] text-muted-foreground bg-primary/5 p-2.5 rounded-lg border border-primary/20">
+            <div className="flex items-center gap-2 text-2xs text-muted-foreground bg-primary/5 p-2.5 rounded-lg border border-primary/20">
               <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
               <span>Multi-Vendor Escrow Protection Active on All Orders</span>
             </div>

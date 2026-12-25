@@ -60,6 +60,11 @@ import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
 import { Checkbox } from '../../ui/checkbox';
 import { Textarea } from '../../ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { confirmAction } from '../../ConfirmDialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { readableTextOn } from '../../../utils/readableText';
+import { Label } from '../../ui/label';
 
 interface ManageProductsViewProps {
   onShowToast: (msg: string) => void;
@@ -592,7 +597,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
   // Delete Product Handler
   const handleDeleteProduct = async (id: string, title: string) => {
-    if (!window.confirm(`Are you sure you want to delete "${title}"?`)) return;
+    if (!(await confirmAction({ title: `Delete "${title}"?`, action: 'Delete', destructive: true }))) return;
     try {
       const res = await adminApi.deleteProduct(id);
       if (res.success) {
@@ -639,7 +644,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
       {/* Top Title & Header Actions Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
         <div>
-          <h2 className="text-xl font-black text-foreground font-display flex items-center gap-2">
+          <h2 className="text-xl font-bold text-foreground font-display flex items-center gap-2">
             <Package className="w-6 h-6 text-primary" />
             <span>Manage Products</span>
           </h2>
@@ -662,7 +667,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
       </div>
 
       {/* Search & Category / Vendor Filters Bar */}
-      <div className="bg-card p-4 rounded-2xl border border-border shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <Card className="p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 overflow-visible">
         {/* Search Bar */}
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -680,38 +685,38 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-muted text-xs font-medium shrink-0">
             <Filter className="w-3.5 h-3.5 text-muted-foreground" />
             <span className="text-muted-foreground">Vendor:</span>
-            <select
+            <NativeSelect aria-label="All Vendors"
               value={vendorFilter}
               onChange={(e) => setVendorFilter(e.target.value)}
-              className="bg-transparent font-bold text-foreground focus:outline-none cursor-pointer"
+              size="sm"
             >
-              <option value="all">All Vendors</option>
-              <option value="retailer">Retailer</option>
-              <option value="wholesaler">Wholesaler</option>
-              <option value="importer">Importer</option>
-            </select>
+              <NativeSelectOption value="all">All Vendors</NativeSelectOption>
+              <NativeSelectOption value="retailer">Retailer</NativeSelectOption>
+              <NativeSelectOption value="wholesaler">Wholesaler</NativeSelectOption>
+              <NativeSelectOption value="importer">Importer</NativeSelectOption>
+            </NativeSelect>
           </div>
 
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-muted text-xs font-medium shrink-0">
             <span className="text-muted-foreground">Category:</span>
-            <select
+            <NativeSelect aria-label="All Categories"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="bg-transparent font-bold text-foreground focus:outline-none cursor-pointer"
+              size="sm"
             >
-              <option value="all">All Categories</option>
+              <NativeSelectOption value="all">All Categories</NativeSelectOption>
               {availableCategories.map((cName) => (
-                <option key={cName} value={cName.toLowerCase()}>
+                <NativeSelectOption key={cName} value={cName.toLowerCase()}>
                   {cName}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Products Table */}
-      <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="overflow-x-auto">
           <Table className="min-w-[850px]">
             <TableHeader>
@@ -752,7 +757,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                         </div>
                         <div>
                           <p className="font-bold text-foreground leading-snug line-clamp-1">{p.title}</p>
-                          <div className="flex items-center gap-2 mt-0.5 text-[10px] text-muted-foreground font-mono">
+                          <div className="flex items-center gap-2 mt-0.5 text-2xs text-muted-foreground font-mono">
                             <span>SKU: {p.sku || 'N/A'}</span>
                             <span>•</span>
                             <span className="text-primary font-semibold">{p.category}</span>
@@ -775,7 +780,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
                     <TableCell className="whitespace-normal">
                       <span
-                        className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
+                        className={`inline-block px-2.5 py-1 rounded-full text-2xs font-bold uppercase tracking-wider ${
                           p.vendor_type === 'Wholesaler'
                             ? 'bg-warning/14 text-warning border border-warning/30'
                             : p.vendor_type === 'Importer'
@@ -790,7 +795,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                     <TableCell className="whitespace-normal">
                       <div className="font-bold text-foreground">৳{p.price.toLocaleString()}</div>
                       {p.old_price && (
-                        <div className="text-[10px] text-muted-foreground line-through">
+                        <div className="text-2xs text-muted-foreground line-through">
                           ৳{p.old_price.toLocaleString()}
                         </div>
                       )}
@@ -799,7 +804,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                     <TableCell className="whitespace-normal">
                       <div>
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold tabular-nums border ${
+                          className={`inline-flex items-center px-2 py-0.5 rounded-lg text-2xs font-bold tabular-nums border ${
                             Number(p.stock || 0) <= 0 || p.status === 'out_of_stock'
                               ? 'bg-destructive/8 text-destructive border-destructive/30'
                               : Number(p.stock || 0) <= 10
@@ -814,7 +819,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                             : `${p.stock} units`}
                         </span>
                         {p.moq && p.moq > 1 && (
-                          <span className="block text-[10px] text-warning font-bold mt-0.5">
+                          <span className="block text-2xs text-warning font-bold mt-0.5">
                             MOQ: {p.moq} pcs
                           </span>
                         )}
@@ -837,28 +842,28 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                             <span>{p.is_featured ? 'Featured ON' : 'Set Featured'}</span>
                           </Button>
                         ) : p.is_featured ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-extrabold bg-warning text-warning-foreground shadow-2xs">
+                          <Badge variant="warning" >
                             <Star className="w-2.5 h-2.5 fill-warning-foreground" />
                             <span>Featured</span>
-                          </span>
+                          </Badge>
                         ) : (
-                          <span className="text-[10px] text-muted-foreground">Standard</span>
+                          <span className="text-2xs text-muted-foreground">Standard</span>
                         )}
                         {p.badge && (
-                          <span className="px-2 py-0.5 rounded-md text-[9px] font-extrabold bg-destructive text-destructive-foreground">
+                          <Badge variant="destructive" >
                             {p.badge}
-                          </span>
+                          </Badge>
                         )}
                       </div>
                     </TableCell>
 
                     <TableCell className="whitespace-normal">
                       {p.vendor_type === 'Importer' ? (
-                        <button
+                        <Button variant="plain" size="plain"
                           type="button"
                           onClick={() => canEdit && handleToggleCourierStatus(p)}
                           disabled={!canEdit}
-                          className={`px-2.5 py-1 rounded-xl text-[10px] font-bold border transition-colors flex items-center gap-1 ${
+                          className={`px-2.5 py-1 rounded-xl text-2xs font-bold border transition-colors flex items-center gap-1 ${
                             canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
                           } ${
                             p.courier_status === 'locked'
@@ -878,11 +883,11 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                               <span>Ready for BD</span>
                             </>
                           )}
-                        </button>
+                        </Button>
                       ) : (
-                        <span className="text-[10px] font-semibold text-muted-foreground bg-muted px-2 py-0.5 rounded-md">
+                        <Badge variant="secondary" >
                           Local Courier
-                        </span>
+                        </Badge>
                       )}
                     </TableCell>
 
@@ -909,7 +914,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                           </Button>
                         )}
                         {!canEdit && !canDelete && (
-                          <span className="text-[11px] text-muted-foreground font-medium">View Only</span>
+                          <span className="text-2xs text-muted-foreground font-medium">View Only</span>
                         )}
                       </div>
                     </TableCell>
@@ -928,7 +933,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
           onPageChange={productsPagination.setPage}
           onPageSizeChange={productsPagination.setPageSize}
         />
-      </div>
+      </Card>
 
       {/* ================= ADD / EDIT PRODUCT MODAL ================= */}
       {isModalOpen && (
@@ -946,15 +951,15 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                   <Package className="w-5 h-5" />
                 </div>
                 <div>
-                  <DialogTitle className="text-base font-extrabold text-foreground font-display">
+                  <DialogTitle className="text-base font-bold text-foreground font-display">
                     {editingProductId ? 'Edit Product' : 'Add New Product'}
                   </DialogTitle>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-2xs text-muted-foreground">
                     Cascading vendor logic, AI SEO generator & logistics parameters
                   </p>
                 </div>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsModalOpen(false)}
                 variant="ghost" size="icon"
@@ -968,7 +973,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
               <form id="productForm" onSubmit={handleSubmitProduct} className="space-y-6">
                 {/* 1. Vendor Type Segment Selector */}
                 <div>
-                  <label className="block font-extrabold text-foreground mb-2">
+                  <label className="block font-bold text-foreground mb-2">
                     Vendor Type (Selects Cascading Product Logic) <span className="text-destructive">*</span>
                   </label>
                   <div className="grid grid-cols-3 gap-2 p-1.5 bg-muted rounded-2xl border border-border">
@@ -1003,10 +1008,10 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
                 {/* 2. Cascading Seller Selection Dropdown */}
                 <div>
-                  <label className="block font-extrabold text-foreground mb-1.5">
+                  <Label htmlFor="manage-products-select-merchant-seller-account" className="block font-bold text-foreground mb-1.5">
                     Select Merchant / Seller Account <span className="text-destructive">*</span>
-                  </label>
-                  <NativeSelect
+                  </Label>
+                  <NativeSelect id="manage-products-select-merchant-seller-account"
                     value={sellerId}
                     onChange={(e) => setSellerId(e.target.value)}
                     className="w-full"
@@ -1027,10 +1032,10 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Product Name */}
                   <div className="sm:col-span-2">
-                    <label className="block font-bold text-foreground mb-1">
+                    <Label htmlFor="manage-products-product-name" className="block font-bold text-foreground mb-1">
                       Product Name <span className="text-destructive">*</span>
-                    </label>
-                    <Input
+                    </Label>
+                    <Input id="manage-products-product-name"
                       type="text"
                       required
                       value={title}
@@ -1041,8 +1046,8 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
                   {/* SKU */}
                   <div>
-                    <label className="block font-bold text-foreground mb-1">Product SKU</label>
-                    <Input
+                    <Label htmlFor="manage-products-product-sku" className="block font-bold text-foreground mb-1">Product SKU</Label>
+                    <Input id="manage-products-product-sku"
                       type="text"
                       value={sku}
                       onChange={(e) => setSku(e.target.value)}
@@ -1075,15 +1080,15 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
                   {/* Price */}
                   <div>
-                    <label className="block font-bold text-foreground mb-1">
+                    <Label htmlFor="manage-products-field" className="block font-bold text-foreground mb-1">
                       {vendorType === 'Importer'
                         ? importConfig.packaging_type === 'per_carton'
                           ? 'Price per Carton (৳)'
                           : 'Price per Piece (৳)'
                         : 'Selling Price (৳)'}{' '}
                       <span className="text-destructive">*</span>
-                    </label>
-                    <Input
+                    </Label>
+                    <Input id="manage-products-field"
                       type="number"
                       required
                       value={price}
@@ -1094,8 +1099,8 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
                   {/* Old Price */}
                   <div>
-                    <label className="block font-bold text-foreground mb-1">Old Original Price (৳)</label>
-                    <Input
+                    <Label htmlFor="manage-products-old-original-price" className="block font-bold text-foreground mb-1">Old Original Price (৳)</Label>
+                    <Input id="manage-products-old-original-price"
                       type="number"
                       value={oldPrice}
                       onChange={(e) => setOldPrice(e.target.value)}
@@ -1105,13 +1110,13 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
                   {/* Stock Quantity */}
                   <div>
-                    <label className="block font-bold text-foreground mb-1">
+                    <Label htmlFor="manage-products-field-2" className="block font-bold text-foreground mb-1">
                       {vendorType === 'Importer' && importConfig.packaging_type === 'per_carton'
                         ? 'Stock Quantity (Cartons)'
                         : 'Stock Quantity'}{' '}
                       <span className="text-destructive">*</span>
-                    </label>
-                    <Input
+                    </Label>
+                    <Input id="manage-products-field-2"
                       type="number"
                       required
                       value={stock}
@@ -1122,8 +1127,8 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
                   {/* Badge */}
                   <div>
-                    <label className="block font-bold text-foreground mb-1">Product Badge Tag</label>
-                    <NativeSelect
+                    <Label htmlFor="manage-products-product-badge-tag" className="block font-bold text-foreground mb-1">Product Badge Tag</Label>
+                    <NativeSelect id="manage-products-product-badge-tag"
                       value={badge}
                       onChange={(e) => setBadge(e.target.value)}
                       className="w-full"
@@ -1149,8 +1154,8 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                       isEditMode={Boolean(editingProductId)}
                     />
                     <div className="p-4 rounded-2xl bg-muted border border-border">
-                      <label className="block font-bold text-foreground mb-1">Supplier Warehouse / District</label>
-                      <Input
+                      <Label htmlFor="manage-products-supplier-warehouse-district" className="block font-bold text-foreground mb-1">Supplier Warehouse / District</Label>
+                      <Input id="manage-products-supplier-warehouse-district"
                         type="text"
                         value={supplierLocation}
                         onChange={(e) => setSupplierLocation(e.target.value)}
@@ -1160,7 +1165,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                   </div>
                 ) : (
                   <div className="p-4 rounded-2xl bg-muted border border-border space-y-4">
-                    <h4 className="font-extrabold text-foreground text-xs uppercase tracking-wider flex items-center gap-2">
+                    <h4 className="font-bold text-foreground text-xs uppercase tracking-wider flex items-center gap-2">
                       <Scale className="w-4 h-4 text-primary" />
                       <span>{vendorType} Mandatory Fields & Logistics Parameters</span>
                     </h4>
@@ -1168,10 +1173,10 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {/* Weight (Mandatory for all) */}
                       <div>
-                        <label className="block font-bold text-foreground mb-1">
+                        <Label htmlFor="manage-products-product-weight-kg" className="block font-bold text-foreground mb-1">
                           Product Weight (kg) <span className="text-destructive">*</span>
-                        </label>
-                        <Input
+                        </Label>
+                        <Input id="manage-products-product-weight-kg"
                           type="number"
                           step="0.1"
                           required
@@ -1184,10 +1189,10 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                       {/* Minimum Order Quantity (MOQ) - Mandatory for Wholesalers */}
                       {vendorType === 'Wholesaler' && (
                         <div>
-                          <label className="block font-bold text-foreground mb-1">
+                          <Label htmlFor="manage-products-minimum-order-quantity-moq" className="block font-bold text-foreground mb-1">
                             Minimum Order Quantity (MOQ) <span className="text-destructive">*</span>
-                          </label>
-                          <Input
+                          </Label>
+                          <Input id="manage-products-minimum-order-quantity-moq"
                             type="number"
                             required
                             value={moq}
@@ -1199,8 +1204,8 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
                       {/* Supplier Location */}
                       <div>
-                        <label className="block font-bold text-foreground mb-1">Supplier Warehouse / District</label>
-                        <Input
+                        <Label htmlFor="manage-products-supplier-warehouse-district-2" className="block font-bold text-foreground mb-1">Supplier Warehouse / District</Label>
+                        <Input id="manage-products-supplier-warehouse-district-2"
                           type="text"
                           value={supplierLocation}
                           onChange={(e) => setSupplierLocation(e.target.value)}
@@ -1210,10 +1215,10 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                     </div>
 
                     {/* Dynamic Shipping Charge Formula Preview */}
-                    <div className="p-3 rounded-xl bg-primary/8 border border-primary/30 text-foreground text-[11px] leading-relaxed flex items-center gap-2">
+                    <div className="p-3 rounded-xl bg-primary/8 border border-primary/30 text-foreground text-2xs leading-relaxed flex items-center gap-2">
                       <Truck className="w-4 h-4 text-primary shrink-0" />
                       <div>
-                        <span className="font-extrabold text-primary">Dynamic Logistics Charge Formula:</span>
+                        <span className="font-bold text-primary">Dynamic Logistics Charge Formula:</span>
                         <span className="block text-foreground">
                           Base Shipping (৳60) + ({weightKg}kg Weight × ৳20/kg) ={' '}
                           <strong className="text-foreground font-mono font-bold">Estimated Delivery Charge ৳{estimatedShippingFee}</strong>
@@ -1225,7 +1230,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
                 {/* 5. Marketing Triggers */}
                 <div className="p-4 rounded-2xl bg-warning/6 border border-warning/30 space-y-3">
-                  <h4 className="font-extrabold text-warning text-xs uppercase tracking-wider flex items-center gap-1.5">
+                  <h4 className="font-bold text-warning text-xs uppercase tracking-wider flex items-center gap-1.5">
                     <Flame className="w-4 h-4 text-warning" />
                     <span>Marketing Triggers & Special Offer Linking</span>
                   </h4>
@@ -1247,7 +1252,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                       <span className="font-bold text-foreground text-xs block mb-1">Special Offer Campaign:</span>
                       
                       {/* Dropdown Trigger Box */}
-                      <button
+                      <Button variant="plain" size="plain"
                         type="button"
                         onClick={() => setIsOfferDropdownOpen(!isOfferDropdownOpen)}
                         className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-warning/30 bg-card text-xs font-bold text-foreground hover:border-warning/30 transition-all cursor-pointer shadow-2xs"
@@ -1259,8 +1264,8 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                               {matched.bannerImage?.trim() && (
                                 <img src={matched.bannerImage.trim()} alt={matched.campaignName} className="w-8 h-5 object-cover rounded shadow-2xs shrink-0" />
                               )}
-                              <span className="truncate text-foreground font-extrabold">{matched.campaignName}</span>
-                              <span className="text-[9px] px-1.5 py-0.2 rounded-full text-white shrink-0" style={{ backgroundColor: matched.badgeColor || '#0f766e' }}>{matched.badgeText}</span>
+                              <span className="truncate text-foreground font-bold">{matched.campaignName}</span>
+                              <span className="text-2xs px-1.5 py-0.2 rounded-full text-white shrink-0" style={{ backgroundColor: matched.badgeColor || '#0f766e', color: readableTextOn(matched.badgeColor || '#0f766e') }}>{matched.badgeText}</span>
                             </div>
                           ) : (
                             <span className="text-muted-foreground">Selected Offer (ID: {specialOfferId})</span>
@@ -1269,7 +1274,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                           <span className="text-muted-foreground font-medium">-- No Special Offer (Standard) --</span>
                         )}
                         <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0 ml-2" />
-                      </button>
+                      </Button>
 
                       {/* Dropdown Options List */}
                       {isOfferDropdownOpen && (
@@ -1282,12 +1287,12 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                             }}
                             variant="ghost" size="lg" className="w-full justify-start"
                           >
-                            <span className="w-8 h-5 rounded bg-muted flex items-center justify-center text-[10px] text-muted-foreground font-bold shrink-0">None</span>
+                            <span className="w-8 h-5 rounded bg-muted flex items-center justify-center text-2xs text-muted-foreground font-bold shrink-0">None</span>
                             <span>-- No Special Offer (Standard Product) --</span>
                           </Button>
 
                           {availableOffers.map((offer) => (
-                            <button
+                            <Button variant="plain" size="plain"
                               key={offer.id}
                               type="button"
                               onClick={() => {
@@ -1307,17 +1312,17 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                                   />
                                 )}
                                 <div className="truncate">
-                                  <div className="font-extrabold text-foreground truncate">{offer.campaignName}</div>
-                                  <div className="text-[10px] text-muted-foreground truncate">{offer.description}</div>
+                                  <div className="font-bold text-foreground truncate">{offer.campaignName}</div>
+                                  <div className="text-2xs text-muted-foreground truncate">{offer.description}</div>
                                 </div>
                               </div>
                               <span
-                                className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider text-white shadow-2xs shrink-0"
-                                style={{ backgroundColor: offer.badgeColor || '#0f766e' }}
+                                className="px-2 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider text-white shadow-2xs shrink-0"
+                                style={{ backgroundColor: offer.badgeColor || '#0f766e', color: readableTextOn(offer.badgeColor || '#0f766e') }}
                               >
                                 {offer.badgeText}
                               </span>
-                            </button>
+                            </Button>
                           ))}
                         </div>
                       )}
@@ -1332,7 +1337,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                       <label className="block font-bold text-foreground">
                         Product Images (Up to {MAX_PRODUCT_IMAGES})
                       </label>
-                      <span className="text-[10px] font-extrabold text-primary">
+                      <span className="text-2xs font-bold text-primary">
                         {imageUrls.length} / {MAX_PRODUCT_IMAGES}
                       </span>
                     </div>
@@ -1347,7 +1352,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                         >
                           <Upload className="w-3.5 h-3.5" />
                           <span>Browse Images</span>
-                          <input
+                          <Input
                             type="file"
                             accept="image/*"
                             multiple
@@ -1388,7 +1393,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                             >
                               <img src={url} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
                               {idx === 0 ? (
-                                <span className="absolute bottom-0.5 left-0.5 px-1 rounded bg-primary text-primary-foreground text-[8px] font-black uppercase">
+                                <span className="absolute bottom-0.5 left-0.5 px-1 rounded bg-primary text-primary-foreground text-2xs font-bold uppercase">
                                   Cover
                                 </span>
                               ) : (
@@ -1440,10 +1445,10 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                         <Sparkles className="w-5 h-5" />
                       </div>
                       <div>
-                        <h4 className="font-black text-foreground text-sm font-display">
+                        <h4 className="font-bold text-foreground text-sm font-display">
                           Native AI Meta & 4-Step Description Generator
                         </h4>
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-2xs text-muted-foreground">
                           Auto-generates structured 4-step English product description & 10+ SEO Meta keywords
                         </p>
                       </div>
@@ -1460,17 +1465,17 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                   </div>
 
                   {aiMemoryToken && (
-                    <div className="text-[10px] font-mono text-primary bg-primary/11 px-2.5 py-1 rounded-md inline-block">
+                    <div className="text-2xs font-mono text-primary bg-primary/11 px-2.5 py-1 rounded-md inline-block">
                       Memory Seed Token: {aiMemoryToken}
                     </div>
                   )}
 
                   {/* Structured Description (4 Steps) */}
                   <div>
-                    <label className="block font-bold text-foreground mb-1">
+                    <Label htmlFor="manage-products-4-step-structured-product" className="block font-bold text-foreground mb-1">
                       4-Step Structured Product Description
-                    </label>
-                    <Textarea
+                    </Label>
+                    <Textarea id="manage-products-4-step-structured-product"
                       rows={6}
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}

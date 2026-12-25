@@ -18,6 +18,9 @@ import {
 import { useAuth } from '../../../context/AuthContext';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
+import { Card } from '../../ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../../ui/empty';
+import { Badge } from '../../ui/badge';
 
 interface EmployeeAccessControlViewProps {
   mode: 'role-permission' | 'admin-management';
@@ -179,35 +182,39 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
 
   if (loading) {
     return (
-      <div className="bg-card rounded-3xl border border-border p-12 flex flex-col items-center justify-center gap-3 shadow-xs">
+      <Card className="p-12 flex flex-col items-center justify-center gap-3 overflow-visible">
         <RefreshCw className="w-7 h-7 text-primary animate-spin" />
         <p className="text-xs font-bold text-muted-foreground">Loading Smart Access Control...</p>
-      </div>
+      </Card>
     );
   }
 
   if (!isSuperAdmin || errorMsg) {
     return (
-      <div className="bg-card rounded-3xl border border-destructive/30 p-8 text-center max-w-xl mx-auto shadow-xs">
-        <ShieldAlert className="w-10 h-10 text-destructive mx-auto mb-3" />
-        <h3 className="text-base font-extrabold text-foreground">Super Admin Required</h3>
-        <p className="text-xs text-muted-foreground mt-1">
+      <Empty className="bg-card rounded-3xl border border-destructive/30">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<ShieldAlert />
+</EmptyMedia>
+<EmptyTitle>Super Admin Required</EmptyTitle>
+<EmptyDescription>
           {errorMsg || 'Only Super Admin accounts can create Employee Admins or modify RBAC permissions.'}
-        </p>
-      </div>
+        </EmptyDescription>
+</EmptyHeader>
+</Empty>
     );
   }
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-card rounded-3xl border border-border p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div className="flex items-start gap-3">
           <div className="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
             {mode === 'admin-management' ? <UserCog className="w-6 h-6" /> : <ShieldCheck className="w-6 h-6" />}
           </div>
           <div>
-            <h1 className="text-lg sm:text-xl font-extrabold text-foreground font-display">
+            <h1 className="text-lg sm:text-xl font-bold text-foreground font-display">
               {mode === 'admin-management'
                 ? 'Admin & Employee Management'
                 : 'Smart Access Control & Level Permissions'}
@@ -224,7 +231,7 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
           <UserPlus data-icon="inline-start" />
           <span>{showCreateForm ? 'Close Form' : 'Create Employee Admin'}</span>
         </Button>
-      </div>
+      </Card>
 
       {/* Create Employee Admin Form */}
       {showCreateForm && (
@@ -232,7 +239,7 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
           onSubmit={handleCreateEmployee}
           className="bg-card rounded-3xl border border-primary/30 p-5 sm:p-6 shadow-xs space-y-4"
         >
-          <h2 className="text-sm font-extrabold text-foreground">New Employee Admin Account</h2>
+          <h2 className="text-sm font-bold text-foreground">New Employee Admin Account</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
             <label className="space-y-1">
               <span className="font-bold text-foreground">Full Name</span>
@@ -309,8 +316,8 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
       {/* Accounts List + Permission Matrix */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Admin Accounts List */}
-        <div className="bg-card rounded-3xl border border-border p-4 shadow-xs space-y-2">
-          <h2 className="text-xs font-black uppercase tracking-wider text-primary px-2 py-1">
+        <Card className="block p-4 space-y-2 gap-0 overflow-visible">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-primary px-2 py-1">
             Admin Accounts ({employees.length})
           </h2>
           <div className="space-y-1.5">
@@ -328,10 +335,10 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-foreground truncate">{emp.name}</p>
-                    <p className="text-[10px] text-muted-foreground truncate">{emp.email}</p>
+                    <p className="text-2xs text-muted-foreground truncate">{emp.email}</p>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                       <span
-                        className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        className={`inline-block px-2 py-0.5 rounded-full text-2xs font-bold ${
                           emp.admin_type === 'employee'
                             ? 'bg-primary/8 text-primary border border-primary/30'
                             : 'bg-foreground text-background'
@@ -340,9 +347,9 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
                         {emp.admin_type === 'employee' ? 'Employee Admin' : 'Super Admin'}
                       </span>
                       {emp.designation && (
-                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-muted text-foreground truncate max-w-[140px]">
+                        <Badge variant="secondary" className="truncate max-w-[140px]">
                           {emp.designation}
-                        </span>
+                        </Badge>
                       )}
                     </div>
                   </div>
@@ -378,15 +385,15 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
               );
             })}
           </div>
-        </div>
+        </Card>
 
         {/* Permission Matrix */}
-        <div className="lg:col-span-2 bg-card rounded-3xl border border-border p-5 shadow-xs space-y-5">
+        <Card className="block lg:col-span-2 p-5 space-y-5 gap-0 overflow-visible">
           {selectedEmployee ? (
             <>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
                 <div>
-                  <h2 className="text-sm font-extrabold text-foreground">
+                  <h2 className="text-sm font-bold text-foreground">
                     Permissions for {selectedEmployee.name}
                   </h2>
                   <p className="text-xs text-muted-foreground">
@@ -427,7 +434,7 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
                   </div>
                   {groupedCatalog.map(([groupName, items]) => (
                     <div key={groupName} className="space-y-2.5">
-                      <h3 className="text-[11px] font-black uppercase tracking-wider text-primary">
+                      <h3 className="text-2xs font-bold uppercase tracking-wider text-primary">
                         {groupName}
                       </h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -458,7 +465,7 @@ export const EmployeeAccessControlView: React.FC<EmployeeAccessControlViewProps>
           ) : (
             <p className="text-xs text-muted-foreground py-8 text-center">Select an admin account to configure permissions.</p>
           )}
-        </div>
+        </Card>
       </div>
     </div>
   );

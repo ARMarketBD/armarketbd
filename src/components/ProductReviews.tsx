@@ -3,6 +3,8 @@ import { Star, Store, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { Review } from '../types/marketplace';
 import { OptimizedImage } from './OptimizedImage';
 import { SellerLevelBadge } from './SellerLevelBadge';
+import { Card } from './ui/card';
+import { Badge } from './ui/badge';
 
 interface ProductReviewsProps {
   reviews: Review[];
@@ -18,7 +20,7 @@ export const ProductReviews: React.FC<ProductReviewsProps> = ({ reviews }) => {
       {visibleReviews.length === 0 ? null : (
         <div className="space-y-4">
           {visibleReviews.map((review) => (
-            <div key={review.id} className="bg-card p-5 rounded-2xl shadow-xs border border-border space-y-3">
+            <Card key={review.id} className="block p-5 space-y-3 gap-0 overflow-visible">
               {/* Header: Rating stars, customer name, date */}
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
@@ -78,7 +80,7 @@ export const ProductReviews: React.FC<ProductReviewsProps> = ({ reviews }) => {
                       <div className="flex-1">
                         <div className="flex items-center justify-between flex-wrap gap-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-bold text-primary text-[11px] inline-flex items-center gap-1">
+                            <span className="font-bold text-primary text-2xs inline-flex items-center gap-1">
                               <span>Seller Response ({review.seller_store_name || review.seller_name || 'Store'})</span>
                               <SellerLevelBadge
                                 sellerId={review.seller_id}
@@ -90,7 +92,7 @@ export const ProductReviews: React.FC<ProductReviewsProps> = ({ reviews }) => {
                             </span>
                           </div>
                           {review.seller_reply_at && (
-                            <span className="text-[10px] text-primary font-medium">
+                            <span className="text-2xs text-primary font-medium">
                               {new Date(review.seller_reply_at).toLocaleDateString()}
                             </span>
                           )}
@@ -106,16 +108,16 @@ export const ProductReviews: React.FC<ProductReviewsProps> = ({ reviews }) => {
                       <div className="flex-1">
                         <div className="flex items-center justify-between flex-wrap gap-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-bold text-info text-[11px]">
+                            <span className="font-bold text-info text-2xs">
                               Official AR Market Platform Reply
                             </span>
-                            <span className="bg-info/14 text-info text-[9px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <Badge variant="info" >
                               <CheckCircle2 className="w-3 h-3 text-info" />
                               Official Platform Badge
-                            </span>
+                            </Badge>
                           </div>
                           {review.admin_reply_at && (
-                            <span className="text-[10px] text-info font-medium">
+                            <span className="text-2xs text-info font-medium">
                               {new Date(review.admin_reply_at).toLocaleDateString()}
                             </span>
                           )}
@@ -126,7 +128,7 @@ export const ProductReviews: React.FC<ProductReviewsProps> = ({ reviews }) => {
                   )}
                 </div>
               )}
-            </div>
+            </Card>
           ))}
         </div>
       )}

@@ -25,6 +25,8 @@ import {
 } from '../services/specialOfferService';
 import { OptimizedImage } from './OptimizedImage';
 import { Button } from './ui/button';
+import { Card } from './ui/card';
+import { readableTextOn } from '../utils/readableText';
 
 export interface OfferBannerItem {
   id: string;
@@ -372,13 +374,13 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
             {/* Top Row: Pill Badge (Left) + Countdown Timer (Right) */}
             <div className="flex items-center justify-between gap-1.5 pb-0.5 relative z-10">
               <span
-                className="px-2 py-0.5 rounded-full text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider text-white shadow-md shrink-0"
-                style={{ backgroundColor: activeBanner.badgeColor || '#0f766e' }}
+                className="px-2 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider text-white shadow-md shrink-0"
+                style={{ backgroundColor: activeBanner.badgeColor || '#0f766e', color: readableTextOn(activeBanner.badgeColor || '#0f766e') }}
               >
                 {activeBanner.tag}
               </span>
-              <div className="flex items-center gap-1 bg-black/75 backdrop-blur-xs px-1.5 sm:px-2 py-0.5 rounded-md border border-white/20 text-[8px] sm:text-[9px] font-mono text-white shadow-xs shrink-0">
-                <span className="text-[7.5px] sm:text-[8px] text-white/80 font-sans mr-0.5">Ends in</span>
+              <div className="flex items-center gap-1 bg-black/75 backdrop-blur-xs px-1.5 sm:px-2 py-0.5 rounded-md border border-white/20 text-2xs font-mono text-white shadow-xs shrink-0">
+                <span className="text-[7.5px] sm:text-2xs text-white/80 font-sans mr-0.5">Ends in</span>
                 {timeLeft.days > 0 && (
                   <span className="font-bold tabular-nums mr-0.5">{timeLeft.days}d</span>
                 )}
@@ -412,7 +414,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
           {isMultiple && (
             <div className="flex items-center justify-center gap-1.5 pt-0.5">
               {banners.map((_, idx) => (
-                <button
+                <Button variant="plain" size="plain"
                   key={idx}
                   type="button"
                   onClick={() => setCurrentIndex(idx)}
@@ -458,21 +460,21 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
             <div className="relative z-10 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <span
-                  className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider text-white shadow-md"
-                  style={{ backgroundColor: activeBanner.badgeColor || '#0f766e' }}
+                  className="px-2.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider text-white shadow-md"
+                  style={{ backgroundColor: activeBanner.badgeColor || '#0f766e', color: readableTextOn(activeBanner.badgeColor || '#0f766e') }}
                 >
                   {activeBanner.tag}
                 </span>
                 {isMultiple && (
-                  <span className="hidden sm:inline-block text-[9px] px-1.5 py-0.2 bg-black/60 backdrop-blur-xs text-white rounded font-mono shadow-xs">
+                  <span className="hidden sm:inline-block text-2xs px-1.5 py-0.2 bg-black/60 backdrop-blur-xs text-white rounded font-mono shadow-xs">
                     {currentIndex + 1}/{banners.length}
                   </span>
                 )}
               </div>
 
               {/* Countdown Badge */}
-              <div className="flex items-center gap-1 bg-black/70 backdrop-blur-xs px-2 py-0.5 rounded-lg border border-white/20 text-[9px] font-mono text-white shadow-xs">
-                <span className="text-[8px] text-white/80 font-sans mr-0.5">Ends in</span>
+              <div className="flex items-center gap-1 bg-black/70 backdrop-blur-xs px-2 py-0.5 rounded-lg border border-white/20 text-2xs font-mono text-white shadow-xs">
+                <span className="text-2xs text-white/80 font-sans mr-0.5">Ends in</span>
                 {timeLeft.days > 0 && (
                   <span className="font-bold tabular-nums mr-0.5">{timeLeft.days}d</span>
                 )}
@@ -494,7 +496,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
               {isMultiple ? (
                 <div className="flex items-center gap-1 bg-black/60 backdrop-blur-xs px-2 py-0.5 rounded-full border border-white/20 shadow-xs">
                   {banners.map((_, idx) => (
-                    <button
+                    <Button variant="plain" size="plain"
                       key={idx}
                       type="button"
                       onClick={(e) => {
@@ -568,14 +570,14 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
                   : { label: 'Retail', bg: 'bg-primary/10 text-primary border-primary/30' };
 
               return (
-                <div
+                <Card
                   key={prod.id}
-                  className="bg-card rounded-xl sm:rounded-2xl border border-border hover:border-primary/30 hover:shadow-xs transition-all p-2 flex flex-col justify-between group relative overflow-hidden h-full min-h-[110px] sm:min-h-[118px] lg:min-h-[120px]"
+                  className="hover:border-primary/30 hover:shadow-xs transition-all p-2 flex flex-col justify-between group relative overflow-hidden h-full min-h-[110px] sm:min-h-[118px] lg:min-h-[120px] gap-0"
                 >
                   {/* Top Segment Badge */}
                   <div className="flex items-center justify-between gap-1 z-10">
                     <span
-                      className={`px-1.5 py-0.2 text-[8px] sm:text-[9px] font-bold rounded-md border ${segmentBadge.bg}`}
+                      className={`px-1.5 py-0.2 text-2xs font-bold rounded-md border ${segmentBadge.bg}`}
                     >
                       {segmentBadge.label}
                     </span>
@@ -602,7 +604,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
                   <div className="space-y-0.5">
                     <h3
                       onClick={() => onQuickView(prod)}
-                      className="font-bold text-[10px] sm:text-[11px] text-foreground group-hover:text-primary transition-colors line-clamp-1 leading-tight cursor-pointer"
+                      className="font-bold text-2xs text-foreground group-hover:text-primary transition-colors line-clamp-1 leading-tight cursor-pointer"
                       title={prod.title}
                     >
                       {prod.title}
@@ -610,22 +612,22 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
 
                     {/* Price Row */}
                     <div className="flex items-baseline gap-1">
-                      <span className="text-[10px] sm:text-[11px] font-black text-foreground font-mono tabular-nums">
+                      <span className="text-2xs font-bold text-foreground font-mono tabular-nums">
                         ৳ {prod.rawPrice.toLocaleString()}
                       </span>
-                      <span className="text-[8px] sm:text-[9px] font-semibold text-muted-foreground line-through font-mono tabular-nums">
+                      <span className="text-2xs font-semibold text-muted-foreground line-through font-mono tabular-nums">
                         ৳ {prod.rawOriginalPrice.toLocaleString()}
                       </span>
                     </div>
 
                     {/* Red Discount Pill Badge */}
                     <div className="pt-0.5">
-                      <span className="inline-block px-1.5 py-0.2 text-[7px] sm:text-[8px] font-bold bg-destructive text-destructive-foreground rounded shadow-2xs">
+                      <span className="inline-block px-1.5 py-0.2 text-[7px] sm:text-2xs font-bold bg-destructive text-destructive-foreground rounded shadow-2xs">
                         {prod.discountPercent}% OFF
                       </span>
                     </div>
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>

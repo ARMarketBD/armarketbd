@@ -29,6 +29,10 @@ import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
+import { confirmAction } from '../../ConfirmDialog';
+import { Card } from '../../ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../../ui/empty';
+import { readableTextOn } from '../../../utils/readableText';
 
 interface SpecialOffersViewProps {
   onShowToast: (msg: string) => void;
@@ -108,11 +112,14 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
     loadOffers();
   };
 
-  const handleDeleteOffer = (offer: SpecialOfferItem) => {
+  const handleDeleteOffer = async (offer: SpecialOfferItem) => {
     if (
-      window.confirm(
-        `Are you sure you want to delete the offer campaign "${offer.campaignName}"? It will be immediately removed from the homepage.`
-      )
+      await confirmAction({
+        title: `Delete "${offer.campaignName}"?`,
+        description: 'It disappears from the homepage right away.',
+        action: 'Delete',
+        destructive: true,
+      })
     ) {
       specialOfferService.deleteOffer(offer.id);
       onShowToast(`Special offer "${offer.campaignName}" removed from homepage.`);
@@ -178,13 +185,13 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
   return (
     <div className="space-y-6">
       {/* 1. Header Banner & Dedicated Action Button */}
-      <div className="bg-card rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <Card className="p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-visible">
         <div className="space-y-1.5 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-success/8 text-primary border border-success/30">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-success/8 text-primary border border-success/30">
             <Flame className="w-3.5 h-3.5 text-destructive fill-destructive" />
             <span>Homepage Flash Promotions & Deals</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight font-display">
+          <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight font-display">
             Special Offers & Flash Sales
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground font-medium leading-relaxed">
@@ -206,7 +213,7 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
             </Button>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* 2. Ultra-Slim Resolution Guide Banner (Requirement #3) */}
       <div className="p-4 rounded-2xl bg-gradient-to-r from-primary/8 via-success/8 to-primary/8 border border-primary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
@@ -215,7 +222,7 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
             <Sparkles className="w-4 h-4 text-primary-foreground/80" />
           </div>
           <div>
-            <h3 className="text-xs sm:text-sm font-black text-foreground">
+            <h3 className="text-xs sm:text-sm font-bold text-foreground">
               Creative Banner Asset Specifications
             </h3>
             <p className="text-xs font-bold text-primary">
@@ -232,22 +239,22 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
 
       {/* 3. Metrics Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-card p-4 rounded-2xl border border-border shadow-2xs">
-          <span className="text-[11px] font-bold text-muted-foreground block">Total Campaigns</span>
-          <span className="text-2xl font-black text-foreground font-mono">{offers.length}</span>
-        </div>
+        <Card className="block p-4 gap-0 overflow-visible">
+          <span className="text-2xs font-bold text-muted-foreground block">Total Campaigns</span>
+          <span className="text-2xl font-bold text-foreground font-mono">{offers.length}</span>
+        </Card>
         <div className="bg-card p-4 rounded-2xl border border-success/30 bg-success/4 shadow-2xs">
-          <span className="text-[11px] font-bold text-success block">Live Active on Home</span>
-          <span className="text-2xl font-black text-primary font-mono">{activeCount}</span>
+          <span className="text-2xs font-bold text-success block">Live Active on Home</span>
+          <span className="text-2xl font-bold text-primary font-mono">{activeCount}</span>
         </div>
         <div className="bg-card p-4 rounded-2xl border border-info/30 bg-info/4 shadow-2xs">
-          <span className="text-[11px] font-bold text-info block">Scheduled Upcoming</span>
-          <span className="text-2xl font-black text-info font-mono">{scheduledCount}</span>
+          <span className="text-2xs font-bold text-info block">Scheduled Upcoming</span>
+          <span className="text-2xl font-bold text-info font-mono">{scheduledCount}</span>
         </div>
-        <div className="bg-card p-4 rounded-2xl border border-border shadow-2xs">
-          <span className="text-[11px] font-bold text-muted-foreground block">Expired / Inactive</span>
-          <span className="text-2xl font-black text-muted-foreground font-mono">{expiredCount}</span>
-        </div>
+        <Card className="block p-4 gap-0 overflow-visible">
+          <span className="text-2xs font-bold text-muted-foreground block">Expired / Inactive</span>
+          <span className="text-2xl font-bold text-muted-foreground font-mono">{expiredCount}</span>
+        </Card>
       </div>
 
       {/* 4. Search and Toolbar */}
@@ -270,17 +277,20 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
 
       {/* 5. Offers List Cards Grid */}
       {filteredOffers.length === 0 ? (
-        <div className="bg-card rounded-3xl p-12 text-center border border-dashed border-border space-y-3">
-          <div className="w-14 h-14 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto shadow-2xs">
-            <Flame className="w-7 h-7 text-primary" />
-          </div>
-          <h3 className="text-base font-black text-foreground">No Special Offer Campaigns Found</h3>
-          <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+        <Empty className="bg-card rounded-3xl border border-dashed border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Flame />
+</EmptyMedia>
+<EmptyTitle>No Special Offer Campaigns Found</EmptyTitle>
+<EmptyDescription>
             {searchQuery
               ? 'No offers match your search filter. Try clearing the search query.'
               : 'There are currently no promotional banners. Click "Add Special Offer" to create your first homepage banner campaign.'}
-          </p>
-          {canCreate && (
+          </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+{canCreate && (
             <Button
               type="button"
               onClick={handleNavigateToCreate}
@@ -290,7 +300,8 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
               <span>Add Special Offer</span>
             </Button>
           )}
-        </div>
+</EmptyContent>
+</Empty>
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -301,9 +312,9 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
             const isExpired = offer.status === 'expired';
 
             return (
-              <div
+              <Card
                 key={offer.id}
-                className="bg-card rounded-2xl sm:rounded-3xl border border-border hover:border-primary/30 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
+                className="hover:border-primary/30 hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group gap-0 py-0"
               >
                 {/* Banner Thumbnail (4:1 Ultra-Slim Aspect Ratio) & Badge Overlay */}
                 <div className="relative h-32 sm:h-36 w-full bg-black border-b border-border overflow-hidden">
@@ -319,8 +330,8 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
 
                   {/* Badge Text with Custom Badge Color */}
                   <div
-                    className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider text-background shadow-md flex items-center gap-1"
-                    style={{ backgroundColor: offer.badgeColor || '#0f766e' }}
+                    className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider text-background shadow-md flex items-center gap-1"
+                    style={{ backgroundColor: offer.badgeColor || '#0f766e', color: readableTextOn(offer.badgeColor || '#0f766e') }}
                   >
                     <Tag className="w-2.5 h-2.5" />
                     <span>{offer.badgeText || 'SPECIAL OFFER'}</span>
@@ -329,7 +340,7 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
                   {/* Status Pill */}
                   <div className="absolute top-2.5 right-2.5">
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                      className={`px-2.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider ${
                         isActive
                           ? 'bg-success text-success-foreground shadow-xs'
                           : isPaused
@@ -345,7 +356,7 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
 
                   {/* Clean Position Floating Chip */}
                   <div className="absolute bottom-2.5 left-2.5">
-                    <span className="px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-xs text-[10px] text-white font-bold uppercase tracking-wider">
+                    <span className="px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-xs text-2xs text-white font-bold uppercase tracking-wider">
                       Position #{offer.sortOrder ?? 0}
                     </span>
                   </div>
@@ -354,7 +365,7 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
                 {/* Card Content Body */}
                 <div className="p-4 flex-1 flex flex-col justify-between space-y-2.5">
                   <div>
-                    <h3 className="text-sm font-black text-foreground tracking-tight line-clamp-1">
+                    <h3 className="text-sm font-bold text-foreground tracking-tight line-clamp-1">
                       {offer.campaignName}
                     </h3>
                     <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed font-medium mt-1">
@@ -362,7 +373,7 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
                     </p>
                   </div>
 
-                  <div className="space-y-1.5 pt-2 border-t border-border text-[11px] text-muted-foreground">
+                  <div className="space-y-1.5 pt-2 border-t border-border text-2xs text-muted-foreground">
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
@@ -395,7 +406,7 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
                         {isActive ? 'Pause Campaign' : 'Activate Live'}
                       </Button>
                     ) : (
-                      <span className="text-[11px] font-semibold text-muted-foreground">View Only</span>
+                      <span className="text-2xs font-semibold text-muted-foreground">View Only</span>
                     )}
 
                     <div className="flex items-center gap-1.5">
@@ -422,11 +433,11 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
                     </div>
                   </div>
                 </div>
-              </div>
+              </Card>
             );
           })}
           </div>
-          <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-xs">
+          <Card className="block overflow-hidden gap-0 py-0">
             <PaginationControl
               page={offersPagination.page}
               pageSize={offersPagination.pageSize}
@@ -436,7 +447,7 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
               onPageChange={offersPagination.setPage}
               onPageSizeChange={offersPagination.setPageSize}
             />
-          </div>
+          </Card>
         </div>
       )}
     </div>

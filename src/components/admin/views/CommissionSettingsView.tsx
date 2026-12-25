@@ -54,104 +54,22 @@ import {
   getCommissionFreeStatus,
 } from '../../../utils/commissionFree';
 import { categoryService, CategoryItem } from '../../../services/categoryService';
-import { adminApi, SellerRecord } from '../../../services/adminApi';
+import { adminApi, SellerRecord, OrderRecord } from '../../../services/adminApi';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 import { Input } from '../../ui/input';
 import { Button } from '../../ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 import { Checkbox } from '../../ui/checkbox';
 import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
-
-const FALLBACK_SELLERS: SellerRecord[] = [
-  {
-    id: 'usr_demo_seller',
-    name: 'Elena Rostova',
-    store_name: 'Rostova Boutique',
-    shop_id: 'RTL-10024',
-    phone: '+880 1711-234567',
-    email: 'elena@ar-market.com',
-    business_type: 'Retailer',
-    role: 'seller',
-    seller_status: 'approved',
-    is_verified: true,
-    two_factor_enabled: false,
-    productCount: 42,
-    totalSalesAmount: 540000,
-    created_at: '2026-01-15T10:00:00Z',
-    updated_at: '2026-09-20T10:00:00Z',
-  },
-  {
-    id: 'usr_seller_marcus',
-    name: 'Marcus Vance',
-    store_name: 'Vance Electronics Hub',
-    shop_id: 'WHL-30041',
-    phone: '+880 1819-876543',
-    email: 'marcus.vance@techcorp.io',
-    business_type: 'Wholesaler',
-    role: 'seller',
-    seller_status: 'approved',
-    is_verified: true,
-    two_factor_enabled: true,
-    productCount: 128,
-    totalSalesAmount: 1850000,
-    created_at: '2026-02-10T10:00:00Z',
-    updated_at: '2026-09-22T10:00:00Z',
-  },
-  {
-    id: 'usr_seller_sophia',
-    name: 'Sophia Lin',
-    store_name: 'Lin Global Imports',
-    shop_id: 'IMP-50012',
-    phone: '+880 1912-345678',
-    email: 'sophia.lin@globaltrade.cn',
-    business_type: 'Importer',
-    role: 'seller',
-    seller_status: 'approved',
-    is_verified: true,
-    two_factor_enabled: true,
-    productCount: 310,
-    totalSalesAmount: 4200000,
-    created_at: '2026-02-18T10:00:00Z',
-    updated_at: '2026-09-25T10:00:00Z',
-  },
-  {
-    id: 'usr_seller_tariq',
-    name: 'Tariq Rahman',
-    store_name: 'Aroma Cosmetics BD',
-    shop_id: 'RTL-10088',
-    phone: '+880 1610-998877',
-    email: 'tariq.rahman@aromabd.com',
-    business_type: 'Retailer',
-    role: 'seller',
-    seller_status: 'approved',
-    is_verified: true,
-    two_factor_enabled: false,
-    productCount: 65,
-    totalSalesAmount: 780000,
-    created_at: '2026-03-01T10:00:00Z',
-    updated_at: '2026-09-26T10:00:00Z',
-  },
-  {
-    id: 'usr_seller_farzana',
-    name: 'Farzana Yasmin',
-    store_name: 'Silk & Cotton Crafts',
-    shop_id: 'RTL-10099',
-    phone: '+880 1511-223344',
-    email: 'farzana.yasmin@craftsbd.com',
-    business_type: 'Retailer',
-    role: 'seller',
-    seller_status: 'approved',
-    is_verified: true,
-    two_factor_enabled: false,
-    productCount: 88,
-    totalSalesAmount: 920000,
-    created_at: '2026-03-12T10:00:00Z',
-    updated_at: '2026-09-27T10:00:00Z',
-  },
-];
+import { Switch } from '../../ui/switch';
+import { Badge } from '../../ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../../ui/empty';
+import { Card } from '../../ui/card';
+import { Label } from '../../ui/label';
 
 // ============================================================================
 // 1. SEARCHABLE SELLER SELECT DROPDOWN COMPONENT
@@ -182,29 +100,14 @@ const SearchableSellerDropdown: React.FC<SearchableSellerDropdownProps> = ({
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
   // Close on click outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      setTimeout(() => searchInputRef.current?.focus(), 50);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
 
-  const effectiveSellers = sellers.length > 0 ? sellers : FALLBACK_SELLERS;
-  const selectedSeller = effectiveSellers.find((s) => s.id === selectedId) || effectiveSellers[0];
+  const selectedSeller = sellers.find((s) => s.id === selectedId) || sellers[0];
 
   // Multi-field search filtering: Seller ID, Phone, Shop ID, Store Name, Email, Name
   const filteredSellers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return effectiveSellers;
-    return effectiveSellers.filter((s) => {
+    if (!q) return sellers;
+    return sellers.filter((s) => {
       const idMatch = (s.id || '').toLowerCase().includes(q);
       const nameMatch = (s.name || '').toLowerCase().includes(q);
       const shopIdMatch = (s.shop_id || '').toLowerCase().includes(q);
@@ -214,19 +117,17 @@ const SearchableSellerDropdown: React.FC<SearchableSellerDropdownProps> = ({
       const typeMatch = (s.business_type || '').toLowerCase().includes(q);
       return idMatch || nameMatch || shopIdMatch || storeMatch || phoneMatch || emailMatch || typeMatch;
     });
-  }, [effectiveSellers, searchQuery]);
+  }, [sellers, searchQuery]);
 
   const isAmber = theme === 'amber';
 
   return (
-    <div className={`relative ${className}`} ref={containerRef}>
+    <div className={`relative ${className}`} >
       {/* Trigger Button */}
-      <button
+      <Popover open={isOpen} onOpenChange={(open) => { setIsOpen(open); setSearchQuery(''); }}>
+<PopoverTrigger asChild>
+<Button variant="plain" size="plain"
         type="button"
-        onClick={() => {
-          setIsOpen((prev) => !prev);
-          setSearchQuery('');
-        }}
         className={`w-full text-left px-3.5 py-2.5 text-sm font-semibold rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
           isOpen
             ? 'bg-primary/6 border-primary ring-2 ring-ring/15 text-foreground'
@@ -242,17 +143,17 @@ const SearchableSellerDropdown: React.FC<SearchableSellerDropdownProps> = ({
               <span className="font-bold text-foreground truncate text-sm">
                 {selectedSeller.name}
               </span>
-              <span className="shrink-0 px-1.5 py-0.5 text-[11px] font-mono font-semibold bg-muted text-foreground rounded border border-border">
+              <Badge variant="secondary" className="shrink-0 font-mono">
                 {selectedSeller.shop_id || 'Shop'}
-              </span>
+              </Badge>
               {selectedSeller.store_name && (
                 <span className="hidden sm:inline text-muted-foreground font-medium truncate text-xs">
                   · {selectedSeller.store_name}
                 </span>
               )}
-              <span className="hidden md:inline px-2 py-0.5 text-[11px] font-semibold bg-primary/8 text-primary rounded border border-primary/20">
+              <Badge variant="soft" className="hidden">
                 {selectedSeller.business_type || 'Retailer'}
-              </span>
+              </Badge>
             </div>
           ) : (
             <span className="text-muted-foreground font-medium">{placeholder}</span>
@@ -264,11 +165,11 @@ const SearchableSellerDropdown: React.FC<SearchableSellerDropdownProps> = ({
             isOpen ? 'rotate-180 text-primary' : ''
           }`}
         />
-      </button>
+      </Button>
+</PopoverTrigger>
 
       {/* Searchable Dropdown Popover */}
-      {isOpen && (
-        <div className="absolute left-0 right-0 sm:right-auto sm:w-[440px] z-50 mt-1.5 bg-card rounded-2xl border-2 border-border shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <PopoverContent align="start" className="block w-(--radix-popover-trigger-width) sm:w-[440px] overflow-hidden p-0">
           {/* Top Search Bar */}
           <div className="p-3 bg-muted border-b-2 border-border space-y-2">
             <div className="relative">
@@ -282,7 +183,7 @@ const SearchableSellerDropdown: React.FC<SearchableSellerDropdownProps> = ({
                 className="pl-9 pr-8"
               />
               {searchQuery && (
-                <Button
+                <Button aria-label="Clear"
                   type="button"
                   onClick={() => setSearchQuery('')}
                   variant="ghost" size="icon-xs" className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full"
@@ -293,9 +194,9 @@ const SearchableSellerDropdown: React.FC<SearchableSellerDropdownProps> = ({
             </div>
 
             {/* Search Filter Hints */}
-            <div className="flex items-center justify-between text-[11px] text-foreground font-extrabold px-1">
+            <div className="flex items-center justify-between text-2xs text-foreground font-bold px-1">
               <span>🔍 Filters: ID, Phone, Shop ID, Store, Email</span>
-              <span className="font-mono bg-accent px-2 py-0.5 rounded text-foreground font-black">
+              <span className="font-mono bg-accent px-2 py-0.5 rounded text-foreground font-bold">
                 {filteredSellers.length} matches
               </span>
             </div>
@@ -305,8 +206,8 @@ const SearchableSellerDropdown: React.FC<SearchableSellerDropdownProps> = ({
           <div className="max-h-72 overflow-y-auto divide-y divide-border">
             {filteredSellers.length === 0 ? (
               <div className="p-6 text-center">
-                <p className="text-xs font-black text-foreground">No sellers matching "{searchQuery}"</p>
-                <p className="text-[11px] text-foreground font-bold mt-1">
+                <p className="text-xs font-bold text-foreground">No sellers matching "{searchQuery}"</p>
+                <p className="text-2xs text-foreground font-bold mt-1">
                   Try searching by Shop ID (e.g. RTL-10024), phone number, or merchant email.
                 </p>
                 <Button
@@ -323,7 +224,7 @@ const SearchableSellerDropdown: React.FC<SearchableSellerDropdownProps> = ({
                 const customRule = sellerCommissionRules.find((r) => r.seller_id === seller.id && r.seller_commission_active);
 
                 return (
-                  <button
+                  <Button variant="plain" size="plain"
                     key={`comm-seller-${seller.id || 'sel'}-${idx}`}
                     type="button"
                     onClick={() => {
@@ -342,16 +243,16 @@ const SearchableSellerDropdown: React.FC<SearchableSellerDropdownProps> = ({
                         <span className="font-bold text-sm text-foreground tracking-tight">
                           {seller.name}
                         </span>
-                        <span className="px-2 py-0.5 text-[11px] font-mono font-semibold bg-muted text-foreground rounded border border-border">
+                        <Badge variant="secondary" className="font-mono">
                           {seller.shop_id || 'ID'}
-                        </span>
-                        <span className="px-2 py-0.5 text-[11px] font-semibold bg-primary/8 text-primary rounded border border-primary/20">
+                        </Badge>
+                        <Badge variant="soft" >
                           {seller.business_type || 'Retailer'}
-                        </span>
+                        </Badge>
                         {customRule && (
-                          <span className="px-2 py-0.5 text-[11px] font-bold bg-primary text-primary-foreground rounded">
+                          <Badge >
                             {customRule.seller_commission_percent}% Custom
-                          </span>
+                          </Badge>
                         )}
                       </div>
 
@@ -373,19 +274,19 @@ const SearchableSellerDropdown: React.FC<SearchableSellerDropdownProps> = ({
                         <Check className="w-3.5 h-3.5 stroke-[3]" />
                       </div>
                     )}
-                  </button>
+                  </Button>
                 );
               })
             )}
           </div>
 
           {/* Bottom Summary Bar */}
-          <div className="px-3.5 py-2.5 bg-muted border-t-2 border-border flex items-center justify-between text-[11px] text-foreground font-black">
-            <span>Total {effectiveSellers.length} Registered Sellers</span>
+          <div className="px-3.5 py-2.5 bg-muted border-t-2 border-border flex items-center justify-between text-2xs text-foreground font-bold">
+            <span>Total {sellers.length} Registered Sellers</span>
             <span>Click any seller to select</span>
           </div>
-        </div>
-      )}
+        </PopoverContent>
+</Popover>
     </div>
   );
 };
@@ -419,20 +320,6 @@ const SearchableCategoryDropdown: React.FC<SearchableCategoryDropdownProps> = ({
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
   // Close on click outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      setTimeout(() => searchInputRef.current?.focus(), 50);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
 
   const selectedCategory = categories.find((c) => c.id === selectedId) || categories[0];
 
@@ -452,12 +339,10 @@ const SearchableCategoryDropdown: React.FC<SearchableCategoryDropdownProps> = ({
   return (
     <div className={`relative ${className}`} ref={containerRef}>
       {/* Trigger Button */}
-      <button
+      <Popover open={isOpen} onOpenChange={(open) => { setIsOpen(open); setSearchQuery(''); }}>
+<PopoverTrigger asChild>
+<Button variant="plain" size="plain"
         type="button"
-        onClick={() => {
-          setIsOpen((prev) => !prev);
-          setSearchQuery('');
-        }}
         className={`w-full text-left px-3.5 py-2.5 text-sm font-semibold rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
           isOpen
             ? 'bg-primary/6 border-primary ring-2 ring-ring/15 text-foreground'
@@ -473,9 +358,9 @@ const SearchableCategoryDropdown: React.FC<SearchableCategoryDropdownProps> = ({
               <span className="font-bold text-foreground truncate text-sm">
                 {selectedCategory.name}
               </span>
-              <span className="shrink-0 px-1.5 py-0.5 text-[11px] font-mono font-semibold bg-muted text-muted-foreground rounded border border-border">
+              <Badge variant="secondary" className="shrink-0 font-mono">
                 {selectedCategory.slug || selectedCategory.id}
-              </span>
+              </Badge>
             </div>
           ) : (
             <span className="text-muted-foreground font-medium">{placeholder}</span>
@@ -487,11 +372,11 @@ const SearchableCategoryDropdown: React.FC<SearchableCategoryDropdownProps> = ({
             isOpen ? 'rotate-180 text-primary' : ''
           }`}
         />
-      </button>
+      </Button>
+</PopoverTrigger>
 
       {/* Searchable Dropdown Popover */}
-      {isOpen && (
-        <div className="absolute left-0 right-0 sm:right-auto sm:w-[400px] z-50 mt-1.5 bg-card rounded-2xl border-2 border-border shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <PopoverContent align="start" className="block w-(--radix-popover-trigger-width) sm:w-[400px] overflow-hidden p-0">
           {/* Top Search Bar */}
           <div className="p-3 bg-muted border-b-2 border-border space-y-2">
             <div className="relative">
@@ -505,7 +390,7 @@ const SearchableCategoryDropdown: React.FC<SearchableCategoryDropdownProps> = ({
                 className="pl-9 pr-8"
               />
               {searchQuery && (
-                <Button
+                <Button aria-label="Clear"
                   type="button"
                   onClick={() => setSearchQuery('')}
                   variant="ghost" size="icon-xs" className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full"
@@ -515,9 +400,9 @@ const SearchableCategoryDropdown: React.FC<SearchableCategoryDropdownProps> = ({
               )}
             </div>
 
-            <div className="flex items-center justify-between text-[11px] text-foreground font-extrabold px-1">
+            <div className="flex items-center justify-between text-2xs text-foreground font-bold px-1">
               <span>🏷️ Instant Category Filter</span>
-              <span className="font-mono bg-accent px-2 py-0.5 rounded text-foreground font-black">
+              <span className="font-mono bg-accent px-2 py-0.5 rounded text-foreground font-bold">
                 {filteredCategories.length} categories
               </span>
             </div>
@@ -527,7 +412,7 @@ const SearchableCategoryDropdown: React.FC<SearchableCategoryDropdownProps> = ({
           <div className="max-h-72 overflow-y-auto divide-y divide-border">
             {filteredCategories.length === 0 ? (
               <div className="p-6 text-center">
-                <p className="text-xs font-black text-foreground">No categories matching "{searchQuery}"</p>
+                <p className="text-xs font-bold text-foreground">No categories matching "{searchQuery}"</p>
                 <Button
                   type="button"
                   onClick={() => setSearchQuery('')}
@@ -542,7 +427,7 @@ const SearchableCategoryDropdown: React.FC<SearchableCategoryDropdownProps> = ({
                 const catRule = categoryCommissionRules.find((r) => r.category_id === cat.id && r.is_active);
 
                 return (
-                  <button
+                  <Button variant="plain" size="plain"
                     key={cat.id}
                     type="button"
                     onClick={() => {
@@ -556,16 +441,16 @@ const SearchableCategoryDropdown: React.FC<SearchableCategoryDropdownProps> = ({
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-black text-sm text-foreground truncate">
+                        <span className="font-bold text-sm text-foreground truncate">
                           {cat.name}
                         </span>
                         {catRule && (
-                          <span className="px-2 py-0.5 text-[10px] font-black uppercase bg-primary text-primary-foreground rounded-md shadow-2xs">
+                          <Badge >
                             {catRule.category_commission_percent}% Rate
-                          </span>
+                          </Badge>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 text-[11px] font-mono font-black text-foreground">
+                      <div className="flex items-center gap-2 text-2xs font-mono font-bold text-foreground">
                         <span className="bg-muted px-1.5 py-0.5 rounded border border-border text-foreground">
                           Slug: {cat.slug}
                         </span>
@@ -580,19 +465,19 @@ const SearchableCategoryDropdown: React.FC<SearchableCategoryDropdownProps> = ({
                         <Check className="w-4 h-4 stroke-[3]" />
                       </div>
                     )}
-                  </button>
+                  </Button>
                 );
               })
             )}
           </div>
 
           {/* Bottom Summary Bar */}
-          <div className="px-3.5 py-2.5 bg-muted border-t-2 border-border flex items-center justify-between text-[11px] text-foreground font-black">
+          <div className="px-3.5 py-2.5 bg-muted border-t-2 border-border flex items-center justify-between text-2xs text-foreground font-bold">
             <span>Total {categories.length} Categories</span>
             <span>Click any category to select</span>
           </div>
-        </div>
-      )}
+        </PopoverContent>
+</Popover>
     </div>
   );
 };
@@ -618,7 +503,9 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Available Data lists
   const [categories, setCategories] = useState<CategoryItem[]>([]);
-  const [sellers, setSellers] = useState<SellerRecord[]>(FALLBACK_SELLERS);
+  const [sellers, setSellers] = useState<SellerRecord[]>([]);
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [ordersError, setOrdersError] = useState('');
 
   // Category Add / Edit State
   const [selectedCatId, setSelectedCatId] = useState('');
@@ -671,7 +558,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
   // Interactive Live Priority Sandbox
   const [testSaleAmount, setTestSaleAmount] = useState<number>(10000);
-  const [testSellerId, setTestSellerId] = useState<string>('usr_demo_seller');
+  const [testSellerId, setTestSellerId] = useState<string>('');
   const [testCategoryId, setTestCategoryId] = useState<string>('cat-fashion');
   const [testIsCod, setTestIsCod] = useState<boolean>(true);
   const [testSimulateCommissionFree, setTestSimulateCommissionFree] = useState<boolean>(false);
@@ -697,26 +584,16 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
       .getSellers()
       .then((res) => {
         if (res.success && res.sellers && res.sellers.length > 0) {
-          const combined = [...res.sellers];
-          FALLBACK_SELLERS.forEach((fb) => {
-            if (!combined.some((s) => s.id === fb.id || s.shop_id === fb.shop_id)) {
-              combined.push(fb);
-            }
-          });
-          setSellers(combined);
-          if (!selectedSellerId) {
-            setSelectedSellerId(combined[0].id);
-          }
-        } else {
-          setSellers(FALLBACK_SELLERS);
-          if (!selectedSellerId) {
-            setSelectedSellerId(FALLBACK_SELLERS[0].id);
-          }
+          const [first] = res.sellers;
+          setSellers(res.sellers);
+          setSelectedSellerId((current) => current || first.id);
+          setTestSellerId((current) => current || first.id);
         }
-      })
-      .catch(() => {
-        setSellers(FALLBACK_SELLERS);
       });
+    adminApi.getOrders().then((res) => {
+      if (res.success) setOrders(res.orders || []);
+      else setOrdersError(res.error || 'The orders could not be loaded.');
+    });
   }, []);
 
   // Compute Access Permissions
@@ -818,10 +695,12 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
   // Compute report data
   const reportData: CommissionReportSummary = useMemo(() => {
     return commissionService.getCommissionReport(
+      orders,
+      sellers,
       reportDateFilter,
       reportDateFilter === 'custom' ? { startDate: customStartDate, endDate: customEndDate } : undefined
     );
-  }, [reportDateFilter, customStartDate, customEndDate, config]);
+  }, [orders, sellers, reportDateFilter, customStartDate, customEndDate, config]);
 
   // Filtered orders in report
   const filteredReportOrders = useMemo(() => {
@@ -1117,18 +996,22 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
   if (!isPermitted) {
     return (
       <div className="space-y-6 animate-in fade-in duration-200">
-        <div className="bg-destructive/8 border-2 border-destructive/30 rounded-2xl p-8 text-center max-w-2xl mx-auto shadow-sm">
-          <div className="w-16 h-16 rounded-2xl bg-destructive/14 text-destructive flex items-center justify-center mx-auto mb-4 border border-destructive/30 shadow-inner">
-            <ShieldAlert className="w-8 h-8" />
-          </div>
-          <h2 className="text-xl font-black text-destructive mb-2">Access Denied (403 Forbidden)</h2>
-          <p className="text-sm font-semibold text-destructive leading-relaxed mb-4">
+        <Empty className="border-2 border-destructive/30 rounded-2xl">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<ShieldAlert />
+</EmptyMedia>
+<EmptyTitle>Access Denied (403 Forbidden)</EmptyTitle>
+<EmptyDescription>
             Commission Settings is an exclusive financial control module restricted to <strong>Super Admin</strong> and <strong>Employees with Super Admin Access</strong>. General Admins, Sellers, and Customers do not have permission to view or modify marketplace commission rates.
-          </p>
-          <div className="p-3 bg-card/80 rounded-xl border border-destructive/30 text-xs font-mono text-destructive mb-4 inline-block">
+          </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<div className="p-3 bg-card/80 rounded-xl border border-destructive/30 text-xs font-mono text-destructive mb-4 inline-block">
             Access Policy: Restricted to Certified Super Administrator Accounts
           </div>
-        </div>
+</EmptyContent>
+</Empty>
       </div>
     );
   }
@@ -1136,7 +1019,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
   return (
     <div className="space-y-6 animate-in fade-in duration-200 pb-20">
       {/* 1. Clean Header Card (Single #008080 Teal Brand Theme) */}
-      <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div className="flex items-center gap-3.5">
           <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0">
             <Percent className="w-5 h-5" />
@@ -1153,11 +1036,11 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
           </div>
         </div>
         {!canEdit && (
-          <span className="px-3 py-1.5 rounded-xl bg-muted text-muted-foreground text-xs font-semibold border border-border self-start sm:self-auto">
+          <Badge variant="secondary" className="self-start sm:self-auto">
             View Only
-          </span>
+          </Badge>
         )}
-      </div>
+      </Card>
 
       {/* Main Tabs Navigation: Settings vs Reports */}
       <div className="flex border-b border-border gap-2">
@@ -1187,7 +1070,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
       {activeMainTab === 'settings' && (
         <div className="space-y-6">
           {/* 2. Priority Rules Bar (Clean Single-Line Hierarchy, Unified #008080 Theme) */}
-          <div className="bg-card rounded-2xl p-5 sm:p-6 border border-border">
+          <Card className="block p-5 sm:p-6 gap-0 overflow-visible">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-primary/8 text-primary border border-primary/20 flex items-center justify-center shrink-0">
@@ -1216,10 +1099,10 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 </span>
               </div>
             </div>
-          </div>
+          </Card>
 
           {/* Interactive Live Calculation Sandbox */}
-          <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-5">
+          <Card className="block p-5 sm:p-6 space-y-5 gap-0 overflow-visible">
             <div className="flex items-center justify-between pb-4 border-b border-border">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-primary/8 text-primary border border-primary/20 flex items-center justify-center shrink-0">
@@ -1233,14 +1116,14 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="block text-xs sm:text-sm font-semibold text-foreground mb-1.5">
+                <Label htmlFor="commission-settings-gross-sale-amount-bdt" className="block text-xs sm:text-sm font-semibold text-foreground mb-1.5">
                   Gross Sale Amount (BDT)
-                </label>
+                </Label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
                     BDT
                   </span>
-                  <Input
+                  <Input id="commission-settings-gross-sale-amount-bdt"
                     type="number"
                     min="0"
                     value={testSaleAmount}
@@ -1308,13 +1191,13 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
             <div className="p-5 bg-primary/4 rounded-2xl border border-primary/25 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
               <div className="space-y-2.5 w-full lg:w-auto">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-primary text-primary-foreground">
+                  <Badge >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Priority Resolved: {liveCalculation.priority_level}</span>
-                  </span>
-                  <span className="text-xs sm:text-sm font-semibold text-foreground bg-card px-3 py-1.5 rounded-lg border border-border">
+                  </Badge>
+                  <Badge variant="outline" >
                     Rule: {liveCalculation.applied_rule_description}
-                  </span>
+                  </Badge>
                 </div>
                 <div className="text-sm font-semibold text-foreground font-mono tabular-nums">
                   Formula: BDT {liveCalculation.sale_amount.toLocaleString()} (Gross Sale) - BDT{' '}
@@ -1326,7 +1209,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
               </div>
 
               <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-3 w-full lg:w-auto shrink-0">
-                <div className="bg-card px-4 py-3 rounded-xl border border-border min-w-[140px] flex-1 sm:flex-initial text-center">
+                <Card className="block px-4 py-3 min-w-[140px] flex-1 sm:flex-initial text-center gap-0 overflow-visible">
                   <span className="text-xs font-bold text-muted-foreground block">
                     Marketplace Comm.
                   </span>
@@ -1336,9 +1219,9 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                   <span className="text-xs font-semibold text-primary mt-1 inline-block tabular-nums">
                     {liveCalculation.marketplace_commission_percent}% Applied
                   </span>
-                </div>
+                </Card>
 
-                <div className="bg-card px-4 py-3 rounded-xl border border-border min-w-[140px] flex-1 sm:flex-initial text-center">
+                <Card className="block px-4 py-3 min-w-[140px] flex-1 sm:flex-initial text-center gap-0 overflow-visible">
                   <span className="text-xs font-bold text-muted-foreground block">
                     COD Deduction
                   </span>
@@ -1348,13 +1231,13 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                   <span className="text-xs font-semibold text-muted-foreground mt-1 inline-block tabular-nums">
                     {liveCalculation.cod_commission_percent}% Extra
                   </span>
-                </div>
+                </Card>
 
                 <div className="bg-card px-4 py-3 rounded-xl border-2 border-primary min-w-[160px] flex-1 sm:flex-initial text-center">
                   <span className="text-xs font-bold text-primary block">
                     Net Seller Earnings
                   </span>
-                  <div className="text-lg sm:text-xl font-extrabold text-primary font-mono tabular-nums mt-0.5">
+                  <div className="text-lg sm:text-xl font-bold text-primary font-mono tabular-nums mt-0.5">
                     BDT {liveCalculation.seller_earnings.toLocaleString()}
                   </div>
                   <span className="text-xs font-semibold text-muted-foreground block mt-1">
@@ -1363,12 +1246,12 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 </div>
               </div>
             </div>
-          </div>
+          </Card>
 
           {/* ======================================================== */}
           {/* NEW SELLER COMMISSION-FREE PERIOD SETTINGS CARD          */}
           {/* ======================================================== */}
-          <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-5">
+          <Card className="block p-5 sm:p-6 space-y-5 gap-0 overflow-visible">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-primary/8 text-primary border border-primary/20 flex items-center justify-center shrink-0">
@@ -1393,29 +1276,13 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 <span className="text-xs sm:text-sm font-semibold text-foreground">
                   Enable New Seller Commission-Free Period
                 </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={config.new_seller_commission_free_enabled}
-                  aria-label="Enable New Seller Commission-Free Period"
-                  disabled={!canEdit}
-                  onClick={() => {
+                <Switch checked={config.new_seller_commission_free_enabled} onCheckedChange={() => {
                     if (!canEdit) return;
                     setConfig((prev) => ({
                       ...prev,
                       new_seller_commission_free_enabled: !prev.new_seller_commission_free_enabled,
                     }));
-                  }}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden disabled:opacity-50 disabled:cursor-not-allowed ${
-                    config.new_seller_commission_free_enabled ? 'bg-primary' : 'bg-muted-foreground/30'
-                  }`}
-                >
-                  <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out ${
-                      config.new_seller_commission_free_enabled ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
+                  }} aria-label="Enable New Seller Commission-Free Period" disabled={!canEdit} />
               </div>
             </div>
 
@@ -1572,14 +1439,14 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 </Button>
               </div>
             )}
-          </div>
+          </Card>
 
           {/* Grid Layout for the 4 Sections */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* ---------------------------------------------------- */}
             {/* SECTION 1: Platform-wise Commission (Global)         */}
             {/* ---------------------------------------------------- */}
-            <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-5 flex flex-col justify-between">
+            <Card className="p-5 sm:p-6 space-y-5 flex flex-col justify-between gap-0 overflow-visible">
               <div>
                 <div className="flex items-center justify-between pb-3.5 border-b border-border mb-4">
                   <div className="flex items-center gap-2.5">
@@ -1596,24 +1463,13 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                     <span className="text-xs sm:text-sm font-semibold text-muted-foreground">
                       {config.platform_commission_enabled ? 'Active' : 'Disabled'}
                     </span>
-                    <Button
-                      type="button"
-                      disabled={!canEdit}
-                      onClick={() => {
+                    <Switch checked={config.platform_commission_enabled} onCheckedChange={() => {
                         if (!canEdit) return;
                         setConfig((prev) => ({
                           ...prev,
                           platform_commission_enabled: !prev.platform_commission_enabled,
                         }));
-                      }}
-                      variant={config.platform_commission_enabled ? 'default' : 'secondary'} size="xs" className="w-11"
-                    >
-                      <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out ${
-                          config.platform_commission_enabled ? 'translate-x-5' : 'translate-x-0'
-                        }`}
-                      />
-                    </Button>
+                      }} aria-label="Platform commission" disabled={!canEdit} />
                   </label>
                 </div>
 
@@ -1695,12 +1551,12 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                   </Button>
                 )}
               </div>
-            </div>
+            </Card>
 
             {/* ---------------------------------------------------- */}
             {/* SECTION 4: COD Commission (Universal & Independent)  */}
             {/* ---------------------------------------------------- */}
-            <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-5 flex flex-col justify-between">
+            <Card className="p-5 sm:p-6 space-y-5 flex flex-col justify-between gap-0 overflow-visible">
               <div>
                 <div className="flex items-center justify-between pb-3.5 border-b border-border mb-4">
                   <div className="flex items-center gap-2.5">
@@ -1778,13 +1634,13 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                   </Button>
                 </div>
               )}
-            </div>
+            </Card>
           </div>
 
           {/* ---------------------------------------------------- */}
           {/* SECTION 2: Category-wise Commission                  */}
           {/* ---------------------------------------------------- */}
-          <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-4">
+          <Card className="block p-5 sm:p-6 space-y-4 gap-0 overflow-visible">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-border">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-primary/8 text-primary flex items-center justify-center font-bold">
@@ -1803,24 +1659,13 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 <span className="text-xs sm:text-sm font-semibold text-muted-foreground">
                   {config.category_commission_enabled ? 'Active' : 'Disabled'}
                 </span>
-                <Button
-                  type="button"
-                  disabled={!canEdit}
-                  onClick={() => {
+                <Switch checked={config.category_commission_enabled} onCheckedChange={() => {
                     if (!canEdit) return;
                     setConfig((prev) => ({
                       ...prev,
                       category_commission_enabled: !prev.category_commission_enabled,
                     }));
-                  }}
-                  variant={config.category_commission_enabled ? 'default' : 'secondary'} size="xs" className="w-11"
-                >
-                  <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out ${
-                      config.category_commission_enabled ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
-                </Button>
+                  }} aria-label="Category commission" disabled={!canEdit} />
               </label>
             </div>
 
@@ -1848,11 +1693,11 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 </div>
 
                 <div className="w-full sm:w-40">
-                  <label className="block text-xs sm:text-sm font-semibold text-foreground mb-1.5">
+                  <Label htmlFor="commission-settings-commission" className="block text-xs sm:text-sm font-semibold text-foreground mb-1.5">
                     Commission %
-                  </label>
+                  </Label>
                   <div className="relative">
-                    <Input
+                    <Input id="commission-settings-commission"
                       type="number"
                       step="0.5"
                       min="0"
@@ -1897,9 +1742,9 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                         <span>{rule.category_name}</span>
                       </TableCell>
                       <TableCell className="whitespace-normal">
-                        <span className="px-2.5 py-1 rounded-md font-mono font-bold text-xs bg-primary/8 text-primary border border-primary/20 tabular-nums">
+                        <Badge variant="soft" className="font-mono tabular-nums">
                           {rule.category_commission_percent}%
-                        </span>
+                        </Badge>
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         <Button
@@ -1947,7 +1792,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                             </Button>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground">View Only</span>
+                          <span className="text-2xs text-muted-foreground">View Only</span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -1972,12 +1817,12 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 hideWhenEmpty
               />
             </div>
-          </div>
+          </Card>
 
           {/* ---------------------------------------------------- */}
           {/* SECTION 3: Seller-wise Commission (Highest Priority) */}
           {/* ---------------------------------------------------- */}
-          <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-4">
+          <Card className="block p-5 sm:p-6 space-y-4 gap-0 overflow-visible">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-border">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-primary/8 text-primary flex items-center justify-center font-bold">
@@ -1996,24 +1841,13 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 <span className="text-xs sm:text-sm font-semibold text-muted-foreground">
                   {config.seller_commission_enabled ? 'Active' : 'Disabled'}
                 </span>
-                <Button
-                  type="button"
-                  disabled={!canEdit}
-                  onClick={() => {
+                <Switch checked={config.seller_commission_enabled} onCheckedChange={() => {
                     if (!canEdit) return;
                     setConfig((prev) => ({
                       ...prev,
                       seller_commission_enabled: !prev.seller_commission_enabled,
                     }));
-                  }}
-                  variant={config.seller_commission_enabled ? 'default' : 'secondary'} size="xs" className="w-11"
-                >
-                  <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out ${
-                      config.seller_commission_enabled ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
-                </Button>
+                  }} aria-label="Seller commission" disabled={!canEdit} />
               </label>
             </div>
 
@@ -2041,11 +1875,11 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 </div>
 
                 <div className="w-full sm:w-40">
-                  <label className="block text-xs sm:text-sm font-semibold text-foreground mb-1.5">
+                  <Label htmlFor="commission-settings-seller-commission" className="block text-xs sm:text-sm font-semibold text-foreground mb-1.5">
                     Seller Commission %
-                  </label>
+                  </Label>
                   <div className="relative">
-                    <Input
+                    <Input id="commission-settings-seller-commission"
                       type="number"
                       step="0.5"
                       min="0"
@@ -2098,9 +1932,9 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                         </span>
                       </TableCell>
                       <TableCell className="whitespace-normal">
-                        <span className="px-2.5 py-1 rounded-md font-mono font-bold text-xs bg-primary/8 text-primary border border-primary/20 tabular-nums">
+                        <Badge variant="soft" className="font-mono tabular-nums">
                           {rule.seller_commission_percent}%
-                        </span>
+                        </Badge>
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         <Button
@@ -2148,7 +1982,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                             </Button>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground">View Only</span>
+                          <span className="text-2xs text-muted-foreground">View Only</span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -2173,12 +2007,12 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 hideWhenEmpty
               />
             </div>
-          </div>
+          </Card>
 
           {/* ---------------------------------------------------- */}
           {/* COMMISSION SETTINGS AUDIT LOG                        */}
           {/* ---------------------------------------------------- */}
-          <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-4">
+          <Card className="block p-5 sm:p-6 space-y-4 gap-0 overflow-visible">
             <div className="flex items-center justify-between pb-3.5 border-b border-border">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-primary/8 text-primary flex items-center justify-center font-bold">
@@ -2212,9 +2046,9 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                         <div className="text-xs font-mono text-muted-foreground">{log.actor_email || log.ip || ''}</div>
                       </TableCell>
                       <TableCell className="whitespace-normal">
-                        <span className="px-2.5 py-1 rounded-md bg-primary/8 text-primary border border-primary/20 text-xs font-semibold">
+                        <Badge variant="soft" >
                           {log.action}
-                        </span>
+                        </Badge>
                       </TableCell>
                       <TableCell className="text-foreground font-medium whitespace-normal">{log.details}</TableCell>
                     </TableRow>
@@ -2239,7 +2073,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 hideWhenEmpty
               />
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
@@ -2249,7 +2083,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
       {activeMainTab === 'reports' && (
         <div className="space-y-6">
           {/* Top Filter and Export Bar */}
-          <div className="bg-card rounded-2xl border border-border p-4 sm:p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <Card className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-visible">
             {/* Filter buttons */}
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-bold text-muted-foreground mr-2 flex items-center gap-1">
@@ -2275,13 +2109,13 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
               {/* Custom Date Pickers */}
               {reportDateFilter === 'custom' && (
                 <div className="flex items-center gap-2 ml-2">
-                  <Input
+                  <Input aria-label="Start date"
                     type="date"
                     value={customStartDate}
                     onChange={(e) => setCustomStartDate(e.target.value)}
                   />
                   <span className="text-muted-foreground text-xs">to</span>
-                  <Input
+                  <Input aria-label="End date"
                     type="date"
                     value={customEndDate}
                     onChange={(e) => setCustomEndDate(e.target.value)}
@@ -2312,72 +2146,72 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 <span>PDF Statement</span>
               </Button>
             </div>
-          </div>
+          </Card>
 
           {/* 5 Summary Metric Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {/* Total Marketplace Commission */}
-            <div className="p-4 bg-card rounded-2xl border border-border shadow-xs space-y-1">
-              <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">
+            <Card className="block p-4 space-y-1 gap-0 overflow-visible">
+              <span className="text-2xs font-bold uppercase text-muted-foreground tracking-wider">
                 Total Mkt. Commission
               </span>
-              <div className="text-xl font-black text-primary">
+              <div className="text-xl font-bold text-primary">
                 BDT {reportData.total_marketplace_commission.toLocaleString()}
               </div>
-              <span className="text-[10px] text-success font-bold block">
+              <span className="text-2xs text-success font-bold block">
                 {reportData.total_orders_count} Orders Processed
               </span>
-            </div>
+            </Card>
 
             {/* Total COD Commission */}
-            <div className="p-4 bg-card rounded-2xl border border-border shadow-xs space-y-1">
-              <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">
+            <Card className="block p-4 space-y-1 gap-0 overflow-visible">
+              <span className="text-2xs font-bold uppercase text-muted-foreground tracking-wider">
                 Total COD Commission
               </span>
-              <div className="text-xl font-black text-warning">
+              <div className="text-xl font-bold text-warning">
                 BDT {reportData.total_cod_commission.toLocaleString()}
               </div>
-              <span className="text-[10px] text-warning font-bold block">
+              <span className="text-2xs text-warning font-bold block">
                 {reportData.cod_orders_count} COD Deliveries
               </span>
-            </div>
+            </Card>
 
             {/* Combined Platform Revenue */}
-            <div className="p-4 bg-card rounded-2xl border border-border shadow-xs space-y-1">
-              <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">
+            <Card className="block p-4 space-y-1 gap-0 overflow-visible">
+              <span className="text-2xs font-bold uppercase text-muted-foreground tracking-wider">
                 Combined Platform Net
               </span>
-              <div className="text-xl font-black text-foreground">
+              <div className="text-xl font-bold text-foreground">
                 BDT {reportData.total_combined_revenue.toLocaleString()}
               </div>
-              <span className="text-[10px] text-primary font-bold block">Mkt + COD Revenue</span>
-            </div>
+              <span className="text-2xs text-primary font-bold block">Mkt + COD Revenue</span>
+            </Card>
 
             {/* Total Seller Net Earnings */}
-            <div className="p-4 bg-card rounded-2xl border border-border shadow-xs space-y-1">
-              <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">
+            <Card className="block p-4 space-y-1 gap-0 overflow-visible">
+              <span className="text-2xs font-bold uppercase text-muted-foreground tracking-wider">
                 Seller Net Payouts
               </span>
-              <div className="text-xl font-black text-success">
+              <div className="text-xl font-bold text-success">
                 BDT {reportData.total_seller_earnings.toLocaleString()}
               </div>
-              <span className="text-[10px] text-muted-foreground font-bold block">After All Deductions</span>
-            </div>
+              <span className="text-2xs text-muted-foreground font-bold block">After All Deductions</span>
+            </Card>
 
             {/* Gross GMV Sales */}
-            <div className="p-4 bg-card rounded-2xl border border-border shadow-xs space-y-1">
-              <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">
+            <Card className="block p-4 space-y-1 gap-0 overflow-visible">
+              <span className="text-2xs font-bold uppercase text-muted-foreground tracking-wider">
                 Gross Marketplace GMV
               </span>
-              <div className="text-xl font-black text-foreground">
+              <div className="text-xl font-bold text-foreground">
                 BDT {reportData.total_sale_amount.toLocaleString()}
               </div>
-              <span className="text-[10px] text-muted-foreground font-bold block">Total Product Sales</span>
-            </div>
+              <span className="text-2xs text-muted-foreground font-bold block">Total Product Sales</span>
+            </Card>
           </div>
 
           {/* Sub-Tabs for Reports Breakdown */}
-          <div className="bg-card rounded-2xl border border-border p-5 shadow-xs space-y-4">
+          <Card className="block p-5 space-y-4 gap-0 overflow-visible">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
               <div className="flex flex-wrap gap-1.5">
                 {[
@@ -2433,13 +2267,13 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                       <TableRow key={ord.id}>
                         <TableCell className="whitespace-normal">
                           <div className="font-mono font-bold text-foreground">{ord.order_number}</div>
-                          <div className="text-[10px] text-muted-foreground">
+                          <div className="text-2xs text-muted-foreground">
                             {new Date(ord.created_at).toLocaleDateString('en-GB')}
                           </div>
                         </TableCell>
                         <TableCell className="whitespace-normal">
                           <div className="font-bold text-foreground">{ord.seller_name}</div>
-                          <div className="text-[10px] font-mono text-muted-foreground">
+                          <div className="text-2xs font-mono text-muted-foreground">
                             {ord.shop_id} ({ord.seller_type})
                           </div>
                         </TableCell>
@@ -2449,7 +2283,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                         </TableCell>
                         <TableCell className="whitespace-normal">
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            className={`inline-block whitespace-nowrap px-2 py-0.5 rounded text-2xs font-bold ${
                               ord.marketplace_commission_type === 'seller'
                                 ? 'bg-warning/14 text-warning border border-warning/30'
                                 : ord.marketplace_commission_type === 'category'
@@ -2469,26 +2303,26 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                               BDT {ord.cod_commission_amount.toLocaleString()}
                             </span>
                           ) : (
-                            <span className="text-muted-foreground text-[10px]">Prepaid (BDT 0)</span>
+                            <span className="text-muted-foreground text-2xs">Prepaid (BDT 0)</span>
                           )}
                         </TableCell>
                         <TableCell className="font-bold text-foreground whitespace-normal">
                           BDT {ord.total_deduction.toLocaleString()}
                         </TableCell>
-                        <TableCell className="font-black text-success whitespace-normal">
+                        <TableCell className="font-bold text-success whitespace-normal">
                           BDT {ord.seller_earnings.toLocaleString()}
                         </TableCell>
                         <TableCell className="text-right whitespace-normal">
-                          <span className="px-2 py-0.5 bg-success/8 text-success text-[10px] font-bold rounded-md capitalize">
+                          <Badge variant="success" >
                             {ord.status}
-                          </span>
+                          </Badge>
                         </TableCell>
                       </TableRow>
                     ))}
                     {filteredReportOrders.length === 0 && (
                       <TableRow>
                         <TableCell colSpan={10} className="text-center text-muted-foreground whitespace-normal">
-                          No orders found matching the filter criteria.
+                          {ordersError || 'No orders in this period.'}
                         </TableCell>
                       </TableRow>
                     )}
@@ -2512,45 +2346,45 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="p-4 bg-muted rounded-xl border border-border space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-foreground uppercase">Retailer Tier</span>
-                    <span className="text-[10px] font-bold bg-primary/8 text-primary px-2 py-0.5 rounded">
+                    <span className="text-xs font-bold text-foreground uppercase">Retailer Tier</span>
+                    <Badge variant="soft" >
                       Rate: {config.retailer_commission_percent}%
-                    </span>
+                    </Badge>
                   </div>
-                  <div className="text-lg font-black text-foreground">
+                  <div className="text-lg font-bold text-foreground">
                     BDT {reportData.platform_report.retailer_commission.toLocaleString()}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-2xs text-muted-foreground">
                     From BDT {reportData.platform_report.retailer_sales.toLocaleString()} sales volume ({reportData.platform_report.retailer_orders} orders)
                   </p>
                 </div>
 
                 <div className="p-4 bg-muted rounded-xl border border-border space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-foreground uppercase">Wholesaler Tier</span>
-                    <span className="text-[10px] font-bold bg-primary/8 text-primary px-2 py-0.5 rounded">
+                    <span className="text-xs font-bold text-foreground uppercase">Wholesaler Tier</span>
+                    <Badge variant="soft" >
                       Rate: {config.wholesaler_commission_percent}%
-                    </span>
+                    </Badge>
                   </div>
-                  <div className="text-lg font-black text-foreground">
+                  <div className="text-lg font-bold text-foreground">
                     BDT {reportData.platform_report.wholesaler_commission.toLocaleString()}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-2xs text-muted-foreground">
                     From BDT {reportData.platform_report.wholesaler_sales.toLocaleString()} sales volume ({reportData.platform_report.wholesaler_orders} orders)
                   </p>
                 </div>
 
                 <div className="p-4 bg-muted rounded-xl border border-border space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-foreground uppercase">Importer Tier</span>
-                    <span className="text-[10px] font-bold bg-primary/8 text-primary px-2 py-0.5 rounded">
+                    <span className="text-xs font-bold text-foreground uppercase">Importer Tier</span>
+                    <Badge variant="soft" >
                       Rate: {config.importer_commission_percent}%
-                    </span>
+                    </Badge>
                   </div>
-                  <div className="text-lg font-black text-foreground">
+                  <div className="text-lg font-bold text-foreground">
                     BDT {reportData.platform_report.importer_commission.toLocaleString()}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-2xs text-muted-foreground">
                     From BDT {reportData.platform_report.importer_sales.toLocaleString()} sales volume ({reportData.platform_report.importer_orders} orders)
                   </p>
                 </div>
@@ -2581,7 +2415,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                         <TableCell className="font-mono font-bold text-primary whitespace-normal">
                           {c.applied_percent}%
                         </TableCell>
-                        <TableCell className="text-right font-black text-success whitespace-normal">
+                        <TableCell className="text-right font-bold text-success whitespace-normal">
                           BDT {c.commission_collected.toLocaleString()}
                         </TableCell>
                       </TableRow>
@@ -2627,12 +2461,12 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                       <TableRow key={i}>
                         <TableCell className="whitespace-normal">
                           <div className="font-bold text-foreground">{s.seller_name}</div>
-                          <div className="text-[10px] font-mono text-muted-foreground">{s.shop_id}</div>
+                          <div className="text-2xs font-mono text-muted-foreground">{s.shop_id}</div>
                         </TableCell>
                         <TableCell className="whitespace-normal">
-                          <span className="px-2 py-0.5 rounded bg-muted text-foreground text-[10px] font-semibold">
+                          <Badge variant="secondary" >
                             {s.business_type}
-                          </span>
+                          </Badge>
                         </TableCell>
                         <TableCell className="text-muted-foreground whitespace-normal">{s.orders_count} orders</TableCell>
                         <TableCell className="font-bold text-foreground whitespace-normal">
@@ -2641,7 +2475,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                         <TableCell className="font-bold text-primary whitespace-normal">
                           BDT {s.commission_collected.toLocaleString()}
                         </TableCell>
-                        <TableCell className="text-right font-black text-success whitespace-normal">
+                        <TableCell className="text-right font-bold text-success whitespace-normal">
                           BDT {s.seller_earnings.toLocaleString()}
                         </TableCell>
                       </TableRow>
@@ -2672,28 +2506,28 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
             {reportSubTab === 'cod' && (
               <div className="p-4 bg-muted rounded-xl border border-border space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                  <div className="p-3 bg-card rounded-xl border border-border">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase">Total COD Orders</span>
-                    <div className="text-lg font-black text-foreground">{reportData.cod_report.total_cod_orders}</div>
-                  </div>
-                  <div className="p-3 bg-card rounded-xl border border-border">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase">COD Gross Volume</span>
-                    <div className="text-lg font-black text-foreground">
+                  <Card className="block p-3 gap-0 overflow-visible">
+                    <span className="text-2xs font-bold text-muted-foreground uppercase">Total COD Orders</span>
+                    <div className="text-lg font-bold text-foreground">{reportData.cod_report.total_cod_orders}</div>
+                  </Card>
+                  <Card className="block p-3 gap-0 overflow-visible">
+                    <span className="text-2xs font-bold text-muted-foreground uppercase">COD Gross Volume</span>
+                    <div className="text-lg font-bold text-foreground">
                       BDT {reportData.cod_report.total_cod_sales.toLocaleString()}
                     </div>
-                  </div>
-                  <div className="p-3 bg-card rounded-xl border border-border">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase">COD Commission Collected</span>
-                    <div className="text-lg font-black text-warning">
+                  </Card>
+                  <Card className="block p-3 gap-0 overflow-visible">
+                    <span className="text-2xs font-bold text-muted-foreground uppercase">COD Commission Collected</span>
+                    <div className="text-lg font-bold text-warning">
                       BDT {reportData.cod_report.total_cod_commission.toLocaleString()}
                     </div>
-                  </div>
-                  <div className="p-3 bg-card rounded-xl border border-border">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase">Avg. COD Fee per Order</span>
-                    <div className="text-lg font-black text-foreground">
+                  </Card>
+                  <Card className="block p-3 gap-0 overflow-visible">
+                    <span className="text-2xs font-bold text-muted-foreground uppercase">Avg. COD Fee per Order</span>
+                    <div className="text-lg font-bold text-foreground">
                       BDT {reportData.cod_report.average_cod_deduction.toLocaleString()}
                     </div>
-                  </div>
+                  </Card>
                 </div>
 
                 <p className="text-xs text-muted-foreground">
@@ -2701,7 +2535,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 </p>
               </div>
             )}
-          </div>
+          </Card>
         </div>
       )}
 
@@ -2723,15 +2557,15 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                   <FolderTree className="w-4 h-4" />
                 </div>
                 <div>
-                  <DialogTitle className="text-sm font-extrabold text-primary">
+                  <DialogTitle className="text-sm font-bold text-primary">
                     Edit Category Commission
                   </DialogTitle>
-                  <p className="text-[11px] font-bold text-primary">
+                  <p className="text-2xs font-bold text-primary">
                     2nd Priority Marketplace Rule
                   </p>
                 </div>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setCategoryEditModal({ isOpen: false, rule: null, percent: '5.0', isActive: true })}
                 variant="ghost" size="icon"
@@ -2743,13 +2577,13 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
             {/* Modal Body */}
             <div className="p-6 space-y-4">
               <div className="p-3 bg-muted rounded-xl border border-border">
-                <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block">
+                <span className="text-2xs font-bold uppercase text-muted-foreground tracking-wider block">
                   Category Name
                 </span>
-                <div className="text-sm font-extrabold text-foreground mt-0.5">
+                <div className="text-sm font-bold text-foreground mt-0.5">
                   {categoryEditModal.rule.category_name}
                 </div>
-                <div className="text-[11px] font-mono text-muted-foreground">
+                <div className="text-2xs font-mono text-muted-foreground">
                   ID: {categoryEditModal.rule.category_id}
                 </div>
               </div>
@@ -2772,7 +2606,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                   />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">%</span>
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-2xs text-muted-foreground mt-1">
                   Applies to all products under this category when no seller-wise override exists.
                 </p>
               </div>
@@ -2781,7 +2615,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 <label className="flex items-center justify-between p-3 bg-muted rounded-xl border border-border cursor-pointer hover:bg-muted transition-colors">
                   <div>
                     <span className="text-xs font-bold text-foreground block">Active Status</span>
-                    <span className="text-[11px] text-muted-foreground">Enable or temporarily bypass this category rule</span>
+                    <span className="text-2xs text-muted-foreground">Enable or temporarily bypass this category rule</span>
                   </div>
                   <Checkbox
                     checked={categoryEditModal.isActive}
@@ -2831,19 +2665,19 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <DialogTitle className="text-sm font-extrabold text-foreground">
+                    <DialogTitle className="text-sm font-bold text-foreground">
                       Edit Seller Commission
                     </DialogTitle>
-                    <span className="px-1.5 py-0.2 bg-warning text-foreground text-[9px] font-black uppercase rounded-full">
+                    <Badge variant="warning" >
                       1st Priority
-                    </span>
+                    </Badge>
                   </div>
-                  <p className="text-[11px] font-bold text-warning">
+                  <p className="text-2xs font-bold text-warning">
                     Highest Priority Custom Merchant Rate
                   </p>
                 </div>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setSellerEditModal({ isOpen: false, rule: null, percent: '4.0', isActive: true })}
                 variant="ghost" size="icon"
@@ -2855,13 +2689,13 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
             {/* Modal Body */}
             <div className="p-6 space-y-4">
               <div className="p-3 bg-muted rounded-xl border border-border">
-                <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block">
+                <span className="text-2xs font-bold uppercase text-muted-foreground tracking-wider block">
                   Seller & Shop Details
                 </span>
-                <div className="text-sm font-extrabold text-foreground mt-0.5">
+                <div className="text-sm font-bold text-foreground mt-0.5">
                   {sellerEditModal.rule.seller_name}
                 </div>
-                <div className="text-[11px] font-mono text-muted-foreground mt-0.5">
+                <div className="text-2xs font-mono text-muted-foreground mt-0.5">
                   Shop: {sellerEditModal.rule.store_name || sellerEditModal.rule.seller_name} ({sellerEditModal.rule.shop_id || 'ID'}) • {sellerEditModal.rule.business_type || 'Retailer'}
                 </div>
               </div>
@@ -2884,7 +2718,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                   />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">%</span>
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-2xs text-muted-foreground mt-1">
                   ⭐ Highest Priority: Overrides Category-wise and Platform-wise rates completely for this merchant.
                 </p>
               </div>
@@ -2893,7 +2727,7 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                 <label className="flex items-center justify-between p-3 bg-muted rounded-xl border border-border cursor-pointer hover:bg-muted transition-colors">
                   <div>
                     <span className="text-xs font-bold text-foreground block">1st Priority Active Status</span>
-                    <span className="text-[11px] text-muted-foreground">When disabled, system falls back to Category/Platform</span>
+                    <span className="text-2xs text-muted-foreground">When disabled, system falls back to Category/Platform</span>
                   </div>
                   <Checkbox
                     checked={sellerEditModal.isActive}
@@ -2942,15 +2776,15 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
                   <Trash2 className="w-4 h-4" />
                 </div>
                 <div>
-                  <DialogTitle className="text-sm font-extrabold text-destructive">
+                  <DialogTitle className="text-sm font-bold text-destructive">
                     Delete Custom Commission Rule
                   </DialogTitle>
-                  <p className="text-[11px] font-bold text-destructive">
+                  <p className="text-2xs font-bold text-destructive">
                     Irreversible Configuration Removal
                   </p>
                 </div>
               </div>
-              <Button
+              <Button aria-label="Remove"
                 type="button"
                 onClick={() => setDeleteConfirmModal({ isOpen: false, type: 'category', id: '', name: '' })}
                 variant="ghost" size="icon"
@@ -2966,20 +2800,20 @@ export const CommissionSettingsView: React.FC<CommissionSettingsViewProps> = ({ 
               </p>
 
               <div className="p-3.5 bg-destructive/6 rounded-xl border border-destructive/30 space-y-1">
-                <span className="text-[10px] font-black uppercase text-destructive tracking-wider block">
+                <span className="text-2xs font-bold uppercase text-destructive tracking-wider block">
                   Target {deleteConfirmModal.type === 'category' ? 'Category' : 'Seller'}
                 </span>
-                <div className="text-sm font-extrabold text-foreground">
+                <div className="text-sm font-bold text-foreground">
                   {deleteConfirmModal.name}
                 </div>
                 {deleteConfirmModal.detail && (
-                  <div className="text-[11px] font-mono text-muted-foreground">
+                  <div className="text-2xs font-mono text-muted-foreground">
                     {deleteConfirmModal.detail}
                   </div>
                 )}
               </div>
 
-              <div className="p-3 bg-muted rounded-xl border border-border text-[11px] text-muted-foreground leading-relaxed">
+              <div className="p-3 bg-muted rounded-xl border border-border text-2xs text-muted-foreground leading-relaxed">
                 ℹ️ Once deleted, orders for this {deleteConfirmModal.type === 'category' ? 'category will fallback to Platform-wise Global rate' : 'seller will evaluate Category-wise (2nd) or Platform-wise (3rd) priority'}.
               </div>
             </div>

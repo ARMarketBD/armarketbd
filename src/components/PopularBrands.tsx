@@ -4,6 +4,7 @@ import { BRANDS } from '../data/mockData';
 import { brandService } from '../services/brandService';
 import { mergeAndSortBrands, RankedBrand } from '../utils/brandRanking';
 import { Button } from './ui/button';
+import { Badge } from './ui/badge';
 
 interface PopularBrandsProps {
   onSelectBrand: (brandName: string) => void;
@@ -154,7 +155,7 @@ export const PopularBrands: React.FC<PopularBrandsProps> = ({
   };
 
   return (
-    <section id="brands" className="relative isolate overflow-hidden border-b border-primary/30 bg-[linear-gradient(135deg,#f5fcfa_0%,#effaf8_52%,#f8fdfc_100%)] py-9 sm:py-12">\n      <div aria-hidden="true" className="pointer-events-none absolute -left-16 bottom-[-150px] h-[260px] w-[360px] rounded-full bg-primary/10 blur-[1px]" />\n      <div aria-hidden="true" className="pointer-events-none absolute -right-20 top-[-170px] h-[340px] w-[420px] rounded-full bg-primary/10 blur-[2px]" />
+    <section id="brands" className="relative isolate overflow-hidden border-b border-primary/30 bg-gradient-to-br from-card to-primary/8 py-9 sm:py-12">\n      <div aria-hidden="true" className="pointer-events-none absolute -left-16 bottom-[-150px] h-[260px] w-[360px] rounded-full bg-primary/10 blur-[1px]" />\n      <div aria-hidden="true" className="pointer-events-none absolute -right-20 top-[-170px] h-[340px] w-[420px] rounded-full bg-primary/10 blur-[2px]" />
       <div className="relative z-10 mx-auto max-w-[1720px] px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="flex items-center sm:items-end justify-between gap-2 sm:gap-4 mb-4 sm:mb-8">
@@ -162,7 +163,7 @@ export const PopularBrands: React.FC<PopularBrandsProps> = ({
             <div className="hidden md:block text-xs font-bold uppercase tracking-wider text-primary">
               Official Partners & Manufacturers
             </div>
-            <h2 className="relative inline-block text-lg font-black tracking-tight text-primary font-display sm:text-2xl md:text-3xl after:absolute after:-bottom-2 after:left-0 after:h-[3px] after:w-10 after:rounded-full after:bg-primary">
+            <h2 className="relative inline-block text-lg font-bold tracking-tight text-primary font-display sm:text-2xl md:text-3xl after:absolute after:-bottom-2 after:left-0 after:h-[3px] after:w-10 after:rounded-full after:bg-primary">
               Popular Brands
             </h2>
             <p className="hidden md:block text-sm text-muted-foreground mt-1">
@@ -193,27 +194,27 @@ export const PopularBrands: React.FC<PopularBrandsProps> = ({
           }`}
         >
           {rankedBrands.map((brand: RankedBrand) => (
-            <button
+            <Button variant="plain" size="plain"
               key={brand.id}
               type="button"
               data-testid={`popular-brand-card-${brand.id}`}
               onClick={() => onSelectBrand(brand.name)}
-              className="group relative isolate flex h-[190px] w-[150px] shrink-0 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-[22px] border border-border bg-[linear-gradient(145deg,#ffffff_0%,#ffffff_72%,#f0fbf9_100%)] p-4 shadow-[0_5px_16px_rgba(0,128,128,0.07)] transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-[0_12px_25px_rgba(0,128,128,0.14)] md:w-auto before:pointer-events-none before:absolute before:left-0 before:top-0 before:h-10 before:w-10 before:rounded-br-[32px] before:bg-gradient-to-br before:from-primary/12 before:to-transparent after:pointer-events-none after:absolute after:right-0 after:top-0 after:h-10 after:w-10 after:rounded-bl-[32px] after:bg-gradient-to-bl after:from-primary/11 after:to-transparent"
+              className="group relative isolate flex h-[190px] w-[150px] shrink-0 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-[22px] border border-border bg-card p-4 shadow-[0_5px_16px_rgba(0,128,128,0.07)] transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-[0_12px_25px_rgba(0,128,128,0.14)] md:w-auto before:pointer-events-none before:absolute before:left-0 before:top-0 before:h-10 before:w-10 before:rounded-br-[32px] before:bg-gradient-to-br before:from-primary/12 before:to-transparent after:pointer-events-none after:absolute after:right-0 after:top-0 after:h-10 after:w-10 after:rounded-bl-[32px] after:bg-gradient-to-bl after:from-primary/11 after:to-transparent"
             >
               <BrandLogoBadge brand={brand} />
 
               {/* Brand Wordmark / Name */}
-              <span className="relative z-10 max-w-full text-[13px] font-black tracking-[0.06em] text-primary transition-colors group-hover:text-primary line-clamp-1">
+              <span className="relative z-10 max-w-full text-sm font-bold tracking-[0.06em] text-primary transition-colors group-hover:text-primary line-clamp-1">
                 {brand.logo || brand.wordmark || brand.name}
               </span>
 
               {/* Sales count when soldQuantity > 0, safe fallback to catalog count */}
-              <span className="relative z-10 mt-2 inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-[11px] font-semibold text-primary tabular-nums">
+              <Badge variant="secondary" className="mt-2 tabular-nums">
                 {brand.soldQuantity > 0
                   ? `${brand.soldQuantity.toLocaleString()} sold`
                   : `${brand.productsCount}+ items`}
-              </span>
-            </button>
+              </Badge>
+            </Button>
           ))}
         </div>
       </div>

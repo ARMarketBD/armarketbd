@@ -30,6 +30,9 @@ import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../../ui/empty';
+import { Badge } from '../../ui/badge';
 
 interface BrandListViewProps {
   onNavigateToAdd: () => void;
@@ -122,11 +125,11 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
       {/* 1. Top Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1.5">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1.5">
             <Tag className="w-3.5 h-3.5" />
             <span>Brand Settings & Registry</span>
           </div>
-          <h1 className="text-2xl font-black text-foreground tracking-tight font-display">
+          <h1 className="text-2xl font-bold text-foreground tracking-tight font-display">
             Brand Management
           </h1>
           <p className="text-xs text-muted-foreground max-w-2xl mt-1">
@@ -147,49 +150,49 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
 
       {/* 2. Quick Metrics Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        <div className="p-4 bg-card rounded-2xl border border-border shadow-xs flex items-center justify-between">
+        <Card className="p-4 flex items-center justify-between flex-row gap-0 overflow-visible">
           <div>
             <p className="text-xs font-semibold text-muted-foreground">Total Brands</p>
-            <p className="text-2xl font-black text-foreground mt-0.5">{totalCount}</p>
+            <p className="text-2xl font-bold text-foreground mt-0.5">{totalCount}</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center text-muted-foreground">
             <Tag className="w-5 h-5" />
           </div>
-        </div>
+        </Card>
 
-        <div className="p-4 bg-card rounded-2xl border border-border shadow-xs flex items-center justify-between">
+        <Card className="p-4 flex items-center justify-between flex-row gap-0 overflow-visible">
           <div>
             <p className="text-xs font-semibold text-success">Active Brands</p>
-            <p className="text-2xl font-black text-success mt-0.5">{activeCount}</p>
+            <p className="text-2xl font-bold text-success mt-0.5">{activeCount}</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-success/8 flex items-center justify-center text-success">
             <CheckCircle2 className="w-5 h-5" />
           </div>
-        </div>
+        </Card>
 
-        <div className="p-4 bg-card rounded-2xl border border-border shadow-xs flex items-center justify-between">
+        <Card className="p-4 flex items-center justify-between flex-row gap-0 overflow-visible">
           <div>
             <p className="text-xs font-semibold text-warning">Featured Brands</p>
-            <p className="text-2xl font-black text-warning mt-0.5">{featuredCount}</p>
+            <p className="text-2xl font-bold text-warning mt-0.5">{featuredCount}</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-warning/8 flex items-center justify-center text-warning">
             <Star className="w-5 h-5 fill-rating text-warning" />
           </div>
-        </div>
+        </Card>
 
-        <div className="p-4 bg-card rounded-2xl border border-border shadow-xs flex items-center justify-between">
+        <Card className="p-4 flex items-center justify-between flex-row gap-0 overflow-visible">
           <div>
             <p className="text-xs font-semibold text-primary">Linked Catalog</p>
-            <p className="text-2xl font-black text-primary mt-0.5">{totalProducts}</p>
+            <p className="text-2xl font-bold text-primary mt-0.5">{totalProducts}</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-primary/8 flex items-center justify-center text-primary">
             <Package className="w-5 h-5" />
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* 3. Search & Filter Bar */}
-      <div className="p-4 bg-card rounded-2xl border border-border shadow-xs flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+      <Card className="p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between overflow-visible">
         {/* Search */}
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -201,7 +204,7 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
             className="pl-10 pr-9"
           />
           {searchQuery && (
-            <Button
+            <Button aria-label="Clear"
               onClick={() => setSearchQuery('')}
               variant="ghost" size="icon" className="absolute right-3 top-1/2 -translate-y-1/2"
             >
@@ -237,22 +240,25 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
             Inactive ({brands.length - activeCount})
           </Button>
         </div>
-      </div>
+      </Card>
 
       {/* 4. Brands Table */}
-      <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         {filteredBrands.length === 0 ? (
-          <div className="p-12 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto mb-4 border border-primary/20">
-              <Tag className="w-8 h-8" />
-            </div>
-            <h3 className="text-base font-bold text-foreground">No brands found</h3>
-            <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1 mb-5">
+          <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Tag />
+</EmptyMedia>
+<EmptyTitle>No brands found</EmptyTitle>
+<EmptyDescription>
               {searchQuery
                 ? `No brands matched your search "${searchQuery}". Try a different keyword.`
                 : 'No brands currently registered in the database. Add your first official brand.'}
-            </p>
-            {searchQuery ? (
+            </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+{searchQuery ? (
               <Button
                 onClick={() => setSearchQuery('')}
                 variant="secondary"
@@ -267,7 +273,8 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
                 + Register First Brand
               </Button>
             ) : null}
-          </div>
+</EmptyContent>
+</Empty>
         ) : (
           <>
           <div className="overflow-x-auto">
@@ -300,7 +307,7 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
                               }}
                             />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-primary/8 text-primary font-black text-sm rounded-lg">
+                            <div className="w-full h-full flex items-center justify-center bg-primary/8 text-primary font-bold text-sm rounded-lg">
                               {brand.name.substring(0, 2).toUpperCase()}
                             </div>
                           )}
@@ -312,12 +319,12 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
                               {brand.name}
                             </span>
                             {brand.wordmark && (
-                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-semibold border border-border">
+                              <Badge variant="secondary" className="font-mono">
                                 {brand.wordmark}
-                              </span>
+                              </Badge>
                             )}
                           </div>
-                          <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1 max-w-xs">
+                          <p className="text-2xs text-muted-foreground mt-0.5 line-clamp-1 max-w-xs">
                             {brand.description || `Official ${brand.name} brand catalog`}
                           </p>
                         </div>
@@ -326,11 +333,11 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
 
                     {/* Slug & URL */}
                     <TableCell className="whitespace-normal">
-                      <div className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground bg-muted px-2 py-1 rounded-md border border-border">
+                      <div className="inline-flex items-center gap-1 font-mono text-2xs text-muted-foreground bg-muted px-2 py-1 rounded-md border border-border">
                         <span>/brand/{brand.slug}</span>
                       </div>
                       {brand.seo_title && (
-                        <p className="text-[10px] text-muted-foreground mt-1 line-clamp-1 max-w-[200px]" title={brand.seo_title}>
+                        <p className="text-2xs text-muted-foreground mt-1 line-clamp-1 max-w-[200px]" title={brand.seo_title}>
                           SEO: {brand.seo_title}
                         </p>
                       )}
@@ -339,12 +346,12 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
                     {/* Category & Origin */}
                     <TableCell className="whitespace-normal">
                       <div className="space-y-1">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/8 text-primary border border-primary/30">
+                        <Badge variant="soft" >
                           <Layers className="w-2.5 h-2.5 text-primary" />
                           <span>{brand.category || 'General'}</span>
-                        </span>
+                        </Badge>
                         {brand.origin && (
-                          <div className="text-[11px] text-muted-foreground flex items-center gap-1">
+                          <div className="text-2xs text-muted-foreground flex items-center gap-1">
                             <Globe className="w-3 h-3 text-muted-foreground" />
                             <span>{brand.origin}</span>
                           </div>
@@ -354,14 +361,14 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
 
                     {/* Catalog Products */}
                     <TableCell className="text-center whitespace-normal">
-                      <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold bg-muted text-foreground">
+                      <Badge variant="secondary" >
                         {brand.productsCount || 0}
-                      </span>
+                      </Badge>
                     </TableCell>
 
                     {/* Featured Star Toggle */}
                     <TableCell className="text-center whitespace-normal">
-                      <button
+                      <Button variant="plain" size="plain"
                         disabled={!canEdit}
                         onClick={() => canEdit && handleToggleFeatured(brand)}
                         title={canEdit ? (brand.is_featured ? 'Remove from Featured' : 'Mark as Featured') : 'Featured status'}
@@ -374,15 +381,15 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
                         }`}
                       >
                         <Star className={`w-4 h-4 ${brand.is_featured ? 'fill-rating' : ''}`} />
-                      </button>
+                      </Button>
                     </TableCell>
 
                     {/* Active/Inactive Status Toggle */}
                     <TableCell className="text-center whitespace-normal">
-                      <button
+                      <Button variant="plain" size="plain"
                         disabled={!canEdit}
                         onClick={() => canEdit && handleToggleActive(brand)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-2xs font-bold transition-all ${
                           canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
                         } ${
                           brand.is_active
@@ -396,7 +403,7 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
                           }`}
                         />
                         <span>{brand.is_active ? 'Active' : 'Inactive'}</span>
-                      </button>
+                      </Button>
                     </TableCell>
 
                     {/* Actions: Edit & Delete */}
@@ -421,7 +428,7 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
                           </Button>
                         )}
                         {!canEdit && !canDelete && (
-                          <span className="text-[11px] text-muted-foreground font-medium">View Only</span>
+                          <span className="text-2xs text-muted-foreground font-medium">View Only</span>
                         )}
                       </div>
                     </TableCell>
@@ -441,7 +448,7 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
           />
           </>
         )}
-      </div>
+      </Card>
 
       {/* 5. Delete Confirmation Modal */}
       {deletingBrand && (

@@ -36,6 +36,9 @@ import { Input } from '../../ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { Textarea } from '../../ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Label } from '../../ui/label';
 
 interface AdvancePaymentOrdersViewProps {
   onShowToast: (msg: string) => void;
@@ -328,16 +331,16 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
   return (
     <div className="space-y-6">
       {/* 1. Header Banner */}
-      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-primary bg-primary/8 px-2 py-0.5 rounded">
+            <Badge variant="soft" >
               Order Fulfillment & Payment Auditing
-            </span>
-            <span className="inline-flex items-center gap-1 text-[10px] uppercase font-bold tracking-wider text-success bg-success/8 px-2 py-0.5 rounded">
+            </Badge>
+            <Badge variant="success" >
               <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse"></span>
               Live Verification Stream
-            </span>
+            </Badge>
           </div>
           <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-primary" />
@@ -368,61 +371,61 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
             <span>Sync Live</span>
           </Button>
         </div>
-      </div>
+      </Card>
 
       {/* 2. Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
+        <Card className="block p-4 gap-0 overflow-visible">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
             <span className="text-xs font-bold">Total Advance Collected</span>
             <DollarSign className="w-4 h-4 text-primary" />
           </div>
-          <div className="text-xl font-black text-foreground font-mono">
+          <div className="text-xl font-bold text-foreground font-mono">
             ৳{totalAdvanceCollected.toLocaleString()}
           </div>
-          <div className="text-[11px] text-success font-medium mt-1">
+          <div className="text-2xs text-success font-medium mt-1">
             From {verifiedCount} verified orders
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
+        <Card className="block p-4 gap-0 overflow-visible">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
             <span className="text-xs font-bold">Pending Verifications</span>
             <Clock className="w-4 h-4 text-warning" />
           </div>
-          <div className="text-xl font-black text-warning font-mono">{pendingCount} Orders</div>
-          <div className="text-[11px] text-warning font-medium mt-1">
+          <div className="text-xl font-bold text-warning font-mono">{pendingCount} Orders</div>
+          <div className="text-2xs text-warning font-medium mt-1">
             Awaiting Super Admin TrxID approval
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
+        <Card className="block p-4 gap-0 overflow-visible">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
             <span className="text-xs font-bold">Verified Payments</span>
             <CheckCircle2 className="w-4 h-4 text-success" />
           </div>
-          <div className="text-xl font-black text-success font-mono">{verifiedCount} Orders</div>
-          <div className="text-[11px] text-muted-foreground font-medium mt-1">
+          <div className="text-xl font-bold text-success font-mono">{verifiedCount} Orders</div>
+          <div className="text-2xs text-muted-foreground font-medium mt-1">
             Ready for packing & fulfillment
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
+        <Card className="block p-4 gap-0 overflow-visible">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
             <span className="text-xs font-bold">Total Due on Delivery</span>
             <CreditCard className="w-4 h-4 text-info" />
           </div>
-          <div className="text-xl font-black text-info font-mono">
+          <div className="text-xl font-bold text-info font-mono">
             ৳{totalDuePending.toLocaleString()}
           </div>
-          <div className="text-[11px] text-muted-foreground font-medium mt-1">
+          <div className="text-2xs text-muted-foreground font-medium mt-1">
             Collect via COD courier at doorstep
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* 3. Search & Filter Bar */}
-      <div className="bg-card rounded-2xl p-4 border border-border shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+      <Card className="p-4 flex flex-col sm:flex-row items-center justify-between gap-3 overflow-visible">
         <div className="relative w-full sm:w-72">
           <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
@@ -452,14 +455,14 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
               variant={verificationFilter === tab.id ? 'default' : 'secondary'} size="sm"
             >
               <span>{tab.label}</span>
-              <span className="ml-1.5 text-[10px] opacity-80 font-mono">({tab.count})</span>
+              <span className="ml-1.5 text-2xs opacity-80 font-mono">({tab.count})</span>
             </Button>
           ))}
         </div>
-      </div>
+      </Card>
 
       {/* 4. Transactions Data Table */}
-      <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -498,7 +501,7 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                     <TableRow key={ord.id}>
                       <TableCell className="whitespace-normal">
                         <span className="font-mono font-bold text-foreground block">{ord.id}</span>
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-2xs text-muted-foreground">
                           {new Date(ord.created_at).toLocaleDateString('en-GB', {
                             day: 'numeric',
                             month: 'short',
@@ -510,7 +513,7 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
 
                       <TableCell className="whitespace-normal">
                         <div className="font-semibold text-foreground">{ord.buyer_name}</div>
-                        <div className="text-[10px] text-muted-foreground flex items-center gap-1">
+                        <div className="text-2xs text-muted-foreground flex items-center gap-1">
                           <span>{ord.buyer_phone || ord.sender_number || 'No Phone'}</span>
                           <span>•</span>
                           <span>{ord.buyer_district || 'Dhaka'}</span>
@@ -521,12 +524,12 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                         <div className="text-foreground font-bold">
                           Grand Total: <strong>৳{ord.total_amount.toLocaleString()}</strong>
                         </div>
-                        <div className="text-[11px] text-success font-extrabold flex items-center gap-1">
+                        <div className="text-2xs text-success font-bold flex items-center gap-1">
                           <span>Paid ({ord.payment_choice === 'full' ? '100%' : `${ord.advance_percent || 20}%`}):</span>
                           <span>৳{(ord.paid_amount || ord.advance_amount || 0).toLocaleString()}</span>
                         </div>
                         {ord.due_amount !== undefined && ord.due_amount > 0 && (
-                          <div className="text-[10px] text-muted-foreground">
+                          <div className="text-2xs text-muted-foreground">
                             Due on Delivery: ৳{ord.due_amount.toLocaleString()}
                           </div>
                         )}
@@ -534,9 +537,9 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
 
                       <TableCell className="whitespace-normal">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded border border-border text-[11px] select-all">
+                          <Badge variant="secondary" className="font-mono">
                             {getOrderTrxId(ord) || 'N/A'}
-                          </span>
+                          </Badge>
                           {getOrderTrxId(ord) && (
                             <Button
                               type="button"
@@ -552,29 +555,29 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                             </Button>
                           )}
                         </div>
-                        <div className="text-[10px] text-muted-foreground mt-0.5">
+                        <div className="text-2xs text-muted-foreground mt-0.5">
                           Sender: <strong>{getOrderSenderPhone(ord) || 'N/A'}</strong> · {getOrderGatewayName(ord)}
                         </div>
                       </TableCell>
 
                       <TableCell className="whitespace-normal">
                         {isPending && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-warning/14 text-warning border border-warning/30 animate-pulse">
+                          <Badge variant="warning" >
                             <Clock className="w-3 h-3" />
                             <span>Pending for Advance</span>
-                          </span>
+                          </Badge>
                         )}
                         {isVerified && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-success/14 text-success border border-success/30">
+                          <Badge variant="success" >
                             <CheckCircle2 className="w-3 h-3 text-success" />
                             <span>Paid Advance</span>
-                          </span>
+                          </Badge>
                         )}
                         {isRejected && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-destructive/14 text-destructive border border-destructive/30">
+                          <Badge variant="destructive" >
                             <XCircle className="w-3 h-3 text-destructive" />
                             <span>TrxID Rejected</span>
-                          </span>
+                          </Badge>
                         )}
                       </TableCell>
 
@@ -628,10 +631,10 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                             </>
                           ) : (
                             <div className="flex items-center gap-1.5">
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-success/8 text-success border border-success/30">
+                              <Badge variant="success" >
                                 <CheckCircle2 className="w-3.5 h-3.5 text-success" />
                                 <span>Paid Advance</span>
-                              </span>
+                              </Badge>
                               <Button
                                 type="button"
                                 onClick={() => setSelectedOrderForAudit(ord)}
@@ -663,7 +666,7 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
           loading={loadingOrders}
           hideWhenEmpty
         />
-      </div>
+      </Card>
 
       {/* 5. Audit Details Modal */}
       {selectedOrderForAudit && (
@@ -703,7 +706,7 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                 <div className="flex justify-between items-center py-0.5">
                   <span className="text-muted-foreground font-medium">Transaction ID (TrxID):</span>
                   <div className="flex items-center gap-1.5">
-                    <strong className="text-primary font-mono text-sm font-black bg-primary/8 px-2.5 py-0.5 rounded border border-primary/30 select-all">
+                    <strong className="text-primary font-mono text-sm font-bold bg-primary/8 px-2.5 py-0.5 rounded border border-primary/30 select-all">
                       {getOrderTrxId(selectedOrderForAudit) || 'No TrxID Provided'}
                     </strong>
                     {getOrderTrxId(selectedOrderForAudit) && (
@@ -728,7 +731,7 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-muted-foreground font-medium">Paid Amount:</span>
-                  <strong className="text-success font-mono text-xs font-black">
+                  <strong className="text-success font-mono text-xs font-bold">
                     ৳{(selectedOrderForAudit.paid_amount || selectedOrderForAudit.advance_amount || 0).toLocaleString()}
                   </strong>
                 </div>
@@ -742,10 +745,10 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
 
               {canEdit && (
                 <div>
-                  <label className="block text-[11px] font-bold text-foreground mb-1">
+                  <Label htmlFor="advance-payment-orders-add-admin-audit-verification" className="block text-2xs font-bold text-foreground mb-1">
                     Add Admin Audit / Verification Note:
-                  </label>
-                  <Textarea
+                  </Label>
+                  <Textarea id="advance-payment-orders-add-admin-audit-verification"
                     rows={2}
                     value={auditNotes}
                     onChange={(e) => setAuditNotes(e.target.value)}
@@ -784,10 +787,10 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                   </Button>
                 ) : null
               ) : (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-success/8 text-success border border-success/30">
+                <Badge variant="success" >
                   <CheckCircle2 className="w-4 h-4 text-success" />
                   <span>Payment Verified</span>
-                </span>
+                </Badge>
               )}
             </div>
           </DialogContent>

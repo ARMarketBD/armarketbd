@@ -20,10 +20,11 @@ import {
   specialOfferService,
   DEFAULT_BRAND_BADGE_COLOR,
 } from '../../../services/specialOfferService';
-import { PRODUCTS } from '../../../data/mockData';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Textarea } from '../../ui/textarea';
+import { Card } from '../../ui/card';
+import { readableTextOn } from '../../../utils/readableText';
 
 interface SpecialOfferFormPageProps {
   initialOfferId?: string | null;
@@ -195,7 +196,7 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
       {/* 1. Header with Breadcrumb & Back Navigation */}
-      <div className="bg-card rounded-2xl sm:rounded-3xl p-5 sm:p-6 border border-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div className="flex items-center gap-3">
           <Button
             type="button"
@@ -215,7 +216,7 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
                 {initialOfferId ? 'Edit Special Offer' : 'Create Special Offer'}
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight font-display">
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight font-display">
               {initialOfferId ? 'Edit Special Offer Campaign' : 'Add Special Offer'}
             </h1>
           </div>
@@ -239,7 +240,7 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
             <span>{isSubmitting ? 'Saving & Syncing...' : initialOfferId ? 'Update & Live Sync' : 'Save Special Offer'}</span>
           </Button>
         </div>
-      </div>
+      </Card>
 
       {/* 2. Main Form Card */}
       <form onSubmit={handleSubmit} className="bg-card rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-border shadow-xs space-y-6">
@@ -253,7 +254,7 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
         {/* Section: Campaign Details */}
         <div className="space-y-4">
           <div className="border-b border-border pb-2">
-            <h2 className="text-sm font-black text-foreground flex items-center gap-2">
+            <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-primary" />
               <span>General Campaign Information</span>
             </h2>
@@ -261,10 +262,10 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-black text-foreground mb-1">
+              <label htmlFor="special-offer-form-campaign-name" className="block text-xs font-bold text-foreground mb-1">
                 Campaign Name <span className="text-destructive">*</span>
               </label>
-              <Input
+              <Input id="special-offer-form-campaign-name"
                 type="text"
                 value={campaignName}
                 onChange={(e) => setCampaignName(e.target.value)}
@@ -274,11 +275,11 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-black text-foreground mb-1">
+              <label htmlFor="special-offer-form-badge-text" className="block text-xs font-bold text-foreground mb-1">
                 Badge Text <span className="text-destructive">*</span>
               </label>
               <div className="relative">
-                <Input
+                <Input id="special-offer-form-badge-text"
                   type="text"
                   value={badgeText}
                   onChange={(e) => setBadgeText(e.target.value)}
@@ -295,17 +296,17 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
         {/* Section: Ultra-Slim Banner Image Upload Box with Strict Resolution Guide (Requirement #3) */}
         <div className="space-y-3">
           <div className="border-b border-border pb-2">
-            <h2 className="text-sm font-black text-foreground flex items-center gap-2">
+            <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
               <ImageIcon className="w-4 h-4 text-primary" />
               <span>Banner Creative Asset (Ultra-Slim Format)</span>
             </h2>
           </div>
 
-          <label className="block text-xs font-black text-foreground">
+          <label className="block text-xs font-bold text-foreground">
             Banner Image (Upload Creative) <span className="text-destructive">*</span>
           </label>
 
-          <input
+          <Input
             type="file"
             ref={fileInputRef}
             onChange={handleFileChange}
@@ -358,14 +359,14 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
 
                   {/* Preview overlay badge */}
                   <div
-                    className="absolute bottom-2 left-2 flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider text-white shadow-md"
-                    style={{ backgroundColor: badgeColor }}
+                    className="absolute bottom-2 left-2 flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider text-white shadow-md"
+                    style={{ backgroundColor: badgeColor, color: readableTextOn(badgeColor) }}
                   >
                     <span>{badgeText || 'SPECIAL OFFER'}</span>
                   </div>
                 </div>
 
-                <p className="text-[11px] font-semibold text-success flex items-center justify-center gap-1">
+                <p className="text-2xs font-semibold text-success flex items-center justify-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-success" />
                   Ultra-Slim Creative Image Loaded & Ready for Homepage Slider
                 </p>
@@ -392,7 +393,7 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
                   <span className="text-xs text-muted-foreground"> or drag and drop image here</span>
                 </div>
 
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-2xs text-muted-foreground">
                   Supports PNG, JPG, JPEG, WEBP (Max 5MB)
                 </p>
               </div>
@@ -415,7 +416,7 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
         {/* Section: Display Priority & Action Button */}
         <div className="space-y-4">
           <div className="border-b border-border pb-2">
-            <h2 className="text-sm font-black text-foreground flex items-center gap-2">
+            <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
               <Tag className="w-4 h-4 text-primary" />
               <span>Display Priority & Action Button</span>
             </h2>
@@ -423,11 +424,11 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-black text-foreground mb-1">
+              <label htmlFor="special-offer-form-sort-order-slider-position" className="block text-xs font-bold text-foreground mb-1">
                 Sort Order (Slider Position)
               </label>
               <div className="relative">
-                <Input
+                <Input id="special-offer-form-sort-order-slider-position"
                   type="number"
                   min="0"
                   value={sortOrder}
@@ -437,20 +438,20 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
                 />
                 <Hash className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
               </div>
-              <p className="text-[10px] text-muted-foreground mt-1">Lower numbers appear first in the homepage slider (0 is primary)</p>
+              <p className="text-2xs text-muted-foreground mt-1">Lower numbers appear first in the homepage slider (0 is primary)</p>
             </div>
 
             <div>
-              <label className="block text-xs font-black text-foreground mb-1">
+              <label htmlFor="special-offer-form-button-text-cta" className="block text-xs font-bold text-foreground mb-1">
                 Button Text (CTA)
               </label>
-              <Input
+              <Input id="special-offer-form-button-text-cta"
                 type="text"
                 value={ctaText}
                 onChange={(e) => setCtaText(e.target.value)}
                 placeholder="Shop Now"
               />
-              <p className="text-[10px] text-muted-foreground mt-1">Call to action pill label on the banner</p>
+              <p className="text-2xs text-muted-foreground mt-1">Call to action pill label on the banner</p>
             </div>
           </div>
         </div>
@@ -458,7 +459,7 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
         {/* Section: Campaign Dates */}
         <div className="space-y-4">
           <div className="border-b border-border pb-2">
-            <h2 className="text-sm font-black text-foreground flex items-center gap-2">
+            <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
               <Calendar className="w-4 h-4 text-primary" />
               <span>Promotional Schedule</span>
             </h2>
@@ -466,11 +467,11 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-black text-foreground mb-1">
+              <label htmlFor="special-offer-form-start-date" className="block text-xs font-bold text-foreground mb-1">
                 Start Date <span className="text-destructive">*</span>
               </label>
               <div className="relative">
-                <Input
+                <Input id="special-offer-form-start-date"
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
@@ -482,11 +483,11 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-black text-foreground mb-1">
+              <label htmlFor="special-offer-form-expiry-date" className="block text-xs font-bold text-foreground mb-1">
                 Expiry Date <span className="text-destructive">*</span>
               </label>
               <div className="relative">
-                <Input
+                <Input id="special-offer-form-expiry-date"
                   type="date"
                   value={expiryDate}
                   onChange={(e) => setExpiryDate(e.target.value)}
@@ -501,10 +502,10 @@ export const SpecialOfferFormPage: React.FC<SpecialOfferFormPageProps> = ({
 
         {/* Section: Description */}
         <div className="space-y-2">
-          <label className="block text-xs font-black text-foreground">
+          <label htmlFor="special-offer-form-description-promo-subtitle" className="block text-xs font-bold text-foreground">
             Description / Promo Subtitle
           </label>
-          <Textarea
+          <Textarea id="special-offer-form-description-promo-subtitle"
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}

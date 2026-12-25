@@ -22,6 +22,8 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { OtpInputBoxes } from '../components/OtpInputBoxes';
 import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
 
 export type SellerCategoryType = 'retailer' | 'wholesaler' | 'importer';
 
@@ -282,13 +284,13 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                 </svg>
               </div>
               <div>
-                <div className="text-[27px] font-extrabold leading-tight tracking-tight text-primary sm:text-[30px]">AR Market BD</div>
-                <div className="mt-1 text-[13px] font-semibold tracking-[0.16em] text-primary">Buy · Sell · Grow</div>
+                <div className="text-[27px] font-bold leading-tight tracking-tight text-primary sm:text-[30px]">AR Market BD</div>
+                <div className="mt-1 text-sm font-semibold tracking-[0.16em] text-primary">Buy · Sell · Grow</div>
               </div>
             </div>
 
             <div className="relative z-10 mt-16 max-w-[440px] sm:mt-20 lg:mt-24">
-              <h1 className="font-display text-[54px] font-black leading-[0.98] tracking-[-0.045em] text-foreground sm:text-[64px] lg:text-[70px]">
+              <h1 className="font-display text-[54px] font-bold leading-[0.98] tracking-[-0.045em] text-foreground sm:text-[64px] lg:text-[70px]">
                 Become a
                 <span className="mt-1 block text-[76px] leading-[0.98] text-primary sm:text-[88px] lg:text-[100px]">Seller</span>
               </h1>
@@ -331,8 +333,8 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                     <path d="M17 12V8h30v4" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
                   </svg>
                 </div>
-                <h2 className="font-display text-[32px] font-extrabold leading-tight tracking-tight text-foreground sm:text-[36px]">Seller Registration</h2>
-                <p className="mt-2 text-[16px] text-muted-foreground sm:text-[17px]">Fill in the details to start selling on AR Market BD</p>
+                <h2 className="font-display text-[32px] font-bold leading-tight tracking-tight text-foreground sm:text-[36px]">Seller Registration</h2>
+                <p className="mt-2 text-base text-muted-foreground sm:text-[17px]">Fill in the details to start selling on AR Market BD</p>
                 <div className="mx-auto mt-3 h-[2px] w-[82%] bg-gradient-to-r from-transparent via-primary/15 to-transparent" />
               </div>
 
@@ -376,10 +378,10 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                         <Building2 className="h-9 w-9" />
                       </div>
                       <div className="min-w-0 flex-1 px-5">
-                        <div className="text-[14px] font-bold text-foreground">
+                        <div className="text-sm font-bold text-foreground">
                           BUSINESS TYPE <span className="text-destructive">*</span>
                         </div>
-                        <div className="mt-1 text-[16px] font-semibold text-foreground">
+                        <div className="mt-1 text-base font-semibold text-foreground">
                           {currentCategory.key}
                         </div>
                       </div>
@@ -392,33 +394,33 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
 
                   {/* STORE NAME */}
                   <div>
-                    <label className="mb-2 block px-1 text-[14px] font-bold text-foreground">Store / Company Name <span className="text-destructive">*</span></label>
+                    <Label htmlFor="seller-register-store-company-name" className="mb-2 block px-1 text-sm font-bold text-foreground">Store / Company Name <span className="text-destructive">*</span></Label>
                     <div className="flex min-h-[76px] items-center overflow-hidden rounded-[28px] border border-primary/30 bg-muted/40 shadow-[0_2px_7px_rgba(0,90,80,0.04)] transition focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/10">
                       <div className="flex h-[74px] w-[82px] shrink-0 items-center justify-center rounded-[24px] bg-primary/14 text-primary"><Store className="h-9 w-9" /></div>
                       <div className="min-w-0 flex-1 px-5">
-                        <input type="text" required value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder="Enter Store or Company Name" className="w-full bg-transparent text-[16px] font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground" />
+                        <Input id="seller-register-store-company-name" type="text" required value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder="Enter Store or Company Name" className="h-auto border-0 px-0 shadow-none focus-visible:ring-0 dark:bg-transparent w-full bg-transparent text-base font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground" />
                       </div>
                     </div>
                   </div>
 
                   {/* OWNER NAME */}
                   <div>
-                    <label className="mb-2 block px-1 text-[14px] font-bold text-foreground">Owner Full Name <span className="text-destructive">*</span></label>
+                    <Label htmlFor="seller-register-owner-full-name" className="mb-2 block px-1 text-sm font-bold text-foreground">Owner Full Name <span className="text-destructive">*</span></Label>
                     <div className="flex min-h-[76px] items-center overflow-hidden rounded-[28px] border border-primary/30 bg-muted/40 shadow-[0_2px_7px_rgba(0,90,80,0.04)] transition focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/10">
                       <div className="flex h-[74px] w-[82px] shrink-0 items-center justify-center rounded-[24px] bg-primary/14 text-primary"><User className="h-9 w-9" /></div>
                       <div className="min-w-0 flex-1 px-5">
-                        <input type="text" required value={ownerName} onChange={(e) => setOwnerName(e.target.value)} placeholder="Enter Your Full Name" className="w-full bg-transparent text-[16px] font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground" />
+                        <Input id="seller-register-owner-full-name" type="text" required value={ownerName} onChange={(e) => setOwnerName(e.target.value)} placeholder="Enter Your Full Name" className="h-auto border-0 px-0 shadow-none focus-visible:ring-0 dark:bg-transparent w-full bg-transparent text-base font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground" />
                       </div>
                     </div>
                   </div>
 
                   {/* EMAIL */}
                   <div>
-                    <label className="mb-2 block px-1 text-[14px] font-bold text-foreground">Email Address <span className="text-destructive">*</span></label>
+                    <Label htmlFor="seller-register-email-address" className="mb-2 block px-1 text-sm font-bold text-foreground">Email Address <span className="text-destructive">*</span></Label>
                     <div className="flex min-h-[76px] items-center overflow-hidden rounded-[28px] border border-primary/30 bg-muted/40 shadow-[0_2px_7px_rgba(0,90,80,0.04)] transition focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/10">
                       <div className="flex h-[74px] w-[82px] shrink-0 items-center justify-center rounded-[24px] bg-primary/14 text-primary"><Mail className="h-9 w-9" /></div>
                       <div className="min-w-0 flex-1 px-5">
-                        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter Your Email Address" className="w-full bg-transparent text-[16px] font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground" />
+                        <Input id="seller-register-email-address" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter Your Email Address" className="h-auto border-0 px-0 shadow-none focus-visible:ring-0 dark:bg-transparent w-full bg-transparent text-base font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground" />
                       </div>
                     </div>
                   </div>
@@ -426,26 +428,26 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                   {/* MOBILE */}
                   <div>
                     <div className="mb-2 flex items-center justify-between px-1">
-                      <label className="text-[14px] font-bold text-foreground">Mobile Number <span className="text-destructive">*</span></label>
-                      <span className="text-[11px] font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
+                      <Label htmlFor="seller-register-mobile-number" className="text-sm font-bold text-foreground">Mobile Number <span className="text-destructive">*</span></Label>
+                      <span className="text-2xs font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
                     </div>
                     <div className="flex min-h-[76px] items-center overflow-hidden rounded-[28px] border border-primary/30 bg-muted/40 shadow-[0_2px_7px_rgba(0,90,80,0.04)] transition focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/10">
                       <div className="flex h-[74px] w-[82px] shrink-0 items-center justify-center rounded-[24px] bg-primary/14 text-primary"><Phone className="h-9 w-9" /></div>
                       <div className="flex min-w-0 flex-1 items-center gap-3 px-5">
-                        <span className="rounded-lg bg-muted px-2.5 py-1.5 text-[15px] font-bold text-primary">880</span>
-                        <input type="tel" required maxLength={10} value={phoneDigits} onChange={handlePhoneChange} placeholder="Enter Your Mobile Number" className="w-full min-w-0 bg-transparent text-[16px] font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground" />
+                        <span className="rounded-lg bg-muted px-2.5 py-1.5 text-base font-bold text-primary">880</span>
+                        <Input id="seller-register-mobile-number" type="tel" required maxLength={10} value={phoneDigits} onChange={handlePhoneChange} placeholder="Enter Your Mobile Number" className="h-auto border-0 px-0 shadow-none focus-visible:ring-0 dark:bg-transparent w-full min-w-0 bg-transparent text-base font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground" />
                       </div>
                     </div>
-                    <p className="mt-1.5 px-2 text-[11px] text-muted-foreground">Country code +880 is fixed. Enter the remaining 10 digits.</p>
+                    <p className="mt-1.5 px-2 text-2xs text-muted-foreground">Country code +880 is fixed. Enter the remaining 10 digits.</p>
                   </div>
 
                   {/* PASSWORD */}
                   <div>
-                    <label className="mb-2 block px-1 text-[14px] font-bold text-foreground">Set Password <span className="text-destructive">*</span></label>
+                    <Label htmlFor="seller-register-set-password" className="mb-2 block px-1 text-sm font-bold text-foreground">Set Password <span className="text-destructive">*</span></Label>
                     <div className="flex min-h-[76px] items-center overflow-hidden rounded-[28px] border border-primary/30 bg-muted/40 shadow-[0_2px_7px_rgba(0,90,80,0.04)] transition focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/10">
                       <div className="flex h-[74px] w-[82px] shrink-0 items-center justify-center rounded-[24px] bg-primary/14 text-primary"><Lock className="h-9 w-9" /></div>
                       <div className="min-w-0 flex-1 px-5">
-                        <input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Create a Password" className="w-full bg-transparent pr-2 text-[16px] font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground" />
+                        <Input id="seller-register-set-password" type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Create a Password" className="h-auto border-0 px-0 shadow-none focus-visible:ring-0 dark:bg-transparent w-full bg-transparent pr-2 text-base font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground" />
                       </div>
                       <Button type="button" onClick={() => setShowPassword(!showPassword)} variant="ghost" size="icon" className="mr-5" title={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff /> : <Eye />}</Button>
                     </div>
@@ -453,17 +455,17 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
 
                   {/* CONFIRM PASSWORD */}
                   <div>
-                    <label className="mb-2 block px-1 text-[14px] font-bold text-foreground">Confirm Password <span className="text-destructive">*</span></label>
+                    <Label htmlFor="seller-register-confirm-password" className="mb-2 block px-1 text-sm font-bold text-foreground">Confirm Password <span className="text-destructive">*</span></Label>
                     <div className="flex min-h-[76px] items-center overflow-hidden rounded-[28px] border border-primary/30 bg-muted/40 shadow-[0_2px_7px_rgba(0,90,80,0.04)] transition focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/10">
                       <div className="flex h-[74px] w-[82px] shrink-0 items-center justify-center rounded-[24px] bg-primary/14 text-primary"><Lock className="h-9 w-9" /></div>
                       <div className="min-w-0 flex-1 px-5">
-                        <input type={showConfirmPassword ? 'text' : 'password'} required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Confirm Your Password" className="w-full bg-transparent pr-2 text-[16px] font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground" />
+                        <Input id="seller-register-confirm-password" type={showConfirmPassword ? 'text' : 'password'} required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Confirm Your Password" className="h-auto border-0 px-0 shadow-none focus-visible:ring-0 dark:bg-transparent w-full bg-transparent pr-2 text-base font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground" />
                       </div>
                       <Button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} variant="ghost" size="icon" className="mr-5" title={showConfirmPassword ? 'Hide password' : 'Show password'}>{showConfirmPassword ? <EyeOff /> : <Eye />}</Button>
                     </div>
                   </div>
 
-                  <p className="px-2 text-[11px] leading-5 text-muted-foreground">Use at least 8 characters with uppercase, lowercase, number and special character.</p>
+                  <p className="px-2 text-2xs leading-5 text-muted-foreground">Use at least 8 characters with uppercase, lowercase, number and special character.</p>
 
                   <Button type="submit" disabled={isSubmitting || !isPasswordValid} size="sm" className="w-full">
                     {isSubmitting ? 'Verifying & Registering...' : <><ShieldCheck className="h-7 w-7" /> Verify & Register <ArrowRight className="h-7 w-7" /></>}
@@ -471,7 +473,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                 </form>
               )}
 
-              <div className="mt-7 flex items-center justify-center gap-3 border-t border-border pt-5 text-center text-[13px] text-muted-foreground">
+              <div className="mt-7 flex items-center justify-center gap-3 border-t border-border pt-5 text-center text-sm text-muted-foreground">
                 <ShieldCheck className="h-6 w-6 shrink-0 text-primary" />
                 <span>Your information is secure with us</span>
               </div>

@@ -31,10 +31,14 @@ import { PaginationControl } from '../../PaginationControl';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 import { Button } from '../../ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 import { cn } from '../../../lib/utils';
 import { Input } from '../../ui/input';
 import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../../ui/empty';
 
 function getKycDocumentUrl(url: string | undefined, variant: 'thumb' | 'full'): string {
   if (!url || typeof url !== 'string') return '';
@@ -58,7 +62,6 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
   const [loading, setLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
-  
   // Tabs & Filters
   const [activeRoleTab, setActiveRoleTab] = useState<RoleTab>('Retailer');
   const [filterStatus, setFilterStatus] = useState<StatusFilter>('all');
@@ -152,15 +155,15 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
-            <span className="text-[10px] uppercase font-extrabold tracking-wider text-primary bg-primary/8 px-2.5 py-0.5 rounded-full border border-primary/30 flex items-center gap-1.5">
+            <Badge variant="soft" >
               <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse"></span>
               Merchant Verification Pipeline
-            </span>
+            </Badge>
           </div>
-          <h2 className="text-xl font-black text-foreground tracking-tight flex items-center gap-2 font-display">
+          <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2 font-display">
             <BadgeCheck className="w-6 h-6 text-primary" />
             Verification Hub
           </h2>
@@ -179,12 +182,12 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
             <span>Refresh Queue</span>
           </Button>
         </div>
-      </div>
+      </Card>
 
       {/* Role-Based Category Tabs & Filters */}
       <div className="space-y-3">
         {/* 3 Category Section Tabs */}
-        <div className="bg-card rounded-2xl p-1.5 border border-border shadow-xs flex flex-wrap items-center gap-1.5">
+        <Card className="p-1.5 flex flex-wrap items-center gap-1.5 flex-row overflow-visible">
           <Button
             type="button"
             onClick={() => setActiveRoleTab('Retailer')}
@@ -193,8 +196,8 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
             <Store data-icon="inline-start" />
             <span>Retailers</span>
             <span
-              className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold ${
-                activeRoleTab === 'Retailer' ? 'bg-white/20 text-white' : 'bg-accent text-foreground'
+              className={`text-2xs px-2 py-0.5 rounded-full font-bold ${
+                activeRoleTab === 'Retailer' ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-accent text-foreground'
               }`}
             >
               {retailerCount}
@@ -209,8 +212,8 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
             <Building2 data-icon="inline-start" />
             <span>Wholesalers</span>
             <span
-              className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold ${
-                activeRoleTab === 'Wholesaler' ? 'bg-white/20 text-white' : 'bg-accent text-foreground'
+              className={`text-2xs px-2 py-0.5 rounded-full font-bold ${
+                activeRoleTab === 'Wholesaler' ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-accent text-foreground'
               }`}
             >
               {wholesalerCount}
@@ -225,8 +228,8 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
             <Globe2 data-icon="inline-start" />
             <span>Importers</span>
             <span
-              className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold ${
-                activeRoleTab === 'Importer' ? 'bg-white/20 text-white' : 'bg-accent text-foreground'
+              className={`text-2xs px-2 py-0.5 rounded-full font-bold ${
+                activeRoleTab === 'Importer' ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-accent text-foreground'
               }`}
             >
               {importerCount}
@@ -241,17 +244,17 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
             <Package data-icon="inline-start" />
             <span>All Submissions</span>
             <span
-              className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold ${
-                activeRoleTab === 'all' ? 'bg-white/20 text-white' : 'bg-accent text-foreground'
+              className={`text-2xs px-2 py-0.5 rounded-full font-bold ${
+                activeRoleTab === 'all' ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-accent text-foreground'
               }`}
             >
               {allCount}
             </span>
           </Button>
-        </div>
+        </Card>
 
         {/* Search and Status Dropdown Bar */}
-        <div className="bg-card rounded-2xl p-4 border border-border shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+        <Card className="p-4 flex flex-col sm:flex-row items-center justify-between gap-3 overflow-visible">
           {/* Search Box */}
           <div className="relative w-full sm:w-72">
             <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5" />
@@ -263,7 +266,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
               className="pl-9"
             />
             {searchQuery && (
-              <Button
+              <Button aria-label="Clear"
                 type="button"
                 onClick={() => setSearchQuery('')}
                 variant="ghost" size="icon" className="absolute right-2.5 top-2.5"
@@ -290,28 +293,31 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
               <NativeSelectOption value="suspended">Suspended</NativeSelectOption>
             </NativeSelect>
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* Sellers Queue List */}
       {loading ? (
-        <div className="py-16 text-center text-xs text-muted-foreground bg-card rounded-2xl border border-border">
+        <Card className="block py-16 text-center text-xs text-muted-foreground gap-0 overflow-visible">
           <RefreshCw className="w-7 h-7 text-primary animate-spin mx-auto mb-2" />
           Loading verification audit queue...
-        </div>
+        </Card>
       ) : filteredSellers.length === 0 ? (
         /* NO AUDIT RECORDS FOUND State */
-        <div className="bg-card rounded-2xl border border-border p-12 text-center shadow-xs">
-          <div className="w-16 h-16 rounded-2xl bg-primary/8 text-primary border border-primary/20 flex items-center justify-center mx-auto mb-3.5 shadow-2xs">
-            <ShieldAlert className="w-8 h-8 text-primary" />
-          </div>
-          <h3 className="text-sm font-black text-foreground tracking-wider uppercase font-mono">
+        <Empty className="bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<ShieldAlert />
+</EmptyMedia>
+<EmptyTitle>
             NO AUDIT RECORDS FOUND
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1.5 max-w-md mx-auto">
+          </EmptyTitle>
+<EmptyDescription>
             No merchant verification records match the selected {activeRoleTab !== 'all' ? `"${activeRoleTab}" role` : 'criteria'}. New KYC submissions will appear here in real time.
-          </p>
-          {(searchQuery || filterStatus !== 'all' || activeRoleTab !== 'all') && (
+          </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+{(searchQuery || filterStatus !== 'all' || activeRoleTab !== 'all') && (
             <Button
               type="button"
               onClick={() => {
@@ -325,7 +331,8 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
               <span>Reset All Filters</span>
             </Button>
           )}
-        </div>
+</EmptyContent>
+</Empty>
       ) : (
         <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4">
@@ -359,17 +366,17 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-bold text-foreground text-sm">{seller.store_name || seller.name}</h3>
                         {seller.shop_id && (
-                          <span className="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-md bg-foreground text-background/85 border border-primary/30 shadow-2xs">
+                          <span className="text-2xs font-mono font-bold px-2 py-0.5 rounded-md bg-foreground text-background/85 border border-primary/30 shadow-2xs">
                             Shop ID: {seller.shop_id}
                           </span>
                         )}
                         {seller.business_type && (
-                          <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-primary/8 text-primary border border-primary/30">
+                          <Badge variant="soft" >
                             {seller.business_type}
-                          </span>
+                          </Badge>
                         )}
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          className={`text-2xs font-bold px-2 py-0.5 rounded-full ${
                             isPending
                               ? 'bg-warning/14 text-warning border border-warning/30'
                               : isApproved
@@ -382,9 +389,9 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                           {seller.seller_status ? seller.seller_status.toUpperCase() : 'UNVERIFIED'}
                         </span>
                         {seller.is_verified && (
-                          <span className="text-[10px] font-semibold text-success bg-success/8 px-1.5 py-0.2 rounded border border-success/30 flex items-center gap-1">
+                          <Badge variant="success" >
                             <ShieldCheck className="w-3 h-3 text-success" /> Email Verified
-                          </span>
+                          </Badge>
                         )}
                       </div>
 
@@ -414,12 +421,12 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                       {/* KYC Document Previews */}
                       {seller.kyc_data && (
                         <div className="pt-2 flex flex-wrap items-center gap-1.5">
-                          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                          <span className="text-2xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
                             <FileCheck2 className="w-3 h-3 text-primary" />
                             Documents:
                           </span>
                           {seller.kyc_data.nid_front_url && getKycDocumentUrl(seller.kyc_data.nid_front_url, 'thumb') && (
-                            <button
+                            <Button variant="plain" size="plain"
                               type="button"
                               onClick={() =>
                                 setPreviewDoc({
@@ -428,7 +435,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                                   sellerName: seller.name,
                                 })
                               }
-                              className="text-[10px] font-bold px-2 py-0.5 rounded bg-primary/8 text-primary hover:bg-primary/14 border border-primary/30 transition-colors flex items-center gap-1 cursor-pointer"
+                              className="text-2xs font-bold px-2 py-0.5 rounded bg-primary/8 text-primary hover:bg-primary/14 border border-primary/30 transition-colors flex items-center gap-1 cursor-pointer"
                             >
                               <img
                                 src={getKycDocumentUrl(seller.kyc_data.nid_front_url, 'thumb')}
@@ -439,10 +446,10 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                               />
                               <Eye className="w-2.5 h-2.5" />
                               NID Front
-                            </button>
+                            </Button>
                           )}
                           {seller.kyc_data.nid_back_url && getKycDocumentUrl(seller.kyc_data.nid_back_url, 'thumb') && (
-                            <button
+                            <Button variant="plain" size="plain"
                               type="button"
                               onClick={() =>
                                 setPreviewDoc({
@@ -451,7 +458,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                                   sellerName: seller.name,
                                 })
                               }
-                              className="text-[10px] font-bold px-2 py-0.5 rounded bg-primary/8 text-primary hover:bg-primary/14 border border-primary/30 transition-colors flex items-center gap-1 cursor-pointer"
+                              className="text-2xs font-bold px-2 py-0.5 rounded bg-primary/8 text-primary hover:bg-primary/14 border border-primary/30 transition-colors flex items-center gap-1 cursor-pointer"
                             >
                               <img
                                 src={getKycDocumentUrl(seller.kyc_data.nid_back_url, 'thumb')}
@@ -462,10 +469,10 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                               />
                               <Eye className="w-2.5 h-2.5" />
                               NID Back
-                            </button>
+                            </Button>
                           )}
                           {seller.kyc_data.trade_license_url && getKycDocumentUrl(seller.kyc_data.trade_license_url, 'thumb') && (
-                            <button
+                            <Button variant="plain" size="plain"
                               type="button"
                               onClick={() =>
                                 setPreviewDoc({
@@ -474,7 +481,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                                   sellerName: seller.name,
                                 })
                               }
-                              className="text-[10px] font-bold px-2 py-0.5 rounded bg-warning/8 text-warning hover:bg-warning/14 border border-warning/30 transition-colors flex items-center gap-1 cursor-pointer"
+                              className="text-2xs font-bold px-2 py-0.5 rounded bg-warning/8 text-warning hover:bg-warning/14 border border-warning/30 transition-colors flex items-center gap-1 cursor-pointer"
                             >
                               <img
                                 src={getKycDocumentUrl(seller.kyc_data.trade_license_url, 'thumb')}
@@ -485,10 +492,10 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                               />
                               <Eye className="w-2.5 h-2.5" />
                               Trade License
-                            </button>
+                            </Button>
                           )}
                           {seller.kyc_data.photo_url && getKycDocumentUrl(seller.kyc_data.photo_url, 'thumb') && (
-                            <button
+                            <Button variant="plain" size="plain"
                               type="button"
                               onClick={() =>
                                 setPreviewDoc({
@@ -497,7 +504,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                                   sellerName: seller.name,
                                 })
                               }
-                              className="text-[10px] font-bold px-2 py-0.5 rounded bg-info/8 text-info hover:bg-info/14 border border-info/30 transition-colors flex items-center gap-1 cursor-pointer"
+                              className="text-2xs font-bold px-2 py-0.5 rounded bg-info/8 text-info hover:bg-info/14 border border-info/30 transition-colors flex items-center gap-1 cursor-pointer"
                             >
                               <img
                                 src={getKycDocumentUrl(seller.kyc_data.photo_url, 'thumb')}
@@ -508,7 +515,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                               />
                               <Eye className="w-2.5 h-2.5" />
                               Photo
-                            </button>
+                            </Button>
                           )}
                         </div>
                       )}
@@ -518,7 +525,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                   {/* Actions & Metrics */}
                   <div className="flex flex-wrap items-center gap-3 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-border relative">
                     <div className="text-right mr-2 hidden sm:block">
-                      <span className="text-[11px] text-muted-foreground block">Catalog Volume</span>
+                      <span className="text-2xs text-muted-foreground block">Catalog Volume</span>
                       <span className="text-xs font-bold text-foreground">
                         {seller.productCount ?? 0} Products · ৳{(seller.totalSalesAmount ?? 0).toFixed(2)}
                       </span>
@@ -537,114 +544,98 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
 
                     {/* 3-Dot Actions Dropdown Menu */}
                     <div className="relative">
-                      <Button
+                      <DropdownMenu modal={false} open={openDropdownId === seller.id} onOpenChange={(open) => setOpenDropdownId(open ? seller.id : null)}>
+<DropdownMenuTrigger asChild>
+<Button
                         type="button"
-                        onClick={() => setOpenDropdownId(openDropdownId === seller.id ? null : seller.id)}
                         variant="outline" size="icon" aria-label="Merchant Actions (3-Dot)"
                         title="Merchant Actions (3-Dot)"
                       >
                         <MoreVertical />
                       </Button>
+</DropdownMenuTrigger>
 
-                      {openDropdownId === seller.id && (
-                        <>
-                          <div
-                            className="fixed inset-0 z-40"
-                            onClick={() => setOpenDropdownId(null)}
-                          />
-                          <div className="absolute right-0 mt-2 w-56 bg-card rounded-2xl shadow-xl border border-border py-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                            <div className="px-3 py-1.5 text-[10px] font-bold text-muted-foreground uppercase border-b border-border">
+                      <DropdownMenuContent align="end" className="w-56 py-1.5">
+                            <div className="px-3 py-1.5 text-2xs font-bold text-muted-foreground uppercase border-b border-border">
                               Audit Status Actions
                             </div>
 
-                            <Button
-                              type="button"
-                              onClick={() => {
+                            <DropdownMenuItem
+                              onSelect={() => {
                                 setOpenDropdownId(null);
                                 setKycModalSeller(seller);
                               }}
-                              variant="outline" className="w-full justify-start"
                             >
                               <FileCheck2 data-icon="inline-start" />
                               <span>View KYC Documents</span>
-                            </Button>
+                            </DropdownMenuItem>
 
                             {canEdit && (
                               <>
-                                <Button
-                                  type="button"
+                                <DropdownMenuItem
                                   disabled={actionLoadingId === seller.id}
-                                  onClick={() => {
+                                  onSelect={() => {
                                     setOpenDropdownId(null);
                                     handleUpdateStatus(seller.id, seller.name, 'approved');
                                   }}
-                                  variant="ghost" className="w-full justify-start"
                                 >
                                   <CheckCircle data-icon="inline-start" />
                                   <span>Approved</span>
-                                </Button>
+                                </DropdownMenuItem>
 
-                                <Button
-                                  type="button"
+                                <DropdownMenuItem
                                   disabled={actionLoadingId === seller.id}
-                                  onClick={() => {
+                                  onSelect={() => {
                                     setOpenDropdownId(null);
                                     handleUpdateStatus(seller.id, seller.name, 'need_docs');
                                   }}
-                                  variant="ghost" className="w-full justify-start"
                                 >
                                   <AlertCircle data-icon="inline-start" />
                                   <span>Need Docs</span>
-                                </Button>
+                                </DropdownMenuItem>
 
-                                <Button
-                                  type="button"
+                                <DropdownMenuItem
                                   disabled={actionLoadingId === seller.id}
-                                  onClick={() => {
+                                  onSelect={() => {
                                     setOpenDropdownId(null);
                                     handleUpdateStatus(seller.id, seller.name, 'rejected');
                                   }}
-                                  variant="destructive" className="w-full justify-start"
+                                  variant="destructive" 
                                 >
                                   <XCircle data-icon="inline-start" />
                                   <span>Rejected</span>
-                                </Button>
+                                </DropdownMenuItem>
 
                                 {seller.seller_status === 'suspended' ? (
-                                  <Button
-                                    type="button"
+                                  <DropdownMenuItem
                                     disabled={actionLoadingId === seller.id}
-                                    onClick={() => {
+                                    onSelect={() => {
                                       setOpenDropdownId(null);
                                       handleUpdateStatus(seller.id, seller.name, 'pending');
                                     }}
-                                    variant="outline" className="w-full justify-start"
                                   >
                                     <Unlock data-icon="inline-start" />
                                     <span>Unsuspend Account</span>
-                                  </Button>
+                                  </DropdownMenuItem>
                                 ) : (
-                                  <Button
-                                    type="button"
+                                  <DropdownMenuItem
                                     disabled={actionLoadingId === seller.id}
-                                    onClick={() => {
+                                    onSelect={() => {
                                       setOpenDropdownId(null);
                                       handleUpdateStatus(seller.id, seller.name, 'suspended');
                                     }}
-                                    variant="outline" className="w-full justify-start"
                                   >
                                     <Lock data-icon="inline-start" />
                                     <span>Suspended</span>
-                                  </Button>
+                                  </DropdownMenuItem>
                                 )}
 
-                                <div className="px-3 pt-2 pb-1 text-[10px] font-bold text-primary uppercase">
+                                <div className="px-3 pt-2 pb-1 text-2xs font-bold text-primary uppercase">
                                   Role Transfer
                                 </div>
 
-                                <Button
-                                  type="button"
-                                  onClick={async () => {
+                                <DropdownMenuItem
+                                  onSelect={async () => {
                                     setOpenDropdownId(null);
                                     setActionLoadingId(seller.id);
                                     const res = await adminApi.transferSellerRole(seller.id, 'Retailer');
@@ -656,18 +647,16 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                                     }
                                     setActionLoadingId(null);
                                   }}
-                                  variant="ghost" className="w-full justify-between"
                                 >
                                   <span className="flex items-center gap-2">
                                     <Store className="w-3.5 h-3.5 text-primary" />
                                     <span>Retailer (RTL-)</span>
                                   </span>
                                   {seller.business_type === 'Retailer' && <CheckCircle className="w-3 h-3 text-primary" />}
-                                </Button>
+                                </DropdownMenuItem>
 
-                                <Button
-                                  type="button"
-                                  onClick={async () => {
+                                <DropdownMenuItem
+                                  onSelect={async () => {
                                     setOpenDropdownId(null);
                                     setActionLoadingId(seller.id);
                                     const res = await adminApi.transferSellerRole(seller.id, 'Wholesaler');
@@ -679,18 +668,16 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                                     }
                                     setActionLoadingId(null);
                                   }}
-                                  variant="ghost" className="w-full justify-between"
                                 >
                                   <span className="flex items-center gap-2">
                                     <Building2 className="w-3.5 h-3.5 text-primary" />
                                     <span>Wholesaler (WHS-)</span>
                                   </span>
                                   {seller.business_type === 'Wholesaler' && <CheckCircle className="w-3 h-3 text-primary" />}
-                                </Button>
+                                </DropdownMenuItem>
 
-                                <Button
-                                  type="button"
-                                  onClick={async () => {
+                                <DropdownMenuItem
+                                  onSelect={async () => {
                                     setOpenDropdownId(null);
                                     setActionLoadingId(seller.id);
                                     const res = await adminApi.transferSellerRole(seller.id, 'Importer');
@@ -702,19 +689,17 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                                     }
                                     setActionLoadingId(null);
                                   }}
-                                  variant="ghost" className="w-full justify-between"
                                 >
                                   <span className="flex items-center gap-2">
                                     <Globe2 className="w-3.5 h-3.5 text-primary" />
                                     <span>Importer (IMP-)</span>
                                   </span>
                                   {seller.business_type === 'Importer' && <CheckCircle className="w-3 h-3 text-primary" />}
-                                </Button>
+                                </DropdownMenuItem>
                               </>
                             )}
-                          </div>
-                        </>
-                      )}
+                          </DropdownMenuContent>
+</DropdownMenu>
                     </div>
                   </div>
                 </div>
@@ -722,7 +707,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
             );
           })}
         </div>
-        <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+        <Card className="block overflow-hidden gap-0 py-0">
           <PaginationControl
             page={sellerVerificationPagination.page}
             pageSize={sellerVerificationPagination.pageSize}
@@ -735,7 +720,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
             hideWhenEmpty
             className="border-t-0"
           />
-        </div>
+        </Card>
         </div>
       )}
 
@@ -753,7 +738,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                 <DialogTitle className="font-bold text-sm text-background/85">{previewDoc.title}</DialogTitle>
                 <p className="text-xs text-background/65">Merchant: {previewDoc.sellerName}</p>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setPreviewDoc(null)}
                 variant="ghost" size="icon-xs"
@@ -794,7 +779,6 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
             onInteractOutside={(e) => e.preventDefault()}
             className="p-0 sm:max-w-4xl max-h-[92vh] flex flex-col overflow-hidden gap-0"
           >
-            
             {/* Modal Header */}
             <div className="p-4 sm:p-5 bg-foreground text-background flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
@@ -807,7 +791,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                       {kycModalSeller.store_name || kycModalSeller.name}
                     </DialogTitle>
                     {kycModalSeller.shop_id && (
-                      <span className="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded bg-foreground text-background/85 border border-primary/30">
+                      <span className="text-2xs font-mono font-bold px-2 py-0.5 rounded bg-foreground text-background/85 border border-primary/30">
                         {kycModalSeller.shop_id}
                       </span>
                     )}
@@ -817,7 +801,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                   </p>
                 </div>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setKycModalSeller(null)}
                 variant="secondary" size="icon"
@@ -829,11 +813,11 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
             {/* Modal Body - Grid of Documents */}
             <div className="p-4 sm:p-6 bg-muted flex-1 overflow-y-auto space-y-4">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-black text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                <h4 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
                   <FileCheck2 className="w-4 h-4 text-primary" />
                   <span>Submitted Verification Documents</span>
                 </h4>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-2xs text-muted-foreground">
                   Submitted on {kycModalSeller.kyc_data?.submitted_at ? new Date(kycModalSeller.kyc_data.submitted_at).toLocaleDateString() : 'N/A'}
                 </span>
               </div>
@@ -846,7 +830,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                 return (
                   <div className={`grid grid-cols-1 sm:grid-cols-2 ${isRetailer ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-4`}>
                     {/* NID Front */}
-                    <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-xs flex flex-col">
+                    <Card className="overflow-hidden flex flex-col gap-0 py-0">
                       <div className="p-3 bg-muted border-b border-border flex items-center justify-between">
                         <span className="text-xs font-bold text-foreground">National ID (Front)</span>
                         <div className="flex items-center gap-1.5">
@@ -856,7 +840,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                                 href={getKycDocumentUrl(kycModalSeller.kyc_data.nid_front_url, 'full')}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-card text-foreground hover:bg-muted border border-border transition-colors"
+                                className="px-2.5 py-1 text-2xs font-bold rounded-lg bg-card text-foreground hover:bg-muted border border-border transition-colors"
                               >
                                 Open in New Tab
                               </a>
@@ -886,10 +870,10 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                           <span className="text-xs text-muted-foreground italic">Not Uploaded</span>
                         )}
                       </div>
-                    </div>
+                    </Card>
 
                     {/* NID Back */}
-                    <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-xs flex flex-col">
+                    <Card className="overflow-hidden flex flex-col gap-0 py-0">
                       <div className="p-3 bg-muted border-b border-border flex items-center justify-between">
                         <span className="text-xs font-bold text-foreground">National ID (Back)</span>
                         <div className="flex items-center gap-1.5">
@@ -899,7 +883,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                                 href={getKycDocumentUrl(kycModalSeller.kyc_data.nid_back_url, 'full')}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-card text-foreground hover:bg-muted border border-border transition-colors"
+                                className="px-2.5 py-1 text-2xs font-bold rounded-lg bg-card text-foreground hover:bg-muted border border-border transition-colors"
                               >
                                 Open in New Tab
                               </a>
@@ -929,10 +913,10 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                           <span className="text-xs text-muted-foreground italic">Not Uploaded</span>
                         )}
                       </div>
-                    </div>
+                    </Card>
 
                     {/* Applicant Photograph */}
-                    <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-xs flex flex-col">
+                    <Card className="overflow-hidden flex flex-col gap-0 py-0">
                       <div className="p-3 bg-muted border-b border-border flex items-center justify-between">
                         <span className="text-xs font-bold text-foreground">Applicant Photograph</span>
                         <div className="flex items-center gap-1.5">
@@ -942,7 +926,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                                 href={getKycDocumentUrl(kycModalSeller.kyc_data.photo_url, 'full')}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-card text-foreground hover:bg-muted border border-border transition-colors"
+                                className="px-2.5 py-1 text-2xs font-bold rounded-lg bg-card text-foreground hover:bg-muted border border-border transition-colors"
                               >
                                 Open in New Tab
                               </a>
@@ -972,11 +956,11 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                           <span className="text-xs text-muted-foreground italic">Not Uploaded</span>
                         )}
                       </div>
-                    </div>
+                    </Card>
 
                     {/* Trade License (Hidden for Retailer, Shown for Wholesaler & Importer) */}
                     {!isRetailer && (
-                      <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-xs flex flex-col">
+                      <Card className="overflow-hidden flex flex-col gap-0 py-0">
                         <div className="p-3 bg-muted border-b border-border flex items-center justify-between">
                           <span className="text-xs font-bold text-foreground">Trade License Document</span>
                           <div className="flex items-center gap-1.5">
@@ -986,7 +970,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                                   href={getKycDocumentUrl(kycModalSeller.kyc_data.trade_license_url, 'full')}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-card text-foreground hover:bg-muted border border-border transition-colors"
+                                  className="px-2.5 py-1 text-2xs font-bold rounded-lg bg-card text-foreground hover:bg-muted border border-border transition-colors"
                                 >
                                   Open in New Tab
                                 </a>
@@ -1016,21 +1000,21 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                             <span className="text-xs text-muted-foreground italic">Not Uploaded</span>
                           )}
                         </div>
-                      </div>
+                      </Card>
                     )}
                   </div>
                 );
               })()}
 
               {/* Submitted Address Information Section */}
-              <div className="bg-card rounded-2xl border border-border p-4 shadow-xs space-y-3 mt-4">
-                <h4 className="text-xs font-black text-foreground uppercase tracking-wider flex items-center gap-1.5 border-b border-border pb-2">
+              <Card className="block p-4 space-y-3 mt-4 gap-0 overflow-visible">
+                <h4 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5 border-b border-border pb-2">
                   <MapPin className="w-4 h-4 text-primary" />
                   <span>Submitted Address Information</span>
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="p-3 bg-muted rounded-xl border border-border space-y-1">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
+                    <span className="text-2xs font-bold text-muted-foreground uppercase tracking-wider block">
                       Present Address
                     </span>
                     <p className="text-xs font-semibold text-foreground leading-relaxed">
@@ -1038,7 +1022,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                     </p>
                   </div>
                   <div className="p-3 bg-muted rounded-xl border border-border space-y-1">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
+                    <span className="text-2xs font-bold text-muted-foreground uppercase tracking-wider block">
                       Permanent Address
                     </span>
                     <p className="text-xs font-semibold text-foreground leading-relaxed">
@@ -1046,7 +1030,7 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
                     </p>
                   </div>
                 </div>
-              </div>
+              </Card>
             </div>
 
             {/* Modal Footer - Quick Verification Action Buttons */}
@@ -1128,9 +1112,11 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
 
       {/* Zoom Image Lightbox */}
       {zoomImageUrl && (
-        <div className="fixed inset-0 z-60 bg-black/90 flex items-center justify-center p-4">
+        <Dialog open onOpenChange={(open) => !open && setZoomImageUrl(null)}>
+        <DialogContent showCloseButton={false} aria-describedby={undefined} className="flex items-center justify-center top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 rounded-none bg-transparent p-4 ring-0 sm:max-w-none">
+        <DialogTitle className="sr-only">Document</DialogTitle>
           <div className="relative max-w-5xl w-full max-h-[90vh] flex flex-col items-center">
-            <Button
+            <Button aria-label="Close"
               type="button"
               onClick={() => setZoomImageUrl(null)}
               variant="ghost" size="icon" className="absolute -top-12 right-0 rounded-full"
@@ -1146,7 +1132,8 @@ export const SellerVerificationView: React.FC<SellerVerificationViewProps> = ({ 
               />
             )}
           </div>
-        </div>
+        </DialogContent>
+        </Dialog>
       )}
     </div>
   );

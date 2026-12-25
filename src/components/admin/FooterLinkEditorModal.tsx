@@ -24,6 +24,8 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { Card } from '../ui/card';
+import { Spinner } from '../ui/spinner';
 
 interface FooterLinkEditorModalProps {
   isOpen: boolean;
@@ -320,7 +322,7 @@ export const FooterLinkEditorModal: React.FC<FooterLinkEditorModalProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">
             <span>Quick routes:</span>
             {[
               { label: '/about', path: '/about' },
@@ -366,7 +368,7 @@ export const FooterLinkEditorModal: React.FC<FooterLinkEditorModalProps> = ({
               </Button>
             </div>
 
-            <div className="rounded-xl border border-border overflow-hidden bg-card focus-within:border-primary focus-within:ring-1 focus-within:ring-ring">
+            <Card className="block overflow-hidden focus-within:border-primary focus-within:ring-1 focus-within:ring-ring gap-0 py-0">
               {/* Formatting Toolbar */}
               <div
                 className="flex flex-wrap items-center gap-1 px-2.5 py-2 bg-muted border-b border-border"
@@ -477,8 +479,8 @@ export const FooterLinkEditorModal: React.FC<FooterLinkEditorModalProps> = ({
                   className="min-h-[180px] max-h-[300px] overflow-y-auto p-3.5 text-xs sm:text-sm text-foreground leading-relaxed focus:outline-none [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-foreground [&_h2]:mb-2 [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mb-2"
                 />
               )}
-            </div>
-            <p className="text-[11px] text-muted-foreground">
+            </Card>
+            <p className="text-2xs text-muted-foreground">
               All formatting is sanitized automatically before saving. Internal routes (such as{' '}
               <code className="font-mono text-foreground">/privacy-policy</code>) render this title and details when clicked from the footer.
             </p>
@@ -508,7 +510,7 @@ export const FooterLinkEditorModal: React.FC<FooterLinkEditorModalProps> = ({
                 type="submit"
                 disabled={saving}
               >
-                {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {saving && <Spinner className="w-3.5 h-3.5" />}
                 <span>{mode === 'edit' ? 'Update Link & Page' : 'Add Link & Page'}</span>
               </Button>
             </div>

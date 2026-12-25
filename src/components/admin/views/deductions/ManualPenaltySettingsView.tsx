@@ -20,6 +20,8 @@ import { NativeSelect, NativeSelectOption } from '../../../ui/native-select';
 import { Textarea } from '../../../ui/textarea';
 import { Button } from '../../../ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../../../ui/dialog';
+import { Card } from '../../../ui/card';
+import { Label } from '../../../ui/label';
 
 interface ManualPenaltySettingsViewProps {
   onShowToast: (msg: string) => void;
@@ -193,7 +195,7 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-extrabold text-foreground tracking-tight">
+        <h2 className="text-xl font-bold text-foreground tracking-tight">
           Manual Penalty Deduction
         </h2>
         <p className="text-xs text-muted-foreground mt-0.5">
@@ -216,7 +218,7 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
                 onChange={(e) => setSellerSearch(e.target.value)}
                 placeholder="Filter seller list by Store Name, Shop ID, Owner, or Phone..."
               />
-              <NativeSelect
+              <NativeSelect aria-label="-- Select Seller --"
                 value={selectedSellerId}
                 onChange={(e) => setSelectedSellerId(e.target.value)}
                 required
@@ -232,8 +234,8 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
             </div>
 
             <div>
-              <label className="block font-bold text-foreground mb-1">Seller ID (Auto-filled)</label>
-              <Input
+              <Label htmlFor="manual-penalty-settings-seller-id-auto-filled" className="block font-bold text-foreground mb-1">Seller ID (Auto-filled)</Label>
+              <Input id="manual-penalty-settings-seller-id-auto-filled"
                 type="text"
                 readOnly
                 value={selectedSeller ? `${selectedSeller.shopId} (${selectedSeller.id})` : ''}
@@ -243,8 +245,8 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
             </div>
 
             <div>
-              <label className="block font-bold text-foreground mb-1">Deduction Amount (BDT) *</label>
-              <Input
+              <Label htmlFor="manual-penalty-settings-deduction-amount-bdt" className="block font-bold text-foreground mb-1">Deduction Amount (BDT) *</Label>
+              <Input id="manual-penalty-settings-deduction-amount-bdt"
                 type="number"
                 min="1"
                 step="0.01"
@@ -257,8 +259,8 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
             </div>
 
             <div>
-              <label className="block font-bold text-foreground mb-1">Penalty Category *</label>
-              <NativeSelect
+              <Label htmlFor="manual-penalty-settings-penalty-category" className="block font-bold text-foreground mb-1">Penalty Category *</Label>
+              <NativeSelect id="manual-penalty-settings-penalty-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full"
@@ -272,8 +274,8 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
             </div>
 
             <div>
-              <label className="block font-bold text-foreground mb-1">Deduction Date</label>
-              <Input
+              <Label htmlFor="manual-penalty-settings-deduction-date" className="block font-bold text-foreground mb-1">Deduction Date</Label>
+              <Input id="manual-penalty-settings-deduction-date"
                 type="date"
                 value={deductionDate}
                 onChange={(e) => setDeductionDate(e.target.value)}
@@ -304,8 +306,8 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
             </div>
 
             <div>
-              <label className="block font-bold text-foreground mb-1">Related Order ID (Optional)</label>
-              <Input
+              <Label htmlFor="manual-penalty-settings-related-order-id-optional" className="block font-bold text-foreground mb-1">Related Order ID (Optional)</Label>
+              <Input id="manual-penalty-settings-related-order-id-optional"
                 type="text"
                 value={relatedOrderId}
                 onChange={(e) => setRelatedOrderId(e.target.value)}
@@ -315,10 +317,10 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
             </div>
 
             <div>
-              <label className="block font-bold text-foreground mb-1">
+              <Label htmlFor="manual-penalty-settings-supporting-reference-ticket-optional" className="block font-bold text-foreground mb-1">
                 Supporting Reference / Ticket (Optional)
-              </label>
-              <Input
+              </Label>
+              <Input id="manual-penalty-settings-supporting-reference-ticket-optional"
                 type="text"
                 value={referenceDoc}
                 onChange={(e) => setReferenceDoc(e.target.value)}
@@ -328,7 +330,7 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
           </div>
 
           <div className="pt-3 border-t border-border flex items-center justify-between gap-3">
-            <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+            <span className="text-2xs text-muted-foreground flex items-center gap-1.5">
               <Lock className="w-3.5 h-3.5 text-primary" />
               Two-step confirmation required before any balance is modified.
             </span>
@@ -350,7 +352,7 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
         </form>
 
         {/* Live Balance & Impact Preview */}
-        <div className="bg-card rounded-2xl border border-border p-6 space-y-4 shadow-2xs h-fit">
+        <Card className="block p-6 space-y-4 h-fit gap-0 overflow-visible">
           <div className="flex items-center gap-2 pb-3 border-b border-border">
             <FileText className="w-4 h-4 text-primary" />
             <h3 className="text-sm font-bold text-foreground">Live Financial Impact Preview</h3>
@@ -364,7 +366,7 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
             <div className="space-y-3 text-xs">
               <div className="p-3 rounded-xl bg-muted border border-border">
                 <p className="font-bold text-foreground">{preview.storeName}</p>
-                <p className="text-[11px] text-muted-foreground font-mono">ID: {preview.shopId}</p>
+                <p className="text-2xs text-muted-foreground font-mono">ID: {preview.shopId}</p>
               </div>
 
               <div className="space-y-2 divide-y divide-border">
@@ -407,7 +409,7 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
               </div>
 
               {preview.shortfallOutstanding > 0 && (
-                <div className="p-3 rounded-xl bg-warning/8 border border-warning/30 text-[11px] text-warning flex items-start gap-2">
+                <div className="p-3 rounded-xl bg-warning/8 border border-warning/30 text-2xs text-warning flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-warning" />
                   <span>
                     Available balance cannot go below ৳0. The remaining{' '}
@@ -418,7 +420,7 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
               )}
             </div>
           )}
-        </div>
+        </Card>
       </div>
 
       {/* Two-Step Confirmation Summary Modal */}
@@ -435,7 +437,7 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
                 <ShieldAlert className="w-5 h-5 text-destructive" />
                 <DialogTitle className="text-sm font-bold text-foreground">Confirm Manual Penalty Deduction</DialogTitle>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => !submitting && setConfirmOpen(false)}
                 variant="ghost" size="icon-xs"
@@ -477,11 +479,11 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
                 </div>
                 <div className="px-4 py-2.5 flex justify-between bg-primary/5">
                   <span className="font-bold text-foreground">Available Balance After Deduction</span>
-                  <span className="font-mono font-extrabold text-primary">{formatBDT(preview.newAvailableBalance)}</span>
+                  <span className="font-mono font-bold text-primary">{formatBDT(preview.newAvailableBalance)}</span>
                 </div>
               </div>
 
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-2xs text-muted-foreground">
                 Idempotency Key: <span className="font-mono">{idempotencyKey}</span>. An official invoice and seller notification will be issued immediately.
               </p>
 

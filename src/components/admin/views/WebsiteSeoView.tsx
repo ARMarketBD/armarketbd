@@ -21,6 +21,9 @@ import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { cn } from '../../../lib/utils';
 import { Textarea } from '../../ui/textarea';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Label } from '../../ui/label';
 
 interface WebsiteSeoViewProps {
   initialSubTab?: 'general-identity' | 'xml-sitemap' | 'robots-txt';
@@ -162,12 +165,12 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-primary bg-primary/8 px-2 py-0.5 rounded">
+            <Badge variant="soft" >
               Platform & System Settings
-            </span>
+            </Badge>
           </div>
           <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
             <Globe className="w-5 h-5 text-primary" />
@@ -207,7 +210,7 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
             <span>Robots.txt Protocol</span>
           </Button>
         </div>
-      </div>
+      </Card>
 
       {/* Sub-Setting 1: General Identity */}
       {activeSubTab === 'general-identity' && (
@@ -232,10 +235,10 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
+              <Label htmlFor="website-seo-website-brand-title" className="block text-xs font-semibold text-foreground mb-1">
                 Website Brand Title
-              </label>
-              <Input
+              </Label>
+              <Input id="website-seo-website-brand-title"
                 type="text"
                 required
                 value={siteTitle}
@@ -245,10 +248,10 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
+              <Label htmlFor="website-seo-marketplace-tagline" className="block text-xs font-semibold text-foreground mb-1">
                 Marketplace Tagline
-              </label>
-              <Input
+              </Label>
+              <Input id="website-seo-marketplace-tagline"
                 type="text"
                 value={siteTagline}
                 onChange={(e) => setSiteTagline(e.target.value)}
@@ -259,10 +262,10 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
+              <Label htmlFor="website-seo-official-support-email" className="block text-xs font-semibold text-foreground mb-1">
                 Official Support Email
-              </label>
-              <Input
+              </Label>
+              <Input id="website-seo-official-support-email"
                 type="email"
                 required
                 value={contactEmail}
@@ -272,10 +275,10 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
+              <Label htmlFor="website-seo-emergency-support-hotline" className="block text-xs font-semibold text-foreground mb-1">
                 Emergency Support Hotline
-              </label>
-              <Input
+              </Label>
+              <Input id="website-seo-emergency-support-hotline"
                 type="text"
                 value={supportHotline}
                 onChange={(e) => setSupportHotline(e.target.value)}
@@ -286,10 +289,10 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
+              <Label htmlFor="website-seo-headquarters-address" className="block text-xs font-semibold text-foreground mb-1">
                 Headquarters Address
-              </label>
-              <Input
+              </Label>
+              <Input id="website-seo-headquarters-address"
                 type="text"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
@@ -298,10 +301,10 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
+              <Label htmlFor="website-seo-copyright-notice" className="block text-xs font-semibold text-foreground mb-1">
                 Copyright Notice
-              </label>
-              <Input
+              </Label>
+              <Input id="website-seo-copyright-notice"
                 type="text"
                 value={copyright}
                 onChange={(e) => setCopyright(e.target.value)}
@@ -315,7 +318,7 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
 
       {/* Sub-Setting 2: XML Sitemap */}
       {activeSubTab === 'xml-sitemap' && (
-        <div className="bg-card rounded-2xl border border-border shadow-xs p-6 space-y-5">
+        <Card className="block p-6 space-y-5 gap-0 overflow-visible">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
             <div>
               <h3 className="font-bold text-foreground text-sm">XML Sitemap Protocol</h3>
@@ -337,7 +340,7 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-4 bg-muted rounded-xl border border-border">
-              <span className="text-[11px] font-semibold text-muted-foreground">Sitemap Status</span>
+              <span className="text-2xs font-semibold text-muted-foreground">Sitemap Status</span>
               <div className="mt-1 flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-success" />
                 <span className="text-xs font-bold text-foreground">Active & Indexing</span>
@@ -345,14 +348,14 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
             </div>
 
             <div className="p-4 bg-muted rounded-xl border border-border">
-              <span className="text-[11px] font-semibold text-muted-foreground">Indexed URLs Count</span>
+              <span className="text-2xs font-semibold text-muted-foreground">Indexed URLs Count</span>
               <div className="mt-1 text-sm font-bold text-foreground">
                 148 URLs
               </div>
             </div>
 
             <div className="p-4 bg-muted rounded-xl border border-border">
-              <span className="text-[11px] font-semibold text-muted-foreground">Last Generated</span>
+              <span className="text-2xs font-semibold text-muted-foreground">Last Generated</span>
               <div className="mt-1 text-xs font-medium text-foreground truncate">
                 {new Date(lastGenerated).toLocaleString()}
               </div>
@@ -362,7 +365,7 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
           {/* Sitemap Public URL Box */}
           <div className="p-3.5 bg-primary/5 rounded-xl border border-primary/30 flex items-center justify-between gap-3">
             <div className="truncate">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-primary block">Sitemap Live URL</span>
+              <span className="text-2xs font-bold uppercase tracking-wider text-primary block">Sitemap Live URL</span>
               <span className="font-mono text-xs text-primary font-semibold truncate block">
                 https://armarket.com/sitemap.xml
               </span>
@@ -386,9 +389,9 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
                 <Code className="w-3.5 h-3.5 text-muted-foreground" />
                 Live XML Sitemap Preview
               </span>
-              <span className="text-[11px] text-muted-foreground font-mono">UTF-8 / XML 1.0</span>
+              <span className="text-2xs text-muted-foreground font-mono">UTF-8 / XML 1.0</span>
             </div>
-            <pre className="p-4 rounded-xl bg-foreground text-background/85 font-mono text-[11px] overflow-x-auto leading-relaxed border border-background/20 max-h-56">
+            <pre className="p-4 rounded-xl bg-foreground text-background/85 font-mono text-2xs overflow-x-auto leading-relaxed border border-background/20 max-h-56">
 {`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
@@ -421,12 +424,12 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
 </urlset>`}
             </pre>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Sub-Setting 3: Robots.txt Protocol */}
       {activeSubTab === 'robots-txt' && (
-        <div className="bg-card rounded-2xl border border-border shadow-xs p-6 space-y-5">
+        <Card className="block p-6 space-y-5 gap-0 overflow-visible">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
             <div>
               <h3 className="font-bold text-foreground text-sm">Robots.txt Protocol Directives</h3>
@@ -500,10 +503,10 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
           <div className="p-3 bg-success/8 border border-success/30 rounded-xl text-xs text-success flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-success shrink-0" />
             <span>
-              <strong>Syntax Valid:</strong> Compliant with RFC 9309 (Robots Exclusion Protocol). Sensitive paths (<code className="font-mono text-[11px]">/admin</code>, <code className="font-mono text-[11px]">/api/</code>) are properly hidden from crawler indices.
+              <strong>Syntax Valid:</strong> Compliant with RFC 9309 (Robots Exclusion Protocol). Sensitive paths (<code className="font-mono text-2xs">/admin</code>, <code className="font-mono text-2xs">/api/</code>) are properly hidden from crawler indices.
             </span>
           </div>
-        </div>
+        </Card>
       )}
     </div>
   );

@@ -54,7 +54,7 @@ describe('theme', () => {
         entry.isDirectory() ? (entry.name === 'ui' ? [] : files(join(dir, entry.name))) : /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : []
       );
     const fixed =
-      /\b(?:bg|text|border|ring|from|via|to|divide)-(?:\[#[0-9a-fA-F]{3,8}\]|(?:slate|gray|zinc|teal|cyan|emerald|green|rose|red|amber|yellow|orange|blue|indigo|purple|pink|sky)-\d{2,3})/;
+      /\b(?:bg|text|border|ring|from|via|to|divide)-(?:\[#[0-9a-fA-F]{3,8}\]|(?:slate|gray|zinc|teal|cyan|emerald|green|rose|red|amber|yellow|orange|blue|indigo|purple|pink|sky)-\d{2,3}|\[linear-gradient\([^\]]*#)/;
     const found = files('src').flatMap((file) =>
       readFileSync(file, 'utf8')
         .split('\n')

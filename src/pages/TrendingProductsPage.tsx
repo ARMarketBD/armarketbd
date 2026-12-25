@@ -13,6 +13,8 @@ import { Flame, ShoppingBag, Filter, X, ArrowLeft, } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { NativeSelect, NativeSelectOption } from '../components/ui/native-select';
 import { Sheet, SheetContent, SheetTitle } from '../components/ui/sheet';
+import { Card } from '../components/ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../components/ui/empty';
 
 interface TrendingProductsPageProps {
   onAddToCart: (product: Product, quantity?: number) => void;
@@ -149,7 +151,7 @@ export const TrendingProductsPage: React.FC<TrendingProductsPageProps> = ({
                 <div className="text-xs font-bold uppercase tracking-wider text-primary">
                   7-Day Weighted Activity Score
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight font-display">
+                <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight font-display">
                   Trending Products
                 </h1>
               </div>
@@ -202,7 +204,7 @@ export const TrendingProductsPage: React.FC<TrendingProductsPageProps> = ({
           {/* Main Content Area */}
           <div className="flex-1 w-full">
             {/* Toolbar */}
-            <div className="bg-card p-4 rounded-2xl border border-border shadow-2xs mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <Card className="p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
               <div className="text-xs font-bold text-muted-foreground">
                 Showing <span className="text-primary">{displayedProducts.length}</span> of <span className="text-foreground">{filteredProducts.length}</span> trending products
               </div>
@@ -211,7 +213,7 @@ export const TrendingProductsPage: React.FC<TrendingProductsPageProps> = ({
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-muted-foreground font-medium">Sort by:</span>
                   <div className="relative">
-                    <NativeSelect
+                    <NativeSelect aria-label="Featured Picks"
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value as any)}
                     >
@@ -233,7 +235,7 @@ export const TrendingProductsPage: React.FC<TrendingProductsPageProps> = ({
                   }}
                 />
               </div>
-            </div>
+            </Card>
 
             {isLoading ? (
               <div className="py-20 text-center">
@@ -241,20 +243,26 @@ export const TrendingProductsPage: React.FC<TrendingProductsPageProps> = ({
                 <p className="text-xs text-muted-foreground mt-3 font-medium">Loading trending products...</p>
               </div>
             ) : filteredProducts.length === 0 ? (
-              <div className="bg-card rounded-2xl border border-border p-12 text-center flex flex-col items-center justify-center mt-4">
-                <ShoppingBag className="w-12 h-12 text-muted-foreground mb-3" />
-                <h3 className="text-base font-bold text-foreground">No trending products found</h3>
-                <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+              <Empty className="bg-card rounded-2xl border border-border mt-4">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<ShoppingBag />
+</EmptyMedia>
+<EmptyTitle>No trending products found</EmptyTitle>
+<EmptyDescription>
                   Try clearing your filters or check back as activity rolls in.
-                </p>
-                <Button
+                </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
                   type="button"
                   onClick={handleClearAllFilters}
                   size="lg" className="mt-4"
                 >
                   Clear All Filters
                 </Button>
-              </div>
+</EmptyContent>
+</Empty>
             ) : (
               <>
                 <div className={viewMode === 'grid' ? "grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 mt-6" : "flex flex-col gap-4 mt-6"}>
@@ -296,9 +304,9 @@ export const TrendingProductsPage: React.FC<TrendingProductsPageProps> = ({
             <div className="p-4 bg-card border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Filter className="w-4 h-4 text-primary" />
-                <SheetTitle className="font-extrabold text-sm text-foreground">Filter Trending</SheetTitle>
+                <SheetTitle className="font-bold text-sm text-foreground">Filter Trending</SheetTitle>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
                 variant="secondary" size="icon"

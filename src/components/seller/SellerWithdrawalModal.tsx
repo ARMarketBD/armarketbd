@@ -17,6 +17,7 @@ import { SellerPayoutMethod } from './SellerPaymentMethodsView';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { Badge } from '../ui/badge';
 
 export interface SellerWithdrawalRecord {
   id: string;
@@ -244,7 +245,7 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
               <DialogTitle className="text-base font-bold font-display leading-tight">
                 Withdrawal Request
               </DialogTitle>
-              <p className="text-[11px] text-brand-foreground/90 mt-0.5">
+              <p className="text-2xs text-brand-foreground/90 mt-0.5">
                 Transfer available earnings to your saved payout account
               </p>
             </div>
@@ -264,29 +265,29 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
           <div className="p-4 rounded-2xl bg-primary/6 border border-primary/30 space-y-2.5">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-bold text-primary uppercase tracking-wider">
+                <span className="text-2xs font-bold text-primary uppercase tracking-wider">
                   Available Balance
                 </span>
-                <p className="text-2xl font-extrabold text-primary font-mono tabular-nums mt-0.5">
+                <p className="text-2xl font-bold text-primary font-mono tabular-nums mt-0.5">
                   ৳ {currentAmount.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                 </p>
               </div>
               <div className="text-right">
                 {currentAmount > 0 ? (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-card text-primary border border-primary/30 shadow-2xs">
+                  <Badge variant="outline" >
                     <ShieldCheck className="w-3.5 h-3.5" />
                     Verified Payout
-                  </span>
+                  </Badge>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-warning/8 text-warning border border-warning/30 shadow-2xs">
+                  <Badge variant="warning" >
                     <Lock className="w-3.5 h-3.5 text-warning" />
                     Escrow Locked
-                  </span>
+                  </Badge>
                 )}
               </div>
             </div>
             {escrowLockedAmount > 0 && (
-              <div className="pt-2 border-t border-primary/30 flex items-center justify-between text-[11px] text-warning">
+              <div className="pt-2 border-t border-primary/30 flex items-center justify-between text-2xs text-warning">
                 <span className="flex items-center gap-1.5 font-medium">
                   <Lock className="w-3 h-3 text-warning shrink-0" />
                   <span>{escrowOrdersCount} pre-delivery order(s) held until Delivered</span>
@@ -327,7 +328,7 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
                     <p className="text-xs font-bold text-warning">
                       Please add a payment method first
                     </p>
-                    <p className="text-[11px] text-warning/90 mt-0.5 leading-relaxed">
+                    <p className="text-2xs text-warning/90 mt-0.5 leading-relaxed">
                       No payout account is configured yet. Add your bKash, Nagad, Rocket, or Bank Account in Payment Methods to receive withdrawals.
                     </p>
                   </div>
@@ -353,7 +354,7 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
                   const isSelected = selectedMethodId === pm.id;
 
                   return (
-                    <button
+                    <Button variant="plain" size="plain"
                       key={pm.id}
                       type="button"
                       onClick={() => {
@@ -383,15 +384,15 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
                             </span>
                             {pm.account_type && (
                               <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${styles.badge}`}
+                                className={`text-2xs font-bold px-2 py-0.5 rounded-full border ${styles.badge}`}
                               >
                                 {pm.account_type}
                               </span>
                             )}
                             {pm.is_default && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/14 text-primary">
+                              <Badge variant="soft" >
                                 Primary
-                              </span>
+                              </Badge>
                             )}
                           </div>
                           <p className="text-xs font-mono font-bold text-foreground mt-0.5 truncate">
@@ -399,7 +400,7 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
                             {pm.bank_name ? ` · ${pm.bank_name}` : ''}
                           </p>
                           {pm.account_holder_name && (
-                            <p className="text-[10px] text-muted-foreground truncate">
+                            <p className="text-2xs text-muted-foreground truncate">
                               {pm.account_holder_name}
                               {pm.branch_name ? ` (${pm.branch_name})` : ''}
                             </p>
@@ -415,7 +416,7 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
                       >
                         {isSelected && <CheckCircle2 className="w-3.5 h-3.5" />}
                       </div>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -452,7 +453,7 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
             </div>
 
             <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-extrabold text-primary">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-primary">
                 ৳
               </span>
               <Input
@@ -473,7 +474,7 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
             </div>
 
             {!hasBalance && (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-2xs text-muted-foreground">
                 Available withdrawable balance is currently ৳0. Completed/confirmed orders will increase your withdrawable balance.
               </p>
             )}

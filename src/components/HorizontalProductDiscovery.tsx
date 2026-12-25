@@ -12,6 +12,7 @@ import type { DiscoverProductItem } from '../types/marketplace';
 import { OptimizedImage } from './OptimizedImage';
 import { SellerLevelBadge } from './SellerLevelBadge';
 import { Button } from './ui/button';
+import { Badge } from './ui/badge';
 
 interface HorizontalProductDiscoveryProps {
   products: DiscoverProductItem[];
@@ -119,10 +120,10 @@ export const HorizontalProductDiscovery: React.FC<HorizontalProductDiscoveryProp
             <ShoppingBag className="w-4 h-4 text-primary" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-xs sm:text-sm font-black text-foreground tracking-tight truncate">
+            <h3 className="text-xs sm:text-sm font-bold text-foreground tracking-tight truncate">
               Product Discovery
             </h3>
-            <p className="text-[11px] text-muted-foreground font-medium truncate">
+            <p className="text-2xs text-muted-foreground font-medium truncate">
               Verified Retail, Wholesale &amp; Import listings matched to your activity
             </p>
           </div>
@@ -216,14 +217,14 @@ export const HorizontalProductDiscovery: React.FC<HorizontalProductDiscoveryProp
                   )}
 
                   <span
-                    className={`absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold shadow-2xs ${meta.badgeClass}`}
+                    className={`absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-2xs font-bold shadow-2xs ${meta.badgeClass}`}
                   >
                     <SegIcon className="w-2.5 h-2.5" />
                     <span>{meta.label}</span>
                   </span>
 
                   {discount > 0 && (
-                    <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-primary text-primary-foreground text-[10px] font-bold tabular-nums">
+                    <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-primary text-primary-foreground text-2xs font-bold tabular-nums">
                       -{discount}%
                     </span>
                   )}
@@ -233,7 +234,7 @@ export const HorizontalProductDiscovery: React.FC<HorizontalProductDiscoveryProp
                   {product.title}
                 </h4>
 
-                <div className="mt-1.5 flex items-center gap-1 text-[10px] text-muted-foreground truncate">
+                <div className="mt-1.5 flex items-center gap-1 text-2xs text-muted-foreground truncate">
                   <span className="truncate font-medium text-muted-foreground">{product.seller.name}</span>
                   <SellerLevelBadge
                     sellerId={product.seller.id}
@@ -245,7 +246,7 @@ export const HorizontalProductDiscovery: React.FC<HorizontalProductDiscoveryProp
                 </div>
 
                 {(product.moq && product.moq > 1) || product.originCountry ? (
-                  <p className="text-[10px] text-muted-foreground mt-1 truncate font-medium">
+                  <p className="text-2xs text-muted-foreground mt-1 truncate font-medium">
                     {product.moq && product.moq > 1
                       ? `MOQ: ${product.moq} pcs`
                       : product.originCountry
@@ -257,19 +258,19 @@ export const HorizontalProductDiscovery: React.FC<HorizontalProductDiscoveryProp
 
               <div className="mt-2.5 pt-2 border-t border-border flex items-center justify-between gap-2">
                 <div className="flex items-baseline gap-1 min-w-0">
-                  <span className="text-xs sm:text-sm font-extrabold text-primary tabular-nums">
+                  <span className="text-xs sm:text-sm font-bold text-primary tabular-nums">
                     ৳{Number(product.price || 0).toLocaleString()}
                   </span>
                   {product.originalPrice && product.originalPrice > product.price && (
-                    <span className="text-[10px] text-muted-foreground line-through tabular-nums">
+                    <span className="text-2xs text-muted-foreground line-through tabular-nums">
                       ৳{product.originalPrice.toLocaleString()}
                     </span>
                   )}
                 </div>
 
-                <span className="px-2.5 py-1 rounded-lg bg-primary group-hover:bg-primary/90 text-primary-foreground text-[10px] font-bold whitespace-nowrap transition-colors">
+                <Badge >
                   View Product
-                </span>
+                </Badge>
               </div>
             </div>
           );

@@ -15,6 +15,9 @@ import PaginationControl from '../../PaginationControl';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { Checkbox } from '../../ui/checkbox';
 import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { Textarea } from '../../ui/textarea';
 
 interface ViewProps {
   canEdit: boolean;
@@ -29,12 +32,6 @@ const TABS = [
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
 
-const inputClass =
-  'w-full px-3.5 py-2.5 text-xs border border-border rounded-xl bg-card focus:outline-none focus:border-primary disabled:opacity-60';
-const primaryButton =
-  'px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold disabled:opacity-60 cursor-pointer';
-const plainButton =
-  'px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-bold text-foreground disabled:opacity-60 cursor-pointer';
 const cardClass = 'bg-card rounded-2xl border border-border p-5 space-y-4';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -63,7 +60,7 @@ function Status({ value }: { value: string }) {
         ? 'bg-warning/8 text-warning border-warning/30'
         : 'bg-muted text-foreground border-border';
   return (
-    <span className={`inline-block px-2 py-0.5 rounded-full border text-[11px] font-bold whitespace-nowrap ${color}`}>
+    <span className={`inline-block px-2 py-0.5 rounded-full border text-2xs font-bold whitespace-nowrap ${color}`}>
       {STATUS_LABELS[value] || value}
     </span>
   );
@@ -100,10 +97,10 @@ function InlineValue({ label, busy, onSave }: { label: string; busy: boolean; on
         if (value.trim()) onSave(value.trim());
       }}
     >
-      <input aria-label={label} placeholder={label} value={value} onChange={(e) => setValue(e.target.value)} className={`${inputClass} min-w-32`} />
-      <button type="submit" disabled={busy || !value.trim()} className={plainButton}>
+      <Input aria-label={label} placeholder={label} value={value} onChange={(e) => setValue(e.target.value)}  />
+      <Button variant="outline" size="sm" type="submit" disabled={busy || !value.trim()} >
         Save
-      </button>
+      </Button>
     </form>
   );
 }
@@ -119,15 +116,15 @@ function ReviewForm({ busy, onSave }: { busy: boolean; onSave: (outcome: string,
         onSave(outcome, note);
       }}
     >
-      <select aria-label="Review result" required value={outcome} onChange={(e) => setOutcome(e.target.value)} className={inputClass}>
-        <option value="">Choose the result</option>
-        <option value="delivered">Count as delivered (release earnings)</option>
-        <option value="returned">Count as returned (no earnings)</option>
-      </select>
-      <input aria-label="Review note" required value={note} onChange={(e) => setNote(e.target.value)} placeholder="What happened?" className={inputClass} />
-      <button type="submit" disabled={busy} className={plainButton}>
+      <NativeSelect aria-label="Review result" required value={outcome} onChange={(e) => setOutcome(e.target.value)} className="w-full">
+        <NativeSelectOption value="">Choose the result</NativeSelectOption>
+        <NativeSelectOption value="delivered">Count as delivered (release earnings)</NativeSelectOption>
+        <NativeSelectOption value="returned">Count as returned (no earnings)</NativeSelectOption>
+      </NativeSelect>
+      <Input aria-label="Review note" required value={note} onChange={(e) => setNote(e.target.value)} placeholder="What happened?"  />
+      <Button variant="outline" size="sm" type="submit" disabled={busy} >
         Finish review
-      </button>
+      </Button>
     </form>
   );
 }
@@ -161,7 +158,7 @@ const ShipmentsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
   return (
     <div className={cardClass}>
       <div className="flex flex-wrap gap-3">
-        <input
+        <Input
           aria-label="Search shipments"
           value={search}
           onChange={(e) => {
@@ -169,30 +166,30 @@ const ShipmentsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
             setPage(1);
           }}
           placeholder="Order ID or tracking number"
-          className={`${inputClass} sm:max-w-64`}
+          
         />
-        <select
+        <NativeSelect
           aria-label="Shipment status"
           value={status}
           onChange={(e) => {
             setStatus(e.target.value);
             setPage(1);
           }}
-          className={`${inputClass} sm:max-w-52`}
+          className="w-full sm:max-w-52"
         >
-          <option value="attention">Needs attention</option>
-          <option value="">All shipments</option>
+          <NativeSelectOption value="attention">Needs attention</NativeSelectOption>
+          <NativeSelectOption value="">All shipments</NativeSelectOption>
           {['pending', 'submitted', 'picked', 'in_transit', 'out_for_delivery', 'on_hold', 'delivered', 'partial', 'returned', 'cancelled', 'failed'].map(
             (value) => (
-              <option key={value} value={value}>
+              <NativeSelectOption key={value} value={value}>
                 {STATUS_LABELS[value]}
-              </option>
+              </NativeSelectOption>
             )
           )}
-        </select>
-        <button type="button" onClick={() => void load()} className={`${plainButton} inline-flex items-center gap-1.5`}>
+        </NativeSelect>
+        <Button variant="outline" size="sm" type="button" onClick={() => void load()} >
           <RefreshCw className="w-3.5 h-3.5" /> Refresh
-        </button>
+        </Button>
       </div>
       {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
       <div className="overflow-x-auto border border-border rounded-xl">
@@ -241,34 +238,34 @@ const ShipmentsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
                     />
                   )}
                   {canEdit && row.status === 'failed' && !row.cancel_state && (
-                    <button
+                    <Button variant="outline" size="sm"
                       type="button"
                       disabled={busy}
                       onClick={() => void act(() => courierApi.retryShipment(row.id), 'The shipment will be sent again.')}
-                      className={plainButton}
+                      
                     >
                       Send again
-                    </button>
+                    </Button>
                   )}
                   {canEdit && !row.cancel_state && ['submitted', 'picked', 'in_transit', 'out_for_delivery', 'on_hold'].includes(row.status) && (
-                    <button
+                    <Button variant="outline" size="sm"
                       type="button"
                       disabled={busy}
                       onClick={() => void act(() => courierApi.checkShipment(row.id), 'Parcel status is up to date.')}
-                      className={plainButton}
+                      
                     >
                       Check now
-                    </button>
+                    </Button>
                   )}
                   {canEdit && row.cancel_state === 'failed' && (
-                    <button
+                    <Button variant="outline" size="sm"
                       type="button"
                       disabled={busy}
                       onClick={() => void act(() => courierApi.retryCancel(row.id), 'The cancellation will be tried again.')}
-                      className={plainButton}
+                      
                     >
                       Cancel again
-                    </button>
+                    </Button>
                   )}
                   {canEdit && row.submitted_at && !row.tracking_number && row.status !== 'cancelled' && (
                     <InlineValue
@@ -332,10 +329,10 @@ const SellersTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
     return (
       <div className={cardClass}>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-extrabold text-foreground">Pickup details: {editing.name}</h2>
-          <button type="button" onClick={() => setEditing(null)} className={plainButton}>
+          <h2 className="text-sm font-bold text-foreground">Pickup details: {editing.name}</h2>
+          <Button variant="outline" size="sm" type="button" onClick={() => setEditing(null)} >
             Back
-          </button>
+          </Button>
         </div>
         <PickupDetailsForm
           initial={editing.details}
@@ -352,14 +349,14 @@ const SellersTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
 
   return (
     <div className={cardClass}>
-      <select aria-label="Registration status" value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputClass} sm:max-w-52`}>
-        <option value="">All sellers</option>
+      <NativeSelect aria-label="Registration status" value={status} onChange={(e) => setStatus(e.target.value)} className="w-full sm:max-w-52">
+        <NativeSelectOption value="">All sellers</NativeSelectOption>
         {['pending', 'registered', 'needs_code', 'failed'].map((value) => (
-          <option key={value} value={value}>
+          <NativeSelectOption key={value} value={value}>
             {STATUS_LABELS[value]}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
       {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
       <div className="overflow-x-auto border border-border rounded-xl">
         <Table>
@@ -397,18 +394,18 @@ const SellersTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
                 <TableCell className="whitespace-normal">
                   {canEdit && (
                     <div className="flex flex-col items-start gap-2">
-                      <button type="button" onClick={() => edit(seller)} className={plainButton}>
+                      <Button variant="outline" size="sm" type="button" onClick={() => edit(seller)} >
                         Edit pickup
-                      </button>
+                      </Button>
                       {seller.status === 'failed' && (
-                        <button
+                        <Button variant="outline" size="sm"
                           type="button"
                           disabled={busy}
                           onClick={() => void act(() => courierApi.retrySeller(seller.seller_id), 'The registration will be tried again.')}
-                          className={plainButton}
+                          
                         >
                           Register again
-                        </button>
+                        </Button>
                       )}
                       {(seller.status === 'failed' || seller.status === 'needs_code') && (
                         <InlineValue
@@ -431,14 +428,14 @@ const SellersTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
           <ul className="flex flex-wrap gap-2">
             {data.missing_details.map((seller) => (
               <li key={seller.seller_id}>
-                <button
+                <Button variant="outline" size="sm"
                   type="button"
                   disabled={!canEdit}
                   onClick={() => setEditing({ sellerId: seller.seller_id, name: seller.seller_name, details: EMPTY_PICKUP })}
-                  className={plainButton}
+                  
                 >
                   {seller.seller_name}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -489,23 +486,23 @@ const ThanasTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
           }}
         >
           <div>
-            <h2 className="text-sm font-extrabold text-foreground">Import Paperfly&apos;s thana list</h2>
+            <h2 className="text-sm font-bold text-foreground">Import Paperfly&apos;s thana list</h2>
             <p className="text-xs text-muted-foreground mt-1">
               Paste one &quot;District, Thana&quot; pair on each line. This replaces the earlier list and keeps matches that are still valid.
             </p>
           </div>
-          <textarea
+          <Textarea
             aria-label="Paperfly thana list"
             rows={5}
             required
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={'Dhaka, Dhanmondi\nDhaka, Adabor'}
-            className={`${inputClass} font-mono`}
+            className="font-mono"
           />
-          <button type="submit" disabled={busy} className={primaryButton}>
+          <Button type="submit" disabled={busy} >
             {busy ? 'Working...' : 'Import and match'}
-          </button>
+          </Button>
         </form>
       )}
       <div className={cardClass}>
@@ -515,7 +512,7 @@ const ThanasTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
             : `${thanas.length - unmatched} of ${thanas.length} thanas are matched.`}
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <input aria-label="Search thanas" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" className={`${inputClass} sm:max-w-64`} />
+          <Input aria-label="Search thanas" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search"  />
           <label className="inline-flex items-center gap-2 text-xs text-foreground">
             <Checkbox checked={showAll} onCheckedChange={(checked) => setShowAll(checked === true)} />
             Show matched thanas too
@@ -531,7 +528,7 @@ const ThanasTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
                 <span className="font-semibold text-foreground">
                   {row.thana}, {row.district}
                 </span>
-                <select
+                <NativeSelect
                   aria-label={`Paperfly name for ${row.thana}, ${row.district}`}
                   value={value}
                   disabled={!canEdit || busy || areas.length === 0}
@@ -542,17 +539,17 @@ const ThanasTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
                       await load();
                     }, 'Match saved.');
                   }}
-                  className={`${inputClass} sm:max-w-64`}
+                  className="w-full sm:max-w-64"
                 >
-                  <option value="" disabled>
+                  <NativeSelectOption value="" disabled>
                     No match
-                  </option>
+                  </NativeSelectOption>
                   {options.map((area) => (
-                    <option key={`${area.district}|${area.thana}`} value={JSON.stringify({ district: area.district, thana: area.thana })}>
+                    <NativeSelectOption key={`${area.district}|${area.thana}`} value={JSON.stringify({ district: area.district, thana: area.thana })}>
                       {area.thana}, {area.district}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
               </li>
             );
           })}
@@ -586,24 +583,24 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
   const field = (name: keyof CourierSettingsView, label: string, placeholder = '') => (
     <label className="block text-xs font-bold text-foreground space-y-1.5">
       <span>{label}</span>
-      <input
+      <Input
         value={changes[name] ?? String(settings[name] ?? '')}
         onChange={(e) => setChanges((prev) => ({ ...prev, [name]: e.target.value }))}
         placeholder={placeholder}
-        className={inputClass}
+        
       />
     </label>
   );
   const secret = (name: 'username' | 'password' | 'api_key' | 'payout_account_number', label: string) => (
     <label className="block text-xs font-bold text-foreground space-y-1.5">
       <span>{label}</span>
-      <input
+      <Input
         type="password"
         autoComplete="new-password"
         value={changes[name] ?? ''}
         onChange={(e) => setChanges((prev) => ({ ...prev, [name]: e.target.value }))}
         placeholder={settings[`has_${name}`] ? `Saved (${settings[`${name}_masked`]}). Type to replace` : 'Not set'}
-        className={inputClass}
+        
       />
     </label>
   );
@@ -613,7 +610,7 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
     <div className="space-y-5">
       <div className={`${cardClass} sm:flex sm:items-center sm:justify-between sm:space-y-0 gap-4`}>
         <div>
-          <h2 className="text-sm font-extrabold text-foreground">Paperfly is {settings.is_enabled ? 'on' : 'off'}</h2>
+          <h2 className="text-sm font-bold text-foreground">Paperfly is {settings.is_enabled ? 'on' : 'off'}</h2>
           <p className="text-xs text-muted-foreground mt-1">
             {settings.is_enabled
               ? 'Orders are sent automatically when they are ready for delivery.'
@@ -622,7 +619,7 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
         </div>
         {canEdit && (
           <div className="flex flex-wrap gap-2">
-            <button
+            <Button variant="outline" size="sm"
               type="button"
               disabled={busy || hasChanges}
               onClick={() =>
@@ -632,20 +629,20 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
                   setSettings(data.settings);
                 })
               }
-              className={plainButton}
+              
             >
               Test connection
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               disabled={busy || hasChanges}
               onClick={() =>
                 void save({ is_enabled: !settings.is_enabled }, settings.is_enabled ? 'Paperfly is off.' : 'Paperfly is on.')
               }
-              className={primaryButton}
+              
             >
               Turn {settings.is_enabled ? 'off' : 'on'}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -667,7 +664,7 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
       >
         <fieldset disabled={!canEdit} className="space-y-5">
           <div className={cardClass}>
-            <h2 className="text-sm font-extrabold text-foreground">Paperfly account</h2>
+            <h2 className="text-sm font-bold text-foreground">Paperfly account</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {secret('username', 'Panel username')}
               {secret('password', 'Panel password')}
@@ -678,24 +675,24 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
           </div>
           <div className={cardClass}>
             <div>
-              <h2 className="text-sm font-extrabold text-foreground">Payout account</h2>
+              <h2 className="text-sm font-bold text-foreground">Payout account</h2>
               <p className="text-xs text-muted-foreground mt-1">Paperfly pays the collected cash here. Every seller is registered with this account.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="block text-xs font-bold text-foreground space-y-1.5">
                 <span>Payout method</span>
-                <select
+                <NativeSelect
                   value={changes.payout_mode ?? settings.payout_mode}
                   onChange={(e) => setChanges((prev) => ({ ...prev, payout_mode: e.target.value }))}
-                  className={inputClass}
+                  className="w-full"
                 >
-                  <option value="">Choose a method</option>
-                  <option value="beftn">Bank transfer (BEFTN)</option>
-                  <option value="cash">Cash</option>
-                  <option value="bkash">bKash</option>
-                  <option value="rocket">Rocket</option>
-                  <option value="nagad">Nagad</option>
-                </select>
+                  <NativeSelectOption value="">Choose a method</NativeSelectOption>
+                  <NativeSelectOption value="beftn">Bank transfer (BEFTN)</NativeSelectOption>
+                  <NativeSelectOption value="cash">Cash</NativeSelectOption>
+                  <NativeSelectOption value="bkash">bKash</NativeSelectOption>
+                  <NativeSelectOption value="rocket">Rocket</NativeSelectOption>
+                  <NativeSelectOption value="nagad">Nagad</NativeSelectOption>
+                </NativeSelect>
               </label>
               {field('payout_account_name', 'Account name')}
               {secret('payout_account_number', 'Account number')}
@@ -706,7 +703,7 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
           </div>
           <div className={cardClass}>
             <div>
-              <h2 className="text-sm font-extrabold text-foreground">Warehouse pickup for imports</h2>
+              <h2 className="text-sm font-bold text-foreground">Warehouse pickup for imports</h2>
               <p className="text-xs text-muted-foreground mt-1">Leave the address empty to use the address registered with Paperfly.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -718,9 +715,9 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
             </div>
           </div>
           {canEdit && (
-            <button type="submit" disabled={busy || !hasChanges} className={primaryButton}>
+            <Button type="submit" disabled={busy || !hasChanges} >
               Save settings
-            </button>
+            </Button>
           )}
         </fieldset>
       </form>
@@ -742,7 +739,7 @@ export const ManageCourierView: React.FC<{ onShowToast: (message: string) => voi
   return (
     <div className="space-y-5 pb-16">
       <div>
-        <h1 className="text-xl sm:text-2xl font-extrabold text-foreground flex items-center gap-2">
+        <h1 className="text-xl sm:text-2xl font-bold text-foreground flex items-center gap-2">
           <Truck className="w-6 h-6 text-primary" />
           Manage Courier
         </h1>

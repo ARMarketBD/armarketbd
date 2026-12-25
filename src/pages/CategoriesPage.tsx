@@ -8,6 +8,9 @@ import {
 import { CATEGORIES } from '../data/mockData';
 import { OptimizedImage } from '../components/OptimizedImage';
 import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Badge } from '../components/ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../components/ui/empty';
 
 interface CategoriesPageProps {
   onSelectCategory: (categoryName: string) => void;
@@ -93,10 +96,10 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
 
           <div className="grid items-center gap-7 lg:grid-cols-[1.15fr_0.8fr_1fr] lg:gap-8">
             <div className="relative z-10">
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-brand-foreground/30 bg-primary/4 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-brand-foreground/90 sm:text-xs">
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-brand-foreground/30 bg-primary/4 px-3 py-2 text-2xs font-bold uppercase tracking-wide text-brand-foreground/90 sm:text-xs">
                 <Grid className="h-4 w-4" /> Marketplace Category
               </div>
-              <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-brand-foreground sm:text-4xl lg:text-[42px]">
+              <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-brand-foreground sm:text-4xl lg:text-[42px]">
                 All Marketplace Categories
               </h1>
               <p className="mt-3 max-w-xl border-l-[3px] border-brand-foreground/30 pl-3 text-sm leading-6 text-brand-foreground/90 sm:text-base">
@@ -109,7 +112,7 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
               <div className="absolute bottom-1 h-20 w-52 rounded-full bg-brand/15 blur-xl" />
               <div className="relative flex h-36 w-44 items-center justify-center rounded-[2rem] border border-brand-foreground/15 bg-brand-foreground/10 shadow-2xl backdrop-blur-sm">
                 <ShoppingCart className="h-28 w-28 text-brand-foreground drop-shadow-lg" strokeWidth={1.15} />
-                <div className="absolute -right-4 top-0 flex h-16 w-16 rotate-[-12deg] items-center justify-center rounded-2xl bg-primary/14 text-4xl font-black text-primary shadow-xl">
+                <div className="absolute -right-4 top-0 flex h-16 w-16 rotate-[-12deg] items-center justify-center rounded-2xl bg-primary/14 text-4xl font-bold text-primary shadow-xl">
                   <Percent className="h-9 w-9" />
                 </div>
                 <div className="absolute -left-5 bottom-1 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-foreground/20 text-brand-foreground/90 shadow-lg">
@@ -123,13 +126,13 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
             <div className="relative z-10 w-full">
               <div className="flex items-center rounded-full border border-brand-foreground/40 bg-brand-foreground/15 px-4 py-3.5 shadow-lg backdrop-blur-md transition focus-within:border-brand-foreground focus-within:bg-brand-foreground/20 sm:px-5">
                 <Search className="mr-3 h-6 w-6 shrink-0 text-brand-foreground" />
-                <input
+                <Input
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
                   placeholder="Search categories (e.g. Fashion, Electronics, Tools)..."
                   aria-label="Search categories"
-                  className="w-full min-w-0 bg-transparent text-xs text-brand-foreground outline-none placeholder:text-brand-foreground/90 sm:text-sm"
+                  className="h-auto border-0 px-0 shadow-none focus-visible:ring-0 dark:bg-transparent w-full min-w-0 bg-transparent text-xs text-brand-foreground outline-none placeholder:text-brand-foreground/90 sm:text-sm"
                 />
                 {searchQuery && (
                   <Button type="button" onClick={() => setSearchQuery('')} variant="ghost" size="sm" className="ml-2">
@@ -144,17 +147,17 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
 
       <main className="mx-auto max-w-[1720px] px-4 py-6 sm:px-7 sm:py-7 lg:px-10">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-          <div className="flex items-center gap-3 text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+          <div className="flex items-center gap-3 text-base font-bold tracking-tight text-foreground sm:text-lg">
             <Layers className="h-7 w-7 text-primary" />
             <span>Showing {filteredCategories.length} Categories</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-card px-3 py-2 text-[11px] font-bold text-primary sm:px-4 sm:text-xs">
+            <Badge variant="outline" >
               <CheckCircle2 className="h-4 w-4 fill-primary text-white" /> Verified Vendors
-            </span>
-            <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-card px-3 py-2 text-[11px] font-bold text-primary sm:px-4 sm:text-xs">
+            </Badge>
+            <Badge variant="outline" >
               <PackageCheck className="h-4 w-4 text-primary" /> Direct Product Filter
-            </span>
+            </Badge>
           </div>
         </div>
 
@@ -163,28 +166,28 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
             {filteredCategories.map((category) => {
               const Icon = category.icon;
               return (
-                <button
+                <Button variant="plain" size="plain"
                   key={category.name}
                   type="button"
                   onClick={() => handleCategoryClick(category.name)}
                   className="group relative flex min-h-[190px] w-full items-stretch overflow-hidden rounded-[24px] border border-border bg-card p-0 text-left shadow-[0_5px_18px_rgba(15,118,110,0.09)] transition duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-[0_12px_28px_rgba(15,118,110,0.16)] sm:min-h-[202px]"
                 >
                   <div className="relative z-10 flex w-[54%] flex-col items-start justify-between p-4 sm:p-5">
-                    <div className="inline-flex items-center gap-2 rounded-full bg-muted px-2.5 py-1.5 text-[10px] font-bold text-primary sm:text-[11px]">
+                    <div className="inline-flex items-center gap-2 rounded-full bg-muted px-2.5 py-1.5 text-2xs font-bold text-primary sm:text-2xs">
                       <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/22 text-primary">
                         <Icon className="h-4 w-4" />
                       </span>
                       {category.count}
                     </div>
                     <div className="my-2">
-                      <h2 className="font-display text-lg font-extrabold leading-[1.12] tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-[19px]">
+                      <h2 className="font-display text-lg font-bold leading-[1.12] tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-[19px]">
                         {category.name}
                       </h2>
-                      <p className="mt-2 line-clamp-2 text-xs leading-[1.45] text-muted-foreground sm:text-[13px]">
+                      <p className="mt-2 line-clamp-2 text-xs leading-[1.45] text-muted-foreground sm:text-sm">
                         {category.description}
                       </p>
                     </div>
-                    <span className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-brand-accent to-brand-accent px-4 py-2 text-xs font-extrabold text-brand-foreground shadow-sm transition group-hover:gap-3 group-hover:shadow-md">
+                    <span className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-brand-accent to-brand-accent px-4 py-2 text-xs font-bold text-brand-foreground shadow-sm transition group-hover:gap-3 group-hover:shadow-md">
                       Explore <ArrowRight className="h-4 w-4" />
                     </span>
                   </div>
@@ -198,19 +201,25 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
                     <div className="pointer-events-none absolute right-3 top-3 h-2 w-2 rounded-full bg-primary/50 shadow-[0_0_0_5px_rgba(45,190,173,0.10)]" />
                     <div className="pointer-events-none absolute right-7 top-7 h-1.5 w-1.5 rounded-full bg-primary/40" />
                   </div>
-                </button>
+                </Button>
               );
             })}
           </div>
         ) : (
-          <div className="mx-auto max-w-lg rounded-2xl border border-border bg-card px-6 py-14 text-center shadow-sm">
-            <Search className="mx-auto mb-4 h-10 w-10 text-muted-foreground" />
-            <h3 className="text-lg font-bold text-foreground">No Categories Found</h3>
-            <p className="mt-2 text-sm text-muted-foreground">No matching categories found for “{searchQuery}”. Try another search.</p>
-            <Button type="button" onClick={() => setSearchQuery('')} size="lg" className="mt-5">
+          <Empty className="rounded-2xl border border-border bg-card">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Search />
+</EmptyMedia>
+<EmptyTitle>No Categories Found</EmptyTitle>
+<EmptyDescription>No matching categories found for “{searchQuery}”. Try another search.</EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button type="button" onClick={() => setSearchQuery('')} size="lg" className="mt-5">
               Reset Category Search
             </Button>
-          </div>
+</EmptyContent>
+</Empty>
         )}
       </main>
     </div>

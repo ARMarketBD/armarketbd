@@ -41,6 +41,10 @@ import { cn } from '../../../lib/utils';
 import { Input } from '../../ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { confirmAction } from '../../ConfirmDialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
 
 interface ManageSellersViewProps {
   onShowToast: (msg: string) => void;
@@ -233,11 +237,13 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
   const handleToggleLock = async (seller: SellerRecord) => {
     setOpenMenuSellerId(null);
     const nextLockedState = !seller.is_locked;
-    const confirmMsg = nextLockedState
-      ? `Are you sure you want to LOCK account "${seller.store_name || seller.name}"? The seller will be blocked from accessing dashboard features.`
-      : `Are you sure you want to UNLOCK account "${seller.store_name || seller.name}"? Full seller access will be restored.`;
-
-    if (!window.confirm(confirmMsg)) return;
+    const sellerName = seller.store_name || seller.name;
+    const confirmed = await confirmAction(
+      nextLockedState
+        ? { title: `Lock "${sellerName}"?`, description: 'The seller will not be able to use the dashboard.', action: 'Lock account', destructive: true }
+        : { title: `Unlock "${sellerName}"?`, description: 'The seller gets full access back.', action: 'Unlock account' }
+    );
+    if (!confirmed) return;
 
     try {
       const res = await adminApi.lockSeller(seller.id, nextLockedState, nextLockedState ? 'Locked by Administrator review' : undefined);
@@ -348,14 +354,14 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
   return (
     <div className="space-y-6">
       {/* Top Banner Header */}
-      <div className="bg-card rounded-3xl p-6 border border-border shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-primary bg-primary/8 px-2 py-0.5 rounded-md border border-primary/20">
+            <Badge variant="soft" >
               Merchant Management
-            </span>
+            </Badge>
           </div>
-          <h2 className="text-xl font-black text-foreground font-display tracking-tight flex items-center gap-2">
+          <h2 className="text-xl font-bold text-foreground font-display tracking-tight flex items-center gap-2">
             <Users className="w-5 h-5 text-primary" />
             <span>Manage Registered Sellers & Merchants</span>
           </h2>
@@ -373,12 +379,12 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
           <RefreshCw data-icon="inline-start" className={cn(loading ? 'animate-spin' : '')} />
           <span>Refresh Data</span>
         </Button>
-      </div>
+      </Card>
 
       {/* Top Stat Cards (Retailers, Wholesalers, Importers, Locked) */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {/* Card 1: All Sellers */}
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={() => setActiveTab('all')}
           className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
@@ -388,15 +394,15 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-muted-foreground uppercase">All Sellers</span>
+            <span className="text-2xs font-bold text-muted-foreground uppercase">All Sellers</span>
             <Users className="w-4 h-4 text-primary" />
           </div>
-          <p className="text-2xl font-black text-foreground mt-2 font-mono">{stats.total}</p>
-          <span className="text-[10px] text-muted-foreground font-medium">Total registered</span>
-        </button>
+          <p className="text-2xl font-bold text-foreground mt-2 font-mono">{stats.total}</p>
+          <span className="text-2xs text-muted-foreground font-medium">Total registered</span>
+        </Button>
 
         {/* Card 2: Retailers */}
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={() => setActiveTab('Retailer')}
           className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
@@ -406,15 +412,15 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-primary uppercase">Retailers</span>
+            <span className="text-2xs font-bold text-primary uppercase">Retailers</span>
             <Store className="w-4 h-4 text-primary" />
           </div>
-          <p className="text-2xl font-black text-primary mt-2 font-mono">{stats.retailers}</p>
-          <span className="text-[10px] text-primary font-medium">B2C Retail stores</span>
-        </button>
+          <p className="text-2xl font-bold text-primary mt-2 font-mono">{stats.retailers}</p>
+          <span className="text-2xs text-primary font-medium">B2C Retail stores</span>
+        </Button>
 
         {/* Card 3: Wholesalers */}
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={() => setActiveTab('Wholesaler')}
           className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
@@ -424,15 +430,15 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-warning uppercase">Wholesalers</span>
+            <span className="text-2xs font-bold text-warning uppercase">Wholesalers</span>
             <BarChart2 className="w-4 h-4 text-warning" />
           </div>
-          <p className="text-2xl font-black text-warning mt-2 font-mono">{stats.wholesalers}</p>
-          <span className="text-[10px] text-warning font-medium">Bulk B2B merchants</span>
-        </button>
+          <p className="text-2xl font-bold text-warning mt-2 font-mono">{stats.wholesalers}</p>
+          <span className="text-2xs text-warning font-medium">Bulk B2B merchants</span>
+        </Button>
 
         {/* Card 4: Importers */}
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={() => setActiveTab('Importer')}
           className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
@@ -442,15 +448,15 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-info uppercase">Importers</span>
+            <span className="text-2xs font-bold text-info uppercase">Importers</span>
             <Globe className="w-4 h-4 text-info" />
           </div>
-          <p className="text-2xl font-black text-info mt-2 font-mono">{stats.importers}</p>
-          <span className="text-[10px] text-info font-medium">Direct factory source</span>
-        </button>
+          <p className="text-2xl font-bold text-info mt-2 font-mono">{stats.importers}</p>
+          <span className="text-2xs text-info font-medium">Direct factory source</span>
+        </Button>
 
         {/* Card 5: Locked / Suspended */}
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={() => {
             setActiveTab('all');
@@ -463,12 +469,12 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-destructive uppercase">Locked</span>
+            <span className="text-2xs font-bold text-destructive uppercase">Locked</span>
             <Lock className="w-4 h-4 text-destructive" />
           </div>
-          <p className="text-2xl font-black text-destructive mt-2 font-mono">{stats.lockedCount}</p>
-          <span className="text-[10px] text-destructive font-medium">Restricted / Suspended</span>
-        </button>
+          <p className="text-2xl font-bold text-destructive mt-2 font-mono">{stats.lockedCount}</p>
+          <span className="text-2xs text-destructive font-medium">Restricted / Suspended</span>
+        </Button>
       </div>
 
       {/* Role-Based Navigation Tabs */}
@@ -483,7 +489,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
         >
           <Users data-icon="inline-start" />
           <span>All Sellers</span>
-          <span className="px-1.5 py-0.2 rounded-md bg-white/20 text-[10px]">{stats.total}</span>
+          <span className="px-1.5 py-0.2 rounded-md bg-primary-foreground/20 text-2xs">{stats.total}</span>
         </Button>
 
         <Button
@@ -493,7 +499,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
         >
           <Store data-icon="inline-start" />
           <span>Retailers</span>
-          <span className="px-1.5 py-0.2 rounded-md bg-primary/20 text-[10px]">{stats.retailers}</span>
+          <Badge variant="soft" >{stats.retailers}</Badge>
         </Button>
 
         <Button
@@ -503,7 +509,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
         >
           <BarChart2 data-icon="inline-start" />
           <span>Wholesalers</span>
-          <span className="px-1.5 py-0.2 rounded-md bg-warning/20 text-[10px]">{stats.wholesalers}</span>
+          <Badge variant="warning" >{stats.wholesalers}</Badge>
         </Button>
 
         <Button
@@ -513,12 +519,12 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
         >
           <Globe data-icon="inline-start" />
           <span>Importers</span>
-          <span className="px-1.5 py-0.2 rounded-md bg-info/20 text-[10px]">{stats.importers}</span>
+          <Badge variant="info" >{stats.importers}</Badge>
         </Button>
       </div>
 
       {/* Top Action Bar: Search ID/Name/Mobile, Filter by Date, Export CSV */}
-      <div className="bg-card rounded-2xl p-4 border border-border shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <Card className="p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 overflow-visible">
         {/* Search Input: Search ID, Name, Mobile... */}
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -536,33 +542,33 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
           {/* Status Filter */}
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-muted text-xs font-semibold shrink-0">
             <Filter className="w-3.5 h-3.5 text-muted-foreground" />
-            <select
+            <NativeSelect aria-label="All Statuses"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-transparent font-bold text-foreground focus:outline-none cursor-pointer"
+              size="sm"
             >
-              <option value="all">All Statuses</option>
-              <option value="approved">Approved</option>
-              <option value="pending">Pending</option>
-              <option value="suspended">Suspended</option>
-              <option value="rejected">Rejected</option>
-              <option value="locked">Locked Only</option>
-            </select>
+              <NativeSelectOption value="all">All Statuses</NativeSelectOption>
+              <NativeSelectOption value="approved">Approved</NativeSelectOption>
+              <NativeSelectOption value="pending">Pending</NativeSelectOption>
+              <NativeSelectOption value="suspended">Suspended</NativeSelectOption>
+              <NativeSelectOption value="rejected">Rejected</NativeSelectOption>
+              <NativeSelectOption value="locked">Locked Only</NativeSelectOption>
+            </NativeSelect>
           </div>
 
           {/* Filter by Date */}
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-muted text-xs font-semibold shrink-0">
             <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-            <select
+            <NativeSelect aria-label="Filter by Date (All Time)"
               value={dateFilter}
               onChange={(e) => setDateFilter(e.target.value)}
-              className="bg-transparent font-bold text-foreground focus:outline-none cursor-pointer"
+              size="sm"
             >
-              <option value="all">Filter by Date (All Time)</option>
-              <option value="7days">Last 7 Days</option>
-              <option value="30days">Last 30 Days</option>
-              <option value="this_month">This Month</option>
-            </select>
+              <NativeSelectOption value="all">Filter by Date (All Time)</NativeSelectOption>
+              <NativeSelectOption value="7days">Last 7 Days</NativeSelectOption>
+              <NativeSelectOption value="30days">Last 30 Days</NativeSelectOption>
+              <NativeSelectOption value="this_month">This Month</NativeSelectOption>
+            </NativeSelect>
           </div>
 
           {/* Export CSV Button (Teal #008080) */}
@@ -577,10 +583,10 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
             </Button>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* Sellers Data Table */}
-      <div className="bg-card rounded-3xl border border-border shadow-2xs">
+      <Card className="block gap-0 py-0 overflow-visible">
         <div className="overflow-x-auto min-h-[380px] pb-24">
           <Table className="min-w-[900px]">
             <TableHeader>
@@ -606,7 +612,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                   <TableCell colSpan={6} className="text-center text-muted-foreground whitespace-normal">
                     <Package className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
                     <span className="block font-bold text-foreground">No sellers found</span>
-                    <span className="text-[11px]">Try adjusting your search query, role tab, or date filter.</span>
+                    <span className="text-2xs">Try adjusting your search query, role tab, or date filter.</span>
                   </TableCell>
                 </TableRow>
               ) : (
@@ -630,13 +636,13 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="font-bold text-foreground text-sm">{seller.store_name || seller.name}</span>
                               {seller.is_locked && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black bg-destructive/14 text-destructive border border-destructive/30">
+                                <Badge variant="destructive" >
                                   <Lock className="w-2.5 h-2.5" />
                                   LOCKED
-                                </span>
+                                </Badge>
                               )}
                             </div>
-                            <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                            <div className="text-2xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                               <span>Owner: {seller.name}</span>
                               {seller.created_at && (
                                 <>
@@ -653,7 +659,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                       <TableCell className="whitespace-normal">
                         <div className="space-y-1">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider ${
+                            className={`inline-block px-2 py-0.5 rounded-md text-2xs font-bold uppercase tracking-wider ${
                               bType === 'Wholesaler'
                                 ? 'bg-warning/14 text-warning border border-warning/30'
                                 : bType === 'Importer'
@@ -663,7 +669,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                           >
                             {bType}
                           </span>
-                          <div className="font-mono text-[11px] font-bold text-foreground">
+                          <div className="font-mono text-2xs font-bold text-foreground">
                             {seller.shop_id || 'ID N/A'}
                           </div>
                         </div>
@@ -672,11 +678,11 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                       {/* Contact Info (Email & Phone) */}
                       <TableCell className="whitespace-normal">
                         <div className="space-y-0.5">
-                          <div className="flex items-center gap-1.5 text-foreground font-mono text-[11px]">
+                          <div className="flex items-center gap-1.5 text-foreground font-mono text-2xs">
                             <Mail className="w-3 h-3 text-muted-foreground" />
                             <span>{seller.email}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
+                          <div className="flex items-center gap-1.5 text-muted-foreground text-2xs">
                             <Phone className="w-3 h-3 text-muted-foreground" />
                             <span>{seller.phone || 'No phone recorded'}</span>
                           </div>
@@ -687,7 +693,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                       <TableCell className="whitespace-normal">
                         <div>
                           <div className="font-bold text-foreground">৳{seller.totalSalesAmount.toLocaleString()}</div>
-                          <div className="text-[11px] text-muted-foreground font-semibold">{seller.productCount} Listed Products</div>
+                          <div className="text-2xs text-muted-foreground font-semibold">{seller.productCount} Listed Products</div>
                         </div>
                       </TableCell>
 
@@ -695,7 +701,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                       <TableCell className="whitespace-normal">
                         <div className="space-y-1">
                           <span
-                            className={`inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                            className={`inline-block text-2xs font-bold px-2.5 py-0.5 rounded-full ${
                               seller.seller_status === 'approved'
                                 ? 'bg-success/8 text-success border border-success/30'
                                 : seller.seller_status === 'pending'
@@ -706,12 +712,12 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                             {seller.seller_status.toUpperCase()}
                           </span>
                           {seller.is_locked ? (
-                            <div className="text-[10px] text-destructive font-bold flex items-center gap-1">
+                            <div className="text-2xs text-destructive font-bold flex items-center gap-1">
                               <Lock className="w-3 h-3" />
                               <span>Access Blocked</span>
                             </div>
                           ) : (
-                            <div className="text-[10px] text-success font-medium flex items-center gap-1">
+                            <div className="text-2xs text-success font-medium flex items-center gap-1">
                               <CheckCircle className="w-3 h-3" />
                               <span>Active Access</span>
                             </div>
@@ -725,7 +731,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                               year: 'numeric',
                             });
                             return (
-                              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/8 text-primary border border-primary/30 text-[10px] font-bold tabular-nums">
+                              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/8 text-primary border border-primary/30 text-2xs font-bold tabular-nums">
                                 <Clock className="w-2.5 h-2.5 shrink-0" />
                                 <span>
                                   0% Comm-Free • {cfStatus.remainingDays > 0 ? `${cfStatus.remainingDays}d left` : `${cfStatus.remainingHours}h left`} (Ends {endDateStr})
@@ -830,7 +836,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                             )}
                           </div>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground font-medium">View Only</span>
+                          <span className="text-2xs text-muted-foreground font-medium">View Only</span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -850,7 +856,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
           onPageChange={sellersPagination.setPage}
           onPageSizeChange={sellersPagination.setPageSize}
         />
-      </div>
+      </Card>
 
       {/* ================= EDIT PROFILE MODAL (Admin Edit) ================= */}
       {editingSeller && (
@@ -868,15 +874,15 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                   <Edit className="w-5 h-5" />
                 </div>
                 <div>
-                  <DialogTitle className="text-base font-black text-foreground font-display">
+                  <DialogTitle className="text-base font-bold text-foreground font-display">
                     Edit Seller Profile (Admin Edit)
                   </DialogTitle>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-2xs text-muted-foreground">
                     Update store name, owner name, contact email/phone, and KYC present/permanent addresses.
                   </p>
                 </div>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setEditingSeller(null)}
                 variant="ghost" size="icon"
@@ -948,13 +954,13 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                   <div className="flex items-center justify-between mb-1">
                     <label className="font-bold text-foreground">Present Address</label>
                     {editingSeller.kyc_data?.present_address ? (
-                      <span className="text-[10px] font-bold text-primary bg-primary/8 px-2 py-0.5 rounded border border-primary/30">
+                      <Badge variant="soft" >
                         Auto-synced from KYC
-                      </span>
+                      </Badge>
                     ) : (
-                      <span className="text-[10px] font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded">
+                      <Badge variant="secondary" >
                         Not Submitted in KYC
-                      </span>
+                      </Badge>
                     )}
                   </div>
                   <Input
@@ -970,13 +976,13 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                   <div className="flex items-center justify-between mb-1">
                     <label className="font-bold text-foreground">Permanent Address</label>
                     {editingSeller.kyc_data?.permanent_address ? (
-                      <span className="text-[10px] font-bold text-primary bg-primary/8 px-2 py-0.5 rounded border border-primary/30">
+                      <Badge variant="soft" >
                         Auto-synced from KYC
-                      </span>
+                      </Badge>
                     ) : (
-                      <span className="text-[10px] font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded">
+                      <Badge variant="secondary" >
                         Not Submitted in KYC
-                      </span>
+                      </Badge>
                     )}
                   </div>
                   <Input
@@ -1034,7 +1040,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
             </div>
 
             <div className="text-center space-y-2">
-              <DialogTitle className="text-base font-black text-foreground font-display">
+              <DialogTitle className="text-base font-bold text-foreground font-display">
                 Permanently Delete Seller Account?
               </DialogTitle>
               <p className="text-xs text-muted-foreground leading-relaxed">

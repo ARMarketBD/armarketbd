@@ -59,6 +59,9 @@ import { secureFetch } from '../services/authApi';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { NativeSelect, NativeSelectOption } from '../components/ui/native-select';
+import { Card } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { Label } from '../components/ui/label';
 
 interface CheckoutPageProps {
   cart: CartItem[];
@@ -879,12 +882,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   if (cart.length === 0) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center py-16 px-4 bg-muted/40">
-        <div className="max-w-md w-full bg-card rounded-3xl border border-border p-8 sm:p-10 text-center shadow-xl space-y-6">
+        <Card className="block max-w-md w-full p-8 sm:p-10 text-center shadow-xl space-y-6 gap-0 overflow-visible">
           <div className="w-20 h-20 rounded-full bg-primary/8 text-primary flex items-center justify-center mx-auto border border-primary/20">
             <ShoppingBag className="w-10 h-10" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-2xl font-black text-foreground font-display">Your Cart is Empty</h2>
+            <h2 className="text-2xl font-bold text-foreground font-display">Your Cart is Empty</h2>
             <p className="text-xs text-muted-foreground max-w-xs mx-auto">
               Looks like you haven't added any products to your cart yet. Explore our verified marketplace for retail, wholesale, and direct imports.
             </p>
@@ -897,7 +900,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             <span>Explore Marketplace</span>
             <ArrowRight data-icon="inline-end" />
           </Button>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -921,7 +924,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="p-1.5 rounded-lg bg-primary/10 text-primary">
                 <Truck className="w-4 h-4" />
               </div>
-              <h1 className="text-base sm:text-lg font-black text-foreground font-display">
+              <h1 className="text-base sm:text-lg font-bold text-foreground font-display">
                 Multi-Vendor Escrow Checkout
               </h1>
             </div>
@@ -930,13 +933,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           {requiresAdvance && (
             <div className="flex items-center gap-2 text-xs">
               {composition.isMixedCart ? (
-                <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-warning/14 text-warning border border-warning/30">
+                <Badge variant="warning" >
                   Mixed Cart Order ({activeAdvancePercent}% Advance)
-                </span>
+                </Badge>
               ) : (
-                <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-primary/14 text-primary border border-primary/30">
+                <Badge variant="soft" >
                   {activeAdvancePercent}% Advance Escrow
-                </span>
+                </Badge>
               )}
             </div>
           )}
@@ -959,19 +962,19 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-xs font-black text-primary uppercase tracking-wider">
+                      <h2 className="text-xs font-bold text-primary uppercase tracking-wider">
                         Wholesale & Import Advance Escrow Policy (Mandatory)
                       </h2>
-                      <span className="px-2 py-0.5 text-[10px] font-extrabold bg-primary/22 text-primary rounded-md">
+                      <Badge variant="soft" >
                         {activeAdvancePercent}% Minimum Escrow Required
-                      </span>
+                      </Badge>
                     </div>
 
-                    <p className="text-xs font-black text-primary mt-2 leading-relaxed">
+                    <p className="text-xs font-bold text-primary mt-2 leading-relaxed">
                       ⚠️ For Wholesale/Import products, a minimum <strong>{activeAdvancePercent}% (৳{calculatedAdvanceAmount.toLocaleString()})</strong> advance escrow deposit is required along with your Transaction ID (TrxID).
                     </p>
 
-                    <p className="text-[11px] text-primary/95 mt-1 leading-snug">
+                    <p className="text-2xs text-primary/95 mt-1 leading-snug">
                       Your order will be registered in Super Admin's <strong>"Advance Payment Orders"</strong>. Upon admin transaction verification, it will automatically transfer to <strong>"Confirmation Calls"</strong> for automated IVR dialing.
                     </p>
                   </div>
@@ -980,13 +983,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             )}
 
             {/* 2. Customer Contact & Delivery Destination */}
-            <div className="bg-card border border-border p-6 rounded-3xl shadow-sm space-y-4">
-              <div className="flex items-center justify-between gap-2 text-xs font-black text-primary uppercase tracking-wider pb-2 border-b border-border">
+            <Card className="block p-6 space-y-4 gap-0 overflow-visible">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold text-primary uppercase tracking-wider pb-2 border-b border-border">
                 <div className="flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-primary" />
                   <span>1. Contact & Destination District</span>
                 </div>
-                <span className="text-[10px] font-bold text-muted-foreground normal-case">
+                <span className="text-2xs font-bold text-muted-foreground normal-case">
                   Bangladesh Nationwide Delivery
                 </span>
               </div>
@@ -995,20 +998,20 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               {savedAddresses.length > 0 && (
                 <div className="p-4 bg-primary/4 border border-primary/30 rounded-2xl space-y-3">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-black text-primary uppercase tracking-wider flex items-center gap-1.5">
+                    <label className="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
                       <MapPin className="w-3.5 h-3.5" />
                       <span>Select Saved Delivery Address (1-Click Selection)</span>
                     </label>
-                    <span className="text-[10px] font-bold text-primary bg-primary/13 px-2 py-0.5 rounded-full border border-primary/30">
+                    <Badge variant="soft" >
                       {savedAddresses.length} Address{savedAddresses.length === 1 ? '' : 'es'} Saved
-                    </span>
+                    </Badge>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {savedAddresses.map((addr) => {
                       const isSelected = selectedAddressId === addr.id;
                       return (
-                        <button
+                        <Button variant="plain" size="plain"
                           key={addr.id}
                           type="button"
                           onClick={() => handleSelectSavedAddress(addr)}
@@ -1019,23 +1022,23 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           }`}
                         >
                           <div className="flex items-center justify-between mb-1">
-                            <span className="font-black text-xs text-foreground">{addr.label || 'Saved Address'}</span>
+                            <span className="font-bold text-xs text-foreground">{addr.label || 'Saved Address'}</span>
                             {isSelected && (
-                              <span className="text-[10px] font-black px-1.5 py-0.2 rounded bg-primary/14 text-primary">
+                              <Badge variant="soft" >
                                 ✓ Selected
-                              </span>
+                              </Badge>
                             )}
                           </div>
-                          <p className="text-[11px] font-extrabold text-foreground truncate">{addr.name}</p>
-                          <p className="text-[10px] text-muted-foreground font-mono">{addr.phone}</p>
-                          <p className="text-[10px] text-muted-foreground line-clamp-1 mt-1 font-medium">
+                          <p className="text-2xs font-bold text-foreground truncate">{addr.name}</p>
+                          <p className="text-2xs text-muted-foreground font-mono">{addr.phone}</p>
+                          <p className="text-2xs text-muted-foreground line-clamp-1 mt-1 font-medium">
                             {addr.district && `${addr.district}, `}{addr.thana && `${addr.thana}, `}{addr.text || addr.street_address}
                           </p>
-                        </button>
+                        </Button>
                       );
                     })}
 
-                    <button
+                    <Button variant="plain" size="plain"
                       type="button"
                       onClick={() => {
                         setSelectedAddressId('manual');
@@ -1047,23 +1050,23 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           : 'bg-card/80 border-dashed border-border hover:border-primary/30'
                       }`}
                     >
-                      <span className="font-black text-xs text-primary flex items-center gap-1">
+                      <span className="font-bold text-xs text-primary flex items-center gap-1">
                         + Enter Custom / New Address
                       </span>
-                      <span className="text-[10px] text-muted-foreground font-medium mt-0.5">
+                      <span className="text-2xs text-muted-foreground font-medium mt-0.5">
                         Type a custom recipient or new address below
                       </span>
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-foreground mb-1">
+                  <Label htmlFor="checkout-your-full-name" className="block text-2xs font-bold text-foreground mb-1">
                     Your Full Name <span className="text-destructive">*</span>
-                  </label>
-                  <Input
+                  </Label>
+                  <Input id="checkout-your-full-name"
                     type="text"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
@@ -1072,10 +1075,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-foreground mb-1">
+                  <Label htmlFor="checkout-contact-phone-number" className="block text-2xs font-bold text-foreground mb-1">
                     Contact Phone Number <span className="text-destructive">*</span>
-                  </label>
-                  <Input
+                  </Label>
+                  <Input id="checkout-contact-phone-number"
                     type="text"
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
@@ -1085,7 +1088,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
                 {checkoutDisplay.show_district !== false && (
                   <div>
-                    <label className="block text-[11px] font-bold text-foreground mb-1">
+                    <label className="block text-2xs font-bold text-foreground mb-1">
                       Delivery District / Zila <span className="text-destructive">*</span>
                     </label>
                     <NativeSelect
@@ -1109,7 +1112,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
                 {checkoutDisplay.show_thana !== false && (
                   <div>
-                    <label className="block text-[11px] font-bold text-foreground mb-1">
+                    <label className="block text-2xs font-bold text-foreground mb-1">
                       Thana / Upazila{' '}
                       {availableThanas.length > 0 ? (
                         <span className="text-destructive">*</span>
@@ -1143,10 +1146,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 )}
 
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-foreground mb-1">
+                  <Label htmlFor="checkout-street-house-area-address" className="block text-2xs font-bold text-foreground mb-1">
                     Street / House / Area Address Detail <span className="text-destructive">*</span>
-                  </label>
-                  <Input
+                  </Label>
+                  <Input id="checkout-street-house-area-address"
                     type="text"
                     value={deliveryAddress}
                     onChange={(e) => setDeliveryAddress(e.target.value)}
@@ -1154,23 +1157,23 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   />
                 </div>
               </div>
-            </div>
+            </Card>
 
             {/* 3. Smart Order Grouping - Per Seller Shipment Breakdown */}
-            <div className="bg-card border border-border p-6 rounded-3xl shadow-sm space-y-4">
+            <Card className="block p-6 space-y-4 gap-0 overflow-visible">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border">
-                <h3 className="font-black text-xs text-primary uppercase tracking-wider flex items-center gap-2">
+                <h3 className="font-bold text-xs text-primary uppercase tracking-wider flex items-center gap-2">
                   <Boxes className="w-4 h-4 text-primary" />
                   <span>2. Smart Order Grouping & Shipments ({calcResult.shipmentGroups.length} Separate Shipments)</span>
                 </h3>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold text-muted-foreground bg-muted px-2.5 py-1 rounded-lg">
+                  <Badge variant="secondary" >
                     Total Weight: {calcResult.totalWeightKg} KG
-                  </span>
+                  </Badge>
                   {calcResult.totalCbm > 0 && (
-                    <span className="text-[11px] font-bold text-primary bg-primary/8 border border-primary/30 px-2.5 py-1 rounded-lg">
+                    <Badge variant="soft" >
                       Total CBM: {calcResult.totalCbm} m³
-                    </span>
+                    </Badge>
                   )}
                 </div>
               </div>
@@ -1185,13 +1188,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border">
                       <div className="flex items-center gap-2">
                         <Building2 className="w-4 h-4 text-primary" />
-                        <span className="font-extrabold text-xs text-foreground">{group.sellerName}</span>
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-primary/8 text-primary border border-primary/30">
+                        <span className="font-bold text-xs text-foreground">{group.sellerName}</span>
+                        <Badge variant="soft" >
                           Shipment #{groupIdx + 1}
-                        </span>
+                        </Badge>
                       </div>
 
-                      <div className="flex items-center gap-3 text-[11px] font-bold text-muted-foreground">
+                      <div className="flex items-center gap-3 text-2xs font-bold text-muted-foreground">
                         <span>Combined Weight: <strong>{group.combinedWeightKg} KG</strong></span>
                         {group.totalCbm > 0 && (
                           <span>Volume: <strong>{group.totalCbm} CBM</strong></span>
@@ -1208,11 +1211,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                               <PackageCheck className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
                               <div className="min-w-0 space-y-1">
                                 <p className="font-bold text-foreground truncate">{item.productTitle}</p>
-                                <div className="text-[10px] text-muted-foreground flex items-center gap-2 flex-wrap">
+                                <div className="text-2xs text-muted-foreground flex items-center gap-2 flex-wrap">
                                   <span className="flex items-center gap-1">
                                     Segment:
                                     <strong
-                                      className={`capitalize px-1.5 py-0.5 rounded text-[10px] ${
+                                      className={`capitalize px-1.5 py-0.5 rounded text-2xs ${
                                         item.segment === 'wholesale'
                                           ? 'bg-warning/14 text-warning font-bold'
                                           : item.segment === 'import'
@@ -1270,11 +1273,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                 {item.isImporter ? `× ৳${item.price.toLocaleString()}` : `৳${item.price.toLocaleString()}`}
                               </p>
                               {item.isImporter && item.packagingType === 'per_carton' && (
-                                <p className="text-[10px] font-semibold text-primary">
+                                <p className="text-2xs font-semibold text-primary">
                                   Total Pieces: {item.totalPieces.toLocaleString()} pcs
                                 </p>
                               )}
-                              <p className="text-[10px] text-muted-foreground font-mono">
+                              <p className="text-2xs text-muted-foreground font-mono">
                                 Product: ৳{(item.quantity * item.price).toLocaleString()}
                               </p>
                             </div>
@@ -1284,10 +1287,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           {item.isImporter && item.isSmartImport && item.availableQuotes.length > 0 && (
                             <div className="ml-6 p-3 rounded-xl bg-card border border-primary/30 space-y-2">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                                <span className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                                   Import Freight Method ({item.originCountry} → BD)
                                 </span>
-                                <span className="text-[11px] font-mono font-black text-primary">
+                                <span className="text-2xs font-mono font-bold text-primary">
                                   Import Shipping: ৳{item.importShippingCost.toLocaleString()}
                                 </span>
                               </div>
@@ -1300,7 +1303,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                 {item.availableQuotes.map((quote) => {
                                   const isSelected = item.selectedShippingMethod === quote.method;
                                   return (
-                                    <button
+                                    <Button variant="plain" size="plain"
                                       key={quote.method}
                                       type="button"
                                       data-testid={`checkout-shipping-toggle-${item.productId}-${quote.method}`}
@@ -1321,10 +1324,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                           <Ship className="w-3.5 h-3.5 text-primary shrink-0" />
                                         )}
                                         <div className="min-w-0">
-                                          <div className="font-black text-[11px] text-foreground">
+                                          <div className="font-bold text-2xs text-foreground">
                                             {quote.label}
                                           </div>
-                                          <div className="text-[10px] text-muted-foreground">
+                                          <div className="text-2xs text-muted-foreground">
                                             {quote.calculationLabel}:{' '}
                                             <span className="font-mono font-bold text-foreground">
                                               ৳{quote.rate.toLocaleString()}
@@ -1334,11 +1337,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                         </div>
                                       </div>
                                       <div className="text-right shrink-0">
-                                        <span className="font-mono font-black text-xs text-primary">
+                                        <span className="font-mono font-bold text-xs text-primary">
                                           ৳{quote.cost.toLocaleString()}
                                         </span>
                                       </div>
-                                    </button>
+                                    </Button>
                                   );
                                 })}
                               </div>
@@ -1346,11 +1349,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           )}
 
                           {item.isImporter && !item.isSmartImport && item.importCostTotal > 0 && (
-                            <div className="ml-6 px-3 py-1.5 rounded-lg bg-info/5 border border-info/30 text-[10px] text-info flex items-center justify-between">
+                            <div className="ml-6 px-3 py-1.5 rounded-lg bg-info/5 border border-info/30 text-2xs text-info flex items-center justify-between">
                               <span className="font-semibold">
                                 Legacy Import Handling ({item.quantity} × ৳{item.importCostUnit.toLocaleString()})
                               </span>
-                              <span className="font-mono font-black">৳{item.importCostTotal.toLocaleString()}</span>
+                              <span className="font-mono font-bold">৳{item.importCostTotal.toLocaleString()}</span>
                             </div>
                           )}
                         </div>
@@ -1358,7 +1361,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     </div>
 
                     {/* Shipment Group Cost Breakdown Box */}
-                    <div className="p-3 bg-card rounded-xl border border-border space-y-1.5 text-[11px]">
+                    <Card className="block p-3 space-y-1.5 text-2xs gap-0 overflow-visible">
                       <div className="flex justify-between text-muted-foreground">
                         <span>District Base Delivery Charge ({selectedDistrict})</span>
                         <span className="font-bold text-foreground">৳{group.baseCharge}</span>
@@ -1376,31 +1379,31 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           <span className="flex items-center gap-1">
                             <Globe className="w-3.5 h-3.5" /> Import Shipping Cost (International Air / Sea Freight)
                           </span>
-                          <span className="font-black text-primary">৳{group.importCost.toLocaleString()}</span>
+                          <span className="font-bold text-primary">৳{group.importCost.toLocaleString()}</span>
                         </div>
                       )}
 
-                      <div className="flex justify-between font-extrabold text-foreground pt-1.5 border-t border-border text-xs">
+                      <div className="flex justify-between font-bold text-foreground pt-1.5 border-t border-border text-xs">
                         <span>Shipment Total (BD Delivery{group.importCost > 0 ? ' + Import Freight' : ''})</span>
                         <span className="text-primary">৳{group.totalDeliveryCharge.toLocaleString()}</span>
                       </div>
-                    </div>
+                    </Card>
                   </div>
                 ))}
               </div>
-            </div>
+            </Card>
 
             {/* 4. Payment Selection Step: Retail COD vs Wholesale/Import Advance */}
             {!requiresAdvance ? (
-              <div className="bg-card border border-border p-6 rounded-3xl shadow-sm space-y-4">
+              <Card className="block p-6 space-y-4 gap-0 overflow-visible">
                 <div className="flex items-center justify-between pb-2 border-b border-border">
-                  <label className="block text-xs font-black text-success uppercase tracking-wider flex items-center gap-2">
+                  <label className="block text-xs font-bold text-success uppercase tracking-wider flex items-center gap-2">
                     <Truck className="w-4 h-4 text-success" />
                     <span>3. Payment Method: 100% Cash on Delivery</span>
                   </label>
-                  <span className="text-[11px] font-bold text-success bg-success/8 px-2.5 py-0.5 rounded-lg border border-success/30">
+                  <Badge variant="success" >
                     No Advance Required
-                  </span>
+                  </Badge>
                 </div>
 
                 <div className="p-5 rounded-2xl bg-success/4 border border-success/30 space-y-3">
@@ -1409,8 +1412,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       <Truck className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="text-sm font-black text-foreground">Cash on Delivery (COD)</h4>
-                      <p className="text-[11px] text-muted-foreground">Pay ৳{grandTotal.toLocaleString()} in cash to the delivery agent upon product inspection at your doorstep.</p>
+                      <h4 className="text-sm font-bold text-foreground">Cash on Delivery (COD)</h4>
+                      <p className="text-2xs text-muted-foreground">Pay ৳{grandTotal.toLocaleString()} in cash to the delivery agent upon product inspection at your doorstep.</p>
                     </div>
                   </div>
 
@@ -1419,23 +1422,23 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     <span className="font-mono text-base text-foreground">Due at Doorstep: ৳{grandTotal.toLocaleString()}</span>
                   </div>
                 </div>
-              </div>
+              </Card>
             ) : (
-              <div className="bg-card border border-border p-6 rounded-3xl shadow-sm space-y-4">
+              <Card className="block p-6 space-y-4 gap-0 overflow-visible">
                 <div className="flex items-center justify-between pb-2 border-b border-border">
-                  <label className="block text-xs font-black text-primary uppercase tracking-wider flex items-center gap-2">
+                  <label className="block text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-2">
                     <CreditCard className="w-4 h-4 text-primary" />
                     <span>3. Choose Advance Deposit vs Full Payment</span>
                   </label>
-                  <span className="text-[11px] font-bold text-primary bg-primary/8 px-2.5 py-0.5 rounded-lg border border-primary/30">
+                  <Badge variant="soft" >
                     Payable Now: ৳{payableNow.toLocaleString()}
-                  </span>
+                  </Badge>
                 </div>
 
                 {/* Option Buttons */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Option 1: Pay Advance % */}
-                  <button
+                  <Button variant="plain" size="plain"
                     type="button"
                     onClick={() => setPaymentChoice('advance')}
                     className={`p-5 rounded-2xl border text-left transition-all cursor-pointer relative ${
@@ -1445,25 +1448,25 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between mb-2">
-                      <span className="font-black text-xs text-foreground flex items-center gap-1.5">
+                      <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
                         <Zap className="w-4 h-4 text-warning fill-current" />
                         <span>Pay {activeAdvancePercent}% Advance Deposit</span>
                       </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-warning/14 text-warning">
+                      <Badge variant="warning" >
                         Recommended
-                      </span>
+                      </Badge>
                     </div>
-                    <div className="text-xl font-black text-primary font-mono">
+                    <div className="text-xl font-bold text-primary font-mono">
                       ৳{calculatedAdvanceAmount.toLocaleString()}
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-1.5 font-medium">
+                    <p className="text-2xs text-muted-foreground mt-1.5 font-medium">
                       Remaining balance of <strong>৳{Math.max(0, grandTotal - calculatedAdvanceAmount).toLocaleString()}</strong> is payable on delivery via Cash on Delivery.
                     </p>
-                  </button>
+                  </Button>
 
                   {/* Option 2: 100% Full Payment (if enabled by admin) */}
                   {advanceSettings.allowFullPayment ? (
-                    <button
+                    <Button variant="plain" size="plain"
                       type="button"
                       onClick={() => setPaymentChoice('full')}
                       className={`p-5 rounded-2xl border text-left transition-all cursor-pointer relative ${
@@ -1473,32 +1476,32 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       }`}
                     >
                       <div className="flex items-center justify-between mb-2">
-                        <span className="font-black text-xs text-foreground flex items-center gap-1.5">
+                        <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
                           <ShieldCheck className="w-4 h-4 text-success" />
                           <span>100% Full Payment</span>
                         </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-success/14 text-success">
+                        <Badge variant="success" >
                           Zero Due on Delivery
-                        </span>
+                        </Badge>
                       </div>
-                      <div className="text-xl font-black text-success font-mono">
+                      <div className="text-xl font-bold text-success font-mono">
                         ৳{grandTotal.toLocaleString()}
                       </div>
-                      <p className="text-[11px] text-muted-foreground mt-1.5 font-medium">
+                      <p className="text-2xs text-muted-foreground mt-1.5 font-medium">
                         Pay the entire Grand Total upfront. Zero due on delivery.
                       </p>
-                    </button>
+                    </Button>
                   ) : (
                     <div className="p-5 rounded-2xl border border-dashed border-border bg-muted/50 flex flex-col justify-center text-muted-foreground text-xs">
                       <span className="font-bold">100% Full Payment Unavailable</span>
-                      <span className="text-[11px]">Admin has configured mandatory {activeAdvancePercent}% advance deposit only.</span>
+                      <span className="text-2xs">Admin has configured mandatory {activeAdvancePercent}% advance deposit only.</span>
                     </div>
                   )}
                 </div>
 
                 {/* Step 4: Select Gateway & Display Account Details */}
                 <div className="space-y-4 pt-2">
-                  <label className="block text-[11px] font-bold text-foreground uppercase tracking-wider">
+                  <label className="block text-2xs font-bold text-foreground uppercase tracking-wider">
                     Select Payment Account / Gateway
                   </label>
 
@@ -1509,18 +1512,18 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       { id: 'rocket', label: 'DBBL Rocket', color: 'border-info/30 bg-info/8 text-info' },
                       { id: 'bank', label: 'Bank Transfer', color: 'border-primary/30 bg-primary/8 text-primary' },
                     ].map((gw) => (
-                      <button
+                      <Button variant="plain" size="plain"
                         key={gw.id}
                         type="button"
                         onClick={() => setSelectedGateway(gw.id as any)}
                         className={`p-3 rounded-2xl border text-xs font-bold transition-all text-center cursor-pointer ${
                           selectedGateway === gw.id
-                            ? `${gw.color} ring-2 ring-ring/30 font-black shadow-xs`
+                            ? `${gw.color} ring-2 ring-ring/30 font-bold shadow-xs`
                             : 'bg-card text-foreground border-border hover:bg-muted'
                         }`}
                       >
                         {gw.label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
 
@@ -1529,7 +1532,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     {selectedGateway === 'bkash' && (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between flex-wrap gap-2">
-                          <span className="text-xs font-black text-destructive">bKash Account Number ({accounts.bkashAccountType || 'Merchant'})</span>
+                          <span className="text-xs font-bold text-destructive">bKash Account Number ({accounts.bkashAccountType || 'Merchant'})</span>
                           <Button
                             type="button"
                             onClick={() => handleCopy(accounts.bkashNumber || '01711-234567', 'bKash Number')}
@@ -1543,11 +1546,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             <span>{copiedAccount === 'bKash Number' ? 'Copied!' : 'Copy Number'}</span>
                           </Button>
                         </div>
-                        <div className="text-base font-mono font-black text-foreground p-3 rounded-xl bg-destructive/6 border border-destructive/30 flex items-center justify-between">
+                        <div className="text-base font-mono font-bold text-foreground p-3 rounded-xl bg-destructive/6 border border-destructive/30 flex items-center justify-between">
                           <span>{accounts.bkashNumber || '01711-234567'}</span>
-                          <span className="text-[10px] font-sans font-extrabold uppercase px-2 py-0.5 rounded bg-destructive/22 text-destructive">
+                          <Badge variant="destructive" >
                             {accounts.bkashAccountType || 'Merchant'}
-                          </span>
+                          </Badge>
                         </div>
                       </div>
                     )}
@@ -1555,7 +1558,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     {selectedGateway === 'nagad' && (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between flex-wrap gap-2">
-                          <span className="text-xs font-black text-warning">Nagad Account Number ({accounts.nagadAccountType || 'Personal'})</span>
+                          <span className="text-xs font-bold text-warning">Nagad Account Number ({accounts.nagadAccountType || 'Personal'})</span>
                           <Button
                             type="button"
                             onClick={() => handleCopy(accounts.nagadNumber || '01811-987654', 'Nagad Number')}
@@ -1569,11 +1572,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             <span>{copiedAccount === 'Nagad Number' ? 'Copied!' : 'Copy Number'}</span>
                           </Button>
                         </div>
-                        <div className="text-base font-mono font-black text-foreground p-3 rounded-xl bg-warning/6 border border-warning/30 flex items-center justify-between">
+                        <div className="text-base font-mono font-bold text-foreground p-3 rounded-xl bg-warning/6 border border-warning/30 flex items-center justify-between">
                           <span>{accounts.nagadNumber || '01811-987654'}</span>
-                          <span className="text-[10px] font-sans font-extrabold uppercase px-2 py-0.5 rounded bg-warning/22 text-warning">
+                          <Badge variant="warning" >
                             {accounts.nagadAccountType || 'Personal'}
-                          </span>
+                          </Badge>
                         </div>
                       </div>
                     )}
@@ -1581,7 +1584,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     {selectedGateway === 'rocket' && (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between flex-wrap gap-2">
-                          <span className="text-xs font-black text-info">Rocket Account Number ({accounts.rocketAccountType || 'Personal'})</span>
+                          <span className="text-xs font-bold text-info">Rocket Account Number ({accounts.rocketAccountType || 'Personal'})</span>
                           <Button
                             type="button"
                             onClick={() => handleCopy(accounts.rocketNumber || '01911-554433-8', 'Rocket Number')}
@@ -1595,11 +1598,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             <span>{copiedAccount === 'Rocket Number' ? 'Copied!' : 'Copy Number'}</span>
                           </Button>
                         </div>
-                        <div className="text-base font-mono font-black text-foreground p-3 rounded-xl bg-info/6 border border-info/30 flex items-center justify-between">
+                        <div className="text-base font-mono font-bold text-foreground p-3 rounded-xl bg-info/6 border border-info/30 flex items-center justify-between">
                           <span>{accounts.rocketNumber || '01911-554433-8'}</span>
-                          <span className="text-[10px] font-sans font-extrabold uppercase px-2 py-0.5 rounded bg-info/22 text-info">
+                          <Badge variant="info" >
                             {accounts.rocketAccountType || 'Personal'}
-                          </span>
+                          </Badge>
                         </div>
                       </div>
                     )}
@@ -1607,7 +1610,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     {selectedGateway === 'bank' && (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-black text-primary">{accounts.bankName || 'City Bank PLC'}</span>
+                          <span className="text-xs font-bold text-primary">{accounts.bankName || 'City Bank PLC'}</span>
                           <Button
                             type="button"
                             onClick={() => handleCopy(accounts.bankAccountNumber || '1102983746001', 'Bank Account')}
@@ -1621,7 +1624,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             <span>{copiedAccount === 'Bank Account' ? 'Copied!' : 'Copy Acc No'}</span>
                           </Button>
                         </div>
-                        <div className="p-3.5 rounded-xl bg-primary/6 border border-primary/30 text-[11px] space-y-1 text-foreground">
+                        <div className="p-3.5 rounded-xl bg-primary/6 border border-primary/30 text-2xs space-y-1 text-foreground">
                           <div>Account Holder: <strong>{accounts.bankAccountName || 'AR MARKET BD LTD'}</strong></div>
                           <div>Account No: <strong className="font-mono">{accounts.bankAccountNumber || '1102983746001'}</strong></div>
                           <div>Branch & Routing: <strong>{accounts.bankBranch || 'Gulshan, Dhaka'}</strong> (Routing: {accounts.bankRoutingNumber || '225271890'})</div>
@@ -1629,7 +1632,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       </div>
                     )}
 
-                    <p className="text-[11px] text-muted-foreground leading-relaxed bg-card p-3 rounded-xl border border-border">
+                    <p className="text-2xs text-muted-foreground leading-relaxed bg-card p-3 rounded-xl border border-border">
                       {accounts.instructionsEn ||
                         'Complete payment to the designated account number above and provide your sender phone number and TrxID below to confirm your order.'}
                     </p>
@@ -1637,10 +1640,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     {/* Mandatory Sender Phone Number and Transaction ID Inputs */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border">
                       <div>
-                        <label className="block text-[11px] font-bold text-foreground mb-1">
+                        <Label htmlFor="checkout-payment-sender-phone-account" className="block text-2xs font-bold text-foreground mb-1">
                           Payment Sender Phone / Account No <span className="text-destructive">*</span>
-                        </label>
-                        <Input
+                        </Label>
+                        <Input id="checkout-payment-sender-phone-account"
                           type="text"
                           value={senderNumber}
                           onChange={(e) => setSenderNumber(e.target.value)}
@@ -1650,10 +1653,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-foreground mb-1">
+                        <Label htmlFor="checkout-transaction-id-trxid" className="block text-2xs font-bold text-foreground mb-1">
                           Transaction ID (TrxID) <span className="text-destructive">*</span>
-                        </label>
-                        <Input
+                        </Label>
+                        <Input id="checkout-transaction-id-trxid"
                           type="text"
                           value={transactionId}
                           onChange={(e) => setTransactionId(e.target.value)}
@@ -1664,7 +1667,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     </div>
                   </div>
                 </div>
-              </div>
+              </Card>
             )}
           </div>
 
@@ -1672,15 +1675,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           {/* RIGHT COLUMN: Sticky Order Summary & Submit Action (4 cols)               */}
           {/* ========================================================================= */}
           <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-20 space-y-6">
-            <div className="bg-card rounded-3xl border border-border shadow-md p-6 space-y-5">
+            <Card className="block p-6 space-y-5 gap-0 overflow-visible">
               <div className="flex items-center justify-between pb-3 border-b border-border">
-                <h3 className="font-black text-sm text-foreground uppercase tracking-wider flex items-center gap-2">
+                <h3 className="font-bold text-sm text-foreground uppercase tracking-wider flex items-center gap-2">
                   <ShoppingBag className="w-4 h-4 text-primary" />
                   <span>Order Summary ({effectiveCart.reduce((sum, i) => sum + i.quantity, 0)} Items)</span>
                 </h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-primary/8 text-primary border border-primary/30">
+                <Badge variant="soft" >
                   {calcResult.shipmentGroups.length} Shipments
-                </span>
+                </Badge>
               </div>
 
               {/* Items List */}
@@ -1704,7 +1707,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       <div className="flex-1 min-w-0 text-xs">
                         <p className="font-bold text-foreground truncate">{item.product.title}</p>
                         {(item.selectedColor || item.selectedSize) && (
-                          <p className="text-[11px] text-muted-foreground truncate">
+                          <p className="text-2xs text-muted-foreground truncate">
                             {[
                               item.selectedColor ? `Color: ${item.selectedColor}` : null,
                               item.selectedSize ? `Size: ${item.selectedSize}` : null,
@@ -1713,13 +1716,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                               .join(' · ')}
                           </p>
                         )}
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-2xs text-muted-foreground">
                           {item.quantity}
                           {metrics?.packagingType === 'per_carton' ? ' cartons' : ''} × ৳{item.product.price.toLocaleString()}
                           {metrics?.packagingType === 'per_carton' ? ` (${metrics.totalPieces} pcs)` : ''}
                         </p>
                         {metrics && metrics.isSmartConfigured && metrics.selectedQuote && (
-                          <p className="text-[10px] font-bold text-primary">
+                          <p className="text-2xs font-bold text-primary">
                             {metrics.selectedQuote.label} ({metrics.selectedQuote.calculationLabel}): ৳
                             {metrics.importShippingCost.toLocaleString()}
                           </p>
@@ -1736,14 +1739,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               {/* Coupon Code Section */}
               <div className="pt-3 pb-3 border-t border-border space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-foreground flex items-center gap-1.5">
+                  <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                     <Tag className="w-3.5 h-3.5 text-primary" />
                     <span>Enter Coupon Code</span>
                   </label>
                   {appliedCoupon && (
-                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-success/14 text-success border border-success/30">
+                    <Badge variant="success" >
                       Applied
-                    </span>
+                    </Badge>
                   )}
                 </div>
 
@@ -1751,7 +1754,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   <div className="space-y-2">
                     <div className="flex items-stretch gap-2">
                       <div className="relative flex-1">
-                        <Input
+                        <Input aria-label="Enter Coupon Code"
                           type="text"
                           value={couponCodeInput}
                           onChange={(e) => {
@@ -1784,7 +1787,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
                     {/* Instant Error Banner if rule violated or expired */}
                     {couponError && (
-                      <div className="p-2.5 rounded-xl bg-destructive/8 border border-destructive/30 text-destructive text-[11px] font-bold flex items-start gap-1.5 animate-in fade-in duration-200">
+                      <div className="p-2.5 rounded-xl bg-destructive/8 border border-destructive/30 text-destructive text-2xs font-bold flex items-start gap-1.5 animate-in fade-in duration-200">
                         <AlertTriangle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
                         <span className="flex-1">{couponError}</span>
                       </div>
@@ -1800,14 +1803,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         </div>
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-mono font-black text-foreground tracking-wider">
+                            <span className="text-xs font-mono font-bold text-foreground tracking-wider">
                               {appliedCoupon.code}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-success/22 text-success">
+                            <Badge variant="success" >
                               {isFreeShipping ? 'FREE SHIPPING (0 ৳)' : appliedCoupon.discountType === 'percentage' ? `${appliedCoupon.value}% OFF` : `৳${appliedCoupon.value} OFF`}
-                            </span>
+                            </Badge>
                           </div>
-                          <p className="text-[10px] text-muted-foreground font-medium">
+                          <p className="text-2xs text-muted-foreground font-medium">
                             {appliedCoupon.categoryRestriction !== 'All Categories'
                               ? `Category: ${appliedCoupon.categoryRestriction}`
                               : 'Valid across all categories'}
@@ -1826,7 +1829,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
                     <div className="flex items-center justify-between pt-1 border-t border-primary/30 text-xs">
                       <span className="text-muted-foreground font-bold">Coupon Benefit:</span>
-                      <span className="font-mono font-black text-success">
+                      <span className="font-mono font-bold text-success">
                         {isFreeShipping
                           ? 'Free Shipping (0 ৳)'
                           : `-৳${discountAmount.toLocaleString()}`}
@@ -1851,7 +1854,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       <Tag className="w-3.5 h-3.5 text-success" />
                       <span>Coupon Discount ({appliedCoupon?.code})</span>
                     </span>
-                    <span className="font-mono font-black text-success">-৳{discountAmount.toLocaleString()}</span>
+                    <span className="font-mono font-bold text-success">-৳{discountAmount.toLocaleString()}</span>
                   </div>
                 )}
 
@@ -1869,7 +1872,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   {isFreeShipping ? (
                     <div className="flex items-center gap-1.5">
                       <span className="line-through text-muted-foreground font-mono">৳{calcResult.totalBaseCharge.toLocaleString()}</span>
-                      <span className="font-mono font-black text-success">0 ৳ (Free Shipping)</span>
+                      <span className="font-mono font-bold text-success">0 ৳ (Free Shipping)</span>
                     </div>
                   ) : (
                     <span className="font-bold text-foreground">৳{calcResult.totalBaseCharge.toLocaleString()}</span>
@@ -1882,7 +1885,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     {isFreeShipping ? (
                       <div className="flex items-center gap-1.5">
                         <span className="line-through text-muted-foreground font-mono">৳{calcResult.totalWeightCharge.toLocaleString()}</span>
-                        <span className="font-mono font-black text-success">0 ৳ (Free)</span>
+                        <span className="font-mono font-bold text-success">0 ৳ (Free)</span>
                       </div>
                     ) : (
                       <span className="font-bold text-foreground">৳{calcResult.totalWeightCharge.toLocaleString()}</span>
@@ -1891,14 +1894,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 )}
 
                 {/* Grand Total */}
-                <div className="flex justify-between text-base font-black text-foreground pt-3 border-t border-border">
+                <div className="flex justify-between text-base font-bold text-foreground pt-3 border-t border-border">
                   <span>Grand Total</span>
                   <div className="text-right">
                     <span className="text-xl text-primary font-mono" data-testid="checkout-grand-total">
                       ৳{grandTotal.toLocaleString()}
                     </span>
                     {(discountAmount > 0 || isFreeShipping) && (
-                      <p className="text-[10px] text-success font-black">
+                      <p className="text-2xs text-success font-bold">
                         Saved ৳{(discountAmount + (isFreeShipping ? (calcResult.totalBaseCharge + calcResult.totalWeightCharge) : 0)).toLocaleString()} with coupon
                       </p>
                     )}
@@ -1908,7 +1911,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 {/* Advance Deposit & Due Breakdown Box */}
                 {!requiresAdvance ? (
                   <div className="mt-3 pt-3 border-t border-success/30 bg-success/6 p-3.5 rounded-2xl space-y-2">
-                    <div className="flex justify-between text-xs font-black text-success">
+                    <div className="flex justify-between text-xs font-bold text-success">
                       <span className="flex items-center gap-1.5">
                         <Truck className="w-4 h-4 text-success" />
                         <span>Payable Now (Retail COD):</span>
@@ -1917,14 +1920,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         ৳0 (Zero Advance)
                       </span>
                     </div>
-                    <div className="flex justify-between text-[11px] font-bold text-muted-foreground">
+                    <div className="flex justify-between text-2xs font-bold text-muted-foreground">
                       <span>Total Payable on Delivery (Doorstep):</span>
                       <span className="text-foreground font-mono font-bold">৳{grandTotal.toLocaleString()}</span>
                     </div>
                   </div>
                 ) : (
                   <div className="mt-3 pt-3 border-t border-primary/30 bg-primary/6 p-3.5 rounded-2xl space-y-2">
-                    <div className="flex justify-between text-xs font-black text-primary">
+                    <div className="flex justify-between text-xs font-bold text-primary">
                       <span className="flex items-center gap-1.5">
                         <Zap className="w-4 h-4 text-primary fill-current" />
                         <span>
@@ -1935,7 +1938,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         ৳{payableNow.toLocaleString()}
                       </span>
                     </div>
-                    <div className="flex justify-between text-[11px] font-bold text-muted-foreground">
+                    <div className="flex justify-between text-2xs font-bold text-muted-foreground">
                       <span>Remaining Due at Doorstep:</span>
                       <span className="text-foreground font-mono">৳{remainingDue.toLocaleString()}</span>
                     </div>
@@ -1972,12 +1975,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               </Button>
 
               {requiresAdvance && (
-                <div className="flex items-center justify-center gap-2 text-[11px] text-muted-foreground pt-1">
+                <div className="flex items-center justify-center gap-2 text-2xs text-muted-foreground pt-1">
                   <ShieldCheck className="w-4 h-4 text-primary" />
                   <span>Multi-Vendor Escrow & Advance Verification</span>
                 </div>
               )}
-            </div>
+            </Card>
           </div>
         </div>
       </div>

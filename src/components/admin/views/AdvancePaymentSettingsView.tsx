@@ -18,6 +18,11 @@ import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
 import { Textarea } from '../../ui/textarea';
+import { Slider } from '../../ui/slider';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Label } from '../../ui/label';
+import { Switch } from '../../ui/switch';
 
 interface AdvancePaymentSettingsViewProps {
   onShowToast: (msg: string) => void;
@@ -134,16 +139,16 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
   return (
     <div className="space-y-6">
       {/* 1. Header Banner */}
-      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-primary bg-primary/8 px-2 py-0.5 rounded">
+            <Badge variant="soft" >
               Platform & Financial Settings
-            </span>
-            <span className="inline-flex items-center gap-1 text-[10px] uppercase font-bold tracking-wider text-success bg-success/8 px-2 py-0.5 rounded">
+            </Badge>
+            <Badge variant="success" >
               <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse"></span>
               Escrow Protection Active
-            </span>
+            </Badge>
           </div>
           <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
             <CreditCard className="w-5 h-5 text-primary" />
@@ -167,7 +172,7 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
             </Button>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* 2. Settings Form */}
       <form onSubmit={handleSaveSettings} className="space-y-6">
@@ -175,7 +180,7 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
         {/* Top 2 Control Cards Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* CONTROL FIELD 1: Minimum Advance Percentage (%) */}
-          <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-4">
+          <Card className="block p-6 space-y-4 gap-0 overflow-visible">
             <div className="pb-3 border-b border-border flex items-start justify-between">
               <div>
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -186,16 +191,16 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
                   Set mandatory minimum percentage deposit calculated dynamically on Grand Total.
                 </p>
               </div>
-              <span className="text-xs font-mono font-black text-primary bg-primary/8 px-2.5 py-1 rounded-lg border border-primary/30">
+              <Badge variant="soft" className="font-mono">
                 {minAdvancePercent}% Deposit
-              </span>
+              </Badge>
             </div>
 
             {/* Number Input & Slider */}
             <div className="space-y-3">
               <div className="flex items-center gap-3">
                 <div className="relative flex-1">
-                  <Input
+                  <Input aria-label="e.g. 20"
                     type="number"
                     min={1}
                     max={100}
@@ -209,20 +214,20 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
                   </div>
                 </div>
 
-                <input
-                  type="range"
+                <Slider
                   min={5}
                   max={100}
                   step={5}
-                  value={minAdvancePercent}
-                  onChange={(e) => setMinAdvancePercent(Number(e.target.value))}
-                  className="flex-1 accent-primary cursor-pointer"
+                  value={[minAdvancePercent]}
+                  onValueChange={([next]) => setMinAdvancePercent(next)}
+                  aria-label="Minimum advance percent"
+                  className="flex-1"
                 />
               </div>
 
               {/* Preset Percentage Badges */}
               <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                <span className="text-[11px] font-bold text-muted-foreground mr-1">Quick Presets:</span>
+                <span className="text-2xs font-bold text-muted-foreground mr-1">Quick Presets:</span>
                 {[10, 15, 20, 25, 30, 40, 50, 100].map((val) => (
                   <Button
                     key={val}
@@ -236,7 +241,7 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
               </div>
 
               {/* Calculation Preview Example */}
-              <div className="p-3 bg-primary/5 rounded-xl border border-primary/30 text-[11px] space-y-1 text-foreground">
+              <div className="p-3 bg-primary/5 rounded-xl border border-primary/30 text-2xs space-y-1 text-foreground">
                 <div className="flex items-center gap-1.5 text-primary font-bold">
                   <Info className="w-3.5 h-3.5" />
                   <span>Dynamic Calculation Preview (Example for ৳10,000 Order Grand Total)</span>
@@ -255,10 +260,10 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
                 </div>
               </div>
             </div>
-          </div>
+          </Card>
 
           {/* CONTROL FIELD 2: Allow 100% Full Payment Toggle */}
-          <div className="bg-card rounded-2xl p-6 border border-border shadow-xs flex flex-col justify-between">
+          <Card className="p-6 flex flex-col justify-between gap-0 overflow-visible">
             <div>
               <div className="pb-3 border-b border-border flex items-start justify-between">
                 <div>
@@ -270,24 +275,14 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
                     Enable or disable the customer option to pay the 100% Grand Total upfront during checkout.
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  onClick={() => setAllowFullPayment(!allowFullPayment)}
-                  variant="ghost" size="icon"
-                >
-                  {allowFullPayment ? (
-                    <ToggleRight />
-                  ) : (
-                    <ToggleLeft />
-                  )}
-                </Button>
+                <Switch checked={allowFullPayment} onCheckedChange={setAllowFullPayment} aria-label="Allow full payment" />
               </div>
 
               <div className="mt-4 space-y-3">
                 <div className="flex items-center justify-between p-3 rounded-xl border border-border bg-muted">
                   <span className="text-xs font-bold text-foreground">100% Full Payment Option</span>
                   <span
-                    className={`text-xs font-black px-2.5 py-0.5 rounded-full ${
+                    className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
                       allowFullPayment
                         ? 'bg-success/14 text-success border border-success/30'
                         : 'bg-destructive/14 text-destructive border border-destructive/30'
@@ -311,15 +306,15 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-border flex items-center gap-2 text-[11px] text-muted-foreground">
+            <div className="mt-4 pt-3 border-t border-border flex items-center gap-2 text-2xs text-muted-foreground">
               <ShieldCheck className="w-4 h-4 text-success shrink-0" />
               <span>Advance payment ensures verified order intent and protects logistics fulfillment.</span>
             </div>
-          </div>
+          </Card>
         </div>
 
         {/* CONTROL FIELD 3: Advance Payment Accounts Info (Mobile Banking & Traditional Bank) */}
-        <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-6">
+        <Card className="block p-6 space-y-6 gap-0 overflow-visible">
           <div className="pb-3 border-b border-border flex items-start justify-between">
             <div>
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -330,9 +325,9 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
                 Input your bKash, Nagad, Rocket, and Bank accounts displayed to customers on the checkout page.
               </p>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-foreground">
+            <Badge variant="secondary" >
               Displayed in Checkout
-            </span>
+            </Badge>
           </div>
 
           {/* Mobile Financial Services Grid */}
@@ -340,16 +335,16 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
             {/* bKash Account */}
             <div className="p-4 rounded-xl border-2 border-destructive/30 bg-destructive/4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-black text-xs text-destructive">bKash Account Info</span>
-                <span className="text-[10px] font-bold bg-destructive/14 text-destructive px-2 py-0.5 rounded">
+                <span className="font-bold text-xs text-destructive">bKash Account Info</span>
+                <Badge variant="destructive" >
                   bKash Direct
-                </span>
+                </Badge>
               </div>
 
               <div className="space-y-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-foreground mb-1">bKash Number</label>
-                  <Input
+                  <Label htmlFor="advance-payment-settings-bkash-number" className="block text-2xs font-bold text-foreground mb-1">bKash Number</Label>
+                  <Input id="advance-payment-settings-bkash-number"
                     type="text"
                     value={bkashNumber}
                     onChange={(e) => setBkashNumber(e.target.value)}
@@ -359,8 +354,8 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-foreground mb-1">Account Type</label>
-                  <NativeSelect
+                  <Label htmlFor="advance-payment-settings-account-type" className="block text-2xs font-bold text-foreground mb-1">Account Type</Label>
+                  <NativeSelect id="advance-payment-settings-account-type"
                     value={bkashAccountType}
                     onChange={(e) => setBkashAccountType(e.target.value as any)}
                     className="w-full"
@@ -376,16 +371,16 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
             {/* Nagad Account */}
             <div className="p-4 rounded-xl border-2 border-warning/30 bg-warning/4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-black text-xs text-warning">Nagad Account Info</span>
-                <span className="text-[10px] font-bold bg-warning/14 text-warning px-2 py-0.5 rounded">
+                <span className="font-bold text-xs text-warning">Nagad Account Info</span>
+                <Badge variant="warning" >
                   Nagad Gateway
-                </span>
+                </Badge>
               </div>
 
               <div className="space-y-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-foreground mb-1">Nagad Number</label>
-                  <Input
+                  <Label htmlFor="advance-payment-settings-nagad-number" className="block text-2xs font-bold text-foreground mb-1">Nagad Number</Label>
+                  <Input id="advance-payment-settings-nagad-number"
                     type="text"
                     value={nagadNumber}
                     onChange={(e) => setNagadNumber(e.target.value)}
@@ -395,8 +390,8 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-foreground mb-1">Account Type</label>
-                  <NativeSelect
+                  <Label htmlFor="advance-payment-settings-account-type-2" className="block text-2xs font-bold text-foreground mb-1">Account Type</Label>
+                  <NativeSelect id="advance-payment-settings-account-type-2"
                     value={nagadAccountType}
                     onChange={(e) => setNagadAccountType(e.target.value as any)}
                     className="w-full"
@@ -412,16 +407,16 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
             {/* Rocket Account */}
             <div className="p-4 rounded-xl border-2 border-info/30 bg-info/4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-black text-xs text-info">Rocket Account Info</span>
-                <span className="text-[10px] font-bold bg-info/14 text-info px-2 py-0.5 rounded">
+                <span className="font-bold text-xs text-info">Rocket Account Info</span>
+                <Badge variant="info" >
                   DBBL Rocket
-                </span>
+                </Badge>
               </div>
 
               <div className="space-y-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-foreground mb-1">Rocket Number</label>
-                  <Input
+                  <Label htmlFor="advance-payment-settings-rocket-number" className="block text-2xs font-bold text-foreground mb-1">Rocket Number</Label>
+                  <Input id="advance-payment-settings-rocket-number"
                     type="text"
                     value={rocketNumber}
                     onChange={(e) => setRocketNumber(e.target.value)}
@@ -431,8 +426,8 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-foreground mb-1">Account Type</label>
-                  <NativeSelect
+                  <Label htmlFor="advance-payment-settings-account-type-3" className="block text-2xs font-bold text-foreground mb-1">Account Type</Label>
+                  <NativeSelect id="advance-payment-settings-account-type-3"
                     value={rocketAccountType}
                     onChange={(e) => setRocketAccountType(e.target.value as any)}
                     className="w-full"
@@ -450,15 +445,15 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
           <div className="p-4 rounded-xl border border-border bg-muted space-y-3">
             <div className="flex items-center gap-2 pb-2 border-b border-border">
               <Building className="w-4 h-4 text-primary" />
-              <span className="font-extrabold text-xs text-foreground">
+              <span className="font-bold text-xs text-foreground">
                 Direct Bank Wire / Online Deposit Account
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-foreground mb-1">Bank Name</label>
-                <Input
+                <Label htmlFor="advance-payment-settings-bank-name" className="block text-2xs font-bold text-foreground mb-1">Bank Name</Label>
+                <Input id="advance-payment-settings-bank-name"
                   type="text"
                   value={bankName}
                   onChange={(e) => setBankName(e.target.value)}
@@ -467,8 +462,8 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-foreground mb-1">Account Holder Name</label>
-                <Input
+                <Label htmlFor="advance-payment-settings-account-holder-name" className="block text-2xs font-bold text-foreground mb-1">Account Holder Name</Label>
+                <Input id="advance-payment-settings-account-holder-name"
                   type="text"
                   value={bankAccountName}
                   onChange={(e) => setBankAccountName(e.target.value)}
@@ -477,8 +472,8 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-foreground mb-1">Account Number</label>
-                <Input
+                <Label htmlFor="advance-payment-settings-account-number" className="block text-2xs font-bold text-foreground mb-1">Account Number</Label>
+                <Input id="advance-payment-settings-account-number"
                   type="text"
                   value={bankAccountNumber}
                   onChange={(e) => setBankAccountNumber(e.target.value)}
@@ -488,8 +483,8 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-foreground mb-1">Branch Name</label>
-                <Input
+                <Label htmlFor="advance-payment-settings-branch-name" className="block text-2xs font-bold text-foreground mb-1">Branch Name</Label>
+                <Input id="advance-payment-settings-branch-name"
                   type="text"
                   value={bankBranch}
                   onChange={(e) => setBankBranch(e.target.value)}
@@ -498,8 +493,8 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-foreground mb-1">Routing Number</label>
-                <Input
+                <Label htmlFor="advance-payment-settings-routing-number" className="block text-2xs font-bold text-foreground mb-1">Routing Number</Label>
+                <Input id="advance-payment-settings-routing-number"
                   type="text"
                   value={bankRoutingNumber}
                   onChange={(e) => setBankRoutingNumber(e.target.value)}
@@ -513,10 +508,10 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
           {/* Payment Instructions Fields */}
           <div className="space-y-3">
             <div>
-              <label className="block text-[11px] font-bold text-foreground mb-1">
+              <Label htmlFor="advance-payment-settings-customer-payment-instructions-displayed" className="block text-2xs font-bold text-foreground mb-1">
                 Customer Payment Instructions (Displayed in Checkout)
-              </label>
-              <Textarea
+              </Label>
+              <Textarea id="advance-payment-settings-customer-payment-instructions-displayed"
                 rows={3}
                 value={instructionsEn}
                 onChange={(e) => {
@@ -541,7 +536,7 @@ export const AdvancePaymentSettingsView: React.FC<AdvancePaymentSettingsViewProp
               </Button>
             </div>
           )}
-        </div>
+        </Card>
         </fieldset>
       </form>
     </div>

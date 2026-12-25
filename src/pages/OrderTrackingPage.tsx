@@ -22,6 +22,8 @@ import {
 import { ParcelTimeline } from '../components/ParcelTimeline';
 import { Button } from '../components/ui/button';
 import { cn } from '../lib/utils';
+import { Card } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
 
 interface OrderTrackingPageProps {
   orderId?: string;
@@ -251,17 +253,17 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
         </div>
 
         {/* Live Tracking Hero Card */}
-        <div className="bg-card rounded-3xl border border-border shadow-sm p-6 sm:p-8 relative overflow-hidden">
+        <Card className="block p-6 sm:p-8 relative overflow-hidden gap-0">
           {/* Subtle Top Teal Accent Bar */}
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-brand-accent via-brand-accent to-brand-accent" />
 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-border">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-primary/8 text-primary border border-primary/30 mb-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-primary/8 text-primary border border-primary/30 mb-2">
                 <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
                 <span>Live Real-Time Tracking</span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight font-display flex items-center gap-3">
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight font-display flex items-center gap-3">
                 <span>Order</span>
                 <span className="text-primary font-mono">{displayOrderId}</span>
                 <Button
@@ -280,14 +282,14 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
 
             {/* Current Status Badge */}
             <div className="flex flex-col items-start md:items-end">
-              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+              <span className="text-2xs font-bold text-muted-foreground uppercase tracking-wider">
                 Current Status
               </span>
-              <div className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-muted text-primary border border-primary/30 font-black text-base sm:text-lg tracking-wide uppercase font-display">
+              <div className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-muted text-primary border border-primary/30 font-bold text-base sm:text-lg tracking-wide uppercase font-display">
                 <CheckCircle2 className="w-5 h-5 text-primary" />
                 <span>{currentStatus.replace(/_/g, ' ')}</span>
               </div>
-              <span className="text-[10px] text-muted-foreground font-medium mt-1">
+              <span className="text-2xs text-muted-foreground font-medium mt-1">
                 Last checked: {lastSynced.toLocaleTimeString()}
               </span>
             </div>
@@ -342,7 +344,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
                       <div className="min-w-0 flex-1 md:flex-initial">
                         <div className="flex items-center gap-2 md:justify-center">
                           <h3
-                            className={`text-sm md:text-base font-black tracking-tight ${
+                            className={`text-sm md:text-base font-bold tracking-tight ${
                               st.isDone ? 'text-foreground' : 'text-muted-foreground'
                             }`}
                           >
@@ -353,22 +355,22 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
                         {/* Exact Live Date */}
                         <div className="mt-1">
                           {st.date && st.date !== 'Pending' ? (
-                            <span className="inline-block text-xs font-bold text-primary font-mono bg-muted px-2 py-0.5 rounded-md">
+                            <Badge variant="secondary" className="font-mono">
                               {st.date}
-                            </span>
+                            </Badge>
                           ) : (
-                            <span className="text-[11px] font-semibold text-muted-foreground">
+                            <span className="text-2xs font-semibold text-muted-foreground">
                               --
                             </span>
                           )}
                           {st.time && (
-                            <span className="block text-[10px] text-muted-foreground font-mono">
+                            <span className="block text-2xs text-muted-foreground font-mono">
                               {st.time}
                             </span>
                           )}
                         </div>
 
-                        <p className="text-[11px] text-muted-foreground font-medium hidden md:block mt-1 leading-snug">
+                        <p className="text-2xs text-muted-foreground font-medium hidden md:block mt-1 leading-snug">
                           {st.description}
                         </p>
                       </div>
@@ -378,19 +380,19 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
               </div>
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* 2-Column Details Breakdown: Payment & Delivery */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Payment Information Card */}
-          <div className="bg-card rounded-3xl border border-border p-6 shadow-sm space-y-4">
+          <Card className="block p-6 space-y-4 gap-0 overflow-visible">
             <div className="flex items-center justify-between pb-3 border-b border-border">
-              <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <CreditCard className="w-4 h-4 text-primary" />
                 <span>Payment & Verification</span>
               </h3>
               <span
-                className={`text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
+                className={`text-2xs font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
                   isRetail
                     ? isDeliveredOrFull
                       ? 'bg-success/14 text-success border border-success/30'
@@ -448,7 +450,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
                       {formatDate(order?.payment_verified_at || order?.created_at) || orderedDateStr}
                     </span>
                   ) : (
-                    <span className="font-black text-warning bg-warning/8 px-2 py-0.5 rounded border border-warning/30">
+                    <span className="font-bold text-warning bg-warning/8 px-2 py-0.5 rounded border border-warning/30">
                       Unpaid
                     </span>
                   )
@@ -463,7 +465,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
                     <span>Paid Advance</span>
                   </span>
                 ) : (
-                  <span className="font-black text-warning bg-warning/8 px-2.5 py-0.5 rounded-full border border-warning/30 inline-flex items-center gap-1 animate-pulse">
+                  <span className="font-bold text-warning bg-warning/8 px-2.5 py-0.5 rounded-full border border-warning/30 inline-flex items-center gap-1 animate-pulse">
                     <Clock className="w-3 h-3 text-warning" />
                     <span>Pending Advance</span>
                   </span>
@@ -472,21 +474,21 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
 
               <div className="pt-2 border-t border-border flex justify-between items-baseline">
                 <span className="font-bold text-foreground">Grand Total</span>
-                <span className="text-lg font-black text-primary font-mono">
+                <span className="text-lg font-bold text-primary font-mono">
                   ৳{(order?.total_amount || order?.grand_total || 0).toLocaleString()}
                 </span>
               </div>
             </div>
-          </div>
+          </Card>
 
           {/* Delivery & Recipient Information Card */}
-          <div className="bg-card rounded-3xl border border-border p-6 shadow-sm space-y-4">
+          <Card className="block p-6 space-y-4 gap-0 overflow-visible">
             <div className="flex items-center justify-between pb-3 border-b border-border">
-              <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-primary" />
                 <span>Recipient & Delivery Address</span>
               </h3>
-              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide">
+              <span className="text-2xs font-bold text-muted-foreground uppercase tracking-wide">
                 Home / Office
               </span>
             </div>
@@ -511,15 +513,15 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
                 </p>
               </div>
             </div>
-          </div>
+          </Card>
         </div>
 
         <ParcelTimeline parcels={order?.shipments} />
 
         {/* Ordered Items Summary */}
         {order?.items && order.items.length > 0 && (
-          <div className="bg-card rounded-3xl border border-border p-6 shadow-sm space-y-4">
-            <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+          <Card className="block p-6 space-y-4 gap-0 overflow-visible">
+            <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
               <Package className="w-4 h-4 text-primary" />
               <span>Order Items</span>
             </h3>
@@ -534,18 +536,18 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
                   <div key={idx} className="py-3 flex items-center justify-between gap-4 text-xs">
                     <div className="min-w-0">
                       <p className="font-bold text-foreground truncate">{title}</p>
-                      <p className="text-[11px] text-muted-foreground font-medium">
+                      <p className="text-2xs text-muted-foreground font-medium">
                         Qty: {qty} × ৳{price.toLocaleString()}
                       </p>
                     </div>
-                    <span className="font-black text-foreground font-mono shrink-0">
+                    <span className="font-bold text-foreground font-mono shrink-0">
                       ৳{total.toLocaleString()}
                     </span>
                   </div>
                 );
               })}
             </div>
-          </div>
+          </Card>
         )}
       </div>
     </div>

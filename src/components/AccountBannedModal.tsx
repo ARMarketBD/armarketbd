@@ -3,6 +3,8 @@ import { Ban, CalendarClock, Clock, Lock, LogOut, ShieldAlert } from 'lucide-rea
 import { useAuth } from '../context/AuthContext';
 import { isProtectedSuperAdminSubject } from '../utils/rbacCatalog';
 import { Button } from './ui/button';
+import { AlertDialog, AlertDialogContent, AlertDialogTitle } from './ui/alert-dialog';
+import { cn } from '../lib/utils';
 
 function formatCountdown(targetIso: string | null | undefined, nowMs: number): {
   expired: boolean;
@@ -88,17 +90,11 @@ export const AccountBannedModal: React.FC = () => {
   const isBan = isBannedBlocked;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="account-banned-title"
-      data-testid={isBan ? 'account-banned-modal' : 'employee-suspended-modal'}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm"
-    >
-      <div
-        className={`relative w-full max-w-md bg-card rounded-2xl border shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 ${
-          isBan ? 'border-destructive/30' : 'border-warning/30'
-        }`}
+    <AlertDialog open>
+      <AlertDialogContent
+        data-testid={isBan ? 'account-banned-modal' : 'employee-suspended-modal'}
+        aria-describedby={undefined}
+        className={cn('block max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto border p-0 sm:max-w-md', isBan ? 'border-destructive/30' : 'border-warning/30')}
       >
         {/* Top Accent Banner */}
         <div
@@ -113,17 +109,17 @@ export const AccountBannedModal: React.FC = () => {
               {isBan ? <Ban className="w-6 h-6 text-white" /> : <Clock className="w-6 h-6 text-white" />}
             </div>
             <div>
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/15 text-[10px] font-bold uppercase tracking-wider">
+              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/15 text-2xs font-bold uppercase tracking-wider">
                 <Lock className="w-3 h-3" />
                 {isBan ? 'Dashboard & Account Locked' : 'Temporary Suspension Active'}
               </div>
-              <h2 id="account-banned-title" className="text-lg font-extrabold tracking-tight mt-1">
+              <AlertDialogTitle className="text-lg font-bold tracking-tight mt-1">
                 {isBan
                   ? isEmployee
                     ? 'Account Banned'
                     : 'Your Account Has Been Banned'
                   : 'Account Suspended'}
-              </h2>
+              </AlertDialogTitle>
             </div>
           </div>
         </div>
@@ -132,12 +128,12 @@ export const AccountBannedModal: React.FC = () => {
         <div className="p-6 space-y-4">
           {!isBan && (
             <div className="p-3.5 rounded-xl bg-warning/8 border border-warning/30 text-center">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-warning">
+              <p className="text-2xs font-bold uppercase tracking-wider text-warning">
                 Remaining Suspension Time
               </p>
               <p
                 data-testid="suspension-countdown-timer"
-                className="text-2xl font-black font-mono text-warning mt-1"
+                className="text-2xl font-bold font-mono text-warning mt-1"
               >
                 {countdown.expired ? 'Verifying automatic restoration...' : countdown.label}
               </p>
@@ -235,7 +231,7 @@ export const AccountBannedModal: React.FC = () => {
             </Button>
           </div>
         </div>
-      </div>
-    </div>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 };

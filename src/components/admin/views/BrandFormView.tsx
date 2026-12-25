@@ -28,6 +28,11 @@ import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { cn } from '../../../lib/utils';
 import { Textarea } from '../../ui/textarea';
+import { Switch } from '../../ui/switch';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Spinner } from '../../ui/spinner';
+import { Label } from '../../ui/label';
 
 interface BrandFormViewProps {
   initialBrandId?: string | null;
@@ -338,14 +343,14 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in duration-200 pb-20">
       {/* Hidden Native File Inputs */}
-      <input
+      <Input
         ref={logoFileInputRef}
         type="file"
         accept="image/png,image/jpeg,image/jpg,image/webp,image/avif,image/gif,image/svg+xml"
         onChange={handleLogoFileChange}
         className="hidden"
       />
-      <input
+      <Input
         ref={bannerFileInputRef}
         type="file"
         accept="image/png,image/jpeg,image/jpg,image/webp,image/avif,image/gif,image/svg+xml"
@@ -364,11 +369,11 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
             <ArrowLeft />
           </Button>
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1">
               <Tag className="w-3 h-3" />
               <span>/admin/brands/{isEditing ? 'edit' : 'create'}</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight font-display">
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight font-display">
               {isEditing ? `Edit Brand: ${name || 'Global Brand'}` : 'Register Global Brand'}
             </h1>
           </div>
@@ -377,14 +382,14 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* 2. SECTION 1: Brand Identity & Basic Information */}
-        <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-xs space-y-5">
+        <Card className="block p-5 sm:p-6 space-y-5 gap-0 overflow-visible">
           <div className="flex items-center gap-2.5 pb-3 border-b border-border">
             <div className="w-8 h-8 rounded-lg bg-primary/8 text-primary flex items-center justify-center font-bold">
               <Tag className="w-4 h-4" />
             </div>
             <div>
               <h2 className="text-sm font-bold text-foreground">Brand Identity & Master Taxonomy</h2>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-2xs text-muted-foreground">
                 Define unique brand identity name and storefront URL slug.
               </p>
             </div>
@@ -406,27 +411,27 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                   autoFocus={!isEditing}
                 />
                 <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-primary/8 text-primary border border-primary/30">
+                  <Badge variant="soft" >
                     <Sparkles className="w-2.5 h-2.5" />
                     <span>Real-time AI Auto-Fill</span>
-                  </span>
+                  </Badge>
                 </div>
               </div>
-              <p className="text-[11px] text-muted-foreground mt-1">
+              <p className="text-2xs text-muted-foreground mt-1">
                 Typing here instantly generates SEO Meta Title, Meta Description, Keywords, and Storefront Slug in real-time.
               </p>
             </div>
 
             {/* Brand Slug */}
             <div>
-              <label className="block text-xs font-bold text-foreground mb-1.5">
+              <Label htmlFor="brand-form-brand-slug" className="block text-xs font-bold text-foreground mb-1.5">
                 Brand Slug <span className="text-destructive">*</span>
-              </label>
+              </Label>
               <div className="flex items-center">
-                <span className="px-3 py-2.5 bg-muted border border-r-0 border-border rounded-l-xl text-[11px] font-mono text-muted-foreground select-none">
+                <span className="px-3 py-2.5 bg-muted border border-r-0 border-border rounded-l-xl text-2xs font-mono text-muted-foreground select-none">
                   armarketbd.com/brand/
                 </span>
-                <Input
+                <Input id="brand-form-brand-slug"
                   type="text"
                   placeholder="samsung-global"
                   value={slug}
@@ -438,15 +443,15 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                   className="flex-1 font-mono"
                 />
               </div>
-              <p className="text-[11px] text-muted-foreground mt-1">
+              <p className="text-2xs text-muted-foreground mt-1">
                 Official canonical URL path for customer store navigation.
               </p>
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* 3. SECTION 2: Visual Brand Assets (Direct Native File Upload & Zero LocalStorage) */}
-        <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-xs space-y-5">
+        <Card className="block p-5 sm:p-6 space-y-5 gap-0 overflow-visible">
           <div className="flex items-center justify-between pb-3 border-b border-border">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-primary/8 text-primary flex items-center justify-center font-bold">
@@ -454,13 +459,13 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
               </div>
               <div>
                 <h2 className="text-sm font-bold text-foreground">Brand Visual Assets (Secure Server Storage)</h2>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-2xs text-muted-foreground">
                   Direct native file upload with strict MIME and cryptographic server validation. Zero LocalStorage blobs.
                 </p>
               </div>
             </div>
 
-            <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-success/8 text-success border border-success/30">
+            <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-2xs font-bold bg-success/8 text-success border border-success/30">
               <ShieldCheck className="w-3.5 h-3.5 text-success" />
               <span>Zero LocalStorage Vulnerabilities</span>
             </div>
@@ -503,7 +508,7 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
               >
                 {logoUrl?.trim() ? (
                   <div className="flex items-center gap-4">
-                    <div className="w-20 h-20 rounded-xl bg-card border border-border p-1 flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
+                    <Card className="w-20 h-20 p-1 flex items-center justify-center overflow-hidden shrink-0 flex-row gap-0">
                       <img
                         src={logoUrl.trim()}
                         alt="Logo Preview"
@@ -512,19 +517,19 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                           (e.currentTarget as HTMLElement).style.display = 'none';
                         }}
                       />
-                    </div>
+                    </Card>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 mb-1">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-success/8 text-success border border-success/30">
+                        <Badge variant="success" >
                           <HardDrive className="w-3 h-3 text-success" />
                           <span>Server Hosted Asset</span>
-                        </span>
+                        </Badge>
                       </div>
                       <p className="text-xs font-mono font-bold text-foreground truncate">
                         {logoMeta?.name || logoUrl.split('/').pop()}
                       </p>
                       {logoMeta?.size && (
-                        <p className="text-[10px] text-muted-foreground mt-0.5">Size: {logoMeta.size}</p>
+                        <p className="text-2xs text-muted-foreground mt-0.5">Size: {logoMeta.size}</p>
                       )}
                       <div className="flex items-center gap-2 mt-2">
                         <Button
@@ -542,7 +547,7 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                   <div className="text-center py-4">
                     <div className="w-12 h-12 rounded-xl bg-primary/8 text-primary flex items-center justify-center mx-auto mb-2 border border-primary/20">
                       {isUploadingLogo ? (
-                        <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                        <Spinner className="w-6 h-6 text-primary" />
                       ) : (
                         <Upload className="w-6 h-6" />
                       )}
@@ -550,7 +555,7 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                     <p className="text-xs font-bold text-foreground">
                       {isUploadingLogo ? 'Uploading securely to server...' : 'Drag & drop Brand Logo here'}
                     </p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5 mb-3">
+                    <p className="text-2xs text-muted-foreground mt-0.5 mb-3">
                       PNG, JPG, JPEG, WEBP or SVG (Max 2MB)
                     </p>
                     <Button
@@ -621,7 +626,7 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                         }}
                       />
                       <div className="absolute bottom-2 left-2">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-black/80 text-white backdrop-blur-xs">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs font-bold bg-black/80 text-white backdrop-blur-xs">
                           <HardDrive className="w-2.5 h-2.5 text-white/80" />
                           <span>1200x400 Verified</span>
                         </span>
@@ -645,7 +650,7 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                   <div className="text-center py-4">
                     <div className="w-12 h-12 rounded-xl bg-primary/8 text-primary flex items-center justify-center mx-auto mb-2 border border-primary/20">
                       {isUploadingBanner ? (
-                        <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                        <Spinner className="w-6 h-6 text-primary" />
                       ) : (
                         <Upload className="w-6 h-6" />
                       )}
@@ -653,7 +658,7 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                     <p className="text-xs font-bold text-foreground">
                       {isUploadingBanner ? 'Uploading securely to server...' : 'Drag & drop Brand Banner here'}
                     </p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5 mb-3">
+                    <p className="text-2xs text-muted-foreground mt-0.5 mb-3">
                       Recommended 1200x400 Banner (Max 5MB)
                     </p>
                     <Button
@@ -677,10 +682,10 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
               </div>
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* 4. SECTION 3: Native Brand SEO AI Engine (Rotational Market-Researched Content) */}
-        <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-xs space-y-5">
+        <Card className="block p-5 sm:p-6 space-y-5 gap-0 overflow-visible">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-primary/8 text-primary flex items-center justify-center font-bold">
@@ -690,13 +695,13 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-bold text-foreground">Native Brand SEO AI Engine</h2>
                   {activeStrategyLabel && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                    <Badge variant="soft" >
                       <Zap className="w-2.5 h-2.5" />
                       <span>{activeStrategyLabel}</span>
-                    </span>
+                    </Badge>
                   )}
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-2xs text-muted-foreground">
                   Generates unique, non-duplicate commercial search metadata calibrated to strict Google SERP standards.
                 </p>
               </div>
@@ -717,11 +722,11 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
             {/* SEO Meta Title */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-foreground">
+                <Label htmlFor="brand-form-seo-meta-title" className="text-xs font-bold text-foreground">
                   SEO Meta Title <span className="text-destructive">*</span>
-                </label>
+                </Label>
                 <span
-                  className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-md ${
+                  className={`text-2xs font-mono font-bold px-2 py-0.5 rounded-md ${
                     seoTitle.length >= 50 && seoTitle.length <= 60
                       ? 'bg-success/8 text-success border border-success/30'
                       : seoTitle.length > 60
@@ -732,7 +737,7 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                   {seoTitle.length} / 60 Chars (50-60 Recommended)
                 </span>
               </div>
-              <Input
+              <Input id="brand-form-seo-meta-title"
                 type="text"
                 value={seoTitle}
                 onChange={(e) => {
@@ -741,7 +746,7 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                 }}
                 required
               />
-              <p className="text-[11px] text-muted-foreground mt-1">
+              <p className="text-2xs text-muted-foreground mt-1">
                 Google SERP Title: 50-60 characters strictly to avoid snippet truncation on search engine result pages.
               </p>
             </div>
@@ -749,11 +754,11 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
             {/* SEO Meta Description */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-foreground">
+                <Label htmlFor="brand-form-seo-meta-description" className="text-xs font-bold text-foreground">
                   SEO Meta Description <span className="text-destructive">*</span>
-                </label>
+                </Label>
                 <span
-                  className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-md ${
+                  className={`text-2xs font-mono font-bold px-2 py-0.5 rounded-md ${
                     seoDescription.length >= 140 && seoDescription.length <= 160
                       ? 'bg-success/8 text-success border border-success/30'
                       : seoDescription.length > 160
@@ -764,7 +769,7 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                   {seoDescription.length} / 160 Chars (140-160 Recommended)
                 </span>
               </div>
-              <Textarea
+              <Textarea id="brand-form-seo-meta-description"
                 rows={3}
                 value={seoDescription}
                 onChange={(e) => {
@@ -773,7 +778,7 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                 }}
                 required
               />
-              <p className="text-[11px] text-muted-foreground mt-1">
+              <p className="text-2xs text-muted-foreground mt-1">
                 Google SERP Snippet: 140-160 characters recommended with commercial intent and Bangladesh e-commerce keywords.
               </p>
             </div>
@@ -781,14 +786,14 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
             {/* SEO Keywords */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-foreground">
+                <Label htmlFor="brand-form-seo-keywords-comma-separated" className="text-xs font-bold text-foreground">
                   SEO Keywords (Comma-Separated) <span className="text-destructive">*</span>
-                </label>
-                <span className="text-[11px] font-mono font-semibold text-muted-foreground">
+                </Label>
+                <span className="text-2xs font-mono font-semibold text-muted-foreground">
                   {keywordsList.length} Keywords (6-8 Generated)
                 </span>
               </div>
-              <Input
+              <Input id="brand-form-seo-keywords-comma-separated"
                 type="text"
                 value={seoKeywords}
                 onChange={(e) => {
@@ -802,12 +807,12 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
               {keywordsList.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {keywordsList.map((kw, i) => (
-                    <span
+                    <Badge variant="soft"
                       key={i}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-primary/8 text-primary border border-primary/30"
+                      
                     >
                       <span>#{kw}</span>
-                    </span>
+                    </Badge>
                   ))}
                 </div>
               )}
@@ -819,9 +824,9 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                 <Eye className="w-3.5 h-3.5 text-primary" />
                 <span>Google SERP Live Snippet Card</span>
               </div>
-              <div className="bg-card p-4 rounded-xl border border-border shadow-2xs space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-sans">
-                  <div className="w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[9px] font-bold">
+              <Card className="block p-4 space-y-1 gap-0 overflow-visible">
+                <div className="flex items-center gap-1.5 text-2xs text-muted-foreground font-sans">
+                  <div className="w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xs font-bold">
                     AR
                   </div>
                   <span className="truncate">armarketbd.com › brand › {slug || 'samsung-global'}</span>
@@ -833,20 +838,20 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                   {seoDescription ||
                     `Buy 100% genuine ${name || 'Brand'} products in Bangladesh with authorized warranty. Shop original items at official rates with fast nationwide cash on delivery.`}
                 </p>
-              </div>
+              </Card>
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* 5. SECTION 4: Storefront Visibility & Controls */}
-        <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-xs">
+        <Card className="block p-5 sm:p-6 gap-0 overflow-visible">
           <div className="flex items-center gap-2.5 pb-3 border-b border-border mb-4">
             <div className="w-8 h-8 rounded-lg bg-primary/8 text-primary flex items-center justify-center font-bold">
               <Star className="w-4 h-4" />
             </div>
             <div>
               <h2 className="text-sm font-bold text-foreground">Brand Visibility & Storefront Controls</h2>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-2xs text-muted-foreground">
                 Configure brand activation and storefront featured status.
               </p>
             </div>
@@ -857,45 +862,25 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
             <div className="p-3.5 bg-muted rounded-xl border border-border flex items-center justify-between">
               <div>
                 <p className="text-xs font-bold text-foreground">Active Status</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-2xs text-muted-foreground">
                   Allow sellers and admins to tag products under this brand.
                 </p>
               </div>
-              <Button
-                type="button"
-                onClick={() => setIsActive(!isActive)}
-                variant={isActive ? 'default' : 'secondary'} size="xs" className="w-11"
-              >
-                <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out ${
-                    isActive ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </Button>
+              <Switch checked={isActive} onCheckedChange={() => setIsActive(!isActive)} aria-label="Active status" />
             </div>
 
             {/* Featured Toggle */}
             <div className="p-3.5 bg-muted rounded-xl border border-border flex items-center justify-between">
               <div>
                 <p className="text-xs font-bold text-foreground">Featured on Home</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-2xs text-muted-foreground">
                   Showcase brand in Homepage official brand strip and shop filters.
                 </p>
               </div>
-              <Button
-                type="button"
-                onClick={() => setIsFeatured(!isFeatured)}
-                variant={isFeatured ? 'default' : 'secondary'} size="xs" className="w-11"
-              >
-                <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out ${
-                    isFeatured ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </Button>
+              <Switch checked={isFeatured} onCheckedChange={() => setIsFeatured(!isFeatured)} aria-label="Featured on home" />
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* 6. Bottom Sticky Actions */}
         <div className="flex items-center justify-end gap-3 pt-3">
@@ -913,7 +898,7 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
             size="lg"
           >
             {isSubmitting ? (
-              <Loader2 data-icon="inline-start" className="animate-spin" />
+              <Spinner data-icon="inline-start"  />
             ) : (
               <Save data-icon="inline-start" />
             )}

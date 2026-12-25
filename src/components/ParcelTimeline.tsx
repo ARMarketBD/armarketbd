@@ -27,7 +27,7 @@ export const ParcelTimeline: React.FC<{ parcels?: CustomerParcel[] }> = ({ parce
   if (!parcels || parcels.length === 0) return null;
   return (
     <section className="bg-card rounded-3xl border border-border p-4 sm:p-6 shadow-sm space-y-4">
-      <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+      <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
         <Truck className="w-4 h-4 text-primary" />
         <span>{parcels.length === 1 ? 'Your parcel' : `Your ${parcels.length} parcels`}</span>
       </h3>

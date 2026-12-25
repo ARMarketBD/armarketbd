@@ -25,6 +25,10 @@ import { cn } from '../../../lib/utils';
 import { Input } from '../../ui/input';
 import { Textarea } from '../../ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { Card } from '../../ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../../ui/empty';
+import { Badge } from '../../ui/badge';
 
 interface ReviewItem {
   id: string;
@@ -237,7 +241,7 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
   return (
     <div className="space-y-6">
       {/* 1. Header & Title Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-card p-6 rounded-2xl border border-border shadow-xs">
+      <Card className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-6 overflow-visible">
         <div>
           <div className="flex items-center gap-2">
             <div className="w-10 h-10 rounded-xl bg-primary/8 text-primary flex items-center justify-center font-bold">
@@ -262,46 +266,46 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
           <RefreshCw data-icon="inline-start" className={cn(isLoading ? 'animate-spin' : '')} />
           <span>Refresh</span>
         </Button>
-      </div>
+      </Card>
 
       {/* 2. Top Summary Stat Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        <div className="bg-card p-4 rounded-xl border border-border shadow-2xs">
+        <Card className="block p-4 gap-0 overflow-visible">
           <p className="text-xs font-semibold text-muted-foreground">Total Reviews</p>
-          <p className="text-2xl font-extrabold text-foreground font-display mt-1">{stats.total}</p>
-          <span className="text-[10px] text-muted-foreground">All submissions</span>
-        </div>
+          <p className="text-2xl font-bold text-foreground font-display mt-1">{stats.total}</p>
+          <span className="text-2xs text-muted-foreground">All submissions</span>
+        </Card>
         <div className="bg-success/4 p-4 rounded-xl border border-success/20 shadow-2xs">
           <p className="text-xs font-semibold text-success">Published</p>
-          <p className="text-2xl font-extrabold text-success font-display mt-1">{stats.published}</p>
-          <span className="text-[10px] text-success font-medium">Visible to public</span>
+          <p className="text-2xl font-bold text-success font-display mt-1">{stats.published}</p>
+          <span className="text-2xs text-success font-medium">Visible to public</span>
         </div>
         <div className="bg-warning/4 p-4 rounded-xl border border-warning/20 shadow-2xs">
           <p className="text-xs font-semibold text-warning">Unpublished (Hidden)</p>
-          <p className="text-2xl font-extrabold text-warning font-display mt-1">{stats.unpublished}</p>
-          <span className="text-[10px] text-warning font-medium">Hidden from customers</span>
+          <p className="text-2xl font-bold text-warning font-display mt-1">{stats.unpublished}</p>
+          <span className="text-2xs text-warning font-medium">Hidden from customers</span>
         </div>
         <div className="bg-primary/4 p-4 rounded-xl border border-primary/20 shadow-2xs">
           <p className="text-xs font-semibold text-primary">Average Rating</p>
           <div className="flex items-center gap-1.5 mt-1">
-            <span className="text-2xl font-extrabold text-primary font-display">{stats.averageRating}</span>
+            <span className="text-2xl font-bold text-primary font-display">{stats.averageRating}</span>
             <Star className="w-5 h-5 fill-primary text-primary" />
           </div>
-          <span className="text-[10px] text-primary font-medium">Marketplace score</span>
+          <span className="text-2xs text-primary font-medium">Marketplace score</span>
         </div>
-        <div className="bg-card p-4 rounded-xl border border-border shadow-2xs col-span-2 sm:col-span-1">
+        <Card className="block p-4 col-span-2 sm:col-span-1 gap-0 overflow-visible">
           <p className="text-xs font-semibold text-muted-foreground">Replied</p>
-          <p className="text-2xl font-extrabold text-foreground font-display mt-1">
+          <p className="text-2xl font-bold text-foreground font-display mt-1">
             {stats.withAdminReply + stats.withSellerReply}
           </p>
-          <span className="text-[10px] text-muted-foreground">
+          <span className="text-2xs text-muted-foreground">
             {stats.withAdminReply} admin / {stats.withSellerReply} seller
           </span>
-        </div>
+        </Card>
       </div>
 
       {/* 3. Search & Filter Bar */}
-      <div className="bg-card p-4 rounded-2xl border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <Card className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 overflow-visible">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
           <Input
@@ -316,34 +320,34 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-1 bg-muted px-2 py-1.5 rounded-xl border border-border text-xs">
             <Filter className="w-3.5 h-3.5 text-muted-foreground" />
-            <select
+            <NativeSelect aria-label="All Statuses"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-foreground focus:outline-hidden cursor-pointer"
+              size="sm"
             >
-              <option value="all">All Statuses</option>
-              <option value="published">Published (Visible)</option>
-              <option value="unpublished">Unpublished (Hidden)</option>
-            </select>
+              <NativeSelectOption value="all">All Statuses</NativeSelectOption>
+              <NativeSelectOption value="published">Published (Visible)</NativeSelectOption>
+              <NativeSelectOption value="unpublished">Unpublished (Hidden)</NativeSelectOption>
+            </NativeSelect>
           </div>
 
           <div className="flex items-center gap-1 bg-muted px-2 py-1.5 rounded-xl border border-border text-xs">
             <Star className="w-3.5 h-3.5 text-muted-foreground" />
-            <select
+            <NativeSelect aria-label="All Ratings"
               value={ratingFilter}
               onChange={(e) => setRatingFilter(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-foreground focus:outline-hidden cursor-pointer"
+              size="sm"
             >
-              <option value="all">All Ratings</option>
-              <option value="5">5 Stars</option>
-              <option value="4">4 Stars</option>
-              <option value="3">3 Stars</option>
-              <option value="2">2 Stars</option>
-              <option value="1">1 Star</option>
-            </select>
+              <NativeSelectOption value="all">All Ratings</NativeSelectOption>
+              <NativeSelectOption value="5">5 Stars</NativeSelectOption>
+              <NativeSelectOption value="4">4 Stars</NativeSelectOption>
+              <NativeSelectOption value="3">3 Stars</NativeSelectOption>
+              <NativeSelectOption value="2">2 Stars</NativeSelectOption>
+              <NativeSelectOption value="1">1 Star</NativeSelectOption>
+            </NativeSelect>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* 4. Reviews List */}
       {isLoading ? (
@@ -353,17 +357,19 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
           ))}
         </div>
       ) : reviews.length === 0 ? (
-        <div className="bg-card border border-dashed border-border rounded-2xl p-12 text-center space-y-3">
-          <div className="w-12 h-12 bg-muted text-muted-foreground flex items-center justify-center rounded-2xl mx-auto">
-            <Star className="w-6 h-6" />
-          </div>
-          <h3 className="font-bold text-foreground text-sm">No reviews found</h3>
-          <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+        <Empty className="bg-card border border-dashed border-border rounded-2xl">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Star />
+</EmptyMedia>
+<EmptyTitle>No reviews found</EmptyTitle>
+<EmptyDescription>
             {searchQuery || statusFilter !== 'all' || ratingFilter !== 'all'
               ? 'No reviews match your current search and filter criteria. Try adjusting your filters.'
               : 'No customer reviews have been submitted yet.'}
-          </p>
-        </div>
+          </EmptyDescription>
+</EmptyHeader>
+</Empty>
       ) : (
         <div className="space-y-3.5">
           {paginatedReviews.map((rev) => {
@@ -391,9 +397,9 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-bold text-foreground text-sm">{rev.product_title || 'Product Item'}</h3>
-                        <span className="text-[10px] bg-muted text-muted-foreground font-mono px-2 py-0.5 rounded-md">
+                        <Badge variant="secondary" className="font-mono">
                           Order {rev.order_id}
-                        </span>
+                        </Badge>
                       </div>
                       <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1 flex-wrap">
                         <span className="font-medium text-foreground">{rev.user_name || 'Customer'}</span>
@@ -410,7 +416,7 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                   <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
                     {/* Status Badge */}
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-2xs font-bold ${
                         isUnpublished
                           ? 'bg-warning/14 text-warning border border-warning/30'
                           : 'bg-success/14 text-success border border-success/30'
@@ -429,7 +435,7 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                       )}
                     </span>
 
-                    <span className="text-[11px] text-muted-foreground font-medium">
+                    <span className="text-2xs text-muted-foreground font-medium">
                       {new Date(rev.created_at).toLocaleDateString([], {
                         year: 'numeric',
                         month: 'short',
@@ -487,11 +493,11 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                         <Store className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                         <div className="flex-1">
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-primary text-[11px]">
+                            <span className="font-bold text-primary text-2xs">
                               Seller Reply ({rev.seller_name || 'Store'})
                             </span>
                             {rev.seller_reply_at && (
-                              <span className="text-[10px] text-primary font-medium">
+                              <span className="text-2xs text-primary font-medium">
                                 {new Date(rev.seller_reply_at).toLocaleDateString()}
                               </span>
                             )}
@@ -506,9 +512,9 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                         <ShieldCheck className="w-4 h-4 text-info shrink-0 mt-0.5" />
                         <div className="flex-1">
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-info text-[11px]">Official AR Market Platform Reply</span>
+                            <span className="font-bold text-info text-2xs">Official AR Market Platform Reply</span>
                             {rev.admin_reply_at && (
-                              <span className="text-[10px] text-info font-medium">
+                              <span className="text-2xs text-info font-medium">
                                 {new Date(rev.admin_reply_at).toLocaleDateString()}
                               </span>
                             )}
@@ -522,7 +528,7 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
 
                 {/* Bottom Action Buttons: Full Admin Control */}
                 <div className="mt-3 pt-3 border-t border-border flex items-center justify-between flex-wrap gap-2">
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-2xs text-muted-foreground">
                     Review ID: <span className="font-mono text-muted-foreground">{rev.id}</span>
                   </div>
 
@@ -579,7 +585,7 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
               </div>
             );
           })}
-          <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+          <Card className="block overflow-hidden gap-0 py-0">
             <PaginationControl
               page={reviewPagination.page}
               pageSize={reviewPagination.pageSize}
@@ -592,7 +598,7 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
               hideWhenEmpty
               className="border-t-0"
             />
-          </div>
+          </Card>
         </div>
       )}
 
@@ -610,7 +616,7 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                 <ShieldCheck className="w-5 h-5 text-primary" />
                 <DialogTitle className="font-bold text-foreground text-sm">Official Admin Response</DialogTitle>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setReplyModalReview(null)}
                 variant="ghost" size="icon-xs"
@@ -639,7 +645,7 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder="Write an official message from AR Market BD Admin team..."
                 />
-                <span className="text-[10px] text-muted-foreground block text-right">
+                <span className="text-2xs text-muted-foreground block text-right">
                   {replyText.length} characters
                 </span>
               </div>
@@ -700,7 +706,7 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                 </p>
                 <p className="text-muted-foreground italic">&ldquo;{deleteModalReview.comment}&rdquo;</p>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-2xs text-muted-foreground">
                 It will be wiped from the SQLite database, public store displays, and seller statistics immediately.
               </p>
             </div>

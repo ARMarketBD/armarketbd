@@ -6,6 +6,10 @@ import { Input } from '../components/ui/input';
 import { NativeSelect, NativeSelectOption } from '../components/ui/native-select';
 import { Textarea } from '../components/ui/textarea';
 import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../components/ui/empty';
+import { Label } from '../components/ui/label';
 
 interface ContactPageProps {
   customLink?: FooterLegalLinkItem | null;
@@ -30,11 +34,11 @@ export const ContactPage: React.FC<ContactPageProps> = ({ customLink, onNavigate
   return (
     <div className="py-8 bg-muted/40 min-h-[calc(100vh-200px)]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-card rounded-3xl border border-border p-8 sm:p-12 shadow-xs">
+        <Card className="block p-8 sm:p-12 gap-0 overflow-visible">
           <div className="text-center max-w-xl mx-auto mb-10">
-            <span className="text-xs font-bold uppercase tracking-wider text-primary bg-primary/8 px-3 py-1 rounded-full border border-primary/30">
+            <Badge variant="soft" >
               Merchant & Customer Support
-            </span>
+            </Badge>
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground font-display mt-3">
               {customTitle || 'Contact AR Market BD'}
             </h1>
@@ -59,38 +63,42 @@ export const ContactPage: React.FC<ContactPageProps> = ({ customLink, onNavigate
               <Phone className="w-6 h-6 text-primary mx-auto mb-2" />
               <div className="text-xs font-bold text-foreground">Direct Phone</div>
               <div className="text-xs text-muted-foreground mt-0.5">+880 1800-AR-BD</div>
-              <div className="text-[11px] text-muted-foreground">+1 (800) 555-ARBD</div>
+              <div className="text-2xs text-muted-foreground">+1 (800) 555-ARBD</div>
             </div>
 
             <div className="p-4 rounded-2xl bg-muted border border-border text-center">
               <Mail className="w-6 h-6 text-primary mx-auto mb-2" />
               <div className="text-xs font-bold text-foreground">Email Support</div>
               <div className="text-xs text-muted-foreground mt-0.5">support@armarketbd.com</div>
-              <div className="text-[11px] text-muted-foreground">trade@armarketbd.com</div>
+              <div className="text-2xs text-muted-foreground">trade@armarketbd.com</div>
             </div>
 
             <div className="p-4 rounded-2xl bg-muted border border-border text-center">
               <Clock className="w-6 h-6 text-primary mx-auto mb-2" />
               <div className="text-xs font-bold text-foreground">Hours of Service</div>
               <div className="text-xs text-muted-foreground mt-0.5">24/7 Escrow & Trade</div>
-              <div className="text-[11px] text-muted-foreground">Live agents on duty</div>
+              <div className="text-2xs text-muted-foreground">Live agents on duty</div>
             </div>
           </div>
 
           {submitted ? (
-            <div className="p-8 bg-primary/8 border border-primary/30 rounded-2xl text-center space-y-2">
-              <CheckCircle2 className="w-10 h-10 text-primary mx-auto" />
-              <h3 className="text-base font-bold text-primary">Message Transmitted!</h3>
-              <p className="text-xs text-primary">
+            <Empty className="border border-primary/30 rounded-2xl">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<CheckCircle2 />
+</EmptyMedia>
+<EmptyTitle>Message Transmitted!</EmptyTitle>
+<EmptyDescription>
                 A dedicated multi-vendor support agent will reply to {email} within 2 hours.
-              </p>
-            </div>
+              </EmptyDescription>
+</EmptyHeader>
+</Empty>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4 max-w-xl mx-auto">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1">Your Name</label>
-                  <Input
+                  <Label htmlFor="contact-your-name" className="block text-xs font-semibold text-foreground mb-1">Your Name</Label>
+                  <Input id="contact-your-name"
                     type="text"
                     required
                     value={name}
@@ -99,8 +107,8 @@ export const ContactPage: React.FC<ContactPageProps> = ({ customLink, onNavigate
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1">Email Address</label>
-                  <Input
+                  <Label htmlFor="contact-email-address" className="block text-xs font-semibold text-foreground mb-1">Email Address</Label>
+                  <Input id="contact-email-address"
                     type="email"
                     required
                     value={email}
@@ -111,8 +119,8 @@ export const ContactPage: React.FC<ContactPageProps> = ({ customLink, onNavigate
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1">Inquiry Topic</label>
-                <NativeSelect
+                <Label htmlFor="contact-inquiry-topic" className="block text-xs font-semibold text-foreground mb-1">Inquiry Topic</Label>
+                <NativeSelect id="contact-inquiry-topic"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
                   className="w-full"
@@ -145,7 +153,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ customLink, onNavigate
               </Button>
             </form>
           )}
-        </div>
+        </Card>
       </div>
     </div>
   );

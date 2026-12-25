@@ -11,6 +11,7 @@ import { Button } from '../ui/button';
 import { NativeSelect, NativeSelectOption } from '../ui/native-select';
 import { Input } from '../ui/input';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { Spinner } from '../ui/spinner';
 
 interface SocialLinkEditorModalProps {
   isOpen: boolean;
@@ -128,7 +129,7 @@ export const SocialLinkEditorModal: React.FC<SocialLinkEditorModalProps> = ({
               <DialogTitle id="social-link-modal-title" className="text-base font-bold text-foreground font-display">
                 {mode === 'edit' ? 'Edit Social Media Link' : 'Add Social Media Link'}
               </DialogTitle>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-2xs text-muted-foreground">
                 Configure platform icon, label, and external profile URL for the storefront footer.
               </p>
             </div>
@@ -218,7 +219,7 @@ export const SocialLinkEditorModal: React.FC<SocialLinkEditorModalProps> = ({
               placeholder={selectedPreset.placeholderUrl}
               className="font-mono"
             />
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-2xs text-muted-foreground">
               Must start with <code className="font-mono text-foreground">https://</code> or{' '}
               <code className="font-mono text-foreground">http://</code>. Opens safely in a new tab.
             </p>
@@ -257,7 +258,7 @@ export const SocialLinkEditorModal: React.FC<SocialLinkEditorModalProps> = ({
                 type="submit"
                 disabled={saving}
               >
-                {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {saving && <Spinner className="w-3.5 h-3.5" />}
                 <span>{mode === 'edit' ? 'Update Social Link' : 'Add Social Link'}</span>
               </Button>
             </div>

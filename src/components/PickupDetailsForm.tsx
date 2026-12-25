@@ -2,9 +2,8 @@ import React, { useState } from 'react';
 import { PickupDetails } from '../services/courierApi';
 import { resolveActiveThanasForDistrict, usePublicLocations } from '../services/locationService';
 import { Button } from './ui/button';
-
-const inputClass =
-  'w-full px-3.5 py-2.5 text-sm border border-border rounded-xl bg-card focus:outline-none focus:border-primary disabled:opacity-60';
+import { Input } from './ui/input';
+import { NativeSelect, NativeSelectOption } from './ui/native-select';
 
 export const EMPTY_PICKUP: PickupDetails = {
   contact_name: '',
@@ -45,13 +44,13 @@ export const PickupDetailsForm: React.FC<PickupDetailsFormProps> = ({ initial, o
   const text = (field: keyof PickupDetails, label: string, placeholder: string, type = 'text') => (
     <label className="block text-xs font-bold text-foreground space-y-1.5">
       <span>{label}</span>
-      <input
+      <Input
         type={type}
         required
         value={String(details[field] || '')}
         onChange={(e) => set(field, e.target.value)}
         placeholder={placeholder}
-        className={inputClass}
+        
       />
     </label>
   );
@@ -63,36 +62,36 @@ export const PickupDetailsForm: React.FC<PickupDetailsFormProps> = ({ initial, o
         {text('contact_phone', 'Phone number', '01712345678', 'tel')}
         <label className="block text-xs font-bold text-foreground space-y-1.5">
           <span>District</span>
-          <select
+          <NativeSelect
             required
             value={details.pickup_district}
             onChange={(e) => setDetails((prev) => ({ ...prev, pickup_district: e.target.value, pickup_thana: '' }))}
-            className={inputClass}
+            className="w-full"
           >
-            <option value="">Choose a district</option>
+            <NativeSelectOption value="">Choose a district</NativeSelectOption>
             {locations.bdDistricts.map((district) => (
-              <option key={district.id} value={district.name}>
+              <NativeSelectOption key={district.id} value={district.name}>
                 {district.name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="block text-xs font-bold text-foreground space-y-1.5">
           <span>Thana</span>
-          <select
+          <NativeSelect
             required
             value={details.pickup_thana}
             disabled={!details.pickup_district}
             onChange={(e) => set('pickup_thana', e.target.value)}
-            className={inputClass}
+            className="w-full"
           >
-            <option value="">{details.pickup_district ? 'Choose a thana' : 'Choose a district first'}</option>
+            <NativeSelectOption value="">{details.pickup_district ? 'Choose a thana' : 'Choose a district first'}</NativeSelectOption>
             {thanas.map((thana) => (
-              <option key={thana} value={thana}>
+              <NativeSelectOption key={thana} value={thana}>
                 {thana}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </label>
       </div>
       {text('pickup_address', 'Pickup address', 'House, road and area')}

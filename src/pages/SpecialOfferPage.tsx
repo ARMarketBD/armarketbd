@@ -30,6 +30,10 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { NativeSelect, NativeSelectOption } from '../components/ui/native-select';
 import { cn } from '../lib/utils';
+import { Card } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../components/ui/empty';
+import { readableTextOn } from '../utils/readableText';
 
 interface SpecialOfferPageProps {
   offerId: string;
@@ -170,7 +174,7 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
             <span>Back to Marketplace</span>
           </Button>
 
-          <div className="flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
+          <div className="flex items-center gap-2 text-2xs font-semibold text-muted-foreground">
             <span
               onClick={() => onNavigatePage('home', '/')}
               className="hover:text-primary cursor-pointer"
@@ -209,22 +213,22 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
           <div className="relative z-10 flex items-center justify-between gap-2 pb-1">
             <div className="flex items-center gap-2">
               <span
-                className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-black uppercase tracking-wider text-brand-foreground shadow-md flex items-center gap-1"
-                style={{ backgroundColor: offer.badgeColor || '#0f766e' }}
+                className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-2xs sm:text-xs font-bold uppercase tracking-wider text-brand-foreground shadow-md flex items-center gap-1"
+                style={{ backgroundColor: offer.badgeColor || '#0f766e', color: readableTextOn(offer.badgeColor || '#0f766e') }}
               >
                 <Tag className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 <span>{offer.badgeText || 'SPECIAL OFFER'}</span>
               </span>
 
-              <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-black/60 text-white/80 backdrop-blur-xs border border-white/15 shadow-xs">
+              <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-2xs font-bold bg-black/60 text-white/80 backdrop-blur-xs border border-white/15 shadow-xs">
                 <Flame className="w-3 h-3 text-rating" />
                 Exclusive Event
               </span>
             </div>
 
             {/* Dynamic Countdown Badge (Requirement #1) */}
-            <div className="flex items-center gap-1 bg-black/75 backdrop-blur-xs px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-lg sm:rounded-xl border border-white/20 text-[10px] sm:text-xs font-mono text-white shadow-md">
-              <span className="text-[9px] sm:text-[10px] text-white/80 font-sans mr-0.5">Ends in</span>
+            <div className="flex items-center gap-1 bg-black/75 backdrop-blur-xs px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-lg sm:rounded-xl border border-white/20 text-2xs sm:text-xs font-mono text-white shadow-md">
+              <span className="text-2xs text-white/80 font-sans mr-0.5">Ends in</span>
               {timeLeft.days > 0 && (
                 <span className="font-bold tabular-nums mr-0.5">{timeLeft.days}d</span>
               )}
@@ -240,17 +244,17 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
 
           {/* Middle/Bottom: Titles & Genuine Sellers Badge */}
           <div className="relative z-10 max-w-xl space-y-1 mt-auto pt-1">
-            <h1 className="text-base sm:text-xl md:text-2xl font-black text-brand-foreground tracking-tight font-display leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] line-clamp-1">
+            <h1 className="text-base sm:text-xl md:text-2xl font-bold text-brand-foreground tracking-tight font-display leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] line-clamp-1">
               {offer.campaignName}
             </h1>
 
             {offer.description && (
-              <p className="text-[11px] sm:text-xs font-semibold text-brand-foreground/95 max-w-lg leading-relaxed drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)] line-clamp-1">
+              <p className="text-2xs sm:text-xs font-semibold text-brand-foreground/95 max-w-lg leading-relaxed drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)] line-clamp-1">
                 {offer.description}
               </p>
             )}
 
-            <div className="pt-1 flex flex-wrap items-center gap-2 text-[10px] sm:text-xs text-brand-foreground font-medium">
+            <div className="pt-1 flex flex-wrap items-center gap-2 text-2xs sm:text-xs text-brand-foreground font-medium">
               <span className="flex items-center gap-1 bg-black/70 backdrop-blur-xs px-2 py-0.5 rounded-md border border-white/20 shadow-xs">
                 <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-white/80" />
                 <span>100% Genuine Verified Sellers</span>
@@ -270,15 +274,15 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
         {/* ========================================================================= */}
         {/* 2. FILTER & SORT TOOLBAR                                                  */}
         {/* ========================================================================= */}
-        <div className="bg-card rounded-2xl p-3.5 sm:p-4 border border-border shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <Card className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 overflow-visible">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-black text-foreground flex items-center gap-1.5">
+            <h2 className="text-sm font-bold text-foreground flex items-center gap-1.5">
               <Sparkles className="w-4 h-4 text-primary" />
               <span>Assigned Campaign Deals</span>
             </h2>
-            <span className="px-2 py-0.5 rounded-md bg-primary/8 text-primary text-xs font-black">
+            <Badge variant="soft" >
               {assignedProducts.length} Items
-            </span>
+            </Badge>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-3 w-full sm:w-auto">
@@ -297,7 +301,7 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
             {/* Sort Selector */}
             <div className="flex items-center gap-1.5 w-full sm:w-auto justify-end">
               <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground shrink-0 hidden sm:block" />
-              <NativeSelect
+              <NativeSelect aria-label="Featured First"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
               >
@@ -309,21 +313,24 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
               </NativeSelect>
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* ========================================================================= */}
         {/* 3. ASSIGNED PRODUCTS GRID (Requirement #3)                                */}
         {/* ========================================================================= */}
         {assignedProducts.length === 0 ? (
-          <div className="bg-card rounded-3xl p-12 text-center border border-dashed border-border space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto shadow-2xs">
-              <ShoppingBag className="w-6 h-6" />
-            </div>
-            <h3 className="text-base font-black text-foreground">No Products Found in this Offer</h3>
-            <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+          <Empty className="bg-card rounded-3xl border border-dashed border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<ShoppingBag />
+</EmptyMedia>
+<EmptyTitle>No Products Found in this Offer</EmptyTitle>
+<EmptyDescription>
               No products match your search keyword. Try clearing your filter query to see all assigned campaign deals.
-            </p>
-            {searchFilter && (
+            </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+{searchFilter && (
               <Button
                 type="button"
                 onClick={() => setSearchFilter('')}
@@ -332,7 +339,8 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
                 Clear Search Filter
               </Button>
             )}
-          </div>
+</EmptyContent>
+</Empty>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">
             {assignedProducts.map((product) => {
@@ -342,16 +350,16 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
                 : 25;
 
               return (
-                <div
+                <Card
                   key={product.id}
                   onClick={() => onQuickView(product)}
-                  className="bg-card rounded-xl sm:rounded-2xl border border-border hover:border-primary/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 p-2.5 sm:p-3.5 flex flex-col justify-between group relative overflow-hidden cursor-pointer h-full select-none"
+                  className="hover:border-primary/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 p-2.5 sm:p-3.5 flex flex-col justify-between group relative overflow-hidden cursor-pointer h-full select-none gap-0"
                 >
                   {/* Top Badges */}
                   <div className="flex items-center justify-between gap-1 z-10">
-                    <span className="px-1.5 sm:px-2 py-0.5 rounded text-[8px] sm:text-[9px] font-black uppercase tracking-wider bg-primary/10 text-primary">
+                    <Badge variant="soft" >
                       {product.segment}
-                    </span>
+                    </Badge>
 
                     <Button
                       type="button"
@@ -380,7 +388,7 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
                     )}
 
                     {/* Discount Pill */}
-                    <span className="absolute bottom-1 left-1 sm:bottom-1.5 sm:left-1.5 px-1.5 sm:px-2 py-0.5 rounded sm:rounded-md text-[9px] sm:text-[10px] font-black bg-destructive text-destructive-foreground shadow-xs">
+                    <span className="absolute bottom-1 left-1 sm:bottom-1.5 sm:left-1.5 px-1.5 sm:px-2 py-0.5 rounded sm:rounded-md text-2xs font-bold bg-destructive text-destructive-foreground shadow-xs">
                       -{discountPercent}% OFF
                     </span>
                   </div>
@@ -388,7 +396,7 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
                   {/* Product Info */}
                   <div className="space-y-1 flex-1 flex flex-col justify-between">
                     <div>
-                      <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider block truncate">
+                      <span className="text-2xs text-muted-foreground font-semibold uppercase tracking-wider block truncate">
                         {product.category}
                       </span>
 
@@ -400,7 +408,7 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
                       </h3>
 
                       {/* Rating & Review */}
-                      <div className="flex items-center gap-1 text-[11px] text-warning font-bold mt-1">
+                      <div className="flex items-center gap-1 text-2xs text-warning font-bold mt-1">
                         <Star className="w-3 h-3 fill-rating" />
                         <span>{product.rating}</span>
                         <span className="text-muted-foreground font-normal">({product.reviewsCount})</span>
@@ -411,7 +419,7 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
                     <div className="pt-2 border-t border-border mt-2">
                       <div className="flex items-baseline justify-between gap-1">
                         <div className="flex items-baseline gap-1.5">
-                          <span className="text-sm sm:text-base font-black text-foreground font-mono">
+                          <span className="text-sm sm:text-base font-bold text-foreground font-mono">
                             ৳{product.price.toLocaleString()}
                           </span>
                           {product.originalPrice && (
@@ -420,13 +428,13 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
                             </span>
                           )}
                         </div>
-                        <span className="text-[10px] font-black text-destructive bg-destructive/8 border border-destructive/30 px-1.5 py-0.5 rounded">
+                        <Badge variant="destructive" >
                           -{discountPercent}%
-                        </span>
+                        </Badge>
                       </div>
 
                       {/* Seller Badge */}
-                      <div className="pt-1.5 flex items-center gap-1 text-[10px] text-muted-foreground truncate">
+                      <div className="pt-1.5 flex items-center gap-1 text-2xs text-muted-foreground truncate">
                         <span>Sold by:</span>
                         <span className="font-bold text-foreground truncate">{product.seller.name}</span>
                         <SellerLevelBadge
@@ -439,7 +447,7 @@ export const SpecialOfferPage: React.FC<SpecialOfferPageProps> = ({
                       </div>
                     </div>
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>

@@ -62,6 +62,7 @@ import {
   DeliveryOperationsDetailView,
   MarketingTrafficDetailView,
 } from '../analytics/views/DeliveryAndMarketingModules';
+import { Button } from '../../ui/button';
 
 interface AnalyticsReportsViewProps {
   onShowToast: (msg: string) => void;
@@ -641,7 +642,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({ onSh
                 const Icon = mod.icon;
                 const locked = Boolean(mod.requiresFinancial && !canViewFinancial);
                 return (
-                  <button
+                  <Button variant="plain" size="plain"
                     key={mod.key}
                     type="button"
                     onClick={() => selectModule(mod.key)}
@@ -652,7 +653,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({ onSh
                         <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                           <Icon className="w-5 h-5" />
                         </div>
-                        <span className="text-[11px] font-bold tabular-nums text-muted-foreground">
+                        <span className="text-2xs font-bold tabular-nums text-muted-foreground">
                           {locked ? (
                             <span className="inline-flex items-center gap-1 text-warning">
                               <Lock className="w-3 h-3" /> Financial
@@ -676,7 +677,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({ onSh
                       <span>View Details</span>
                       <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                     </div>
-                  </button>
+                  </Button>
                 );
               })}
             </div>

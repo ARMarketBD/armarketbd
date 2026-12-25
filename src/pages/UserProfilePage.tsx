@@ -44,11 +44,15 @@ import { renderTextWithMentions, MentionInput } from '../utils/mentions';
 import { PostImageLightbox } from '../components/PostImageLightbox';
 import { getGuestSessionId } from '../services/marketFeedApi';
 import { Button } from '../components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { cn } from '../lib/utils';
 import { Input } from '../components/ui/input';
 import { NativeSelect, NativeSelectOption } from '../components/ui/native-select';
 import { Textarea } from '../components/ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog';
+import { Card } from '../components/ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../components/ui/empty';
+import { Label } from '../components/ui/label';
 
 interface ProfileSummary {
   id: string;
@@ -933,15 +937,15 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
     return (
       <div className="min-h-[70vh] bg-muted/40 py-8 px-4">
         <div className="max-w-5xl mx-auto space-y-6 animate-pulse">
-          <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
+          <Card className="block overflow-hidden gap-0 py-0">
             <div className="h-48 sm:h-64 bg-accent" />
             <div className="px-6 pb-6">
               <div className="-mt-14 w-28 h-28 rounded-2xl bg-muted-foreground/30 border-4 border-card" />
               <div className="mt-4 h-6 w-56 bg-accent rounded" />
               <div className="mt-2 h-4 w-40 bg-muted rounded" />
             </div>
-          </div>
-          <div className="h-48 bg-card rounded-2xl border border-border" />
+          </Card>
+          <Card className="block h-48 gap-0 py-0 overflow-visible" />
         </div>
       </div>
     );
@@ -950,7 +954,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
   if (errorMsg || !profile) {
     return (
       <div className="min-h-[70vh] bg-muted/40 py-12 px-4 flex items-center justify-center">
-        <div className="max-w-md w-full bg-card rounded-2xl border border-border p-8 text-center shadow-xs space-y-4">
+        <Card className="block max-w-md w-full p-8 text-center space-y-4 gap-0 overflow-visible">
           <div className="w-14 h-14 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto">
             <Users className="w-7 h-7" />
           </div>
@@ -975,7 +979,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
               Back to Marketplace
             </Button>
           </div>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -1053,7 +1057,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <span className="text-3xl sm:text-4xl font-black font-display">
+                    <span className="text-3xl sm:text-4xl font-bold font-display">
                       {displayName.charAt(0).toUpperCase()}
                     </span>
                   )}
@@ -1065,7 +1069,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                   className="pt-1 sm:pt-4 min-w-0"
                 >
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h1 className="text-xl sm:text-2xl font-extrabold text-foreground font-display tracking-tight truncate">
+                    <h1 className="text-xl sm:text-2xl font-bold text-foreground font-display tracking-tight truncate">
                       {displayName}
                     </h1>
                     {profile.role === 'seller' && (
@@ -1094,7 +1098,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                     {(profile.shop_id || profile.customer_id) && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono text-[11px] text-muted-foreground">
+                        <span className="font-mono text-2xs text-muted-foreground">
                           {profile.shop_id || profile.customer_id}
                         </span>
                       </>
@@ -1109,7 +1113,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                       data-testid="profile-followers-trigger"
                       variant="ghost" size="sm"
                     >
-                      <strong className="font-extrabold text-foreground tabular-nums">
+                      <strong className="font-bold text-foreground tabular-nums">
                         {followers.length}
                       </strong>
                       <span>Followers</span>
@@ -1125,7 +1129,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                       data-testid="profile-following-trigger"
                       variant="ghost" size="sm"
                     >
-                      <strong className="font-extrabold text-foreground tabular-nums">
+                      <strong className="font-bold text-foreground tabular-nums">
                         {following.length}
                       </strong>
                       <span>Following</span>
@@ -1247,9 +1251,9 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
           <section aria-label="User Market Feed posts" className="w-full space-y-4">
             {/* Market Feed Post Composer (Own Profile Only) */}
             {isOwnProfile && user && (
-              <div
+              <Card
                 data-testid="profile-post-composer"
-                className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-5"
+                className="block p-4 sm:p-5 gap-0 overflow-visible"
               >
                 {isPostingRestricted && (
                   <div className="mb-3.5 p-3.5 bg-warning/8 border border-warning/30 rounded-xl flex items-start gap-3 text-xs text-warning">
@@ -1266,13 +1270,13 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                           ? 'Seller Account Locked'
                           : 'Merchant Approval Required'}
                       </p>
-                      <p className="text-[11px] text-warning mt-0.5 leading-relaxed">
+                      <p className="text-2xs text-warning mt-0.5 leading-relaxed">
                         {postRestrictionMessage}
                       </p>
                       {!user?.feed_restricted && !user?.is_suspended && !user?.is_banned && (
-                        <div className="flex items-center gap-2 mt-1.5 text-[10px] text-warning">
+                        <div className="flex items-center gap-2 mt-1.5 text-2xs text-warning">
                           <span>
-                            Status: <strong className="uppercase font-extrabold">{sellerStatus}</strong>
+                            Status: <strong className="uppercase font-bold">{sellerStatus}</strong>
                           </span>
                           <span>·</span>
                           <span>Posts &amp; media publishing will unlock once KYC is verified by Super Admin.</span>
@@ -1310,7 +1314,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
 
                 {/* Creator Shortcut Action Buttons */}
                 <div className="grid grid-cols-2 gap-2 mt-3.5 pt-3 border-t border-border">
-                  <button
+                  <Button variant="plain" size="plain"
                     type="button"
                     disabled={isPostingRestricted}
                     onClick={() => handleOpenCreateModal('photo')}
@@ -1323,7 +1327,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                   >
                     <ImageIcon className="w-4 h-4 text-primary" />
                     <span>Photo</span>
-                  </button>
+                  </Button>
 
                   <Button
                     type="button"
@@ -1336,23 +1340,25 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                     <span>Write article</span>
                   </Button>
                 </div>
-              </div>
+              </Card>
             )}
 
             {posts.length === 0 ? (
-              <div className="bg-card rounded-2xl border border-border p-10 text-center shadow-2xs space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto">
-                  <MessageSquare className="w-6 h-6" />
-                </div>
-                <h2 className="text-sm sm:text-base font-bold text-foreground">
+              <Empty className="bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<MessageSquare />
+</EmptyMedia>
+<EmptyTitle>
                   No Market Feed posts yet
-                </h2>
-                <p className="text-xs text-muted-foreground max-w-md mx-auto leading-relaxed">
+                </EmptyTitle>
+<EmptyDescription>
                   {isOwnProfile
                     ? 'You have not published any Market Feed posts yet. Use the post composer above to share product updates, wholesale offers, or trade discussions.'
                     : `${displayName} has not published any posts in the Market Feed yet.`}
-                </p>
-              </div>
+                </EmptyDescription>
+</EmptyHeader>
+</Empty>
             ) : (
               <div className="space-y-4">
                 {posts.map((post) => {
@@ -1411,7 +1417,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                                 />
                               )}
                             </div>
-                            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-0.5 flex-wrap">
+                            <div className="flex items-center gap-1.5 text-2xs text-muted-foreground mt-0.5 flex-wrap">
                               <span>{formatPostTimeAgo(post.created_at)}</span>
                               <span aria-hidden="true">·</span>
                               <Globe className="w-3 h-3 text-muted-foreground" aria-label="Public" />
@@ -1427,61 +1433,48 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
 
                         {/* Header Right Action: 3-Dot Menu */}
                         <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
-                          <Button
+                          <DropdownMenu modal={false} open={actionMenuPostId === post.id} onOpenChange={(open) => setActionMenuPostId(open ? post.id : null)}>
+<DropdownMenuTrigger asChild>
+<Button
                             type="button"
                             aria-label="Post actions"
-                            aria-expanded={actionMenuPostId === post.id}
                             data-testid={`post-actions-trigger-${post.id}`}
-                            onClick={() =>
-                              setActionMenuPostId(actionMenuPostId === post.id ? null : post.id)
-                            }
                             variant={actionMenuPostId === post.id ? 'secondary' : 'ghost'} size="icon-sm"
                           >
                             <MoreHorizontal />
                           </Button>
+</DropdownMenuTrigger>
 
-                          {actionMenuPostId === post.id && (
-                            <div
-                              role="menu"
-                              className="absolute right-0 mt-2 w-48 bg-card rounded-xl shadow-xl border border-border z-30 overflow-hidden"
-                            >
+                          <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()} className="w-48 overflow-hidden">
                               {canManagePost ? (
                                 <>
-                                  <Button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => handleOpenEditModal(post)}
-                                    variant="outline" size="lg" className="w-full justify-start"
+                                  <DropdownMenuItem
+                                    onSelect={() => handleOpenEditModal(post)}
                                   >
                                     <Pencil data-icon="inline-start" />
                                     <span>Edit Post</span>
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => {
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onSelect={() => {
                                       setActionMenuPostId(null);
                                       setDeletingPostId(post.id);
                                     }}
-                                    variant="destructive" size="lg" className="w-full justify-start"
+                                    variant="destructive"  
                                   >
                                     <Trash2 data-icon="inline-start" />
                                     <span>Delete Post</span>
-                                  </Button>
+                                  </DropdownMenuItem>
                                 </>
                               ) : (
-                                <Button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => handleOpenReportPostModal(post)}
-                                  variant="ghost" size="lg" className="w-full justify-start"
+                                <DropdownMenuItem
+                                  onSelect={() => handleOpenReportPostModal(post)}
                                 >
                                   <Flag data-icon="inline-start" />
                                   <span>Report Post</span>
-                                </Button>
+                                </DropdownMenuItem>
                               )}
-                            </div>
-                          )}
+                            </DropdownMenuContent>
+</DropdownMenu>
                         </div>
                       </div>
 
@@ -1521,7 +1514,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                           {gallery.slice(0, 4).map((imgSrc, imgIdx) => {
                             const extraCount = gallery.length - 4;
                             return (
-                              <button
+                              <Button variant="plain" size="plain"
                                 key={imgIdx}
                                 type="button"
                                 onClick={() =>
@@ -1545,16 +1538,16 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                                   className="w-full h-full object-cover"
                                 />
                                 {imgIdx === 3 && extraCount > 0 && (
-                                  <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-lg font-extrabold tabular-nums">
+                                  <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-lg font-bold tabular-nums">
                                     +{extraCount}
                                   </div>
                                 )}
-                              </button>
+                              </Button>
                             );
                           })}
                         </div>
                       ) : gallery.length === 1 ? (
-                        <button
+                        <Button variant="plain" size="plain"
                           type="button"
                           onClick={() =>
                             setLightboxState({
@@ -1572,7 +1565,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                             sizes="(max-width: 1024px) 100vw, 980px"
                             className="w-full h-full object-cover max-h-[460px]"
                           />
-                        </button>
+                        </Button>
                       ) : null}
 
                       {/* Engagement Summary & Action Row */}
@@ -1635,7 +1628,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                             const canDelete = Boolean(user && comment.user_id === user.id);
                             return (
                               <div key={comment.id} className="flex items-start gap-2.5">
-                                <div className="w-7 h-7 rounded-full bg-primary/14 text-primary flex items-center justify-center font-bold text-[11px] overflow-hidden shrink-0">
+                                <div className="w-7 h-7 rounded-full bg-primary/14 text-primary flex items-center justify-center font-bold text-2xs overflow-hidden shrink-0">
                                   {comment.author_avatar && comment.author_avatar.trim() ? (
                                     <OptimizedImage
                                       src={comment.author_avatar}
@@ -1647,7 +1640,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                                     (comment.author_name || 'M').charAt(0).toUpperCase()
                                   )}
                                 </div>
-                                <div className="flex-1 min-w-0 bg-card border border-border rounded-xl px-3 py-2">
+                                <Card className="block flex-1 min-w-0 px-3 py-2 gap-0 overflow-visible">
                                   <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs font-bold text-foreground truncate inline-flex items-center gap-1">
                                       <span className="truncate">{comment.author_name}</span>
@@ -1660,7 +1653,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                                       />
                                     </span>
                                     <div className="flex items-center gap-2 shrink-0">
-                                      <span className="text-[10px] text-muted-foreground">
+                                      <span className="text-2xs text-muted-foreground">
                                         {formatPostTimeAgo(comment.created_at)}
                                       </span>
                                       {canDelete && (
@@ -1678,7 +1671,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                                   <div className="text-xs text-foreground mt-0.5 break-words">
                                     {renderTextWithMentions(comment.content, (id) => onNavigatePage('user-profile', `/profile/${encodeURIComponent(id)}`))}
                                   </div>
-                                </div>
+                                </Card>
                               </div>
                             );
                           })}
@@ -1705,7 +1698,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                               }
                               className="flex-1 px-3 py-2 text-xs rounded-xl border border-border bg-card focus:outline-none focus:border-primary"
                             />
-                            <Button
+                            <Button aria-label="Send"
                               type="button"
                               disabled={submittingCommentPostId === post.id}
                               onClick={() => handleAddComment(post.id)}
@@ -1728,21 +1721,24 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
         {activeTab === 'store' && (
           <section aria-label="User Store products" className="space-y-4">
             {mappedProducts.length === 0 ? (
-              <div className="bg-card rounded-2xl border border-border p-10 text-center shadow-2xs space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto">
-                  <Store className="w-6 h-6" />
-                </div>
-                <h2 className="text-sm sm:text-base font-bold text-foreground">
+              <Empty className="bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Store />
+</EmptyMedia>
+<EmptyTitle>
                   No products listed in Store yet
-                </h2>
-                <p className="text-xs text-muted-foreground max-w-md mx-auto leading-relaxed">
+                </EmptyTitle>
+<EmptyDescription>
                   {profile.role === 'seller'
                     ? isOwnProfile
                       ? 'You have not listed any active products for sale yet. Add products from your Seller Dashboard to showcase them in your Store tab.'
                       : `${displayName} currently has no active products available in their store.`
                     : `${displayName} is a marketplace member and has not added any products for sale.`}
-                </p>
-                {isOwnProfile && profile.role === 'seller' && (
+                </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+{isOwnProfile && profile.role === 'seller' && (
                   <Button
                     type="button"
                     onClick={handleNavigateBackToDashboard}
@@ -1751,7 +1747,8 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                     <span>Manage Store Products</span>
                   </Button>
                 )}
-              </div>
+</EmptyContent>
+</Empty>
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
                 {mappedProducts.map((product) => (
@@ -1809,21 +1806,25 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
             {/* Modal List Body */}
             <div className="p-4 overflow-y-auto divide-y divide-border">
               {connectionList.length === 0 ? (
-                <div className="py-10 text-center space-y-2">
-                  <Users className="w-8 h-8 text-muted-foreground mx-auto" />
-                  <p className="text-xs font-semibold text-muted-foreground">
+                <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Users />
+</EmptyMedia>
+<EmptyTitle>
                     {connectionModalTab === 'followers'
                       ? 'No followers yet.'
                       : 'Not following anyone yet.'}
-                  </p>
-                </div>
+                  </EmptyTitle>
+</EmptyHeader>
+</Empty>
               ) : (
                 connectionList.map((item) => (
                   <div
                     key={item.id}
                     className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
                   >
-                    <button
+                    <Button variant="plain" size="plain"
                       type="button"
                       onClick={() => {
                         setConnectionModalTab(null);
@@ -1858,13 +1859,13 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                             />
                           )}
                         </div>
-                        <p className="text-[11px] text-muted-foreground truncate">
+                        <p className="text-2xs text-muted-foreground truncate">
                           {item.role === 'seller'
                             ? item.business_type || 'Merchant'
                             : 'Marketplace Member'}
                         </p>
                       </div>
-                    </button>
+                    </Button>
 
                     {isOwnProfile && connectionModalTab === 'following' && (
                       <Button
@@ -1913,7 +1914,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                 </div>
                 <div>
                   <p className="text-sm font-bold text-foreground">{displayName}</p>
-                  <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <div className="flex items-center gap-1 text-2xs text-muted-foreground">
                     <Globe className="w-3 h-3 text-muted-foreground" />
                     <span>{editingPostId ? 'Edit Market Feed post' : 'Post to Market Feed'}</span>
                   </div>
@@ -1937,7 +1938,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
             <form onSubmit={handleCreatePostSubmit} className="space-y-4 pt-4">
               {showArticleTitleField ? (
                 <div>
-                  <Input
+                  <Input aria-label="Headline / Article title (optional)"
                     type="text"
                     value={newArticleTitle}
                     onChange={(e) => {
@@ -1989,7 +1990,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                     <ImageIcon className="w-4 h-4 text-primary" />
                     <span>Upload Photos ({newImageUrls.length}/8)</span>
                   </span>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-2xs text-muted-foreground">
                     All image formats · Auto AVIF/WebP
                   </span>
                 </div>
@@ -2009,7 +2010,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                       ? 'Maximum 8 images reached'
                       : 'Select Multiple Images'}
                   </span>
-                  <input
+                  <Input
                     type="file"
                     multiple
                     accept="image/*"
@@ -2154,10 +2155,10 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
 
             <form onSubmit={handleSubmitPostReport} className="space-y-4 pt-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground block">
+                <Label htmlFor="user-profile-reason" className="text-xs font-semibold text-foreground block">
                   Reason
-                </label>
-                <NativeSelect
+                </Label>
+                <NativeSelect id="user-profile-reason"
                   value={postReportReason}
                   onChange={(e) => setPostReportReason(e.target.value)}
                   className="w-full"

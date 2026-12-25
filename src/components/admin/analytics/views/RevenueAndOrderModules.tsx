@@ -47,6 +47,8 @@ import { NativeSelect, NativeSelectOption } from '../../../ui/native-select';
 import { Input } from '../../../ui/input';
 import { Button } from '../../../ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
+import { Card } from '../../../ui/card';
+import { Label } from '../../../ui/label';
 
 // ============================================================================
 // MODULE 3: REVENUE & PROFIT ANALYTICS
@@ -185,45 +187,45 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
 
       {/* Revenue Sources & Expenses Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="bg-card rounded-xl border border-border p-5 space-y-3">
+        <Card className="block p-5 space-y-3 gap-0 overflow-visible">
           <h3 className="text-sm font-bold text-foreground">Revenue Sources Breakdown</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-3 rounded-lg bg-muted border border-border">
-              <span className="text-[11px] font-semibold text-muted-foreground">Platform Commission</span>
+              <span className="text-2xs font-semibold text-muted-foreground">Platform Commission</span>
               <p className="text-base font-bold text-primary tabular-nums mt-1">{formatBdt(revSrc.platformCommission)}</p>
             </div>
             <div className="p-3 rounded-lg bg-muted border border-border">
-              <span className="text-[11px] font-semibold text-muted-foreground">COD Charges</span>
+              <span className="text-2xs font-semibold text-muted-foreground">COD Charges</span>
               <p className="text-base font-bold text-foreground tabular-nums mt-1">{formatBdt(revSrc.codCharges)}</p>
             </div>
             <div className="p-3 rounded-lg bg-muted border border-border">
-              <span className="text-[11px] font-semibold text-muted-foreground">Other Charges</span>
+              <span className="text-2xs font-semibold text-muted-foreground">Other Charges</span>
               <p className="text-base font-bold text-foreground tabular-nums mt-1">{formatBdt(revSrc.otherCharges)}</p>
             </div>
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-card rounded-xl border border-border p-5 space-y-3">
+        <Card className="block p-5 space-y-3 gap-0 overflow-visible">
           <h3 className="text-sm font-bold text-foreground">Expenses Breakdown</h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3 rounded-lg bg-muted border border-border">
-              <span className="text-[11px] font-semibold text-muted-foreground">Operational</span>
+              <span className="text-2xs font-semibold text-muted-foreground">Operational</span>
               <p className="text-base font-bold text-foreground tabular-nums mt-1">{formatBdt(expBr.operationalExpenses)}</p>
             </div>
             <div className="p-3 rounded-lg bg-muted border border-border">
-              <span className="text-[11px] font-semibold text-muted-foreground">Marketing</span>
+              <span className="text-2xs font-semibold text-muted-foreground">Marketing</span>
               <p className="text-base font-bold text-foreground tabular-nums mt-1">{formatBdt(expBr.marketingExpenses)}</p>
             </div>
             <div className="p-3 rounded-lg bg-muted border border-border">
-              <span className="text-[11px] font-semibold text-muted-foreground">Refunds</span>
+              <span className="text-2xs font-semibold text-muted-foreground">Refunds</span>
               <p className="text-base font-bold text-destructive tabular-nums mt-1">{formatBdt(expBr.refundExpenses)}</p>
             </div>
             <div className="p-3 rounded-lg bg-muted border border-border">
-              <span className="text-[11px] font-semibold text-muted-foreground">Other</span>
+              <span className="text-2xs font-semibold text-muted-foreground">Other</span>
               <p className="text-base font-bold text-foreground tabular-nums mt-1">{formatBdt(expBr.otherExpenses)}</p>
             </div>
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* 5 Financial Charts */}
@@ -232,8 +234,8 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={charts.trend || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Area type="monotone" dataKey="revenue" name="Platform Revenue (৳)" stroke={CHART_COLORS.teal} fill={CHART_COLORS.teal} fillOpacity={0.16} strokeWidth={2} />
             </AreaChart>
@@ -244,8 +246,8 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.trend || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Bar dataKey="expenses" name="Expenses (৳)" fill={CHART_COLORS.crimson} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -256,8 +258,8 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={charts.trend || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Line type="monotone" dataKey="profit" name="Net Profit (৳)" stroke={CHART_COLORS.emerald} strokeWidth={2.5} />
             </LineChart>
@@ -283,8 +285,8 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={charts.monthlyProfitComparison || []}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-            <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+            <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+            <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
             <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
             <Legend wrapperStyle={{ fontSize: '12px' }} />
             <Bar dataKey="revenue" name="Revenue" fill={CHART_COLORS.teal} radius={[4, 4, 0, 0]} />
@@ -295,7 +297,7 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
       </ChartCard>
 
       {/* SQLite Platform Expense Ledger */}
-      <div className="bg-card rounded-xl border border-border p-5 space-y-5">
+      <Card className="block p-5 space-y-5 gap-0 overflow-visible">
         <div>
           <h3 className="text-sm font-bold text-foreground">Platform Expense Ledger</h3>
           <p className="text-xs text-info">
@@ -305,7 +307,7 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
 
         <form onSubmit={handleAddExpense} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end bg-muted p-4 rounded-xl border border-border">
           <div>
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">Category</label>
+            <label className="block text-2xs font-semibold text-muted-foreground mb-1">Category</label>
             <NativeSelect
               aria-label="Expense category"
               value={category}
@@ -319,8 +321,8 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
             </NativeSelect>
           </div>
           <div className="lg:col-span-2">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">Expense Title</label>
-            <Input
+            <Label htmlFor="revenue-and-order-modules-expense-title" className="block text-2xs font-semibold text-muted-foreground mb-1">Expense Title</Label>
+            <Input id="revenue-and-order-modules-expense-title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -329,8 +331,8 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">Amount (৳)</label>
-            <Input
+            <Label htmlFor="revenue-and-order-modules-amount" className="block text-2xs font-semibold text-muted-foreground mb-1">Amount (৳)</Label>
+            <Input id="revenue-and-order-modules-amount"
               type="number"
               min="1"
               step="0.01"
@@ -342,8 +344,8 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">Date (BST)</label>
-            <Input
+            <Label htmlFor="revenue-and-order-modules-date-bst" className="block text-2xs font-semibold text-muted-foreground mb-1">Date (BST)</Label>
+            <Input id="revenue-and-order-modules-date-bst"
               type="date"
               value={expenseDate}
               onChange={(e) => setExpenseDate(e.target.value)}
@@ -416,7 +418,7 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
           hideWhenEmpty
           className="-mx-5 -mb-5 rounded-b-xl"
         />
-      </div>
+      </Card>
     </div>
   );
 };
@@ -463,18 +465,18 @@ export const OrderAnalyticsDetailView: React.FC<OrderAnalyticsProps> = ({ data, 
 
       {/* Order Type Breakdown */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-card rounded-xl border border-border p-4 flex items-center justify-between">
+        <Card className="p-4 flex items-center justify-between flex-row gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Retail Orders</span>
           <span className="text-lg font-bold text-primary tabular-nums">{formatNumber(br.retail)}</span>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4 flex items-center justify-between">
+        </Card>
+        <Card className="p-4 flex items-center justify-between flex-row gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Wholesale Orders</span>
           <span className="text-lg font-bold text-info tabular-nums">{formatNumber(br.wholesale)}</span>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-4 flex items-center justify-between">
+        </Card>
+        <Card className="p-4 flex items-center justify-between flex-row gap-0 overflow-visible">
           <span className="text-xs font-semibold text-muted-foreground">Import Orders</span>
           <span className="text-lg font-bold text-warning tabular-nums">{formatNumber(br.import)}</span>
-        </div>
+        </Card>
       </div>
 
       {/* 5 Charts */}
@@ -483,8 +485,8 @@ export const OrderAnalyticsDetailView: React.FC<OrderAnalyticsProps> = ({ data, 
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={charts.orderGrowth || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip />
               <Area type="monotone" dataKey="orders" name="Orders" stroke={CHART_COLORS.teal} fill={CHART_COLORS.teal} fillOpacity={0.15} strokeWidth={2} />
             </AreaChart>
@@ -509,8 +511,8 @@ export const OrderAnalyticsDetailView: React.FC<OrderAnalyticsProps> = ({ data, 
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={typeChartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip />
               <Bar dataKey="value" name="Orders" fill={CHART_COLORS.indigo} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -527,8 +529,8 @@ export const OrderAnalyticsDetailView: React.FC<OrderAnalyticsProps> = ({ data, 
               }))}
             >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip />
               <Legend wrapperStyle={{ fontSize: '12px' }} />
               <Line type="monotone" dataKey="cancelled" name="Cancelled Orders" stroke={CHART_COLORS.crimson} strokeWidth={2} />
@@ -539,7 +541,7 @@ export const OrderAnalyticsDetailView: React.FC<OrderAnalyticsProps> = ({ data, 
       </div>
 
       {/* Orders Table */}
-      <div className="bg-card rounded-xl border border-border overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-foreground">Order Execution Report</h3>
@@ -610,7 +612,7 @@ export const OrderAnalyticsDetailView: React.FC<OrderAnalyticsProps> = ({ data, 
           itemLabel="orders"
           hideWhenEmpty
         />
-      </div>
+      </Card>
     </div>
   );
 };

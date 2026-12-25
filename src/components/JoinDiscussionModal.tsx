@@ -6,6 +6,8 @@ import { NativeSelect, NativeSelectOption } from './ui/native-select';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from './ui/empty';
+import { Label } from './ui/label';
 
 interface JoinDiscussionModalProps {
   isOpen: boolean;
@@ -48,7 +50,7 @@ export const JoinDiscussionModal: React.FC<JoinDiscussionModalProps> = ({
         aria-describedby={undefined}
         className="block sm:max-w-lg p-6 sm:p-8 max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
-        <Button
+        <Button aria-label="Close"
           type="button"
           onClick={onClose}
           variant="ghost" size="icon-sm" className="absolute top-4 right-4"
@@ -73,18 +75,22 @@ export const JoinDiscussionModal: React.FC<JoinDiscussionModalProps> = ({
         </div>
 
         {submitted ? (
-          <div className="py-8 flex flex-col items-center justify-center text-center text-success space-y-2">
-            <CheckCircle2 className="w-12 h-12 text-success" />
-            <h3 className="text-base font-bold text-foreground">Post Published!</h3>
-            <p className="text-xs text-muted-foreground">Your message is live in the AR Market BD Market Feed.</p>
-          </div>
+          <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<CheckCircle2 />
+</EmptyMedia>
+<EmptyTitle>Post Published!</EmptyTitle>
+<EmptyDescription>Your message is live in the AR Market BD Market Feed.</EmptyDescription>
+</EmptyHeader>
+</Empty>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
+              <Label htmlFor="join-discussion-category-tag" className="block text-xs font-semibold text-foreground mb-1">
                 Category Tag
-              </label>
-              <NativeSelect
+              </Label>
+              <NativeSelect id="join-discussion-category-tag"
                 value={tag}
                 onChange={(e) => setTag(e.target.value)}
                 className="w-full"

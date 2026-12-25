@@ -33,6 +33,9 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
+import { Card } from './ui/card';
+import { Badge } from './ui/badge';
+import { Spinner } from './ui/spinner';
 
 interface SobaiAIDrawerProps {
   isOpen: boolean;
@@ -492,14 +495,14 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <SheetTitle className="font-extrabold text-sm sm:text-base text-white tracking-tight font-display truncate">
+                  <SheetTitle className="font-bold text-sm sm:text-base text-white tracking-tight font-display truncate">
                     {settings.assistant_name}
                   </SheetTitle>
-                  <span className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wide bg-white/20 text-white rounded-full border border-white/25 shrink-0">
+                  <span className="px-2 py-0.5 text-2xs font-bold uppercase tracking-wide bg-white/20 text-white rounded-full border border-white/25 shrink-0">
                     Online
                   </span>
                 </div>
-                <p className="text-[11px] text-white/85 font-medium truncate">
+                <p className="text-2xs text-white/85 font-medium truncate">
                   {settings.subtitle}
                 </p>
               </div>
@@ -519,14 +522,14 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
         {/* Body */}
         {loadingSession ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-2.5 bg-muted p-6">
-            <Loader2 className="w-7 h-7 animate-spin" style={{ color: themeColor }} />
+            <Spinner className="w-7 h-7" style={{ color: themeColor }} />
             <p className="text-xs font-semibold text-muted-foreground">Connecting to Live Support...</p>
           </div>
         ) : needsGuestForm ? (
           <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-muted">
-            <div className="bg-card rounded-2xl border border-border p-4 sm:p-5 shadow-xs space-y-4">
+            <Card className="block p-4 sm:p-5 space-y-4 gap-0 overflow-visible">
               <div>
-                <h4 className="text-sm font-extrabold text-foreground">
+                <h4 className="text-sm font-bold text-foreground">
                   Tell us how we can help
                 </h4>
                 <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
@@ -606,7 +609,7 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
                 >
                   {submittingGuest ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Spinner className="w-4 h-4" />
                       <span>Starting Live Chat...</span>
                     </>
                   ) : (
@@ -617,7 +620,7 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
                   )}
                 </Button>
               </form>
-            </div>
+            </Card>
           </div>
         ) : (
           <>
@@ -625,14 +628,14 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
             <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-muted">
               {/* Welcome banner bubble */}
               <div className="flex flex-col items-start">
-                <div className="max-w-[88%] rounded-2xl rounded-bl-xs p-3.5 text-xs leading-relaxed bg-card text-foreground border border-border shadow-2xs font-medium">
+                <Card className="block max-w-[88%] rounded-bl-xs p-3.5 text-xs leading-relaxed text-foreground font-medium gap-0 overflow-visible">
                   {settings.welcome_message}
-                </div>
+                </Card>
               </div>
 
               {session?.assigned_employee_name && (
                 <div className="flex justify-center">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/8 border border-primary/30 text-[10px] font-bold text-foreground">
+                  <Badge variant="soft" >
                     <CheckCircle2 className="w-3 h-3" style={{ color: themeColor }} />
                     <span>
                       Assigned to {session.assigned_employee_name}
@@ -640,7 +643,7 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
                         ? ` (${session.assigned_employee_designation})`
                         : ''}
                     </span>
-                  </span>
+                  </Badge>
                 </div>
               )}
 
@@ -648,9 +651,9 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
                 if (msg.sender_type === 'system') {
                   return (
                     <div key={msg.id} className="flex justify-center">
-                      <span className="px-3 py-1 rounded-full bg-accent text-muted-foreground text-[10px] font-semibold text-center">
+                      <Badge variant="secondary" >
                         {msg.content}
-                      </span>
+                      </Badge>
                     </div>
                   );
                 }
@@ -668,7 +671,7 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
                     className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
                   >
                     {!isMine && (
-                      <span className="text-[10px] font-bold text-muted-foreground mb-0.5 px-1">
+                      <span className="text-2xs font-bold text-muted-foreground mb-0.5 px-1">
                         {msg.sender_name}
                         {msg.sender_designation ? ` • ${msg.sender_designation}` : ''}
                       </span>
@@ -676,7 +679,7 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
 
                     {isEditing ? (
                       <div className="w-full max-w-[88%] rounded-2xl bg-card border-2 border-primary p-2.5 shadow-sm space-y-2">
-                        <Textarea
+                        <Textarea aria-label="Edit message"
                           rows={2}
                           value={editingText}
                           onChange={(e) => setEditingText(e.target.value)}
@@ -726,7 +729,7 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
                     )}
 
                     <div className="flex items-center gap-2 mt-1 px-1">
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-2xs text-muted-foreground">
                         {new Date(msg.created_at).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit',
@@ -753,7 +756,7 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
               {/* Inline Clickable FAQs (shown only before conversation starts) */}
               {showInlineFaqs && (
                 <div className="pt-1 space-y-2" data-testid="inline-chat-faqs">
-                  <div className="flex items-center gap-1.5 px-1 text-[11px] font-extrabold text-muted-foreground">
+                  <div className="flex items-center gap-1.5 px-1 text-2xs font-bold text-muted-foreground">
                     <HelpCircle className="w-3.5 h-3.5" style={{ color: themeColor }} />
                     <span>Quick Questions — Tap a question to view its answer:</span>
                   </div>
@@ -772,8 +775,8 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
                             {faq.question}
                           </span>
                           {isSelecting ? (
-                            <Loader2
-                              data-icon="inline-end" className="animate-spin"
+                            <Spinner
+                              data-icon="inline-end" 
                               style={{ color: themeColor }}
                             />
                           ) : (
@@ -789,10 +792,10 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
               {/* Real-time WhatsApp-style Typing Indicator */}
               {staffTypingName && (
                 <div className="flex flex-col items-start">
-                  <span className="text-[10px] font-semibold text-muted-foreground mb-1 px-1">
+                  <span className="text-2xs font-semibold text-muted-foreground mb-1 px-1">
                     {staffTypingName} is typing...
                   </span>
-                  <div className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-card rounded-2xl rounded-bl-xs border border-border shadow-2xs">
+                  <Card className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-bl-xs overflow-visible">
                     <span
                       className="w-2 h-2 rounded-full animate-bounce"
                       style={{ backgroundColor: themeColor }}
@@ -805,7 +808,7 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
                       className="w-2 h-2 rounded-full animate-bounce [animation-delay:0.36s]"
                       style={{ backgroundColor: themeColor }}
                     />
-                  </div>
+                  </Card>
                 </div>
               )}
 
@@ -815,7 +818,7 @@ export const SobaiAIDrawer: React.FC<SobaiAIDrawerProps> = ({ isOpen, onClose })
             {/* Footer / Composer */}
             <div className="p-3 bg-card border-t border-border shrink-0 space-y-2">
               {sendError && (
-                <p className="text-[11px] font-semibold text-destructive px-1">{sendError}</p>
+                <p className="text-2xs font-semibold text-destructive px-1">{sendError}</p>
               )}
 
               {session?.status === 'closed' ? (

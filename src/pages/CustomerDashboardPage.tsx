@@ -60,12 +60,18 @@ import { usePagination } from '../hooks/usePagination';
 import PaginationControl from '../components/PaginationControl';
 import { useSiteBranding } from '../hooks/useSiteBranding';
 import { Button } from '../components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import { Input } from '../components/ui/input';
 import { NativeSelect, NativeSelectOption } from '../components/ui/native-select';
 import { Textarea } from '../components/ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog';
 import { Sheet, SheetContent, SheetTitle } from '../components/ui/sheet';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { Slider } from '../components/ui/slider';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../components/ui/empty';
+import { Badge } from '../components/ui/badge';
+import { Card } from '../components/ui/card';
 
 const CUSTOMER_SUPPORT_CATEGORIES: SupportCategoryOption[] = [
   { value: 'Logistics', label: 'Logistics & Delivery Delay' },
@@ -350,7 +356,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     };
     window.addEventListener('order-status-updated', handleSync);
     window.addEventListener('storage', handleSync);
-    
     return () => {
       clearInterval(interval);
       window.removeEventListener('order-status-updated', handleSync);
@@ -1367,7 +1372,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       const containerElem = cropContainerRef.current;
       const containerWidth = containerElem ? containerElem.clientWidth : (cropType === 'profile' ? 288 : 448);
       const containerHeight = containerElem ? containerElem.clientHeight : (cropType === 'profile' ? 288 : 149);
-      
       const scaleX = targetWidth / Math.max(1, containerWidth);
       const scaleY = targetHeight / Math.max(1, containerHeight);
 
@@ -1632,14 +1636,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 />
               ) : (
                 <>
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-accent to-brand text-brand-foreground flex items-center justify-center font-extrabold text-sm shadow-md shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-accent to-brand text-brand-foreground flex items-center justify-center font-bold text-sm shadow-md shrink-0">
                     AR
                   </div>
                   <div>
-                    <h1 className="font-extrabold text-xs sm:text-base text-foreground leading-tight font-display tracking-tight whitespace-nowrap">
+                    <h1 className="font-bold text-xs sm:text-base text-foreground leading-tight font-display tracking-tight whitespace-nowrap">
                       MARKET BD
                     </h1>
-                    <p className="text-[9px] sm:text-[10px] text-muted-foreground font-medium tracking-wide whitespace-nowrap">
+                    <p className="hidden text-2xs font-medium tracking-wide whitespace-nowrap text-muted-foreground sm:block">
                       Buy · Sell · Grow Together
                     </p>
                   </div>
@@ -1653,33 +1657,24 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
           <ThemeToggle />
           {/* Interactive Notification Bell Button & Popover Dropdown */}
           <div className="relative">
-            <Button
-              onClick={() => {
-                setIsNotificationPopoverOpen((prev) => !prev);
-                setIsProfileDropdownOpen(false);
-              }}
+            <Popover open={isNotificationPopoverOpen} onOpenChange={setIsNotificationPopoverOpen}>
+<PopoverTrigger asChild>
+<Button
               title="Notifications"
               variant="ghost" size="icon-lg" className="relative"
               aria-label="View notifications"
             >
               <Bell />
               {unreadNotifCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[20px] h-[20px] px-1 bg-destructive text-destructive-foreground font-black text-[10px] rounded-full flex items-center justify-center shadow-xs ring-2 ring-destructive-foreground">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[20px] h-[20px] px-1 bg-destructive text-destructive-foreground font-bold text-2xs rounded-full flex items-center justify-center shadow-xs ring-2 ring-destructive-foreground">
                   {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
                 </span>
               )}
             </Button>
+</PopoverTrigger>
 
             {/* Notification Dropdown Popover */}
-            {isNotificationPopoverOpen && createPortal(
-              <>
-                {/* Click-outside backdrop */}
-                <div
-                  className="fixed inset-0 z-[999998] bg-black/5 sm:bg-transparent pointer-events-auto"
-                  onClick={() => setIsNotificationPopoverOpen(false)}
-                />
-
-                <div className="fixed top-16 sm:top-20 left-4 right-4 sm:left-auto sm:right-8 sm:w-96 bg-card rounded-2xl shadow-2xl border border-border z-[999999] isolate overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
+            <PopoverContent align="end" className="block w-[calc(100vw-2rem)] sm:w-96 overflow-hidden p-0">
                   {/* Popover Header */}
                   <div className="p-3.5 px-4 bg-muted border-b border-border flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -1688,7 +1683,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       </div>
                       <div>
                         <h4 className="text-xs font-bold text-foreground">Notifications</h4>
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-2xs text-muted-foreground">
                           {unreadNotifCount > 0 ? `${unreadNotifCount} unread update${unreadNotifCount > 1 ? 's' : ''}` : '0 unread notifications · All caught up'}
                         </p>
                       </div>
@@ -1708,11 +1703,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   {/* Popover Notifications List */}
                   <div className="max-h-80 overflow-y-auto divide-y divide-border text-xs bg-card">
                     {notifications.length === 0 ? (
-                      <div className="p-8 text-center text-muted-foreground bg-card">
-                        <Bell className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
-                        <p className="font-semibold text-xs text-muted-foreground">No notifications yet</p>
-                        <p className="text-[10px] text-muted-foreground mt-0.5">Order status updates, escrow alerts, and support responses will appear here.</p>
-                      </div>
+                      <Empty className="bg-card">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Bell />
+</EmptyMedia>
+<EmptyTitle>No notifications yet</EmptyTitle>
+<EmptyDescription>Order status updates, escrow alerts, and support responses will appear here.</EmptyDescription>
+</EmptyHeader>
+</Empty>
                     ) : (
                       notifications.slice(0, 8).map((n) => {
                         const { title: formattedTitle, msg: formattedMsg } = formatNotificationItem(n);
@@ -1752,10 +1751,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                                   <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
                                 )}
                               </div>
-                              <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-relaxed">
+                              <p className="text-2xs text-muted-foreground line-clamp-2 mt-0.5 leading-relaxed">
                                 {formattedMsg}
                               </p>
-                              <div className="flex items-center justify-between mt-1.5 text-[10px] text-muted-foreground">
+                              <div className="flex items-center justify-between mt-1.5 text-2xs text-muted-foreground">
                                 <span>{n.date || (n.created_at ? new Date(n.created_at).toLocaleDateString() : 'Recent')}</span>
                                 {!n.read && (
                                   <Button
@@ -1791,21 +1790,17 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       <ChevronRight data-icon="inline-end" />
                     </Button>
                   </div>
-                </div>
-              </>,
-              document.body
-            )}
+                </PopoverContent>
+</Popover>
           </div>
 
           {/* User Profile Button with Dropdown */}
           <div className="relative">
-            <button
+            <DropdownMenu modal={false} open={isProfileDropdownOpen} onOpenChange={setIsProfileDropdownOpen}>
+<DropdownMenuTrigger asChild>
+<Button variant="plain" size="plain"
               type="button"
               aria-label="Open profile menu"
-              onClick={() => {
-                setIsProfileDropdownOpen((prev) => !prev);
-                setIsNotificationPopoverOpen(false);
-              }}
               className="flex items-center gap-2 p-1 rounded-full hover:bg-muted transition-all cursor-pointer"
             >
               <div className="w-10 h-10 rounded-full overflow-hidden ring-4 ring-ring/20 flex items-center justify-center shrink-0 bg-primary text-primary-foreground shadow-sm">
@@ -1824,27 +1819,20 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   isProfileDropdownOpen ? 'rotate-180' : ''
                 }`}
               />
-            </button>
+            </Button>
+</DropdownMenuTrigger>
 
             {/* User Profile Dropdown Menu */}
-            {isProfileDropdownOpen && createPortal(
-              <>
-                {/* Backdrop */}
-                <div
-                  className="fixed inset-0 z-[999998] bg-black/5 sm:bg-transparent pointer-events-auto"
-                  onClick={() => setIsProfileDropdownOpen(false)}
-                />
-
-                <div className="fixed top-16 sm:top-20 right-4 sm:right-8 w-64 max-w-[calc(100vw-2rem)] bg-card rounded-2xl shadow-2xl border border-border py-2 z-[999999] isolate animate-in fade-in slide-in-from-top-2 duration-150">
+            <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw-2rem)] py-2">
                   {/* Customer Name & Email Header */}
                   <div className="px-4 py-3 border-b border-border bg-card">
                     <p className="text-xs font-bold text-foreground leading-tight">{profileName}</p>
-                    <p className="text-[11px] text-muted-foreground truncate mt-0.5">{profileEmail}</p>
+                    <p className="text-2xs text-muted-foreground truncate mt-0.5">{profileEmail}</p>
                     <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                      <span className="inline-block px-2 py-0.5 rounded-md text-[9px] font-bold bg-primary/10 text-primary">
+                      <Badge variant="soft" >
                         Verified Customer
-                      </span>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-mono font-bold bg-foreground text-background/85 shadow-2xs">
+                      </Badge>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-2xs font-mono font-bold bg-foreground text-background/85 shadow-2xs">
                         <User className="w-2.5 h-2.5 text-background/85" />
                         <span>ID: {customerId}</span>
                       </span>
@@ -1853,9 +1841,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                   <div className="py-1 bg-card">
                     {/* Full Facebook-style View Profile Page */}
-                    <Button
-                      type="button"
-                      onClick={() => {
+                    <DropdownMenuItem
+                      onSelect={() => {
                         setIsProfileDropdownOpen(false);
                         const targetPath = `/profile/${user?.id || 'me'}`;
                         if (onNavigatePage) {
@@ -1865,66 +1852,60 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           window.dispatchEvent(new PopStateEvent('popstate'));
                         }
                       }}
-                      variant="outline" size="lg" className="w-full justify-start"
                     >
                       <Eye data-icon="inline-start" />
                       <span>View Profile</span>
-                    </Button>
+                    </DropdownMenuItem>
 
                     {/* My Social Profile Page Option */}
-                    <Button
-                      onClick={() => {
+                    <DropdownMenuItem
+                      onSelect={() => {
                         setActiveTab('profile');
                         setIsProfileDropdownOpen(false);
                       }}
-                      variant="ghost" size="lg" className="w-full justify-start"
                     >
                       <User data-icon="inline-start" />
                       <span>My Social Profile</span>
-                    </Button>
+                    </DropdownMenuItem>
 
                     {/* Edit Profile / Security Settings */}
-                    <Button
-                      onClick={() => {
+                    <DropdownMenuItem
+                      onSelect={() => {
                         setActiveTab('settings');
                         setIsProfileDropdownOpen(false);
                       }}
-                      variant="ghost" size="lg" className="w-full justify-start"
                     >
                       <Settings data-icon="inline-start" />
                       <span>Edit Profile / Security Settings</span>
-                    </Button>
+                    </DropdownMenuItem>
 
                     {/* Visit Marketplace Storefront */}
-                    <Button
-                      onClick={() => {
+                    <DropdownMenuItem
+                      onSelect={() => {
                         setIsProfileDropdownOpen(false);
                         onNavigateHome();
                       }}
-                      variant="ghost" size="lg" className="w-full justify-start"
                     >
                       <ShoppingBag data-icon="inline-start" />
                       <span>Visit Marketplace Storefront</span>
-                    </Button>
+                    </DropdownMenuItem>
                   </div>
 
                   {/* Exit Dashboard (Logout) */}
                   <div className="pt-1 border-t border-border bg-card">
-                    <Button
-                      onClick={() => {
+                    <DropdownMenuItem
+                      onSelect={() => {
                         setIsProfileDropdownOpen(false);
                         handleSignOut();
                       }}
-                      variant="destructive" size="lg" className="w-full justify-start"
+                      variant="destructive"  
                     >
                       <LogOut data-icon="inline-start" />
                       <span>Exit Dashboard (Logout)</span>
-                    </Button>
+                    </DropdownMenuItem>
                   </div>
-                </div>
-              </>,
-              document.body
-            )}
+                </DropdownMenuContent>
+</DropdownMenu>
           </div>
         </div>
       </header>
@@ -1959,14 +1940,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       AR
                     </div>
                     <div>
-                      <SheetTitle className="font-extrabold text-brand-foreground text-xs leading-tight font-display">AR Market BD</SheetTitle>
-                      <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-brand-foreground/20 text-brand-foreground uppercase">
+                      <SheetTitle className="font-bold text-brand-foreground text-xs leading-tight font-display">AR Market BD</SheetTitle>
+                      <span className="inline-block px-1.5 py-0.5 rounded text-2xs font-bold bg-brand-foreground/20 text-brand-foreground uppercase">
                         Customer Portal
                       </span>
                     </div>
                   </div>
                 )}
-                <Button
+                <Button aria-label="Close"
                   type="button"
                   onClick={() => setIsMobileDrawerOpen(false)}
                   variant="ghost" size="icon-sm"
@@ -1982,7 +1963,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     <Trophy className="w-4 h-4" />
                   </div>
                   <div>
-                    <div className="text-[9px] text-primary font-bold uppercase tracking-wider">Account Level</div>
+                    <div className="text-2xs text-primary font-bold uppercase tracking-wider">Account Level</div>
                     <h4 className="text-xs font-bold text-foreground leading-tight">{level}</h4>
                   </div>
                 </div>
@@ -1993,8 +1974,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     style={{ width: `${progress}%` }}
                   />
                 </div>
-                
-                <div className="flex items-center justify-between text-[9px] text-muted-foreground">
+                <div className="flex items-center justify-between text-2xs text-muted-foreground">
                   <span>{orderCount} Orders</span>
                   <span className="font-bold text-primary">{Math.round(progress)}%</span>
                 </div>
@@ -2002,14 +1982,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
               {/* 13 Menu Items */}
               <nav className="p-3 space-y-1">
-                <div className="px-2.5 py-1 text-[10px] font-black text-primary uppercase tracking-wider">
+                <div className="px-2.5 py-1 text-2xs font-bold text-primary uppercase tracking-wider">
                   Customer Navigation
                 </div>
                 {menuItems.map((item) => {
                   const IconComp = item.icon;
                   const isActive = activeTab === item.key;
                   return (
-                    <button
+                    <Button variant="plain" size="plain"
                       key={item.key}
                       onClick={() => {
                         setActiveTab(item.key as TabKey);
@@ -2031,7 +2011,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       </div>
                       {typeof item.count === 'number' && item.count > 0 && (
                         <span
-                          className={`text-[9px] font-extrabold px-1.5 py-0.2 rounded-full ${
+                          className={`text-2xs font-bold px-1.5 py-0.2 rounded-full ${
                             isActive
                               ? 'bg-primary text-primary-foreground'
                               : 'bg-muted text-primary'
@@ -2040,7 +2020,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           {item.count}
                         </span>
                       )}
-                    </button>
+                    </Button>
                   );
                 })}
               </nav>
@@ -2077,10 +2057,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
       {/* Main Layout Area */}
       <div className="w-full px-4 sm:px-6 lg:px-8 pb-3 sm:pb-4 flex-1 flex flex-col lg:flex-row gap-4 sm:gap-6 min-h-0 overflow-hidden">
-        
         {/* ================= SIDEBAR LAYOUT (Teal Theme) Desktop ================= */}
         <aside className="hidden lg:flex w-72 shrink-0 bg-card border border-border rounded-2xl shadow-xs overflow-hidden flex-col h-full">
-          
           {/* 0. AR Market BD Branding Top Bar: 1. Teal Accent Header */}
           <div className="p-4 bg-brand-accent text-brand-foreground flex items-center justify-between shadow-xs shrink-0">
             {dashboardLogoUrl && !dashboardLogoError ? (
@@ -2094,22 +2072,22 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     className="max-h-8 w-auto max-w-full object-contain"
                   />
                 </div>
-                <span className="inline-block self-start px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-foreground text-background/85 border border-primary/30">
+                <span className="inline-block self-start px-2 py-0.5 rounded-full text-2xs font-mono font-bold bg-foreground text-background/85 border border-primary/30">
                   {customerId}
                 </span>
               </div>
             ) : (
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-card text-primary flex items-center justify-center font-black text-base shadow-sm">
+                <div className="w-10 h-10 rounded-xl bg-card text-primary flex items-center justify-center font-bold text-base shadow-sm">
                   AR
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-brand-foreground text-sm leading-tight font-display">AR Market BD</h3>
+                  <h3 className="font-bold text-brand-foreground text-sm leading-tight font-display">AR Market BD</h3>
                   <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-foreground/20 text-brand-foreground uppercase tracking-wider">
+                    <span className="inline-block px-2 py-0.5 rounded-full text-2xs font-bold bg-brand-foreground/20 text-brand-foreground uppercase tracking-wider">
                       Customer Portal
                     </span>
-                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-foreground text-background/85 border border-primary/30">
+                    <span className="inline-block px-2 py-0.5 rounded-full text-2xs font-mono font-bold bg-foreground text-background/85 border border-primary/30">
                       {customerId}
                     </span>
                   </div>
@@ -2117,7 +2095,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               </div>
             )}
           </div>
-          
           {/* 1. Customer Level Progress Panel (Teal Accent) */}
           <div className="p-4 bg-gradient-to-b from-primary/15 to-transparent border-b border-border shrink-0">
             <div className="flex items-center gap-2.5 mb-2">
@@ -2125,7 +2102,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <Trophy className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-[10px] text-primary font-bold uppercase tracking-wider">Private Loyalty Level</div>
+                <div className="text-2xs text-primary font-bold uppercase tracking-wider">Private Loyalty Level</div>
                 <h4 className="text-xs font-bold text-foreground leading-tight">{level}</h4>
               </div>
             </div>
@@ -2137,8 +2114,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 style={{ width: `${progress}%` }}
               />
             </div>
-            
-            <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+            <div className="flex items-center justify-between text-2xs text-muted-foreground">
               <span>
                 {customerLevelProgress?.requirements?.completedOrders?.current ?? orderCount} Completed Orders
               </span>
@@ -2146,7 +2122,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
             </div>
 
             {customerLevelProgress?.next_level && (
-              <p className="text-[10px] bg-warning/8 text-warning p-1.5 rounded-lg border border-warning/30 mt-2 text-center font-medium leading-tight">
+              <p className="text-2xs bg-warning/8 text-warning p-1.5 rounded-lg border border-warning/30 mt-2 text-center font-medium leading-tight">
                 {remaining > 0
                   ? `🏆 ${remaining} more ${remaining === 1 ? 'order' : 'orders'} & ৳${Math.round(
                       customerLevelProgress.requirements.totalPurchase.remaining
@@ -2160,14 +2136,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
           {/* Sidebar Menu Items */}
           <nav className="p-3.5 space-y-1 flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
-            <div className="px-2.5 py-1 text-[10px] font-black text-primary uppercase tracking-wider">
+            <div className="px-2.5 py-1 text-2xs font-bold text-primary uppercase tracking-wider">
               Customer Navigation
             </div>
             {menuItems.map((item) => {
               const IconComp = item.icon;
               const isActive = activeTab === item.key;
               return (
-                <button
+                <Button variant="plain" size="plain"
                   key={item.key}
                   onClick={() => setActiveTab(item.key as TabKey)}
                   className={`w-full flex items-center justify-between px-2.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
@@ -2181,13 +2157,13 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     <span>{item.label}</span>
                   </div>
                   {item.count !== undefined && item.count > 0 && (
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    <span className={`px-2 py-0.5 rounded-full text-2xs font-bold ${
                       isActive ? 'bg-primary text-primary-foreground' : 'bg-muted text-primary'
                     }`}>
                       {item.count}
                     </span>
                   )}
-                </button>
+                </Button>
               );
             })}
 
@@ -2213,7 +2189,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
         {/* ================= MAIN DASHBOARD VIEWS ================= */}
         <section className="flex-1 min-w-0 bg-card border border-border rounded-2xl p-4 sm:p-6 shadow-xs overflow-y-auto h-full scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
-          
           {/* 1. MY SOCIAL PROFILE TAB */}
           {activeTab === 'profile' && (
             <div className="space-y-6">
@@ -2224,7 +2199,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     <OptimizedImage src={coverPhoto} alt="Cover" className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center text-brand-foreground/80 p-4 text-center">
-                      <div className="text-xl sm:text-2xl font-black font-display tracking-tight text-brand-foreground">AR Market BD</div>
+                      <div className="text-xl sm:text-2xl font-bold font-display tracking-tight text-brand-foreground">AR Market BD</div>
                       <p className="text-xs text-brand-foreground/90 font-medium mt-1">Bangladesh's B2B & B2C Marketplace for Wholesale, Import & Retail</p>
                     </div>
                   )}
@@ -2237,7 +2212,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       {profilePhoto && profilePhoto.trim() ? (
                         <OptimizedImage src={profilePhoto} alt="Avatar" className="w-full h-full object-cover" />
                       ) : (
-                        <div className="w-full h-full bg-primary text-primary-foreground font-black text-2xl flex items-center justify-center">
+                        <div className="w-full h-full bg-primary text-primary-foreground font-bold text-2xl flex items-center justify-center">
                           {(profileName || user?.name || 'U').charAt(0).toUpperCase()}
                         </div>
                       )}
@@ -2245,21 +2220,20 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                     <div className="pb-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-xl sm:text-2xl font-extrabold text-foreground leading-tight">
+                        <h2 className="text-xl sm:text-2xl font-bold text-foreground leading-tight">
                           {profileName || user?.name || 'Customer Profile'}
                         </h2>
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                        <Badge variant="soft" >
                           Verified Member
-                        </span>
+                        </Badge>
                       </div>
-                      
                       {/* Customer ID under Name (Email address removed) */}
                       <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-[11px] font-mono font-bold bg-foreground text-background/85 shadow-2xs">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-2xs font-mono font-bold bg-foreground text-background/85 shadow-2xs">
                           <User className="w-3.5 h-3.5 text-background/85" />
                           <span>Customer ID: {customerId}</span>
                         </span>
-                        <span className="text-[10px] text-muted-foreground font-semibold">
+                        <span className="text-2xs text-muted-foreground font-semibold">
                           · Joined AR Market BD Community
                         </span>
                       </div>
@@ -2296,7 +2270,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <div className="flex items-center gap-3 sm:gap-6 flex-wrap">
                   {/* Followers */}
                   <div className="flex items-center gap-1.5">
-                    <strong className="text-sm font-black text-foreground tabular-nums">{realFollowersCount}</strong>
+                    <strong className="text-sm font-bold text-foreground tabular-nums">{realFollowersCount}</strong>
                     <span className="text-muted-foreground font-semibold">followers</span>
                   </div>
 
@@ -2308,7 +2282,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     onClick={() => setActiveTab('following')}
                     variant="ghost" size="sm"
                   >
-                    <strong className="text-sm font-black text-foreground tabular-nums">{followingSellers.length}</strong>
+                    <strong className="text-sm font-bold text-foreground tabular-nums">{followingSellers.length}</strong>
                     <span className="text-muted-foreground font-semibold">following</span>
                   </Button>
 
@@ -2320,15 +2294,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     onClick={() => setActiveTab('groups')}
                     variant="ghost" size="sm"
                   >
-                    <strong className="text-sm font-black text-foreground tabular-nums">{joinedGroups.length}</strong>
+                    <strong className="text-sm font-bold text-foreground tabular-nums">{joinedGroups.length}</strong>
                     <span className="text-muted-foreground font-semibold">joined groups</span>
                   </Button>
 
                 </div>
 
-                <span className="text-[10px] text-primary bg-primary/8 px-2.5 py-1 rounded-full border border-primary/30 font-bold">
+                <Badge variant="soft" >
                   ★ Active Member Stats
-                </span>
+                </Badge>
               </div>
 
             </div>
@@ -2356,17 +2330,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               <div className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-brand via-brand-accent to-brand text-brand-foreground shadow-lg overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                 {/* Background decorative shapes */}
                 <div className="absolute right-0 top-0 bottom-0 w-1/2 opacity-15 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px] pointer-events-none" />
-                
                 <div className="relative z-10 max-w-xl">
                   <span className="inline-block px-3 py-1 rounded-full bg-brand-foreground/20 text-brand-foreground/90 text-xs font-bold mb-2">
                     Welcome Back,
                   </span>
                   <div className="flex items-center gap-3 flex-wrap mb-2">
-                    <h2 className="text-2xl sm:text-3xl font-extrabold font-display">
+                    <h2 className="text-2xl sm:text-3xl font-bold font-display">
                       {profileName || user?.name || 'Alex Merchant!'}
                     </h2>
                   </div>
-                  
                   <div className="mb-3">
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-foreground text-background/85 border border-primary/40 shadow-2xs">
                       <User className="w-3.5 h-3.5 text-background/85" />
@@ -2406,12 +2378,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       </div>
                     ) : (
                       <>
-                        <div className="w-12 h-12 rounded-xl bg-card text-primary flex items-center justify-center font-black text-lg shadow-md">
+                        <div className="w-12 h-12 rounded-xl bg-card text-primary flex items-center justify-center font-bold text-lg shadow-md">
                           AR
                         </div>
                         <div className="text-left">
-                          <h4 className="font-extrabold text-brand-foreground text-xs">AR Market BD</h4>
-                          <p className="text-[10px] text-brand-foreground/90">Verified Platform Store</p>
+                          <h4 className="font-bold text-brand-foreground text-xs">AR Market BD</h4>
+                          <p className="text-2xs text-brand-foreground/90">Verified Platform Store</p>
                         </div>
                       </>
                     )}
@@ -2421,9 +2393,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
               {/* Customer Level Progress Card (Strictly Private to Customer Dashboard) */}
               {customerLevelProgress && (
-                <div
+                <Card
                   data-testid="customer-level-progress-card"
-                  className="bg-card rounded-3xl border border-border p-5 sm:p-6 shadow-xs space-y-4"
+                  className="block p-5 sm:p-6 space-y-4 gap-0 overflow-visible"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3.5">
@@ -2431,10 +2403,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         <Trophy className="w-6 h-6" />
                       </div>
                       <div>
-                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-primary">
+                        <span className="text-2xs font-bold uppercase tracking-wider text-primary">
                           Your Private Customer Level
                         </span>
-                        <h3 className="text-lg font-extrabold text-foreground mt-0.5">
+                        <h3 className="text-lg font-bold text-foreground mt-0.5">
                           {customerLevelProgress.current_level_label}
                         </h3>
                         <p className="text-xs text-muted-foreground">
@@ -2495,7 +2467,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           {customerLevelProgress.requirements.completedOrders.target} orders
                         </span>
                         {customerLevelProgress.requirements.completedOrders.remaining > 0 && (
-                          <span className="text-[11px] font-semibold text-warning">
+                          <span className="text-2xs font-semibold text-warning">
                             Need {customerLevelProgress.requirements.completedOrders.remaining} more
                           </span>
                         )}
@@ -2527,14 +2499,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           {Math.round(customerLevelProgress.requirements.totalPurchase.target).toLocaleString()}
                         </span>
                         {customerLevelProgress.requirements.totalPurchase.remaining > 0 && (
-                          <span className="text-[11px] font-semibold text-warning">
+                          <span className="text-2xs font-semibold text-warning">
                             Need ৳{Math.round(customerLevelProgress.requirements.totalPurchase.remaining).toLocaleString()} more
                           </span>
                         )}
                       </div>
                     </div>
                   </div>
-                </div>
+                </Card>
               )}
 
               {/* Grid Metrics (4 Cards) */}
@@ -2546,7 +2518,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 >
                   <div>
                     <div className="text-muted-foreground text-xs font-semibold mb-1">Total Orders</div>
-                    <div className="text-2xl sm:text-3xl font-black text-foreground tabular-nums">
+                    <div className="text-2xl sm:text-3xl font-bold text-foreground tabular-nums">
                       {orders.length}
                     </div>
                   </div>
@@ -2562,7 +2534,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 >
                   <div>
                     <div className="text-muted-foreground text-xs font-semibold mb-1">Wishlist Products</div>
-                    <div className="text-2xl sm:text-3xl font-black text-info tabular-nums">
+                    <div className="text-2xl sm:text-3xl font-bold text-info tabular-nums">
                       {wishlistProducts.length}
                     </div>
                   </div>
@@ -2578,7 +2550,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 >
                   <div>
                     <div className="text-muted-foreground text-xs font-semibold mb-1">Cart Items</div>
-                    <div className="text-2xl sm:text-3xl font-black text-warning tabular-nums">
+                    <div className="text-2xl sm:text-3xl font-bold text-warning tabular-nums">
                       {cart.length}
                     </div>
                   </div>
@@ -2594,7 +2566,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 >
                   <div>
                     <div className="text-muted-foreground text-xs font-semibold mb-1">Support Tickets</div>
-                    <div className="text-2xl sm:text-3xl font-black text-info tabular-nums">
+                    <div className="text-2xl sm:text-3xl font-bold text-info tabular-nums">
                       {tickets.length}
                     </div>
                   </div>
@@ -2605,7 +2577,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               </div>
 
               {/* Quick Access Section */}
-              <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-2xs">
+              <Card className="block p-4 sm:p-5 gap-0 overflow-visible">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-2">
                     <Zap className="w-4 h-4 text-primary" />
@@ -2622,7 +2594,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <button
+                  <Button variant="plain" size="plain"
                     type="button"
                     onClick={() => setActiveTab('orders')}
                     className="p-3.5 rounded-xl bg-muted hover:bg-primary/4 border border-border hover:border-primary/30 flex flex-col items-center justify-center gap-2 transition-all cursor-pointer group"
@@ -2631,9 +2603,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       <ShoppingBag className="w-5 h-5" />
                     </div>
                     <span className="text-xs font-bold text-foreground group-hover:text-primary">My Orders</span>
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button variant="plain" size="plain"
                     type="button"
                     onClick={() => setActiveTab('wishlist')}
                     className="p-3.5 rounded-xl bg-muted hover:bg-info/4 border border-border hover:border-info/30 flex flex-col items-center justify-center gap-2 transition-all cursor-pointer group"
@@ -2642,9 +2614,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       <Heart className="w-5 h-5" />
                     </div>
                     <span className="text-xs font-bold text-foreground group-hover:text-info">Wishlist</span>
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button variant="plain" size="plain"
                     type="button"
                     onClick={() => setActiveTab('support')}
                     className="p-3.5 rounded-xl bg-muted hover:bg-info/4 border border-border hover:border-info/30 flex flex-col items-center justify-center gap-2 transition-all cursor-pointer group"
@@ -2653,9 +2625,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       <LifeBuoy className="w-5 h-5" />
                     </div>
                     <span className="text-xs font-bold text-foreground group-hover:text-info">Support</span>
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button variant="plain" size="plain"
                     type="button"
                     onClick={() => setActiveTab('settings')}
                     className="p-3.5 rounded-xl bg-muted hover:bg-success/4 border border-border hover:border-success/30 flex flex-col items-center justify-center gap-2 transition-all cursor-pointer group"
@@ -2664,12 +2636,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       <User className="w-5 h-5" />
                     </div>
                     <span className="text-xs font-bold text-foreground group-hover:text-success">Profile</span>
-                  </button>
+                  </Button>
                 </div>
-              </div>
+              </Card>
 
               {/* Recent Orders List (Matching Reference Image exact style) */}
-              <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-2xs">
+              <Card className="block p-4 sm:p-5 gap-0 overflow-visible">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-2">
                     <Clock className="w-4 h-4 text-primary" />
@@ -2710,10 +2682,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                               <h4 className="text-xs sm:text-sm font-bold text-foreground truncate group-hover:text-primary transition-colors">
                                 {firstItem.name}
                               </h4>
-                              <p className="text-[11px] text-muted-foreground mt-0.5">
+                              <p className="text-2xs text-muted-foreground mt-0.5">
                                 Order #{ord.id}
                               </p>
-                              <p className="text-[10px] text-muted-foreground mt-0.5 flex items-center gap-1">
+                              <p className="text-2xs text-muted-foreground mt-0.5 flex items-center gap-1">
                                 <Clock className="w-3 h-3" />
                                 <span>{ord.date}</span>
                               </p>
@@ -2722,7 +2694,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
                             <div className="text-right">
-                              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider mb-1 ${
+                              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider mb-1 ${
                                 isDelivered ? 'bg-success/14 text-success' :
                                 isShipped ? 'bg-primary/14 text-primary' :
                                 'bg-info/14 text-info'
@@ -2732,7 +2704,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                                 {isProcessing && <Clock className="w-3 h-3 text-info" />}
                                 <span>{ord.status}</span>
                               </span>
-                              <div className="text-xs sm:text-sm font-black text-foreground tabular-nums">
+                              <div className="text-xs sm:text-sm font-bold text-foreground tabular-nums">
                                 ৳{Number(ord.total || firstItem.price || 0).toLocaleString()}
                               </div>
                             </div>
@@ -2750,7 +2722,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     </div>
                   )}
                 </div>
-              </div>
+              </Card>
             </div>
           )}
 
@@ -2763,7 +2735,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   <div className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-primary text-primary-foreground shadow-sm shadow-primary/20 flex items-center gap-2">
                     <ShoppingBag className="w-4 h-4 text-primary-foreground" />
                     <span>All Orders</span>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-primary-foreground/20 text-primary-foreground">
+                    <span className="px-2 py-0.5 rounded-full text-2xs font-bold bg-primary-foreground/20 text-primary-foreground">
                       {orders.length}
                     </span>
                   </div>
@@ -2771,7 +2743,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                 <div className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
                   <span>Total Orders:</span>
-                  <strong className="text-foreground font-black text-sm">{orders.length}</strong>
+                  <strong className="text-foreground font-bold text-sm">{orders.length}</strong>
                 </div>
               </div>
 
@@ -2795,9 +2767,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       'Customer';
 
                     return (
-                      <div
+                      <Card
                         key={ord.id || index}
-                        className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all duration-200"
+                        className="block overflow-hidden hover:shadow-md transition-all duration-200 gap-0 py-0"
                       >
                         {/* Order Card Header */}
                         <div className="bg-muted px-4 sm:px-5 py-3.5 border-b border-border flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -2805,7 +2777,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
                             {/* Big Serial Number Tag (01, 02, etc.) */}
                             <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-primary/8 border border-primary/30 flex items-center justify-center shrink-0 shadow-2xs">
-                              <span className="text-base sm:text-lg font-black text-primary">
+                              <span className="text-base sm:text-lg font-bold text-primary">
                                 {serialNumber}
                               </span>
                             </div>
@@ -2813,7 +2785,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                             {/* Middle Meta Info */}
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                               <div>
-                                <span className="text-muted-foreground font-semibold text-[10px] uppercase block">
+                                <span className="text-muted-foreground font-semibold text-2xs uppercase block">
                                   ORDER ID
                                 </span>
                                 <span className="font-mono text-foreground font-bold text-xs sm:text-sm">
@@ -2822,7 +2794,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                               </div>
                               <div className="h-6 w-px bg-accent hidden sm:block" />
                               <div>
-                                <span className="text-muted-foreground font-semibold text-[10px] uppercase block">
+                                <span className="text-muted-foreground font-semibold text-2xs uppercase block">
                                   CUSTOMER NAME
                                 </span>
                                 <span className="text-foreground font-bold text-xs sm:text-sm flex items-center gap-1 capitalize">
@@ -2832,7 +2804,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                               </div>
                               <div className="h-6 w-px bg-accent hidden sm:block" />
                               <div>
-                                <span className="text-muted-foreground font-semibold text-[10px] uppercase block">
+                                <span className="text-muted-foreground font-semibold text-2xs uppercase block">
                                   DATE
                                 </span>
                                 <span className="text-foreground font-medium">
@@ -2841,7 +2813,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                               </div>
                               <div className="h-6 w-px bg-accent hidden sm:block" />
                               <div>
-                                <span className="text-muted-foreground font-semibold text-[10px] uppercase block">
+                                <span className="text-muted-foreground font-semibold text-2xs uppercase block">
                                   PAYMENT METHOD
                                 </span>
                                 <span className="text-foreground font-semibold">
@@ -2855,7 +2827,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           <div className="flex items-center gap-2 self-start md:self-center">
                             {/* Category Tag */}
                             <span
-                              className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider border ${
+                              className={`px-2.5 py-1 rounded-lg text-2xs font-bold uppercase tracking-wider border ${
                                 isImport
                                   ? 'bg-info/8 text-info border-info/30'
                                   : isWholesale
@@ -2868,7 +2840,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                             {/* Specific Status Badge */}
                             <span
-                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider border ${statusBadge.className}`}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-2xs font-bold uppercase tracking-wider border ${statusBadge.className}`}
                             >
                               <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dotClass}`} />
                               <span>{statusBadge.label}</span>
@@ -2906,7 +2878,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                                       {item.name}
                                     </h4>
                                     {(item.selected_color || item.selected_size) && (
-                                      <p className="text-[11px] font-medium text-primary mt-0.5 truncate">
+                                      <p className="text-2xs font-medium text-primary mt-0.5 truncate">
                                         {[
                                           item.selected_color ? `Color: ${item.selected_color}` : '',
                                           item.selected_size ? `Size: ${item.selected_size}` : '',
@@ -2915,7 +2887,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                                           .join(' · ')}
                                       </p>
                                     )}
-                                    <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] sm:text-xs text-muted-foreground font-medium">
+                                    <div className="flex flex-wrap items-center gap-2 mt-1 text-2xs sm:text-xs text-muted-foreground font-medium">
                                       <span className="bg-card border border-border px-2 py-0.5 rounded-md font-semibold text-foreground">
                                         Qty: {itemQty}
                                       </span>
@@ -2926,7 +2898,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                                       {item.seller_name && (
                                         <>
                                           <span className="hidden sm:inline text-muted-foreground">•</span>
-                                          <span className="hidden sm:inline text-muted-foreground truncate text-[11px]">
+                                          <span className="hidden sm:inline text-muted-foreground truncate text-2xs">
                                             {item.seller_name}
                                           </span>
                                         </>
@@ -2936,7 +2908,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                                 </div>
 
                                 <div className="text-right shrink-0">
-                                  <span className="text-[10px] text-muted-foreground block font-medium">
+                                  <span className="text-2xs text-muted-foreground block font-medium">
                                     Item Total
                                   </span>
                                   <span className="font-bold text-foreground text-xs sm:text-sm">
@@ -2953,16 +2925,16 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                               <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                                 Total Amount:
                               </span>
-                              <strong className="text-lg sm:text-xl font-black text-primary">
+                              <strong className="text-lg sm:text-xl font-bold text-primary">
                                 ৳{Number(ord.total).toLocaleString()}
                               </strong>
                               {Boolean(ord.is_advance_paid && ord.advance_amount > 0) && (
-                                <span className="text-[11px] font-semibold text-success bg-success/8 border border-success/30 px-2 py-0.5 rounded-md">
+                                <Badge variant="success" >
                                   Paid: ৳{Number(ord.advance_amount).toLocaleString()} • Due: ৳
                                   {Number(
                                     ord.due_amount ?? ord.total - ord.advance_amount
                                   ).toLocaleString()}
-                                </span>
+                                </Badge>
                               )}
                             </div>
 
@@ -2978,10 +2950,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                             </div>
                           </div>
                         </div>
-                      </div>
+                      </Card>
                     );
                   })}
-                  <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+                  <Card className="block overflow-hidden gap-0 py-0">
                     <PaginationControl
                       page={ordersPagination.page}
                       totalPages={ordersPagination.totalPages}
@@ -2993,14 +2965,19 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       hideWhenEmpty
                       className="border-t-0"
                     />
-                  </div>
+                  </Card>
                 </div>
               ) : (
-                <div className="text-center py-14 border border-dashed border-border rounded-2xl bg-card">
-                  <ShoppingBag className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
-                  <h3 className="text-sm font-bold text-foreground">No orders placed yet</h3>
-                  <p className="text-xs text-muted-foreground mt-1 mb-4">Start shopping to see your orders here!</p>
-                  <Button
+                <Empty className="border border-dashed border-border rounded-2xl bg-card">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<ShoppingBag />
+</EmptyMedia>
+<EmptyTitle>No orders placed yet</EmptyTitle>
+<EmptyDescription>Start shopping to see your orders here!</EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
                     type="button"
                     onClick={() => {
                       onNavigateHome();
@@ -3009,7 +2986,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   >
                     Start Shopping
                   </Button>
-                </div>
+</EmptyContent>
+</Empty>
               )}
             </div>
           )}
@@ -3029,7 +3007,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {wishlistProducts.map((prod) => (
-                    <div key={prod.id} className="p-4 border border-border rounded-2xl bg-card flex gap-3.5">
+                    <Card key={prod.id} className="p-4 flex gap-3.5 flex-row overflow-visible">
                       <OptimizedImage
                         src={
                           prod.image ||
@@ -3054,7 +3032,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                             <ShoppingCart data-icon="inline-start" />
                             <span>Move to Cart</span>
                           </Button>
-                          <Button
+                          <Button aria-label="Delete"
                             onClick={() => onRemoveFromWishlist(prod.id)}
                             variant="destructive" size="icon-xs"
                           >
@@ -3062,7 +3040,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           </Button>
                         </div>
                       </div>
-                    </div>
+                    </Card>
                   ))}
                 </div>
               )}
@@ -3100,7 +3078,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                             <div>
                               <h4 className="text-xs font-bold text-foreground line-clamp-1">{item.product.title}</h4>
                               {(item.selectedColor || item.selectedSize) && (
-                                <p className="text-[11px] text-primary font-medium mt-0.5">
+                                <p className="text-2xs text-primary font-medium mt-0.5">
                                   {[
                                     item.selectedColor ? `Color: ${item.selectedColor}` : '',
                                     item.selectedSize ? `Size: ${item.selectedSize}` : '',
@@ -3109,7 +3087,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                                     .join(' · ')}
                                 </p>
                               )}
-                              <p className="text-[10px] text-muted-foreground">৳{item.product.price} each</p>
+                              <p className="text-2xs text-muted-foreground">৳{item.product.price} each</p>
                             </div>
                           </div>
 
@@ -3130,7 +3108,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                               </Button>
                             </div>
 
-                            <Button
+                            <Button aria-label="Delete"
                               onClick={() => onRemoveFromCart(itemKey)}
                               variant="destructive" size="icon"
                             >
@@ -3144,7 +3122,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                   {/* Apply coupon */}
                   <form onSubmit={handleApplyCoupon} className="flex gap-2 p-4 bg-muted border border-border rounded-2xl">
-                    <Input
+                    <Input aria-label="ENTER COUPON CODE"
                       type="text"
                       required
                       value={couponCodeInput}
@@ -3180,7 +3158,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     )}
                     <div className="flex justify-between pt-2.5 border-t border-border text-sm">
                       <strong className="text-foreground">Final Escrow Total:</strong>
-                      <strong className="font-black text-primary">
+                      <strong className="font-bold text-primary">
                         ৳{Math.max(0, cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0) - discountAmount)}
                       </strong>
                     </div>
@@ -3238,7 +3216,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         <div className="flex-1 space-y-1">
                           <div className="flex justify-between">
                             <strong className="text-foreground">{formattedTitle}</strong>
-                            <span className="text-[10px] text-muted-foreground">{n.date || (n.created_at ? new Date(n.created_at).toLocaleDateString() : 'Just now')}</span>
+                            <span className="text-2xs text-muted-foreground">{n.date || (n.created_at ? new Date(n.created_at).toLocaleDateString() : 'Just now')}</span>
                           </div>
                           <p className="text-muted-foreground leading-relaxed">{formattedMsg}</p>
                           {!n.read && (
@@ -3270,13 +3248,13 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="p-5 bg-primary/8 border border-primary/30 rounded-2xl text-center">
                   <div className="text-primary text-xs font-bold uppercase tracking-wider mb-1">Total Cashback Balance</div>
-                  <div className="text-3xl font-black text-primary">৳{user?.cashback_balance ?? 0}</div>
-                  <div className="text-[10px] text-muted-foreground mt-1">Directly applicable on next checkout</div>
+                  <div className="text-3xl font-bold text-primary">৳{user?.cashback_balance ?? 0}</div>
+                  <div className="text-2xs text-muted-foreground mt-1">Directly applicable on next checkout</div>
                 </div>
                 <div className="p-5 bg-warning/4 border border-warning/30 rounded-2xl text-center">
                   <div className="text-warning text-xs font-bold uppercase tracking-wider mb-1">My Loyalty Reward Points</div>
-                  <div className="text-3xl font-black text-warning">{user?.reward_points ?? (orders.length * 50)} PTS</div>
-                  <div className="text-[10px] text-muted-foreground mt-1">Convertable to free shipping vouchers</div>
+                  <div className="text-3xl font-bold text-warning">{user?.reward_points ?? (orders.length * 50)} PTS</div>
+                  <div className="text-2xs text-muted-foreground mt-1">Convertable to free shipping vouchers</div>
                 </div>
               </div>
 
@@ -3286,20 +3264,24 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                     Available Promotional Coupons ({coupons.length})
                   </h3>
-                  <div className="text-[11px] text-primary bg-primary/8 px-3 py-1 rounded-full border border-primary/30 font-medium flex items-center gap-1.5 self-start sm:self-auto">
+                  <div className="text-2xs text-primary bg-primary/8 px-3 py-1 rounded-full border border-primary/30 font-medium flex items-center gap-1.5 self-start sm:self-auto">
                     <Clock className="w-3.5 h-3.5 text-primary" />
                     <span>Coupons remain safely stored here until their offer validity window expires</span>
                   </div>
                 </div>
 
                 {coupons.length === 0 ? (
-                  <div className="p-8 border-2 border-dashed border-border rounded-3xl text-center bg-muted/50 space-y-2">
-                    <Tag className="w-8 h-8 text-muted-foreground mx-auto" />
-                    <p className="text-xs font-bold text-muted-foreground">No active promotional vouchers currently available</p>
-                    <p className="text-[11px] text-muted-foreground">
+                  <Empty className="border-2 border-dashed border-border rounded-3xl">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Tag />
+</EmptyMedia>
+<EmptyTitle>No active promotional vouchers currently available</EmptyTitle>
+<EmptyDescription>
                       Promotional vouchers will appear here once new campaigns or welcome rewards are launched.
-                    </p>
-                  </div>
+                    </EmptyDescription>
+</EmptyHeader>
+</Empty>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {coupons.map((c) => (
@@ -3310,9 +3292,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         <div className="space-y-2">
                           <div className="flex items-center justify-between gap-2 flex-wrap">
                             <div className="flex items-center gap-1.5">
-                              <span className="px-2.5 py-1 bg-primary text-primary-foreground rounded-lg text-xs font-mono font-black tracking-wider shadow-2xs">
+                              <Badge className="font-mono">
                                 {c.code}
-                              </span>
+                              </Badge>
                               <Button
                                 onClick={() => {
                                   navigator.clipboard?.writeText?.(c.code);
@@ -3330,14 +3312,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                                 )}
                               </Button>
                             </div>
-                            <span className="px-2 py-0.5 rounded-full bg-primary/11 text-primary font-black text-[11px]">
+                            <Badge variant="soft" >
                               {c.discount}
-                            </span>
+                            </Badge>
                           </div>
 
                           {/* First Order Only Badge */}
                           {c.firstOrderOnly && (
-                            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-success/8 text-success border border-success/30 text-[10px] font-bold">
+                            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-success/8 text-success border border-success/30 text-2xs font-bold">
                               <Sparkles className="w-3 h-3 text-success" />
                               <span>First Order Only (New Customer Exclusive)</span>
                             </div>
@@ -3345,31 +3327,31 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                           {/* Live Offer Validity Window Countdown */}
                           {c.countdownText && (
-                            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-warning/8 text-warning border border-warning/30 text-[10px] font-bold">
+                            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-warning/8 text-warning border border-warning/30 text-2xs font-bold">
                               <span className="flex items-center gap-1">
                                 <Clock className="w-3 h-3 text-warning shrink-0" />
                                 <span>Offer Expires In:</span>
                               </span>
-                              <span className="font-mono font-black text-warning tracking-wider">
+                              <span className="font-mono font-bold text-warning tracking-wider">
                                 {c.countdownText}
                               </span>
                             </div>
                           )}
 
-                          <p className="text-[11px] text-muted-foreground leading-relaxed">{c.desc}</p>
+                          <p className="text-2xs text-muted-foreground leading-relaxed">{c.desc}</p>
                           <div className="pt-0.5">
-                            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold border ${
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-2xs font-bold border ${
                               c.categoryRestriction && c.categoryRestriction !== 'All Categories'
                                 ? 'bg-primary/8 text-primary border-primary/30'
                                 : 'bg-muted text-foreground border-border'
                             }`}>
                               <Tag className="w-3 h-3 text-primary" />
-                              <span>Category: <strong className="font-extrabold">{c.categoryRestriction || 'All Categories'}</strong></span>
+                              <span>Category: <strong className="font-bold">{c.categoryRestriction || 'All Categories'}</strong></span>
                             </span>
                           </div>
                         </div>
 
-                        <div className="pt-2 border-t border-border flex items-center justify-between gap-2 text-[10px]">
+                        <div className="pt-2 border-t border-border flex items-center justify-between gap-2 text-2xs">
                           <span className="text-muted-foreground">
                             {c.firstOrderOnly ? (
                               <>Valid: <strong className="text-muted-foreground">{c.countdownText ? `${c.countdownText} left` : 'Active offer'}</strong></>
@@ -3414,7 +3396,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       <div key={s.id} className="p-4 border border-border rounded-2xl flex justify-between items-center text-xs">
                         <div>
                           <strong className="text-foreground font-bold">{s.name}</strong>
-                          <p className="text-[10px] text-warning font-bold mt-0.5">★ {s.rating} Merchant Rating</p>
+                          <p className="text-2xs text-warning font-bold mt-0.5">★ {s.rating} Merchant Rating</p>
                         </div>
                         <Button
                           onClick={() => handleUnfollowSeller(s.id, s.name)}
@@ -3438,28 +3420,28 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   <MapPin className="w-5 h-5 text-primary" />
                   <span>My Delivery Address Book</span>
                 </h2>
-                <span className="text-xs font-semibold text-muted-foreground bg-muted px-3 py-1 rounded-full">
+                <Badge variant="secondary" >
                   {addresses.length} Saved Address{addresses.length === 1 ? '' : 'es'}
-                </span>
+                </Badge>
               </div>
 
               {/* Save address form with 5 dynamic fields */}
               <form onSubmit={handleAddAddress} className="p-5 bg-card border border-border rounded-3xl space-y-4 text-xs shadow-xs">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider flex items-center gap-2">
+                  <h3 className="font-bold text-xs text-primary uppercase tracking-wider flex items-center gap-2">
                     <Plus className="w-4 h-4 text-primary" />
                     <span>Add New Shipping Address</span>
                   </h3>
-                  <span className="text-[10px] text-muted-foreground font-medium">* All fields required</span>
+                  <span className="text-2xs text-muted-foreground font-medium">* All fields required</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {/* Address Label */}
                   <div>
-                    <label className="block text-[11px] font-bold text-foreground mb-1">
+                    <label htmlFor="customer-dashboard-address-label" className="block text-2xs font-bold text-foreground mb-1">
                       Address Label
                     </label>
-                    <NativeSelect
+                    <NativeSelect id="customer-dashboard-address-label"
                       value={newAddrLabel}
                       onChange={(e) => setNewAddrLabel(e.target.value)}
                       className="w-full"
@@ -3473,10 +3455,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                   {/* a) Name (Recipient Name) */}
                   <div>
-                    <label className="block text-[11px] font-bold text-foreground mb-1">
+                    <label htmlFor="customer-dashboard-recipient-name" className="block text-2xs font-bold text-foreground mb-1">
                       Recipient Name <span className="text-destructive">*</span>
                     </label>
-                    <Input
+                    <Input id="customer-dashboard-recipient-name"
                       type="text"
                       required
                       value={newAddrName}
@@ -3487,10 +3469,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                   {/* b) Mobile Number */}
                   <div>
-                    <label className="block text-[11px] font-bold text-foreground mb-1">
+                    <label htmlFor="customer-dashboard-contact-mobile-number" className="block text-2xs font-bold text-foreground mb-1">
                       Contact Mobile Number <span className="text-destructive">*</span>
                     </label>
-                    <Input
+                    <Input id="customer-dashboard-contact-mobile-number"
                       type="text"
                       required
                       value={newAddrPhone}
@@ -3501,10 +3483,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                   {/* c) Zila / District (Dropdown) */}
                   <div>
-                    <label className="block text-[11px] font-bold text-foreground mb-1">
+                    <label htmlFor="customer-dashboard-zila-district" className="block text-2xs font-bold text-foreground mb-1">
                       Zila / District <span className="text-destructive">*</span>
                     </label>
-                    <NativeSelect
+                    <NativeSelect id="customer-dashboard-zila-district"
                       value={newAddrDistrict}
                       onChange={(e) => setNewAddrDistrict(e.target.value)}
                       className="w-full"
@@ -3519,7 +3501,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                   {/* d) Thana / Upazila (Dynamic Dropdown) */}
                   <div>
-                    <label className="block text-[11px] font-bold text-foreground mb-1">
+                    <label htmlFor="customer-dashboard-thana-upazila-optional" className="block text-2xs font-bold text-foreground mb-1">
                       Thana / Upazila{' '}
                       {customerAvailableThanas.length > 0 ? (
                         <span className="text-destructive">*</span>
@@ -3528,7 +3510,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       )}
                     </label>
                     {customerAvailableThanas.length > 0 ? (
-                      <NativeSelect
+                      <NativeSelect id="customer-dashboard-thana-upazila-optional"
                         value={newAddrThana}
                         onChange={(e) => setNewAddrThana(e.target.value)}
                         className="w-full"
@@ -3540,7 +3522,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         ))}
                       </NativeSelect>
                     ) : (
-                      <Input
+                      <Input aria-label="Enter Thana / Area (Optional)"
                         type="text"
                         value={newAddrThana}
                         onChange={(e) => setNewAddrThana(e.target.value)}
@@ -3551,10 +3533,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                   {/* e) Full Shipping Street Address */}
                   <div className="sm:col-span-2 lg:col-span-3">
-                    <label className="block text-[11px] font-bold text-foreground mb-1">
+                    <label htmlFor="customer-dashboard-full-shipping-street-address" className="block text-2xs font-bold text-foreground mb-1">
                       Full Shipping Street Address <span className="text-destructive">*</span>
                     </label>
-                    <Input
+                    <Input id="customer-dashboard-full-shipping-street-address"
                       type="text"
                       required
                       value={newAddrText}
@@ -3582,24 +3564,28 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 </h3>
 
                 {addresses.length === 0 ? (
-                  <div className="p-10 border-2 border-dashed border-border rounded-3xl text-center bg-muted/50 space-y-2">
-                    <MapPin className="w-8 h-8 text-muted-foreground mx-auto" />
-                    <p className="text-xs font-bold text-muted-foreground">No delivery addresses saved yet</p>
-                    <p className="text-[11px] text-muted-foreground max-w-sm mx-auto">
+                  <Empty className="border-2 border-dashed border-border rounded-3xl">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<MapPin />
+</EmptyMedia>
+<EmptyTitle>No delivery addresses saved yet</EmptyTitle>
+<EmptyDescription>
                       Save your primary shipping address above to enable 1-click address selection during checkout.
-                    </p>
-                  </div>
+                    </EmptyDescription>
+</EmptyHeader>
+</Empty>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {addresses.map((addr) => (
-                      <div
+                      <Card
                         key={addr.id}
-                        className="p-5 border border-border rounded-2xl bg-card space-y-3 text-xs shadow-xs hover:border-primary/50 transition-all relative"
+                        className="block p-5 space-y-3 text-xs hover:border-primary/50 transition-all relative gap-0 overflow-visible"
                       >
                         <div className="flex justify-between items-center gap-2">
-                          <span className="px-2.5 py-1 bg-primary/8 text-primary border border-primary/30 rounded-lg text-[10px] font-black uppercase tracking-wider">
+                          <Badge variant="soft" >
                             {addr.label || 'Shipping Address'}
-                          </span>
+                          </Badge>
                           <Button
                             type="button"
                             onClick={() => handleDeleteAddress(addr.id)}
@@ -3611,13 +3597,13 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         </div>
 
                         <div className="space-y-1">
-                          <p className="font-extrabold text-sm text-foreground">{addr.name || 'Recipient Name'}</p>
+                          <p className="font-bold text-sm text-foreground">{addr.name || 'Recipient Name'}</p>
                           <p className="text-primary font-bold font-mono text-xs flex items-center gap-1">
                             <span>📞 {addr.phone || 'No phone'}</span>
                           </p>
                         </div>
 
-                        <div className="p-3 bg-muted rounded-xl border border-border space-y-1 text-[11px]">
+                        <div className="p-3 bg-muted rounded-xl border border-border space-y-1 text-2xs">
                           {(addr.district || addr.thana) && (
                             <p className="font-bold text-foreground">
                               District: <span className="text-primary">{addr.district || 'Dhaka'}</span>
@@ -3628,7 +3614,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                             {addr.text || addr.street_address}
                           </p>
                         </div>
-                      </div>
+                      </Card>
                     ))}
                   </div>
                 )}
@@ -3645,14 +3631,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               </h2>
 
               {/* Hidden File Inputs for Device Gallery Selection */}
-              <input
+              <Input
                 type="file"
                 ref={profileFileInputRef}
                 accept="image/*"
                 className="hidden"
                 onChange={handleProfileImageChange}
               />
-              <input
+              <Input
                 type="file"
                 ref={coverFileInputRef}
                 accept="image/*"
@@ -3661,7 +3647,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               />
 
               {/* Recommended Size Guidelines Badges */}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-2xs font-bold">
                 <span className="inline-flex items-center gap-1.5 bg-primary/8 text-primary px-3 py-1 rounded-xl border border-primary/30 shadow-2xs">
                   <ImageIcon className="w-3.5 h-3.5 text-primary" />
                   <span>Cover Photo Recommended: 1200 × 400 px (3:1 ratio)</span>
@@ -3693,14 +3679,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     </Button>
                   )}
 
-                  <button
+                  <Button variant="plain" size="plain"
                     type="button"
                     onClick={() => coverFileInputRef.current?.click()}
                     className="absolute inset-0 bg-black/40 text-white font-bold text-xs flex items-center justify-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                   >
                     <ImageIcon className="w-4 h-4" />
                     <span>Change Cover Background</span>
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="absolute -bottom-8 left-6 flex items-center gap-3">
@@ -3708,7 +3694,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     {profilePhoto && profilePhoto.trim() ? (
                       <OptimizedImage src={profilePhoto} alt="Avatar" className="w-full h-full object-cover" />
                     ) : (
-                      <div className="w-full h-full bg-primary text-primary-foreground font-black text-lg flex items-center justify-center">
+                      <div className="w-full h-full bg-primary text-primary-foreground font-bold text-lg flex items-center justify-center">
                         {(profileName || 'U').charAt(0).toUpperCase()}
                       </div>
                     )}
@@ -3725,14 +3711,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       </Button>
                     )}
 
-                    <button
+                    <Button variant="plain" size="plain"
                       type="button"
                       onClick={() => profileFileInputRef.current?.click()}
                       className="absolute inset-0 bg-black/40 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                       title="Upload New Profile Photo"
                     >
                       <Camera className="w-5 h-5" />
-                    </button>
+                    </Button>
                   </div>
 
                   {/* On-Demand Crop & Adjust Action Button */}
@@ -3758,11 +3744,11 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
               {/* Profile Details Edit Form */}
               <form onSubmit={handleUpdateProfile} className="pt-10 space-y-4 text-xs">
-                <h3 className="font-bold text-foreground uppercase tracking-wider text-[11px]">Personal Profile Details</h3>
+                <h3 className="font-bold text-foreground uppercase tracking-wider text-2xs">Personal Profile Details</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-muted-foreground mb-1 font-semibold">Full Name</label>
-                    <Input
+                    <label htmlFor="customer-dashboard-full-name" className="block text-muted-foreground mb-1 font-semibold">Full Name</label>
+                    <Input id="customer-dashboard-full-name"
                       type="text"
                       required
                       value={profileName}
@@ -3770,8 +3756,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-muted-foreground mb-1 font-semibold">Email Address</label>
-                    <Input
+                    <label htmlFor="customer-dashboard-email-address" className="block text-muted-foreground mb-1 font-semibold">Email Address</label>
+                    <Input id="customer-dashboard-email-address"
                       type="email"
                       required
                       value={profileEmail}
@@ -3779,8 +3765,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-muted-foreground mb-1 font-semibold">Phone Number</label>
-                    <Input
+                    <label htmlFor="customer-dashboard-phone-number" className="block text-muted-foreground mb-1 font-semibold">Phone Number</label>
+                    <Input id="customer-dashboard-phone-number"
                       type="text"
                       required
                       value={profilePhone}
@@ -3788,8 +3774,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-muted-foreground mb-1 font-semibold">Default Address</label>
-                    <Input
+                    <label htmlFor="customer-dashboard-default-address" className="block text-muted-foreground mb-1 font-semibold">Default Address</label>
+                    <Input id="customer-dashboard-default-address"
                       type="text"
                       required
                       value={profileAddress}
@@ -3807,11 +3793,11 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
               {/* Change Password Form */}
               <form onSubmit={handleChangePassword} className="border-t border-border pt-6 space-y-4 text-xs">
-                <h3 className="font-bold text-foreground uppercase tracking-wider text-[11px]">Security Credentials Hashing</h3>
+                <h3 className="font-bold text-foreground uppercase tracking-wider text-2xs">Security Credentials Hashing</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-muted-foreground mb-1 font-semibold">Old Password</label>
-                    <Input
+                    <label htmlFor="customer-dashboard-old-password" className="block text-muted-foreground mb-1 font-semibold">Old Password</label>
+                    <Input id="customer-dashboard-old-password"
                       type="password"
                       required
                       value={oldPassword}
@@ -3819,8 +3805,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-muted-foreground mb-1 font-semibold">New Password</label>
-                    <Input
+                    <label htmlFor="customer-dashboard-new-password" className="block text-muted-foreground mb-1 font-semibold">New Password</label>
+                    <Input id="customer-dashboard-new-password"
                       type="password"
                       required
                       value={newPassword}
@@ -3828,8 +3814,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-muted-foreground mb-1 font-semibold">Confirm Password</label>
-                    <Input
+                    <label htmlFor="customer-dashboard-confirm-password" className="block text-muted-foreground mb-1 font-semibold">Confirm Password</label>
+                    <Input id="customer-dashboard-confirm-password"
                       type="password"
                       required
                       value={confirmPassword}
@@ -3960,12 +3946,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               )}
               <div className="space-y-2">
                 <div className="flex items-center justify-center gap-2 flex-wrap">
-                  <span className="inline-block px-3 py-1 bg-primary/8 text-primary font-mono font-black text-xs rounded-full border border-primary/30 shadow-2xs">
+                  <Badge variant="soft" className="font-mono">
                     {bannerPopupCoupon.code}
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-success/8 text-success border border-success/30 text-[10px] font-bold">
+                  </Badge>
+                  <Badge variant="success" >
                     ✨ First Order Exclusive
-                  </span>
+                  </Badge>
                 </div>
 
                 {/* Live Ticking Countdown Timer */}
@@ -3973,13 +3959,13 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-warning/8 text-warning border border-warning/30 text-xs font-bold shadow-2xs">
                     <Clock className="w-3.5 h-3.5 text-warning shrink-0" />
                     <span>Ends in:</span>
-                    <span className="font-mono font-black text-warning tracking-wider">
+                    <span className="font-mono font-bold text-warning tracking-wider">
                       {bannerPopupCoupon.countdownText}
                     </span>
                   </div>
                 )}
 
-                <DialogTitle className="text-lg font-black text-foreground mt-1">
+                <DialogTitle className="text-lg font-bold text-foreground mt-1">
                   {bannerPopupCoupon.discountType === 'percentage'
                     ? `${bannerPopupCoupon.value}% OFF Exclusive Voucher!`
                     : bannerPopupCoupon.discountType === 'fixed'
@@ -3989,9 +3975,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <p className="text-xs text-muted-foreground">
                   Category scope: <strong className="text-foreground">{bannerPopupCoupon.categoryRestriction}</strong> · Single use on your first order.
                 </p>
-                <div className="text-[11px] text-primary bg-primary/6 border border-primary/30 rounded-xl p-2.5 font-medium text-left space-y-1">
+                <div className="text-2xs text-primary bg-primary/6 border border-primary/30 rounded-xl p-2.5 font-medium text-left space-y-1">
                   <div>⏳ This offer and countdown remain available in your <strong>Coupons & Rewards Portal</strong> until the timer reaches 00:00:00.</div>
-                  <div className="text-[10px] text-primary font-normal">💡 Closing hides this popup for your current session and will remind you again on your next login if time remains.</div>
+                  <div className="text-2xs text-primary font-normal">💡 Closing hides this popup for your current session and will remind you again on your next login if time remains.</div>
                 </div>
               </div>
 
@@ -4021,15 +4007,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       )}
 
       {/* Interactive Image Cropper Modal */}
-      {isCropModalOpen && cropRawImage && createPortal(
-        <div className="isolate">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 z-[999998] bg-black/60 backdrop-blur-xs pointer-events-auto"
-            onClick={() => setIsCropModalOpen(false)}
-          />
-
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[92vw] max-w-xl bg-card rounded-3xl shadow-2xl border border-border z-[999999] overflow-hidden animate-in zoom-in-95 duration-150 p-4 sm:p-6 space-y-4">
+      {isCropModalOpen && cropRawImage && (
+        <Dialog open onOpenChange={(open) => !open && setIsCropModalOpen(false)}>
+          <DialogContent showCloseButton={false} aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()} className="block p-4 sm:p-6 space-y-4 sm:max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
@@ -4037,15 +4017,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   <Camera className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-extrabold text-foreground leading-tight">
+                  <DialogTitle className="text-sm font-bold text-foreground leading-tight">
                     Crop & Adjust {cropType === 'profile' ? 'Profile Avatar' : 'Cover Background Banner'}
-                  </h3>
-                  <p className="text-[11px] text-muted-foreground font-medium">
+                  </DialogTitle>
+                  <p className="text-2xs text-muted-foreground font-medium">
                     Recommended Size: {cropType === 'profile' ? '400 × 400 px (1:1 Aspect)' : '1200 × 400 px (3:1 Aspect)'}
                   </p>
                 </div>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsCropModalOpen(false)}
                 variant="ghost" size="icon-sm"
@@ -4056,7 +4036,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
             {/* Interactive Drag-and-Zoom Canvas Container */}
             <div className="space-y-3">
-              <p className="text-[11px] text-primary bg-primary/8 px-3 py-1.5 rounded-xl border border-primary/30 font-semibold flex items-center gap-1.5">
+              <p className="text-2xs text-primary bg-primary/8 px-3 py-1.5 rounded-xl border border-primary/30 font-semibold flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
                 <span>Drag inside the box to adjust position or use the slider below to zoom in/out.</span>
               </p>
@@ -4123,15 +4103,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
               {/* Zoom Slider Control */}
               <div className="flex items-center justify-between gap-3 pt-1">
-                <span className="text-[11px] font-bold text-muted-foreground shrink-0">Zoom Level: {cropZoom.toFixed(2)}x</span>
-                <input
-                  type="range"
-                  min="0.5"
-                  max="3"
-                  step="0.05"
-                  value={cropZoom}
-                  onChange={(e) => setCropZoom(parseFloat(e.target.value))}
-                  className="w-full accent-primary cursor-pointer"
+                <span className="text-2xs font-bold text-muted-foreground shrink-0">Zoom Level: {cropZoom.toFixed(2)}x</span>
+                <Slider
+                  min={0.5}
+                  max={3}
+                  step={0.05}
+                  value={[cropZoom]}
+                  onValueChange={([next]) => setCropZoom(next)}
+                  aria-label="Zoom level"
+                  className="flex-1"
                 />
                 <Button
                   type="button"
@@ -4175,19 +4155,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 </Button>
               </div>
             </div>
-          </div>
-        </div>,
-        document.body
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Write Article / Bulk Sourcing Inquiry Modal */}
-      {isArticleModalOpen && createPortal(
-        <div className="isolate">
-          <div
-            className="fixed inset-0 z-[999998] bg-black/60 backdrop-blur-xs pointer-events-auto"
-            onClick={() => setIsArticleModalOpen(false)}
-          />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[92vw] max-w-xl max-h-[90vh] bg-card rounded-3xl shadow-2xl border border-border z-[999999] overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col">
+      {isArticleModalOpen && (
+        <Dialog open onOpenChange={(open) => !open && setIsArticleModalOpen(false)}>
+          <DialogContent showCloseButton={false} aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()} className="flex flex-col p-0 gap-0 sm:max-w-xl max-h-[calc(100dvh-2rem)] overflow-hidden">
             {/* Header */}
             <div className="p-4 sm:p-5 border-b border-border flex items-center justify-between bg-muted">
               <div className="flex items-center gap-2.5">
@@ -4195,11 +4170,11 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   <Newspaper className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-extrabold text-foreground leading-tight">Write Market Article & Inquiry</h3>
-                  <p className="text-[11px] text-muted-foreground">Publish in-depth trade specifications, seller reviews, or sourcing requirements</p>
+                  <DialogTitle className="text-sm font-bold text-foreground leading-tight">Write Market Article & Inquiry</DialogTitle>
+                  <p className="text-2xs text-muted-foreground">Publish in-depth trade specifications, seller reviews, or sourcing requirements</p>
                 </div>
               </div>
-              <Button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsArticleModalOpen(false)}
                 variant="ghost" size="icon-sm"
@@ -4211,8 +4186,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
             {/* Body */}
             <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1">Target Market Channel</label>
-                <NativeSelect
+                <label htmlFor="customer-dashboard-target-market-channel" className="block text-xs font-bold text-foreground mb-1">Target Market Channel</label>
+                <NativeSelect id="customer-dashboard-target-market-channel"
                   value={selectedGroupForPost}
                   onChange={(e) => setSelectedGroupForPost(e.target.value)}
                   className="w-full"
@@ -4225,8 +4200,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1">Article / Inquiry Headline <span className="text-destructive">*</span></label>
-                <Input
+                <label htmlFor="customer-dashboard-article-inquiry-headline" className="block text-xs font-bold text-foreground mb-1">Article / Inquiry Headline <span className="text-destructive">*</span></label>
+                <Input id="customer-dashboard-article-inquiry-headline"
                   type="text"
                   required
                   value={articleTitle}
@@ -4251,18 +4226,18 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               <div>
                 <label className="block text-xs font-bold text-foreground mb-1">Article Cover / Reference Photo (Optional)</label>
                 <div className="flex items-center gap-3">
-                  <button
+                  <Button variant="plain" size="plain"
                     type="button"
                     onClick={() => postImageInputRef.current?.click()}
                     className="px-3.5 py-2 bg-muted hover:bg-accent text-foreground font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <ImageIcon className="w-4 h-4 text-success" />
                     <span>{postAttachmentImage ? 'Change Image' : 'Attach Photo'}</span>
-                  </button>
+                  </Button>
                   {postAttachmentImage && (
                     <div className="relative inline-block">
                       <OptimizedImage src={postAttachmentImage} alt="Article Attachment" className="w-12 h-12 object-cover rounded-xl border border-border" />
-                      <Button
+                      <Button aria-label="Close"
                         type="button"
                         onClick={() => setPostAttachmentImage(null)}
                         variant="destructive" size="icon-xs" className="absolute -top-1.5 -right-1.5 rounded-full"
@@ -4328,9 +4303,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <span>Publish Article to Feed</span>
               </Button>
             </div>
-          </div>
-        </div>,
-        document.body
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );
