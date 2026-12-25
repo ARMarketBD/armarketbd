@@ -74,6 +74,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Install database test drivers without changing manifests
+        run: bun add --no-save pg mysql2
+
       - name: Verify PostgreSQL is ready
         run: |
           for attempt in $(seq 1 30); do
@@ -103,6 +106,24 @@ jobs:
       - name: Run database configuration tests
         run: bunx vitest run tests/database/config.test.ts tests/database/connections.test.ts
 
-      - name: Report runtime implementation gate
-        run: |
-          echo "::notice::Database containers are provisioned and reachable. Full application-level PostgreSQL/MySQL verification remains gated on the Drizzle runtime and repository conversion; this job does not claim those drivers are implemented."
+      - name: Run shared Drizzle contract against SQLite
+        run: bunx vitest run tests/database/contracts.test.ts
+        env:
+          DB_CONNECTION: sqlite
+          DB_URL: file:/tmp/armarket-contract.db
+
+      - name: Run shared Drizzle contract against PostgreSQL
+        run: bunx vitest run tests/database/contracts.test.ts
+        env:
+          DB_CONNECTION: pgsql
+          DB_URL: postgres://armarket:armarket_test@127.0.0.1:5432/armarket
+
+      - name: Run shared Drizzle contract against MySQL
+        run: bunx vitest run tests/database/contracts.test.ts
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: armarket
+          DB_USERNAME: armarket
+          DB_PASSWORD: armarket_test
