@@ -36,7 +36,7 @@ export default defineConfig({
   webServer: [
     { command: 'npx tsx tests/sandbox/start.ts', url: 'http://127.0.0.1:4902/_sandbox/state', reuseExistingServer: false },
     {
-      command: 'npx tsx tests/e2e/sandbox/seed.ts && npx tsx bootstrap/server.ts',
+      command: 'npx tsx tests/e2e/sandbox/seed.ts && npx tsx bootstrap/app.ts',
       url: `http://localhost:${PORT}/api/health`,
       reuseExistingServer: false,
       timeout: 60_000,

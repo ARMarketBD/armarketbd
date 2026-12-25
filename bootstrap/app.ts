@@ -83,7 +83,13 @@ async function startServer() {
     if (origin) {
       let normalizedOrigin = '';
       try { normalizedOrigin = new URL(origin).origin; } catch { /* reject malformed origins */ }
-      if (!normalizedOrigin || !allowedOrigins.has(normalizedOrigin)) {
+
+      // Same-origin browser requests (including Vite's /src modules) do not need
+      // to be listed in CORS_ALLOWED_ORIGINS.
+      const requestOrigin = `${req.protocol}://${req.get('host')}`;
+      const isSameOrigin = normalizedOrigin === requestOrigin;
+
+      if (!normalizedOrigin || (!isSameOrigin && !allowedOrigins.has(normalizedOrigin))) {
         res.sendStatus(403);
         return;
       }
