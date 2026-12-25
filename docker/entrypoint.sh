@@ -47,12 +47,15 @@ if [[ "${SELF_HOSTED_POSTGRES:-false}" == "true" ]]; then
   gosu postgres "$PG_BIN/psql" -v ON_ERROR_STOP=1 -v app_user="$DB_USERNAME" \
     -v app_password="$DB_PASSWORD" -v app_database="$DB_DATABASE" postgres <<'SQL'
 SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', :'app_user', :'app_password')
-WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'app_user') \\gexec
-SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L', :'app_user', :'app_password') \\gexec
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'app_user') \gexec
+SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L', :'app_user', :'app_password') \gexec
 SELECT format('CREATE DATABASE %I OWNER %I', :'app_database', :'app_user')
-WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'app_database') \\gexec
+WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'app_database') \gexec
 SQL
 fi
 
 echo "[app] Starting ARMarketBD..."
-exec node --import tsx bootstrap/app.ts
+gosu node node --import tsx bootstrap/app.ts &
+app_pid=$!
+trap 'kill -TERM "$app_pid" 2>/dev/null || true' INT TERM
+wait "$app_pid"
