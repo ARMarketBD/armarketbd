@@ -1,9 +1,10 @@
-import { mysqlTable as sqliteTable, text, int as integer, double as real } from 'drizzle-orm/mysql-core';
+import { sql } from 'drizzle-orm';
+import { mysqlTable as sqliteTable, text, varchar, int as integer, double as real } from 'drizzle-orm/mysql-core';
 
 export const usersTable = sqliteTable('users', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
-  email: text('email').notNull().unique(),
+  email: varchar('email', { length: 320 }).notNull().unique(),
   password_hash: text('password_hash').notNull(),
   role: text('role').notNull(), // 'buyer' | 'seller' | 'admin'
   is_verified: integer('is_verified').notNull().default(0),
@@ -15,7 +16,7 @@ export const usersTable = sqliteTable('users', {
   two_factor_secret: text('two_factor_secret'),
   two_factor_temp_secret: text('two_factor_temp_secret'),
   two_factor_enabled: integer('two_factor_enabled').notNull().default(0),
-  seller_status: text('seller_status').default('unverified'),
+  seller_status: text('seller_status').default(sql`('unverified')`),
   business_type: text('business_type'),
   shop_id: text('shop_id'),
   customer_id: text('customer_id'),
@@ -83,7 +84,7 @@ export const productsTable = sqliteTable('products', {
   old_price: real('old_price'),
   category: text('category').notNull(),
   stock: integer('stock').notNull().default(0),
-  status: text('status').notNull().default('active'),
+  status: text('status').notNull().default(sql`('active')`),
   image_url: text('image_url'),
   image_urls: text('image_urls'),
   video_url: text('video_url'),
@@ -98,18 +99,18 @@ export const productsTable = sqliteTable('products', {
   country_source: text('country_source'),
   import_cost_bdt: real('import_cost_bdt'),
   origin_country: text('origin_country'),
-  packaging_type: text('packaging_type').default('per_piece'),
+  packaging_type: text('packaging_type').default(sql`('per_piece')`),
   unit_weight: real('unit_weight'),
   carton_weight: real('carton_weight'),
   pieces_per_carton: integer('pieces_per_carton'),
   unit_cbm: real('unit_cbm'),
   carton_cbm: real('carton_cbm'),
-  cbm_input_mode: text('cbm_input_mode').default('direct'),
+  cbm_input_mode: text('cbm_input_mode').default(sql`('direct')`),
   dim_length_cm: real('dim_length_cm'),
   dim_width_cm: real('dim_width_cm'),
   dim_height_cm: real('dim_height_cm'),
   minimum_order_quantity: integer('minimum_order_quantity').default(1),
-  minimum_order_unit: text('minimum_order_unit').default('pieces'),
+  minimum_order_unit: text('minimum_order_unit').default(sql`('pieces')`),
   air_shipping_enabled: integer('air_shipping_enabled').default(0),
   air_calculation_method: text('air_calculation_method'),
   air_rate_per_kg: real('air_rate_per_kg'),
@@ -124,7 +125,7 @@ export const productsTable = sqliteTable('products', {
   meta_title: text('meta_title'),
   meta_keywords: text('meta_keywords'),
   meta_description: text('meta_description'),
-  courier_status: text('courier_status').default('locked'),
+  courier_status: text('courier_status').default(sql`('locked')`),
   attributes_enabled: integer('attributes_enabled').default(0),
   colors_json: text('colors_json'),
   sizes_json: text('sizes_json'),
@@ -182,7 +183,7 @@ export const ordersTable = sqliteTable('orders', {
   coupon_funded_by: text('coupon_funded_by'),
   commission_rate: real('commission_rate'),
   commission_amount: real('commission_amount'),
-  status: text('status').notNull().default('pending'),
+  status: text('status').notNull().default(sql`('pending')`),
   status_history: text('status_history'), // JSON object
   invoice_number: text('invoice_number'),
   invoice_url: text('invoice_url'),
@@ -223,13 +224,13 @@ export const brandsTable = sqliteTable('brands', {
 
 export const couponsTable = sqliteTable('coupons', {
   id: text('id').primaryKey(),
-  code: text('code').notNull().unique(),
+  code: varchar('code', { length: 191 }).notNull().unique(),
   discount_type: text('discount_type').notNull(),
   value: real('value').notNull(),
   first_order_only: integer('first_order_only').default(0),
   giftable_system: integer('giftable_system').default(0),
-  intention_strategy: text('intention_strategy').default('Manual Usage'),
-  funded_by: text('funded_by').default('platform'),
+  intention_strategy: text('intention_strategy').default(sql`('Manual Usage')`),
+  funded_by: text('funded_by').default(sql`('platform')`),
   category_restriction: text('category_restriction'),
   min_purchase: real('min_purchase').default(0),
   max_discount: real('max_discount'),
@@ -240,7 +241,7 @@ export const couponsTable = sqliteTable('coupons', {
   popup_deadline_hours: integer('popup_deadline_hours'),
   promote_banner_popup: integer('promote_banner_popup').default(0),
   banner_image: text('banner_image'),
-  status: text('status').default('active'),
+  status: text('status').default(sql`('active')`),
   times_used: integer('times_used').default(0),
   seller_type: text('seller_type'),
   created_at: text('created_at'),
@@ -261,7 +262,7 @@ export const commissionSettingsTable = sqliteTable('commission_settings', {
   seller_commissions: text('seller_commissions'), // JSON array
   new_seller_commission_free_enabled: integer('new_seller_commission_free_enabled').default(0),
   new_seller_commission_free_duration: integer('new_seller_commission_free_duration').default(30),
-  new_seller_commission_free_unit: text('new_seller_commission_free_unit').default('days'),
+  new_seller_commission_free_unit: text('new_seller_commission_free_unit').default(sql`('days')`),
   updated_at: text('updated_at'),
 });
 
@@ -274,7 +275,7 @@ export const activityLogsTable = sqliteTable('activity_logs', {
   actor_email: text('actor_email'),
   actor_role: text('actor_role'),
   ip: text('ip'),
-  status: text('status').notNull().default('success'),
+  status: text('status').notNull().default(sql`('success')`),
   details: text('details').notNull(),
   metadata: text('metadata'),
   created_at: text('created_at').notNull(),
@@ -283,7 +284,7 @@ export const activityLogsTable = sqliteTable('activity_logs', {
 export const communicationSettingsTable = sqliteTable('communication_settings', {
   id: text('id').primaryKey(), // 'default'
   sms_enabled: integer('sms_enabled').notNull().default(0),
-  sms_provider: text('sms_provider').notNull().default('ssl_wireless'),
+  sms_provider: text('sms_provider').notNull().default(sql`('ssl_wireless')`),
   sms_api_url: text('sms_api_url'),
   sms_api_key_enc: text('sms_api_key_enc'),
   sms_api_secret_enc: text('sms_api_secret_enc'),
@@ -295,11 +296,11 @@ export const communicationSettingsTable = sqliteTable('communication_settings', 
   sms_balance_alerts: text('sms_balance_alerts'), // Alerts already sent: 'low', 'expiry'
   sms_sender_id: text('sms_sender_id'),
   sms_sandbox_mode: integer('sms_sandbox_mode').notNull().default(0),
-  sms_connection_status: text('sms_connection_status').notNull().default('disconnected'),
+  sms_connection_status: text('sms_connection_status').notNull().default(sql`('disconnected')`),
   sms_last_tested_at: text('sms_last_tested_at'),
   sms_last_error: text('sms_last_error'),
   email_enabled: integer('email_enabled').notNull().default(0),
-  email_provider: text('email_provider').notNull().default('custom_smtp'),
+  email_provider: text('email_provider').notNull().default(sql`('custom_smtp')`),
   email_smtp_host: text('email_smtp_host'),
   email_smtp_port: integer('email_smtp_port').default(587),
   email_smtp_secure: integer('email_smtp_secure').notNull().default(0),
@@ -309,9 +310,9 @@ export const communicationSettingsTable = sqliteTable('communication_settings', 
   email_api_key_enc: text('email_api_key_enc'),
   email_domain: text('email_domain'),
   email_sender_address: text('email_sender_address'),
-  email_sender_name: text('email_sender_name').notNull().default('AR Market BD'),
+  email_sender_name: text('email_sender_name').notNull().default(sql`('AR Market BD')`),
   email_sandbox_mode: integer('email_sandbox_mode').notNull().default(0),
-  email_connection_status: text('email_connection_status').notNull().default('disconnected'),
+  email_connection_status: text('email_connection_status').notNull().default(sql`('disconnected')`),
   email_last_tested_at: text('email_last_tested_at'),
   email_last_error: text('email_last_error'),
   updated_by: text('updated_by'),
@@ -341,14 +342,14 @@ export const otpVerificationsTable = sqliteTable('otp_verifications', {
 
 export const notificationJobsTable = sqliteTable('notification_jobs', {
   id: text('id').primaryKey(),
-  idempotency_key: text('idempotency_key').notNull().unique(),
+  idempotency_key: varchar('idempotency_key', { length: 191 }).notNull().unique(),
   channel: text('channel').notNull(), // 'email' | 'sms'
   category: text('category').notNull(), // 'order_status' | 'seller_status' | 'otp' | 'system'
   recipient_address: text('recipient_address').notNull(),
   recipient_user_id: text('recipient_user_id'),
   subject: text('subject'),
   payload_json: text('payload_json').notNull(),
-  status: text('status').notNull().default('pending'), // 'pending' | 'processing' | 'sent' | 'failed' | 'permanent_failure'
+  status: text('status').notNull().default(sql`('pending')`), // 'pending' | 'processing' | 'sent' | 'failed' | 'permanent_failure'
   attempts: integer('attempts').notNull().default(0),
   max_attempts: integer('max_attempts').notNull().default(3),
   next_run_at: text('next_run_at').notNull(),
@@ -382,7 +383,7 @@ export const reviewsTable = sqliteTable('reviews', {
   rating: integer('rating').notNull(),
   comment: text('comment'),
   image_urls: text('image_urls'), // JSON array
-  status: text('status').default('published'), // 'published' | 'unpublished'
+  status: text('status').default(sql`('published')`), // 'published' | 'unpublished'
   seller_reply: text('seller_reply'),
   seller_reply_at: text('seller_reply_at'),
   admin_reply: text('admin_reply'),
@@ -397,10 +398,10 @@ export const ticketsTable = sqliteTable('tickets', {
   user_name: text('user_name').notNull(),
   user_email: text('user_email').notNull(),
   subject: text('subject').notNull(),
-  category: text('category').default('General'),
+  category: text('category').default(sql`('General')`),
   message: text('message').notNull(),
   attachment_url: text('attachment_url'),
-  status: text('status').notNull().default('pending'), // 'pending' | 'resolved'
+  status: text('status').notNull().default(sql`('pending')`), // 'pending' | 'resolved'
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
 });
@@ -412,7 +413,7 @@ export const sellerWithdrawalsTable = sqliteTable('seller_withdrawals', {
   seller_name: text('seller_name'),
   shop_id: text('shop_id'),
   amount: real('amount').notNull(),
-  status: text('status').notNull().default('pending'), // 'pending' | 'approved' | 'completed' | 'rejected'
+  status: text('status').notNull().default(sql`('pending')`), // 'pending' | 'approved' | 'completed' | 'rejected'
   payment_method_id: text('payment_method_id').notNull(),
   payment_provider: text('payment_provider').notNull(),
   account_type: text('account_type'),
@@ -432,7 +433,7 @@ export const sellerWithdrawalsTable = sqliteTable('seller_withdrawals', {
 export const blogCategoriesTable = sqliteTable('blog_categories', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
-  slug: text('slug').notNull().unique(),
+  slug: varchar('slug', { length: 191 }).notNull().unique(),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
 });
@@ -440,14 +441,14 @@ export const blogCategoriesTable = sqliteTable('blog_categories', {
 export const blogsTable = sqliteTable('blogs', {
   id: text('id').primaryKey(),
   title: text('title').notNull(),
-  slug: text('slug').notNull().unique(),
+  slug: varchar('slug', { length: 191 }).notNull().unique(),
   short_description: text('short_description').notNull(),
   content_html: text('content_html').notNull(),
   featured_image: text('featured_image'),
   category_id: text('category_id'),
   category_name: text('category_name').notNull(),
   author_name: text('author_name').notNull(),
-  status: text('status').notNull().default('unpublished'), // 'published' | 'unpublished'
+  status: text('status').notNull().default(sql`('unpublished')`), // 'published' | 'unpublished'
   seo_title: text('seo_title'),
   meta_description: text('meta_description'),
   published_at: text('published_at'),
@@ -465,7 +466,7 @@ export const feedCommentsTable = sqliteTable('feed_comments', {
   author_phone: text('author_phone'),
   author_email: text('author_email'),
   content: text('content').notNull(),
-  status: text('status').notNull().default('published'), // 'published' | 'removed' | 'suspended'
+  status: text('status').notNull().default(sql`('published')`), // 'published' | 'removed' | 'suspended'
   moderated_at: text('moderated_at'),
   moderated_by: text('moderated_by'),
   moderation_reason: text('moderation_reason'),
@@ -478,7 +479,7 @@ export const feedReportsTable = sqliteTable('feed_reports', {
   report_type: text('report_type').notNull(), // 'post' | 'comment'
   reason: text('reason').notNull(),
   details: text('details'),
-  status: text('status').notNull().default('pending'), // 'pending' | 'resolved' | 'dismissed' | 'escalated'
+  status: text('status').notNull().default(sql`('pending')`), // 'pending' | 'resolved' | 'dismissed' | 'escalated'
   reporter_user_id: text('reporter_user_id'),
   reporter_name: text('reporter_name').notNull(),
   reporter_phone: text('reporter_phone'),
@@ -492,7 +493,7 @@ export const feedReportsTable = sqliteTable('feed_reports', {
   content_title: text('content_title'),
   content_snapshot: text('content_snapshot').notNull(),
   content_media_json: text('content_media_json'),
-  content_status: text('content_status').notNull().default('published'), // 'published' | 'removed' | 'suspended' | 'deleted'
+  content_status: text('content_status').notNull().default(sql`('published')`), // 'published' | 'removed' | 'suspended' | 'deleted'
   last_action: text('last_action'),
   admin_notes: text('admin_notes'),
   escalation_note: text('escalation_note'),
@@ -507,7 +508,7 @@ export const feedContentOverridesTable = sqliteTable('feed_content_overrides', {
   target_key: text('target_key').primaryKey(), // '<post|comment>:<id>'
   target_type: text('target_type').notNull(),
   target_id: text('target_id').notNull(),
-  status: text('status').notNull().default('published'), // 'published' | 'removed' | 'suspended' | 'deleted'
+  status: text('status').notNull().default(sql`('published')`), // 'published' | 'removed' | 'suspended' | 'deleted'
   moderated_by: text('moderated_by'),
   reason: text('reason'),
   updated_at: text('updated_at').notNull(),
@@ -516,9 +517,9 @@ export const feedContentOverridesTable = sqliteTable('feed_content_overrides', {
 export const kycDocumentsTable = sqliteTable('kyc_documents', {
   id: text('id').primaryKey(),
   seller_id: text('seller_id').notNull(),
-  field_type: text('field_type').notNull().default('general'), // 'nid_front' | 'nid_back' | 'trade_license' | 'photo' | 'general'
+  field_type: text('field_type').notNull().default(sql`('general')`), // 'nid_front' | 'nid_back' | 'trade_license' | 'photo' | 'general'
   sha256: text('sha256').notNull(),
-  status: text('status').notNull().default('pending'), // 'pending' | 'processing' | 'ready' | 'failed'
+  status: text('status').notNull().default(sql`('pending')`), // 'pending' | 'processing' | 'ready' | 'failed'
   avif_path: text('avif_path'),
   webp_path: text('webp_path'),
   thumb_avif_path: text('thumb_avif_path'),
@@ -539,7 +540,7 @@ export const kycJobsTable = sqliteTable('kyc_jobs', {
   seller_id: text('seller_id').notNull(),
   sha256: text('sha256').notNull(),
   temp_path: text('temp_path').notNull(),
-  status: text('status').notNull().default('pending'), // 'pending' | 'processing' | 'completed' | 'failed'
+  status: text('status').notNull().default(sql`('pending')`), // 'pending' | 'processing' | 'completed' | 'failed'
   attempts: integer('attempts').notNull().default(0),
   error_message: text('error_message'),
   created_at: text('created_at').notNull(),
@@ -565,8 +566,8 @@ export const analyticsEventsTable = sqliteTable('analytics_events', {
   seller_id: text('seller_id'),
   category: text('category'),
   page_path: text('page_path'),
-  referrer_source: text('referrer_source').notNull().default('direct'), // 'direct' | 'search' | 'social' | 'referral' | 'campaign'
-  device_type: text('device_type').notNull().default('desktop'), // 'desktop' | 'mobile' | 'tablet'
+  referrer_source: text('referrer_source').notNull().default(sql`('direct')`), // 'direct' | 'search' | 'social' | 'referral' | 'campaign'
+  device_type: text('device_type').notNull().default(sql`('desktop')`), // 'desktop' | 'mobile' | 'tablet'
   session_id: text('session_id'),
   created_at: text('created_at').notNull(),
 });
@@ -581,8 +582,8 @@ export const levelConfigsTable = sqliteTable('level_configs', {
 export const userLevelStatesTable = sqliteTable('user_level_states', {
   user_id: text('user_id').primaryKey(),
   role_scope: text('role_scope').notNull(), // 'seller' | 'customer'
-  current_level: text('current_level').notNull().default('unqualified'), // 'unqualified' | 'bronze' | 'silver' | 'gold'
-  eligible_level: text('eligible_level').notNull().default('unqualified'),
+  current_level: text('current_level').notNull().default(sql`('unqualified')`), // 'unqualified' | 'bronze' | 'silver' | 'gold'
+  eligible_level: text('eligible_level').notNull().default(sql`('unqualified')`),
   is_manual_override: integer('is_manual_override').notNull().default(0),
   manual_reason: text('manual_reason'),
   grace_started_at: text('grace_started_at'),
@@ -612,7 +613,7 @@ export const lowStockNotificationsTable = sqliteTable('low_stock_notifications',
   last_notified_stock: integer('last_notified_stock').notNull().default(0),
   last_notified_at: text('last_notified_at').notNull(),
   last_notified_by: text('last_notified_by'),
-  last_source: text('last_source').notNull().default('auto'), // 'auto' | 'admin_manual'
+  last_source: text('last_source').notNull().default(sql`('auto')`), // 'auto' | 'admin_manual'
   notification_count: integer('notification_count').notNull().default(1),
   updated_at: text('updated_at').notNull(),
 });
@@ -683,12 +684,12 @@ export const locationDisplaySettingsTable = sqliteTable('location_display_settin
 
 export const chatSettingsTable = sqliteTable('chat_settings', {
   id: text('id').primaryKey(), // 'singleton'
-  assistant_name: text('assistant_name').notNull().default('Sobai AI'),
-  subtitle: text('subtitle').notNull().default('Your Smart Shopping Assistant'),
+  assistant_name: text('assistant_name').notNull().default(sql`('Sobai AI')`),
+  subtitle: text('subtitle').notNull().default(sql`('Your Smart Shopping Assistant')`),
   welcome_message: text('welcome_message')
     .notNull()
     .default('Hi there! Welcome to AR Market BD Live Support. Browse FAQs or send a message to chat with our team.'),
-  theme_color: text('theme_color').notNull().default('#008080'),
+  theme_color: text('theme_color').notNull().default(sql`('#008080')`),
   logo_url: text('logo_url'),
   updated_by: text('updated_by'),
   updated_at: text('updated_at').notNull(),
@@ -714,7 +715,7 @@ export const chatSessionsTable = sqliteTable('chat_sessions', {
   customer_email: text('customer_email'),
   customer_avatar: text('customer_avatar'),
   guest_problem: text('guest_problem'),
-  status: text('status').notNull().default('active'), // 'active' | 'closed'
+  status: text('status').notNull().default(sql`('active')`), // 'active' | 'closed'
   assigned_employee_id: text('assigned_employee_id'),
   assigned_employee_name: text('assigned_employee_name'),
   assigned_employee_designation: text('assigned_employee_designation'),
@@ -764,13 +765,13 @@ export const employeeIdSequenceTable = sqliteTable('employee_id_sequence', {
 
 export const employeeProfilesTable = sqliteTable('employee_profiles', {
   user_id: text('user_id').primaryKey(),
-  employee_id: text('employee_id').notNull().unique(),
+  employee_id: varchar('employee_id', { length: 64 }).notNull().unique(),
   role_id: text('role_id'),
   nid_number: text('nid_number').notNull(),
   nid_front_doc_id: text('nid_front_doc_id'),
   nid_back_doc_id: text('nid_back_doc_id'),
   photo_doc_id: text('photo_doc_id'),
-  account_status: text('account_status').notNull().default('active'), // 'active' | 'suspended' | 'banned'
+  account_status: text('account_status').notNull().default(sql`('active')`), // 'active' | 'suspended' | 'banned'
   suspended_at: text('suspended_at'),
   suspended_until: text('suspended_until'),
   suspension_reason: text('suspension_reason'),
@@ -812,16 +813,16 @@ export const employeeAuditLogsTable = sqliteTable('employee_audit_logs', {
 export const feedPostsTable = sqliteTable('feed_posts', {
   id: text('id').primaryKey(),
   author_id: text('author_id').notNull(),
-  author_role: text('author_role').notNull().default('buyer'),
-  content_type: text('content_type').notNull().default('general'),
+  author_role: text('author_role').notNull().default(sql`('buyer')`),
+  content_type: text('content_type').notNull().default(sql`('general')`),
   title: text('title'),
-  content: text('content').notNull().default(''),
-  tag: text('tag').notNull().default('Community Feed'),
+  content: text('content').notNull().default(sql`('')`),
+  tag: text('tag').notNull().default(sql`('Community Feed')`),
   group_id: text('group_id'),
   group_name: text('group_name'),
   linked_product_id: text('linked_product_id'),
   product_segment: text('product_segment'),
-  media_type: text('media_type').notNull().default('none'),
+  media_type: text('media_type').notNull().default(sql`('none')`),
   media_urls_json: text('media_urls_json'),
   video_url: text('video_url'),
   poll_question: text('poll_question'),
@@ -838,8 +839,8 @@ export const feedPostsTable = sqliteTable('feed_posts', {
   shares_count: integer('shares_count').notNull().default(0),
   saves_count: integer('saves_count').notNull().default(0),
   views_count: integer('views_count').notNull().default(0),
-  status: text('status').notNull().default('published'),
-  moderation_status: text('moderation_status').notNull().default('published'),
+  status: text('status').notNull().default(sql`('published')`),
+  moderation_status: text('moderation_status').notNull().default(sql`('published')`),
   is_pinned: integer('is_pinned').notNull().default(0),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
@@ -848,7 +849,7 @@ export const feedPostsTable = sqliteTable('feed_posts', {
 export const feedReactionsTable = sqliteTable('feed_reactions', {
   post_id: text('post_id').notNull(),
   user_id: text('user_id').notNull(),
-  reaction_type: text('reaction_type').notNull().default('like'),
+  reaction_type: text('reaction_type').notNull().default(sql`('like')`),
   created_at: text('created_at').notNull(),
 });
 
@@ -862,7 +863,7 @@ export const feedSharesTable = sqliteTable('feed_shares', {
   id: text('id').primaryKey(),
   post_id: text('post_id').notNull(),
   user_id: text('user_id').notNull(),
-  channel: text('channel').notNull().default('copy_link'),
+  channel: text('channel').notNull().default(sql`('copy_link')`),
   created_at: text('created_at').notNull(),
 });
 
@@ -906,12 +907,12 @@ export const userInterestsTable = sqliteTable('user_interests', {
 export const feedGroupsTable = sqliteTable('feed_groups', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
-  slug: text('slug').notNull().unique(),
+  slug: varchar('slug', { length: 191 }).notNull().unique(),
   description: text('description'),
   category: text('category'),
   image_url: text('image_url'),
-  privacy: text('privacy').notNull().default('public'),
-  status: text('status').notNull().default('active'),
+  privacy: text('privacy').notNull().default(sql`('public')`),
+  status: text('status').notNull().default(sql`('active')`),
   is_blocked: integer('is_blocked').notNull().default(0),
   members_count: integer('members_count').notNull().default(1),
   created_by: text('created_by'),
@@ -923,7 +924,7 @@ export const feedGroupsTable = sqliteTable('feed_groups', {
 export const feedGroupMembersTable = sqliteTable('feed_group_members', {
   group_id: text('group_id').notNull(),
   user_id: text('user_id').notNull(),
-  role: text('role').notNull().default('member'),
+  role: text('role').notNull().default(sql`('member')`),
   joined_at: text('joined_at').notNull(),
 });
 
@@ -942,7 +943,7 @@ export const feedNotificationsTable = sqliteTable('feed_notifications', {
   post_id: text('post_id'),
   group_id: text('group_id'),
   is_read: integer('is_read').notNull().default(0),
-  idempotency_key: text('idempotency_key').unique(),
+  idempotency_key: varchar('idempotency_key', { length: 191 }).unique(),
   created_at: text('created_at').notNull(),
 });
 
@@ -1001,15 +1002,15 @@ export const callEventsTable = sqliteTable('call_events', {
 export const homepageBannersTable = sqliteTable('homepage_banners', {
   id: text('id').primaryKey(),
   kind: text('kind').notNull(), // 'main' | 'side' | 'category'
-  badge: text('badge').notNull().default(''),
-  title: text('title').notNull().default(''),
-  desktop_title: text('desktop_title').notNull().default(''),
-  subheading: text('subheading').notNull().default(''),
-  description: text('description').notNull().default(''),
+  badge: text('badge').notNull().default(sql`('')`),
+  title: text('title').notNull().default(sql`('')`),
+  desktop_title: text('desktop_title').notNull().default(sql`('')`),
+  subheading: text('subheading').notNull().default(sql`('')`),
+  description: text('description').notNull().default(sql`('')`),
   image_url: text('image_url').notNull(), // Uploaded path, https URL, or 'default:<name>' for a bundled image
-  cta_text: text('cta_text').notNull().default(''),
-  cta_link: text('cta_link').notNull().default(''),
-  badge_color: text('badge_color').notNull().default(''),
+  cta_text: text('cta_text').notNull().default(sql`('')`),
+  cta_link: text('cta_link').notNull().default(sql`('')`),
+  badge_color: text('badge_color').notNull().default(sql`('')`),
   is_active: integer('is_active').notNull().default(1),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
@@ -1017,7 +1018,7 @@ export const homepageBannersTable = sqliteTable('homepage_banners', {
 
 export const courierSettingsTable = sqliteTable('courier_settings', {
   id: text('id').primaryKey(),
-  provider: text('provider').notNull().default('paperfly'),
+  provider: text('provider').notNull().default(sql`('paperfly')`),
   is_enabled: integer('is_enabled').notNull().default(0),
   api_base_url: text('api_base_url'),
   username_enc: text('username_enc'),
@@ -1035,7 +1036,7 @@ export const courierSettingsTable = sqliteTable('courier_settings', {
   payout_bank_name: text('payout_bank_name'),
   payout_bank_branch: text('payout_bank_branch'),
   payout_routing_number: text('payout_routing_number'),
-  connection_status: text('connection_status').notNull().default('disconnected'),
+  connection_status: text('connection_status').notNull().default(sql`('disconnected')`),
   last_tested_at: text('last_tested_at'),
   last_error: text('last_error'),
   updated_by: text('updated_by'),
@@ -1045,7 +1046,7 @@ export const courierSettingsTable = sqliteTable('courier_settings', {
 
 export const courierMerchantsTable = sqliteTable('courier_merchants', {
   id: text('id').primaryKey(),
-  provider: text('provider').notNull().default('paperfly'),
+  provider: text('provider').notNull().default(sql`('paperfly')`),
   seller_id: text('seller_id').notNull(),
   merchant_code: text('merchant_code'),
   product_nature: text('product_nature'),
@@ -1055,7 +1056,7 @@ export const courierMerchantsTable = sqliteTable('courier_merchants', {
   pickup_district: text('pickup_district'),
   pickup_thana: text('pickup_thana'),
   pickup_changed: integer('pickup_changed').notNull().default(0), // Changed after registration, so orders must carry the address
-  status: text('status').notNull().default('pending'), // 'pending' | 'registered' | 'needs_code' | 'failed'
+  status: text('status').notNull().default(sql`('pending')`), // 'pending' | 'registered' | 'needs_code' | 'failed'
   attempts: integer('attempts').notNull().default(0),
   next_run_at: text('next_run_at'),
   last_error: text('last_error'),
@@ -1066,17 +1067,17 @@ export const courierMerchantsTable = sqliteTable('courier_merchants', {
 
 export const courierShipmentsTable = sqliteTable('courier_shipments', {
   id: text('id').primaryKey(),
-  provider: text('provider').notNull().default('paperfly'),
+  provider: text('provider').notNull().default(sql`('paperfly')`),
   order_id: text('order_id').notNull(),
   seller_id: text('seller_id').notNull(),
   merchant_code: text('merchant_code'),
   merchant_order_ref: text('merchant_order_ref').notNull(), // Unique order reference sent to the courier
   tracking_number: text('tracking_number'),
-  pickup_type: text('pickup_type').notNull().default('seller'), // 'seller' | 'warehouse'
-  product_size: text('product_size').notNull().default('standard'), // 'standard' | 'large' | 'special'
-  delivery_option: text('delivery_option').notNull().default('regular'), // 'regular' | 'express'
+  pickup_type: text('pickup_type').notNull().default(sql`('seller')`), // 'seller' | 'warehouse'
+  product_size: text('product_size').notNull().default(sql`('standard')`), // 'standard' | 'large' | 'special'
+  delivery_option: text('delivery_option').notNull().default(sql`('regular')`), // 'regular' | 'express'
   cod_amount: real('cod_amount').notNull().default(0),
-  status: text('status').notNull().default('pending'), // 'pending' | 'processing' | 'submitted' | 'picked' | 'in_transit' | 'out_for_delivery' | 'on_hold' | 'delivered' | 'partial' | 'returned' | 'cancelled' | 'failed'
+  status: text('status').notNull().default(sql`('pending')`), // 'pending' | 'processing' | 'submitted' | 'picked' | 'in_transit' | 'out_for_delivery' | 'on_hold' | 'delivered' | 'partial' | 'returned' | 'cancelled' | 'failed'
   attempts: integer('attempts').notNull().default(0),
   max_attempts: integer('max_attempts').notNull().default(5),
   next_run_at: text('next_run_at'),
@@ -1109,7 +1110,7 @@ export const courierShipmentEventsTable = sqliteTable('courier_shipment_events',
 
 export const courierThanaMapTable = sqliteTable('courier_thana_map', {
   id: text('id').primaryKey(),
-  provider: text('provider').notNull().default('paperfly'),
+  provider: text('provider').notNull().default(sql`('paperfly')`),
   thana_id: text('thana_id').notNull().references(() => thanasTable.id, { onDelete: 'cascade' }),
   courier_district: text('courier_district').notNull(),
   courier_thana: text('courier_thana').notNull(),
