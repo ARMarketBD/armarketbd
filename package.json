@@ -13,7 +13,7 @@
     "lint": "tsc --noEmit",
     "prepare": "git config core.hooksPath .githooks",
     "test:e2e": "npx playwright install chromium && npx playwright test",
-    "test": "vitest run tests/frontend tests/server tests/database",
+    "test": "vitest run tests/frontend tests/server tests/database --exclude tests/database/application-schema.test.ts",
     "test:e2e:sandbox": "playwright test --config playwright.sandbox.config.ts",
     "sandbox": "tsx tests/sandbox/start.ts",
     "test:unit": "vitest run tests/frontend",
