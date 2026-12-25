@@ -79,6 +79,7 @@ async function connect(): Promise<Runtime> {
       // This is restricted to the disposable local test server; production
       // connection security is configured by the application DatabaseManager.
       allowPublicKeyRetrieval: true,
+      ssl: { rejectUnauthorized: false },
     });
     const accounts = core.mysqlTable('contract_accounts', {
       id: core.int('id').autoincrement().primaryKey(),
@@ -96,7 +97,7 @@ async function connect(): Promise<Runtime> {
     await pool.query('DROP TABLE IF EXISTS contract_accounts');
     await pool.query('CREATE TABLE contract_accounts (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, email VARCHAR(255) NOT NULL UNIQUE, balance INT NOT NULL CHECK (balance >= 0), status VARCHAR(40) NULL) ENGINE=InnoDB');
     await pool.query('CREATE TABLE contract_transfers (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, from_account INT NOT NULL, to_account INT NOT NULL, amount INT NOT NULL CHECK (amount > 0), CONSTRAINT contract_from_fk FOREIGN KEY (from_account) REFERENCES contract_accounts(id), CONSTRAINT contract_to_fk FOREIGN KEY (to_account) REFERENCES contract_accounts(id)) ENGINE=InnoDB');
-    return { db: drizzle(pool, { schema: { accounts, transfers } }), accounts, transfers, close: async () => { await pool.end(); } };
+    return { db: drizzle(pool, { schema: { accounts, transfers }, mode: 'default' }), accounts, transfers, close: async () => { await pool.end(); } };
   }
 
   throw new Error(`Unsupported DB_CONNECTION for contract tests: ${driver}`);
