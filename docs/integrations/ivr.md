@@ -40,6 +40,10 @@ If a provider uses a different API format, the adapter points are requestCall an
 3. Confirm that the provider can reach the public callback URL /api/ivr/callback.
 4. Save the settings.
 
+##### Interface Setup
+
+Use **IP Number API** to configure the provider API address and key. Use **Confirmation Calls** to initiate and review calls, including **Call History**.
+
 #### Live Testing
 
 1. Use **Test call** with your own phone number.
