@@ -2,22 +2,22 @@
 
 ## Decision
 
-Use **Knex.js** as the database foundation for SQLite, PostgreSQL, and MySQL.
+Use **Drizzle ORM** as the single application query API for SQLite, PostgreSQL, and MySQL.
 
-Knex is selected because it provides one consistent query-builder and schema-builder API across all three required database engines, along with transactions, connection pooling, migrations, and seed support. It is a closer fit for the Laravel-style developer experience requested by this project than maintaining separate Drizzle schema definitions for each dialect.
+The application must use Drizzle's dialect-specific drivers and schema builders while keeping repository and service code on the same Drizzle query API. Do not introduce Knex, a second query builder, or a custom ORM. Driver-specific details belong in the database connection factory, schema definitions, migrations, and narrowly scoped SQL adapters.
 
-Use the official Knex dialect clients:
+Use the maintained Drizzle drivers:
 
-- SQLite: `better-sqlite3`
+- SQLite: `better-sqlite3` (or the supported libSQL driver where its runtime semantics are explicitly required)
 - PostgreSQL: `pg`
 - MySQL: `mysql2`
 
-All application database access will be asynchronous, including SQLite. Do not expose native driver connections to application services or repositories.
+All application database access will be asynchronous, including SQLite, so the same repository contract works with the asynchronous PostgreSQL and MySQL drivers. Do not expose native driver connections to application services or repositories.
 
 ## Goals
 
 - Keep the existing SQLite database as the default for local development.
-- Support PostgreSQL and MySQL through the same application-facing API.
+- Support PostgreSQL and MySQL through the same Drizzle query API.
 - Centralize connection configuration, lifecycle, pooling, transactions, and health checks.
 - Use versioned, repeatable migrations and explicit seeders.
 - Keep SQL dialect differences inside migrations or narrowly scoped database adapters.
@@ -35,13 +35,15 @@ database/
   ConnectionFactory.ts
   contracts/
     DatabaseConnection.ts
-  connections/
-    SQLiteConnection.ts
-    PostgreSQLConnection.ts
-    MySQLConnection.ts
+  schemas/
+    sqlite.ts
+    postgres.ts
+    mysql.ts
   migrations/
+    sqlite/
+    postgres/
+    mysql/
   seeders/
-  factories/
   testing/
 
 app/
@@ -50,61 +52,63 @@ app/
   Services/
 ```
 
-The exact filenames may be adjusted to match the repository's existing naming conventions. Avoid creating wrapper classes that only forward every Knex method; abstractions must own real application policy such as connection selection, lifecycle, transactions, or health checks.
+The exact filenames may be adjusted to match the repository's existing naming conventions. Avoid wrapper classes that merely forward Drizzle methods; abstractions must own real application policy such as connection selection, lifecycle, transactions, or health checks.
 
 ## Application-facing API
 
-The application should depend on a small central database manager rather than importing a driver or a global SQLite instance.
+Repositories and services should import the configured Drizzle instance from one database module and use the same Drizzle query API regardless of the selected dialect.
 
 Expected usage:
 
 ```ts
-import { DB } from '@/database';
+import { db } from '@/database';
 
-const user = await DB.table('users')
-  .where({ id: userId })
-  .first();
+const user = await db.query.usersTable.findFirst({
+  where: (users, { eq }) => eq(users.email, email),
+});
 
-await DB.transaction(async (trx) => {
-  await trx('orders').insert(order);
-  await trx('order_items').insert(items);
+await db.insert(schema.orders).values(order);
+await db.transaction(async (tx) => {
+  await tx.insert(schema.orders).values(order);
+  await tx.insert(schema.orderItems).values(items);
 });
 ```
 
-The public API should provide:
+The public database module should provide:
 
-- `DB.connection(name?)` for the configured/default connection.
-- `DB.table(name)` for the shared query builder.
-- `DB.transaction(callback)` for atomic work.
-- `DB.schema` for migration and schema tooling, not ad-hoc runtime DDL.
-- `DB.health()` for readiness checks.
-- `DB.close()` for graceful shutdown and test cleanup.
+- The configured Drizzle instance with typed schema.
+- A centralized connection lifecycle and graceful `close()`.
+- A health/readiness check.
+- Transaction support through Drizzle.
+- Migration and schema tooling that is separate from application startup.
 
-Connection creation should be lazy and centralized. Pool defaults must be appropriate per driver; SQLite must use a single connection for a file-backed database. Credentials must never be logged.
+Connection creation should be lazy or explicitly initialized once at bootstrap. Pool defaults must be appropriate per driver; SQLite must use a single connection for a file-backed database. Credentials must never be logged.
 
-## Models and repositories
+## Models, schemas, and repositories
 
-Keep domain types and model responsibilities in `app/Models`. Keep persistence queries in repositories. Services must not import Knex or native database drivers directly.
+Keep domain types and model responsibilities in `app/Models`. Keep persistence queries in repositories. Services must not import native database drivers directly.
 
-Repositories will be migrated to async methods. Preserve their current business-facing return shapes where possible so route and service changes remain focused. Do not introduce a second ORM or an Active Record layer merely to imitate Laravel; Knex plus typed models and repositories is the simpler maintainable boundary for this application.
+Drizzle schemas are dialect-specific: SQLite's `sqliteTable`, PostgreSQL's `pgTable`, and MySQL's `mysqlTable` are not interchangeable. Define corresponding typed schemas for each dialect and keep their table/column names and application-level row contracts aligned. Do not pretend one SQLite schema can be passed unchanged to PostgreSQL or MySQL.
+
+Repositories will be migrated to async methods. Preserve their current business-facing return shapes where possible so route and service changes remain focused. Keep Drizzle as the only query API; isolate unavoidable dialect differences in database-specific helpers rather than adding a parallel ORM.
 
 ## Schema and migrations
 
-Use Knex's schema builder for portable table definitions and its migration runner for ordered schema changes. Migrations are the source of truth for new installations.
+Use Drizzle Kit migrations for each dialect, with explicit configuration and output directories. Migrations are the source of truth for new installations.
 
 The first migration must safely adopt existing SQLite installations: it must create missing structures without deleting or recreating existing tables or data. Existing SQLite schema and data need to be reconciled before any migration is marked as applied.
 
-Use dialect-specific migrations only where a feature cannot be represented portably. Keep those differences isolated and tested. Seeders must be explicit, idempotent where appropriate, and must never insert production demo credentials by default.
+Keep dialect-specific migration differences isolated and tested. Seeders must be explicit, idempotent where appropriate, and must never insert production demo credentials by default.
 
 ## Migration strategy
 
-1. Add the Knex database foundation and contract tests without changing production startup.
-2. Add driver configuration and connection lifecycle tests for SQLite, PostgreSQL, and MySQL.
-3. Introduce the migration baseline and verify it against a copy of the existing SQLite database.
+1. Add the Drizzle database foundation and contract tests without changing production startup.
+2. Add the three official driver dependencies and connection lifecycle tests for SQLite, PostgreSQL, and MySQL.
+3. Create aligned dialect-specific Drizzle schemas and migration baselines; verify SQLite adoption against a copy of the existing database.
 4. Convert repository methods to async in bounded groups, preserving behavior and adding regression tests.
-5. Replace SQLite-only SQL constructs with portable query-builder operations or isolated dialect adapters.
+5. Replace SQLite-only SQL constructs with portable Drizzle operations or isolated dialect adapters.
 6. Convert startup, seeders, health checks, and shutdown to the database manager.
-7. Run the full test suite against all three database services in CI and build the Docker image.
+7. Run the same database/repository contract suite against SQLite, PostgreSQL, and MySQL service containers in CI and build the Docker image.
 8. Only after all checks pass, update deployment configuration. Do not change the live Render service as part of this branch.
 
 ## Non-goals
@@ -117,8 +121,9 @@ Use dialect-specific migrations only where a feature cannot be represented porta
 
 ## Completion criteria
 
-- No application repository or service imports `node:sqlite`, `better-sqlite3`, `pg`, or `mysql2` directly.
-- All repository operations use the same async application-facing API.
+- Application repositories use Drizzle's query API and do not import native database drivers.
+- SQLite, PostgreSQL, and MySQL have aligned typed schemas and tested migrations.
+- All repository operations use the same asynchronous application-facing Drizzle API.
 - Existing SQLite data survives the migration and application upgrade.
 - Fresh databases can be created using migrations and seeders.
 - Repository contract tests pass on SQLite, PostgreSQL, and MySQL.
