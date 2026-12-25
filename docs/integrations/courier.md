@@ -27,6 +27,10 @@ Obtain the merchant and API details from Paperfly. Admin settings require the pa
 3. Use **Test connection**, then enable Paperfly.
 4. Ask sellers to add their pickup details. Approved sellers are registered automatically.
 
+##### Interface Setup
+
+Use **Manage Courier > Settings** for provider credentials and payout details, **Thana matching** to map delivery areas, and **Manage Courier > Shipments** to review shipment status and issues. Sellers maintain their pickup details through their seller account.
+
 #### Live Testing
 
 Automated sandbox tests use a local Paperfly-compatible server and do not create a real parcel. For a real-account check, get the owner's approval first. Send one test order, compare its address and cash amount in the Paperfly panel, then cancel it. Paperfly may receive every ready order while enabled, so perform this check at a quiet time.
