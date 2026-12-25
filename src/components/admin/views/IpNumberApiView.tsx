@@ -3,13 +3,12 @@ import { Copy, PhoneCall } from 'lucide-react';
 import { adminApi, CallResult, IpNumberApiSettings } from '../../../services/adminApi';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { Checkbox } from '../../ui/checkbox';
+import { Input } from '../../ui/input';
 
-const inputClass =
-  'w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#008080] disabled:opacity-60';
-const labelClass = 'block text-xs font-bold text-slate-700 space-y-1.5';
-const cardClass = 'bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4';
-const buttonClass =
-  'px-4 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold disabled:opacity-60 cursor-pointer';
+const labelClass = 'block text-xs font-bold text-foreground space-y-1.5';
+const cardClass = 'bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-4';
 
 const EMPTY: IpNumberApiSettings = {
   gatewayUrl: '',
@@ -85,61 +84,61 @@ export const IpNumberApiView: React.FC<{ onShowToast: (msg: string) => void }> =
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-          <PhoneCall className="w-5 h-5 text-[#008080]" />
+        <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
+          <PhoneCall className="w-5 h-5 text-primary" />
           IP Number API
         </h2>
-        <p className="text-xs text-slate-500 mt-1">
+        <p className="text-xs text-muted-foreground mt-1">
           {saved?.isConfigured
             ? 'Staff can call customers from Confirmation Calls.'
             : 'Not set up. Staff call customers from their own phone and record the answer.'}
         </p>
       </div>
-      {loadError && <p className="text-xs font-semibold text-rose-700">{loadError}</p>}
+      {loadError && <p className="text-xs font-semibold text-destructive">{loadError}</p>}
 
       <form onSubmit={handleSave}>
         <fieldset disabled={!canEdit || !saved} className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
           <div className={cardClass}>
-            <h3 className="text-sm font-extrabold text-slate-900">Calling provider</h3>
+            <h3 className="text-sm font-bold text-foreground">Calling provider</h3>
             <label className={labelClass}>
               <span>API address</span>
-              <input
+              <Input
                 type="url"
                 value={form.gatewayUrl}
                 onChange={(e) => set({ gatewayUrl: e.target.value })}
                 placeholder="https://"
-                className={inputClass}
+                
               />
             </label>
             <label className={labelClass}>
               <span>API key</span>
-              <input
+              <Input
                 type="password"
                 autoComplete="new-password"
                 value={newKey}
                 onChange={(e) => setNewKey(e.target.value)}
                 placeholder={saved?.apiAuthKey ? `Saved (${saved.apiAuthKey}). Type to replace` : 'Not set'}
-                className={inputClass}
+                
               />
             </label>
-            <div className="text-xs text-slate-700 space-y-1.5">
+            <div className="text-xs text-foreground space-y-1.5">
               <div className="font-bold">Webhook address for the provider</div>
               <div className="flex gap-2">
-                <code className="flex-1 min-w-0 break-all px-3 py-2 rounded-lg bg-slate-50 border border-slate-200">{webhookUrl}</code>
-                <button
+                <code className="flex-1 min-w-0 break-all px-3 py-2 rounded-lg bg-muted border border-border">{webhookUrl}</code>
+                <Button
                   type="button"
                   aria-label="Copy webhook address"
                   onClick={() => {
                     void navigator.clipboard.writeText(webhookUrl);
                     onShowToast('Webhook address copied.');
                   }}
-                  className="px-3 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
+                  variant="outline" size="icon"
                 >
-                  <Copy className="w-4 h-4" />
-                </button>
+                  <Copy />
+                </Button>
               </div>
               {saved && !saved.isWebhookReady && (
-                <p className="text-amber-800">
+                <p className="text-warning">
                   Call results cannot arrive yet. Set IVR_WEBHOOK_SECRET on the server (at least 32 characters) and give it to the provider.
                 </p>
               )}
@@ -147,56 +146,54 @@ export const IpNumberApiView: React.FC<{ onShowToast: (msg: string) => void }> =
           </div>
 
           <div className={cardClass}>
-            <h3 className="text-sm font-extrabold text-slate-900">Call rules</h3>
-            <label className="flex items-center justify-between gap-4 text-xs font-bold text-slate-700">
+            <h3 className="text-sm font-bold text-foreground">Call rules</h3>
+            <label className="flex items-center justify-between gap-4 text-xs font-bold text-foreground">
               <span>
                 Call again when nobody answers
-                <span className="block font-normal text-slate-500">Only for calls that staff started here.</span>
+                <span className="block font-normal text-muted-foreground">Only for calls that staff started here.</span>
               </span>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={form.autoRetryPolicy}
-                onChange={(e) => set({ autoRetryPolicy: e.target.checked })}
-                className="w-4 h-4 accent-[#008080]"
+                onCheckedChange={(checked) => set({ autoRetryPolicy: checked === true })}
               />
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className={labelClass}>
                 <span>Most calls for one order</span>
-                <input
+                <Input
                   type="number"
                   min={1}
                   max={10}
                   value={form.maxRetries}
                   onChange={(e) => set({ maxRetries: Number(e.target.value) })}
-                  className={inputClass}
+                  
                 />
               </label>
               <label className={labelClass}>
                 <span>Minutes between calls</span>
-                <input
+                <Input
                   type="number"
                   min={1}
                   max={240}
                   value={form.retryInterval}
                   onChange={(e) => set({ retryInterval: Number(e.target.value) })}
-                  className={inputClass}
+                  
                 />
               </label>
             </div>
             <label className={labelClass}>
               <span>Support extension (when the customer presses 9)</span>
-              <input
+              <Input
                 value={form.supportTransferExt}
                 onChange={(e) => set({ supportTransferExt: e.target.value })}
                 placeholder="101"
-                className={inputClass}
+                
               />
             </label>
             {canEdit && (
-              <button type="submit" disabled={busy} className={buttonClass}>
+              <Button type="submit" disabled={busy} >
                 Save settings
-              </button>
+              </Button>
             )}
           </div>
         </fieldset>
@@ -205,28 +202,28 @@ export const IpNumberApiView: React.FC<{ onShowToast: (msg: string) => void }> =
       {canEdit && saved?.isConfigured && (
         <form onSubmit={handleTest} className={cardClass}>
           <div>
-            <h3 className="text-sm font-extrabold text-slate-900">Test call</h3>
-            <p className="text-xs text-slate-500 mt-1">This places a real call with the saved settings, and may cost money.</p>
+            <h3 className="text-sm font-bold text-foreground">Test call</h3>
+            <p className="text-xs text-muted-foreground mt-1">This places a real call with the saved settings, and may cost money.</p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 sm:max-w-md">
-            <input
+            <Input
               type="tel"
               required
               aria-label="Your phone number"
               value={testPhone}
               onChange={(e) => setTestPhone(e.target.value)}
               placeholder="Your phone number"
-              className={inputClass}
+              
             />
-            <button type="submit" disabled={busy} className={`${buttonClass} whitespace-nowrap`}>
+            <Button type="submit" disabled={busy} >
               {busy ? 'Calling...' : 'Call me'}
-            </button>
+            </Button>
           </div>
           {testResult && (
             <p
               role="status"
               className={`p-3 rounded-xl border text-xs font-semibold ${
-                testResult.success ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
+                testResult.success ? 'bg-success/8 border-success/30 text-success' : 'bg-destructive/8 border-destructive/30 text-destructive'
               }`}
             >
               {testResult.success ? 'The provider accepted the call. Your phone should ring soon.' : testResult.error}

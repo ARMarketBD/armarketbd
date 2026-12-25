@@ -7,6 +7,11 @@ import {
   validateSocialLinkClientUrl,
 } from '../../services/brandingService';
 import { SocialPlatformIcon } from '../SocialPlatformIcon';
+import { Button } from '../ui/button';
+import { NativeSelect, NativeSelectOption } from '../ui/native-select';
+import { Input } from '../ui/input';
+import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { Spinner } from '../ui/spinner';
 
 interface SocialLinkEditorModalProps {
   isOpen: boolean;
@@ -108,45 +113,45 @@ export const SocialLinkEditorModal: React.FC<SocialLinkEditorModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="social-link-modal-title"
-    >
-      <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        onInteractOutside={(e) => e.preventDefault()}
+        className="block sm:max-w-lg p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+      >
+        <div className="flex items-center justify-between pb-3 border-b border-border">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-teal-50 text-[#008080] border border-teal-200 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-primary/8 text-primary border border-primary/30 flex items-center justify-center shrink-0">
               <SocialPlatformIcon platform={platform} className="w-4.5 h-4.5" />
             </div>
             <div>
-              <h3 id="social-link-modal-title" className="text-base font-bold text-slate-900 font-display">
+              <DialogTitle id="social-link-modal-title" className="text-base font-bold text-foreground font-display">
                 {mode === 'edit' ? 'Edit Social Media Link' : 'Add Social Media Link'}
-              </h3>
-              <p className="text-[11px] text-slate-500">
+              </DialogTitle>
+              <p className="text-2xs text-muted-foreground">
                 Configure platform icon, label, and external profile URL for the storefront footer.
               </p>
             </div>
           </div>
 
-          <button
+          <Button
             type="button"
             onClick={onClose}
             disabled={saving}
             aria-label="Close social link modal"
-            className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+            variant="ghost" size="icon-sm" className="rounded-full"
           >
-            <X className="w-5 h-5" />
-          </button>
+            <X />
+          </Button>
         </div>
 
         {errorMsg && (
           <div
             role="alert"
-            className="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-3.5 py-2.5 text-xs flex items-center gap-2"
+            className="bg-destructive/8 border border-destructive/30 text-destructive rounded-xl px-3.5 py-2.5 text-xs flex items-center gap-2"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            <AlertCircle className="w-4 h-4 shrink-0 text-destructive" />
             <span>{errorMsg}</span>
           </div>
         )}
@@ -156,32 +161,32 @@ export const SocialLinkEditorModal: React.FC<SocialLinkEditorModalProps> = ({
             <div className="space-y-1.5">
               <label
                 htmlFor="modal-social-platform"
-                className="block text-xs font-semibold text-slate-700"
+                className="block text-xs font-semibold text-foreground"
               >
                 Platform
               </label>
-              <select
+              <NativeSelect
                 id="modal-social-platform"
                 value={platform}
                 onChange={(e) => handlePlatformChange(e.target.value as SocialPlatform)}
-                className="w-full px-3 py-2 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                className="w-full"
               >
                 {SOCIAL_PLATFORM_PRESETS.map((preset) => (
-                  <option key={preset.platform} value={preset.platform}>
+                  <NativeSelectOption key={preset.platform} value={preset.platform}>
                     {preset.label}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <div className="space-y-1.5">
               <label
                 htmlFor="modal-social-label"
-                className="block text-xs font-semibold text-slate-700"
+                className="block text-xs font-semibold text-foreground"
               >
                 Display Label
               </label>
-              <input
+              <Input
                 id="modal-social-label"
                 type="text"
                 maxLength={40}
@@ -192,7 +197,6 @@ export const SocialLinkEditorModal: React.FC<SocialLinkEditorModalProps> = ({
                   setLabel(e.target.value);
                 }}
                 placeholder="e.g., Facebook"
-                className="w-full px-3 py-2 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
               />
             </div>
           </div>
@@ -200,11 +204,11 @@ export const SocialLinkEditorModal: React.FC<SocialLinkEditorModalProps> = ({
           <div className="space-y-1.5">
             <label
               htmlFor="modal-social-url"
-              className="block text-xs font-semibold text-slate-700"
+              className="block text-xs font-semibold text-foreground"
             >
               Profile / Channel URL
             </label>
-            <input
+            <Input
               id="modal-social-url"
               type="url"
               value={url}
@@ -213,24 +217,20 @@ export const SocialLinkEditorModal: React.FC<SocialLinkEditorModalProps> = ({
                 setUrl(e.target.value);
               }}
               placeholder={selectedPreset.placeholderUrl}
-              className="w-full px-3 py-2 text-xs font-mono text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+              className="font-mono"
             />
-            <p className="text-[11px] text-slate-500">
-              Must start with <code className="font-mono text-slate-700">https://</code> or{' '}
-              <code className="font-mono text-slate-700">http://</code>. Opens safely in a new tab.
+            <p className="text-2xs text-muted-foreground">
+              Must start with <code className="font-mono text-foreground">https://</code> or{' '}
+              <code className="font-mono text-foreground">http://</code>. Opens safely in a new tab.
             </p>
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-            <button
+          <div className="flex items-center justify-between pt-2 border-t border-border">
+            <Button
               type="button"
               onClick={() => setVisible((prev) => !prev)}
               aria-pressed={visible}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                visible
-                  ? 'bg-teal-50 text-[#008080] border-teal-200 hover:bg-teal-100'
-                  : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
-              }`}
+              variant="outline"
             >
               {visible ? (
                 <>
@@ -243,29 +243,28 @@ export const SocialLinkEditorModal: React.FC<SocialLinkEditorModalProps> = ({
                   <span>Hidden in Footer</span>
                 </>
               )}
-            </button>
+            </Button>
 
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 type="button"
                 onClick={onClose}
                 disabled={saving}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                variant="ghost"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#008080] hover:bg-[#006666] transition-colors cursor-pointer disabled:opacity-60"
               >
-                {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {saving && <Spinner className="w-3.5 h-3.5" />}
                 <span>{mode === 'edit' ? 'Update Social Link' : 'Add Social Link'}</span>
-              </button>
+              </Button>
             </div>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

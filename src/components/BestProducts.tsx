@@ -3,6 +3,8 @@ import { Award, ArrowRight } from 'lucide-react';
 import { Product } from '../types/marketplace';
 import { ProductCard } from './ProductCard';
 import { normalizeRawProductToFrontend } from '../utils/productAttributes';
+import { cn } from '../lib/utils';
+import { Button } from './ui/button';
 
 interface BestProductsProps {
   products: Product[];
@@ -49,35 +51,33 @@ export const BestProducts: React.FC<BestProductsProps> = ({
   const displayProducts = filteredBest.slice(0, 8);
 
   return (
-    <section id="best-products" className="py-8 sm:py-10 bg-white border-b border-slate-100">
+    <section id="best-products" className="py-8 sm:py-10 bg-card border-b border-border">
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="flex items-center justify-between gap-2 mb-4 sm:mb-8">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center shadow-xs shrink-0">
-              <Award className="w-4 h-4 sm:w-5 sm:h-5 text-[#008080]" />
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-primary/8 text-primary flex items-center justify-center shadow-xs shrink-0">
+              <Award className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
             </div>
             <div>
-              <div className="hidden md:block text-xs font-bold uppercase tracking-wider text-[#008080]">
+              <div className="hidden md:block text-xs font-bold uppercase tracking-wider text-primary">
                 Customer Favorites & Top Vendors
               </div>
-              <h2 className="text-lg sm:text-2xl md:text-3xl font-black md:font-bold text-slate-900 tracking-tight font-display">
+              <h2 className="text-lg sm:text-2xl md:text-3xl font-bold md:font-bold text-foreground tracking-tight font-display">
                 Best Products
               </h2>
             </div>
           </div>
 
-          <button
+          <Button
             type="button"
             onClick={onSeeMore}
-            className={`${
-              filteredBest.length > 4 ? 'inline-flex' : 'hidden md:inline-flex'
-            } items-center gap-1 sm:gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold text-[#008080] hover:text-[#006666] bg-teal-50 hover:bg-teal-100 rounded-xl transition-colors cursor-pointer shrink-0`}
+            variant="secondary" size="sm" className={cn(filteredBest.length > 4 ? '' : 'hidden md:inline-flex')}
           >
             <span className="md:hidden">See More</span>
             <span className="hidden md:inline">See More Products</span>
-            <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          </button>
+            <ArrowRight data-icon="inline-end" className="sm:w-4 sm:h-4" />
+          </Button>
         </div>
 
         {/* Product Cards Grid: Max 4 on mobile (2x2), Max 8 on desktop */}

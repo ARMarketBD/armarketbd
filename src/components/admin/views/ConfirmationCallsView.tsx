@@ -41,6 +41,13 @@ import { PaginationControl } from '../../PaginationControl';
 import { CallHistory } from '../CallHistory';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { cn } from '../../../lib/utils';
+import { Input } from '../../ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../../ui/empty';
 
 interface ConfirmationCallsViewProps {
   onShowToast: (msg: string) => void;
@@ -229,213 +236,209 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
   return (
     <div className="space-y-6">
       {/* 1. Top Header Banner */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <Card className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-visible">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#008080] bg-teal-50 px-2 py-0.5 rounded">
+            <Badge variant="soft" >
               Marketplace & E-commerce
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-[10px] uppercase font-bold tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+            </Badge>
+            <Badge variant="success" >
+              <span className="w-2 h-2 rounded-full bg-success animate-ping"></span>
               Updates automatically
-            </span>
+            </Badge>
           </div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <Radio className="w-5 h-5 text-[#008080]" />
+          <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
+            <Radio className="w-5 h-5 text-primary" />
             Confirmation Calls
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Call customers to confirm new orders, then record the answer.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          <button
+          <Button
             type="button"
             onClick={() => fetchLiveMonitor(false)}
-            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+            variant="secondary"
             title="Refresh Live Call Monitor"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw data-icon="inline-start" className={cn(loading ? 'animate-spin' : '')} />
             <span>Sync Live</span>
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
 
       {/* 2. Top Metric Statistics Cards (5 Cards Grid) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
         {/* Card 1: Active Calls */}
-        <div className="bg-white rounded-2xl p-4 border border-blue-200/80 shadow-xs relative overflow-hidden bg-gradient-to-br from-white to-blue-50/30">
+        <div className="bg-card rounded-2xl p-4 border border-info/30 shadow-xs relative overflow-hidden bg-gradient-to-br from-card to-info/5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+            <span className="text-2xs font-bold uppercase tracking-wider text-info">
               Call Now
             </span>
-            <div className="p-2 rounded-xl bg-blue-100 text-blue-600">
+            <div className="p-2 rounded-xl bg-info/14 text-info">
               <PhoneOutgoing className="w-4 h-4 animate-bounce" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-900 font-mono">
+            <span className="text-2xl font-bold text-foreground font-mono">
               {stats.activeCount}
             </span>
             {stats.activeCount > 0 && (
-              <span className="text-[10px] font-extrabold text-blue-700 bg-blue-100 px-1.5 py-0.2 rounded-full animate-pulse">
+              <Badge variant="info" >
                 First in line
-              </span>
+              </Badge>
             )}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Oldest orders</p>
+          <p className="text-2xs text-muted-foreground mt-1">Oldest orders</p>
         </div>
 
         {/* Card 2: In Call Queue */}
-        <div className="bg-white rounded-2xl p-4 border border-amber-200/80 shadow-xs relative overflow-hidden bg-gradient-to-br from-white to-amber-50/30">
+        <div className="bg-card rounded-2xl p-4 border border-warning/30 shadow-xs relative overflow-hidden bg-gradient-to-br from-card to-warning/5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+            <span className="text-2xs font-bold uppercase tracking-wider text-warning">
               Call Queue
             </span>
-            <div className="p-2 rounded-xl bg-amber-100 text-amber-600">
+            <div className="p-2 rounded-xl bg-warning/14 text-warning">
               <Clock className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-900 font-mono">
+            <span className="text-2xl font-bold text-foreground font-mono">
               {stats.queuedCount}
             </span>
-            <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.2 rounded-full">
+            <Badge variant="warning" >
               In Waiting Line
-            </span>
+            </Badge>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Waiting for a call</p>
+          <p className="text-2xs text-muted-foreground mt-1">Waiting for a call</p>
         </div>
 
         {/* Card 3: Failed / Dropped */}
-        <div className="bg-white rounded-2xl p-4 border border-rose-200/80 shadow-xs relative overflow-hidden bg-gradient-to-br from-white to-rose-50/30">
+        <div className="bg-card rounded-2xl p-4 border border-destructive/30 shadow-xs relative overflow-hidden bg-gradient-to-br from-card to-destructive/5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
+            <span className="text-2xs font-bold uppercase tracking-wider text-destructive">
               Failed / Busy
             </span>
-            <div className="p-2 rounded-xl bg-rose-100 text-rose-600">
+            <div className="p-2 rounded-xl bg-destructive/14 text-destructive">
               <PhoneMissed className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-900 font-mono">
+            <span className="text-2xl font-bold text-foreground font-mono">
               {stats.failedCount}
             </span>
             {stats.failedCount > 0 && (
-              <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded-full">
+              <Badge variant="destructive" >
                 Attention
-              </span>
+              </Badge>
             )}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Call again or review</p>
+          <p className="text-2xs text-muted-foreground mt-1">Call again or review</p>
         </div>
 
         {/* Card 4: Confirmed Calls */}
-        <div className="bg-white rounded-2xl p-4 border border-emerald-200/80 shadow-xs relative overflow-hidden bg-gradient-to-br from-white to-emerald-50/30">
+        <div className="bg-card rounded-2xl p-4 border border-success/30 shadow-xs relative overflow-hidden bg-gradient-to-br from-card to-success/5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+            <span className="text-2xs font-bold uppercase tracking-wider text-success">
               Confirmed
             </span>
-            <div className="p-2 rounded-xl bg-emerald-100 text-emerald-600">
+            <div className="p-2 rounded-xl bg-success/14 text-success">
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-900 font-mono">
+            <span className="text-2xl font-bold text-foreground font-mono">
               {stats.confirmedCount}
             </span>
-            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.2 rounded-full">
+            <Badge variant="success" >
               Orders
-            </span>
+            </Badge>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">By phone or by staff</p>
+          <p className="text-2xs text-muted-foreground mt-1">By phone or by staff</p>
         </div>
 
         {/* Card 5: PBX Line Trunk Capacity */}
-        <div className="bg-white rounded-2xl p-4 border border-teal-200/80 shadow-xs relative overflow-hidden bg-gradient-to-br from-white to-teal-50/30 col-span-2 sm:col-span-1">
+        <div className="bg-card rounded-2xl p-4 border border-primary/30 shadow-xs relative overflow-hidden bg-gradient-to-br from-card to-primary/5 col-span-2 sm:col-span-1">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#008080]">
+            <span className="text-2xs font-bold uppercase tracking-wider text-primary">
               Call Now Places
             </span>
-            <div className="p-2 rounded-xl bg-teal-100 text-[#008080]">
+            <div className="p-2 rounded-xl bg-primary/14 text-primary">
               <Server className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-900 font-mono">
+            <span className="text-2xl font-bold text-foreground font-mono">
               {stats.activeCount}/{stats.totalChannels}
             </span>
-            <span className="text-[10px] font-bold text-[#008080] bg-teal-100 px-1.5 py-0.2 rounded-full">
+            <Badge variant="soft" >
               {stats.availableChannels} Free
-            </span>
+            </Badge>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Orders shown to staff at once</p>
+          <p className="text-2xs text-muted-foreground mt-1">Orders shown to staff at once</p>
         </div>
       </div>
 
       {/* 3. Filter Navigation Tabs & Real-Time Search Bar */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <Card className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 overflow-visible">
         {/* Navigation Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
           {[
             { key: 'all', label: 'All Sessions', count: activeCalls.length + queuedCalls.length + failedCalls.length },
-            { key: 'active', label: 'Call Now', count: activeCalls.length, color: 'text-blue-700' },
-            { key: 'queue', label: 'Call Queue', count: queuedCalls.length, color: 'text-amber-700' },
-            { key: 'failed', label: 'Failed / Dropped', count: failedCalls.length, color: 'text-rose-700' },
-            { key: 'confirmed', label: 'Confirmed', count: confirmedCalls.length, color: 'text-emerald-700' },
+            { key: 'active', label: 'Call Now', count: activeCalls.length, color: 'text-info' },
+            { key: 'queue', label: 'Call Queue', count: queuedCalls.length, color: 'text-warning' },
+            { key: 'failed', label: 'Failed / Dropped', count: failedCalls.length, color: 'text-destructive' },
+            { key: 'confirmed', label: 'Confirmed', count: confirmedCalls.length, color: 'text-success' },
             { key: 'history', label: 'Call History', count: null },
           ].map((tab) => {
             const isActive = activeTab === tab.key;
             return (
-              <button
+              <Button
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key as TabType)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                  isActive
-                    ? 'bg-[#008080] text-white shadow-sm shadow-teal-700/20'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
-                }`}
+                variant={isActive ? 'default' : 'ghost'}
               >
                 <span>{tab.label}</span>
                 {tab.count !== null && (
                 <span
-                  className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
+                  className={`text-2xs font-bold px-1.5 py-0.2 rounded-full ${
                     isActive
-                      ? 'bg-white/20 text-white'
-                      : 'bg-slate-200/70 text-slate-600'
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                      : 'bg-accent text-muted-foreground'
                   }`}
                 >
                   {tab.count}
                 </span>
                 )}
-              </button>
+              </Button>
             );
           })}
         </div>
 
         {/* Search Input */}
         <div className="relative w-full md:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5" />
+          <Input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search Order ID, Phone or Name..."
-            className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-teal-500/10 bg-slate-50/50 hover:bg-white transition-all font-medium placeholder:text-slate-400"
+            className="pl-9"
           />
           {searchQuery && (
-            <button
+            <Button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+              variant="ghost" size="sm" className="absolute right-2.5 top-2"
             >
               ✕
-            </button>
+            </Button>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* 4. MAIN PANELS ACCORDING TO USER REQUIREMENTS */}
 
@@ -443,83 +446,87 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
 
       {/* SECTION A: ACTIVE CALLS PANEL (Always highlighted when present) */}
       {(activeTab === 'all' || activeTab === 'active') && (
-        <div className="bg-white rounded-2xl border border-blue-200 shadow-xs overflow-hidden">
-          <div className="p-4 bg-gradient-to-r from-blue-500/10 to-teal-500/10 border-b border-blue-100 flex items-center justify-between">
+        <div className="bg-card rounded-2xl border border-info/30 shadow-xs overflow-hidden">
+          <div className="p-4 bg-gradient-to-r from-info/10 to-primary/10 border-b border-info/20 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-ping"></span>
-              <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                <PhoneCall className="w-4 h-4 text-blue-600" />
+              <span className="w-2.5 h-2.5 rounded-full bg-info animate-ping"></span>
+              <h3 className="text-sm font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                <PhoneCall className="w-4 h-4 text-info" />
                 Call These Customers Now ({filteredActive.length})
               </h3>
             </div>
-            <span className="text-[11px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md font-mono">
+            <Badge variant="info" className="font-mono">
               {canCall ? 'Calling provider ready' : 'Call from your own phone'}
-            </span>
+            </Badge>
           </div>
 
           <div className="p-4">
             {filteredActive.length === 0 ? (
-              <div className="py-8 text-center text-slate-400">
-                <PhoneCall className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                <p className="text-xs font-semibold">No customers to call right now.</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+              <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<PhoneCall />
+</EmptyMedia>
+<EmptyTitle>No customers to call right now.</EmptyTitle>
+<EmptyDescription>
                   New orders appear here.
-                </p>
-              </div>
+                </EmptyDescription>
+</EmptyHeader>
+</Empty>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filteredActive.map((call) => (
                   <div
                     key={call.orderId}
-                    className="p-4 rounded-2xl border-2 border-blue-200 bg-blue-50/20 hover:border-blue-400 transition-all shadow-xs space-y-3"
+                    className="p-4 rounded-2xl border-2 border-info/30 bg-info/4 hover:border-info/30 transition-all shadow-xs space-y-3"
                   >
                     {/* Top Row: Order ID, Trunk & Live Duration */}
                     <div className="flex items-center justify-between">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-black text-sm text-slate-900">
+                          <span className="font-mono font-bold text-sm text-foreground">
                             {call.orderId}
                           </span>
                         </div>
-                        <span className="text-[11px] text-slate-500 font-medium">
+                        <span className="text-2xs text-muted-foreground font-medium">
                           {call.customerName}
                         </span>
                       </div>
 
                       {/* Live Timer Running */}
-                      <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-600 text-white font-mono text-xs font-bold shadow-2xs">
+                      <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-info text-info-foreground font-mono text-xs font-bold shadow-2xs">
                         <Activity className={`w-3.5 h-3.5 ${call.callStatus ? 'animate-spin' : ''}`} />
                         <span>{call.callStatus ? formatDuration(call.startedAt) : 'Not called yet'}</span>
                       </div>
                     </div>
 
                     {/* Middle Row: Phone & Amount */}
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-blue-100/80">
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-info/20">
                       <div>
-                        <span className="text-[10px] text-slate-400 block uppercase font-bold">
+                        <span className="text-2xs text-muted-foreground block uppercase font-bold">
                           Phone Number
                         </span>
-                        <span className="font-mono font-bold text-slate-900">
+                        <span className="font-mono font-bold text-foreground">
                           {call.phone}
                         </span>
                       </div>
                       <div className="text-right">
-                        <span className="text-[10px] text-slate-400 block uppercase font-bold">
+                        <span className="text-2xs text-muted-foreground block uppercase font-bold">
                           Order Amount
                         </span>
-                        <span className="font-sans font-black text-[#008080]">
+                        <span className="font-sans font-bold text-primary">
                           ৳{call.amount.toLocaleString()}
                         </span>
                       </div>
                     </div>
 
                     {/* Status note */}
-                    <div className="p-2 rounded-xl bg-white border border-blue-100 text-[11px] text-blue-900 flex items-center justify-between">
+                    <div className="p-2 rounded-xl bg-card border border-info/20 text-2xs text-info flex items-center justify-between">
                       <span className="flex items-center gap-1.5 font-medium">
-                        <Radio className="w-3.5 h-3.5 text-blue-600 animate-pulse" />
+                        <Radio className="w-3.5 h-3.5 text-info animate-pulse" />
                         {call.callStatus ? 'Call in progress. Waiting for the customer to press a key.' : 'Call the customer, then record the answer.'}
                       </span>
-                      <span className="text-[10px] font-mono font-bold text-slate-400">
+                      <span className="text-2xs font-mono font-bold text-muted-foreground">
                         Calls made: {call.attempts}
                       </span>
                     </div>
@@ -527,49 +534,46 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                     {/* ACTION BUTTONS (CONFIRMED, CANCELLED, NO ANSWER, RETRY CALL) */}
                     {canEdit && (
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleManualConfirm(call.orderId)}
                           disabled={actionLoadingId === call.orderId}
-                          className="py-2 px-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
                           title="Manually Confirm this order immediately"
                         >
-                          <Check className="w-3.5 h-3.5 shrink-0" />
+                          <Check data-icon="inline-start" />
                           <span>Confirmed</span>
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleManualCancel(call.orderId)}
                           disabled={actionLoadingId === call.orderId}
-                          className="py-2 px-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
+                          variant="destructive"
                           title="Manually Cancel this order"
                         >
-                          <X className="w-3.5 h-3.5 shrink-0" />
+                          <X data-icon="inline-start" />
                           <span>Cancelled</span>
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleManualUnanswered(call.orderId)}
                           disabled={actionLoadingId === call.orderId}
-                          className="py-2 px-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
                           title="Mark Customer Unanswered / Busy (moves to Failed Calls and frees slot)"
                         >
-                          <PhoneMissed className="w-3.5 h-3.5 shrink-0" />
+                          <PhoneMissed data-icon="inline-start" />
                           <span>No Answer</span>
-                        </button>
+                        </Button>
 
                         {canCall && (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => handleCallCustomer(call.orderId)}
                             disabled={actionLoadingId === call.orderId || Boolean(call.callStatus)}
-                            className="py-2 px-2 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
                           >
-                            <PhoneCall className="w-3.5 h-3.5 shrink-0" />
+                            <PhoneCall data-icon="inline-start" />
                             <span>Call</span>
-                          </button>
+                          </Button>
                         )}
                       </div>
                     )}
@@ -583,102 +587,106 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
 
       {/* SECTION B: CALL QUEUE PANEL (In Queue waiting line) */}
       {(activeTab === 'all' || activeTab === 'queue') && (
-        <div className="bg-white rounded-2xl border border-amber-200 shadow-xs overflow-hidden">
-          <div className="p-4 bg-gradient-to-r from-amber-500/10 to-orange-500/10 border-b border-amber-100 flex items-center justify-between">
+        <div className="bg-card rounded-2xl border border-warning/30 shadow-xs overflow-hidden">
+          <div className="p-4 bg-gradient-to-r from-warning/10 to-warning/10 border-b border-warning/20 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-              <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-amber-600" />
+              <span className="w-2.5 h-2.5 rounded-full bg-warning"></span>
+              <h3 className="text-sm font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-warning" />
                 Call Queue ({filteredQueue.length} Waiting in Line)
               </h3>
             </div>
-            <span className="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md font-mono">
+            <Badge variant="warning" className="font-mono">
               Oldest order first
-            </span>
+            </Badge>
           </div>
 
           <div className="p-4">
             {filteredQueue.length === 0 ? (
-              <div className="py-8 text-center text-slate-400">
-                <Clock className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                <p className="text-xs font-semibold">Queue is currently clear.</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+              <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Clock />
+</EmptyMedia>
+<EmptyTitle>Queue is currently clear.</EmptyTitle>
+<EmptyDescription>
                   New orders wait here in the order they were placed.
-                </p>
-              </div>
+                </EmptyDescription>
+</EmptyHeader>
+</Empty>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider">
-                    <tr>
-                      <th className="py-2.5 px-3">Queue #</th>
-                      <th className="py-2.5 px-3">Order ID & Total</th>
-                      <th className="py-2.5 px-3">Customer Phone</th>
-                      <th className="py-2.5 px-3">Enqueued At</th>
-                      <th className="py-2.5 px-3 text-right">Manual Action Controls</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Queue #</TableHead>
+                      <TableHead>Order ID & Total</TableHead>
+                      <TableHead>Customer Phone</TableHead>
+                      <TableHead>Enqueued At</TableHead>
+                      <TableHead className="text-right">Manual Action Controls</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {paginatedQueue.map((item) => (
-                      <tr key={item.orderId} className="hover:bg-amber-50/40 transition-colors">
-                        <td className="py-3 px-3">
-                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-amber-100 text-amber-900 font-mono font-black text-xs border border-amber-300">
+                      <TableRow key={item.orderId}>
+                        <TableCell className="whitespace-normal">
+                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-warning/14 text-warning font-mono font-bold text-xs border border-warning/30">
                             #{item.queuePosition}
                           </span>
-                        </td>
-                        <td className="py-3 px-3 font-mono font-bold">
-                          <div className="text-slate-900">{item.orderId}</div>
-                          <div className="text-[#008080] font-sans font-extrabold text-[11px]">
+                        </TableCell>
+                        <TableCell className="font-mono font-bold whitespace-normal">
+                          <div className="text-foreground">{item.orderId}</div>
+                          <div className="text-primary font-sans font-bold text-2xs">
                             ৳{item.amount.toLocaleString()}
                           </div>
-                        </td>
-                        <td className="py-3 px-3">
-                          <div className="font-semibold text-slate-900">{item.customerName}</div>
-                          <div className="font-mono text-slate-500 text-[11px]">{item.phone}</div>
-                        </td>
-                        <td className="py-3 px-3 text-slate-500 font-mono text-[11px]">
+                        </TableCell>
+                        <TableCell className="whitespace-normal">
+                          <div className="font-semibold text-foreground">{item.customerName}</div>
+                          <div className="font-mono text-muted-foreground text-2xs">{item.phone}</div>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground font-mono whitespace-normal">
                           {new Date(item.enqueuedAt).toLocaleTimeString()}
-                        </td>
-                        <td className="py-3 px-3 text-right">
+                        </TableCell>
+                        <TableCell className="text-right whitespace-normal">
                           {canEdit ? (
                             <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => handleManualConfirm(item.orderId)}
                                 disabled={actionLoadingId === item.orderId}
-                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                                size="sm"
                                 title="Confirm order immediately"
                               >
                                 Confirmed
-                              </button>
-                              <button
+                              </Button>
+                              <Button
                                 type="button"
                                 onClick={() => handleManualCancel(item.orderId)}
                                 disabled={actionLoadingId === item.orderId}
-                                className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                                variant="destructive" size="sm"
                                 title="Cancel order"
                               >
                                 Cancelled
-                              </button>
+                              </Button>
                               {canCall && (
-                                <button
+                                <Button
                                   type="button"
                                   onClick={() => handleCallCustomer(item.orderId)}
                                   disabled={actionLoadingId === item.orderId}
-                                  className="px-2.5 py-1 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                                  size="sm"
                                 >
                                   Call
-                                </button>
+                                </Button>
                               )}
                             </div>
                           ) : (
-                            <span className="text-[11px] font-semibold text-slate-400">View Only</span>
+                            <span className="text-2xs font-semibold text-muted-foreground">View Only</span>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
           </div>
@@ -697,120 +705,124 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
 
       {/* SECTION C: FAILED / UNANSWERED / BUSY CALLS PANEL */}
       {(activeTab === 'all' || activeTab === 'failed') && (
-        <div className="bg-white rounded-2xl border border-rose-200 shadow-xs overflow-hidden">
-          <div className="p-4 bg-gradient-to-r from-rose-500/10 to-red-500/10 border-b border-rose-100 flex items-center justify-between">
+        <div className="bg-card rounded-2xl border border-destructive/30 shadow-xs overflow-hidden">
+          <div className="p-4 bg-gradient-to-r from-destructive/10 to-destructive/10 border-b border-destructive/20 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-              <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                <PhoneMissed className="w-4 h-4 text-rose-600" />
+              <span className="w-2.5 h-2.5 rounded-full bg-destructive"></span>
+              <h3 className="text-sm font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                <PhoneMissed className="w-4 h-4 text-destructive" />
                 Failed Calls & Unanswered ({filteredFailed.length})
               </h3>
             </div>
-            <span className="text-[11px] font-bold text-rose-800 bg-rose-100 px-2 py-0.5 rounded-md font-mono">
+            <Badge variant="destructive" className="font-mono">
               Needs another call
-            </span>
+            </Badge>
           </div>
 
           <div className="p-4">
             {filteredFailed.length === 0 ? (
-              <div className="py-8 text-center text-slate-400">
-                <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-emerald-400" />
-                <p className="text-xs font-semibold text-slate-600">No failed calls.</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+              <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<CheckCircle2 />
+</EmptyMedia>
+<EmptyTitle>No failed calls.</EmptyTitle>
+<EmptyDescription>
                   Unanswered calls appear here.
-                </p>
-              </div>
+                </EmptyDescription>
+</EmptyHeader>
+</Empty>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider">
-                    <tr>
-                      <th className="py-2.5 px-3">Order ID</th>
-                      <th className="py-2.5 px-3">Customer Phone</th>
-                      <th className="py-2.5 px-3">Failure Reason / State</th>
-                      <th className="py-2.5 px-3">Attempts & Timer</th>
-                      <th className="py-2.5 px-3 text-right">Manual Action Controls</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Order ID</TableHead>
+                      <TableHead>Customer Phone</TableHead>
+                      <TableHead>Failure Reason / State</TableHead>
+                      <TableHead>Attempts & Timer</TableHead>
+                      <TableHead className="text-right">Manual Action Controls</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {paginatedFailed.map((item) => (
-                      <tr key={item.orderId} className="hover:bg-rose-50/40 transition-colors">
-                        <td className="py-3 px-3 font-mono font-bold">
-                          <div className="text-slate-900">{item.orderId}</div>
-                          <div className="text-[#008080] font-sans font-extrabold text-[11px]">
+                      <TableRow key={item.orderId}>
+                        <TableCell className="font-mono font-bold whitespace-normal">
+                          <div className="text-foreground">{item.orderId}</div>
+                          <div className="text-primary font-sans font-bold text-2xs">
                             ৳{item.amount.toLocaleString()}
                           </div>
-                        </td>
-                        <td className="py-3 px-3">
-                          <div className="font-semibold text-slate-900">{item.customerName}</div>
-                          <div className="font-mono text-slate-500 text-[11px]">{item.phone}</div>
-                        </td>
-                        <td className="py-3 px-3">
+                        </TableCell>
+                        <TableCell className="whitespace-normal">
+                          <div className="font-semibold text-foreground">{item.customerName}</div>
+                          <div className="font-mono text-muted-foreground text-2xs">{item.phone}</div>
+                        </TableCell>
+                        <TableCell className="whitespace-normal">
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold text-2xs ${
                               item.ivr_status === 'manual_review_needed'
-                                ? 'bg-amber-100 text-amber-900 border border-amber-300 font-black animate-pulse'
-                                : 'bg-rose-100 text-rose-800 border border-rose-200'
+                                ? 'bg-warning/14 text-warning border border-warning/30 font-bold animate-pulse'
+                                : 'bg-destructive/14 text-destructive border border-destructive/30'
                             }`}
                           >
                             <AlertTriangle className="w-2.5 h-2.5" />
                             {item.ivr_status.replace(/_/g, ' ').toUpperCase()}
                           </span>
                           {item.notes && (
-                            <p className="text-[10px] text-slate-500 mt-0.5 max-w-xs truncate">
+                            <p className="text-2xs text-muted-foreground mt-0.5 max-w-xs truncate">
                               {item.notes}
                             </p>
                           )}
-                        </td>
-                        <td className="py-3 px-3 font-mono text-[11px]">
-                          <div className="text-slate-700 font-bold">
+                        </TableCell>
+                        <TableCell className="font-mono whitespace-normal">
+                          <div className="text-foreground font-bold">
                             Calls made: {item.attempts}
                           </div>
                           {item.nextRetryAt && (
-                            <div className="text-amber-700 text-[10px] font-bold">
+                            <div className="text-warning text-2xs font-bold">
                               Next: {new Date(item.nextRetryAt).toLocaleTimeString()}
                             </div>
                           )}
-                        </td>
-                        <td className="py-3 px-3 text-right">
+                        </TableCell>
+                        <TableCell className="text-right whitespace-normal">
                           {canEdit ? (
                             <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => handleManualConfirm(item.orderId)}
                                 disabled={actionLoadingId === item.orderId}
-                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                                size="sm"
                                 title="Manually confirm order"
                               >
                                 Confirmed
-                              </button>
-                              <button
+                              </Button>
+                              <Button
                                 type="button"
                                 onClick={() => handleManualCancel(item.orderId)}
                                 disabled={actionLoadingId === item.orderId}
-                                className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                                variant="destructive" size="sm"
                                 title="Cancel order"
                               >
                                 Cancelled
-                              </button>
-                              <button
+                              </Button>
+                              <Button
                                 type="button"
                                 onClick={() => (canCall ? handleCallCustomer(item.orderId) : handleManualRetry(item.orderId))}
                                 disabled={actionLoadingId === item.orderId}
-                                className="px-2.5 py-1 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50 flex items-center gap-1"
+                                size="sm"
                               >
-                                <RotateCcw className="w-3 h-3" />
+                                <RotateCcw data-icon="inline-start" />
                                 <span>{canCall ? 'Call again' : 'Back to list'}</span>
-                              </button>
+                              </Button>
                             </div>
                           ) : (
-                            <span className="text-[11px] font-semibold text-slate-400">View Only</span>
+                            <span className="text-2xs font-semibold text-muted-foreground">View Only</span>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
           </div>
@@ -829,54 +841,54 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
 
       {/* SECTION D: RECENTLY CONFIRMED CALLS */}
       {(activeTab === 'all' || activeTab === 'confirmed') && filteredConfirmed.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-            <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+        <Card className="block overflow-hidden gap-0 py-0">
+          <div className="p-4 bg-muted border-b border-border flex items-center justify-between">
+            <h3 className="text-sm font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-success" />
               Confirmed Orders Log ({filteredConfirmed.length})
             </h3>
-            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md font-mono">
+            <Badge variant="success" className="font-mono">
               Confirmed by phone or by staff
-            </span>
+            </Badge>
           </div>
 
           <div className="p-4 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider">
-                <tr>
-                  <th className="py-2 px-3">Order ID</th>
-                  <th className="py-2 px-3">Customer & Phone</th>
-                  <th className="py-2 px-3">Amount</th>
-                  <th className="py-2 px-3">Verification Details</th>
-                  <th className="py-2 px-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Order ID</TableHead>
+                  <TableHead>Customer & Phone</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead>Verification Details</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {paginatedConfirmed.map((item) => (
-                  <tr key={item.orderId} className="hover:bg-slate-50 transition-colors">
-                    <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
+                  <TableRow key={item.orderId}>
+                    <TableCell className="font-mono font-bold text-foreground whitespace-normal">
                       {item.orderId}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <div className="font-semibold text-slate-900">{item.customerName}</div>
-                      <div className="font-mono text-slate-400 text-[11px]">{item.phone}</div>
-                    </td>
-                    <td className="py-2.5 px-3 font-mono font-bold text-[#008080]">
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
+                      <div className="font-semibold text-foreground">{item.customerName}</div>
+                      <div className="font-mono text-muted-foreground text-2xs">{item.phone}</div>
+                    </TableCell>
+                    <TableCell className="font-mono font-bold text-primary whitespace-normal">
                       ৳{item.amount.toLocaleString()}
-                    </td>
-                    <td className="py-2.5 px-3 text-slate-600 text-[11px]">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground whitespace-normal">
                       {item.notes || '—'}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
+                      <Badge variant="success" >
                         <CheckCircle2 className="w-3 h-3" />
                         CONFIRMED
-                      </span>
-                    </td>
-                  </tr>
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
           <PaginationControl
             page={confirmedPagination.page}
@@ -888,7 +900,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
             itemLabel="confirmed calls"
             hideWhenEmpty
           />
-        </div>
+        </Card>
       )}
     </div>
   );

@@ -26,6 +26,7 @@ import {
   normalizeCommissionFreeDuration,
   normalizeCommissionFreeUnit,
 } from '../utils/commissionFree';
+import type { OrderRecord, SellerRecord } from './adminApi';
 
 export interface CommissionAuditLogItem {
   id: string;
@@ -140,7 +141,7 @@ export interface CommissionOrderItem {
   cod_commission_amount: number;
   total_deduction: number;
   seller_earnings: number;
-  status: 'completed' | 'delivered' | 'processing' | 'shipped';
+  status: string;
 }
 
 export interface CommissionReportSummary {
@@ -257,198 +258,57 @@ export const DEFAULT_COMMISSION_CONFIG: CommissionSettingsConfig = {
     },
   ],
 
-  seller_commissions: [
-    {
-      seller_id: 'usr_demo_seller',
-      seller_name: 'Elena Rostova',
-      store_name: 'Artisan Haven Studio',
-      shop_id: 'RTL-10024',
-      business_type: 'Retailer',
-      seller_commission_percent: 4.0,
-      seller_commission_active: true,
-      updated_at: '2026-09-28T09:00:00.000Z',
-    },
-    {
-      seller_id: 'usr_pending_seller_1',
-      seller_name: 'Marcus Vance',
-      store_name: 'GreenWorks Woodcraft',
-      shop_id: 'WHS-10085',
-      business_type: 'Wholesaler',
-      seller_commission_percent: 2.0,
-      seller_commission_active: true,
-      updated_at: '2026-09-28T09:00:00.000Z',
-    },
-    {
-      seller_id: 'usr_seller_tokyo',
-      seller_name: 'Kenji Takahashi',
-      store_name: 'Tokyo Tech Direct',
-      shop_id: 'IMP-10012',
-      business_type: 'Importer',
-      seller_commission_percent: 1.8,
-      seller_commission_active: true,
-      updated_at: '2026-09-28T09:00:00.000Z',
-    },
-  ],
+  seller_commissions: [],
 
   updated_at: '2026-09-28T10:00:00.000Z',
 };
 
-// Seed realistic order history for commission reporting across daily, weekly, monthly
-function generateSeedCommissionOrders(config: CommissionSettingsConfig): CommissionOrderItem[] {
-  const now = Date.now();
-  const DAY_MS = 24 * 60 * 60 * 1000;
+const SELLER_TYPES = { wholesale: 'Wholesaler', import: 'Importer', retail: 'Retailer' } as const;
 
-  const sampleEntries = [
+/** Turns a real order into a report row. Uses the commission saved with the order when there is one. */
+function toCommissionOrder(order: OrderRecord & Record<string, any>, sellers: SellerRecord[], config: CommissionSettingsConfig): CommissionOrderItem {
+  const item: any = order.items?.[0] || {};
+  const seller = sellers.find((s) => s.id === item.seller_id);
+  const segment = String(order.order_segment || item.segment || '').toLowerCase();
+  const sellerType =
+    SELLER_TYPES[segment as keyof typeof SELLER_TYPES] || (seller?.business_type as CommissionOrderItem['seller_type']) || 'Retailer';
+  const saleAmount = Number(order.sale_amount ?? Math.max(0, Number(order.total_amount || 0) - Number(order.shipping_cost || 0)));
+  const isCod = Boolean(order.is_cod);
+  const calc = commissionService.calculateCommission(
     {
-      id: 'ord_com_101',
-      order_number: 'ORD-2026-901',
-      daysAgo: 0.2, // Today
-      buyer_name: 'Alex Merchant',
-      seller_id: 'usr_demo_seller',
-      seller_name: 'Elena Rostova',
-      shop_id: 'RTL-10024',
-      seller_type: 'Retailer' as const,
-      category_name: 'Ceramics & Handcrafts',
-      sale_amount: 8500,
-      is_cod: true,
-      status: 'delivered' as const,
+      sale_amount: saleAmount,
+      seller_id: item.seller_id || '',
+      seller_type: sellerType,
+      category_name: item.category,
+      is_cod: isCod,
+      seller_commission_free_start_at: seller?.commission_free_start_at,
+      seller_commission_free_end_at: seller?.commission_free_end_at,
     },
-    {
-      id: 'ord_com_102',
-      order_number: 'ORD-2026-902',
-      daysAgo: 0.5, // Today
-      buyer_name: 'Tasnim Ahmed',
-      seller_id: 'usr_seller_tokyo',
-      seller_name: 'Kenji Takahashi',
-      shop_id: 'IMP-10012',
-      seller_type: 'Importer' as const,
-      category_name: 'Electronics & Tech',
-      sale_amount: 45000,
-      is_cod: false,
-      status: 'completed' as const,
-    },
-    {
-      id: 'ord_com_103',
-      order_number: 'ORD-2026-903',
-      daysAgo: 2, // Last 7 days
-      buyer_name: 'Rahim Chowdhury',
-      seller_id: 'usr_pending_seller_1',
-      seller_name: 'Marcus Vance',
-      shop_id: 'WHS-10085',
-      seller_type: 'Wholesaler' as const,
-      category_name: 'Home & Living',
-      sale_amount: 32000,
-      is_cod: true,
-      status: 'completed' as const,
-    },
-    {
-      id: 'ord_com_104',
-      order_number: 'ORD-2026-904',
-      daysAgo: 4, // Last 7 days
-      buyer_name: 'Sadia Jahan',
-      seller_id: 'usr_demo_seller',
-      seller_name: 'Elena Rostova',
-      shop_id: 'RTL-10024',
-      seller_type: 'Retailer' as const,
-      category_name: 'Fashion & Apparel',
-      sale_amount: 6200,
-      is_cod: true,
-      status: 'delivered' as const,
-    },
-    {
-      id: 'ord_com_105',
-      order_number: 'ORD-2026-905',
-      daysAgo: 6, // Last 7 days
-      buyer_name: 'Mahmudul Hasan',
-      seller_id: 'usr_seller_generic_1',
-      seller_name: 'Aarong Fabric Works',
-      shop_id: 'RTL-10055',
-      seller_type: 'Retailer' as const,
-      category_name: 'Fashion & Apparel',
-      sale_amount: 14500,
-      is_cod: true,
-      status: 'completed' as const,
-    },
-    {
-      id: 'ord_com_106',
-      order_number: 'ORD-2026-906',
-      daysAgo: 12, // This month
-      buyer_name: 'Farhana Kabir',
-      seller_id: 'usr_seller_generic_2',
-      seller_name: 'Cosmo Glow Beauty',
-      shop_id: 'RTL-10092',
-      seller_type: 'Retailer' as const,
-      category_name: 'Cosmetics & Beauty',
-      sale_amount: 9800,
-      is_cod: true,
-      status: 'completed' as const,
-    },
-    {
-      id: 'ord_com_107',
-      order_number: 'ORD-2026-907',
-      daysAgo: 18, // This month
-      buyer_name: 'Nayeem Islam',
-      seller_id: 'usr_seller_tokyo',
-      seller_name: 'Kenji Takahashi',
-      shop_id: 'IMP-10012',
-      seller_type: 'Importer' as const,
-      category_name: 'Electronics & Tech',
-      sale_amount: 68000,
-      is_cod: false,
-      status: 'completed' as const,
-    },
-    {
-      id: 'ord_com_108',
-      order_number: 'ORD-2026-908',
-      daysAgo: 25, // This month
-      buyer_name: 'Tamim Iqbal',
-      seller_id: 'usr_pending_seller_1',
-      seller_name: 'Marcus Vance',
-      shop_id: 'WHS-10085',
-      seller_type: 'Wholesaler' as const,
-      category_name: 'Home & Living',
-      sale_amount: 54000,
-      is_cod: true,
-      status: 'completed' as const,
-    },
-  ];
-
-  return sampleEntries.map((entry) => {
-    const calc = commissionService.calculateCommission(
-      {
-        sale_amount: entry.sale_amount,
-        seller_id: entry.seller_id,
-        seller_type: entry.seller_type,
-        category_name: entry.category_name,
-        is_cod: entry.is_cod,
-      },
-      config
-    );
-
-    const createdAt = new Date(now - entry.daysAgo * DAY_MS).toISOString();
-
-    return {
-      id: entry.id,
-      order_number: entry.order_number,
-      created_at: createdAt,
-      buyer_name: entry.buyer_name,
-      seller_id: entry.seller_id,
-      seller_name: entry.seller_name,
-      shop_id: entry.shop_id,
-      seller_type: entry.seller_type,
-      category_name: entry.category_name,
-      sale_amount: entry.sale_amount,
-      is_cod: entry.is_cod,
-      marketplace_commission_type: calc.marketplace_commission_type,
-      marketplace_commission_percent: calc.marketplace_commission_percent,
-      marketplace_commission_amount: calc.marketplace_commission_amount,
-      cod_fee: calc.cod_fee,
-      cod_commission_amount: calc.cod_commission_amount,
-      total_deduction: calc.total_commission_deduction,
-      seller_earnings: calc.seller_earnings,
-      status: entry.status,
-    };
-  });
+    config
+  );
+  const commission = Number(order.marketplace_commission_amount ?? calc.marketplace_commission_amount);
+  const codCommission = Number(order.cod_commission_amount ?? calc.cod_commission_amount);
+  return {
+    id: order.id,
+    order_number: order.id,
+    created_at: order.created_at,
+    buyer_name: order.buyer_name || '',
+    seller_id: item.seller_id || '',
+    seller_name: item.seller_name || seller?.store_name || seller?.name || '',
+    shop_id: item.shop_id || seller?.shop_id || '',
+    seller_type: sellerType,
+    category_name: item.category || 'Not set',
+    sale_amount: saleAmount,
+    is_cod: isCod,
+    marketplace_commission_type: order.marketplace_commission_type || calc.marketplace_commission_type,
+    marketplace_commission_percent: Number(order.marketplace_commission_percent ?? calc.marketplace_commission_percent),
+    marketplace_commission_amount: commission,
+    cod_fee: Number(order.cod_fee ?? calc.cod_fee),
+    cod_commission_amount: codCommission,
+    total_deduction: Math.round((commission + codCommission) * 100) / 100,
+    seller_earnings: Number(order.seller_earnings ?? calc.seller_earnings),
+    status: order.status,
+  };
 }
 
 export const commissionService = {
@@ -855,11 +715,15 @@ export const commissionService = {
    * Filter types: 'daily' | 'weekly' | 'monthly' | 'custom'
    */
   getCommissionReport(
+    orders: OrderRecord[],
+    sellers: SellerRecord[],
     dateFilter: 'daily' | 'weekly' | 'monthly' | 'custom' = 'monthly',
     customRange?: { startDate: string; endDate: string }
   ): CommissionReportSummary {
     const config = this.getSettings();
-    const allOrders = generateSeedCommissionOrders(config);
+    const allOrders = orders
+      .filter((order) => !['cancelled', 'rejected', 'returned', 'rto'].includes(String(order.status).toLowerCase()))
+      .map((order) => toCommissionOrder(order, sellers, config));
 
     const now = new Date();
     let startTime = 0;

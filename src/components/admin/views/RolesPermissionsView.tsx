@@ -21,6 +21,13 @@ import {
   ALL_GRANULAR_PERMISSION_KEYS,
   hasModuleActionPermission,
 } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Label } from '../../ui/label';
 
 interface RolesPermissionsViewProps {
   onShowToast: (msg: string) => void;
@@ -186,84 +193,75 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <Card className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-visible">
         <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-xl bg-[#008080]/10 border border-[#008080]/20 flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-6 h-6 text-[#008080]" />
+          <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-6 h-6 text-primary" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">
+            <h2 className="text-lg font-bold text-foreground tracking-tight">
               Roles & Permissions
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Define reusable access roles across all 35 dashboard modules, 31 overview cards, and 10 analytics reports.
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
-            <button
+          <div className="inline-flex rounded-xl bg-muted p-1 border border-border">
+            <Button
               type="button"
               onClick={() => setActiveTab('roles')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                activeTab === 'roles'
-                  ? 'bg-white text-[#008080] shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              variant={activeTab === 'roles' ? 'outline' : 'ghost'} size="sm"
             >
               Roles ({roles.length})
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={() => setActiveTab('audit')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
-                activeTab === 'audit'
-                  ? 'bg-white text-[#008080] shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              variant={activeTab === 'audit' ? 'outline' : 'ghost'} size="sm"
             >
-              <History className="w-3.5 h-3.5" />
+              <History data-icon="inline-start" />
               Role Audit Log
-            </button>
+            </Button>
           </div>
 
           {canCreate && (
-            <button
+            <Button
               type="button"
               onClick={openCreateModal}
-              className="px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
+              <Plus data-icon="inline-start" />
               Create Custom Role
-            </button>
+            </Button>
           )}
         </div>
-      </div>
+      </Card>
 
       {activeTab === 'roles' ? (
         <div className="space-y-4">
           {/* Search Bar */}
-          <div className="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-3">
+          <Card className="p-3 flex items-center justify-between gap-3 flex-row overflow-visible">
             <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-              <input
+              <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5" />
+              <Input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search roles by name or description..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#008080]"
+                className="pl-9"
               />
             </div>
-            <div className="text-xs text-slate-500 font-medium hidden sm:block">
-              Showing <span className="font-bold text-slate-800">{filteredRoles.length}</span> roles
+            <div className="text-xs text-muted-foreground font-medium hidden sm:block">
+              Showing <span className="font-bold text-foreground">{filteredRoles.length}</span> roles
             </div>
-          </div>
+          </Card>
 
           {loading ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-xs text-slate-500">
+            <Card className="block p-12 text-center text-xs text-muted-foreground gap-0 overflow-visible">
               Loading roles and permissions...
-            </div>
+            </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {filteredRoles.map((role) => {
@@ -271,60 +269,60 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
                 return (
                   <div
                     key={role.id}
-                    className={`bg-white rounded-2xl border p-5 flex flex-col justify-between gap-4 shadow-2xs transition-all ${
+                    className={`bg-card rounded-2xl border p-5 flex flex-col justify-between gap-4 shadow-2xs transition-all ${
                       role.is_system_protected
-                        ? 'border-[#008080]/40 bg-gradient-to-br from-teal-50/40 to-white'
-                        : 'border-slate-200 hover:border-[#008080]/40'
+                        ? 'border-primary/40 bg-gradient-to-br from-primary/5 to-card'
+                        : 'border-border hover:border-primary/40'
                     }`}
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <h3 className="text-sm font-extrabold text-slate-900 truncate flex items-center gap-1.5">
+                          <h3 className="text-sm font-bold text-foreground truncate flex items-center gap-1.5">
                             {role.is_system_protected && (
-                              <Lock className="w-3.5 h-3.5 text-[#008080] shrink-0" />
+                              <Lock className="w-3.5 h-3.5 text-primary shrink-0" />
                             )}
                             <span>{role.name}</span>
                           </h3>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
                           {role.is_system_protected ? (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#008080] text-white">
+                            <Badge >
                               System Protected
-                            </span>
+                            </Badge>
                           ) : role.is_template ? (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-50 text-[#008080] border border-[#008080]/20">
+                            <Badge variant="soft" >
                               Starter Template
-                            </span>
+                            </Badge>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                            <Badge variant="secondary" >
                               Custom Role
-                            </span>
+                            </Badge>
                           )}
                         </div>
                       </div>
 
-                      <p className="text-xs text-slate-600 leading-relaxed min-h-[34px]">
+                      <p className="text-xs text-muted-foreground leading-relaxed min-h-[34px]">
                         {role.description || 'No description provided.'}
                       </p>
 
-                      <div className="flex items-center gap-3 pt-1 text-[11px] text-slate-600">
-                        <span className="inline-flex items-center gap-1 font-semibold bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#008080]" />
+                      <div className="flex items-center gap-3 pt-1 text-2xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1 font-semibold bg-muted px-2 py-1 rounded-lg border border-border">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-primary" />
                           {permCount} / {ALL_GRANULAR_PERMISSION_KEYS.length} permissions
                         </span>
-                        <span className="inline-flex items-center gap-1 font-semibold bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
-                          <Users className="w-3.5 h-3.5 text-slate-500" />
+                        <span className="inline-flex items-center gap-1 font-semibold bg-muted px-2 py-1 rounded-lg border border-border">
+                          <Users className="w-3.5 h-3.5 text-muted-foreground" />
                           {role.employee_count} staff
                         </span>
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                      <button
+                    <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2">
+                      <Button
                         type="button"
                         onClick={() => openEditModal(role, role.is_system_protected || !canEdit)}
-                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-[#008080] bg-teal-50 hover:bg-teal-100 border border-[#008080]/20 flex items-center gap-1 cursor-pointer"
+                        variant="outline" size="sm"
                       >
                         {role.is_system_protected || !canEdit ? (
                           <>
@@ -337,30 +335,30 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
                             Edit Role
                           </>
                         )}
-                      </button>
+                      </Button>
 
                       <div className="flex items-center gap-1.5">
                         {canCreate && (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => handleDuplicateRole(role)}
-                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 flex items-center gap-1 cursor-pointer"
+                            variant="outline" size="sm"
                             title="Duplicate this role into a new custom template"
                           >
-                            <Copy className="w-3.5 h-3.5" />
+                            <Copy data-icon="inline-start" />
                             Duplicate
-                          </button>
+                          </Button>
                         )}
                         {!role.is_system_protected && canDelete && (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => setDeleteTarget(role)}
-                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 flex items-center gap-1 cursor-pointer"
+                            variant="destructive" size="sm"
                             title="Delete role"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 data-icon="inline-start" />
                             Delete
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -371,88 +369,93 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
           )}
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-            <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+        <Card className="block overflow-hidden gap-0 py-0">
+          <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
               Role & Permission Change History
             </h3>
-            <span className="text-[11px] text-slate-500">{auditLogs.length} entries</span>
+            <span className="text-2xs text-muted-foreground">{auditLogs.length} entries</span>
           </div>
           {auditLogs.length === 0 ? (
-            <div className="p-10 text-center text-xs text-slate-400">
+            <div className="p-10 text-center text-xs text-muted-foreground">
               No role audit events recorded yet.
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
-                    <th className="px-4 py-3">Timestamp</th>
-                    <th className="px-4 py-3">Actor</th>
-                    <th className="px-4 py-3">Action</th>
-                    <th className="px-4 py-3">Target</th>
-                    <th className="px-4 py-3">Reason / Details</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Timestamp</TableHead>
+                    <TableHead>Actor</TableHead>
+                    <TableHead>Action</TableHead>
+                    <TableHead>Target</TableHead>
+                    <TableHead>Reason / Details</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {auditLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
+                    <TableRow key={log.id}>
+                      <TableCell className="text-muted-foreground whitespace-nowrap">
                         {new Date(log.created_at).toLocaleString()}
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-slate-800">
+                      </TableCell>
+                      <TableCell className="font-semibold text-foreground whitespace-normal">
                         {log.actor_name || log.actor_email || 'System'}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="px-2 py-0.5 rounded bg-teal-50 text-[#008080] font-bold text-[10px] border border-[#008080]/20">
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        <Badge variant="soft" >
                           {log.action_type}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-slate-700 font-medium">
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-foreground font-medium whitespace-normal">
                         {log.target_name || log.target_employee_id || '-'}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">
+                      </TableCell>
+                      <TableCell className="text-muted-foreground whitespace-normal">
                         {log.reason || '-'}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {/* Create / Edit Role Modal */}
       {editorOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
-            <div className="px-5 py-4 bg-[#008080] text-white flex items-center justify-between shrink-0">
+        <Dialog open onOpenChange={(open) => !open && setEditorOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="p-0 sm:max-w-5xl max-h-[92vh] flex flex-col overflow-hidden gap-0"
+          >
+            <div className="px-5 py-4 bg-brand-accent text-brand-foreground flex items-center justify-between shrink-0">
               <div>
-                <h3 className="text-sm font-extrabold">
+                <DialogTitle className="text-sm font-bold">
                   {editorReadOnly
                     ? `View Role: ${editingRole?.name}`
                     : editingRole
                     ? `Edit Role: ${editingRole.name}`
                     : 'Create New Custom Role'}
-                </h3>
-                <p className="text-[11px] text-teal-100">
+                </DialogTitle>
+                <p className="text-2xs text-brand-foreground/90">
                   Every sidebar module, action, overview card, and analytics report is independently configurable.
                 </p>
               </div>
-              <button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setEditorOpen(false)}
-                className="p-1.5 rounded-lg text-teal-100 hover:text-white hover:bg-white/10 cursor-pointer"
+                variant="ghost" size="icon-sm"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <form onSubmit={handleSaveRole} className="flex-1 overflow-y-auto p-5 space-y-4">
               {editorReadOnly && editingRole?.is_system_protected && (
-                <div className="p-3 rounded-xl bg-teal-50 border border-[#008080]/30 text-xs text-teal-900 flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-[#008080] shrink-0" />
+                <div className="p-3 rounded-xl bg-primary/8 border border-primary/30 text-xs text-primary flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-primary shrink-0" />
                   <span>
                     The <strong>Super Admin</strong> role is system-protected and cannot be modified or deleted. Use Duplicate if you want to create a customized derivative role.
                   </span>
@@ -461,30 +464,28 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <Label htmlFor="roles-permissions-role-name" className="block text-xs font-bold text-foreground mb-1">
                     Role Name *
-                  </label>
-                  <input
+                  </Label>
+                  <Input id="roles-permissions-role-name"
                     type="text"
                     required
                     disabled={editorReadOnly}
                     value={roleName}
                     onChange={(e) => setRoleName(e.target.value)}
                     placeholder="e.g. Regional Order Coordinator"
-                    className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] disabled:bg-slate-50"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-foreground mb-1">
                     Description
                   </label>
-                  <input
+                  <Input
                     type="text"
                     disabled={editorReadOnly}
                     value={roleDescription}
                     onChange={(e) => setRoleDescription(e.target.value)}
                     placeholder="Brief description of responsibilities..."
-                    className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] disabled:bg-slate-50"
                   />
                 </div>
               </div>
@@ -496,40 +497,44 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
                 onChange={setSelectedPermissions}
               />
 
-              <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2 sticky bottom-0 bg-white py-2">
-                <button
+              <div className="pt-3 border-t border-border flex items-center justify-end gap-2 sticky bottom-0 bg-card py-2">
+                <Button
                   type="button"
                   onClick={() => setEditorOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                  variant="secondary"
                 >
                   {editorReadOnly ? 'Close' : 'Cancel'}
-                </button>
+                </Button>
                 {!editorReadOnly && (
-                  <button
+                  <Button
                     type="submit"
                     disabled={saving}
-                    className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] disabled:opacity-50 cursor-pointer"
                   >
                     {saving ? 'Saving...' : editingRole ? 'Save Role Changes' : 'Create Role'}
-                  </button>
+                  </Button>
                 )}
               </div>
             </form>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+        <Dialog open onOpenChange={(open) => !open && setDeleteTarget(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-md p-6 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center shrink-0">
-                <AlertCircle className="w-5 h-5 text-rose-600" />
+              <div className="w-10 h-10 rounded-xl bg-destructive/8 border border-destructive/30 flex items-center justify-center shrink-0">
+                <AlertCircle className="w-5 h-5 text-destructive" />
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">Delete Role?</h3>
-                <p className="text-xs text-slate-600 mt-1">
+                <DialogTitle className="text-sm font-bold text-foreground">Delete Role?</DialogTitle>
+                <p className="text-xs text-muted-foreground mt-1">
                   Are you sure you want to delete <strong>{deleteTarget.name}</strong>?
                   {deleteTarget.employee_count > 0
                     ? ` This role currently has ${deleteTarget.employee_count} assigned staff member(s) and must be unassigned first.`
@@ -538,24 +543,24 @@ export const RolesPermissionsView: React.FC<RolesPermissionsViewProps> = ({ onSh
               </div>
             </div>
             <div className="flex items-center justify-end gap-2 pt-2">
-              <button
+              <Button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                variant="secondary"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={deleting || deleteTarget.employee_count > 0}
                 onClick={handleConfirmDelete}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                variant="destructive"
               >
                 {deleting ? 'Deleting...' : 'Delete Role'}
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

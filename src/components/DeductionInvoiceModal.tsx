@@ -2,6 +2,8 @@ import React, { useRef } from 'react';
 import { X, Printer, Download, FileText, CheckCircle2, AlertTriangle, RotateCcw } from 'lucide-react';
 import { DeductionInvoiceDto } from '../services/deductionApi';
 import { useSiteBranding } from '../hooks/useSiteBranding';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { Button } from './ui/button';
 
 interface DeductionInvoiceModalProps {
   invoice: DeductionInvoiceDto | null;
@@ -73,56 +75,61 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
     : 'Paid from Balance';
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto print:bg-white print:p-0">
-      <div className="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden my-auto print:shadow-none print:border-0">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        onInteractOutside={(e) => e.preventDefault()}
+        className="block p-0 sm:max-w-3xl print:shadow-none print:border-0 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      >
         {/* Top Action Bar (hidden during print) */}
-        <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 print:hidden">
+        <div className="px-6 py-4 bg-muted border-b border-border flex items-center justify-between gap-3 print:hidden">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#008080]/10 text-[#008080] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
               <FileText className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900">{invoice.invoiceNumber}</h3>
-              <p className="text-[11px] text-slate-500">Official Financial Document • AR Market BD</p>
+              <DialogTitle className="text-sm font-bold text-foreground">{invoice.invoiceNumber}</DialogTitle>
+              <p className="text-2xs text-muted-foreground">Official Financial Document • AR Market BD</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             {canDownload && (
               <>
-                <button
+                <Button variant="plain" size="plain"
                   type="button"
                   onClick={handlePrint}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-card border border-border hover:bg-muted text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   Print
-                </button>
-                <button
+                </Button>
+                <Button variant="plain" size="plain"
                   type="button"
                   onClick={handleDownloadPdf}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Download PDF
-                </button>
+                </Button>
               </>
             )}
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 cursor-pointer"
+              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer"
               aria-label="Close invoice"
             >
               <X className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
         </div>
 
         {/* Printable Document Content */}
-        <div ref={printAreaRef} className="p-6 sm:p-8 space-y-6 bg-white text-slate-800">
+        <div ref={printAreaRef} className="light p-6 sm:p-8 space-y-6 bg-card text-foreground">
           {/* Header Branding */}
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-slate-200">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-border">
             <div className="space-y-1.5">
               {brandLogo ? (
                 <img
@@ -133,82 +140,82 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
                 />
               ) : (
                 <div className="flex items-center gap-2">
-                  <div className="w-9 h-9 rounded-xl bg-[#008080] text-white font-black text-sm flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground font-bold text-sm flex items-center justify-center">
                     AR
                   </div>
-                  <span className="text-lg font-extrabold text-slate-900 tracking-tight">AR Market BD</span>
+                  <span className="text-lg font-bold text-foreground tracking-tight">AR Market BD</span>
                 </div>
               )}
-              <p className="text-xs text-slate-500">Marketplace Financial Governance &amp; Seller Ledger</p>
+              <p className="text-xs text-muted-foreground">Marketplace Financial Governance &amp; Seller Ledger</p>
             </div>
 
             <div className="sm:text-right space-y-1">
-              <p className="text-[11px] font-black uppercase tracking-wider text-[#008080]">{docTitle}</p>
-              <p className="text-base font-extrabold text-slate-900 font-mono">{invoice.invoiceNumber}</p>
-              <p className="text-xs text-slate-500">
+              <p className="text-2xs font-bold uppercase tracking-wider text-primary">{docTitle}</p>
+              <p className="text-base font-bold text-foreground font-mono">{invoice.invoiceNumber}</p>
+              <p className="text-xs text-muted-foreground">
                 Issued: {new Date(invoice.createdAt).toLocaleString('en-GB')}
               </p>
               <div className="inline-flex items-center gap-1.5 text-xs font-bold pt-1">
                 {isReversal ? (
-                  <RotateCcw className="w-3.5 h-3.5 text-slate-600" />
+                  <RotateCcw className="w-3.5 h-3.5 text-muted-foreground" />
                 ) : statusBadge === 'Outstanding Due' || statusBadge === 'Partially Deducted' ? (
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                  <AlertTriangle className="w-3.5 h-3.5 text-warning" />
                 ) : (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-success" />
                 )}
-                <span className="text-slate-800">Status: {statusBadge}</span>
+                <span className="text-foreground">Status: {statusBadge}</span>
               </div>
             </div>
           </div>
 
           {/* Seller & Metadata Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-slate-50/70 p-4 rounded-xl border border-slate-200/80">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-muted p-4 rounded-xl border border-border">
             <div className="space-y-1">
-              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Seller Account Details</p>
-              <p className="text-sm font-bold text-slate-900">{seller.storeName || seller.name || invoice.sellerName}</p>
-              <p className="text-xs text-slate-600">Owner: {seller.name || invoice.sellerName}</p>
-              <p className="text-xs text-slate-600 font-mono">
+              <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Seller Account Details</p>
+              <p className="text-sm font-bold text-foreground">{seller.storeName || seller.name || invoice.sellerName}</p>
+              <p className="text-xs text-muted-foreground">Owner: {seller.name || invoice.sellerName}</p>
+              <p className="text-xs text-muted-foreground font-mono">
                 Seller ID: {seller.shopId || invoice.sellerShopId || invoice.sellerId}
               </p>
-              {seller.type && <p className="text-xs text-slate-500">Business Type: {seller.type}</p>}
+              {seller.type && <p className="text-xs text-muted-foreground">Business Type: {seller.type}</p>}
               {(seller.email || seller.phone) && (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   {seller.phone} {seller.email ? `• ${seller.email}` : ''}
                 </p>
               )}
             </div>
 
             <div className="space-y-1 sm:text-right">
-              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Transaction Reference</p>
+              <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Transaction Reference</p>
               {details.transactionId && (
-                <p className="text-xs text-slate-700 font-mono">
+                <p className="text-xs text-foreground font-mono">
                   Transaction ID: <span className="font-bold">{details.transactionId}</span>
                 </p>
               )}
               {details.adjustmentCode && (
-                <p className="text-xs text-slate-700 font-mono">
+                <p className="text-xs text-foreground font-mono">
                   Adjustment Code: <span className="font-bold">{details.adjustmentCode}</span>
                 </p>
               )}
               {details.originalInvoiceNumber && (
-                <p className="text-xs text-slate-700 font-mono">
+                <p className="text-xs text-foreground font-mono">
                   Original Invoice: <span className="font-bold">{details.originalInvoiceNumber}</span>
                 </p>
               )}
-              <p className="text-xs text-slate-700 capitalize">
+              <p className="text-xs text-foreground capitalize">
                 Type: <span className="font-semibold">{details.deductionType || invoice.invoiceType.replace('_', ' ')}</span>
               </p>
               {(details.settingName || details.category) && (
-                <p className="text-xs text-slate-700">
+                <p className="text-xs text-foreground">
                   Rule / Category: <span className="font-semibold">{details.settingName || details.category}</span>
                 </p>
               )}
               {(details.relatedOrderId || details.sourceOrderId) && (
-                <p className="text-xs text-slate-700 font-mono">
+                <p className="text-xs text-foreground font-mono">
                   Related Order: <span className="font-bold">#{details.relatedOrderId || details.sourceOrderId}</span>
                 </p>
               )}
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Processed By: {details.createdBy || details.reversedBy || 'System'}
               </p>
             </div>
@@ -216,58 +223,58 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
 
           {/* Reason / Narrative */}
           {(details.reason || details.description || details.note) && (
-            <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-1.5">
-              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+            <div className="p-4 rounded-xl border border-border bg-card space-y-1.5">
+              <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                 {isReversal ? 'Reversal Reason' : isAdjustment ? 'Adjustment Note' : 'Deduction Reason'}
               </p>
-              <p className="text-xs font-semibold text-slate-800">{details.reason || details.note}</p>
+              <p className="text-xs font-semibold text-foreground">{details.reason || details.note}</p>
               {details.description && (
-                <p className="text-xs text-slate-600">{details.description}</p>
+                <p className="text-xs text-muted-foreground">{details.description}</p>
               )}
               {details.referenceDoc && (
-                <p className="text-[11px] text-slate-500 font-mono">Reference: {details.referenceDoc}</p>
+                <p className="text-2xs text-muted-foreground font-mono">Reference: {details.referenceDoc}</p>
               )}
             </div>
           )}
 
           {/* Financial Breakdown Table */}
           {!isAdjustment && !isReversal && (
-            <div className="border border-slate-200 rounded-xl overflow-hidden">
+            <div className="border border-border rounded-xl overflow-hidden">
               <table className="w-full text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <thead className="bg-muted border-b border-border text-muted-foreground">
                   <tr>
                     <th className="text-left px-4 py-2.5 font-bold">Ledger Breakdown</th>
                     <th className="text-right px-4 py-2.5 font-bold">Amount (BDT)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border">
                   <tr>
-                    <td className="px-4 py-2.5 text-slate-600">Previous Available Balance</td>
+                    <td className="px-4 py-2.5 text-muted-foreground">Previous Available Balance</td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
                       {formatBDT(details.previousBalance)}
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-2.5 text-slate-800 font-semibold">Total Deduction Amount</td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-rose-700">
+                    <td className="px-4 py-2.5 text-foreground font-semibold">Total Deduction Amount</td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-destructive">
                       -{formatBDT(details.totalAmount ?? invoice.amount)}
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-2.5 text-slate-600">Actual Deducted from Available Balance</td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-slate-900">
+                    <td className="px-4 py-2.5 text-muted-foreground">Actual Deducted from Available Balance</td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-foreground">
                       {formatBDT(details.deductedFromBalance)}
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-2.5 text-slate-600">Outstanding Due Created</td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-amber-700">
+                    <td className="px-4 py-2.5 text-muted-foreground">Outstanding Due Created</td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-warning">
                       {formatBDT(details.outstandingCreated)}
                     </td>
                   </tr>
-                  <tr className="bg-teal-50/50">
-                    <td className="px-4 py-3 font-bold text-slate-900">New Available Balance</td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums font-extrabold text-[#008080]">
+                  <tr className="bg-primary/4">
+                    <td className="px-4 py-3 font-bold text-foreground">New Available Balance</td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-primary">
                       {formatBDT(details.newBalance)}
                     </td>
                   </tr>
@@ -277,38 +284,38 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
           )}
 
           {isAdjustment && (
-            <div className="border border-slate-200 rounded-xl overflow-hidden">
+            <div className="border border-border rounded-xl overflow-hidden">
               <table className="w-full text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <thead className="bg-muted border-b border-border text-muted-foreground">
                   <tr>
                     <th className="text-left px-4 py-2.5 font-bold">Outstanding Settlement Summary</th>
                     <th className="text-right px-4 py-2.5 font-bold">Amount (BDT)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border">
                   <tr>
-                    <td className="px-4 py-2.5 text-slate-600">Previous Outstanding Balance</td>
+                    <td className="px-4 py-2.5 text-muted-foreground">Previous Outstanding Balance</td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
                       {formatBDT(details.previousOutstanding)}
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-2.5 text-emerald-700 font-semibold">Adjusted Amount Settled</td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-emerald-700">
+                    <td className="px-4 py-2.5 text-success font-semibold">Adjusted Amount Settled</td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-success">
                       -{formatBDT(details.settleAmount ?? invoice.amount)}
                     </td>
                   </tr>
-                  <tr className="bg-teal-50/50">
-                    <td className="px-4 py-3 font-bold text-slate-900">Remaining Outstanding Balance</td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums font-extrabold text-[#008080]">
+                  <tr className="bg-primary/4">
+                    <td className="px-4 py-3 font-bold text-foreground">Remaining Outstanding Balance</td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-primary">
                       {formatBDT(details.remainingOutstanding)}
                     </td>
                   </tr>
                 </tbody>
               </table>
               {Array.isArray(details.linkedDeductions) && details.linkedDeductions.length > 0 && (
-                <div className="p-3 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-600">
-                  <span className="font-bold text-slate-700">Applied Against Invoices: </span>
+                <div className="p-3 bg-muted border-t border-border text-2xs text-muted-foreground">
+                  <span className="font-bold text-foreground">Applied Against Invoices: </span>
                   {details.linkedDeductions
                     .map((ld: any) => `${ld.invoiceNumber} (${formatBDT(ld.allocated)})`)
                     .join(', ')}
@@ -318,29 +325,29 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
           )}
 
           {isReversal && (
-            <div className="border border-slate-200 rounded-xl overflow-hidden">
+            <div className="border border-border rounded-xl overflow-hidden">
               <table className="w-full text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <thead className="bg-muted border-b border-border text-muted-foreground">
                   <tr>
                     <th className="text-left px-4 py-2.5 font-bold">Reversal Credit Breakdown</th>
                     <th className="text-right px-4 py-2.5 font-bold">Amount (BDT)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border">
                   <tr>
-                    <td className="px-4 py-2.5 text-slate-700 font-semibold">Original Deduction Reversed</td>
+                    <td className="px-4 py-2.5 text-foreground font-semibold">Original Deduction Reversed</td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold">
                       {formatBDT(details.totalReversedAmount ?? invoice.amount)}
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-2.5 text-emerald-700">Credited Back to Available Balance</td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-emerald-700">
+                    <td className="px-4 py-2.5 text-success">Credited Back to Available Balance</td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-success">
                       +{formatBDT(details.refundedToBalance)}
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-2.5 text-slate-600">Outstanding Balance Waived</td>
+                    <td className="px-4 py-2.5 text-muted-foreground">Outstanding Balance Waived</td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
                       {formatBDT(details.outstandingWaived)}
                     </td>
@@ -351,12 +358,12 @@ export const DeductionInvoiceModal: React.FC<DeductionInvoiceModalProps> = ({
           )}
 
           {/* Footer Note */}
-          <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-400">
+          <div className="pt-4 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-2xs text-muted-foreground">
             <span>System-generated official accounting record • AR Market BD</span>
             <span className="font-mono">Document ID: {invoice.id}</span>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

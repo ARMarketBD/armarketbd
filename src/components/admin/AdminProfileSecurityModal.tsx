@@ -15,6 +15,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { adminApi } from '../../services/adminApi';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Textarea } from '../ui/textarea';
+import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { Label } from '../ui/label';
 
 interface AdminProfileSecurityModalProps {
   isOpen: boolean;
@@ -127,75 +132,72 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="relative w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        onInteractOutside={(e) => e.preventDefault()}
+        className="block p-0 sm:max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-[#004D40] to-[#008080] text-white">
+        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-brand to-brand-accent text-brand-foreground">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-teal-200 border border-white/20">
-              <Shield className="w-5 h-5 text-teal-300" />
+            <div className="w-10 h-10 rounded-xl bg-brand-foreground/10 flex items-center justify-center text-brand-foreground/80 border border-brand-foreground/20">
+              <Shield className="w-5 h-5 text-brand-foreground/80" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white leading-tight">Admin Profile & Security Settings</h2>
-              <p className="text-xs text-teal-100">Manage super administrator identity and access credentials</p>
+              <DialogTitle className="text-base font-bold text-brand-foreground leading-tight">Admin Profile & Security Settings</DialogTitle>
+              <p className="text-xs text-brand-foreground/90">Manage super administrator identity and access credentials</p>
             </div>
           </div>
-          <button
+          <Button aria-label="Close"
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-teal-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            variant="ghost" size="icon-sm"
           >
-            <X className="w-5 h-5" />
-          </button>
+            <X />
+          </Button>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-slate-200 bg-slate-50 px-6 pt-2">
-          <button
+        <div className="flex border-b border-border bg-muted px-6 pt-2">
+          <Button
             type="button"
             onClick={() => {
               setActiveTab('profile');
               setErrorMsg(null);
               setSuccessMsg(null);
             }}
-            className={`py-3 px-4 text-xs font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
-              activeTab === 'profile'
-                ? 'border-[#008080] text-[#008080]'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
-            }`}
+            variant={activeTab === 'profile' ? 'outline' : 'ghost'} size="lg"
           >
-            <UserIcon className="w-4 h-4" />
+            <UserIcon data-icon="inline-start" />
             Edit Profile
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={() => {
               setActiveTab('security');
               setErrorMsg(null);
               setSuccessMsg(null);
             }}
-            className={`py-3 px-4 text-xs font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
-              activeTab === 'security'
-                ? 'border-[#008080] text-[#008080]'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
-            }`}
+            variant={activeTab === 'security' ? 'outline' : 'ghost'} size="lg"
           >
-            <Key className="w-4 h-4" />
+            <Key data-icon="inline-start" />
             Password & Security
-          </button>
+          </Button>
         </div>
 
         {/* Feedback Alert */}
         {errorMsg && (
-          <div className="mx-6 mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+          <div className="mx-6 mt-4 p-3 rounded-xl bg-destructive/8 border border-destructive/30 text-destructive text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-destructive" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {successMsg && (
-          <div className="mx-6 mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+          <div className="mx-6 mt-4 p-3 rounded-xl bg-success/8 border border-success/30 text-success text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-success" />
             <span>{successMsg}</span>
           </div>
         )}
@@ -205,97 +207,93 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
           <form onSubmit={handleSaveProfile} className="p-6 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <Label htmlFor="admin-profile-security-full-name" className="block text-xs font-semibold text-foreground mb-1">
                   Full Name
-                </label>
-                <input
+                </Label>
+                <Input id="admin-profile-security-full-name"
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                   placeholder="Super Administrator"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <Label htmlFor="admin-profile-security-admin-email-address" className="block text-xs font-semibold text-foreground mb-1">
                   Admin Email Address
-                </label>
+                </Label>
                 <div className="relative">
-                  <input
+                  <Input id="admin-profile-security-admin-email-address"
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                    className="pl-8"
                     placeholder="admin@armarket.com"
                   />
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
+                  <Mail className="w-4 h-4 text-muted-foreground absolute left-2.5 top-2.5" />
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <Label htmlFor="admin-profile-security-phone-number" className="block text-xs font-semibold text-foreground mb-1">
                   Phone Number
-                </label>
+                </Label>
                 <div className="relative">
-                  <input
+                  <Input id="admin-profile-security-phone-number"
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                    className="pl-8"
                     placeholder="+880 1711-000001"
                   />
-                  <Phone className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
+                  <Phone className="w-4 h-4 text-muted-foreground absolute left-2.5 top-2.5" />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-foreground mb-1">
                   Avatar Image URL
                 </label>
-                <input
+                <Input
                   type="url"
                   value={avatar}
                   onChange={(e) => setAvatar(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                   placeholder="https://..."
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <Label htmlFor="admin-profile-security-bio-operations-role" className="block text-xs font-semibold text-foreground mb-1">
                 Bio / Operations Role
-              </label>
-              <textarea
+              </Label>
+              <Textarea id="admin-profile-security-bio-operations-role"
                 rows={2}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                 placeholder="Marketplace Operations & Security Administrator"
               />
             </div>
 
             <div className="pt-2 flex items-center justify-end gap-3">
-              <button
+              <Button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                variant="ghost"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 disabled={loading}
-                className="px-5 py-2 text-xs font-semibold bg-[#008080] hover:bg-[#006666] text-white rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                <Save className="w-3.5 h-3.5" />
+                <Save data-icon="inline-start" />
                 {loading ? 'Saving...' : 'Save Profile'}
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -304,98 +302,95 @@ export const AdminProfileSecurityModal: React.FC<AdminProfileSecurityModalProps>
         {activeTab === 'security' && (
           <form onSubmit={handleSaveSecurity} className="p-6 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <Label htmlFor="admin-profile-security-admin-email-address-can" className="block text-xs font-semibold text-foreground mb-1">
                 Admin Email Address (Can be changed anytime)
-              </label>
-              <input
+              </Label>
+              <Input id="admin-profile-security-admin-email-address-can"
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                 placeholder="Enter email address"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <Label htmlFor="admin-profile-security-current-password" className="block text-xs font-semibold text-foreground mb-1">
                 Current Password
-              </label>
+              </Label>
               <div className="relative">
-                <input
+                <Input id="admin-profile-security-current-password"
                   type={showCurrentPassword ? 'text' : 'password'}
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full pr-10 pl-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                  className="pr-10"
                   placeholder="Enter current password"
                 />
-                <button
+                <Button aria-label="Show or hide password"
                   type="button"
                   onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                  className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  variant="ghost" size="icon" className="absolute right-3 top-2.5"
                 >
-                  {showCurrentPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                </button>
+                  {showCurrentPassword ? <EyeOff /> : <Eye />}
+                </Button>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <Label htmlFor="admin-profile-security-new-password" className="block text-xs font-semibold text-foreground mb-1">
                   New Password
-                </label>
+                </Label>
                 <div className="relative">
-                  <input
+                  <Input id="admin-profile-security-new-password"
                     type={showNewPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full pr-10 pl-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                    className="pr-10"
                     placeholder="Min. 8 characters"
                   />
-                  <button
+                  <Button aria-label="Show or hide password"
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    variant="ghost" size="icon" className="absolute right-3 top-2.5"
                   >
-                    {showNewPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  </button>
+                    {showNewPassword ? <EyeOff /> : <Eye />}
+                  </Button>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <Label htmlFor="admin-profile-security-confirm-new-password" className="block text-xs font-semibold text-foreground mb-1">
                   Confirm New Password
-                </label>
-                <input
+                </Label>
+                <Input id="admin-profile-security-confirm-new-password"
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                   placeholder="Confirm new password"
                 />
               </div>
             </div>
 
             <div className="pt-2 flex items-center justify-end gap-3">
-              <button
+              <Button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                variant="ghost"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 disabled={loading}
-                className="px-5 py-2 text-xs font-semibold bg-[#008080] hover:bg-[#006666] text-white rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                <Save className="w-3.5 h-3.5" />
+                <Save data-icon="inline-start" />
                 {loading ? 'Updating...' : 'Update Password & Email'}
-              </button>
+              </Button>
             </div>
           </form>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

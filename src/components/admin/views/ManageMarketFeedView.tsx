@@ -39,6 +39,16 @@ import { OptimizedImage } from '../../OptimizedImage';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { cn } from '../../../lib/utils';
+import { Input } from '../../ui/input';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Textarea } from '../../ui/textarea';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Badge } from '../../ui/badge';
+import { Card } from '../../ui/card';
+import { Label } from '../../ui/label';
 
 interface ManageMarketFeedViewProps {
   onShowToast: (msg: string) => void;
@@ -520,31 +530,31 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
     switch (status) {
       case 'resolved':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <Badge variant="success" >
             <CheckCircle2 className="w-3 h-3" />
             Resolved
-          </span>
+          </Badge>
         );
       case 'dismissed':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded bg-slate-100 text-slate-600 border border-slate-200">
+          <Badge variant="secondary" >
             <XCircle className="w-3 h-3" />
             Dismissed
-          </span>
+          </Badge>
         );
       case 'escalated':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded bg-purple-50 text-purple-700 border border-purple-200">
+          <Badge variant="info" >
             <ArrowUpRight className="w-3 h-3" />
             Escalated
-          </span>
+          </Badge>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-200">
+          <Badge variant="warning" >
             <Clock className="w-3 h-3" />
             Pending
-          </span>
+          </Badge>
         );
     }
   };
@@ -553,27 +563,27 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
     switch (contentStatus) {
       case 'removed':
         return (
-          <span className="inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded bg-rose-50 text-rose-700 border border-rose-200">
+          <Badge variant="destructive" >
             Content Removed
-          </span>
+          </Badge>
         );
       case 'suspended':
         return (
-          <span className="inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-50 text-amber-700 border border-amber-200">
+          <Badge variant="warning" >
             Content Suspended
-          </span>
+          </Badge>
         );
       case 'deleted':
         return (
-          <span className="inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded bg-slate-900 text-white">
+          <span className="inline-block px-1.5 py-0.5 text-2xs font-semibold rounded bg-foreground text-background">
             Deleted Permanently
           </span>
         );
       default:
         return (
-          <span className="inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded bg-teal-50 text-[#008080] border border-teal-200">
+          <Badge variant="soft" >
             Content Visible
-          </span>
+          </Badge>
         );
     }
   };
@@ -587,62 +597,62 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
       <div className={compact ? 'space-y-2' : 'space-y-4'}>
         {( !compact || canEdit || canDelete ) && (
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+            <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
               Content Controls
             </p>
             <div className="flex flex-wrap gap-1.5">
               {!compact && (
-                <button
+                <Button
                   type="button"
                   disabled={busy}
                   onClick={() => runAction(report, 'view_content')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 cursor-pointer disabled:opacity-50"
+                  variant="outline" size="sm"
                 >
-                  <Eye className="w-3.5 h-3.5 text-[#008080]" />
+                  <Eye data-icon="inline-start" />
                   View Content
-                </button>
+                </Button>
               )}
               {canEdit && (
                 <>
-                  <button
+                  <Button
                     type="button"
                     disabled={busy || isDeleted || report.content_status === 'removed'}
                     onClick={() => triggerActionWithOptionalPrompt(report, 'remove_content')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer disabled:opacity-40"
+                    variant="destructive" size="sm"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 data-icon="inline-start" />
                     Remove Content
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     disabled={busy || isDeleted || report.content_status === 'suspended'}
                     onClick={() => triggerActionWithOptionalPrompt(report, 'suspend_content')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer disabled:opacity-40"
+                    variant="outline" size="sm"
                   >
-                    <PauseCircle className="w-3.5 h-3.5" />
+                    <PauseCircle data-icon="inline-start" />
                     Suspend Content
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     disabled={busy || isDeleted || !isHidden}
                     onClick={() => triggerActionWithOptionalPrompt(report, 'restore_content')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer disabled:opacity-40"
+                    variant="outline" size="sm"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
+                    <RotateCcw data-icon="inline-start" />
                     Restore Content
-                  </button>
+                  </Button>
                 </>
               )}
               {canDelete && (
-                <button
+                <Button
                   type="button"
                   disabled={busy || isDeleted}
                   onClick={() => triggerActionWithOptionalPrompt(report, 'delete_permanently')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-rose-600 hover:bg-rose-700 text-white cursor-pointer disabled:opacity-40"
+                  variant="destructive" size="sm"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 data-icon="inline-start" />
                   Delete Permanently
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -650,41 +660,41 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
 
         {canEdit && (
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+            <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
               Reported User Controls
             </p>
             <div className="flex flex-wrap gap-1.5">
-              <button
+              <Button
                 type="button"
                 disabled={busy}
                 onClick={() => triggerActionWithOptionalPrompt(report, 'send_warning')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer disabled:opacity-40"
+                variant="outline" size="sm"
               >
-                <AlertTriangle className="w-3.5 h-3.5" />
+                <AlertTriangle data-icon="inline-start" />
                 Send Warning
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={busy || !report.reported_user_state?.exists || report.reported_user_state?.feed_restricted}
                 onClick={() => triggerActionWithOptionalPrompt(report, 'restrict_user')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 cursor-pointer disabled:opacity-40"
+                variant="outline" size="sm"
                 title="Block creating Market Feed posts and comments only"
               >
-                <ShieldOff className="w-3.5 h-3.5" />
+                <ShieldOff data-icon="inline-start" />
                 Restrict User
-              </button>
+              </Button>
               {report.reported_user_state?.is_suspended && !report.reported_user_state?.is_banned ? (
-                <button
+                <Button
                   type="button"
                   disabled={busy || !report.reported_user_state?.exists}
                   onClick={() => triggerActionWithOptionalPrompt(report, 'unsuspend_user')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer disabled:opacity-40"
+                  variant="outline" size="sm"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw data-icon="inline-start" />
                   Unsuspend User
-                </button>
+                </Button>
               ) : (
-                <button
+                <Button
                   type="button"
                   disabled={
                     busy ||
@@ -693,33 +703,33 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                     Boolean(report.reported_user_state?.is_banned)
                   }
                   onClick={() => triggerActionWithOptionalPrompt(report, 'suspend_user')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer disabled:opacity-40"
+                  variant="destructive" size="sm"
                   title="Block creating Market Feed posts and comments only"
                 >
-                  <ShieldAlert className="w-3.5 h-3.5" />
+                  <ShieldAlert data-icon="inline-start" />
                   Suspend User
-                </button>
+                </Button>
               )}
               {report.reported_user_state?.is_banned ? (
-                <button
+                <Button
                   type="button"
                   disabled={busy || !report.reported_user_state?.exists}
                   onClick={() => triggerActionWithOptionalPrompt(report, 'unban_user')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-40"
+                  size="sm"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <CheckCircle2 data-icon="inline-start" />
                   Unban User
-                </button>
+                </Button>
               ) : (
-                <button
+                <Button
                   type="button"
                   disabled={busy || !report.reported_user_state?.exists || report.reported_user_state?.is_banned}
                   onClick={() => triggerActionWithOptionalPrompt(report, 'ban_user')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-slate-900 hover:bg-rose-700 text-white cursor-pointer disabled:opacity-40"
+                  size="sm"
                 >
-                  <Ban className="w-3.5 h-3.5" />
+                  <Ban data-icon="inline-start" />
                   Ban User
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -727,43 +737,43 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
 
         {canEdit && (
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+            <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
               Report Resolution
             </p>
             <div className="flex flex-wrap gap-1.5">
-              <button
+              <Button
                 type="button"
                 disabled={busy || report.status === 'dismissed'}
                 onClick={() => triggerActionWithOptionalPrompt(report, 'dismiss_report')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer disabled:opacity-40"
+                variant="outline" size="sm"
               >
-                <XCircle className="w-3.5 h-3.5" />
+                <XCircle data-icon="inline-start" />
                 Dismiss Report
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={busy || report.status === 'resolved'}
                 onClick={() => triggerActionWithOptionalPrompt(report, 'mark_resolved')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-[#008080] hover:bg-[#006666] text-white cursor-pointer disabled:opacity-40"
+                size="sm"
               >
-                <CheckCircle2 className="w-3.5 h-3.5" />
+                <CheckCircle2 data-icon="inline-start" />
                 Mark as Resolved
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={busy || report.status === 'escalated'}
                 onClick={() => triggerActionWithOptionalPrompt(report, 'escalate_report')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 cursor-pointer disabled:opacity-40"
+                variant="outline" size="sm"
               >
-                <ArrowUpRight className="w-3.5 h-3.5" />
+                <ArrowUpRight data-icon="inline-start" />
                 Escalate Report
-              </button>
+              </Button>
             </div>
           </div>
         )}
 
         {!canEdit && !canDelete && compact && (
-          <p className="text-[11px] font-semibold text-slate-400">
+          <p className="text-2xs font-semibold text-muted-foreground">
             View-only access: Moderation enforcement actions require Edit or Delete permission.
           </p>
         )}
@@ -774,17 +784,17 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">
+      <Card className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-5 overflow-visible">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center border border-teal-100">
+            <div className="w-10 h-10 rounded-xl bg-primary/8 text-primary flex items-center justify-center border border-primary/20">
               <Flag className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg font-extrabold text-slate-900 font-display tracking-tight">
+              <h1 className="text-lg font-bold text-foreground font-display tracking-tight">
                 Manage Market Feed — Report Hub
               </h1>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Real-time Post &amp; Comment moderation queue with instant enforcement controls
               </p>
             </div>
@@ -795,185 +805,176 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
           <div
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border ${
               sseConnected
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-amber-50 text-amber-700 border-amber-200'
+                ? 'bg-success/8 text-success border-success/30'
+                : 'bg-warning/8 text-warning border-warning/30'
             }`}
           >
             <Radio className="w-3.5 h-3.5" />
             <span>{sseConnected ? 'Live Sync Active' : 'Sync Reconnecting'}</span>
           </div>
 
-          <button
+          <Button
             type="button"
             onClick={() => loadReports(false)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition-colors cursor-pointer"
+            variant="outline" size="sm"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw data-icon="inline-start" className={cn(isLoading ? 'animate-spin' : '')} />
             <span>Refresh</span>
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
 
       {/* Summary Metric Cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <div className="bg-white p-4 rounded-xl border border-slate-200">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Post Reports</p>
-          <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Post Reports</p>
+          <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
             {counts.postTotal}
           </p>
-          <p className="text-[11px] text-amber-700 font-semibold tabular-nums mt-0.5">
+          <p className="text-2xs text-warning font-semibold tabular-nums mt-0.5">
             {counts.postPending} pending
           </p>
-        </div>
+        </Card>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Comment Reports</p>
-          <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Comment Reports</p>
+          <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
             {counts.commentTotal}
           </p>
-          <p className="text-[11px] text-amber-700 font-semibold tabular-nums mt-0.5">
+          <p className="text-2xs text-warning font-semibold tabular-nums mt-0.5">
             {counts.commentPending} pending
           </p>
-        </div>
+        </Card>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Escalated</p>
-          <p className="text-2xl font-extrabold text-purple-700 tabular-nums mt-1">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Escalated</p>
+          <p className="text-2xl font-bold text-info tabular-nums mt-1">
             {counts.escalated}
           </p>
-          <p className="text-[11px] text-slate-400 font-medium mt-0.5">Higher Admin queue</p>
-        </div>
+          <p className="text-2xs text-muted-foreground font-medium mt-0.5">Higher Admin queue</p>
+        </Card>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Resolved</p>
-          <p className="text-2xl font-extrabold text-emerald-700 tabular-nums mt-1">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Resolved</p>
+          <p className="text-2xl font-bold text-success tabular-nums mt-1">
             {counts.resolved}
           </p>
-          <p className="text-[11px] text-slate-400 font-medium mt-0.5">Action completed</p>
-        </div>
+          <p className="text-2xs text-muted-foreground font-medium mt-0.5">Action completed</p>
+        </Card>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Dismissed</p>
-          <p className="text-2xl font-extrabold text-slate-700 tabular-nums mt-1">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Dismissed</p>
+          <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
             {counts.dismissed}
           </p>
-          <p className="text-[11px] text-slate-400 font-medium mt-0.5">No violation found</p>
-        </div>
+          <p className="text-2xs text-muted-foreground font-medium mt-0.5">No violation found</p>
+        </Card>
       </div>
 
       {/* Main Report Hub Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs">
+      <Card className="block gap-0 py-0 overflow-visible">
         {/* Two Separate Tabs: Post Report & Comment Report */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 px-5 pt-4 pb-3 border-b border-slate-200 bg-slate-50/70 rounded-t-2xl">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 px-5 pt-4 pb-3 border-b border-border bg-muted rounded-t-2xl">
           <div className="flex items-center gap-2" role="tablist" aria-label="Report Type Tabs">
-            <button
+            <Button
               type="button"
               role="tab"
               aria-selected={activeTab === 'post'}
               onClick={() => setActiveTab('post')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-                activeTab === 'post'
-                  ? 'bg-[#008080] text-white border-[#008080] shadow-xs'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-[#008080]/50'
-              }`}
+              variant={activeTab === 'post' ? 'default' : 'outline'}
             >
-              <FileText className="w-4 h-4" />
+              <FileText data-icon="inline-start" />
               <span>Post Report</span>
               <span
-                className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold tabular-nums ${
-                  activeTab === 'post' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
+                className={`px-1.5 py-0.5 rounded text-2xs font-bold tabular-nums ${
+                  activeTab === 'post' ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-foreground'
                 }`}
               >
                 {counts.postTotal}
               </span>
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
               role="tab"
               aria-selected={activeTab === 'comment'}
               onClick={() => setActiveTab('comment')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-                activeTab === 'comment'
-                  ? 'bg-[#008080] text-white border-[#008080] shadow-xs'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-[#008080]/50'
-              }`}
+              variant={activeTab === 'comment' ? 'default' : 'outline'}
             >
-              <MessageSquare className="w-4 h-4" />
+              <MessageSquare data-icon="inline-start" />
               <span>Comment Report</span>
               <span
-                className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold tabular-nums ${
-                  activeTab === 'comment' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
+                className={`px-1.5 py-0.5 rounded text-2xs font-bold tabular-nums ${
+                  activeTab === 'comment' ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-foreground'
                 }`}
               >
                 {counts.commentTotal}
               </span>
-            </button>
+            </Button>
           </div>
 
           {/* Search & Status Filters */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-              <input
+              <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-2.5" />
+              <Input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search reporter, user, phone, email, reason..."
-                className="w-64 pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#008080]"
+                className="w-64 pl-8"
               />
             </div>
 
-            <select
+            <NativeSelect
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as 'all' | FeedReportStatus)}
               aria-label="Filter report status"
-              className="px-3 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#008080]"
             >
-              <option value="all">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="escalated">Escalated</option>
-              <option value="resolved">Resolved</option>
-              <option value="dismissed">Dismissed</option>
-            </select>
+              <NativeSelectOption value="all">All Statuses</NativeSelectOption>
+              <NativeSelectOption value="pending">Pending</NativeSelectOption>
+              <NativeSelectOption value="escalated">Escalated</NativeSelectOption>
+              <NativeSelectOption value="resolved">Resolved</NativeSelectOption>
+              <NativeSelectOption value="dismissed">Dismissed</NativeSelectOption>
+            </NativeSelect>
           </div>
         </div>
 
         {/* Reports Table */}
         <div className="overflow-x-auto overflow-y-visible rounded-b-2xl">
           {isLoading && reports.length === 0 ? (
-            <div className="py-16 text-center text-xs font-semibold text-slate-500">
+            <div className="py-16 text-center text-xs font-semibold text-muted-foreground">
               Loading {activeTab === 'post' ? 'Post Reports' : 'Comment Reports'}...
             </div>
           ) : filteredReports.length === 0 ? (
             <div className="py-16 px-6 text-center space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mx-auto">
                 {activeTab === 'post' ? (
                   <FileText className="w-6 h-6" />
                 ) : (
                   <MessageSquare className="w-6 h-6" />
                 )}
               </div>
-              <p className="text-sm font-bold text-slate-800">
+              <p className="text-sm font-bold text-foreground">
                 No {activeTab === 'post' ? 'Post Reports' : 'Comment Reports'} found
               </p>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
                 When users report a {activeTab} in the Market Feed, it will appear here in real time with complete reporter and target details.
               </p>
             </div>
           ) : (
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-                  <th className="py-3 px-4">Reporter Info</th>
-                  <th className="py-3 px-4">Reported User Info</th>
-                  <th className="py-3 px-4">Report Reason &amp; Content</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Submission Time</th>
-                  <th className="py-3 px-4 text-right">Action Buttons</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Reporter Info</TableHead>
+                  <TableHead>Reported User Info</TableHead>
+                  <TableHead>Report Reason &amp; Content</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Submission Time</TableHead>
+                  <TableHead className="text-right">Action Buttons</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {paginatedReports.map((report) => {
                   const isHighlighted = highlightedId === report.id;
                   const isBusy = actionBusyId === report.id;
@@ -981,132 +982,130 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                   const uState = report.reported_user_state;
 
                   return (
-                    <tr
+                    <TableRow
                       key={report.id}
-                      className={`align-top transition-colors ${
-                        isHighlighted ? 'bg-teal-50/70' : 'hover:bg-slate-50/70'
-                      }`}
+                      className="align-top"
                     >
                       {/* Reporter Info */}
-                      <td className="py-3.5 px-4 min-w-[200px]">
+                      <TableCell className="min-w-[200px] whitespace-normal">
                         <div className="space-y-1">
-                          <div className="flex items-center gap-1.5 font-bold text-slate-900">
-                            <UserIcon className="w-3.5 h-3.5 text-[#008080] shrink-0" />
+                          <div className="flex items-center gap-1.5 font-bold text-foreground">
+                            <UserIcon className="w-3.5 h-3.5 text-primary shrink-0" />
                             <span>{report.reporter_name}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-600 tabular-nums">
-                            <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                          <div className="flex items-center gap-1.5 text-2xs text-muted-foreground tabular-nums">
+                            <Phone className="w-3 h-3 text-muted-foreground shrink-0" />
                             <span>{report.reporter_phone || 'Not provided'}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-600 break-all">
-                            <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                          <div className="flex items-center gap-1.5 text-2xs text-muted-foreground break-all">
+                            <Mail className="w-3 h-3 text-muted-foreground shrink-0" />
                             <span>{report.reporter_email || 'Not provided'}</span>
                           </div>
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* Reported User Info */}
-                      <td className="py-3.5 px-4 min-w-[210px]">
+                      <TableCell className="min-w-[210px] whitespace-normal">
                         <div className="space-y-1">
-                          <div className="flex items-center gap-1.5 font-bold text-slate-900">
-                            <UserIcon className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                          <div className="flex items-center gap-1.5 font-bold text-foreground">
+                            <UserIcon className="w-3.5 h-3.5 text-destructive shrink-0" />
                             <span>{report.reported_name}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-600 tabular-nums">
-                            <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                          <div className="flex items-center gap-1.5 text-2xs text-muted-foreground tabular-nums">
+                            <Phone className="w-3 h-3 text-muted-foreground shrink-0" />
                             <span>{report.reported_phone || 'Not provided'}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-600 break-all">
-                            <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                          <div className="flex items-center gap-1.5 text-2xs text-muted-foreground break-all">
+                            <Mail className="w-3 h-3 text-muted-foreground shrink-0" />
                             <span>{report.reported_email || 'Not provided'}</span>
                           </div>
                           {uState && (uState.is_banned || uState.is_suspended || uState.feed_restricted || uState.warnings_count > 0) && (
                             <div className="flex flex-wrap gap-1 pt-1">
                               {uState.is_banned && (
-                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-900 text-white">
+                                <span className="px-1.5 py-0.5 text-2xs font-bold rounded bg-foreground text-background">
                                   Banned
                                 </span>
                               )}
                               {!uState.is_banned && uState.is_suspended && (
-                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-100 text-rose-800">
+                                <Badge variant="destructive" >
                                   Suspended
-                                </span>
+                                </Badge>
                               )}
                               {uState.feed_restricted && (
-                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-orange-100 text-orange-800">
+                                <Badge variant="warning" >
                                   Feed Restricted
-                                </span>
+                                </Badge>
                               )}
                               {uState.warnings_count > 0 && (
-                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800 tabular-nums">
+                                <Badge variant="warning" className="tabular-nums">
                                   {uState.warnings_count} Warning{uState.warnings_count > 1 ? 's' : ''}
-                                </span>
+                                </Badge>
                               )}
                             </div>
                           )}
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* Report Reason & Snippet */}
-                      <td className="py-3.5 px-4 min-w-[230px] max-w-[300px]">
-                        <p className="font-bold text-rose-700">{report.reason}</p>
+                      <TableCell className="min-w-[230px] max-w-[300px] whitespace-normal">
+                        <p className="font-bold text-destructive">{report.reason}</p>
                         {report.details && (
-                          <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2">
+                          <p className="text-2xs text-muted-foreground mt-0.5 line-clamp-2">
                             Note: {report.details}
                           </p>
                         )}
-                        <div className="mt-1.5 p-2 rounded-lg bg-slate-50 border border-slate-200/80 text-[11px] text-slate-700">
+                        <div className="mt-1.5 p-2 rounded-lg bg-muted border border-border text-2xs text-foreground">
                           {report.content_title && (
-                            <p className="font-bold text-slate-900 truncate mb-0.5">
+                            <p className="font-bold text-foreground truncate mb-0.5">
                               {report.content_title}
                             </p>
                           )}
                           <p className="line-clamp-2">{report.content_snapshot}</p>
                           {report.content_media.length > 0 && (
-                            <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#008080]">
+                            <div className="mt-1 inline-flex items-center gap-1 text-2xs font-semibold text-primary">
                               <ImageIcon className="w-3 h-3" />
                               <span>{report.content_media.length} media attached</span>
                             </div>
                           )}
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* Status */}
-                      <td className="py-3.5 px-4 min-w-[140px]">
+                      <TableCell className="min-w-[140px] whitespace-normal">
                         <div className="space-y-1.5">
                           <div>{renderStatusBadge(report.status)}</div>
                           <div>{renderContentStatusTag(report.content_status)}</div>
                           {report.last_action && (
-                            <p className="text-[10px] text-slate-500">
+                            <p className="text-2xs text-muted-foreground">
                               Last: <span className="font-semibold">{report.last_action}</span>
                             </p>
                           )}
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* Submission Time */}
-                      <td className="py-3.5 px-4 min-w-[140px] tabular-nums text-[11px] text-slate-600">
-                        <div className="font-semibold text-slate-800">
+                      <TableCell className="min-w-[140px] tabular-nums text-muted-foreground whitespace-normal">
+                        <div className="font-semibold text-foreground">
                           {formatTimestamp(report.created_at)}
                         </div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">ID: {report.id}</div>
-                      </td>
+                        <div className="text-2xs text-muted-foreground mt-0.5">ID: {report.id}</div>
+                      </TableCell>
 
                       {/* Action Buttons (Only View Content & 3-dot Menu outside; all other actions stay inside 3-dot Menu) */}
-                      <td className="py-3.5 px-4 min-w-[165px] text-right">
+                      <TableCell className="min-w-[165px] text-right whitespace-normal">
                         <div className="inline-flex items-center justify-end gap-1.5 relative">
-                          <button
+                          <Button
                             type="button"
                             disabled={isBusy}
                             onClick={() => runAction(report, 'view_content')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-[#008080] hover:bg-[#006666] text-white cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                            size="sm"
                           >
-                            <Eye className="w-3.5 h-3.5" />
+                            <Eye data-icon="inline-start" />
                             <span>View Content</span>
-                          </button>
+                          </Button>
 
                           {(canEdit || canDelete) && (
-                            <button
+                            <Button
                               ref={(el) => {
                                 menuTriggerRefs.current[report.id] = el;
                               }}
@@ -1123,22 +1122,18 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                                   setOpenMenuReportId(report.id);
                                 }
                               }}
-                              className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
-                                isMenuOpen
-                                  ? 'border-[#008080] bg-teal-50 text-[#008080]'
-                                  : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
-                              }`}
+                              variant="outline" size="icon-sm"
                             >
-                              <MoreVertical className="w-4 h-4" />
-                            </button>
+                              <MoreVertical />
+                            </Button>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           )}
         </div>
         <PaginationControl
@@ -1153,7 +1148,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
           hideWhenEmpty
           className="rounded-b-2xl"
         />
-      </div>
+      </Card>
 
       {/* Portaled Complete 12-action dropdown menu (always above table/scroll containers with upward-aware placement) */}
       {(() => {
@@ -1175,20 +1170,20 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
               bottom: menuAnchor.bottom !== undefined ? `${menuAnchor.bottom}px` : undefined,
               maxHeight: `${menuAnchor.maxHeight}px`,
             }}
-            className="z-50 w-60 bg-white rounded-xl border border-slate-200 shadow-2xl py-1.5 text-left overflow-y-auto"
+            className="z-50 w-60 bg-card rounded-xl border border-border shadow-2xl py-1.5 text-left overflow-y-auto"
           >
-            <button
+            <Button
               type="button"
               role="menuitem"
               onClick={() => runAction(activeMenuReport, 'view_content')}
-              className="w-full px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+              variant="ghost" size="sm" className="w-full"
             >
-              <Eye className="w-3.5 h-3.5 text-[#008080]" />
+              <Eye data-icon="inline-start" />
               View Content
-            </button>
+            </Button>
             {canEdit && (
               <>
-                <button
+                <Button
                   type="button"
                   role="menuitem"
                   disabled={
@@ -1198,12 +1193,12 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                   onClick={() =>
                     triggerActionWithOptionalPrompt(activeMenuReport, 'remove_content')
                   }
-                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                  variant="destructive" size="sm" className="w-full"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 data-icon="inline-start" />
                   Remove Content
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   role="menuitem"
                   disabled={
@@ -1213,12 +1208,12 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                   onClick={() =>
                     triggerActionWithOptionalPrompt(activeMenuReport, 'suspend_content')
                   }
-                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                  variant="ghost" size="sm" className="w-full"
                 >
-                  <PauseCircle className="w-3.5 h-3.5" />
+                  <PauseCircle data-icon="inline-start" />
                   Suspend Content
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   role="menuitem"
                   disabled={
@@ -1229,68 +1224,68 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                   onClick={() =>
                     triggerActionWithOptionalPrompt(activeMenuReport, 'restore_content')
                   }
-                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                  variant="ghost" size="sm" className="w-full"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw data-icon="inline-start" />
                   Restore Content
-                </button>
+                </Button>
               </>
             )}
             {canDelete && (
-              <button
+              <Button
                 type="button"
                 role="menuitem"
                 disabled={activeMenuReport.content_status === 'deleted'}
                 onClick={() =>
                   triggerActionWithOptionalPrompt(activeMenuReport, 'delete_permanently')
                 }
-                className="w-full px-3 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-50 flex items-center gap-2 cursor-pointer disabled:opacity-40 border-b border-slate-100"
+                variant="destructive" size="sm" className="w-full"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 data-icon="inline-start" />
                 Delete Permanently
-              </button>
+              </Button>
             )}
 
             {canEdit && (
               <>
-                <button
+                <Button
                   type="button"
                   role="menuitem"
                   onClick={() =>
                     triggerActionWithOptionalPrompt(activeMenuReport, 'send_warning')
                   }
-                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 flex items-center gap-2 cursor-pointer"
+                  variant="ghost" size="sm" className="w-full"
                 >
-                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <AlertTriangle data-icon="inline-start" />
                   Send Warning
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   role="menuitem"
                   disabled={!activeUState?.exists || Boolean(activeUState?.feed_restricted)}
                   onClick={() =>
                     triggerActionWithOptionalPrompt(activeMenuReport, 'restrict_user')
                   }
-                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-orange-800 hover:bg-orange-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                  variant="ghost" size="sm" className="w-full"
                 >
-                  <ShieldOff className="w-3.5 h-3.5" />
+                  <ShieldOff data-icon="inline-start" />
                   Restrict User
-                </button>
+                </Button>
                 {activeUState?.is_suspended && !activeUState?.is_banned ? (
-                  <button
+                  <Button
                     type="button"
                     role="menuitem"
                     disabled={!activeUState?.exists}
                     onClick={() =>
                       triggerActionWithOptionalPrompt(activeMenuReport, 'unsuspend_user')
                     }
-                    className="w-full px-3 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                    variant="ghost" size="sm" className="w-full"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
+                    <RotateCcw data-icon="inline-start" />
                     Unsuspend User
-                  </button>
+                  </Button>
                 ) : (
-                  <button
+                  <Button
                     type="button"
                     role="menuitem"
                     disabled={
@@ -1301,74 +1296,74 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                     onClick={() =>
                       triggerActionWithOptionalPrompt(activeMenuReport, 'suspend_user')
                     }
-                    className="w-full px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                    variant="destructive" size="sm" className="w-full"
                   >
-                    <ShieldAlert className="w-3.5 h-3.5" />
+                    <ShieldAlert data-icon="inline-start" />
                     Suspend User
-                  </button>
+                  </Button>
                 )}
                 {activeUState?.is_banned ? (
-                  <button
+                  <Button
                     type="button"
                     role="menuitem"
                     disabled={!activeUState?.exists}
                     onClick={() =>
                       triggerActionWithOptionalPrompt(activeMenuReport, 'unban_user')
                     }
-                    className="w-full px-3 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer disabled:opacity-40 border-b border-slate-100"
+                    variant="outline" size="sm" className="w-full"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <CheckCircle2 data-icon="inline-start" />
                     Unban User
-                  </button>
+                  </Button>
                 ) : (
-                  <button
+                  <Button
                     type="button"
                     role="menuitem"
                     disabled={!activeUState?.exists || Boolean(activeUState?.is_banned)}
                     onClick={() => triggerActionWithOptionalPrompt(activeMenuReport, 'ban_user')}
-                    className="w-full px-3 py-1.5 text-[11px] font-bold text-rose-800 hover:bg-rose-50 flex items-center gap-2 cursor-pointer disabled:opacity-40 border-b border-slate-100"
+                    variant="destructive" size="sm" className="w-full"
                   >
-                    <Ban className="w-3.5 h-3.5" />
+                    <Ban data-icon="inline-start" />
                     Ban User
-                  </button>
+                  </Button>
                 )}
 
-                <button
+                <Button
                   type="button"
                   role="menuitem"
                   disabled={activeMenuReport.status === 'dismissed'}
                   onClick={() =>
                     triggerActionWithOptionalPrompt(activeMenuReport, 'dismiss_report')
                   }
-                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                  variant="ghost" size="sm" className="w-full"
                 >
-                  <XCircle className="w-3.5 h-3.5" />
+                  <XCircle data-icon="inline-start" />
                   Dismiss Report
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   role="menuitem"
                   disabled={activeMenuReport.status === 'resolved'}
                   onClick={() =>
                     triggerActionWithOptionalPrompt(activeMenuReport, 'mark_resolved')
                   }
-                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                  variant="ghost" size="sm" className="w-full"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <CheckCircle2 data-icon="inline-start" />
                   Mark as Resolved
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   role="menuitem"
                   disabled={activeMenuReport.status === 'escalated'}
                   onClick={() =>
                     triggerActionWithOptionalPrompt(activeMenuReport, 'escalate_report')
                   }
-                  className="w-full px-3 py-1.5 text-[11px] font-semibold text-purple-700 hover:bg-purple-50 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                  variant="ghost" size="sm" className="w-full"
                 >
-                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  <ArrowUpRight data-icon="inline-start" />
                   Escalate Report
-                </button>
+                </Button>
               </>
             )}
           </div>,
@@ -1378,97 +1373,97 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
 
       {/* View Content & Full Moderation Modal */}
       {inspectedReport && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
-            onClick={() => setInspectedReport(null)}
-          />
-          <div className="relative z-10 w-full max-w-3xl max-h-[90vh] bg-white rounded-2xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
+        <Dialog open onOpenChange={(open) => !open && setInspectedReport(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="p-0 sm:max-w-3xl max-h-[90vh] flex flex-col overflow-hidden gap-0"
+          >
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-muted">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 text-[11px] font-bold uppercase rounded bg-[#008080] text-white">
+                  <Badge >
                     {inspectedReport.report_type === 'comment' ? 'Comment Report' : 'Post Report'}
-                  </span>
+                  </Badge>
                   {renderStatusBadge(inspectedReport.status)}
                   {renderContentStatusTag(inspectedReport.content_status)}
                 </div>
-                <h2 className="text-base font-extrabold text-slate-900 mt-1">
+                <DialogTitle className="text-base font-bold text-foreground mt-1">
                   Report Inspection — {inspectedReport.reason}
-                </h2>
+                </DialogTitle>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => setInspectedReport(null)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 cursor-pointer"
+                variant="ghost" size="icon-sm"
                 aria-label="Close inspection modal"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             {/* Modal Body */}
             <div className="p-6 overflow-y-auto space-y-5 text-xs">
               {/* Reporter vs Reported User Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <div className="p-3.5 rounded-xl bg-muted border border-border space-y-1">
+                  <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                     Reporter Information
                   </p>
-                  <p className="font-bold text-slate-900">{inspectedReport.reporter_name}</p>
-                  <p className="text-slate-600 tabular-nums">
+                  <p className="font-bold text-foreground">{inspectedReport.reporter_name}</p>
+                  <p className="text-muted-foreground tabular-nums">
                     Mobile: {inspectedReport.reporter_phone || 'Not provided'}
                   </p>
-                  <p className="text-slate-600">
+                  <p className="text-muted-foreground">
                     Email: {inspectedReport.reporter_email || 'Not provided'}
                   </p>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-rose-50/50 border border-rose-200 space-y-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                <div className="p-3.5 rounded-xl bg-destructive/4 border border-destructive/30 space-y-1">
+                  <p className="text-2xs font-bold uppercase tracking-wider text-destructive">
                     Reported User Information
                   </p>
-                  <p className="font-bold text-slate-900">{inspectedReport.reported_name}</p>
-                  <p className="text-slate-600 tabular-nums">
+                  <p className="font-bold text-foreground">{inspectedReport.reported_name}</p>
+                  <p className="text-muted-foreground tabular-nums">
                     Mobile: {inspectedReport.reported_phone || 'Not provided'}
                   </p>
-                  <p className="text-slate-600">
+                  <p className="text-muted-foreground">
                     Email: {inspectedReport.reported_email || 'Not provided'}
                   </p>
                 </div>
               </div>
 
               {/* Reported Content Body */}
-              <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2.5">
+              <Card className="block p-4 space-y-2.5 gap-0 overflow-visible">
                 <div className="flex items-center justify-between">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                     Reported {inspectedReport.report_type === 'comment' ? 'Comment' : 'Post'} Content
                   </p>
-                  <span className="text-[11px] text-slate-400 tabular-nums">
+                  <span className="text-2xs text-muted-foreground tabular-nums">
                     Post ID: {inspectedReport.post_id}
                     {inspectedReport.comment_id ? ` · Comment ID: ${inspectedReport.comment_id}` : ''}
                   </span>
                 </div>
 
                 {inspectedReport.content_title && (
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-bold text-foreground">
                     {inspectedReport.content_title}
                   </h3>
                 )}
 
-                <p className="text-xs text-slate-800 whitespace-pre-line leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100">
+                <p className="text-xs text-foreground whitespace-pre-line leading-relaxed bg-muted p-3 rounded-lg border border-border">
                   {inspectedReport.content_snapshot}
                 </p>
 
                 {inspectedReport.details && (
-                  <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                  <div className="p-2.5 rounded-lg bg-warning/8 border border-warning/30 text-2xs text-warning">
                     <strong>Reporter Note:</strong> {inspectedReport.details}
                   </div>
                 )}
 
                 {inspectedReport.escalation_note && (
-                  <div className="p-2.5 rounded-lg bg-purple-50 border border-purple-200 text-[11px] text-purple-900">
+                  <div className="p-2.5 rounded-lg bg-info/8 border border-info/30 text-2xs text-info">
                     <strong>Escalation Note:</strong> {inspectedReport.escalation_note}
                   </div>
                 )}
@@ -1478,7 +1473,7 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                     {inspectedReport.content_media.map((img, i) => (
                       <div
                         key={i}
-                        className="h-32 rounded-lg overflow-hidden border border-slate-200 bg-slate-100"
+                        className="h-32 rounded-lg overflow-hidden border border-border bg-muted"
                       >
                         <OptimizedImage
                           src={img}
@@ -1490,33 +1485,33 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                     ))}
                   </div>
                 )}
-              </div>
+              </Card>
 
               {/* All 12 Moderation Actions */}
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="p-4 rounded-xl bg-muted border border-border">
                 {renderActionButtonsGrid(inspectedReport, true)}
               </div>
 
               {/* Action Audit History */}
               {inspectedReport.action_history.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                     Moderation Audit Trail
                   </p>
                   <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                     {inspectedReport.action_history.map((entry) => (
                       <div
                         key={entry.id}
-                        className="flex items-start justify-between gap-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 text-[11px]"
+                        className="flex items-start justify-between gap-3 p-2.5 rounded-lg bg-muted border border-border text-2xs"
                       >
                         <div>
-                          <span className="font-bold text-slate-900">{entry.label}</span>
-                          <span className="text-slate-500"> by {entry.admin_name}</span>
+                          <span className="font-bold text-foreground">{entry.label}</span>
+                          <span className="text-muted-foreground"> by {entry.admin_name}</span>
                           {entry.note && (
-                            <p className="text-slate-600 mt-0.5">{entry.note}</p>
+                            <p className="text-muted-foreground mt-0.5">{entry.note}</p>
                           )}
                         </div>
-                        <span className="text-[10px] text-slate-400 tabular-nums whitespace-nowrap">
+                        <span className="text-2xs text-muted-foreground tabular-nums whitespace-nowrap">
                           {formatTimestamp(entry.created_at)}
                         </span>
                       </div>
@@ -1525,69 +1520,68 @@ export const ManageMarketFeedView: React.FC<ManageMarketFeedViewProps> = ({
                 </div>
               )}
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Prompt / Confirmation Modal for Warning, Restrict, Suspend, Ban, Permanent Delete, Escalate */}
       {promptState && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
-            onClick={() => setPromptState(null)}
-          />
-          <div className="relative z-10 w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4">
+        <Dialog open onOpenChange={(open) => !open && setPromptState(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="block sm:max-w-md p-6 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">{promptState.title}</h3>
-                <p className="text-xs text-slate-600 mt-1">{promptState.description}</p>
+                <DialogTitle className="text-sm font-bold text-foreground">{promptState.title}</DialogTitle>
+                <p className="text-xs text-muted-foreground mt-1">{promptState.description}</p>
               </div>
-              <button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setPromptState(null)}
-                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+                variant="ghost" size="icon-xs"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-700">
+              <Label htmlFor="manage-market-feed-field" className="block text-xs font-bold text-foreground">
                 {promptState.inputLabel}
-              </label>
-              <textarea
+              </Label>
+              <Textarea id="manage-market-feed-field"
                 rows={3}
                 value={promptNote}
                 onChange={(e) => setPromptNote(e.target.value)}
                 placeholder={promptState.inputPlaceholder}
-                className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-              <button
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+              <Button
                 type="button"
                 onClick={() => setPromptState(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                variant="ghost"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button variant="plain" size="plain"
                 type="button"
                 onClick={handleConfirmPrompt}
                 className={`px-4 py-2 text-xs font-bold text-white rounded-xl cursor-pointer ${
                   promptState.confirmTone === 'rose'
-                    ? 'bg-rose-600 hover:bg-rose-700'
+                    ? 'bg-destructive hover:bg-destructive/90'
                     : promptState.confirmTone === 'amber'
-                    ? 'bg-amber-600 hover:bg-amber-700'
-                    : 'bg-[#008080] hover:bg-[#006666]'
+                    ? 'bg-warning hover:bg-warning/90'
+                    : 'bg-primary hover:bg-primary/90'
                 }`}
               >
                 {promptState.confirmLabel}
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

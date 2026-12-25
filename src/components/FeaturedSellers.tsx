@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, Store } from 'lucide-react';
 import { Seller } from '../types/marketplace';
 import { SellerProfileCard, mapPublicSellerRecord } from './SellerProfileCard';
+import { Button } from './ui/button';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from './ui/empty';
 
 interface FeaturedSellersProps {
   onVisitSeller: (seller: Seller) => void;
@@ -349,12 +351,12 @@ export const FeaturedSellers: React.FC<FeaturedSellersProps> = ({
   };
 
   return (
-    <section id="sellers" className="py-10 sm:py-12 bg-[#f5f9f9] border-b border-slate-100">
+    <section id="sellers" className="py-10 sm:py-12 bg-muted border-b border-border">
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="flex items-center justify-between gap-2 sm:gap-4 mb-5 sm:mb-9">
           <div>
-            <h2 className="text-lg sm:text-2xl md:text-3xl font-black sm:font-bold text-slate-900 tracking-tight font-display">
+            <h2 className="text-lg sm:text-2xl md:text-3xl font-bold sm:font-bold text-foreground tracking-tight font-display">
               Featured Sellers
             </h2>
           </div>
@@ -362,47 +364,51 @@ export const FeaturedSellers: React.FC<FeaturedSellersProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             {canScroll && (
               <div className="hidden sm:flex items-center gap-1.5 mr-1">
-                <button
+                <Button
                   type="button"
                   onClick={() => handleGlideBy(-374)}
                   aria-label="Scroll sellers left"
-                  className="w-8 h-8 rounded-lg bg-white hover:bg-[#008080] text-[#008080] hover:text-white border border-teal-200/80 flex items-center justify-center transition-colors cursor-pointer"
+                  variant="outline" size="icon"
                 >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
+                  <ChevronLeft />
+                </Button>
+                <Button
                   type="button"
                   onClick={() => handleGlideBy(374)}
                   aria-label="Scroll sellers right"
-                  className="w-8 h-8 rounded-lg bg-white hover:bg-[#008080] text-[#008080] hover:text-white border border-teal-200/80 flex items-center justify-center transition-colors cursor-pointer"
+                  variant="outline" size="icon"
                 >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+                  <ChevronRight />
+                </Button>
               </div>
             )}
 
-            <button
+            <Button
               type="button"
               onClick={onBrowseAllSellers}
-              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-semibold text-[#008080] hover:text-white bg-white hover:bg-[#008080] rounded-lg transition-colors border border-teal-200/80 cursor-pointer"
+              variant="outline" size="sm"
             >
               <span>View All Sellers</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+              <ArrowRight data-icon="inline-end" />
+            </Button>
           </div>
         </div>
 
         {/* Sellers Single-Row Horizontal Track or Empty State */}
         {loading ? (
-          <div className="py-12 text-center text-xs text-slate-400">Loading verified sellers...</div>
+          <div className="py-12 text-center text-xs text-muted-foreground">Loading verified sellers...</div>
         ) : sellersList.length === 0 ? (
-          <div className="py-16 text-center bg-white rounded-2xl border border-slate-200/80">
-            <Store className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-sm font-bold text-slate-700">No Approved Sellers Yet</h3>
-            <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+          <Empty className="bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Store />
+</EmptyMedia>
+<EmptyTitle>No Approved Sellers Yet</EmptyTitle>
+<EmptyDescription>
               Newly registered merchant accounts will appear here once approved by the administrator.
-            </p>
-          </div>
+            </EmptyDescription>
+</EmptyHeader>
+</Empty>
         ) : (
           <div
             ref={scrollContainerRef}

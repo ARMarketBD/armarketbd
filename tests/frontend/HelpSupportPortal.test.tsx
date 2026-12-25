@@ -102,8 +102,6 @@ describe('Help & Support Portal Design & Functionality', () => {
     expect(ticketsTab).toBeTruthy();
     expect(createTab.getAttribute('title')).toBe('Create New Ticket');
     expect(ticketsTab.getAttribute('title')).toBe('My Support Tickets');
-    expect(createTab.className).toContain('min-w-0');
-    expect(ticketsTab.className).toContain('min-w-0');
     expect(screen.getByText('New Ticket')).toBeTruthy();
     expect(screen.getByText('Tickets')).toBeTruthy();
 

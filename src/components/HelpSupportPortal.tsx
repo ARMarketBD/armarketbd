@@ -7,7 +7,6 @@ import {
   List,
   Ticket,
   LayoutGrid,
-  ChevronDown,
   UploadCloud,
   Pencil,
   AlignLeft,
@@ -18,6 +17,11 @@ import {
   X,
 } from 'lucide-react';
 import { OptimizedImage } from './OptimizedImage';
+import { Button } from './ui/button';
+import { NativeSelect, NativeSelectOption } from './ui/native-select';
+import { Input } from './ui/input';
+import { Textarea } from './ui/textarea';
+import { Card } from './ui/card';
 
 export interface SupportCategoryOption {
   value: string;
@@ -145,29 +149,29 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
     const statusLower = String(t.status || 'pending').toLowerCase();
     const statusClasses =
       statusLower === 'resolved'
-        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        ? 'bg-success/8 text-success border-success/30'
         : statusLower === 'rejected'
-        ? 'bg-rose-50 text-rose-700 border-rose-200'
-        : 'bg-amber-50 text-amber-700 border-amber-200';
+        ? 'bg-destructive/8 text-destructive border-destructive/30'
+        : 'bg-warning/8 text-warning border-warning/30';
 
     return (
-      <div
+      <Card
         key={t.id}
-        className="p-4 sm:p-5 border border-slate-200/80 rounded-2xl bg-white hover:border-[#99F6E4] transition-colors flex flex-col sm:flex-row justify-between sm:items-center gap-3 text-xs shadow-2xs"
+        className="p-4 sm:p-5 hover:border-primary/30 transition-colors flex flex-col sm:flex-row justify-between sm:items-center gap-3 text-xs overflow-visible"
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <strong className="text-slate-900 font-bold text-sm">
+            <strong className="text-foreground font-bold text-sm">
               {t.title || t.subject}
             </strong>
           </div>
           {(t.description || t.message) && (
-            <p className="text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed">
+            <p className="text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed">
               {t.description || t.message}
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-2">
-            <span className="font-mono text-slate-500">ID: {t.id}</span>
+          <div className="flex flex-wrap items-center gap-2 text-2xs text-muted-foreground mt-2">
+            <span className="font-mono text-muted-foreground">ID: {t.id}</span>
             <span aria-hidden="true">·</span>
             <span>Category: {t.category || 'General'}</span>
             <span aria-hidden="true">·</span>
@@ -181,7 +185,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                   href={t.attachment_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[#059669] hover:underline font-semibold"
+                  className="text-primary hover:underline font-semibold"
                 >
                   View Attachment
                 </a>
@@ -190,26 +194,22 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
           </div>
         </div>
         <span
-          className={`px-3 py-1 rounded-full text-[10px] font-bold border self-start sm:self-center shrink-0 tracking-wide ${statusClasses}`}
+          className={`px-3 py-1 rounded-full text-2xs font-bold border self-start sm:self-center shrink-0 tracking-wide ${statusClasses}`}
         >
           {(t.status || 'Pending').toUpperCase()}
         </span>
-      </div>
+      </Card>
     );
   };
 
   return (
     <div
       data-testid="help-support-portal"
-      className="rounded-2xl overflow-hidden bg-[#F4F8FA] border border-slate-200/70"
+      className="rounded-2xl overflow-hidden bg-muted border border-border"
     >
       {/* ================= HERO BANNER (Dark Emerald-Teal Gradient + 3D Vector Illustration) ================= */}
       <div
-        className="relative overflow-hidden text-white px-5 sm:px-8 lg:px-10 pt-8 pb-16 sm:pt-10 sm:pb-20"
-        style={{
-          background:
-            'linear-gradient(125deg, #022C2A 0%, #034B3E 45%, #066B53 100%)',
-        }}
+        className="dark relative overflow-hidden bg-gradient-to-br from-brand to-brand-accent text-brand-foreground px-5 sm:px-8 lg:px-10 pt-8 pb-16 sm:pt-10 sm:pb-20"
       >
         {/* Ambient Emerald Glow & Translucent Wave Ribbons */}
         <svg
@@ -256,7 +256,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
           {Array.from({ length: 20 }).map((_, idx) => (
             <span
               key={idx}
-              className="w-1.5 h-1.5 rounded-full bg-[#34D399]"
+              className="w-1.5 h-1.5 rounded-full bg-primary"
             />
           ))}
         </div>
@@ -429,17 +429,17 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
           {/* Right Side Heading & 3 Trust Highlights */}
           <div className="lg:col-span-7 space-y-4">
             <div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[#A7F3D0] text-xs font-medium backdrop-blur-xs">
-                <Zap className="w-3.5 h-3.5 text-[#34D399]" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-primary text-xs font-medium backdrop-blur-xs">
+                <Zap className="w-3.5 h-3.5 text-primary" />
                 <span>We&apos;re here to help</span>
               </span>
 
-              <h2 className="mt-3 text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight">
+              <h2 className="mt-3 text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight leading-tight">
                 <span className="text-white">Help &amp; </span>
-                <span className="text-[#2DD4BF]">Support</span>
+                <span className="text-primary">Support</span>
               </h2>
 
-              <p className="mt-2 text-xs sm:text-sm text-[#D1FAE5]/90 max-w-xl leading-relaxed">
+              <p className="mt-2 text-xs sm:text-sm text-primary/90 max-w-xl leading-relaxed">
                 Submit a support ticket or get help directly from our team.
               </p>
             </div>
@@ -447,42 +447,42 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
             {/* 3 Feature Highlights */}
             <div className="pt-2 grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#064E3B]/80 border border-[#34D399]/35 flex items-center justify-center shrink-0">
-                  <Zap className="w-4 h-4 text-[#34D399]" />
+                <div className="w-10 h-10 rounded-full bg-brand/80 border border-primary/35 flex items-center justify-center shrink-0">
+                  <Zap className="w-4 h-4 text-primary" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-white leading-tight">
                     Fast Response
                   </p>
-                  <p className="text-[11px] text-[#A7F3D0]/85 mt-0.5">
+                  <p className="text-2xs text-primary/85 mt-0.5">
                     Within 24-48 Hours
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#064E3B]/80 border border-[#34D399]/35 flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-4 h-4 text-[#34D399]" />
+                <div className="w-10 h-10 rounded-full bg-brand/80 border border-primary/35 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4 text-primary" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-white leading-tight">
                     Trusted Support
                   </p>
-                  <p className="text-[11px] text-[#A7F3D0]/85 mt-0.5">
+                  <p className="text-2xs text-primary/85 mt-0.5">
                     Your Data is Safe
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#064E3B]/80 border border-[#34D399]/35 flex items-center justify-center shrink-0">
-                  <Users className="w-4 h-4 text-[#34D399]" />
+                <div className="w-10 h-10 rounded-full bg-brand/80 border border-primary/35 flex items-center justify-center shrink-0">
+                  <Users className="w-4 h-4 text-primary" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-white leading-tight">
                     Expert Team
                   </p>
-                  <p className="text-[11px] text-[#A7F3D0]/85 mt-0.5">
+                  <p className="text-2xs text-primary/85 mt-0.5">
                     Always Here
                   </p>
                 </div>
@@ -495,7 +495,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
       {/* ================= MAIN CONTENT STACK (Overlapping Hero Curve) ================= */}
       <div className="relative z-10 -mt-10 sm:-mt-12 px-3 sm:px-6 lg:px-8 pb-6 sm:pb-8 space-y-5 max-w-6xl mx-auto">
         {/* Card 1: Top Tabs + Open a Support Ticket Form Card */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-lg shadow-emerald-950/5 relative overflow-hidden">
+        <Card className="block shadow-lg shadow-success/5 relative overflow-hidden gap-0 py-0">
           {/* Subtle Bottom-Right Mint Wave Accent */}
           <svg
             aria-hidden="true"
@@ -515,31 +515,27 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
           </svg>
 
           {/* Top Segmented Pill Tabs */}
-          <div className="px-3.5 sm:px-6 pt-3.5 pb-3 border-b border-slate-100 bg-white relative z-10">
+          <div className="px-3.5 sm:px-6 pt-3.5 pb-3 border-b border-border bg-card relative z-10">
             <div
               role="tablist"
               aria-label="Support workspace tabs"
-              className="grid grid-cols-2 w-full sm:inline-flex sm:w-auto items-center p-1 rounded-full bg-[#F1F5F9]/90 border border-slate-200/70 gap-1"
+              className="grid grid-cols-2 w-full sm:inline-flex sm:w-auto items-center p-1 rounded-full bg-muted border border-border gap-1"
             >
-              <button
+              <Button
                 type="button"
                 role="tab"
                 aria-selected={activeSubTab === 'create'}
                 aria-label="Create New Ticket"
                 title="Create New Ticket"
                 onClick={() => setActiveSubTab('create')}
-                className={`min-w-0 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                  activeSubTab === 'create'
-                    ? 'bg-[#064E46] text-white shadow-sm'
-                    : 'text-[#1E293B] hover:text-[#064E46]'
-                }`}
+                variant={activeSubTab === 'create' ? 'default' : 'ghost'}
               >
-                <PlusCircle className="w-[18px] h-[18px] sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+                <PlusCircle data-icon="inline-start" className="sm:w-4 sm:h-4" aria-hidden="true" />
                 <span className="hidden min-[360px]:inline sm:hidden truncate">New Ticket</span>
                 <span className="hidden sm:inline">Create New Ticket</span>
-              </button>
+              </Button>
 
-              <button
+              <Button
                 type="button"
                 role="tab"
                 aria-selected={activeSubTab === 'tickets'}
@@ -554,25 +550,21 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                     : 'My Support Tickets'
                 }
                 onClick={() => setActiveSubTab('tickets')}
-                className={`min-w-0 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                  activeSubTab === 'tickets'
-                    ? 'bg-[#064E46] text-white shadow-sm'
-                    : 'text-[#1E293B] hover:text-[#064E46]'
-                }`}
+                variant={activeSubTab === 'tickets' ? 'default' : 'ghost'}
               >
-                <List className="w-[18px] h-[18px] sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+                <List data-icon="inline-start" className="sm:w-4 sm:h-4" aria-hidden="true" />
                 <span className="hidden min-[360px]:inline sm:hidden truncate">Tickets</span>
                 <span className="hidden sm:inline">My Support Tickets</span>
                 {tickets.length > 0 && (
                   <span
-                    className={`ml-0.5 text-[11px] font-bold tabular-nums shrink-0 ${
-                      activeSubTab === 'tickets' ? 'text-[#A7F3D0]' : 'text-[#059669]'
+                    className={`ml-0.5 text-2xs font-bold tabular-nums shrink-0 ${
+                      activeSubTab === 'tickets' ? 'text-primary' : 'text-primary'
                     }`}
                   >
                     ({tickets.length})
                   </span>
                 )}
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -580,14 +572,14 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
             <div className="relative z-10 p-5 sm:p-7">
               {/* Form Header */}
               <div className="flex items-start sm:items-center gap-3.5">
-                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#D1FAE5]/80 text-[#059669] flex items-center justify-center shrink-0 border border-[#A7F3D0]/50">
+                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-primary/18 text-primary flex items-center justify-center shrink-0 border border-primary/30">
                   <Ticket className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
                 <div>
-                  <h3 className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight">
+                  <h3 className="text-base sm:text-lg font-bold text-foreground tracking-tight">
                     Open a Support Ticket
                   </h3>
-                  <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+                  <p className="text-xs sm:text-sm text-info mt-0.5">
                     Fill out the form below and we&apos;ll get back to you as soon as possible.
                   </p>
                 </div>
@@ -600,30 +592,27 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                   <div>
                     <label
                       htmlFor={`${fileInputId}-category`}
-                      className="block text-xs sm:text-sm font-semibold text-[#1E293B] mb-2"
+                      className="block text-xs sm:text-sm font-semibold text-foreground mb-2"
                     >
-                      Issue Category <span className="text-rose-500">*</span>
+                      Issue Category <span className="text-destructive">*</span>
                     </label>
                     <div className="relative">
-                      <LayoutGrid className="w-4 h-4 text-[#475569] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <select
+                      <LayoutGrid className="w-4 h-4 text-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <NativeSelect
                         id={`${fileInputId}-category`}
                         ref={categorySelectRef}
                         required
                         value={category}
                         onChange={(e) => onCategoryChange(e.target.value)}
-                        className={`w-full appearance-none bg-white border border-[#CBD5E1]/90 rounded-xl pl-10 pr-10 py-3 text-xs sm:text-sm focus:outline-none focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/15 transition-colors cursor-pointer ${
-                          category ? 'text-[#0F172A]' : 'text-[#64748B]'
-                        }`}
+                        className="w-full"
                       >
-                        <option value="">Select a category</option>
+                        <NativeSelectOption value="">Select a category</NativeSelectOption>
                         {categories.map((cat) => (
-                          <option key={cat.value} value={cat.value} className="text-[#0F172A]">
+                          <NativeSelectOption key={cat.value} value={cat.value}>
                             {cat.label}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-[#475569] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </NativeSelect>
                     </div>
                   </div>
 
@@ -631,7 +620,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                   <div>
                     <label
                       htmlFor={fileInputId}
-                      className="block text-xs sm:text-sm font-semibold text-[#1E293B] mb-2"
+                      className="block text-xs sm:text-sm font-semibold text-foreground mb-2"
                     >
                       Attach Screenshot / Document
                     </label>
@@ -641,22 +630,22 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                       onDrop={handleDrop}
                       className={`rounded-xl border border-dashed px-4 py-2.5 text-center transition-colors ${
                         isDragging
-                          ? 'border-[#059669] bg-[#ECFDF5]'
-                          : 'border-[#CBD5E1] bg-[#F8FAFC]/80 hover:border-[#10B981]'
+                          ? 'border-primary bg-muted'
+                          : 'border-border bg-muted hover:border-primary'
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-center gap-2">
-                        <UploadCloud className="w-5 h-5 text-[#10B981] shrink-0" />
-                        <span className="text-xs font-medium text-[#334155]">
+                        <UploadCloud className="w-5 h-5 text-primary shrink-0" />
+                        <span className="text-xs font-medium text-foreground">
                           Drag &amp; drop files here or
                         </span>
                         <label
                           htmlFor={fileInputId}
-                          className="px-3.5 py-1 bg-white border border-[#CBD5E1] hover:border-[#059669] rounded-full text-xs font-semibold text-[#0F172A] shadow-2xs cursor-pointer transition-colors"
+                          className="px-3.5 py-1 bg-card border border-border hover:border-primary rounded-full text-xs font-semibold text-foreground shadow-2xs cursor-pointer transition-colors"
                         >
                           Browse Files
                         </label>
-                        <input
+                        <Input
                           id={fileInputId}
                           type="file"
                           accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
@@ -664,15 +653,15 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                           className="hidden"
                         />
                       </div>
-                      <p className="text-[11px] text-[#64748B] mt-1">
+                      <p className="text-2xs text-info mt-1">
                         Supports: JPG, PNG, PDF (Max 10MB)
                       </p>
                     </div>
 
                     {attachment && (
-                      <div className="mt-2.5 inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#F0FDF9] border border-[#99F6E4]/80 text-xs">
+                      <div className="mt-2.5 inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-muted border border-primary/30 text-xs">
                         {isPdfAttachment ? (
-                          <div className="w-9 h-9 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                          <div className="w-9 h-9 rounded-lg bg-destructive/8 border border-destructive/30 text-destructive flex items-center justify-center shrink-0">
                             <FileText className="w-4 h-4" />
                           </div>
                         ) : previewUrl ? (
@@ -680,25 +669,25 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                             src={previewUrl}
                             alt="Attachment preview"
                             sizes="40px"
-                            className="w-9 h-9 object-cover rounded-lg border border-slate-200 shrink-0"
+                            className="w-9 h-9 object-cover rounded-lg border border-border shrink-0"
                           />
                         ) : null}
                         <div className="min-w-0 max-w-[200px]">
-                          <p className="font-semibold text-slate-800 truncate">
+                          <p className="font-semibold text-foreground truncate">
                             {attachment.name}
                           </p>
-                          <p className="text-[10px] text-slate-500 tabular-nums">
+                          <p className="text-2xs text-muted-foreground tabular-nums">
                             {(attachment.size / 1024).toFixed(0)} KB
                           </p>
                         </div>
-                        <button
+                        <Button
                           type="button"
                           onClick={onRemoveAttachment}
                           aria-label="Remove attachment"
-                          className="p-1 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 transition-colors cursor-pointer"
+                          variant="outline" size="icon-xs" className="rounded-full"
                         >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
+                          <X />
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -708,13 +697,13 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                 <div>
                   <label
                     htmlFor={`${fileInputId}-title`}
-                    className="block text-xs sm:text-sm font-semibold text-[#1E293B] mb-2"
+                    className="block text-xs sm:text-sm font-semibold text-foreground mb-2"
                   >
-                    Brief Issue Title <span className="text-rose-500">*</span>
+                    Brief Issue Title <span className="text-destructive">*</span>
                   </label>
                   <div className="relative">
-                    <Pencil className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
+                    <Pencil className="w-4 h-4 text-info absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Input
                       id={`${fileInputId}-title`}
                       ref={titleInputRef}
                       type="text"
@@ -722,7 +711,7 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                       value={title}
                       onChange={(e) => onTitleChange(e.target.value)}
                       placeholder="Enter a short title about your issue"
-                      className="w-full bg-white border border-[#CBD5E1]/90 rounded-xl pl-10 pr-4 py-3 text-xs sm:text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/15 transition-colors"
+                      className="pl-10"
                     />
                   </div>
                 </div>
@@ -731,42 +720,42 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
                 <div>
                   <label
                     htmlFor={`${fileInputId}-desc`}
-                    className="block text-xs sm:text-sm font-semibold text-[#1E293B] mb-2"
+                    className="block text-xs sm:text-sm font-semibold text-foreground mb-2"
                   >
-                    Full Description <span className="text-rose-500">*</span>
+                    Full Description <span className="text-destructive">*</span>
                   </label>
                   <div className="relative">
-                    <AlignLeft className="w-4 h-4 text-[#64748B] absolute left-3.5 top-3.5 pointer-events-none" />
-                    <textarea
+                    <AlignLeft className="w-4 h-4 text-info absolute left-3.5 top-3.5 pointer-events-none" />
+                    <Textarea
                       id={`${fileInputId}-desc`}
                       required
                       rows={4}
                       value={description}
                       onChange={(e) => onDescriptionChange(e.target.value)}
                       placeholder="Please provide detailed information about your issue..."
-                      className="w-full bg-white border border-[#CBD5E1]/90 rounded-xl pl-10 pr-4 py-3 text-xs sm:text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/15 transition-colors resize-y"
+                      className="pl-10"
                     />
                   </div>
                 </div>
 
                 {/* Footer Notice + Submit Button */}
                 <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#F0FDF9] border border-[#CCFBF1] text-xs font-medium text-[#0F766E]">
-                    <ShieldCheck className="w-4 h-4 text-[#10B981] shrink-0" />
+                  <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-muted border border-primary/30 text-xs font-medium text-primary">
+                    <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
                     <span>
                       Your ticket will be tracked and you&apos;ll get updates via email.
                     </span>
                   </div>
 
-                  <button
+                  <Button
                     type="submit"
                     disabled={isSubmitting}
-                    className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-gradient-to-r from-[#047857] to-[#065F46] hover:from-[#059669] hover:to-[#047857] text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-950/20 transition-all cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    size="lg"
                   >
-                    <Send className="w-4 h-4" />
+                    <Send data-icon="inline-start" />
                     <span>{isSubmitting ? 'Submitting...' : 'Submit Ticket'}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
+                    <ArrowRight data-icon="inline-end" />
+                  </Button>
                 </div>
               </form>
             </div>
@@ -775,46 +764,46 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
             <div className="relative z-10 p-5 sm:p-7 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-2xl bg-[#D1FAE5]/80 text-[#059669] flex items-center justify-center shrink-0 border border-[#A7F3D0]/50">
+                  <div className="w-11 h-11 rounded-2xl bg-primary/18 text-primary flex items-center justify-center shrink-0 border border-primary/30">
                     <Ticket className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-base sm:text-lg font-bold text-[#0F172A]">
+                    <h3 className="text-base sm:text-lg font-bold text-foreground">
                       My Support Tickets
                     </h3>
-                    <p className="text-xs text-[#64748B] mt-0.5">
+                    <p className="text-xs text-info mt-0.5">
                       Track the status of your support requests.
                     </p>
                   </div>
                 </div>
 
-                <button
+                <Button
                   type="button"
                   onClick={handleFocusCreateForm}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap self-start sm:self-center"
+                  className="self-start sm:self-center"
                 >
-                  <PlusCircle className="w-3.5 h-3.5" />
+                  <PlusCircle data-icon="inline-start" />
                   <span>Create New Ticket</span>
-                </button>
+                </Button>
               </div>
 
               {tickets.length === 0 ? (
-                <div className="rounded-2xl border border-slate-100 py-10 px-6 flex flex-col sm:flex-row items-center justify-center gap-5 bg-gradient-to-r from-[#ECFDF5]/60 via-white to-[#ECFDF5]/60">
-                  <FileSearch className="w-12 h-12 text-[#64748B] stroke-[1.5] shrink-0" />
+                <div className="rounded-2xl border border-border py-10 px-6 flex flex-col sm:flex-row items-center justify-center gap-5 bg-gradient-to-r from-muted/60 via-card to-muted/60">
+                  <FileSearch className="w-12 h-12 text-info stroke-[1.5] shrink-0" />
                   <div className="text-center sm:text-left">
-                    <p className="text-sm font-bold text-[#0F172A]">
+                    <p className="text-sm font-bold text-foreground">
                       No support tickets found.
                     </p>
-                    <p className="text-xs text-[#64748B] mt-0.5">
+                    <p className="text-xs text-info mt-0.5">
                       If you have an issue, please create a new ticket.
                     </p>
-                    <button
+                    <Button
                       type="button"
                       onClick={handleFocusCreateForm}
-                      className="mt-3 px-5 py-2 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                      className="mt-3"
                     >
                       Create a Ticket
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ) : (
@@ -822,61 +811,61 @@ export const HelpSupportPortal: React.FC<HelpSupportPortalProps> = ({
               )}
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Card 2: Bottom "My Support Tickets" Summary Card (Visible below form on Create New Ticket view) */}
         {activeSubTab === 'create' && (
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden relative">
-            <div className="px-5 sm:px-7 py-4 sm:py-5 flex items-center justify-between gap-4 border-b border-slate-100">
+          <Card className="block overflow-hidden relative gap-0 py-0">
+            <div className="px-5 sm:px-7 py-4 sm:py-5 flex items-center justify-between gap-4 border-b border-border">
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-[#D1FAE5]/80 text-[#059669] flex items-center justify-center shrink-0 border border-[#A7F3D0]/50">
+                <div className="w-11 h-11 rounded-2xl bg-primary/18 text-primary flex items-center justify-center shrink-0 border border-primary/30">
                   <Ticket className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-base sm:text-lg font-bold text-[#0F172A] truncate">
+                  <h3 className="text-base sm:text-lg font-bold text-foreground truncate">
                     My Support Tickets
                   </h3>
-                  <p className="text-xs text-[#64748B] mt-0.5 truncate">
+                  <p className="text-xs text-info mt-0.5 truncate">
                     Track the status of your support requests.
                   </p>
                 </div>
               </div>
 
-              <button
+              <Button
                 type="button"
                 onClick={() => setActiveSubTab('tickets')}
-                className="px-4 py-2 rounded-full border border-[#99F6E4] bg-white hover:bg-[#F0FDF9] text-[#047857] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                variant="outline"
               >
                 <span>View All Tickets</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+                <ArrowRight data-icon="inline-end" />
+              </Button>
             </div>
 
             {tickets.length === 0 ? (
-              <div className="relative py-8 sm:py-10 px-6 flex flex-col sm:flex-row items-center justify-center gap-5 bg-gradient-to-r from-[#ECFDF5]/65 via-white to-[#ECFDF5]/65 overflow-hidden">
-                <FileSearch className="w-12 h-12 text-[#64748B] stroke-[1.5] shrink-0" />
+              <div className="relative py-8 sm:py-10 px-6 flex flex-col sm:flex-row items-center justify-center gap-5 bg-gradient-to-r from-muted/65 via-card to-muted/65 overflow-hidden">
+                <FileSearch className="w-12 h-12 text-info stroke-[1.5] shrink-0" />
                 <div className="text-center sm:text-left">
-                  <p className="text-sm font-bold text-[#0F172A]">
+                  <p className="text-sm font-bold text-foreground">
                     No support tickets found.
                   </p>
-                  <p className="text-xs text-[#64748B] mt-0.5">
+                  <p className="text-xs text-info mt-0.5">
                     If you have an issue, please create a new ticket.
                   </p>
-                  <button
+                  <Button
                     type="button"
                     onClick={handleFocusCreateForm}
-                    className="mt-3 px-5 py-2 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                    className="mt-3"
                   >
                     Create a Ticket
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
-              <div className="p-4 sm:p-6 space-y-3 bg-gradient-to-b from-white to-[#F8FCFB]">
+              <div className="p-4 sm:p-6 space-y-3 bg-gradient-to-b from-card to-muted">
                 {tickets.slice(0, 3).map(renderTicketRow)}
               </div>
             )}
-          </div>
+          </Card>
         )}
       </div>
     </div>

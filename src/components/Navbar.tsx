@@ -19,6 +19,12 @@ import { useAuth } from '../context/AuthContext';
 import { OptimizedImage } from './OptimizedImage';
 import { SellerLevelBadge } from './SellerLevelBadge';
 import { useSiteBranding } from '../hooks/useSiteBranding';
+import { ThemeToggle } from './ThemeToggle';
+import { Button } from './ui/button';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from './ui/input-group';
+import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
+import { NativeSelect, NativeSelectOption } from './ui/native-select';
+import { Input } from './ui/input';
 
 interface NavbarProps {
   cartCount: number;
@@ -175,48 +181,48 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navLinks = [
     { id: 'home', label: 'Home', path: '/', altPath: 'index.html' },
     { id: 'shop', label: 'Shop', path: '/shop', altPath: 'shop.html' },
-    { id: 'retail', label: 'Retail', path: '/retail', altPath: 'retail.html', dotColor: 'bg-emerald-500' },
-    { id: 'wholesale', label: 'Wholesale', path: '/wholesale', altPath: 'wholesale.html', dotColor: 'bg-amber-500' },
-    { id: 'import', label: 'Import', path: '/import', altPath: 'import.html', dotColor: 'bg-teal-300' },
+    { id: 'retail', label: 'Retail', path: '/retail', altPath: 'retail.html', dotColor: 'bg-success' },
+    { id: 'wholesale', label: 'Wholesale', path: '/wholesale', altPath: 'wholesale.html', dotColor: 'bg-warning' },
+    { id: 'import', label: 'Import', path: '/import', altPath: 'import.html', dotColor: 'bg-brand-foreground/70' },
     { id: 'sellers', label: 'Sellers', path: '/sellers' },
     { id: 'market-feed', label: 'Market Feed', path: '/market-feed', isSpecial: true },
   ];
 
   return (
     <>
-    <header ref={headerRef} className="sticky top-0 z-40 w-full bg-white shadow-[0_2px_12px_rgba(0,128,128,0.06)] border-b border-slate-100">
+    <header ref={headerRef} className="sticky top-0 z-40 w-full bg-card shadow-[0_2px_12px_rgba(0,128,128,0.06)] border-b border-border">
       {/* Top Banner Bar for Trust / Multi-Vendor highlight */}
-      <div className="bg-[#008080] text-white text-[12px] py-1.5 px-4 sm:px-6 lg:px-8 hidden md:block">
+      <div className="bg-brand-accent text-brand-foreground text-xs py-1.5 px-4 sm:px-6 lg:px-8 hidden md:block">
         <div className="max-w-[1720px] mx-auto flex items-center justify-between">
           <div className="flex items-center gap-6">
             <span className="flex items-center gap-1.5">
               <Truck className="w-3.5 h-3.5" />
               Direct Global Shipping & Customs Cleared Imports
             </span>
-            <span className="text-teal-200">|</span>
+            <span className="text-brand-foreground/80">|</span>
             <span className="flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5" />
               AR Market BD · Verified Wholesale Factory Pricing Available
             </span>
           </div>
-          <div className="flex items-center gap-4 text-teal-100">
+          <div className="flex items-center gap-4 text-brand-foreground/90">
             {!user && (
               <>
-                <button
+                <Button
                   onClick={() => onNavigatePage('become-a-seller', '/become-a-seller')}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  variant="ghost" size="sm"
                 >
                   Become a Seller
-                </button>
+                </Button>
                 <span>·</span>
               </>
             )}
-            <button
+            <Button
               onClick={() => onNavigatePage('market-feed', '/market-feed')}
-              className="hover:text-white transition-colors flex items-center gap-1 cursor-pointer"
+              variant="ghost" size="sm"
             >
-              <Users2 className="w-3 h-3" /> Market Feed
-            </button>
+              <Users2 data-icon="inline-start" /> Market Feed
+            </Button>
           </div>
         </div>
       </div>
@@ -227,20 +233,20 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Logo on Left: AR Market BD or Custom Storefront Logo */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Mobile menu toggle moved beside the logo on the left */}
-            <button
+            <Button
               type="button"
               onClick={() => {
                 setMobileAccountMenuOpen(false);
                 setMobileMenuOpen((prev) => !prev);
               }}
-              className="md:hidden p-1.5 text-slate-800 hover:text-[#008080] rounded-lg hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer flex items-center justify-center"
+              variant="ghost" size="icon-sm" className="md:hidden"
               title="Toggle Menu"
               aria-label="Toggle Menu"
               aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? <X className="w-6 h-6 text-slate-800" /> : <Menu className="w-6 h-6 text-slate-800" />}
-            </button>
-            <button
+              {mobileMenuOpen ? <X /> : <Menu />}
+            </Button>
+            <Button variant="plain" size="plain"
               type="button"
               onClick={() => onNavigatePage('home', '/')}
               className="flex items-center gap-2.5 group text-left cursor-pointer"
@@ -255,116 +261,107 @@ export const Navbar: React.FC<NavbarProps> = ({
                 />
               ) : (
                 <>
-                  <div className="w-10 h-10 rounded-xl bg-[#008080] text-white flex items-center justify-center font-bold text-xl shadow-md group-hover:bg-[#006666] transition-colors">
-                    <Store className="w-5 h-5 text-white" />
+                  <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-bold text-xl shadow-md group-hover:bg-primary/90 transition-colors">
+                    <Store className="w-5 h-5 text-primary-foreground" />
                   </div>
                   <div className="flex flex-col">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xl font-black tracking-tight text-slate-900 group-hover:text-[#008080] transition-colors leading-none font-display">
-                        AR <span className="text-[#008080]">Market BD</span>
+                      <span className="text-xl font-bold tracking-tight text-foreground group-hover:text-primary transition-colors leading-none font-display">
+                        AR <span className="text-primary">Market BD</span>
                       </span>
                     </div>
-                    <span className="hidden md:block text-[10px] uppercase font-semibold text-slate-400 tracking-wider mt-0.5">
+                    <span className="hidden md:block text-2xs uppercase font-semibold text-muted-foreground tracking-wider mt-0.5">
                       Multi-Vendor Marketplace
                     </span>
-                    <span className="block md:hidden text-[10px] font-semibold text-slate-500 tracking-normal mt-0.5">
+                    <span className="block md:hidden text-2xs font-semibold text-muted-foreground tracking-normal mt-0.5">
                       Buy • Sell • Grow Together
                     </span>
                   </div>
                 </>
               )}
-            </button>
+            </Button>
           </div>
 
           {/* Large Search Bar in the Middle */}
           <div className="flex-1 max-w-2xl mx-auto hidden md:block">
-            <form
-              onSubmit={handleSearchSubmit}
-              className="relative flex items-center rounded-xl border-2 border-[#008080]/30 hover:border-[#008080] focus-within:border-[#008080] focus-within:ring-2 focus-within:ring-[#008080]/20 bg-slate-50 transition-all overflow-hidden"
-            >
-              {/* Category selector */}
-              <div className="relative border-r border-slate-200/80 bg-white">
-                <select
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="appearance-none pl-3 pr-8 py-2.5 text-xs font-semibold text-slate-700 bg-transparent cursor-pointer focus:outline-none"
-                >
-                  <option value="All">All Segments</option>
-                  <option value="Retail">Retail Store</option>
-                  <option value="Wholesale">Wholesale (B2B)</option>
-                  <option value="Import">Direct Imports</option>
-                  <option value="Fashion">Fashion</option>
-                  <option value="Electronics">Electronics</option>
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
-
-              {/* Text Input */}
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  onSearch(e.target.value, selectedCategory);
-                }}
-                placeholder="Search across Retail, Wholesale MOQs, Foreign Imports, and brands..."
-                className="w-full px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400 bg-white focus:outline-none"
-              />
-
-              {/* Search Button */}
-              <button
-                type="submit"
-                className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 font-medium text-sm gap-1.5"
-                title="Search"
-              >
-                <Search className="w-4 h-4" />
-                <span className="hidden lg:inline text-xs font-semibold uppercase tracking-wider">
-                  Search
-                </span>
-              </button>
+            <form onSubmit={handleSearchSubmit}>
+              <InputGroup className="h-11">
+                <InputGroupAddon className="self-stretch border-r border-border py-0 pr-0">
+                  <NativeSelect
+                    aria-label="Search in"
+                    value={selectedCategory}
+                    onChange={(e) => setSelectedCategory(e.target.value)}
+                    size="sm"
+                  >
+                    <NativeSelectOption value="All">All Segments</NativeSelectOption>
+                    <NativeSelectOption value="Retail">Retail Store</NativeSelectOption>
+                    <NativeSelectOption value="Wholesale">Wholesale (B2B)</NativeSelectOption>
+                    <NativeSelectOption value="Import">Direct Imports</NativeSelectOption>
+                    <NativeSelectOption value="Fashion">Fashion</NativeSelectOption>
+                    <NativeSelectOption value="Electronics">Electronics</NativeSelectOption>
+                  </NativeSelect>
+                </InputGroupAddon>
+                <InputGroupInput
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    onSearch(e.target.value, selectedCategory);
+                  }}
+                  placeholder="Search across Retail, Wholesale MOQs, Foreign Imports, and brands..."
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton type="submit" variant="default" size="sm" title="Search">
+                    <Search data-icon="inline-start" />
+                    <span className="hidden lg:inline">Search</span>
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
             </form>
           </div>
 
           {/* Right Icons: Wishlist, Cart, User on Desktop; Cart, Account, 3-bar Menu on Mobile */}
           <div className="flex items-center gap-1.5 sm:gap-3">
             {/* Desktop Wishlist Icon */}
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={onOpenWishlist}
-              className="md:order-1 relative p-2.5 text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 rounded-xl transition-colors cursor-pointer hidden md:flex flex-col items-center"
+              className="md:order-1 relative p-2.5 text-foreground hover:text-primary hover:bg-primary/5 rounded-xl transition-colors cursor-pointer hidden md:flex flex-col items-center"
               title="Wishlist"
             >
               <Heart className="w-5 h-5" />
               {wishlistCount > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center tabular-nums shadow-xs">
+                <span className="absolute top-1 right-1 w-4 h-4 bg-destructive text-destructive-foreground text-2xs font-bold rounded-full flex items-center justify-center tabular-nums shadow-xs">
                   {wishlistCount}
                 </span>
               )}
-              <span className="text-[10px] font-medium text-slate-500 mt-0.5">
+              <span className="text-2xs font-medium text-muted-foreground mt-0.5">
                 Wishlist
               </span>
-            </button>
+            </Button>
 
             {/* Cart Icon (1st action icon on Mobile; 2nd on Desktop) */}
-            <button
+            <Button variant="plain" size="plain"
               type="button"
               onClick={onOpenCart}
               aria-label="Cart"
-              className="order-1 md:order-2 relative w-9 h-9 sm:w-10 sm:h-10 md:w-auto md:h-auto md:p-2.5 rounded-full md:rounded-xl bg-slate-50 md:bg-transparent border md:border-transparent border-slate-200/80 flex items-center justify-center md:flex-col text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 transition-colors cursor-pointer"
+              className="order-1 md:order-2 relative flex flex-col items-center rounded-xl p-2 text-foreground transition-colors hover:bg-primary/5 hover:text-primary md:p-2.5"
               title="Cart"
             >
-              <ShoppingCart className="w-5 h-5" />
-              <span className="absolute -top-1 -right-1 md:top-1 md:right-1 min-w-4 h-4 px-1 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center tabular-nums shadow-xs">
+              <ShoppingCart className="size-5" />
+              <span className="absolute -top-1 -right-1 md:top-1 md:right-1 min-w-4 h-4 px-1 bg-destructive text-destructive-foreground text-2xs font-bold rounded-full flex items-center justify-center tabular-nums shadow-xs">
                 {cartCount > 0 ? cartCount : 2}
               </span>
-              <span className="text-[10px] font-medium text-slate-500 hidden md:block mt-0.5">
+              <span className="text-2xs font-medium text-muted-foreground hidden md:block mt-0.5">
                 Cart
               </span>
-            </button>
+            </Button>
+
+            <ThemeToggle className="order-1 md:order-2" />
 
             {/* Mobile Account Icon (2nd action icon on Mobile, right after Cart) */}
             <div ref={accountContainerRef} className="order-2 md:hidden relative">
-              <button
+              <Button variant="plain" size="plain"
                 type="button"
                 onClick={() => {
                   if (!user) {
@@ -383,8 +380,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full border flex items-center justify-center transition-colors cursor-pointer overflow-hidden ${
                   user
-                    ? 'bg-[#008080]/10 border-[#008080]/30 text-[#008080] font-bold text-sm'
-                    : 'bg-slate-50 border-slate-200/80 text-slate-700 hover:text-[#008080]'
+                    ? 'bg-primary/10 border-primary/30 text-primary font-bold text-sm'
+                    : 'bg-muted border-border text-foreground hover:text-primary'
                 }`}
                 title={user ? `${user.name} - Account` : 'Account'}
                 aria-label="Account"
@@ -411,46 +408,46 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </span>
                   )
                 ) : (
-                  <User className="w-5 h-5 text-slate-700" />
+                  <User className="w-5 h-5 text-foreground" />
                 )}
-              </button>
+              </Button>
 
               {!user && mobileAccountMenuOpen && (
                 <div
                   data-testid="mobile-account-popover"
                   role="menu"
                   aria-label="Account Options"
-                  className="absolute right-0 top-full mt-2 w-44 bg-white rounded-2xl shadow-xl border border-slate-200/90 p-2 flex flex-col gap-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150"
+                  className="absolute right-0 top-full mt-2 w-44 bg-card rounded-2xl shadow-xl border border-border p-2 flex flex-col gap-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150"
                 >
-                  <button
+                  <Button
                     type="button"
                     onClick={() => {
                       setMobileAccountMenuOpen(false);
                       onOpenAuth('signin');
                     }}
-                    className="w-full py-2 px-3 text-xs font-bold text-slate-700 hover:text-[#008080] bg-slate-50 hover:bg-[#008080]/10 rounded-xl border border-slate-200/70 transition-colors cursor-pointer flex items-center gap-2"
+                    variant="outline" className="w-full"
                   >
-                    <User className="w-3.5 h-3.5 text-[#008080]" />
+                    <User data-icon="inline-start" />
                     <span>Login</span>
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     onClick={() => {
                       setMobileAccountMenuOpen(false);
                       onOpenAuth('register');
                     }}
-                    className="w-full py-2 px-3 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-colors cursor-pointer flex items-center gap-2 shadow-xs"
+                    className="w-full"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-white" />
+                    <Sparkles data-icon="inline-start" />
                     <span>Sign Up</span>
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
 
             {/* Desktop User Icon / Account button */}
             {user ? (
-              <button
+              <Button variant="plain" size="plain"
                 type="button"
                 onClick={() => {
                   if (user.role === 'admin') {
@@ -461,10 +458,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                     onNavigatePage('customer-dashboard', '/customer-dashboard');
                   }
                 }}
-                className="md:order-3 p-2 sm:px-3 sm:py-2 text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 rounded-xl transition-colors cursor-pointer hidden md:flex items-center gap-2 border border-slate-200/80"
+                className="md:order-3 p-2 sm:px-3 sm:py-2 text-foreground hover:text-primary hover:bg-primary/5 rounded-xl transition-colors cursor-pointer hidden md:flex items-center gap-2 border border-border"
                 title={`${user.name} - View Dashboard`}
               >
-                <div className="w-7 h-7 rounded-full bg-[#008080]/10 text-[#008080] flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-slate-200">
+                <div className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-border">
                   {user.avatar && user.avatar.trim() ? (
                     <OptimizedImage src={user.avatar} alt={user.role === 'seller' ? (user.store_name || user.name) : user.name} sizes="32px" className="w-full h-full object-cover" />
                   ) : (
@@ -472,12 +469,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                   )}
                 </div>
                 <div className="hidden lg:flex flex-col text-left">
-                  <span className="text-xs font-semibold text-slate-800 leading-tight flex items-center gap-1">
+                  <span className="text-xs font-semibold text-foreground leading-tight flex items-center gap-1">
                     {user.role === 'seller' ? (user.store_name || user.name) : user.name.split(' ')[0]}
                     {user.role === 'seller' && <SellerLevelBadge sellerId={user.id} size="xs" />}
-                    {user.two_factor_enabled && <Lock className="w-2.5 h-2.5 text-[#008080]" />}
+                    {user.two_factor_enabled && <Lock className="w-2.5 h-2.5 text-primary" />}
                   </span>
-                  <span className="text-[10px] text-slate-500 leading-tight font-mono">
+                  <span className="text-2xs text-muted-foreground leading-tight font-mono">
                     {user.role === 'buyer'
                       ? (user.customer_id || 'Customer')
                       : user.role === 'seller'
@@ -485,27 +482,26 @@ export const Navbar: React.FC<NavbarProps> = ({
                       : 'Super Admin'}
                   </span>
                 </div>
-              </button>
+              </Button>
             ) : (
               <div className="hidden md:flex md:order-3 items-center gap-2">
-                <button
+                <Button
                   type="button"
                   onClick={() => onOpenAuth('signin')}
-                  className="p-2 sm:px-3 sm:py-2 text-xs font-bold text-slate-700 hover:text-[#008080] hover:bg-[#008080]/5 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 border border-slate-200/80"
+                  variant="outline"
                   title="Sign In"
                 >
-                  <User className="w-3.5 h-3.5 text-[#008080]" />
+                  <User data-icon="inline-start" />
                   <span>Login</span>
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={() => onOpenAuth('register')}
-                  className="p-2 sm:px-3 sm:py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
                   title="Sign Up"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-white" />
+                  <Sparkles data-icon="inline-start" />
                   <span>Sign Up</span>
-                </button>
+                </Button>
               </div>
             )}
 
@@ -516,10 +512,10 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="mt-3 md:hidden">
           <form
             onSubmit={handleSearchSubmit}
-            className="relative flex items-center rounded-full border border-slate-200 bg-slate-50/70 hover:bg-white focus-within:bg-white focus-within:border-[#008080] focus-within:ring-2 focus-within:ring-[#008080]/15 transition-all overflow-hidden"
+            className="relative flex items-center rounded-full border border-border bg-muted hover:bg-card focus-within:bg-card focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/15 transition-all overflow-hidden"
           >
-            <Search className="w-4 h-4 text-slate-400 ml-4 shrink-0 pointer-events-none" />
-            <input
+            <Search className="w-4 h-4 text-muted-foreground ml-4 shrink-0 pointer-events-none" />
+            <Input
               type="text"
               value={searchQuery}
               onChange={(e) => {
@@ -527,7 +523,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onSearch(e.target.value, selectedCategory);
               }}
               placeholder="Search products, brands..."
-              className="w-full pl-2.5 pr-4 py-2.5 text-xs text-slate-800 placeholder-slate-400 bg-transparent focus:outline-none"
+              className="h-auto border-0 px-0 shadow-none focus-visible:ring-0 dark:bg-transparent w-full pl-2.5 pr-4 py-2.5 text-xs text-foreground placeholder:text-muted-foreground bg-transparent focus:outline-none"
             />
           </form>
         </div>
@@ -536,7 +532,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Navigation Menu Below Main Row (Shared Dark Teal Bar on Mobile & Desktop) */}
       <nav
         aria-label="Primary Navigation"
-        className="bg-gradient-to-r from-[#042f24] via-[#064e3b] to-[#0f766e] shadow-md border-t border-teal-600/30"
+        className="bg-gradient-to-r from-brand via-brand to-brand-accent shadow-md border-t border-primary/30"
       >
         <div className="max-w-[1720px] mx-auto px-3 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between">
@@ -556,7 +552,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   (link.id === 'home' && (activePage === '' || activePage === 'home')) ||
                   (link.id === 'blog' && activePage === 'blog-detail');
                 return (
-                  <button
+                  <Button variant="plain" size="plain"
                     key={link.id}
                     type="button"
                     onClick={() => {
@@ -564,28 +560,28 @@ export const Navbar: React.FC<NavbarProps> = ({
                     }}
                     className={`shrink-0 px-3 sm:px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                       isActive
-                        ? 'text-[#0f766e] bg-white font-black shadow-md'
+                        ? 'text-primary bg-card font-bold shadow-md'
                         : link.isSpecial
-                        ? 'text-white bg-teal-500/30 hover:bg-teal-500/50 border border-teal-400/50 shadow-2xs'
-                        : 'text-emerald-100 hover:text-white hover:bg-white/15 border border-transparent'
+                        ? 'text-brand-foreground bg-primary/30 hover:bg-primary/50 border border-brand-foreground/30 shadow-2xs'
+                        : 'text-brand-foreground/90 hover:text-brand-foreground hover:bg-brand-foreground/15 border border-transparent'
                     }`}
                   >
                     {link.isSpecial && (
-                      <Users2 className={`w-3.5 h-3.5 ${isActive ? 'text-[#0f766e]' : 'text-teal-200'}`} />
+                      <Users2 className={`w-3.5 h-3.5 ${isActive ? 'text-primary' : 'text-brand-foreground/80'}`} />
                     )}
                     {link.dotColor && !isActive && (
-                      <span className={`w-1.5 h-1.5 rounded-full ${link.dotColor === 'bg-teal-500' ? 'bg-teal-300' : link.dotColor} inline-block`} />
+                      <span className={`w-1.5 h-1.5 rounded-full ${link.dotColor === 'bg-primary' ? 'bg-brand-foreground/70' : link.dotColor} inline-block`} />
                     )}
                     <span>{link.label}</span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
 
             {/* Quick Segment Highlights */}
-            <div className="hidden lg:flex items-center gap-3 text-xs text-emerald-100 font-semibold">
-              <span className="flex items-center gap-1 text-emerald-200">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
+            <div className="hidden lg:flex items-center gap-3 text-xs text-brand-foreground/90 font-semibold">
+              <span className="flex items-center gap-1 text-brand-foreground/80">
+                <Sparkles className="w-3.5 h-3.5 text-brand-foreground/80" />
                 Direct Verified Vendors
               </span>
             </div>
@@ -597,74 +593,68 @@ export const Navbar: React.FC<NavbarProps> = ({
 
     {/* Mobile Side Drawer Panel (opens on 3-bar ≡ click) */}
     {mobileMenuOpen && (
-      <div className="md:hidden fixed inset-0 z-50">
-        {/* Subtle Backdrop */}
-        <div
-          className="fixed inset-0 bg-slate-900/35 backdrop-blur-[1px]"
-          onClick={() => setMobileMenuOpen(false)}
-          aria-hidden="true"
-        />
-
-        {/* Left-side White Panel */}
-        <div
+      <Sheet open onOpenChange={(open) => !open && setMobileMenuOpen(false)}>
+        <SheetContent
           ref={drawerRef}
           data-testid="mobile-menu-drawer"
-          role="dialog"
-          aria-modal="true"
           aria-label="Mobile Menu"
-          className="fixed top-0 left-0 bottom-0 z-[60] w-72 max-w-[82vw] bg-white shadow-2xl border-r border-slate-200 flex flex-col animate-in slide-in-from-left duration-200"
+          side="left"
+          showCloseButton={false}
+          aria-describedby={undefined}
+          className="p-0 top-0 bottom-0 data-[side=left]:w-72 data-[side=left]:sm:max-w-[82vw] border-r gap-0 overflow-y-auto md:hidden"
         >
+          <SheetTitle className="sr-only">Mobile Menu</SheetTitle>
           {/* Panel Header with Close (×) button */}
-          <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100">
+          <div className="flex items-center justify-between px-4 py-3.5 border-b border-border">
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-[#008080] text-white flex items-center justify-center shadow-2xs">
-                <Store className="w-4 h-4 text-white" />
+              <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shadow-2xs">
+                <Store className="w-4 h-4 text-primary-foreground" />
               </div>
-              <span className="text-sm font-black tracking-tight text-slate-900">
-                AR <span className="text-[#008080]">Market BD</span>
+              <span className="text-sm font-bold tracking-tight text-foreground">
+                AR <span className="text-primary">Market BD</span>
               </span>
             </div>
-            <button
+            <Button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              variant="ghost" size="icon-sm"
               aria-label="Close Menu"
               title="Close Menu"
             >
-              <X className="w-5 h-5" />
-            </button>
+              <X />
+            </Button>
           </div>
 
           {/* Vertically Stacked Options: Contact Us & Become a Seller only */}
           <div className="p-4 flex flex-col gap-3">
-            <button
+            <Button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 onNavigatePage('contact', '/contact');
               }}
-              className="w-full py-3 px-4 text-sm font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080]/20 rounded-xl border border-[#008080]/30 transition-colors cursor-pointer flex items-center gap-2.5 shadow-2xs"
+              variant="outline" size="lg" className="w-full"
             >
-              <PhoneCall className="w-4 h-4 text-[#008080] shrink-0" />
+              <PhoneCall data-icon="inline-start" />
               <span>Contact Us</span>
-            </button>
+            </Button>
 
             {!isSellerLoggedIn && (
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   onNavigatePage('become-a-seller', '/become-a-seller');
                 }}
-                className="w-full py-3 px-4 text-sm font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-colors cursor-pointer flex items-center gap-2.5 shadow-xs"
+                size="lg" className="w-full"
               >
-                <Store className="w-4 h-4 text-white shrink-0" />
+                <Store data-icon="inline-start" />
                 <span>Become a Seller</span>
-              </button>
+              </Button>
             )}
           </div>
-        </div>
-      </div>
+        </SheetContent>
+      </Sheet>
     )}
     </>
   );

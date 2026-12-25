@@ -36,6 +36,15 @@ import { PaginationControl } from '../../PaginationControl';
 import { usePagination } from '../../../hooks/usePagination';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { cn } from '../../../lib/utils';
+import { Input } from '../../ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { confirmAction } from '../../ConfirmDialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
 
 interface ManageSellersViewProps {
   onShowToast: (msg: string) => void;
@@ -228,11 +237,13 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
   const handleToggleLock = async (seller: SellerRecord) => {
     setOpenMenuSellerId(null);
     const nextLockedState = !seller.is_locked;
-    const confirmMsg = nextLockedState
-      ? `Are you sure you want to LOCK account "${seller.store_name || seller.name}"? The seller will be blocked from accessing dashboard features.`
-      : `Are you sure you want to UNLOCK account "${seller.store_name || seller.name}"? Full seller access will be restored.`;
-
-    if (!window.confirm(confirmMsg)) return;
+    const sellerName = seller.store_name || seller.name;
+    const confirmed = await confirmAction(
+      nextLockedState
+        ? { title: `Lock "${sellerName}"?`, description: 'The seller will not be able to use the dashboard.', action: 'Lock account', destructive: true }
+        : { title: `Unlock "${sellerName}"?`, description: 'The seller gets full access back.', action: 'Unlock account' }
+    );
+    if (!confirmed) return;
 
     try {
       const res = await adminApi.lockSeller(seller.id, nextLockedState, nextLockedState ? 'Locked by Administrator review' : undefined);
@@ -343,109 +354,109 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
   return (
     <div className="space-y-6">
       {/* Top Banner Header */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#008080] bg-teal-50 px-2 py-0.5 rounded-md border border-teal-100">
+            <Badge variant="soft" >
               Merchant Management
-            </span>
+            </Badge>
           </div>
-          <h2 className="text-xl font-black text-slate-900 font-display tracking-tight flex items-center gap-2">
-            <Users className="w-5 h-5 text-[#008080]" />
+          <h2 className="text-xl font-bold text-foreground font-display tracking-tight flex items-center gap-2">
+            <Users className="w-5 h-5 text-primary" />
             <span>Manage Registered Sellers & Merchants</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Filter, edit, manage permissions, lock accounts, or review sales metrics across all retailer, wholesaler, and importer accounts.
           </p>
         </div>
 
-        <button
+        <Button
           type="button"
           onClick={loadSellers}
           disabled={loading}
-          className="px-4 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors flex items-center gap-2 cursor-pointer self-start sm:self-auto"
+          variant="secondary" className="self-start sm:self-auto"
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw data-icon="inline-start" className={cn(loading ? 'animate-spin' : '')} />
           <span>Refresh Data</span>
-        </button>
-      </div>
+        </Button>
+      </Card>
 
       {/* Top Stat Cards (Retailers, Wholesalers, Importers, Locked) */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {/* Card 1: All Sellers */}
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={() => setActiveTab('all')}
           className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
             activeTab === 'all'
-              ? 'bg-teal-50/70 border-[#008080] shadow-2xs ring-2 ring-[#008080]/20'
-              : 'bg-white border-slate-200 hover:border-slate-300'
+              ? 'bg-primary/6 border-primary shadow-2xs ring-2 ring-ring/20'
+              : 'bg-card border-border hover:border-border'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase">All Sellers</span>
-            <Users className="w-4 h-4 text-[#008080]" />
+            <span className="text-2xs font-bold text-muted-foreground uppercase">All Sellers</span>
+            <Users className="w-4 h-4 text-primary" />
           </div>
-          <p className="text-2xl font-black text-slate-900 mt-2 font-mono">{stats.total}</p>
-          <span className="text-[10px] text-slate-400 font-medium">Total registered</span>
-        </button>
+          <p className="text-2xl font-bold text-foreground mt-2 font-mono">{stats.total}</p>
+          <span className="text-2xs text-muted-foreground font-medium">Total registered</span>
+        </Button>
 
         {/* Card 2: Retailers */}
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={() => setActiveTab('Retailer')}
           className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
             activeTab === 'Retailer'
-              ? 'bg-teal-50/70 border-[#008080] shadow-2xs ring-2 ring-[#008080]/20'
-              : 'bg-white border-slate-200 hover:border-slate-300'
+              ? 'bg-primary/6 border-primary shadow-2xs ring-2 ring-ring/20'
+              : 'bg-card border-border hover:border-border'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-teal-700 uppercase">Retailers</span>
-            <Store className="w-4 h-4 text-[#008080]" />
+            <span className="text-2xs font-bold text-primary uppercase">Retailers</span>
+            <Store className="w-4 h-4 text-primary" />
           </div>
-          <p className="text-2xl font-black text-teal-900 mt-2 font-mono">{stats.retailers}</p>
-          <span className="text-[10px] text-teal-600 font-medium">B2C Retail stores</span>
-        </button>
+          <p className="text-2xl font-bold text-primary mt-2 font-mono">{stats.retailers}</p>
+          <span className="text-2xs text-primary font-medium">B2C Retail stores</span>
+        </Button>
 
         {/* Card 3: Wholesalers */}
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={() => setActiveTab('Wholesaler')}
           className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
             activeTab === 'Wholesaler'
-              ? 'bg-amber-50/70 border-amber-500 shadow-2xs ring-2 ring-amber-500/20'
-              : 'bg-white border-slate-200 hover:border-slate-300'
+              ? 'bg-warning/6 border-warning shadow-2xs ring-2 ring-warning/20'
+              : 'bg-card border-border hover:border-border'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-amber-700 uppercase">Wholesalers</span>
-            <BarChart2 className="w-4 h-4 text-amber-600" />
+            <span className="text-2xs font-bold text-warning uppercase">Wholesalers</span>
+            <BarChart2 className="w-4 h-4 text-warning" />
           </div>
-          <p className="text-2xl font-black text-amber-900 mt-2 font-mono">{stats.wholesalers}</p>
-          <span className="text-[10px] text-amber-600 font-medium">Bulk B2B merchants</span>
-        </button>
+          <p className="text-2xl font-bold text-warning mt-2 font-mono">{stats.wholesalers}</p>
+          <span className="text-2xs text-warning font-medium">Bulk B2B merchants</span>
+        </Button>
 
         {/* Card 4: Importers */}
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={() => setActiveTab('Importer')}
           className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
             activeTab === 'Importer'
-              ? 'bg-indigo-50/70 border-indigo-500 shadow-2xs ring-2 ring-indigo-500/20'
-              : 'bg-white border-slate-200 hover:border-slate-300'
+              ? 'bg-info/6 border-info shadow-2xs ring-2 ring-info/20'
+              : 'bg-card border-border hover:border-border'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-indigo-700 uppercase">Importers</span>
-            <Globe className="w-4 h-4 text-indigo-600" />
+            <span className="text-2xs font-bold text-info uppercase">Importers</span>
+            <Globe className="w-4 h-4 text-info" />
           </div>
-          <p className="text-2xl font-black text-indigo-900 mt-2 font-mono">{stats.importers}</p>
-          <span className="text-[10px] text-indigo-600 font-medium">Direct factory source</span>
-        </button>
+          <p className="text-2xl font-bold text-info mt-2 font-mono">{stats.importers}</p>
+          <span className="text-2xs text-info font-medium">Direct factory source</span>
+        </Button>
 
         {/* Card 5: Locked / Suspended */}
-        <button
+        <Button variant="plain" size="plain"
           type="button"
           onClick={() => {
             setActiveTab('all');
@@ -453,185 +464,168 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
           }}
           className={`p-4 rounded-2xl border text-left transition-all cursor-pointer col-span-2 sm:col-span-1 ${
             statusFilter === 'locked'
-              ? 'bg-rose-50/70 border-rose-500 shadow-2xs ring-2 ring-rose-500/20'
-              : 'bg-white border-slate-200 hover:border-slate-300'
+              ? 'bg-destructive/6 border-destructive shadow-2xs ring-2 ring-destructive/20'
+              : 'bg-card border-border hover:border-border'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-rose-700 uppercase">Locked</span>
-            <Lock className="w-4 h-4 text-rose-600" />
+            <span className="text-2xs font-bold text-destructive uppercase">Locked</span>
+            <Lock className="w-4 h-4 text-destructive" />
           </div>
-          <p className="text-2xl font-black text-rose-900 mt-2 font-mono">{stats.lockedCount}</p>
-          <span className="text-[10px] text-rose-600 font-medium">Restricted / Suspended</span>
-        </button>
+          <p className="text-2xl font-bold text-destructive mt-2 font-mono">{stats.lockedCount}</p>
+          <span className="text-2xs text-destructive font-medium">Restricted / Suspended</span>
+        </Button>
       </div>
 
       {/* Role-Based Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2 overflow-x-auto">
-        <button
+      <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
+        <Button
           type="button"
           onClick={() => {
             setActiveTab('all');
             setStatusFilter('all');
           }}
-          className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
-            activeTab === 'all' && statusFilter !== 'locked'
-              ? 'bg-[#008080] text-white shadow-xs'
-              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-          }`}
+          variant={activeTab === 'all' && statusFilter !== 'locked' ? 'default' : 'secondary'}
         >
-          <Users className="w-3.5 h-3.5" />
+          <Users data-icon="inline-start" />
           <span>All Sellers</span>
-          <span className="px-1.5 py-0.2 rounded-md bg-white/20 text-[10px]">{stats.total}</span>
-        </button>
+          <span className="px-1.5 py-0.2 rounded-md bg-primary-foreground/20 text-2xs">{stats.total}</span>
+        </Button>
 
-        <button
+        <Button
           type="button"
           onClick={() => setActiveTab('Retailer')}
-          className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
-            activeTab === 'Retailer'
-              ? 'bg-[#008080] text-white shadow-xs'
-              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-          }`}
+          variant={activeTab === 'Retailer' ? 'default' : 'secondary'}
         >
-          <Store className="w-3.5 h-3.5" />
+          <Store data-icon="inline-start" />
           <span>Retailers</span>
-          <span className="px-1.5 py-0.2 rounded-md bg-teal-800/20 text-[10px]">{stats.retailers}</span>
-        </button>
+          <Badge variant="soft" >{stats.retailers}</Badge>
+        </Button>
 
-        <button
+        <Button
           type="button"
           onClick={() => setActiveTab('Wholesaler')}
-          className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
-            activeTab === 'Wholesaler'
-              ? 'bg-amber-600 text-white shadow-xs'
-              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-          }`}
+          variant={activeTab === 'Wholesaler' ? 'default' : 'secondary'}
         >
-          <BarChart2 className="w-3.5 h-3.5" />
+          <BarChart2 data-icon="inline-start" />
           <span>Wholesalers</span>
-          <span className="px-1.5 py-0.2 rounded-md bg-amber-800/20 text-[10px]">{stats.wholesalers}</span>
-        </button>
+          <Badge variant="warning" >{stats.wholesalers}</Badge>
+        </Button>
 
-        <button
+        <Button
           type="button"
           onClick={() => setActiveTab('Importer')}
-          className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
-            activeTab === 'Importer'
-              ? 'bg-indigo-600 text-white shadow-xs'
-              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-          }`}
+          variant={activeTab === 'Importer' ? 'default' : 'secondary'}
         >
-          <Globe className="w-3.5 h-3.5" />
+          <Globe data-icon="inline-start" />
           <span>Importers</span>
-          <span className="px-1.5 py-0.2 rounded-md bg-indigo-800/20 text-[10px]">{stats.importers}</span>
-        </button>
+          <Badge variant="info" >{stats.importers}</Badge>
+        </Button>
       </div>
 
       {/* Top Action Bar: Search ID/Name/Mobile, Filter by Date, Export CSV */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <Card className="p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 overflow-visible">
         {/* Search Input: Search ID, Name, Mobile... */}
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search ID, Name, Mobile, Email..."
-            className="w-full pl-10 pr-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] bg-slate-50 text-slate-800 font-medium"
+            className="pl-10"
           />
         </div>
 
         {/* Filter Controls & Export CSV Button */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
           {/* Status Filter */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold shrink-0">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
-            <select
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-muted text-xs font-semibold shrink-0">
+            <Filter className="w-3.5 h-3.5 text-muted-foreground" />
+            <NativeSelect aria-label="All Statuses"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
+              size="sm"
             >
-              <option value="all">All Statuses</option>
-              <option value="approved">Approved</option>
-              <option value="pending">Pending</option>
-              <option value="suspended">Suspended</option>
-              <option value="rejected">Rejected</option>
-              <option value="locked">Locked Only</option>
-            </select>
+              <NativeSelectOption value="all">All Statuses</NativeSelectOption>
+              <NativeSelectOption value="approved">Approved</NativeSelectOption>
+              <NativeSelectOption value="pending">Pending</NativeSelectOption>
+              <NativeSelectOption value="suspended">Suspended</NativeSelectOption>
+              <NativeSelectOption value="rejected">Rejected</NativeSelectOption>
+              <NativeSelectOption value="locked">Locked Only</NativeSelectOption>
+            </NativeSelect>
           </div>
 
           {/* Filter by Date */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold shrink-0">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            <select
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-muted text-xs font-semibold shrink-0">
+            <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+            <NativeSelect aria-label="Filter by Date (All Time)"
               value={dateFilter}
               onChange={(e) => setDateFilter(e.target.value)}
-              className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
+              size="sm"
             >
-              <option value="all">Filter by Date (All Time)</option>
-              <option value="7days">Last 7 Days</option>
-              <option value="30days">Last 30 Days</option>
-              <option value="this_month">This Month</option>
-            </select>
+              <NativeSelectOption value="all">Filter by Date (All Time)</NativeSelectOption>
+              <NativeSelectOption value="7days">Last 7 Days</NativeSelectOption>
+              <NativeSelectOption value="30days">Last 30 Days</NativeSelectOption>
+              <NativeSelectOption value="this_month">This Month</NativeSelectOption>
+            </NativeSelect>
           </div>
 
           {/* Export CSV Button (Teal #008080) */}
           {canExport && (
-            <button
+            <Button
               type="button"
               onClick={handleExportCSV}
-              className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-extrabold rounded-xl shadow-md shadow-[#008080]/20 transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
               title="Download CSV report of current filtered sellers"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download data-icon="inline-start" />
               <span>Export CSV</span>
-            </button>
+            </Button>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* Sellers Data Table */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs">
+      <Card className="block gap-0 py-0 overflow-visible">
         <div className="overflow-x-auto min-h-[380px] pb-24">
-          <table className="w-full text-left text-xs border-collapse min-w-[900px]">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider">
-              <tr>
-                <th className="py-3.5 px-4">Merchant / Store</th>
-                <th className="py-3.5 px-4">Role / ID</th>
-                <th className="py-3.5 px-4">Contact Info</th>
-                <th className="py-3.5 px-4">Catalog & Sales</th>
-                <th className="py-3.5 px-4">Status & Security</th>
-                <th className="py-3.5 px-4 text-right">3-Dot Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
+          <Table className="min-w-[900px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Merchant / Store</TableHead>
+                <TableHead>Role / ID</TableHead>
+                <TableHead>Contact Info</TableHead>
+                <TableHead>Catalog & Sales</TableHead>
+                <TableHead>Status & Security</TableHead>
+                <TableHead className="text-right">3-Dot Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {loading ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-10 text-slate-400">
-                    <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[#008080] mb-2" />
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center text-muted-foreground whitespace-normal">
+                    <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
                     <span>Loading registered sellers...</span>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-10 text-slate-400">
-                    <Package className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                    <span className="block font-bold text-slate-700">No sellers found</span>
-                    <span className="text-[11px]">Try adjusting your search query, role tab, or date filter.</span>
-                  </td>
-                </tr>
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center text-muted-foreground whitespace-normal">
+                    <Package className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                    <span className="block font-bold text-foreground">No sellers found</span>
+                    <span className="text-2xs">Try adjusting your search query, role tab, or date filter.</span>
+                  </TableCell>
+                </TableRow>
               ) : (
                 paginatedSellers.map((seller, index) => {
                   const bType = seller.business_type || (seller.shop_id?.startsWith('WHS') ? 'Wholesaler' : seller.shop_id?.startsWith('IMP') ? 'Importer' : 'Retailer');
                   const isMenuOpen = openMenuSellerId === seller.id;
 
                   return (
-                    <tr key={seller.id} className="hover:bg-slate-50/80 transition-colors">
+                    <TableRow key={seller.id}>
                       {/* Merchant / Store */}
-                      <td className="py-3.5 px-4">
+                      <TableCell className="whitespace-normal">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden border border-teal-100 shadow-2xs">
+                          <div className="w-10 h-10 rounded-xl bg-primary/8 text-primary flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden border border-primary/20 shadow-2xs">
                             {seller.avatar && seller.avatar.trim() ? (
                               <img src={seller.avatar} alt="" className="w-full h-full object-cover" />
                             ) : (
@@ -640,90 +634,90 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                           </div>
                           <div>
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-bold text-slate-900 text-sm">{seller.store_name || seller.name}</span>
+                              <span className="font-bold text-foreground text-sm">{seller.store_name || seller.name}</span>
                               {seller.is_locked && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black bg-rose-100 text-rose-800 border border-rose-200">
+                                <Badge variant="destructive" >
                                   <Lock className="w-2.5 h-2.5" />
                                   LOCKED
-                                </span>
+                                </Badge>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+                            <div className="text-2xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                               <span>Owner: {seller.name}</span>
                               {seller.created_at && (
                                 <>
                                   <span>•</span>
-                                  <span className="text-slate-400">Joined {new Date(seller.created_at).toLocaleDateString()}</span>
+                                  <span className="text-muted-foreground">Joined {new Date(seller.created_at).toLocaleDateString()}</span>
                                 </>
                               )}
                             </div>
                           </div>
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* Role / Shop ID */}
-                      <td className="py-3.5 px-4">
+                      <TableCell className="whitespace-normal">
                         <div className="space-y-1">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider ${
+                            className={`inline-block px-2 py-0.5 rounded-md text-2xs font-bold uppercase tracking-wider ${
                               bType === 'Wholesaler'
-                                ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                ? 'bg-warning/14 text-warning border border-warning/30'
                                 : bType === 'Importer'
-                                ? 'bg-indigo-100 text-indigo-800 border border-indigo-200'
-                                : 'bg-teal-100 text-teal-800 border border-teal-200'
+                                ? 'bg-info/14 text-info border border-info/30'
+                                : 'bg-primary/14 text-primary border border-primary/30'
                             }`}
                           >
                             {bType}
                           </span>
-                          <div className="font-mono text-[11px] font-bold text-slate-800">
+                          <div className="font-mono text-2xs font-bold text-foreground">
                             {seller.shop_id || 'ID N/A'}
                           </div>
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* Contact Info (Email & Phone) */}
-                      <td className="py-3.5 px-4">
+                      <TableCell className="whitespace-normal">
                         <div className="space-y-0.5">
-                          <div className="flex items-center gap-1.5 text-slate-700 font-mono text-[11px]">
-                            <Mail className="w-3 h-3 text-slate-400" />
+                          <div className="flex items-center gap-1.5 text-foreground font-mono text-2xs">
+                            <Mail className="w-3 h-3 text-muted-foreground" />
                             <span>{seller.email}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-slate-600 text-[11px]">
-                            <Phone className="w-3 h-3 text-slate-400" />
+                          <div className="flex items-center gap-1.5 text-muted-foreground text-2xs">
+                            <Phone className="w-3 h-3 text-muted-foreground" />
                             <span>{seller.phone || 'No phone recorded'}</span>
                           </div>
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* Catalog & Sales */}
-                      <td className="py-3.5 px-4">
+                      <TableCell className="whitespace-normal">
                         <div>
-                          <div className="font-bold text-slate-900">৳{seller.totalSalesAmount.toLocaleString()}</div>
-                          <div className="text-[11px] text-slate-500 font-semibold">{seller.productCount} Listed Products</div>
+                          <div className="font-bold text-foreground">৳{seller.totalSalesAmount.toLocaleString()}</div>
+                          <div className="text-2xs text-muted-foreground font-semibold">{seller.productCount} Listed Products</div>
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* Status & Security */}
-                      <td className="py-3.5 px-4">
+                      <TableCell className="whitespace-normal">
                         <div className="space-y-1">
                           <span
-                            className={`inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                            className={`inline-block text-2xs font-bold px-2.5 py-0.5 rounded-full ${
                               seller.seller_status === 'approved'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                ? 'bg-success/8 text-success border border-success/30'
                                 : seller.seller_status === 'pending'
-                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                ? 'bg-warning/8 text-warning border border-warning/30'
+                                : 'bg-destructive/8 text-destructive border border-destructive/30'
                             }`}
                           >
                             {seller.seller_status.toUpperCase()}
                           </span>
                           {seller.is_locked ? (
-                            <div className="text-[10px] text-rose-600 font-bold flex items-center gap-1">
+                            <div className="text-2xs text-destructive font-bold flex items-center gap-1">
                               <Lock className="w-3 h-3" />
                               <span>Access Blocked</span>
                             </div>
                           ) : (
-                            <div className="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
+                            <div className="text-2xs text-success font-medium flex items-center gap-1">
                               <CheckCircle className="w-3 h-3" />
                               <span>Active Access</span>
                             </div>
@@ -737,7 +731,7 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                               year: 'numeric',
                             });
                             return (
-                              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-[#008080] border border-teal-200 text-[10px] font-bold tabular-nums">
+                              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/8 text-primary border border-primary/30 text-2xs font-bold tabular-nums">
                                 <Clock className="w-2.5 h-2.5 shrink-0" />
                                 <span>
                                   0% Comm-Free • {cfStatus.remainingDays > 0 ? `${cfStatus.remainingDays}d left` : `${cfStatus.remainingHours}h left`} (Ends {endDateStr})
@@ -746,28 +740,28 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                             );
                           })()}
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* 3-Dot Actions Menu */}
-                      <td className="py-3.5 px-4 text-right">
+                      <TableCell className="text-right whitespace-normal">
                         {canEdit || canDelete ? (
                           <div className="relative inline-block text-left seller-action-menu-container">
-                            <button
+                            <Button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setOpenMenuSellerId(isMenuOpen ? null : seller.id);
                               }}
-                              className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer border border-transparent hover:border-slate-200"
+                              variant="ghost" size="icon" aria-label="Open Action Menu"
                               title="Open Action Menu"
                             >
-                              <MoreVertical className="w-4 h-4 text-slate-700" />
-                            </button>
+                              <MoreVertical />
+                            </Button>
 
                             {/* Dropdown Menu Popup with z-50 and smart placement */}
                             {isMenuOpen && (
                               <div
-                                className={`absolute right-0 w-52 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 z-50 text-left animate-in fade-in zoom-in-95 duration-100 ${
+                                className={`absolute right-0 w-52 bg-card rounded-2xl shadow-2xl border border-border py-1.5 z-50 text-left animate-in fade-in zoom-in-95 duration-100 ${
                                   index >= paginatedSellers.length - 2 && paginatedSellers.length > 2
                                     ? 'bottom-full mb-1.5'
                                     : 'top-full mt-1.5'
@@ -776,85 +770,81 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                                 {canEdit && (
                                   <>
                                     {/* Option A: Edit Profile */}
-                                    <button
+                                    <Button
                                       type="button"
                                       onClick={() => handleOpenEditModal(seller)}
-                                      className="w-full px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-teal-50 hover:text-[#008080] flex items-center gap-2.5 transition-colors cursor-pointer"
+                                      variant="ghost" className="w-full"
                                     >
-                                      <Edit className="w-3.5 h-3.5 text-[#008080]" />
+                                      <Edit data-icon="inline-start" />
                                       <span>Edit Profile</span>
-                                    </button>
+                                    </Button>
 
                                     {/* Option B: Lock / Unlock Account */}
-                                    <button
+                                    <Button
                                       type="button"
                                       onClick={() => handleToggleLock(seller)}
-                                      className={`w-full px-3.5 py-2 text-xs font-semibold flex items-center gap-2.5 transition-colors cursor-pointer ${
-                                        seller.is_locked
-                                          ? 'text-emerald-700 hover:bg-emerald-50'
-                                          : 'text-amber-700 hover:bg-amber-50'
-                                      }`}
+                                      variant="ghost" className="w-full"
                                     >
                                       {seller.is_locked ? (
                                         <>
-                                          <Unlock className="w-3.5 h-3.5 text-emerald-600" />
+                                          <Unlock className="w-3.5 h-3.5 text-success" />
                                           <span>Unlock Account</span>
                                         </>
                                       ) : (
                                         <>
-                                          <Lock className="w-3.5 h-3.5 text-amber-600" />
+                                          <Lock className="w-3.5 h-3.5 text-warning" />
                                           <span>Lock Account</span>
                                         </>
                                       )}
-                                    </button>
+                                    </Button>
 
                                     {/* Quick Status Toggle: Approve / Suspend */}
-                                    <button
+                                    <Button
                                       type="button"
                                       onClick={() => handleToggleStatus(seller)}
-                                      className="w-full px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition-colors cursor-pointer"
+                                      variant="ghost" className="w-full"
                                     >
                                       {seller.seller_status === 'approved' ? (
                                         <>
-                                          <Ban className="w-3.5 h-3.5 text-rose-500" />
+                                          <Ban className="w-3.5 h-3.5 text-destructive" />
                                           <span>Suspend Seller</span>
                                         </>
                                       ) : (
                                         <>
-                                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                          <CheckCircle2 className="w-3.5 h-3.5 text-success" />
                                           <span>Approve Seller</span>
                                         </>
                                       )}
-                                    </button>
+                                    </Button>
                                   </>
                                 )}
 
-                                {canEdit && canDelete && <div className="my-1 border-t border-slate-100" />}
+                                {canEdit && canDelete && <div className="my-1 border-t border-border" />}
 
                                 {/* Option C: Delete Account */}
                                 {canDelete && (
-                                  <button
+                                  <Button
                                     type="button"
                                     onClick={() => handleOpenDeleteModal(seller)}
-                                    className="w-full px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition-colors cursor-pointer"
+                                    variant="destructive" className="w-full"
                                   >
-                                    <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                                    <Trash2 data-icon="inline-start" />
                                     <span>Delete Account</span>
-                                  </button>
+                                  </Button>
                                 )}
                               </div>
                             )}
                           </div>
                         ) : (
-                          <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                          <span className="text-2xs text-muted-foreground font-medium">View Only</span>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         <PaginationControl
           page={sellersPagination.page}
@@ -866,34 +856,39 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
           onPageChange={sellersPagination.setPage}
           onPageSizeChange={sellersPagination.setPageSize}
         />
-      </div>
+      </Card>
 
       {/* ================= EDIT PROFILE MODAL (Admin Edit) ================= */}
       {editingSeller && (
-        <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
+        <Dialog open onOpenChange={(open) => !open && setEditingSeller(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="p-0 sm:max-w-2xl max-h-[90vh] flex flex-col overflow-hidden gap-0"
+          >
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
+            <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-muted shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-[#008080]/10 text-[#008080]">
+                <div className="p-2 rounded-xl bg-primary/10 text-primary">
                   <Edit className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900 font-display">
+                  <DialogTitle className="text-base font-bold text-foreground font-display">
                     Edit Seller Profile (Admin Edit)
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
+                  </DialogTitle>
+                  <p className="text-2xs text-muted-foreground">
                     Update store name, owner name, contact email/phone, and KYC present/permanent addresses.
                   </p>
                 </div>
               </div>
-              <button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setEditingSeller(null)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                variant="ghost" size="icon"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             {/* Modal Body Form */}
@@ -901,121 +896,117 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* 1. Store / Shop Name */}
                 <div>
-                  <label className="block font-bold text-slate-800 mb-1">
-                    Store / Shop Name <span className="text-rose-500">*</span>
+                  <label className="block font-bold text-foreground mb-1">
+                    Store / Shop Name <span className="text-destructive">*</span>
                   </label>
-                  <input
+                  <Input
                     type="text"
                     required
                     value={editFormData.store_name}
                     onChange={(e) => setEditFormData({ ...editFormData, store_name: e.target.value })}
                     placeholder="Store / Shop Name"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] font-bold text-slate-800"
                   />
                 </div>
 
                 {/* 2. Owner Full Name */}
                 <div>
-                  <label className="block font-bold text-slate-800 mb-1">
-                    Owner Full Name <span className="text-rose-500">*</span>
+                  <label className="block font-bold text-foreground mb-1">
+                    Owner Full Name <span className="text-destructive">*</span>
                   </label>
-                  <input
+                  <Input
                     type="text"
                     required
                     value={editFormData.name}
                     onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
                     placeholder="Owner Full Name"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] font-bold text-slate-800"
                   />
                 </div>
 
                 {/* 3. Email Address */}
                 <div>
-                  <label className="block font-bold text-slate-800 mb-1">
-                    Email Address <span className="text-rose-500">*</span>
+                  <label className="block font-bold text-foreground mb-1">
+                    Email Address <span className="text-destructive">*</span>
                   </label>
-                  <input
+                  <Input
                     type="email"
                     required
                     value={editFormData.email}
                     onChange={(e) => setEditFormData({ ...editFormData, email: e.target.value })}
                     placeholder="Email Address"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] font-mono text-slate-800"
+                    className="font-mono"
                   />
                 </div>
 
                 {/* 4. Mobile / Phone Number */}
                 <div>
-                  <label className="block font-bold text-slate-800 mb-1">Mobile / Phone Number</label>
-                  <input
+                  <label className="block font-bold text-foreground mb-1">Mobile / Phone Number</label>
+                  <Input
                     type="text"
                     value={editFormData.phone}
                     onChange={(e) => setEditFormData({ ...editFormData, phone: e.target.value })}
                     placeholder="+8801712345678"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] font-mono font-medium text-slate-800"
+                    className="font-mono"
                   />
                 </div>
 
                 {/* 5. Present Address */}
                 <div className="sm:col-span-2">
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-bold text-slate-800">Present Address</label>
+                    <label className="font-bold text-foreground">Present Address</label>
                     {editingSeller.kyc_data?.present_address ? (
-                      <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
+                      <Badge variant="soft" >
                         Auto-synced from KYC
-                      </span>
+                      </Badge>
                     ) : (
-                      <span className="text-[10px] font-medium text-slate-400 bg-slate-100 px-2 py-0.5 rounded">
+                      <Badge variant="secondary" >
                         Not Submitted in KYC
-                      </span>
+                      </Badge>
                     )}
                   </div>
-                  <input
+                  <Input
                     type="text"
                     value={editFormData.present_address}
                     onChange={(e) => setEditFormData({ ...editFormData, present_address: e.target.value })}
                     placeholder="House / Road / Ward / Thana / District (Blank if no KYC submitted)"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] font-medium text-slate-800"
                   />
                 </div>
 
                 {/* 6. Permanent Address */}
                 <div className="sm:col-span-2">
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-bold text-slate-800">Permanent Address</label>
+                    <label className="font-bold text-foreground">Permanent Address</label>
                     {editingSeller.kyc_data?.permanent_address ? (
-                      <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
+                      <Badge variant="soft" >
                         Auto-synced from KYC
-                      </span>
+                      </Badge>
                     ) : (
-                      <span className="text-[10px] font-medium text-slate-400 bg-slate-100 px-2 py-0.5 rounded">
+                      <Badge variant="secondary" >
                         Not Submitted in KYC
-                      </span>
+                      </Badge>
                     )}
                   </div>
-                  <input
+                  <Input
                     type="text"
                     value={editFormData.permanent_address}
                     onChange={(e) => setEditFormData({ ...editFormData, permanent_address: e.target.value })}
                     placeholder="Village / Post / Thana / District (Blank if no KYC submitted)"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] font-medium text-slate-800"
                   />
                 </div>
               </div>
 
               {/* Action Buttons */}
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
-                <button
+              <div className="pt-4 border-t border-border flex items-center justify-end gap-3">
+                <Button
                   type="button"
                   onClick={() => setEditingSeller(null)}
-                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                  variant="ghost"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
                   disabled={isSavingEdit}
-                  className="px-6 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-extrabold rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  size="lg"
                 >
                   {isSavingEdit ? (
                     <>
@@ -1028,50 +1019,55 @@ export const ManageSellersView: React.FC<ManageSellersViewProps> = ({ onShowToas
                       <span>Save Profile Changes</span>
                     </>
                   )}
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* ================= DELETE CONFIRMATION MODAL ================= */}
       {deletingSeller && (
-        <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-in zoom-in-95 duration-150">
-            <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">
+        <Dialog open onOpenChange={(open) => !open && setDeletingSeller(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-md p-6 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-destructive/8 text-destructive flex items-center justify-center mx-auto border border-destructive/20">
               <AlertTriangle className="w-6 h-6" />
             </div>
 
             <div className="text-center space-y-2">
-              <h3 className="text-base font-black text-slate-900 font-display">
+              <DialogTitle className="text-base font-bold text-foreground font-display">
                 Permanently Delete Seller Account?
-              </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              </DialogTitle>
+              <p className="text-xs text-muted-foreground leading-relaxed">
                 You are about to delete <strong>"{deletingSeller.store_name || deletingSeller.name}"</strong> ({deletingSeller.email}).
                 This will remove the seller from the database. The user will be unable to log in, but can re-register in the future using this email and phone.
               </p>
             </div>
 
             <div className="pt-2 flex items-center gap-3">
-              <button
+              <Button
                 type="button"
                 onClick={() => setDeletingSeller(null)}
-                className="flex-1 py-2.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+                variant="secondary" size="lg" className="flex-1"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={isDeleting}
                 onClick={handleConfirmDelete}
-                className="flex-1 py-2.5 text-xs font-black text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors cursor-pointer shadow-md shadow-rose-600/20 disabled:opacity-50"
+                variant="destructive" size="lg" className="flex-1"
               >
                 {isDeleting ? 'Deleting...' : 'Delete Permanently'}
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

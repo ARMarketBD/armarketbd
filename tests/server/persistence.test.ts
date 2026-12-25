@@ -163,8 +163,8 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
   });
 
   it('5. Theme & UI Protection: Primary palette retains #008080 Teal', () => {
-    const couponViewPath = path.resolve(process.cwd(), 'src/components/admin/views/CouponManagementView.tsx');
-    const content = fs.readFileSync(couponViewPath, 'utf-8');
-    expect(content).toContain('#008080');
+    const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf-8');
+    expect(css).toContain('--color-teal-brand: #008080;');
+    expect(css).toContain('--primary: var(--color-teal-brand);');
   });
 });

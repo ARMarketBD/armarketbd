@@ -15,6 +15,10 @@ import {
   X,
 } from 'lucide-react';
 import { isSupportedImageFile, uploadOptimizedImage } from '../../services/imageUploadService';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Card } from '../ui/card';
+import { Spinner } from '../ui/spinner';
 
 interface BlogRichTextEditorProps {
   value: string;
@@ -227,165 +231,124 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white overflow-hidden focus-within:border-[#008080] focus-within:ring-2 focus-within:ring-[#008080]/15 transition-all">
+    <Card className="block overflow-hidden focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/15 transition-all gap-0 py-0">
       {/* Interactive Visual WYSIWYG Toolbar */}
-      <div className="flex flex-wrap items-center gap-1 px-3 py-2 bg-slate-50 border-b border-slate-200">
-        <button
+      <div className="flex flex-wrap items-center gap-1 px-3 py-2 bg-muted border-b border-border">
+        <Button size="sm" variant={activeFormats.block === 'h2' ? 'default' : 'ghost'} aria-pressed={activeFormats.block === 'h2'}
           type="button"
           onMouseDown={(e) => {
             e.preventDefault();
             runExec('formatBlock', 'H2');
           }}
-          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-            activeFormats.block === 'h2'
-              ? 'bg-[#008080] text-white'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
-          }`}
           title="Heading 2"
         >
           <Heading2 className="w-3.5 h-3.5" />
           <span>H2</span>
-        </button>
+        </Button>
 
-        <button
+        <Button size="sm" variant={activeFormats.block === 'h3' ? 'default' : 'ghost'} aria-pressed={activeFormats.block === 'h3'}
           type="button"
           onMouseDown={(e) => {
             e.preventDefault();
             runExec('formatBlock', 'H3');
           }}
-          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-            activeFormats.block === 'h3'
-              ? 'bg-[#008080] text-white'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
-          }`}
           title="Heading 3"
         >
           <Heading3 className="w-3.5 h-3.5" />
           <span>H3</span>
-        </button>
+        </Button>
 
-        <button
+        <Button size="sm" variant={activeFormats.block === 'p' || activeFormats.block === 'div' ? 'default' : 'ghost'} aria-pressed={activeFormats.block === 'p' || activeFormats.block === 'div'}
           type="button"
           onMouseDown={(e) => {
             e.preventDefault();
             runExec('formatBlock', 'P');
           }}
-          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-            activeFormats.block === 'p' || activeFormats.block === 'div'
-              ? 'bg-[#008080]/15 text-[#008080]'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
-          }`}
           title="Paragraph"
         >
           <Pilcrow className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Paragraph</span>
-        </button>
+        </Button>
 
-        <div className="w-px h-5 bg-slate-200 mx-1" />
+        <div className="w-px h-5 bg-accent mx-1" />
 
-        <button
+        <Button size="sm" variant={activeFormats.bold ? 'default' : 'ghost'} aria-pressed={Boolean(activeFormats.bold)}
           type="button"
           onMouseDown={(e) => {
             e.preventDefault();
             runExec('bold');
           }}
-          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-            activeFormats.bold
-              ? 'bg-[#008080] text-white'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
-          }`}
           title="Bold"
           aria-label="Bold"
         >
           <Bold className="w-4 h-4" />
-        </button>
+        </Button>
 
-        <button
+        <Button size="sm" variant={activeFormats.italic ? 'default' : 'ghost'} aria-pressed={Boolean(activeFormats.italic)}
           type="button"
           onMouseDown={(e) => {
             e.preventDefault();
             runExec('italic');
           }}
-          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-            activeFormats.italic
-              ? 'bg-[#008080] text-white'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
-          }`}
           title="Italic"
           aria-label="Italic"
         >
           <Italic className="w-4 h-4" />
-        </button>
+        </Button>
 
-        <div className="w-px h-5 bg-slate-200 mx-1" />
+        <div className="w-px h-5 bg-accent mx-1" />
 
-        <button
+        <Button size="sm" variant={activeFormats.ul ? 'default' : 'ghost'} aria-pressed={Boolean(activeFormats.ul)}
           type="button"
           onMouseDown={(e) => {
             e.preventDefault();
             runExec('insertUnorderedList');
           }}
-          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-            activeFormats.ul
-              ? 'bg-[#008080] text-white'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
-          }`}
           title="Bullet List"
           aria-label="Bullet List"
         >
           <List className="w-4 h-4" />
-        </button>
+        </Button>
 
-        <button
+        <Button size="sm" variant={activeFormats.ol ? 'default' : 'ghost'} aria-pressed={Boolean(activeFormats.ol)}
           type="button"
           onMouseDown={(e) => {
             e.preventDefault();
             runExec('insertOrderedList');
           }}
-          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-            activeFormats.ol
-              ? 'bg-[#008080] text-white'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
-          }`}
           title="Numbered List"
           aria-label="Numbered List"
         >
           <ListOrdered className="w-4 h-4" />
-        </button>
+        </Button>
 
-        <div className="w-px h-5 bg-slate-200 mx-1" />
+        <div className="w-px h-5 bg-accent mx-1" />
 
-        <button
+        <Button size="sm" variant="ghost"
           type="button"
           onMouseDown={(e) => {
             e.preventDefault();
             handleOpenLinkPopover();
           }}
-          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-            linkPopoverOpen
-              ? 'bg-[#008080] text-white'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
-          }`}
           title="Insert Link"
         >
           <Link2 className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Link</span>
-        </button>
+        </Button>
 
-        <button
+        <Button variant="ghost" size="icon-sm"
           type="button"
           onMouseDown={(e) => {
             e.preventDefault();
             runExec('unlink');
           }}
-          className="p-1.5 rounded-lg text-slate-600 hover:bg-white hover:text-rose-600 transition-colors cursor-pointer"
           title="Remove Link"
           aria-label="Remove Link"
         >
           <Unlink className="w-3.5 h-3.5" />
-        </button>
+        </Button>
 
-        <button
+        <Button variant="ghost" size="sm"
           type="button"
           onMouseDown={(e) => {
             e.preventDefault();
@@ -393,18 +356,17 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
             fileInputRef.current?.click();
           }}
           disabled={uploadingImage}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-white hover:text-[#008080] transition-colors cursor-pointer disabled:opacity-50"
           title="Upload Image into Content"
         >
           {uploadingImage ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#008080]" />
+            <Spinner className="w-3.5 h-3.5 text-primary" />
           ) : (
-            <ImagePlus className="w-3.5 h-3.5 text-[#008080]" />
+            <ImagePlus className="w-3.5 h-3.5 text-primary" />
           )}
           <span>{uploadingImage ? 'Uploading...' : 'Image'}</span>
-        </button>
+        </Button>
 
-        <input
+        <Input
           ref={fileInputRef}
           type="file"
           accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif"
@@ -417,38 +379,38 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
       {linkPopoverOpen && (
         <form
           onSubmit={handleApplyLink}
-          className="flex flex-wrap items-center gap-2 px-3 py-2.5 bg-teal-50/70 border-b border-teal-100"
+          className="flex flex-wrap items-center gap-2 px-3 py-2.5 bg-primary/6 border-b border-primary/20"
         >
-          <input
+          <Input aria-label="https://example.com or /shop"
             type="text"
             value={linkUrl}
             onChange={(e) => setLinkUrl(e.target.value)}
             placeholder="https://example.com or /shop"
-            className="flex-1 min-w-[200px] px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#008080]"
+            className="min-w-[200px] flex-1"
             autoFocus
           />
-          <input
+          <Input aria-label="Anchor text (optional)"
             type="text"
             value={linkText}
             onChange={(e) => setLinkText(e.target.value)}
             placeholder="Anchor text (optional)"
-            className="w-48 px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#008080]"
+            className="w-48"
           />
-          <button
+          <Button size="sm"
             type="submit"
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold cursor-pointer"
+            
           >
             <Check className="w-3.5 h-3.5" />
             <span>Apply</span>
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost" size="icon-sm"
             type="button"
             onClick={() => setLinkPopoverOpen(false)}
-            className="p-1.5 rounded-lg text-slate-500 hover:bg-white hover:text-slate-700 cursor-pointer"
+            
             aria-label="Cancel link"
           >
             <X className="w-3.5 h-3.5" />
-          </button>
+          </Button>
         </form>
       )}
 
@@ -470,9 +432,9 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
           onBlur={saveCurrentRange}
           onPaste={handlePaste}
           data-placeholder="Write your blog article here using headings, paragraphs, lists, links, and images..."
-          className="min-h-[340px] max-h-[600px] overflow-y-auto px-5 py-4 text-sm leading-7 text-slate-800 focus:outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-slate-400 empty:before:pointer-events-none [&_h2]:font-display [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:mt-6 [&_h2]:mb-2.5 [&_h3]:font-display [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-slate-900 [&_h3]:mt-5 [&_h3]:mb-2 [&_p]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-3 [&_li]:my-1 [&_a]:text-[#008080] [&_a]:underline [&_a]:font-semibold [&_img]:w-full [&_img]:max-w-2xl [&_img]:rounded-xl [&_img]:my-4 [&_img]:border [&_img]:border-slate-200"
+          className="min-h-[340px] max-h-[600px] overflow-y-auto px-5 py-4 text-sm leading-7 text-foreground focus:outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground empty:before:pointer-events-none [&_h2]:font-display [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-foreground [&_h2]:mt-6 [&_h2]:mb-2.5 [&_h3]:font-display [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-foreground [&_h3]:mt-5 [&_h3]:mb-2 [&_p]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-3 [&_li]:my-1 [&_a]:text-primary [&_a]:underline [&_a]:font-semibold [&_img]:w-full [&_img]:max-w-2xl [&_img]:rounded-xl [&_img]:my-4 [&_img]:border [&_img]:border-border"
         />
       </div>
-    </div>
+    </Card>
   );
 };

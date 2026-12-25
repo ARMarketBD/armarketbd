@@ -22,6 +22,15 @@ import {
   HardDrive,
 } from 'lucide-react';
 import { CategoryItem, categoryService } from '../../../services/categoryService';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { cn } from '../../../lib/utils';
+import { Textarea } from '../../ui/textarea';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Spinner } from '../../ui/spinner';
+import { Label } from '../../ui/label';
+import { Switch } from '../../ui/switch';
 
 interface CategoryFormViewProps {
   initialCategoryId?: string | null;
@@ -344,25 +353,25 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in duration-200 pb-16">
       {/* 1. Standalone Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div className="flex items-center gap-3">
-          <button
+          <Button
             type="button"
             onClick={onBack}
-            className="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition-colors cursor-pointer"
+            variant="outline" size="icon-lg" aria-label="Return to Category List"
             title="Return to Category List"
           >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
+            <ArrowLeft />
+          </Button>
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#008080]/10 text-[#008080] border border-[#008080]/20 mb-1">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1">
               <Layers className="w-3 h-3" />
               <span>{isEditing ? 'Modify Category' : 'Standalone Category Creation'}</span>
             </div>
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight font-display">
+            <h1 className="text-2xl font-bold text-foreground tracking-tight font-display">
               {isEditing ? `Edit Category: ${name || 'Category'}` : 'Add New Category'}
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Establish global taxonomy with real-time web native SEO AI engine and storefront hub placement.
             </p>
           </div>
@@ -374,42 +383,41 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
           {/* Main Info Column (2 spans) */}
           <div className="lg:col-span-2 space-y-6">
             {/* Core Identification Card */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
-              <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-                <Tag className="w-4 h-4 text-[#008080]" />
+            <Card className="block p-6 space-y-4 gap-0 overflow-visible">
+              <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
+                <Tag className="w-4 h-4 text-primary" />
                 <span>Category Core Identification</span>
               </h3>
 
               <div className="space-y-4">
                 {/* Category Name */}
                 <div>
-                  <label className="block text-xs font-extrabold text-slate-800 mb-1.5">
-                    Category Name <span className="text-rose-500">*</span>
-                  </label>
-                  <input
+                  <Label htmlFor="category-form-category-name" className="block text-xs font-bold text-foreground mb-1.5">
+                    Category Name <span className="text-destructive">*</span>
+                  </Label>
+                  <Input id="category-form-category-name"
                     type="text"
                     required
                     value={name}
                     onChange={(e) => handleNameChange(e.target.value)}
                     placeholder="e.g. Smart Electronics / Organic Spices / Traditional Handloom"
-                    className="w-full px-3.5 py-3 rounded-xl border border-slate-300 font-black text-slate-900 text-sm focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 bg-white"
                   />
-                  <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-[#008080]" />
+                  <p className="text-2xs text-muted-foreground mt-1 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-primary" />
                     <span>Typing triggers real-time zero-API local SEO auto-fill below.</span>
                   </p>
                 </div>
 
                 {/* SEO Slug */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    SEO Slug <span className="text-rose-500">*</span>
-                  </label>
+                  <Label htmlFor="category-form-seo-slug" className="block text-xs font-bold text-foreground mb-1.5">
+                    SEO Slug <span className="text-destructive">*</span>
+                  </Label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-400">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground">
                       armarketbd.com/category/
                     </span>
-                    <input
+                    <Input id="category-form-seo-slug"
                       type="text"
                       required
                       value={slug}
@@ -418,62 +426,62 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                         setIsSeoDirty(true);
                       }}
                       placeholder="smart-electronics"
-                      className="w-full pl-52 pr-4 py-2.5 rounded-xl border border-slate-300 font-mono text-xs font-bold text-slate-800 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#008080]"
+                      className="font-mono"
                     />
                   </div>
                 </div>
               </div>
-            </div>
+            </Card>
 
             {/* Local Meta Engine Section (Zero 3rd Party API, 100% Native) */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs space-y-4 relative overflow-hidden">
+            <Card className="block p-6 space-y-4 relative overflow-hidden gap-0">
               {/* Background Ambient Glow */}
-              <div className="absolute -right-8 -top-8 w-32 h-32 bg-[#008080]/10 rounded-full blur-2xl pointer-events-none" />
+              <div className="absolute -right-8 -top-8 w-32 h-32 bg-primary/10 rounded-full blur-2xl pointer-events-none" />
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border">
                 <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-xl bg-teal-50 border border-teal-200 text-[#008080]">
+                  <div className="p-2 rounded-xl bg-primary/8 border border-primary/30 text-primary">
                     <Zap className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="font-extrabold text-sm text-slate-900 flex flex-wrap items-center gap-1.5">
+                    <h3 className="font-bold text-sm text-foreground flex flex-wrap items-center gap-1.5">
                       <span>Local Meta Engine (Zero 3rd Party API)</span>
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-teal-100 text-[#008080] border border-teal-200">
+                      <Badge variant="soft" >
                         Live Auto-Fill
-                      </span>
+                      </Badge>
                       {activeStrategyLabel && (
-                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-50 text-amber-800 border border-amber-200">
+                        <Badge variant="warning" >
                           {activeStrategyLabel}
-                        </span>
+                        </Badge>
                       )}
                     </h3>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-2xs text-muted-foreground">
                       Deterministic smart algorithm generates Google ranking-friendly SEO on the fly.
                     </p>
                   </div>
                 </div>
 
-                <button
+                <Button
                   type="button"
                   onClick={handleForceRegenerateAi}
                   disabled={isAiGenerating}
-                  className="px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-[#008080] border border-teal-200 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                  variant="outline" size="sm" className="self-start sm:self-auto"
                 >
-                  <RotateCcw className={`w-3.5 h-3.5 ${isAiGenerating ? 'animate-spin' : ''}`} />
+                  <RotateCcw data-icon="inline-start" className={cn(isAiGenerating ? 'animate-spin' : '')} />
                   <span>Regenerate SEO</span>
-                </button>
+                </Button>
               </div>
 
               <div className="space-y-4 text-xs">
                 {/* SEO Title */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-bold text-slate-700">SEO Meta Title</label>
-                    <span className={`text-[10px] font-mono ${seoTitle.length > 60 ? 'text-rose-600 font-bold' : 'text-emerald-700 font-bold'}`}>
+                    <label className="font-bold text-foreground">SEO Meta Title</label>
+                    <span className={`text-2xs font-mono ${seoTitle.length > 60 ? 'text-destructive font-bold' : 'text-success font-bold'}`}>
                       {seoTitle.length}/60 chars (Max 60 Chars)
                     </span>
                   </div>
-                  <input
+                  <Input
                     type="text"
                     value={seoTitle}
                     onChange={(e) => {
@@ -481,19 +489,18 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                       setIsSeoDirty(true);
                     }}
                     placeholder="Auto-generated Google SEO title..."
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 bg-white focus:outline-none focus:border-[#008080]"
                   />
                 </div>
 
                 {/* SEO Description */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-bold text-slate-700">SEO Meta Description</label>
-                    <span className={`text-[10px] font-mono ${seoDescription.length >= 150 && seoDescription.length <= 160 ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
+                    <label className="font-bold text-foreground">SEO Meta Description</label>
+                    <span className={`text-2xs font-mono ${seoDescription.length >= 150 && seoDescription.length <= 160 ? 'text-success font-bold' : 'text-muted-foreground'}`}>
                       {seoDescription.length}/160 chars (150-160 Chars recommended)
                     </span>
                   </div>
-                  <textarea
+                  <Textarea
                     rows={3}
                     value={seoDescription}
                     onChange={(e) => {
@@ -501,19 +508,18 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                       setIsSeoDirty(true);
                     }}
                     placeholder="Auto-generated distinctive description for search engine snippets..."
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-medium text-slate-800 bg-white focus:outline-none focus:border-[#008080] leading-relaxed"
                   />
                 </div>
 
                 {/* SEO Keywords */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-bold text-slate-700">SEO Keywords (Comma Separated)</label>
-                    <span className="text-[10px] text-[#008080] font-bold">
+                    <Label htmlFor="category-form-seo-keywords-comma-separated" className="font-bold text-foreground">SEO Keywords (Comma Separated)</Label>
+                    <span className="text-2xs text-primary font-bold">
                       {seoKeywords ? `${seoKeywords.split(',').filter(Boolean).length} Keywords (6-8 BD Long-Tail)` : '6-8 BD Long-Tail'}
                     </span>
                   </div>
-                  <input
+                  <Input id="category-form-seo-keywords-comma-separated"
                     type="text"
                     value={seoKeywords}
                     onChange={(e) => {
@@ -521,41 +527,41 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                       setIsSeoDirty(true);
                     }}
                     placeholder="e.g. smart electronics, gadgets bd, best price dhaka, ar market bd"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-xs text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
+                    className="font-mono"
                   />
                 </div>
 
                 {/* Live Google Search Snippet Preview */}
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1">
-                    <Eye className="w-3 h-3 text-[#008080]" />
+                <div className="p-3.5 rounded-xl bg-muted border border-border space-y-1">
+                  <span className="text-2xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1">
+                    <Eye className="w-3 h-3 text-primary" />
                     <span>Google Search Result Snippet Preview</span>
                   </span>
-                  <div className="text-xs text-blue-700 font-semibold hover:underline cursor-pointer truncate">
+                  <div className="text-xs text-info font-semibold hover:underline cursor-pointer truncate">
                     {seoTitle || 'Category Name | AR Market BD'}
                   </div>
-                  <div className="text-[11px] text-emerald-800 font-mono">
+                  <div className="text-2xs text-success font-mono">
                     https://armarketbd.com/category/{slug || 'category-slug'}
                   </div>
-                  <p className="text-[11px] text-slate-600 line-clamp-2 leading-tight">
+                  <p className="text-2xs text-muted-foreground line-clamp-2 leading-tight">
                     {seoDescription || 'Browse wholesale, retail and import products at AR Market BD.'}
                   </p>
                 </div>
               </div>
-            </div>
+            </Card>
           </div>
 
           {/* Media & Toggles Column (1 span) */}
           <div className="space-y-6">
             {/* Hidden Native File Inputs */}
-            <input
+            <Input
               type="file"
               ref={logoFileInputRef}
               onChange={handleLogoFileChange}
               accept="image/png,image/jpeg,image/jpg,image/webp,image/avif,image/gif,image/svg+xml"
               className="hidden"
             />
-            <input
+            <Input
               type="file"
               ref={bannerFileInputRef}
               onChange={handleBannerFileChange}
@@ -564,15 +570,15 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
             />
 
             {/* Logo / Icon Upload Card */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
+            <Card className="block p-5 space-y-3 gap-0 overflow-visible">
               <div className="flex items-center justify-between">
-                <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-                  <ImageIcon className="w-4 h-4 text-[#008080]" />
+                <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
+                  <ImageIcon className="w-4 h-4 text-primary" />
                   <span>Logo / Category Icon</span>
                 </h3>
-                <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
+                <Badge variant="secondary" >
                   Max 2MB
-                </span>
+                </Badge>
               </div>
 
               {/* Native Upload & Preview Container */}
@@ -585,15 +591,15 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                 onDrop={handleLogoDrop}
                 className={`relative flex flex-col items-center justify-center p-4 border-2 border-dashed rounded-2xl transition-all text-center ${
                   isDraggingLogo
-                    ? 'border-[#008080] bg-teal-50/50'
-                    : 'border-slate-200 bg-slate-50/60 hover:bg-slate-50'
+                    ? 'border-primary bg-primary/4'
+                    : 'border-border bg-muted hover:bg-muted'
                 }`}
               >
                 {isUploadingLogo ? (
                   <div className="py-6 flex flex-col items-center justify-center space-y-2">
-                    <Loader2 className="w-8 h-8 text-[#008080] animate-spin" />
-                    <p className="text-xs font-bold text-slate-700">Uploading to server storage...</p>
-                    <span className="text-[10px] text-slate-400">Validating MIME & security headers</span>
+                    <Spinner className="w-8 h-8 text-primary" />
+                    <p className="text-xs font-bold text-foreground">Uploading to server storage...</p>
+                    <span className="text-2xs text-muted-foreground">Validating MIME & security headers</span>
                   </div>
                 ) : logoUrl?.trim() ? (
                   <div className="w-full flex flex-col items-center space-y-3">
@@ -601,94 +607,94 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                       <img
                         src={logoUrl.trim()}
                         alt="Category Icon Preview"
-                        className="w-20 h-20 object-cover rounded-2xl shadow-xs border border-slate-200 bg-white"
+                        className="w-20 h-20 object-cover rounded-2xl shadow-xs border border-border bg-card"
                       />
-                      <button
+                      <Button
                         type="button"
                         onClick={handleRemoveLogo}
-                        className="absolute -top-2 -right-2 p-1 bg-rose-500 hover:bg-rose-600 text-white rounded-full shadow-md transition-colors cursor-pointer"
+                        variant="destructive" size="icon-xs" aria-label="Remove Logo" className="absolute -top-2 -right-2 rounded-full"
                         title="Remove Logo"
                       >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                        <X />
+                      </Button>
                     </div>
 
                     {/* Metadata badge */}
                     <div className="flex flex-col items-center gap-1">
-                      <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                      <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-2xs font-bold bg-success/8 text-success border border-success/30">
+                        <ShieldCheck className="w-3 h-3 text-success" />
                         <span>Secure Server Hosted</span>
                       </div>
                       {logoMeta && (
-                        <p className="text-[10px] text-slate-500 font-mono truncate max-w-[200px]">
+                        <p className="text-2xs text-muted-foreground font-mono truncate max-w-[200px]">
                           {logoMeta.name} ({logoMeta.size})
                         </p>
                       )}
                     </div>
 
                     <div className="flex items-center gap-2 pt-1">
-                      <button
+                      <Button
                         type="button"
                         onClick={handleLogoUploadClick}
-                        className="px-3.5 py-1.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                        size="sm"
                       >
-                        <Upload className="w-3.5 h-3.5" />
+                        <Upload data-icon="inline-start" />
                         <span>Upload File Button</span>
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
                         onClick={handleRemoveLogo}
-                        className="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-rose-600 text-xs font-bold rounded-xl border border-slate-200 transition-colors cursor-pointer"
+                        variant="outline" size="sm"
                       >
                         Remove
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ) : (
                   <div className="w-full flex flex-col items-center space-y-2 py-2">
-                    <div className="w-14 h-14 rounded-2xl bg-teal-50/80 border border-teal-100 text-[#008080] flex items-center justify-center mb-1">
+                    <div className="w-14 h-14 rounded-2xl bg-primary/6 border border-primary/20 text-primary flex items-center justify-center mb-1">
                       <ImageIcon className="w-7 h-7" />
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-slate-700">
+                      <p className="text-xs font-bold text-foreground">
                         Select device image from native file manager
                       </p>
-                      <p className="text-[10px] text-slate-400 mt-0.5">
+                      <p className="text-2xs text-muted-foreground mt-0.5">
                         Supports PNG, JPG, JPEG, WEBP, SVG (Max 2MB)
                       </p>
                     </div>
 
-                    <button
+                    <Button
                       type="button"
                       onClick={handleLogoUploadClick}
-                      className="mt-2 px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="mt-2"
                     >
-                      <Upload className="w-3.5 h-3.5" />
+                      <Upload data-icon="inline-start" />
                       <span>Upload File Button</span>
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
 
               {/* Error Alert Display */}
               {logoError && (
-                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+                <div className="p-2.5 rounded-xl bg-destructive/8 border border-destructive/30 text-destructive text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-destructive" />
                   <span className="leading-tight">{logoError}</span>
                 </div>
               )}
-            </div>
+            </Card>
 
             {/* Promo Banner Card */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
+            <Card className="block p-5 space-y-3 gap-0 overflow-visible">
               <div className="flex items-center justify-between">
-                <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-                  <Globe className="w-4 h-4 text-[#008080]" />
+                <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-primary" />
                   <span>Promo Banner Asset</span>
                 </h3>
-                <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
+                <Badge variant="secondary" >
                   Max 5MB • 1200x400
-                </span>
+                </Badge>
               </div>
 
               {/* Native Upload & Banner Preview Container */}
@@ -701,177 +707,153 @@ export const CategoryFormView: React.FC<CategoryFormViewProps> = ({
                 onDrop={handleBannerDrop}
                 className={`relative flex flex-col items-center justify-center p-4 border-2 border-dashed rounded-2xl transition-all text-center ${
                   isDraggingBanner
-                    ? 'border-[#008080] bg-teal-50/50'
-                    : 'border-slate-200 bg-slate-50/60 hover:bg-slate-50'
+                    ? 'border-primary bg-primary/4'
+                    : 'border-border bg-muted hover:bg-muted'
                 }`}
               >
                 {isUploadingBanner ? (
                   <div className="py-6 flex flex-col items-center justify-center space-y-2">
-                    <Loader2 className="w-8 h-8 text-[#008080] animate-spin" />
-                    <p className="text-xs font-bold text-slate-700">Uploading banner to server storage...</p>
-                    <span className="text-[10px] text-slate-400">Validating format & high-res boundaries</span>
+                    <Spinner className="w-8 h-8 text-primary" />
+                    <p className="text-xs font-bold text-foreground">Uploading banner to server storage...</p>
+                    <span className="text-2xs text-muted-foreground">Validating format & high-res boundaries</span>
                   </div>
                 ) : bannerUrl?.trim() ? (
                   <div className="w-full flex flex-col items-center space-y-3">
-                    <div className="w-full relative group overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                    <div className="w-full relative group overflow-hidden rounded-xl border border-border bg-muted">
                       <img
                         src={bannerUrl.trim()}
                         alt="Promo Banner Preview"
                         className="w-full h-24 sm:h-28 object-cover"
                       />
-                      <button
+                      <Button
                         type="button"
                         onClick={handleRemoveBanner}
-                        className="absolute top-2 right-2 p-1 bg-rose-500 hover:bg-rose-600 text-white rounded-full shadow-md transition-colors cursor-pointer"
+                        variant="destructive" size="icon-xs" aria-label="Remove Banner" className="absolute top-2 right-2 rounded-full"
                         title="Remove Banner"
                       >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                        <X />
+                      </Button>
                     </div>
 
                     {/* Metadata badge */}
                     <div className="flex flex-col items-center gap-1">
-                      <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                      <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-2xs font-bold bg-success/8 text-success border border-success/30">
+                        <ShieldCheck className="w-3 h-3 text-success" />
                         <span>Secure Server Hosted (1200x400 Header)</span>
                       </div>
                       {bannerMeta && (
-                        <p className="text-[10px] text-slate-500 font-mono truncate max-w-[220px]">
+                        <p className="text-2xs text-muted-foreground font-mono truncate max-w-[220px]">
                           {bannerMeta.name} ({bannerMeta.size})
                         </p>
                       )}
                     </div>
 
                     <div className="flex items-center gap-2 pt-1">
-                      <button
+                      <Button
                         type="button"
                         onClick={handleBannerUploadClick}
-                        className="px-3.5 py-1.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                        size="sm"
                       >
-                        <Upload className="w-3.5 h-3.5" />
+                        <Upload data-icon="inline-start" />
                         <span>Upload Banner Button</span>
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
                         onClick={handleRemoveBanner}
-                        className="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-rose-600 text-xs font-bold rounded-xl border border-slate-200 transition-colors cursor-pointer"
+                        variant="outline" size="sm"
                       >
                         Remove
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ) : (
                   <div className="w-full flex flex-col items-center space-y-2 py-2">
-                    <div className="w-full h-16 rounded-xl bg-teal-50/60 border border-teal-100 text-[#008080] flex items-center justify-center mb-1">
+                    <div className="w-full h-16 rounded-xl bg-primary/5 border border-primary/20 text-primary flex items-center justify-center mb-1">
                       <Globe className="w-8 h-8" />
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-slate-700">
+                      <p className="text-xs font-bold text-foreground">
                         Select device banner from native file manager
                       </p>
-                      <p className="text-[10px] text-slate-400 mt-0.5">
+                      <p className="text-2xs text-muted-foreground mt-0.5">
                         Recommended: 1200x400 • PNG, JPG, JPEG, WEBP, SVG (Max 5MB)
                       </p>
                     </div>
 
-                    <button
+                    <Button
                       type="button"
                       onClick={handleBannerUploadClick}
-                      className="mt-2 px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="mt-2"
                     >
-                      <Upload className="w-3.5 h-3.5" />
+                      <Upload data-icon="inline-start" />
                       <span>Upload Banner Button</span>
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
 
               {/* Error Alert Display */}
               {bannerError && (
-                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+                <div className="p-2.5 rounded-xl bg-destructive/8 border border-destructive/30 text-destructive text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-destructive" />
                   <span className="leading-tight">{bannerError}</span>
                 </div>
               )}
-            </div>
+            </Card>
 
             {/* Toggles & Visibility Card */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
-              <h3 className="font-extrabold text-sm text-slate-900">
+            <Card className="block p-5 space-y-4 gap-0 overflow-visible">
+              <h3 className="font-bold text-sm text-foreground">
                 Placement & Visibility Controls
               </h3>
 
               {/* Featured Hub Toggle Switch */}
-              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="flex items-center justify-between p-3 rounded-xl bg-muted border border-border">
                 <div>
-                  <span className="font-extrabold text-xs text-slate-800 block">Featured Hub</span>
-                  <span className="text-[10px] text-slate-500">Show on homepage popular hub grid</span>
+                  <span className="font-bold text-xs text-foreground block">Featured Hub</span>
+                  <span className="text-2xs text-muted-foreground">Show on homepage popular hub grid</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsFeatured(!isFeatured)}
-                  className={`w-12 h-6 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                    isFeatured ? 'bg-[#008080]' : 'bg-slate-300'
-                  }`}
-                >
-                  <div
-                    className={`bg-white w-5 h-5 rounded-full shadow-md transform transition-transform ${
-                      isFeatured ? 'translate-x-6' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
+                <Switch checked={isFeatured} onCheckedChange={setIsFeatured} aria-label="Featured" />
               </div>
 
               {/* Active Status Toggle Switch */}
-              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="flex items-center justify-between p-3 rounded-xl bg-muted border border-border">
                 <div>
-                  <span className="font-extrabold text-xs text-slate-800 block">Active Status</span>
-                  <span className="text-[10px] text-slate-500">Visible for product assignments</span>
+                  <span className="font-bold text-xs text-foreground block">Active Status</span>
+                  <span className="text-2xs text-muted-foreground">Visible for product assignments</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsActive(!isActive)}
-                  className={`w-12 h-6 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                    isActive ? 'bg-[#008080]' : 'bg-slate-300'
-                  }`}
-                >
-                  <div
-                    className={`bg-white w-5 h-5 rounded-full shadow-md transform transition-transform ${
-                      isActive ? 'translate-x-6' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
+                <Switch checked={isActive} onCheckedChange={setIsActive} aria-label="Active" />
               </div>
-            </div>
+            </Card>
 
             {/* Final Action Submission Card */}
-            <div className="p-4 rounded-2xl bg-teal-50/70 border border-teal-200 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#008080]">
-                <ShieldCheck className="w-4 h-4 text-[#008080]" />
+            <div className="p-4 rounded-2xl bg-primary/6 border border-primary/30 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-primary">
+                <ShieldCheck className="w-4 h-4 text-primary" />
                 <span>Ready to establish global category</span>
               </div>
-              <p className="text-[11px] text-slate-600 leading-tight">
+              <p className="text-2xs text-muted-foreground leading-tight">
                 All metadata and URL slugs will be instantly indexed into the AR Market BD taxonomy.
               </p>
-              <button
+              <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-3 bg-[#008080] hover:bg-[#006666] text-white text-xs font-black rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                size="lg" className="w-full"
               >
                 {isSubmitting ? (
-                  <RotateCcw className="w-4 h-4 animate-spin" />
+                  <RotateCcw data-icon="inline-start" className="animate-spin" />
                 ) : (
-                  <Check className="w-4 h-4" />
+                  <Check data-icon="inline-start" />
                 )}
                 <span>{isEditing ? 'Save Category Changes' : 'Establish Global Category'}</span>
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={onBack}
-                className="w-full py-2 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 transition-colors cursor-pointer"
+                variant="outline" className="w-full"
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           </div>
         </div>

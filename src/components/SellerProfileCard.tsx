@@ -2,6 +2,8 @@ import React from 'react';
 import { Seller } from '../types/marketplace';
 import { OptimizedImage } from './OptimizedImage';
 import { SellerLevelBadge } from './SellerLevelBadge';
+import { cn } from '../lib/utils';
+import { Button } from './ui/button';
 
 export function mapPublicSellerRecord(s: any): Seller {
   const rawProducts = Number(s?.productCount ?? s?.products_count ?? 0);
@@ -101,9 +103,9 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
   return (
     <article
       data-testid={`featured-seller-card-${seller.id}`}
-      className={`group flex flex-col items-center text-center bg-white rounded-2xl border border-slate-100 ${
+      className={`group flex flex-col items-center text-center bg-card rounded-2xl border border-border ${
         compactMobile ? 'p-4 sm:p-7' : 'p-6 sm:p-7'
-      } shadow-[0_2px_14px_rgba(15,23,42,0.04)] hover:shadow-[0_12px_28px_rgba(0,128,128,0.09)] hover:border-teal-200/80 transition-all duration-200`}
+      } shadow-[0_2px_14px_rgba(15,23,42,0.04)] hover:shadow-[0_12px_28px_rgba(0,128,128,0.09)] hover:border-primary/30 transition-all duration-200`}
     >
       {/* Circular Avatar (No public KYC checkmark badge) */}
       <div
@@ -114,7 +116,7 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
         <div
           className={`${
             compactMobile ? 'w-16 h-16 sm:w-24 sm:h-24' : 'w-24 h-24'
-          } rounded-full overflow-hidden bg-teal-50 border border-slate-100 flex items-center justify-center shadow-xs`}
+          } rounded-full overflow-hidden bg-primary/8 border border-border flex items-center justify-center shadow-xs`}
         >
           {seller.avatar ? (
             <OptimizedImage
@@ -127,7 +129,7 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
             <span
               className={`${
                 compactMobile ? 'text-lg sm:text-2xl' : 'text-2xl'
-              } font-bold text-[#008080]`}
+              } font-bold text-primary`}
             >
               {seller.name.slice(0, 2).toUpperCase()}
             </span>
@@ -139,7 +141,7 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
       <h3
         className={`${
           compactMobile ? 'mt-2.5 sm:mt-4 text-base sm:text-xl' : 'mt-4 text-xl'
-        } font-bold text-slate-900 leading-snug tracking-tight max-w-full inline-flex items-center justify-center gap-1.5`}
+        } font-bold text-foreground leading-snug tracking-tight max-w-full inline-flex items-center justify-center gap-1.5`}
       >
         <span className="truncate">{seller.name}</span>
         <SellerLevelBadge
@@ -152,8 +154,8 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
       </h3>
       <p
         className={`${
-          compactMobile ? 'mt-0.5 sm:mt-1 text-[10px] sm:text-[11px]' : 'mt-1 text-[11px]'
-        } font-bold uppercase tracking-[0.06em] text-[#008080] max-w-full truncate`}
+          compactMobile ? 'mt-0.5 sm:mt-1 text-2xs' : 'mt-1 text-2xs'
+        } font-bold uppercase tracking-[0.06em] text-primary max-w-full truncate`}
       >
         {subLabel}
       </p>
@@ -166,15 +168,15 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
       >
         <span
           className={`${
-            compactMobile ? 'px-2 sm:px-2.5 text-[10px] sm:text-[11px]' : 'px-2.5 text-[11px]'
-          } py-0.5 rounded-full font-semibold bg-slate-100 text-slate-600 whitespace-nowrap`}
+            compactMobile ? 'px-2 sm:px-2.5 text-2xs' : 'px-2.5 text-2xs'
+          } py-0.5 rounded-full font-semibold bg-muted text-muted-foreground whitespace-nowrap`}
         >
           {leftPill}
         </span>
         <span
           className={`${
-            compactMobile ? 'px-2 sm:px-2.5 text-[10px] sm:text-[11px]' : 'px-2.5 text-[11px]'
-          } py-0.5 rounded-full font-semibold bg-emerald-50 text-emerald-700 whitespace-nowrap`}
+            compactMobile ? 'px-2 sm:px-2.5 text-2xs' : 'px-2.5 text-2xs'
+          } py-0.5 rounded-full font-semibold bg-success/8 text-success whitespace-nowrap`}
         >
           {rightPill}
         </span>
@@ -182,7 +184,7 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
 
       {/* Subtle Horizontal Divider */}
       <div
-        className={`w-full border-t border-slate-100 ${
+        className={`w-full border-t border-border ${
           compactMobile ? 'my-3.5 sm:my-5' : 'my-5'
         }`}
       />
@@ -197,17 +199,17 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
           <div
             data-testid={`seller-stat-products-${seller.id}`}
             className={`${
-              compactMobile ? 'text-[13px] sm:text-base' : 'text-[15px] sm:text-base'
-            } font-bold text-[#006d6d] tabular-nums leading-tight`}
+              compactMobile ? 'text-sm sm:text-base' : 'text-base sm:text-base'
+            } font-bold text-primary tabular-nums leading-tight`}
           >
             {formatCompactStatCount(seller.productsCount)}
           </div>
           <div
             className={`${
               compactMobile
-                ? 'text-[8.5px] sm:text-[10px] tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
-                : 'text-[9.5px] sm:text-[10px] tracking-wider mt-1'
-            } font-semibold uppercase text-slate-400`}
+                ? 'text-2xs tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
+                : 'text-2xs tracking-wider mt-1'
+            } font-semibold uppercase text-muted-foreground`}
           >
             PRODUCTS
           </div>
@@ -216,17 +218,17 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
           <div
             data-testid={`seller-stat-sales-${seller.id}`}
             className={`${
-              compactMobile ? 'text-[13px] sm:text-base' : 'text-[15px] sm:text-base'
-            } font-bold text-[#006d6d] tabular-nums leading-tight`}
+              compactMobile ? 'text-sm sm:text-base' : 'text-base sm:text-base'
+            } font-bold text-primary tabular-nums leading-tight`}
           >
             {formatCompactStatCount(seller.salesCount ?? 0)}
           </div>
           <div
             className={`${
               compactMobile
-                ? 'text-[8.5px] sm:text-[10px] tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
-                : 'text-[9.5px] sm:text-[10px] tracking-wider mt-1'
-            } font-semibold uppercase text-slate-400`}
+                ? 'text-2xs tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
+                : 'text-2xs tracking-wider mt-1'
+            } font-semibold uppercase text-muted-foreground`}
           >
             SALES
           </div>
@@ -235,17 +237,17 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
           <div
             data-testid={`seller-stat-rating-${seller.id}`}
             className={`${
-              compactMobile ? 'text-[13px] sm:text-base' : 'text-[15px] sm:text-base'
-            } font-bold text-[#006d6d] tabular-nums leading-tight`}
+              compactMobile ? 'text-sm sm:text-base' : 'text-base sm:text-base'
+            } font-bold text-primary tabular-nums leading-tight`}
           >
             {formatSellerRatingStat(seller.rating)}
           </div>
           <div
             className={`${
               compactMobile
-                ? 'text-[8.5px] sm:text-[10px] tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
-                : 'text-[9.5px] sm:text-[10px] tracking-wider mt-1'
-            } font-semibold uppercase text-slate-400`}
+                ? 'text-2xs tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
+                : 'text-2xs tracking-wider mt-1'
+            } font-semibold uppercase text-muted-foreground`}
           >
             RATING
           </div>
@@ -254,17 +256,17 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
           <div
             data-testid={`seller-stat-reviews-${seller.id}`}
             className={`${
-              compactMobile ? 'text-[13px] sm:text-base' : 'text-[15px] sm:text-base'
-            } font-bold text-[#006d6d] tabular-nums leading-tight`}
+              compactMobile ? 'text-sm sm:text-base' : 'text-base sm:text-base'
+            } font-bold text-primary tabular-nums leading-tight`}
           >
             {formatCompactStatCount(seller.reviewsCount ?? 0)}
           </div>
           <div
             className={`${
               compactMobile
-                ? 'text-[8.5px] sm:text-[10px] tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
-                : 'text-[9.5px] sm:text-[10px] tracking-wider mt-1'
-            } font-semibold uppercase text-slate-400`}
+                ? 'text-2xs tracking-normal sm:tracking-wider mt-0.5 sm:mt-1'
+                : 'text-2xs tracking-wider mt-1'
+            } font-semibold uppercase text-muted-foreground`}
           >
             REVIEWS
           </div>
@@ -272,17 +274,13 @@ export const SellerProfileCard: React.FC<SellerProfileCardProps> = ({
       </div>
 
       {/* Full-width View Profile Button */}
-      <button
+      <Button
         type="button"
         onClick={() => onViewProfile(seller)}
-        className={`${
-          compactMobile
-            ? 'mt-3.5 sm:mt-6 py-2 sm:py-2.5 px-3 sm:px-4 text-xs sm:text-[13px]'
-            : 'mt-6 py-2.5 px-4 text-[13px]'
-        } w-full rounded-xl border border-[#d0e2e2] bg-[#f7fbfb] hover:bg-[#008080] text-[#007373] hover:text-white hover:border-[#008080] font-bold transition-all duration-200 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008080]`}
+        variant="outline" size="sm" className={cn('w-full', compactMobile ? 'mt-3.5 sm:mt-6' : 'mt-6')}
       >
         View Profile
-      </button>
+      </Button>
     </article>
   );
 };

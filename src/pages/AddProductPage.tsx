@@ -44,6 +44,14 @@ import {
   extractProductImageList,
   isValidProductImageUrl,
 } from '../utils/productMedia';
+import { Button } from '../components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
+import { Input } from '../components/ui/input';
+import { Textarea } from '../components/ui/textarea';
+import { Switch } from '../components/ui/switch';
+import { Card } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { Label } from '../components/ui/label';
 
 export interface AddProductPageProps {
   onBackToDashboard: () => void;
@@ -87,7 +95,6 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
   // 3. Form States
   const [productName, setProductName] = useState(editProduct?.title || '');
   const [sku, setSku] = useState(editProduct?.sku || '');
-  
   // Custom objects or values for custom dropdown selectors
   const [selectedCategory, setSelectedCategory] = useState(
     editProduct?.category || categories[0]?.name || 'General'
@@ -104,10 +111,8 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
   const [stock, setStock] = useState(
     editProduct?.stock !== undefined ? String(editProduct.stock) : '50'
   );
-  
   // Hybrid Product Badge State
   const [badge, setBadge] = useState(editProduct?.badge || (isWholesaler ? 'BULK' : ''));
-  
   const [weight, setWeight] = useState(
     editProduct?.weight_kg !== undefined ? String(editProduct.weight_kg) : '0.5'
   );
@@ -136,7 +141,6 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
   const [customColorName, setCustomColorName] = useState('');
   const [customColorHex, setCustomColorHex] = useState('#008080');
   const [customSizeInput, setCustomSizeInput] = useState('');
-  
   // Sync if editProduct changes
   useEffect(() => {
     if (editProduct) {
@@ -166,7 +170,6 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
       setSelectedSizes(attrs.sizes);
     }
   }, [editProduct]);
-  
   // Track previously generated names to avoid repetitive triggering
   const lastGeneratedNameRef = useRef(editProduct?.title || '');
   const stockInputRef = useRef<HTMLInputElement | null>(null);
@@ -305,7 +308,6 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
   // Implements 100% manual edit retention and custom blending on regeneration
   const triggerAiGenerator = async (pName: string, catName: string, forceTrigger?: string) => {
     if (!pName || pName.trim().length < 4) return;
-    
     // Avoid double automatic triggers unless forced
     if (lastGeneratedNameRef.current === pName.trim() && !forceTrigger) return;
     lastGeneratedNameRef.current = pName.trim();
@@ -506,20 +508,20 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
   const totalEstimatedDelivery = computedDeliveryBase + computedDeliveryExtra;
 
   return (
-    <div className={isModal ? "bg-[#F8FAFA] rounded-3xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl border border-slate-200" : "min-h-screen bg-[#F8FAFA] py-6 px-3 sm:px-6 lg:px-8"}>
+    <div className={isModal ? "bg-muted rounded-3xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl border border-border" : "min-h-screen bg-muted py-6 px-3 sm:px-6 lg:px-8"}>
       <div className={isModal ? "w-full space-y-6" : "max-w-[1720px] mx-auto space-y-6"}>
         {/* Top Header Card with Back Button */}
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <Card className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 overflow-visible">
           <div className="flex items-center gap-3">
-            <button
+            <Button
               onClick={onBackToDashboard}
-              className="w-10 h-10 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-xl flex items-center justify-center border border-slate-200/60 transition-all cursor-pointer"
+              variant="outline" size="icon-lg" aria-label="Back to Dashboard"
               title="Back to Dashboard"
             >
-              <ArrowLeft className="w-4 h-4 text-slate-700" />
-            </button>
+              <ArrowLeft />
+            </Button>
             <div>
-              <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 font-display">
+              <h1 className="text-lg sm:text-xl font-bold text-foreground font-display">
                 {isEditMode
                   ? `Edit Product: ${productName || editProduct?.title || 'Details'}`
                   : isImporter
@@ -528,7 +530,7 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                   ? 'Create New Wholesale Product'
                   : 'Create New Retail Product'}
               </h1>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 {isEditMode
                   ? 'Update product details, catalog specs, pricing, and AI metadata.'
                   : `Publish a standalone ${isImporter ? 'global import' : isWholesaler ? 'wholesale bulk' : 'retail'} product. Complete the form or let our 100% In-House AI build your optimized catalog.`}
@@ -536,102 +538,97 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2 self-end sm:self-auto">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-teal-50 border border-teal-100 rounded-full text-[11px] font-bold text-[#008080]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#008080] animate-pulse"></span>
+            <Badge variant="soft" >
+              <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
               {isImporter ? 'Importer Merchant Account IMP' : isWholesaler ? 'Wholesale Merchant Account WHS' : 'Retail Merchant Account RTL'}
-            </span>
+            </Badge>
             {isModal && (
-              <button
+              <Button
                 type="button"
                 onClick={onBackToDashboard}
-                className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors cursor-pointer ml-1"
+                variant="secondary" size="icon" aria-label="Close" className="ml-1"
                 title="Close"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             )}
           </div>
-        </div>
+        </Card>
 
         <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT COLUMN: Input Fields (8 Cols) */}
           <div className="lg:col-span-8 space-y-6">
-            
             {/* Card 1: Basic Product Information */}
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
-              <div className="border-b border-slate-100 pb-3 flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center shrink-0">
+            <Card className="block p-5 sm:p-6 space-y-5 gap-0 overflow-visible">
+              <div className="border-b border-border pb-3 flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-primary/8 text-primary flex items-center justify-center shrink-0">
                   <Tag className="w-4 h-4" />
                 </div>
-                <h3 className="font-extrabold text-slate-900 text-sm font-display">Basic Information</h3>
+                <h3 className="font-bold text-foreground text-sm font-display">Basic Information</h3>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 {/* Product Name */}
                 <div className="sm:col-span-2 space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
-                    Product Title / Name <span className="text-rose-500">*</span>
-                  </label>
-                  <input
+                  <Label htmlFor="add-product-product-title-name" className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
+                    Product Title / Name <span className="text-destructive">*</span>
+                  </Label>
+                  <Input id="add-product-product-title-name"
                     type="text"
                     required
                     placeholder="Enter attractive product name (e.g. Walton Smart Electric Kettle)"
                     value={productName}
                     onChange={(e) => setProductName(e.target.value)}
                     onBlur={handleNameBlur}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
                   />
-                  <p className="text-[10px] text-slate-400 font-medium">
+                  <p className="text-2xs text-muted-foreground font-medium">
                     Our 100% in-house SEO generator triggers automatically once you finish typing or upload an image.
                   </p>
                 </div>
 
                 {/* SKU */}
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
-                    SKU (Stock Keeping Unit) <span className="text-rose-500">*</span>
-                  </label>
-                  <input
+                  <Label htmlFor="add-product-sku-stock-keeping-unit" className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
+                    SKU (Stock Keeping Unit) <span className="text-destructive">*</span>
+                  </Label>
+                  <Input id="add-product-sku-stock-keeping-unit"
                     type="text"
                     required
                     placeholder="Auto-generated or custom SKU"
                     value={sku}
                     onChange={(e) => setSku(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-mono focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
+                    className="font-mono"
                   />
                 </div>
 
                 {/* 1. CUSTOM CATEGORY DROPDOWN SELECTOR WITH IMAGES */}
                 <div className="space-y-1.5 relative">
-                  <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
-                    Category Selection <span className="text-rose-500">*</span>
+                  <label className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
+                    Category Selection <span className="text-destructive">*</span>
                   </label>
-                  
-                  {isCategoryOpen && (
-                    <div className="fixed inset-0 z-30" onClick={() => setIsCategoryOpen(false)} />
-                  )}
 
-                  <button
+                  <Popover open={isCategoryOpen} onOpenChange={setIsCategoryOpen}>
+<PopoverTrigger asChild>
+<Button variant="plain" size="plain"
                     type="button"
-                    onClick={() => setIsCategoryOpen(!isCategoryOpen)}
-                    className="w-full px-4 py-2 bg-white rounded-xl border border-slate-200 text-xs flex items-center justify-between text-slate-700 hover:border-teal-400 transition-all cursor-pointer relative z-30 min-h-[42px]"
+                    className="w-full px-4 py-2 bg-card rounded-xl border border-border text-xs flex items-center justify-between text-foreground hover:border-primary/30 transition-all cursor-pointer relative z-30 min-h-[42px]"
                   >
                     <div className="flex items-center gap-2">
                       <OptimizedImage
                         src={activeCategoryObj?.logo_url || activeCategoryObj?.banner_url || 'https://images.unsplash.com/photo-1550009158-9ebf69173e03?auto=format&fit=crop&q=80&w=200'}
                         alt={selectedCategory}
                         sizes="24px"
-                        className="w-6 h-6 object-cover rounded-md border border-slate-100 shrink-0"
+                        className="w-6 h-6 object-cover rounded-md border border-border shrink-0"
                       />
-                      <span className="font-bold text-slate-900">{selectedCategory}</span>
+                      <span className="font-bold text-foreground">{selectedCategory}</span>
                     </div>
-                    <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
-                  </button>
+                    <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
+                  </Button>
+</PopoverTrigger>
 
-                  {isCategoryOpen && (
-                    <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-y-auto py-1 animate-in fade-in slide-in-from-top-2 duration-100">
+                  <PopoverContent align="start" className="block w-(--radix-popover-trigger-width) max-h-60 overflow-y-auto py-1 p-0">
                       {categories.map((cat) => (
-                        <button
+                        <Button variant="plain" size="plain"
                           key={cat.id}
                           type="button"
                           onClick={() => {
@@ -640,120 +637,116 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                             // Auto trigger AI on category shift
                             triggerAiGenerator(productName, cat.name);
                           }}
-                          className="w-full flex items-center gap-3 px-4 py-2 hover:bg-slate-50 transition-all text-left"
+                          className="w-full flex items-center gap-3 px-4 py-2 hover:bg-muted transition-all text-left"
                         >
                           {cat.logo_url || cat.banner_url ? (
                             <OptimizedImage
                               src={cat.logo_url || cat.banner_url}
                               alt={cat.name}
                               sizes="28px"
-                              className="w-7 h-7 object-cover rounded-lg bg-slate-100 border border-slate-200 shrink-0"
+                              className="w-7 h-7 object-cover rounded-lg bg-muted border border-border shrink-0"
                             />
                           ) : (
-                            <div className="w-7 h-7 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0 text-[#008080] text-[10px] font-bold">
+                            <div className="w-7 h-7 rounded-lg bg-primary/8 border border-primary/30 flex items-center justify-center shrink-0 text-primary text-2xs font-bold">
                               {cat.name.slice(0, 2).toUpperCase()}
                             </div>
                           )}
                           <div className="min-w-0">
-                            <p className="font-bold text-slate-800 text-xs truncate">{cat.name}</p>
-                            <p className="text-[10px] text-slate-400 truncate">{cat.itemCount} active products</p>
+                            <p className="font-bold text-foreground text-xs truncate">{cat.name}</p>
+                            <p className="text-2xs text-muted-foreground truncate">{cat.itemCount} active products</p>
                           </div>
-                        </button>
+                        </Button>
                       ))}
-                    </div>
-                  )}
+                    </PopoverContent>
+</Popover>
                 </div>
 
                 {/* 2. CUSTOM BRAND PARTNER DROPDOWN SELECTOR WITH LOGOS */}
                 <div className="space-y-1.5 relative">
-                  <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
-                    Brand Partner <span className="text-rose-500">*</span>
+                  <label className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
+                    Brand Partner <span className="text-destructive">*</span>
                   </label>
 
-                  {isBrandOpen && (
-                    <div className="fixed inset-0 z-30" onClick={() => setIsBrandOpen(false)} />
-                  )}
 
-                  <button
+                  <Popover open={isBrandOpen} onOpenChange={setIsBrandOpen}>
+<PopoverTrigger asChild>
+<Button variant="plain" size="plain"
                     type="button"
-                    onClick={() => setIsBrandOpen(!isBrandOpen)}
-                    className="w-full px-4 py-2 bg-white rounded-xl border border-slate-200 text-xs flex items-center justify-between text-slate-700 hover:border-teal-400 transition-all cursor-pointer relative z-30 min-h-[42px]"
+                    className="w-full px-4 py-2 bg-card rounded-xl border border-border text-xs flex items-center justify-between text-foreground hover:border-primary/30 transition-all cursor-pointer relative z-30 min-h-[42px]"
                   >
                     <div className="flex items-center gap-2">
                       <OptimizedImage
                         src={activeBrandObj?.logo_url || 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&q=80&w=200'}
                         alt={selectedBrand || 'Generic'}
                         sizes="24px"
-                        className="w-6 h-6 object-cover rounded-md border border-slate-100 shrink-0"
+                        className="w-6 h-6 object-cover rounded-md border border-border shrink-0"
                       />
-                      <span className="font-bold text-slate-900">{selectedBrand || 'No Brand (Generic)'}</span>
+                      <span className="font-bold text-foreground">{selectedBrand || 'No Brand (Generic)'}</span>
                     </div>
-                    <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
-                  </button>
+                    <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
+                  </Button>
+</PopoverTrigger>
 
-                  {isBrandOpen && (
-                    <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-y-auto py-1 animate-in fade-in slide-in-from-top-2 duration-100">
-                      <button
+                  <PopoverContent align="start" className="block w-(--radix-popover-trigger-width) max-h-60 overflow-y-auto py-1 p-0">
+                      <Button variant="plain" size="plain"
                         type="button"
                         onClick={() => {
                           setSelectedBrand('');
                           setIsBrandOpen(false);
                         }}
-                        className="w-full flex items-center gap-3 px-4 py-2 hover:bg-slate-50 transition-all text-left border-b border-slate-100"
+                        className="w-full flex items-center gap-3 px-4 py-2 hover:bg-muted transition-all text-left border-b border-border"
                       >
-                        <div className="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 text-slate-400 text-[10px] font-bold">
+                        <div className="w-7 h-7 rounded-lg bg-muted border border-border flex items-center justify-center shrink-0 text-muted-foreground text-2xs font-bold">
                           GEN
                         </div>
                         <div>
-                          <p className="font-bold text-slate-800 text-xs">No Brand (Generic)</p>
-                          <p className="text-[10px] text-slate-400">Regular non-branded store listing</p>
+                          <p className="font-bold text-foreground text-xs">No Brand (Generic)</p>
+                          <p className="text-2xs text-muted-foreground">Regular non-branded store listing</p>
                         </div>
-                      </button>
-                      
+                      </Button>
                       {brands.map((brand) => (
-                        <button
+                        <Button variant="plain" size="plain"
                           key={brand.id}
                           type="button"
                           onClick={() => {
                             setSelectedBrand(brand.name);
                             setIsBrandOpen(false);
                           }}
-                          className="w-full flex items-center gap-3 px-4 py-2 hover:bg-slate-50 transition-all text-left"
+                          className="w-full flex items-center gap-3 px-4 py-2 hover:bg-muted transition-all text-left"
                         >
                           {brand.logo_url ? (
                             <OptimizedImage
                               src={brand.logo_url}
                               alt={brand.name}
                               sizes="28px"
-                              className="w-7 h-7 object-cover rounded-lg bg-slate-100 border border-slate-200 shrink-0"
+                              className="w-7 h-7 object-cover rounded-lg bg-muted border border-border shrink-0"
                             />
                           ) : (
-                            <div className="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 text-slate-600 text-[10px] font-bold">
+                            <div className="w-7 h-7 rounded-lg bg-muted border border-border flex items-center justify-center shrink-0 text-muted-foreground text-2xs font-bold">
                               {brand.name.slice(0, 2).toUpperCase()}
                             </div>
                           )}
                           <div className="min-w-0">
-                            <p className="font-bold text-slate-800 text-xs truncate">{brand.name}</p>
-                            <p className="text-[10px] text-slate-400 truncate">{brand.origin} · {brand.category}</p>
+                            <p className="font-bold text-foreground text-xs truncate">{brand.name}</p>
+                            <p className="text-2xs text-muted-foreground truncate">{brand.origin} · {brand.category}</p>
                           </div>
-                        </button>
+                        </Button>
                       ))}
-                    </div>
-                  )}
+                    </PopoverContent>
+</Popover>
                 </div>
 
                 {/* 3. PRODUCT BADGE (HYBRID CONTROL - PRESETS & MANUAL TYPE IN) */}
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
+                  <Label htmlFor="add-product-product-badge-optional-hybrid" className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
                     Product Badge (Optional Hybrid Field)
-                  </label>
+                  </Label>
                   <div className="space-y-2">
-                    <input
+                    <Input id="add-product-product-badge-optional-hybrid"
                       type="text"
                       placeholder="Type custom badge text or click presets below"
                       value={badge}
                       onChange={(e) => setBadge(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none font-bold text-[#008080]"
                     />
                     {/* Preset badges clickable buttons */}
                     <div className="flex flex-wrap gap-1.5">
@@ -761,93 +754,89 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                         ? ['BULK', 'WHOLESALE', 'FACTORY DIRECT', 'SALE', 'HOT'] 
                         : ['NEW', 'HOT', 'SALE', 'LIMITED RUN', 'BESTSELLER']
                       ).map((preset) => (
-                        <button
+                        <Button
                           key={preset}
                           type="button"
                           onClick={() => setBadge(preset)}
-                          className={`px-2.5 py-1 text-[9px] font-black rounded-lg border transition-all cursor-pointer ${
-                            badge === preset
-                              ? 'bg-[#008080] border-[#008080] text-white shadow-2xs'
-                              : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-[#008080] hover:text-[#008080]'
-                          }`}
+                          variant={badge === preset ? 'default' : 'outline'} size="xs"
                         >
                           {preset}
-                        </button>
+                        </Button>
                       ))}
                       {badge && (
-                        <button
+                        <Button
                           type="button"
                           onClick={() => setBadge('')}
-                          className="px-2 py-1 text-[9px] font-black rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                          variant="destructive" size="xs"
                         >
                           Clear &times;
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
+            </Card>
 
             {/* Card 2: Inventory, Weight & Shipping */}
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
-              <div className="border-b border-slate-100 pb-3 flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center shrink-0">
+            <Card className="block p-5 sm:p-6 space-y-5 gap-0 overflow-visible">
+              <div className="border-b border-border pb-3 flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-primary/8 text-primary flex items-center justify-center shrink-0">
                   <Boxes className="w-4 h-4" />
                 </div>
-                <h3 className="font-extrabold text-slate-900 text-sm font-display">Inventory & Pricing</h3>
+                <h3 className="font-bold text-foreground text-sm font-display">Inventory & Pricing</h3>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {/* Price */}
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
+                  <Label htmlFor="add-product-field" className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
                     {isImporter
                       ? importConfig.packaging_type === 'per_carton'
                         ? 'Price per Carton (BDT)'
                         : 'Price per Piece (BDT)'
                       : 'Regular Price (BDT)'}{' '}
-                    <span className="text-rose-500">*</span>
-                  </label>
+                    <span className="text-destructive">*</span>
+                  </Label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">৳</span>
-                    <input
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-xs">৳</span>
+                    <Input id="add-product-field"
                       type="number"
                       required
                       placeholder="e.g. 1200"
                       value={price}
                       onChange={(e) => setPrice(e.target.value)}
-                      className="w-full pl-7 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs font-mono tabular-nums focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
+                      className="pl-7 font-mono tabular-nums"
                     />
                   </div>
                 </div>
 
                 {/* Old Price */}
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
+                  <Label htmlFor="add-product-old-strike-price-bdt" className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
                     Old / Strike Price (BDT)
-                  </label>
+                  </Label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">৳</span>
-                    <input
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-xs">৳</span>
+                    <Input id="add-product-old-strike-price-bdt"
                       type="number"
                       placeholder="e.g. 1500"
                       value={oldPrice}
                       onChange={(e) => setOldPrice(e.target.value)}
-                      className="w-full pl-7 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs font-mono tabular-nums focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
+                      className="pl-7 font-mono tabular-nums"
                     />
                   </div>
                 </div>
 
                 {/* Stock */}
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
+                  <Label htmlFor="add-product-field-2" className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
                     {isImporter && importConfig.packaging_type === 'per_carton'
                       ? 'Stock Count (Cartons)'
                       : 'Stock Count'}{' '}
-                    <span className="text-rose-500">*</span>
-                  </label>
-                  <input
+                    <span className="text-destructive">*</span>
+                  </Label>
+                  <Input id="add-product-field-2"
                     ref={stockInputRef}
                     type="number"
                     min={0}
@@ -855,19 +844,15 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                     placeholder="e.g. 50"
                     value={stock}
                     onChange={(e) => setStock(e.target.value)}
-                    className={`w-full px-4 py-2.5 rounded-xl border text-xs font-mono tabular-nums focus:ring-2 focus:ring-[#008080]/20 focus:border-[#008080] outline-none ${
-                      focusStock || (Number(stock) <= LOW_STOCK_THRESHOLD && Number(stock) >= 0)
-                        ? 'border-amber-400 bg-amber-50/40 ring-2 ring-amber-200/60'
-                        : 'border-slate-200'
-                    }`}
+                    className="font-mono tabular-nums"
                   />
                   {Number.isFinite(Number(stock)) && stock !== '' && Number(stock) <= 0 && (
-                    <p className="text-[10px] font-semibold text-rose-600">
+                    <p className="text-2xs font-semibold text-destructive">
                       0 units marks this product Out of Stock and hides it from the marketplace until restocked.
                     </p>
                   )}
                   {Number.isFinite(Number(stock)) && Number(stock) > 0 && Number(stock) <= LOW_STOCK_THRESHOLD && (
-                    <p className="text-[10px] font-semibold text-amber-700">
+                    <p className="text-2xs font-semibold text-warning">
                       Low Stock Alert active (&le; {LOW_STOCK_THRESHOLD} units). Increase above {LOW_STOCK_THRESHOLD} to clear the alert.
                     </p>
                   )}
@@ -876,17 +861,17 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                 {/* Weight (Non-Importers; Importers use dedicated Packaging/Weight/CBM section) */}
                 {!isImporter && (
                   <div className="space-y-1.5">
-                    <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
-                      Product Weight (KG) <span className="text-rose-500">*</span>
-                    </label>
-                    <input
+                    <Label htmlFor="add-product-product-weight-kg" className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
+                      Product Weight (KG) <span className="text-destructive">*</span>
+                    </Label>
+                    <Input id="add-product-product-weight-kg"
                       type="number"
                       step="0.01"
                       required
                       placeholder="e.g. 0.5"
                       value={weight}
                       onChange={(e) => setWeight(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-mono tabular-nums focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
+                      className="font-mono tabular-nums"
                     />
                   </div>
                 )}
@@ -894,36 +879,36 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                 {/* MOQ (Non-Importers; Importers use dedicated MOQ section) */}
                 {!isImporter && (
                   <div className="space-y-1.5">
-                    <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
-                      Min Order Qty (MOQ) <span className="text-rose-500">*</span>
-                    </label>
-                    <input
+                    <Label htmlFor="add-product-min-order-qty-moq" className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
+                      Min Order Qty (MOQ) <span className="text-destructive">*</span>
+                    </Label>
+                    <Input id="add-product-min-order-qty-moq"
                       type="number"
                       required
                       placeholder="e.g. 1"
                       value={moq}
                       onChange={(e) => setMoq(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-mono tabular-nums focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
+                      className="font-mono tabular-nums"
                     />
                   </div>
                 )}
 
                 {/* Supplier Location */}
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
-                    Supplier Location <span className="text-rose-500">*</span>
-                  </label>
+                  <Label htmlFor="add-product-supplier-location" className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
+                    Supplier Location <span className="text-destructive">*</span>
+                  </Label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
                       <MapPin className="w-3.5 h-3.5" />
                     </span>
-                    <input
+                    <Input id="add-product-supplier-location"
                       type="text"
                       required
                       placeholder="e.g. Dhaka, Bangladesh"
                       value={supplierLocation}
                       onChange={(e) => setSupplierLocation(e.target.value)}
-                      className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
+                      className="pl-9"
                     />
                   </div>
                 </div>
@@ -931,27 +916,27 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
 
               {/* Delivery charge calculator output based on weight (for Retailer/Wholesaler) */}
               {!isImporter && (
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3">
-                  <div className="w-5 h-5 rounded-full bg-teal-50 text-[#008080] flex items-center justify-center shrink-0 mt-0.5">
+                <div className="p-4 rounded-xl bg-muted border border-border flex items-start gap-3">
+                  <div className="w-5 h-5 rounded-full bg-primary/8 text-primary flex items-center justify-center shrink-0 mt-0.5">
                     <Info className="w-3 h-3" />
                   </div>
                   <div className="space-y-1">
-                    <h4 className="text-xs font-bold text-slate-900">Courier Shipping API Connection</h4>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Weight-based calculations automatically link with District Delivery Rates. Based on current weight of <strong className="text-slate-800 font-mono">{computedWeight} KG</strong>, the calculated delivery parameters are:
+                    <h4 className="text-xs font-bold text-foreground">Courier Shipping API Connection</h4>
+                    <p className="text-2xs text-muted-foreground leading-relaxed">
+                      Weight-based calculations automatically link with District Delivery Rates. Based on current weight of <strong className="text-foreground font-mono">{computedWeight} KG</strong>, the calculated delivery parameters are:
                     </p>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 text-[11px] font-bold text-[#008080]">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 text-2xs font-bold text-primary">
                       <span>• Base Dhaka Rate: ৳{computedDeliveryBase}</span>
                       <span>• Extra Weight Charge: ৳{computedDeliveryExtra}</span>
                       <span>• Total Courier Bill: ৳{totalEstimatedDelivery}</span>
                     </div>
-                    <p className="text-[10px] text-slate-400 font-semibold pt-1">
+                    <p className="text-2xs text-muted-foreground font-semibold pt-1">
                       When order status changes to "Ready For Shipment", a real-time booking payload is sent automatically.
                     </p>
                   </div>
                 </div>
               )}
-            </div>
+            </Card>
 
             {isImporter && (
               <ImportShippingFieldsSection
@@ -963,45 +948,30 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
             )}
 
             {/* Card 2.5: Product Attribute (Color & Size Variants Toggle) */}
-            <div
+            <Card
               data-testid="seller-attribute-section"
-              className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5"
+              className="block p-5 sm:p-6 space-y-5 gap-0 overflow-visible"
             >
-              <div className="border-b border-slate-100 pb-3 flex items-center justify-between gap-4">
+              <div className="border-b border-border pb-3 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 rounded-lg bg-primary/8 text-primary flex items-center justify-center shrink-0">
                     <SlidersHorizontal className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="font-extrabold text-slate-900 text-sm font-display">Attribute</h3>
-                    <p className="text-[11px] text-slate-500">
+                    <h3 className="font-bold text-foreground text-sm font-display">Attribute</h3>
+                    <p className="text-2xs text-muted-foreground">
                       Enable Color, Size, or both variants for buyers on the Product Details page.
                     </p>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={attributesEnabled}
-                  aria-label="Toggle product attributes"
-                  onClick={() => setAttributesEnabled((prev) => !prev)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#008080] ${
-                    attributesEnabled ? 'bg-[#008080]' : 'bg-slate-200'
-                  }`}
-                >
-                  <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                      attributesEnabled ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
+                <Switch checked={attributesEnabled} onCheckedChange={() => setAttributesEnabled((prev) => !prev)} aria-label="Toggle product attributes" />
               </div>
 
               {!attributesEnabled ? (
-                <div className="p-3.5 rounded-xl bg-[#F8FCFB] border border-[#D4EFEA] text-xs text-slate-600 flex items-center justify-between gap-3">
+                <div className="p-3.5 rounded-xl bg-muted border border-primary/30 text-xs text-muted-foreground flex items-center justify-between gap-3">
                   <span>
-                    Attributes are currently <strong className="text-slate-800">OFF</strong>. Buyers will not see Color or Size options on this product.
+                    Attributes are currently <strong className="text-foreground">OFF</strong>. Buyers will not see Color or Size options on this product.
                   </span>
                 </div>
               ) : (
@@ -1009,11 +979,11 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                   {/* Color Sub-section (Optional / Independent) */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-[11px] uppercase tracking-wider font-bold text-slate-600 flex items-center gap-1.5">
-                        <Palette className="w-3.5 h-3.5 text-[#008080]" />
+                      <label className="text-2xs uppercase tracking-wider font-bold text-muted-foreground flex items-center gap-1.5">
+                        <Palette className="w-3.5 h-3.5 text-primary" />
                         <span>Color Options (Optional)</span>
                       </label>
-                      <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                      <span className="text-2xs font-semibold text-muted-foreground tabular-nums">
                         {selectedColors.length} selected
                       </span>
                     </div>
@@ -1025,7 +995,7 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                           (c) => c.name.toLowerCase() === preset.name.toLowerCase()
                         );
                         return (
-                          <button
+                          <Button
                             key={preset.name}
                             type="button"
                             onClick={() => {
@@ -1035,37 +1005,33 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                                   : [...prev, preset]
                               );
                             }}
-                            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                              isActive
-                                ? 'border-[#008080] bg-[#EBF9F7] text-[#006666] ring-1 ring-[#008080]/20'
-                                : 'border-slate-200 bg-white text-slate-700 hover:border-[#008080]/50'
-                            }`}
+                            variant="outline" size="sm"
                           >
                             <span
-                              className="w-3.5 h-3.5 rounded-full border border-slate-300 shrink-0"
+                              className="w-3.5 h-3.5 rounded-full border border-border shrink-0"
                               style={{ backgroundColor: preset.hex }}
                             />
                             <span>{preset.name}</span>
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
 
                     {/* Custom Color Picker & Name Adder */}
                     <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                      <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 shrink-0">
-                        <input
+                      <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-border bg-muted shrink-0">
+                        <Input
                           type="color"
                           aria-label="Custom color picker"
                           value={customColorHex}
                           onChange={(e) => setCustomColorHex(e.target.value)}
                           className="w-6 h-6 rounded border-0 bg-transparent p-0 cursor-pointer"
                         />
-                        <span className="text-[11px] font-mono text-slate-600 uppercase">
+                        <span className="text-2xs font-mono text-muted-foreground uppercase">
                           {customColorHex}
                         </span>
                       </div>
-                      <input
+                      <Input
                         type="text"
                         placeholder="Custom color name (e.g. Navy Blue)"
                         value={customColorName}
@@ -1084,9 +1050,9 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                             setCustomColorName('');
                           }
                         }}
-                        className="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
+                        className="flex-1 min-w-[160px]"
                       />
-                      <button
+                      <Button
                         type="button"
                         onClick={() => {
                           const trimmed = customColorName.trim();
@@ -1102,11 +1068,10 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                           );
                           setCustomColorName('');
                         }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                       >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus data-icon="inline-start" />
                         <span>Add Color</span>
-                      </button>
+                      </Button>
                     </div>
 
                     {/* Selected Colors List */}
@@ -1115,14 +1080,14 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                         {selectedColors.map((color) => (
                           <span
                             key={color.name}
-                            className="inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-lg bg-[#F0FDFA] border border-[#BDE9E2] text-xs font-bold text-[#006666]"
+                            className="inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-lg bg-muted border border-primary/30 text-xs font-bold text-primary"
                           >
                             <span
-                              className="w-3 h-3 rounded-full border border-slate-300 shrink-0"
+                              className="w-3 h-3 rounded-full border border-border shrink-0"
                               style={{ backgroundColor: color.hex }}
                             />
                             <span>{color.name}</span>
-                            <button
+                            <Button
                               type="button"
                               aria-label={`Remove color ${color.name}`}
                               onClick={() =>
@@ -1130,10 +1095,10 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                                   prev.filter((c) => c.name.toLowerCase() !== color.name.toLowerCase())
                                 )
                               }
-                              className="p-0.5 rounded hover:bg-[#008080]/15 text-[#008080] cursor-pointer"
+                              variant="ghost" size="icon-xs"
                             >
-                              <X className="w-3 h-3" />
-                            </button>
+                              <X />
+                            </Button>
                           </span>
                         ))}
                       </div>
@@ -1141,13 +1106,13 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                   </div>
 
                   {/* Size Sub-section (Optional / Independent) */}
-                  <div className="space-y-3 pt-4 border-t border-slate-100">
+                  <div className="space-y-3 pt-4 border-t border-border">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-[11px] uppercase tracking-wider font-bold text-slate-600 flex items-center gap-1.5">
-                        <Ruler className="w-3.5 h-3.5 text-[#008080]" />
+                      <label className="text-2xs uppercase tracking-wider font-bold text-muted-foreground flex items-center gap-1.5">
+                        <Ruler className="w-3.5 h-3.5 text-primary" />
                         <span>Size Options (Optional)</span>
                       </label>
-                      <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                      <span className="text-2xs font-semibold text-muted-foreground tabular-nums">
                         {selectedSizes.length} selected
                       </span>
                     </div>
@@ -1159,7 +1124,7 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                           (s) => s.toLowerCase() === presetSize.toLowerCase()
                         );
                         return (
-                          <button
+                          <Button
                             key={presetSize}
                             type="button"
                             onClick={() => {
@@ -1169,21 +1134,17 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                                   : [...prev, presetSize]
                               );
                             }}
-                            className={`px-3.5 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                              isActive
-                                ? 'border-[#008080] bg-[#008080] text-white shadow-2xs'
-                                : 'border-slate-200 bg-white text-slate-700 hover:border-[#008080]/50'
-                            }`}
+                            variant={isActive ? 'default' : 'outline'} size="sm"
                           >
                             {presetSize}
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
 
                     {/* Custom Size Input */}
                     <div className="flex items-center gap-2">
-                      <input
+                      <Input
                         type="text"
                         placeholder="Custom size (e.g. 42, 500ml, 1kg, 128GB)"
                         value={customSizeInput}
@@ -1201,9 +1162,9 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                             setCustomSizeInput('');
                           }
                         }}
-                        className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
+                        className="flex-1"
                       />
-                      <button
+                      <Button
                         type="button"
                         onClick={() => {
                           const trimmed = customSizeInput.trim().slice(0, 30);
@@ -1218,11 +1179,10 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                           );
                           setCustomSizeInput('');
                         }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                       >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus data-icon="inline-start" />
                         <span>Add Size</span>
-                      </button>
+                      </Button>
                     </div>
 
                     {/* Selected Sizes List */}
@@ -1231,10 +1191,10 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                         {selectedSizes.map((sz) => (
                           <span
                             key={sz}
-                            className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-[#F0FDFA] border border-[#BDE9E2] text-xs font-bold text-[#006666]"
+                            className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-muted border border-primary/30 text-xs font-bold text-primary"
                           >
                             <span>{sz}</span>
-                            <button
+                            <Button
                               type="button"
                               aria-label={`Remove size ${sz}`}
                               onClick={() =>
@@ -1242,10 +1202,10 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                                   prev.filter((s) => s.toLowerCase() !== sz.toLowerCase())
                                 )
                               }
-                              className="p-0.5 rounded hover:bg-[#008080]/15 text-[#008080] cursor-pointer"
+                              variant="ghost" size="icon-xs"
                             >
-                              <X className="w-3 h-3" />
-                            </button>
+                              <X />
+                            </Button>
                           </span>
                         ))}
                       </div>
@@ -1253,26 +1213,26 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                   </div>
                 </div>
               )}
-            </div>
+            </Card>
 
             {/* Card 3: Memory-Retention Native AI Meta Generator */}
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
-              <div className="border-b border-slate-100 pb-3 flex items-center justify-between gap-4">
+            <Card className="block p-5 sm:p-6 space-y-5 gap-0 overflow-visible">
+              <div className="border-b border-border pb-3 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 rounded-lg bg-primary/8 text-primary flex items-center justify-center shrink-0">
                     <Sparkles className="w-4 h-4" />
                   </div>
-                  <h3 className="font-extrabold text-slate-900 text-sm font-display">100% In-House Custom SEO AI Engine</h3>
+                  <h3 className="font-bold text-foreground text-sm font-display">100% In-House Custom SEO AI Engine</h3>
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={handleRegenerateAi}
                   disabled={isAiGenerating}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] text-[10px] font-extrabold rounded-lg transition-all cursor-pointer"
+                  variant="secondary" size="sm"
                 >
                   {isAiGenerating ? (
                     <>
-                      <span className="w-3 h-3 border-2 border-[#008080] border-t-transparent rounded-full animate-spin"></span>
+                      <span className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin"></span>
                       <span>Optimizing...</span>
                     </>
                   ) : (
@@ -1281,28 +1241,27 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                       <span>Regenerate SEO Copy</span>
                     </>
                   )}
-                </button>
+                </Button>
               </div>
 
               <div className="space-y-4">
                 {/* Description */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
+                    <label className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
                       Product Description (AI Blended & Fully Editable)
                     </label>
-                    <span className="text-[9px] font-bold text-[#008080] uppercase bg-teal-50 px-2 py-0.5 rounded animate-pulse">
+                    <Badge variant="soft" >
                       Live Memory Active
-                    </span>
+                    </Badge>
                   </div>
-                  <textarea
+                  <Textarea
                     rows={8}
                     placeholder="AI optimized retail copy will populate here automatically... Your manual modifications are stored in memory and blended when clicking Regenerate!"
                     value={aiDescription}
                     onChange={(e) => setAiDescription(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs leading-relaxed focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
                   />
-                  <p className="text-[10px] text-slate-400 font-semibold leading-normal">
+                  <p className="text-2xs text-muted-foreground font-semibold leading-normal">
                     💡 <strong>Merchant Tip:</strong> Feel free to customize this description! When you click "Regenerate SEO Copy", our custom engine preserves your edited text and combines it with advanced Google Rank-focused keywords.
                   </p>
                 </div>
@@ -1310,67 +1269,63 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Meta Title */}
                   <div className="space-y-1.5">
-                    <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
+                    <Label htmlFor="add-product-seo-meta-title-click" className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
                       SEO Meta Title (Click-optimized)
-                    </label>
-                    <input
+                    </Label>
+                    <Input id="add-product-seo-meta-title-click"
                       type="text"
                       placeholder="Click-worthy meta title"
                       value={metaTitle}
                       onChange={(e) => setMetaTitle(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
                     />
                   </div>
 
                   {/* Meta Description */}
                   <div className="space-y-1.5">
-                    <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
+                    <Label htmlFor="add-product-seo-meta-description-under" className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
                       SEO Meta Description (Under 160 Chars)
-                    </label>
-                    <input
+                    </Label>
+                    <Input id="add-product-seo-meta-description-under"
                       type="text"
                       placeholder="Search engine click summary"
                       value={metaDescription}
                       onChange={(e) => setMetaDescription(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
                     />
                   </div>
 
                   {/* Meta Keywords */}
                   <div className="sm:col-span-2 space-y-1.5">
-                    <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
+                    <Label htmlFor="add-product-seo-keywords-minimum-10" className="text-2xs uppercase tracking-wider font-bold text-muted-foreground">
                       SEO Keywords (Minimum 10 high-intent terms, comma-separated)
-                    </label>
-                    <input
+                    </Label>
+                    <Input id="add-product-seo-keywords-minimum-10"
                       type="text"
                       placeholder="e.g. buy gadgets online, authentic kettle bd, walton electric kettle"
                       value={metaKeywords}
                       onChange={(e) => setMetaKeywords(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
                     />
                   </div>
                 </div>
               </div>
-            </div>
+            </Card>
           </div>
 
           {/* RIGHT COLUMN: Media & Visual Marketing Toggles (4 Cols) */}
           <div className="lg:col-span-4 space-y-6">
-            
             {/* Card 4: Product Image & Video */}
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs space-y-4">
-              <div className="border-b border-slate-100 pb-3 flex items-center justify-between gap-2">
+            <Card className="block p-5 space-y-4 gap-0 overflow-visible">
+              <div className="border-b border-border pb-3 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 rounded-lg bg-primary/8 text-primary flex items-center justify-center shrink-0">
                     <ImageIcon className="w-4 h-4" />
                   </div>
-                  <h3 className="font-extrabold text-slate-900 text-sm font-display">Product Media</h3>
+                  <h3 className="font-bold text-foreground text-sm font-display">Product Media</h3>
                 </div>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                  className={`px-2 py-0.5 rounded-full text-2xs font-bold border ${
                     imageUrls.length >= MAX_PRODUCT_IMAGES
-                      ? 'bg-amber-50 text-amber-800 border-amber-200'
-                      : 'bg-teal-50 text-[#008080] border-teal-200'
+                      ? 'bg-warning/8 text-warning border-warning/30'
+                      : 'bg-primary/8 text-primary border-primary/30'
                   }`}
                 >
                   {imageUrls.length} / {MAX_PRODUCT_IMAGES} Images
@@ -1380,10 +1335,10 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
               {/* Product Image Input & Multi-Image Gallery Display */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500 block">
-                    Product Images (Up to {MAX_PRODUCT_IMAGES}) <span className="text-rose-500">*</span>
-                  </label>
-                  <span className="text-[10px] font-semibold text-slate-400">
+                  <Label htmlFor="add-product-product-images-up-to" className="text-2xs uppercase tracking-wider font-bold text-muted-foreground block">
+                    Product Images (Up to {MAX_PRODUCT_IMAGES}) <span className="text-destructive">*</span>
+                  </Label>
+                  <span className="text-2xs font-semibold text-muted-foreground">
                     First image is Primary / Cover
                   </span>
                 </div>
@@ -1391,33 +1346,33 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                 {/* Thumbnail Gallery Preview */}
                 {imageUrls.length > 0 && (
                   <div className="space-y-2.5">
-                    <div className="relative group rounded-xl overflow-hidden border border-slate-200 aspect-[4/3] bg-slate-50">
+                    <div className="relative group rounded-xl overflow-hidden border border-border aspect-[4/3] bg-muted">
                       <OptimizedImage
                         src={imageUrls[0]}
                         alt="Primary Cover Product Preview"
                         sizes="(max-width: 1024px) 100vw, 400px"
                         className="w-full h-full object-cover"
                       />
-                      <span className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-[#008080] text-white text-[10px] font-extrabold uppercase tracking-wider shadow-xs">
+                      <span className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-primary text-primary-foreground text-2xs font-bold uppercase tracking-wider shadow-xs">
                         Primary / Cover
                       </span>
-                      <button
+                      <Button
                         type="button"
                         aria-label="Remove product image 1"
                         onClick={() => handleRemoveImage(0)}
-                        className="absolute top-2 right-2 w-7 h-7 bg-black/65 hover:bg-black text-white rounded-full transition-all cursor-pointer flex items-center justify-center font-bold"
+                        variant="ghost" size="icon-sm" className="absolute top-2 right-2 rounded-full"
                         title="Remove image"
                       >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                        <X />
+                      </Button>
                     </div>
 
                     <div className="grid grid-cols-4 gap-2">
                       {imageUrls.map((url, idx) => (
                         <div
                           key={`${url}-${idx}`}
-                          className={`relative group rounded-lg overflow-hidden border aspect-square bg-slate-50 ${
-                            idx === 0 ? 'border-[#008080] ring-2 ring-[#008080]/20' : 'border-slate-200'
+                          className={`relative group rounded-lg overflow-hidden border aspect-square bg-muted ${
+                            idx === 0 ? 'border-primary ring-2 ring-ring/20' : 'border-border'
                           }`}
                         >
                           <OptimizedImage
@@ -1427,28 +1382,28 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                             className="w-full h-full object-cover"
                           />
                           {idx === 0 ? (
-                            <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-[#008080] text-white text-[8px] font-black uppercase">
+                            <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-primary text-primary-foreground text-2xs font-bold uppercase">
                               Cover
                             </span>
                           ) : (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleSetPrimaryImage(idx)}
                               aria-label={`Set image ${idx + 1} as cover`}
-                              className="absolute bottom-1 left-1 right-1 py-0.5 rounded bg-slate-900/75 hover:bg-[#008080] text-white text-[8px] font-bold opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                              variant="ghost" size="sm" className="absolute bottom-1 left-1 right-1 opacity-0 group-hover:opacity-100"
                             >
                               Set Cover
-                            </button>
+                            </Button>
                           )}
-                          <button
+                          <Button
                             type="button"
                             aria-label={`Remove thumbnail ${idx + 1}`}
                             onClick={() => handleRemoveImage(idx)}
-                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 hover:bg-rose-600 text-white flex items-center justify-center cursor-pointer transition-colors"
+                            variant="ghost" size="icon-xs" className="absolute top-1 right-1 rounded-full"
                             title="Remove image"
                           >
-                            <X className="w-3 h-3" />
-                          </button>
+                            <X />
+                          </Button>
                         </div>
                       ))}
                     </div>
@@ -1457,8 +1412,8 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
 
                 {/* Multi-file upload dropzone */}
                 {imageUrls.length < MAX_PRODUCT_IMAGES ? (
-                  <div className="border-2 border-dashed border-slate-200 hover:border-[#008080] transition-colors rounded-xl p-5 text-center cursor-pointer relative bg-slate-50 group">
-                    <input
+                  <div className="border-2 border-dashed border-border hover:border-primary transition-colors rounded-xl p-5 text-center cursor-pointer relative bg-muted group">
+                    <Input
                       type="file"
                       accept="image/*"
                       multiple
@@ -1468,14 +1423,14 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                       className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
                     />
                     <div className="space-y-1.5">
-                      <div className="w-9 h-9 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto group-hover:scale-110 transition-transform">
+                      <div className="w-9 h-9 rounded-xl bg-primary/8 text-primary flex items-center justify-center mx-auto group-hover:scale-110 transition-transform">
                         <Upload className="w-4 h-4" />
                       </div>
                       <div className="space-y-0.5">
-                        <p className="text-xs font-bold text-slate-900">
+                        <p className="text-xs font-bold text-foreground">
                           {isUploadingImage ? 'Uploading Images...' : 'Upload Product Images (Up to 5)'}
                         </p>
-                        <p className="text-[10px] text-slate-400">
+                        <p className="text-2xs text-muted-foreground">
                           JPEG, PNG, WEBP up to 10MB · {MAX_PRODUCT_IMAGES - imageUrls.length}{' '}
                           {MAX_PRODUCT_IMAGES - imageUrls.length === 1 ? 'slot' : 'slots'} remaining
                         </p>
@@ -1483,8 +1438,8 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-center">
-                    <p className="text-[11px] font-bold text-amber-800">
+                  <div className="rounded-xl border border-warning/30 bg-warning/6 px-3.5 py-2.5 text-center">
+                    <p className="text-2xs font-bold text-warning">
                       Maximum {MAX_PRODUCT_IMAGES} images reached (5/5). Remove an image to upload another.
                     </p>
                   </div>
@@ -1492,11 +1447,11 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
 
                 {/* Direct Image URL input */}
                 <div className="space-y-1.5">
-                  <p className="text-[10px] text-slate-400 font-bold text-center uppercase">
+                  <p className="text-2xs text-muted-foreground font-bold text-center uppercase">
                     Or Add Direct Image URL (Max {MAX_PRODUCT_IMAGES})
                   </p>
                   <div className="flex items-center gap-2">
-                    <input
+                    <Input id="add-product-product-images-up-to"
                       type="text"
                       placeholder="https://example.com/image.jpg"
                       value={imageUrlInput}
@@ -1508,139 +1463,134 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                           handleAddImageUrl();
                         }
                       }}
-                      className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                      className="flex-1 min-w-0"
                     />
-                    <button
+                    <Button
                       type="button"
                       onClick={handleAddImageUrl}
                       disabled={imageUrls.length >= MAX_PRODUCT_IMAGES}
-                      className="px-3 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:bg-slate-300 text-white text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed shrink-0"
                     >
                       Add URL
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
 
               {/* Product Video Optional Url */}
-              <div className="space-y-2 pt-2 border-t border-slate-100">
-                <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500 flex items-center gap-1">
-                  <Video className="w-3.5 h-3.5 text-slate-400" />
+              <div className="space-y-2 pt-2 border-t border-border">
+                <label className="text-2xs uppercase tracking-wider font-bold text-muted-foreground flex items-center gap-1">
+                  <Video className="w-3.5 h-3.5 text-muted-foreground" />
                   <span>Product Video URL (Optional)</span>
                 </label>
-                <input
+                <Input
                   type="text"
                   placeholder="https://youtube.com/watch?v=..."
                   value={videoUrl}
                   onChange={(e) => setVideoUrl(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-1 focus:ring-[#008080] focus:border-[#008080] outline-none"
                 />
               </div>
-            </div>
+            </Card>
 
             {/* Card 5: Visual Marketing Triggers & Campaigns */}
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs space-y-4">
-              <div className="border-b border-slate-100 pb-3 flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center shrink-0">
+            <Card className="block p-5 space-y-4 gap-0 overflow-visible">
+              <div className="border-b border-border pb-3 flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-primary/8 text-primary flex items-center justify-center shrink-0">
                   <TrendingUp className="w-4 h-4" />
                 </div>
-                <h3 className="font-extrabold text-slate-900 text-sm font-display">Marketing Triggers</h3>
+                <h3 className="font-bold text-foreground text-sm font-display">Marketing Triggers</h3>
               </div>
 
               {/* 3. CUSTOM CAMPAIGN DROPDOWN SELECTOR WITH BANNERS */}
               <div className="space-y-1.5 relative">
-                <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500 block">
+                <label className="text-2xs uppercase tracking-wider font-bold text-muted-foreground block">
                   Assign to Special Offer Campaign
                 </label>
 
-                {isCampaignOpen && (
-                  <div className="fixed inset-0 z-30" onClick={() => setIsCampaignOpen(false)} />
-                )}
 
-                <button
+                <Popover open={isCampaignOpen} onOpenChange={setIsCampaignOpen}>
+<PopoverTrigger asChild>
+<Button variant="plain" size="plain"
                   type="button"
-                  onClick={() => setIsCampaignOpen(!isCampaignOpen)}
-                  className="w-full px-4 py-2 bg-white rounded-xl border border-slate-200 text-xs flex items-center justify-between text-slate-700 hover:border-teal-400 transition-all cursor-pointer relative z-30 min-h-[46px]"
+                  className="w-full px-4 py-2 bg-card rounded-xl border border-border text-xs flex items-center justify-between text-foreground hover:border-primary/30 transition-all cursor-pointer relative z-30 min-h-[46px]"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <OptimizedImage
                       src={activeCampaignObj?.bannerImage || 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&q=80&w=200'}
                       alt={activeCampaignObj?.campaignName || 'No Campaign'}
                       sizes="40px"
-                      className="w-10 h-6 object-cover rounded-md border border-slate-100 shrink-0"
+                      className="w-10 h-6 object-cover rounded-md border border-border shrink-0"
                     />
                     <div className="text-left min-w-0">
-                      <p className="font-bold text-slate-950 truncate">{activeCampaignObj?.campaignName || 'None (Independent)'}</p>
+                      <p className="font-bold text-foreground truncate">{activeCampaignObj?.campaignName || 'None (Independent)'}</p>
                       {activeCampaignObj && (
-                        <p className="text-[9px] text-slate-400 truncate">{activeCampaignObj.badgeText}</p>
+                        <p className="text-2xs text-muted-foreground truncate">{activeCampaignObj.badgeText}</p>
                       )}
                     </div>
                   </div>
-                  <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
-                </button>
+                  <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
+                </Button>
+</PopoverTrigger>
 
-                {isCampaignOpen && (
-                  <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-y-auto py-1 animate-in fade-in slide-in-from-top-2 duration-100">
-                    <button
+                <PopoverContent align="start" className="block w-(--radix-popover-trigger-width) max-h-60 overflow-y-auto py-1 p-0">
+                    <Button variant="plain" size="plain"
                       type="button"
                       onClick={() => {
                         setSelectedOfferId('');
                         setIsCampaignOpen(false);
                       }}
-                      className="w-full flex items-center gap-3 px-4 py-2 hover:bg-slate-50 transition-all text-left border-b border-slate-100"
+                      className="w-full flex items-center gap-3 px-4 py-2 hover:bg-muted transition-all text-left border-b border-border"
                     >
-                      <div className="w-10 h-6 rounded-md bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 text-slate-400 text-[9px] font-bold">
+                      <div className="w-10 h-6 rounded-md bg-muted border border-border flex items-center justify-center shrink-0 text-muted-foreground text-2xs font-bold">
                         IND
                       </div>
                       <div>
-                        <p className="font-bold text-slate-800 text-xs">None (Independent Product)</p>
-                        <p className="text-[10px] text-slate-400">Regular self-contained catalog product</p>
+                        <p className="font-bold text-foreground text-xs">None (Independent Product)</p>
+                        <p className="text-2xs text-muted-foreground">Regular self-contained catalog product</p>
                       </div>
-                    </button>
-                    
+                    </Button>
                     {specialOffers.map((o) => (
-                      <button
+                      <Button variant="plain" size="plain"
                         key={o.id}
                         type="button"
                         onClick={() => {
                           setSelectedOfferId(o.id);
                           setIsCampaignOpen(false);
                         }}
-                        className="w-full flex items-center gap-3.5 px-4 py-2.5 hover:bg-slate-50 transition-all text-left"
+                        className="w-full flex items-center gap-3.5 px-4 py-2.5 hover:bg-muted transition-all text-left"
                       >
                         {o.bannerImage ? (
                           <OptimizedImage
                             src={o.bannerImage}
                             alt={o.campaignName}
                             sizes="48px"
-                            className="w-12 h-7 object-cover rounded-md bg-slate-100 border border-slate-200 shrink-0"
+                            className="w-12 h-7 object-cover rounded-md bg-muted border border-border shrink-0"
                           />
                         ) : (
-                          <div className="w-12 h-7 rounded-md bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0 text-[#008080] text-[9px] font-bold">
+                          <div className="w-12 h-7 rounded-md bg-primary/8 border border-primary/30 flex items-center justify-center shrink-0 text-primary text-2xs font-bold">
                             OFFER
                           </div>
                         )}
                         <div className="min-w-0">
-                          <p className="font-bold text-slate-800 text-xs truncate">{o.campaignName}</p>
-                          <p className="text-[10px] text-slate-400 truncate">{o.badgeText} · {o.description}</p>
+                          <p className="font-bold text-foreground text-xs truncate">{o.campaignName}</p>
+                          <p className="text-2xs text-muted-foreground truncate">{o.badgeText} · {o.description}</p>
                         </div>
-                      </button>
+                      </Button>
                     ))}
-                  </div>
-                )}
+                  </PopoverContent>
+</Popover>
               </div>
-            </div>
+            </Card>
 
             {/* Save Card Buttons */}
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs space-y-3">
-              <button
+            <Card className="block p-4 space-y-3 gap-0 overflow-visible">
+              <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-3 bg-[#008080] hover:bg-[#006666] disabled:bg-[#008080]/50 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
+                size="lg" className="w-full"
               >
                 {isSubmitting ? (
                   <>
-                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                    <span className="w-3.5 h-3.5 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin"></span>
                     <span>{isEditMode ? 'Updating Product...' : 'Publishing Product...'}</span>
                   </>
                 ) : (
@@ -1649,15 +1599,15 @@ export const AddProductPage: React.FC<AddProductPageProps> = ({
                     <span>{isEditMode ? 'Update & Save Changes' : 'Publish & Go Live'}</span>
                   </>
                 )}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={onBackToDashboard}
-                className="w-full py-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs rounded-xl transition-all cursor-pointer"
+                variant="outline" size="lg" className="w-full"
               >
                 Cancel & Return
-              </button>
-            </div>
+              </Button>
+            </Card>
           </div>
         </form>
       </div>

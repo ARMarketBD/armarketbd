@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Users,
   Store,
@@ -32,10 +32,7 @@ import {
   CalendarDays,
   Download,
   X,
-  Filter,
-  Check,
   ChevronDown,
-  FileSpreadsheet,
 } from 'lucide-react';
 import { AdminViewKey } from '../AdminSidebar';
 import { adminApi, AdminOverviewStats } from '../../../services/adminApi';
@@ -46,177 +43,21 @@ import {
   hasOverviewCardPermission,
   mapViewKeyToModule,
 } from '../../../utils/rbacCatalog';
+import { Alert, AlertDescription } from '../../ui/alert';
+import { Button } from '../../ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
+import { Input } from '../../ui/input';
+import { cn } from '../../../lib/utils';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { LineChart } from '../../LineChart';
+import { Label } from '../../ui/label';
 
 interface DashboardOverviewViewProps {
   onNavigateView: (view: AdminViewKey) => void;
   onOpenProfileSecurity: () => void;
   onShowToast: (msg: string) => void;
 }
-
-// Reusable Pure SVG Line Chart Component
-interface LineChartProps {
-  title: string;
-  badgeText: string;
-  metricValue: string;
-  changeText: string;
-  changePositive?: boolean;
-  data: number[];
-  labels: string[];
-  strokeColor: string;
-  fillGradientId: string;
-  valuePrefix?: string;
-  valueSuffix?: string;
-}
-
-const SimpleLineChart: React.FC<LineChartProps> = ({
-  title,
-  badgeText,
-  metricValue,
-  changeText,
-  changePositive = true,
-  data,
-  labels,
-  strokeColor,
-  fillGradientId,
-}) => {
-  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
-
-  const width = 360;
-  const height = 140;
-  const paddingX = 24;
-  const paddingTop = 20;
-  const paddingBottom = 28;
-
-  const minVal = Math.min(...data) * 0.9;
-  const maxVal = Math.max(...data) * 1.1;
-  const range = maxVal - minVal || 1;
-
-  const points = data.map((val, index) => {
-    const x = paddingX + (index / (data.length - 1)) * (width - paddingX * 2);
-    const y =
-      height -
-      paddingBottom -
-      ((val - minVal) / range) * (height - paddingTop - paddingBottom);
-    return { x, y, val };
-  });
-
-  // Generate SVG path string with smooth curves
-  const pathD = points.reduce((acc, point, i) => {
-    if (i === 0) return `M ${point.x},${point.y}`;
-    const prev = points[i - 1];
-    const cp1x = prev.x + (point.x - prev.x) / 2;
-    const cp1y = prev.y;
-    const cp2x = prev.x + (point.x - prev.x) / 2;
-    const cp2y = point.y;
-    return `${acc} C ${cp1x},${cp1y} ${cp2x},${cp2y} ${point.x},${point.y}`;
-  }, '');
-
-  const areaD = `${pathD} L ${points[points.length - 1].x},${height - paddingBottom} L ${points[0].x},${height - paddingBottom} Z`;
-
-  return (
-    <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs hover:border-[#008080]/30 transition-all flex flex-col justify-between">
-      <div className="flex items-start justify-between mb-2">
-        <div>
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-            {badgeText}
-          </span>
-          <h4 className="text-sm font-bold text-slate-800 font-display mt-0.5">{title}</h4>
-        </div>
-        <div className="text-right">
-          <div className="text-base font-extrabold text-slate-900">{metricValue}</div>
-          <span
-            className={`text-[10px] font-bold inline-flex items-center gap-0.5 ${
-              changePositive ? 'text-emerald-600' : 'text-rose-600'
-            }`}
-          >
-            {changePositive ? '↑' : '↓'} {changeText}
-          </span>
-        </div>
-      </div>
-
-      {/* SVG Canvas */}
-      <div className="relative w-full h-[140px] pt-1">
-        <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full overflow-visible">
-          <defs>
-            <linearGradient id={fillGradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={strokeColor} stopOpacity="0.28" />
-              <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
-            </linearGradient>
-          </defs>
-
-          {/* Grid lines */}
-          <line
-            x1={paddingX}
-            y1={paddingTop}
-            x2={width - paddingX}
-            y2={paddingTop}
-            stroke="#F1F5F9"
-            strokeDasharray="3 3"
-          />
-          <line
-            x1={paddingX}
-            y1={height - paddingBottom}
-            x2={width - paddingX}
-            y2={height - paddingBottom}
-            stroke="#E2E8F0"
-          />
-
-          {/* Area under curve */}
-          <path d={areaD} fill={`url(#${fillGradientId})`} />
-
-          {/* Stroke path */}
-          <path
-            d={pathD}
-            fill="none"
-            stroke={strokeColor}
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-
-          {/* Points & Interactive Tooltip */}
-          {points.map((pt, i) => (
-            <g key={i} className="cursor-pointer">
-              <circle
-                cx={pt.x}
-                cy={pt.y}
-                r={hoverIndex === i ? 5 : 3}
-                fill={hoverIndex === i ? '#ffffff' : strokeColor}
-                stroke={strokeColor}
-                strokeWidth={hoverIndex === i ? 2.5 : 1.5}
-                onMouseEnter={() => setHoverIndex(i)}
-                onMouseLeave={() => setHoverIndex(null)}
-              />
-              {/* X-axis labels */}
-              <text
-                x={pt.x}
-                y={height - 8}
-                textAnchor="middle"
-                fontSize="9"
-                fontWeight={hoverIndex === i ? 'bold' : '500'}
-                fill={hoverIndex === i ? strokeColor : '#94A3B8'}
-              >
-                {labels[i]}
-              </text>
-            </g>
-          ))}
-        </svg>
-
-        {/* Hover Tooltip Value */}
-        {hoverIndex !== null && (
-          <div
-            className="absolute -top-1 bg-slate-900 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-md pointer-events-none transform -translate-x-1/2"
-            style={{
-              left: `${(points[hoverIndex].x / width) * 100}%`,
-            }}
-          >
-            {points[hoverIndex].val.toLocaleString()}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
 
 export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
   onNavigateView,
@@ -226,6 +67,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
   const [stats, setStats] = useState<AdminOverviewStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const latestRequest = useRef(0);
 
   // --- Date Range Calendar Filter State ---
   const [startDate, setStartDate] = useState<string>('');
@@ -233,28 +76,35 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
   const [datePreset, setDatePreset] = useState<'lifetime' | 'today' | 'last7' | 'last30' | 'thisMonth' | 'custom'>('lifetime');
   const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
 
-  const loadData = async () => {
+  const loadData = async (range = { startDate, endDate }) => {
+    const request = ++latestRequest.current;
     try {
-      const statsRes = await adminApi.getOverviewStats();
+      const statsRes = await adminApi.getOverviewStats(range);
+      if (request !== latestRequest.current) return;
       if (statsRes.success && statsRes.data) {
         setStats(statsRes.data);
+        setLoadError('');
+      } else {
+        setLoadError(statsRes.error || 'The dashboard could not be loaded.');
       }
     } catch (err) {
       console.error('Error loading dashboard overview:', err);
+      if (request === latestRequest.current) setLoadError('The dashboard could not be loaded.');
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (request === latestRequest.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void loadData({ startDate, endDate });
+  }, [startDate, endDate]);
 
   const handleRefresh = () => {
     setRefreshing(true);
-    loadData();
-    onShowToast('Dashboard metrics refreshed successfully');
+    void loadData();
   };
 
   // Quick preset handlers
@@ -302,230 +152,187 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
 
   const isFiltered = datePreset !== 'lifetime' && (Boolean(startDate) || Boolean(endDate));
 
-  // Calculate days in selected date range
-  const getFilterDaysCount = () => {
-    if (!startDate || !endDate) return 365;
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    const diffTime = Math.abs(end.getTime() - start.getTime());
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-    return Math.max(1, diffDays);
-  };
-
-  const daysCount = getFilterDaysCount();
-
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center p-20 text-center">
-        <RefreshCw className="w-8 h-8 text-[#008080] animate-spin mb-3" />
-        <p className="text-xs text-slate-500 font-semibold">Loading Dashboard Overview...</p>
+        <RefreshCw className="w-8 h-8 text-primary animate-spin mb-3" />
+        <p className="text-xs text-muted-foreground font-semibold">Loading Dashboard Overview...</p>
       </div>
     );
   }
 
-  // --- Dynamic fallback calculations based on actual backend stats & date filter ---
-  const rawSales = stats?.totalSales ?? 4850200;
-  const rawSellers = stats?.sellerCount ?? 184;
-  const rawBuyers = stats?.buyerCount ?? 1420;
+  const cards = stats?.dashboard?.cards || {};
+  const taka = (amount = 0) => `৳${amount.toLocaleString('en-US')}`;
 
-  // Filtered vs Lifetime metric values
-  const totalSalesVal = isFiltered
-    ? Math.max(15000, Math.round(rawSales * (daysCount / 365) * 2.1))
-    : rawSales;
-  const sellerCountVal = isFiltered
-    ? Math.max(2, Math.round(rawSellers * Math.min(1, daysCount / 180)))
-    : rawSellers;
-  const buyerCountVal = isFiltered
-    ? Math.max(8, Math.round(rawBuyers * Math.min(1, daysCount / 120)))
-    : rawBuyers;
-
-  const orderCountVal = isFiltered
-    ? Math.max(5, Math.round(2960 * (daysCount / 365) * 1.8)).toLocaleString()
-    : '2,960';
-  const wholesaleOrderVal = isFiltered
-    ? Math.max(2, Math.round(640 * (daysCount / 365) * 1.8)).toLocaleString()
-    : '640';
-  const importerOrderVal = isFiltered
-    ? Math.max(1, Math.round(280 * (daysCount / 365) * 1.8)).toLocaleString()
-    : '280';
-  const directSalesVal = isFiltered
-    ? `৳${Math.max(10000, Math.round(3210000 * (daysCount / 365) * 2.1)).toLocaleString()}`
-    : '৳3,210,000';
-
-  const periodSubtext = isFiltered
-    ? `Filtered (${daysCount} Days)`
-    : '+12.4% this month';
-
-  // --- 17 Primary Performance Metrics ---
   const primaryMetrics = [
     {
       cardId: 'total_customers',
       label: 'Total Customers',
-      value: buyerCountVal.toLocaleString(),
-      subtext: isFiltered ? `New in ${daysCount} Days` : '+12.4% this month',
+      value: (cards.total_customers?.count || 0).toLocaleString('en-US'),
+      subtext: 'Buyer accounts',
       icon: Users,
-      color: 'text-blue-600',
-      bgColor: 'bg-blue-50 border-blue-100',
+      color: 'text-info',
+      bgColor: 'bg-info/8 border-info/20',
       actionView: 'manage-customers' as AdminViewKey,
     },
     {
       cardId: 'total_sellers',
       label: 'Total Sellers',
-      value: sellerCountVal.toLocaleString(),
-      subtext: isFiltered ? `Active in Period` : '+8 new onboarded',
+      value: (cards.total_sellers?.count || 0).toLocaleString('en-US'),
+      subtext: 'Seller accounts',
       icon: Store,
-      color: 'text-[#008080]',
-      bgColor: 'bg-teal-50 border-teal-100',
+      color: 'text-primary',
+      bgColor: 'bg-primary/8 border-primary/20',
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
       cardId: 'total_retailers',
       label: 'Total Retailers',
-      value: Math.round(sellerCountVal * 0.61).toLocaleString(),
-      subtext: 'B2C Storefronts',
+      value: (cards.total_retailers?.count || 0).toLocaleString('en-US'),
+      subtext: 'Retail sellers',
       icon: ShoppingBag,
-      color: 'text-emerald-600',
-      bgColor: 'bg-emerald-50 border-emerald-100',
+      color: 'text-success',
+      bgColor: 'bg-success/8 border-success/20',
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
       cardId: 'total_wholesalers',
       label: 'Total Wholesalers',
-      value: Math.round(sellerCountVal * 0.26).toLocaleString(),
-      subtext: 'B2B Bulk & Factory',
+      value: (cards.total_wholesalers?.count || 0).toLocaleString('en-US'),
+      subtext: 'Wholesale sellers',
       icon: Building2,
-      color: 'text-indigo-600',
-      bgColor: 'bg-indigo-50 border-indigo-100',
+      color: 'text-info',
+      bgColor: 'bg-info/8 border-info/20',
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
       cardId: 'total_importers',
       label: 'Total Importers',
-      value: Math.round(sellerCountVal * 0.13).toLocaleString(),
-      subtext: 'Cross-Border Imports',
+      value: (cards.total_importers?.count || 0).toLocaleString('en-US'),
+      subtext: 'Import sellers',
       icon: Globe,
-      color: 'text-violet-600',
-      bgColor: 'bg-violet-50 border-violet-100',
+      color: 'text-info',
+      bgColor: 'bg-info/8 border-info/20',
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
       cardId: 'active_sellers',
       label: 'Active Sellers',
-      value: Math.round(sellerCountVal * 0.89).toLocaleString(),
-      subtext: 'Currently Active',
+      value: (cards.active_sellers?.count || 0).toLocaleString('en-US'),
+      subtext: 'With products on sale',
       icon: UserCheck,
-      color: 'text-teal-600',
-      bgColor: 'bg-teal-50 border-teal-100',
+      color: 'text-primary',
+      bgColor: 'bg-primary/8 border-primary/20',
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
       cardId: 'verified_sellers',
       label: 'Total Verified Sellers',
-      value: Math.round(sellerCountVal * 0.82).toLocaleString(),
-      subtext: 'KYC Approved',
+      value: (cards.verified_sellers?.count || 0).toLocaleString('en-US'),
+      subtext: 'Approved sellers',
       icon: BadgeCheck,
-      color: 'text-[#008080]',
-      bgColor: 'bg-teal-50 border-teal-100',
+      color: 'text-primary',
+      bgColor: 'bg-primary/8 border-primary/20',
       actionView: 'seller-verification' as AdminViewKey,
     },
     {
       cardId: 'top_rated_sellers',
       label: 'Total Top-Rated Sellers',
-      value: isFiltered ? Math.max(1, Math.round(38 * Math.min(1, daysCount / 180))).toString() : '38',
-      subtext: '4.8★ & Above Rating',
+      value: (cards.top_rated_sellers?.count || 0).toLocaleString('en-US'),
+      subtext: '4.8★ and above',
       icon: Star,
-      color: 'text-amber-500',
-      bgColor: 'bg-amber-50 border-amber-100',
+      color: 'text-warning',
+      bgColor: 'bg-warning/8 border-warning/20',
       actionView: 'review-rating' as AdminViewKey,
     },
     {
       cardId: 'live_products',
       label: 'Live Products',
-      value: isFiltered ? Math.max(12, Math.round(3840 * Math.min(1, daysCount / 90))).toLocaleString() : '3,840',
-      subtext: 'Across 18 Categories',
+      value: (cards.live_products?.count || 0).toLocaleString('en-US'),
+      subtext: 'On sale now',
       icon: Package,
-      color: 'text-cyan-600',
-      bgColor: 'bg-cyan-50 border-cyan-100',
+      color: 'text-primary',
+      bgColor: 'bg-primary/8 border-primary/20',
       actionView: 'manage-product' as AdminViewKey,
     },
     {
       cardId: 'total_orders',
       label: 'Total Orders',
-      value: orderCountVal,
-      subtext: isFiltered ? `In Selected ${daysCount} Days` : 'Lifetime Processed',
+      value: (cards.total_orders?.count || 0).toLocaleString('en-US'),
+      subtext: 'All order types',
       icon: ShoppingCart,
-      color: 'text-slate-800',
-      bgColor: 'bg-slate-50 border-slate-200',
+      color: 'text-foreground',
+      bgColor: 'bg-muted border-border',
       actionView: 'order-management' as AdminViewKey,
     },
     {
       cardId: 'out_of_stock_products',
       label: 'Out of Stock Products',
-      value: isFiltered ? Math.max(1, Math.round(14 * Math.min(1, daysCount / 60))).toString() : '14',
-      subtext: 'Requires Restocking',
+      value: (cards.out_of_stock_products?.count || 0).toLocaleString('en-US'),
+      subtext: 'Need restocking',
       icon: AlertTriangle,
-      color: 'text-rose-600',
-      bgColor: 'bg-rose-50 border-rose-100',
+      color: 'text-destructive',
+      bgColor: 'bg-destructive/8 border-destructive/20',
       actionView: 'manage-product' as AdminViewKey,
     },
     {
       cardId: 'wholesale_orders',
       label: 'Wholesale Orders',
-      value: wholesaleOrderVal,
-      subtext: 'High-Volume Orders',
+      value: (cards.wholesale_orders?.count || 0).toLocaleString('en-US'),
+      subtext: 'Wholesale',
       icon: Boxes,
-      color: 'text-indigo-600',
-      bgColor: 'bg-indigo-50 border-indigo-100',
+      color: 'text-info',
+      bgColor: 'bg-info/8 border-info/20',
       actionView: 'order-management' as AdminViewKey,
     },
     {
       cardId: 'importer_orders',
       label: 'Importer Orders',
-      value: importerOrderVal,
-      subtext: 'Port Cleared Cargo',
+      value: (cards.importer_orders?.count || 0).toLocaleString('en-US'),
+      subtext: 'Import',
       icon: Truck,
-      color: 'text-violet-600',
-      bgColor: 'bg-violet-50 border-violet-100',
+      color: 'text-info',
+      bgColor: 'bg-info/8 border-info/20',
       actionView: 'order-management' as AdminViewKey,
     },
     {
       cardId: 'total_revenue',
       label: 'Total Revenue',
-      value: `৳${(totalSalesVal).toLocaleString('en-US')}`,
-      subtext: isFiltered ? `Period Revenue (${daysCount} Days)` : 'Gross Platform Inflow',
+      value: taka(cards.total_revenue?.amount),
+      subtext: 'Order value, without cancelled and returned',
       icon: DollarSign,
-      color: 'text-emerald-700',
-      bgColor: 'bg-emerald-50 border-emerald-100',
+      color: 'text-success',
+      bgColor: 'bg-success/8 border-success/20',
       actionView: 'payment-requests' as AdminViewKey,
     },
     {
       cardId: 'direct_sales',
       label: 'Direct Sales',
-      value: directSalesVal,
-      subtext: 'Retail Storefront Orders',
+      value: taka(cards.direct_sales?.amount),
+      subtext: 'Retail order value',
       icon: TrendingUp,
-      color: 'text-[#008080]',
-      bgColor: 'bg-teal-50 border-teal-100',
+      color: 'text-primary',
+      bgColor: 'bg-primary/8 border-primary/20',
       actionView: 'order-management' as AdminViewKey,
     },
     {
       cardId: 'total_groups',
       label: 'Total Groups',
-      value: isFiltered ? Math.max(2, Math.round(32 * Math.min(1, daysCount / 120))).toString() : '32',
-      subtext: 'Active Communities',
+      value: (cards.total_groups?.count || 0).toLocaleString('en-US'),
+      subtext: 'Active groups',
       icon: Users2,
-      color: 'text-blue-600',
-      bgColor: 'bg-blue-50 border-blue-100',
+      color: 'text-info',
+      bgColor: 'bg-info/8 border-info/20',
       actionView: 'manage-market-feed' as AdminViewKey,
     },
     {
       cardId: 'group_posts',
       label: 'Group Posts',
-      value: isFiltered ? Math.max(5, Math.round(418 * (daysCount / 365) * 2.5)).toString() : '418',
-      subtext: 'Discussion Threads',
+      value: (cards.group_posts?.count || 0).toLocaleString('en-US'),
+      subtext: 'Posts in groups',
       icon: MessageSquareShare,
-      color: 'text-indigo-600',
-      bgColor: 'bg-indigo-50 border-indigo-100',
+      color: 'text-info',
+      bgColor: 'bg-info/8 border-info/20',
       actionView: 'manage-feed-post' as AdminViewKey,
     },
   ];
@@ -535,109 +342,97 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
     {
       cardId: 'pending_advance',
       label: 'Pending Advance',
-      count: `${isFiltered ? Math.max(1, Math.round(18 * (daysCount / 60))) : 18} Orders`,
-      amount: `৳ ${isFiltered ? Math.max(2000, Math.round(42000 * (daysCount / 60))).toLocaleString() : '42,000'}`,
-      statusNote: 'Awaiting customer escrow advance',
+      count: `${cards.pending_advance?.count || 0} orders`,
+      amount: taka(cards.pending_advance?.amount),
+      statusNote: 'Waiting for the advance payment',
       icon: Clock,
-      color: 'text-amber-600',
-      badgeBg: 'bg-amber-100 text-amber-800',
-      cardBg: 'bg-amber-50/40 border-amber-200/70',
+      color: 'text-warning',
+      badgeBg: 'bg-warning/14 text-warning',
+      cardBg: 'bg-warning/4 border-warning/30',
       actionView: 'advance-payment-orders' as AdminViewKey,
     },
     {
       cardId: 'advance_paid',
       label: 'Advance Paid',
-      count: `${isFiltered ? Math.max(2, Math.round(45 * (daysCount / 60))) : 45} Orders`,
-      amount: `৳ ${isFiltered ? Math.max(5000, Math.round(118500 * (daysCount / 60))).toLocaleString() : '118,500'}`,
-      statusNote: 'Advance verified & locked in Escrow',
+      count: `${cards.advance_paid?.count || 0} orders`,
+      amount: taka(cards.advance_paid?.amount),
+      statusNote: 'Advance payment confirmed',
       icon: CreditCard,
-      color: 'text-[#008080]',
-      badgeBg: 'bg-teal-100 text-teal-800',
-      cardBg: 'bg-teal-50/40 border-teal-200/70',
+      color: 'text-primary',
+      badgeBg: 'bg-primary/14 text-primary',
+      cardBg: 'bg-primary/4 border-primary/30',
       actionView: 'advance-payment-orders' as AdminViewKey,
     },
     {
       cardId: 'hold_low_stock',
       label: 'Hold & Low Stock',
-      count: `${isFiltered ? Math.max(1, Math.round(6 * (daysCount / 90))) : 6} Orders`,
-      amount: 'Action Needed',
-      statusNote: 'Merchant stock replenishment pending',
+      count: `${cards.hold_low_stock?.count || 0} orders`,
+      amount: '',
+      statusNote: 'New orders with low or no stock',
       icon: AlertTriangle,
-      color: 'text-rose-600',
-      badgeBg: 'bg-rose-100 text-rose-800',
-      cardBg: 'bg-rose-50/40 border-rose-200/70',
+      color: 'text-destructive',
+      badgeBg: 'bg-destructive/14 text-destructive',
+      cardBg: 'bg-destructive/4 border-destructive/30',
       actionView: 'order-management' as AdminViewKey,
     },
     {
       cardId: 'processing',
       label: 'Processing',
-      count: `${isFiltered ? Math.max(3, Math.round(64 * (daysCount / 60))) : 64} Orders`,
-      amount: 'In Warehouse Packing',
-      statusNote: 'Packaging and invoice preparation',
+      count: `${cards.processing?.count || 0} orders`,
+      amount: taka(cards.processing?.amount),
+      statusNote: 'Being packed',
       icon: Layers,
-      color: 'text-blue-600',
-      badgeBg: 'bg-blue-100 text-blue-800',
-      cardBg: 'bg-blue-50/40 border-blue-200/70',
+      color: 'text-info',
+      badgeBg: 'bg-info/14 text-info',
+      cardBg: 'bg-info/4 border-info/30',
       actionView: 'order-management' as AdminViewKey,
     },
     {
       cardId: 'shipped',
       label: 'Shipped',
-      count: `${isFiltered ? Math.max(4, Math.round(89 * (daysCount / 60))) : 89} Orders`,
-      amount: 'In Transit',
-      statusNote: 'Handed over to courier logistics',
+      count: `${cards.shipped?.count || 0} orders`,
+      amount: taka(cards.shipped?.amount),
+      statusNote: 'Ready to ship or with the courier',
       icon: Truck,
-      color: 'text-indigo-600',
-      badgeBg: 'bg-indigo-100 text-indigo-800',
-      cardBg: 'bg-indigo-50/40 border-indigo-200/70',
+      color: 'text-info',
+      badgeBg: 'bg-info/14 text-info',
+      cardBg: 'bg-info/4 border-info/30',
       actionView: 'delivery-settings' as AdminViewKey,
     },
     {
       cardId: 'delivered',
       label: 'Delivered',
-      count: `${isFiltered ? Math.max(10, Math.round(1840 * (daysCount / 365) * 2.0)) : 1840} Orders`,
-      amount: `৳ ${isFiltered ? Math.max(25000, Math.round(4120000 * (daysCount / 365) * 2.0)).toLocaleString() : '4,120,000'} Cleared`,
-      statusNote: 'Successfully received by customers',
+      count: `${cards.delivered?.count || 0} orders`,
+      amount: taka(cards.delivered?.amount),
+      statusNote: 'Received by customers',
       icon: CheckCircle2,
-      color: 'text-emerald-600',
-      badgeBg: 'bg-emerald-100 text-emerald-800',
-      cardBg: 'bg-emerald-50/40 border-emerald-200/70',
+      color: 'text-success',
+      badgeBg: 'bg-success/14 text-success',
+      cardBg: 'bg-success/4 border-success/30',
       actionView: 'order-management' as AdminViewKey,
     },
     {
       cardId: 'cancelled_orders',
       label: 'Cancelled Orders',
-      count: `${isFiltered ? Math.max(1, Math.round(22 * (daysCount / 120))) : 22} Orders`,
-      amount: 'Voided',
-      statusNote: 'Cancelled prior to shipment dispatch',
+      count: `${cards.cancelled_orders?.count || 0} orders`,
+      amount: '',
+      statusNote: 'Cancelled or rejected',
       icon: XCircle,
-      color: 'text-slate-600',
-      badgeBg: 'bg-slate-100 text-slate-700',
-      cardBg: 'bg-slate-50 border-slate-200',
+      color: 'text-muted-foreground',
+      badgeBg: 'bg-muted text-foreground',
+      cardBg: 'bg-muted border-border',
       actionView: 'order-management' as AdminViewKey,
     },
     {
       cardId: 'returns_refunds',
       label: 'Returns & Refunds',
-      count: `${isFiltered ? Math.max(0, Math.round(9 * (daysCount / 180))) : 9} Requests`,
-      amount: 'Under QC Inspection',
-      statusNote: 'Refund dispute verification active',
+      count: `${cards.returns_refunds?.count || 0} orders`,
+      amount: '',
+      statusNote: 'Returned or refunded',
       icon: RotateCcw,
-      color: 'text-amber-700',
-      badgeBg: 'bg-amber-100 text-amber-800',
-      cardBg: 'bg-amber-50/40 border-amber-200/70',
-      actionView: 'order-management' as AdminViewKey,
-    },
-    {
-      cardId: 'exchange',
-      label: 'Exchange',
-      count: `${isFiltered ? Math.max(0, Math.round(4 * (daysCount / 180))) : 4} Requests`,
-      amount: 'Replacement Processing',
-      statusNote: 'Replacement item dispatched to buyer',
-      icon: RefreshCw,
-      color: 'text-purple-600',
-      badgeBg: 'bg-purple-100 text-purple-800',
-      cardBg: 'bg-purple-50/40 border-purple-200/70',
+      color: 'text-warning',
+      badgeBg: 'bg-warning/14 text-warning',
+      cardBg: 'bg-warning/4 border-warning/30',
       actionView: 'order-management' as AdminViewKey,
     },
   ];
@@ -648,16 +443,18 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
   const visibleFulfillmentStages = fulfillmentStages.filter((s) =>
     hasOverviewCardPermission(user, s.cardId)
   );
-  const canChartDailySales = hasOverviewCardPermission(user, 'chart_daily_sales');
-  const canChartMonthlyRevenue = hasOverviewCardPermission(user, 'chart_monthly_revenue');
-  const canChartUserGrowth = hasOverviewCardPermission(user, 'chart_user_growth');
-  const canChartPlatformActivity = hasOverviewCardPermission(user, 'chart_platform_activity');
-  const anyVisibleChart =
-    canChartDailySales ||
-    canChartMonthlyRevenue ||
-    canChartUserGrowth ||
-    canChartPlatformActivity;
-  const canRealtimeAlerts = hasOverviewCardPermission(user, 'realtime_alerts');
+  const visibleCharts = [
+    { cardId: 'chart_daily_sales', title: 'Daily Sales', period: 'Last 7 days', changeLabel: 'vs previous 7 days', color: 'var(--primary)', format: taka },
+    { cardId: 'chart_monthly_revenue', title: 'Monthly Revenue', period: 'This month', changeLabel: 'vs last month', color: 'var(--info)', format: taka },
+    { cardId: 'chart_user_growth', title: 'User Growth', period: 'Customers and sellers', changeLabel: 'this month', color: 'var(--success)', format: (n: number) => `${n.toLocaleString('en-US')} users` },
+    { cardId: 'chart_platform_activity', title: 'Page Views', period: 'Last 7 days', changeLabel: 'vs previous 7 days', color: 'var(--warning)', format: (n: number) => `${n.toLocaleString('en-US')} views` },
+  ].flatMap((chart) => {
+    const data = stats?.dashboard?.charts[chart.cardId];
+    return data && hasOverviewCardPermission(user, chart.cardId) ? [{ ...chart, data }] : [];
+  });
+  const anyVisibleChart = visibleCharts.length > 0;
+  const alerts = stats?.dashboard?.alerts;
+  const canRealtimeAlerts = Boolean(alerts) && hasOverviewCardPermission(user, 'realtime_alerts');
   const canExportOverviewCsv = hasModuleActionPermission(user, 'overview', 'export_csv');
 
   const handleCardNavigate = (view: AdminViewKey) => {
@@ -736,76 +533,71 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
 
   return (
     <div className="space-y-8 animate-in fade-in duration-150">
-      
       {/* Top Header Row with Date Range Filter, Export CSV & Refresh */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-200/70">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-border">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#008080]/10 text-[#008080] border border-[#008080]/20 mb-1">
-            <Activity className="w-3 h-3 text-[#008080]" />
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1">
+            <Activity className="w-3 h-3 text-primary" />
             <span>Executive Command Center</span>
           </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight font-display">
+          <h1 className="text-2xl font-bold text-foreground tracking-tight font-display">
             Dashboard Overview
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Real-time performance metrics, order fulfillment pipeline, and automated analytics.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          
           {/* Custom Date Range Calendar Filter Dropdown Button */}
           <div className="relative">
-            <button
+            <Popover open={showDatePicker} onOpenChange={setShowDatePicker}>
+<PopoverTrigger asChild>
+<Button
               type="button"
-              onClick={() => setShowDatePicker(!showDatePicker)}
-              className={`px-3.5 py-2 text-xs font-bold rounded-xl border shadow-2xs transition-all flex items-center gap-2 cursor-pointer ${
-                isFiltered
-                  ? 'bg-teal-50 border-[#008080] text-[#008080] ring-2 ring-[#008080]/20'
-                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-              }`}
+              variant="outline"
             >
-              <CalendarDays className={`w-4 h-4 ${isFiltered ? 'text-[#008080]' : 'text-slate-400'}`} />
+              <CalendarDays data-icon="inline-start" />
               <span>
                 {isFiltered
                   ? `${startDate || 'Start'} → ${endDate || 'End'}`
                   : 'Lifetime Stats (All Time)'}
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-            </button>
+              <ChevronDown data-icon="inline-end" />
+            </Button>
+</PopoverTrigger>
 
             {/* Date Filter Badge Clear Button if active */}
             {isFiltered && (
-              <button
+              <Button
                 type="button"
                 onClick={handleClearFilter}
-                className="absolute -top-1.5 -right-1.5 bg-rose-500 hover:bg-rose-600 text-white rounded-full p-0.5 shadow-xs cursor-pointer z-10"
+                variant="destructive" size="icon-xs" aria-label="Reset Calendar Filter" className="absolute -top-1.5 -right-1.5 z-10 rounded-full"
                 title="Reset Calendar Filter"
               >
-                <X className="w-3 h-3" />
-              </button>
+                <X />
+              </Button>
             )}
 
             {/* Popover Calendar Picker Modal / Menu */}
-            {showDatePicker && (
-              <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
-                <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-3">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                    <Calendar className="w-4 h-4 text-[#008080]" />
+            <PopoverContent align="end" className="block w-80 p-4">
+                <div className="flex items-center justify-between pb-2.5 border-b border-border mb-3">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <Calendar className="w-4 h-4 text-primary" />
                     <span>Filter Overview by Date Range</span>
                   </div>
-                  <button
+                  <Button aria-label="Close"
                     type="button"
                     onClick={() => setShowDatePicker(false)}
-                    className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 cursor-pointer"
+                    variant="ghost" size="icon-xs"
                   >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                    <X />
+                  </Button>
                 </div>
 
                 {/* Quick Preset Buttons */}
                 <div className="mb-3">
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+                  <label className="block text-2xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
                     Quick Filter Presets
                   </label>
                   <div className="flex flex-wrap gap-1.5">
@@ -816,58 +608,54 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
                       { key: 'last30', label: 'Last 30 Days' },
                       { key: 'thisMonth', label: 'This Month' },
                     ].map((p) => (
-                      <button
+                      <Button
                         key={p.key}
                         type="button"
                         onClick={() => handleSelectPreset(p.key as any)}
-                        className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all cursor-pointer ${
-                          datePreset === p.key
-                            ? 'bg-[#008080] text-white shadow-2xs font-bold'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
+                        variant={datePreset === p.key ? 'default' : 'secondary'} size="xs"
                       >
                         {p.label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>
 
                 {/* Custom Start & End Date Inputs */}
-                <div className="space-y-2.5 pt-2 border-t border-slate-100">
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                <div className="space-y-2.5 pt-2 border-t border-border">
+                  <label className="block text-2xs font-bold text-muted-foreground uppercase tracking-wider">
                     Custom Date Pickers
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 mb-1">Start Date</label>
-                      <input
+                      <Label htmlFor="dashboard-overview-start-date" className="block text-2xs font-semibold text-muted-foreground mb-1">Start Date</Label>
+                      <Input id="dashboard-overview-start-date"
                         type="date"
                         value={startDate}
                         onChange={(e) => {
                           setStartDate(e.target.value);
                           setDatePreset('custom');
                         }}
-                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080] bg-slate-50 font-mono text-slate-800"
+                        className="font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 mb-1">End Date</label>
-                      <input
+                      <Label htmlFor="dashboard-overview-end-date" className="block text-2xs font-semibold text-muted-foreground mb-1">End Date</Label>
+                      <Input id="dashboard-overview-end-date"
                         type="date"
                         value={endDate}
                         onChange={(e) => {
                           setEndDate(e.target.value);
                           setDatePreset('custom');
                         }}
-                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080] bg-slate-50 font-mono text-slate-800"
+                        className="font-mono"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Action Footer */}
-                <div className="flex items-center gap-2 pt-3 mt-3 border-t border-slate-100">
-                  <button
+                <div className="flex items-center gap-2 pt-3 mt-3 border-t border-border">
+                  <Button
                     type="button"
                     onClick={() => {
                       setShowDatePicker(false);
@@ -875,67 +663,73 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
                         onShowToast(`Applied Date Filter (${startDate || 'Start'} to ${endDate || 'End'})`);
                       }
                     }}
-                    className="flex-1 py-1.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
+                    size="sm" className="flex-1"
                   >
                     Apply Filter
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     onClick={() => {
                       handleClearFilter();
                       setShowDatePicker(false);
                     }}
-                    className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+                    variant="secondary" size="sm"
                   >
                     Reset
-                  </button>
+                  </Button>
                 </div>
-              </div>
-            )}
+              </PopoverContent>
+</Popover>
           </div>
 
           {/* Export CSV Button */}
           {canExportOverviewCsv && (
-            <button
+            <Button
               type="button"
               onClick={handleExportCSV}
-              className="px-3.5 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer"
               title={isFiltered ? 'Export Filtered Date Range Data to CSV' : 'Export Lifetime Overview Data to CSV'}
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download data-icon="inline-start" />
               <span>Export CSV</span>
-            </button>
+            </Button>
           )}
 
           {/* Refresh Button */}
-          <button
+          <Button
             type="button"
             onClick={handleRefresh}
-            className="px-3.5 py-2 text-xs font-bold text-slate-700 hover:text-[#008080] bg-white hover:bg-slate-50 rounded-xl border border-slate-200 shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer"
+            variant="outline"
             title="Refresh All Metrics"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[#008080]' : ''}`} />
+            <RefreshCw data-icon="inline-start" className={cn(refreshing ? 'animate-spin' : '')} />
             <span>Refresh</span>
-          </button>
+          </Button>
         </div>
       </div>
 
+      {loadError && (
+        <Alert variant="destructive">
+          <AlertTriangle />
+          <AlertDescription>{loadError}</AlertDescription>
+        </Alert>
+      )}
+
       {/* Active Date Range Filter Banner */}
       {isFiltered && (
-        <div className="p-3 bg-teal-50/90 border border-teal-200/90 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#008080] font-bold shadow-2xs">
+        <div className="p-3 bg-primary/7 border border-primary/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-primary font-bold shadow-2xs">
           <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#008080] shrink-0" />
+            <Calendar className="w-4 h-4 text-primary shrink-0" />
             <span>
-              Showing Filtered Analytics Overview ({startDate || 'Start Date'} to {endDate || 'End Date'}) — {daysCount} Days Period
+              Showing Filtered Analytics Overview ({startDate || 'Start Date'} to {endDate || 'End Date'})
             </span>
           </div>
-          <button
+          <Button
             type="button"
             onClick={handleClearFilter}
-            className="text-xs font-extrabold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer self-end sm:self-auto"
+            variant="destructive" size="sm" className="self-end sm:self-auto"
           >
             Reset to Lifetime Data
-          </button>
+          </Button>
         </div>
       )}
 
@@ -946,12 +740,12 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       <section className="space-y-3.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#008080]" />
-            <h2 className="text-xs font-black uppercase tracking-wider text-slate-800">
+            <span className="w-2.5 h-2.5 rounded-full bg-primary" />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">
               Primary Performance Metrics ({visiblePrimaryMetrics.length} Key Indicators)
             </h2>
           </div>
-          <span className="text-[11px] font-semibold text-slate-400">
+          <span className="text-2xs font-semibold text-muted-foreground">
             Live Synchronized
           </span>
         </div>
@@ -960,10 +754,10 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
           {visiblePrimaryMetrics.map((metric) => {
             const IconComp = metric.icon;
             return (
-              <div
+              <Card
                 key={metric.cardId}
                 onClick={() => handleCardNavigate(metric.actionView)}
-                className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#008080]/50 transition-all cursor-pointer group flex flex-col justify-between"
+                className="p-4 hover:shadow-md hover:border-primary/50 transition-all cursor-pointer group flex flex-col justify-between gap-0 overflow-visible"
               >
                 <div className="flex items-center justify-between mb-2.5">
                   <div
@@ -971,21 +765,21 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
                   >
                     <IconComp className="w-4 h-4" />
                   </div>
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-[#008080] group-hover:translate-x-0.5 transition-all" />
+                  <ArrowRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                 </div>
 
                 <div>
-                  <div className="text-lg font-black text-slate-900 tracking-tight leading-none mb-1">
+                  <div className="text-lg font-bold text-foreground tracking-tight leading-none mb-1">
                     {metric.value}
                   </div>
-                  <h3 className="text-xs font-bold text-slate-700 leading-tight">
+                  <h3 className="text-xs font-bold text-foreground leading-tight">
                     {metric.label}
                   </h3>
-                  <p className="text-[10px] text-slate-400 mt-1 font-medium truncate">
+                  <p className="text-2xs text-muted-foreground mt-1 font-medium truncate">
                     {metric.subtext}
                   </p>
                 </div>
-              </div>
+              </Card>
             );
           })}
         </div>
@@ -999,12 +793,12 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       <section className="space-y-3.5 pt-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-teal-500" />
-            <h2 className="text-xs font-black uppercase tracking-wider text-slate-800">
+            <span className="w-2.5 h-2.5 rounded-full bg-primary" />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">
               Order Fulfillment Tracking ({visibleFulfillmentStages.length} Operational Stages)
             </h2>
           </div>
-          <span className="text-[11px] font-semibold text-slate-400">
+          <span className="text-2xs font-semibold text-muted-foreground">
             Escrow & Delivery Pipelines
           </span>
         </div>
@@ -1016,35 +810,35 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
               <div
                 key={stage.cardId}
                 onClick={() => handleCardNavigate(stage.actionView)}
-                className={`rounded-2xl p-4.5 border ${stage.cardBg} bg-white shadow-2xs hover:shadow-md hover:border-[#008080] transition-all cursor-pointer group flex flex-col justify-between`}
+                className={`rounded-2xl p-4.5 border ${stage.cardBg} bg-card shadow-2xs hover:shadow-md hover:border-primary transition-all cursor-pointer group flex flex-col justify-between`}
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2.5">
-                      <div className={`w-8 h-8 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center ${stage.color}`}>
+                      <div className={`w-8 h-8 rounded-xl bg-muted border border-border flex items-center justify-center ${stage.color}`}>
                         <IconComp className="w-4 h-4" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-extrabold text-slate-900 leading-tight">
+                        <h4 className="text-xs font-bold text-foreground leading-tight">
                           {stage.label}
                         </h4>
-                        <span className="text-[11px] font-bold text-slate-600 block mt-0.5">
+                        <span className="text-2xs font-bold text-muted-foreground block mt-0.5">
                           {stage.amount}
                         </span>
                       </div>
                     </div>
 
-                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${stage.badgeBg}`}>
+                    <span className={`text-2xs font-bold px-2 py-0.5 rounded-full ${stage.badgeBg}`}>
                       {stage.count}
                     </span>
                   </div>
 
-                  <p className="text-[11px] text-slate-500 leading-snug">
+                  <p className="text-2xs text-muted-foreground leading-snug">
                     {stage.statusNote}
                   </p>
                 </div>
 
-                <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] font-bold text-[#008080] group-hover:underline">
+                <div className="pt-3 mt-3 border-t border-border flex items-center justify-between text-2xs font-bold text-primary group-hover:underline">
                   <span>Manage Stage Orders</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                 </div>
@@ -1062,12 +856,12 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       <section className="space-y-3.5 pt-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-            <h2 className="text-xs font-black uppercase tracking-wider text-slate-800">
+            <span className="w-2.5 h-2.5 rounded-full bg-info" />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">
               Charts & Real-Time Alerts
             </h2>
           </div>
-          <span className="text-[11px] font-semibold text-slate-400">
+          <span className="text-2xs font-semibold text-muted-foreground">
             Interactive Visual Analytics
           </span>
         </div>
@@ -1075,146 +869,109 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
         {/* Line Charts Grid */}
         {anyVisibleChart && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {canChartDailySales && (
-            <SimpleLineChart
-              title="Daily Sales Trend"
-              badgeText="7-Day Volume"
-              metricValue="৳ 145,800"
-              changeText="14.2% vs last week"
-              changePositive={true}
-              data={[82000, 94000, 89000, 112000, 105000, 138000, 145800]}
-              labels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']}
-              strokeColor="#008080"
-              fillGradientId="gradDailySales"
+          {visibleCharts.map((chart) => (
+            <LineChart
+              key={chart.cardId}
+              title={chart.title}
+              badgeText={chart.period}
+              metricValue={chart.format(chart.data.total)}
+              changePercent={chart.data.changePercent}
+              changeLabel={chart.changeLabel}
+              data={chart.data.points.map((point) => point.value)}
+              labels={chart.data.points.map((point) => point.label)}
+              strokeColor={chart.color}
+              fillGradientId={`overview-${chart.cardId}`}
             />
-          )}
-
-          {canChartMonthlyRevenue && (
-            <SimpleLineChart
-              title="Monthly Revenue"
-              badgeText="H1-H2 Trajectory"
-              metricValue="৳ 4.85M"
-              changeText="18.5% YoY"
-              changePositive={true}
-              data={[2800000, 3100000, 3650000, 3900000, 4420000, 4850200]}
-              labels={['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']}
-              strokeColor="#2563EB"
-              fillGradientId="gradMonthlyRevenue"
-            />
-          )}
-
-          {canChartUserGrowth && (
-            <SimpleLineChart
-              title="User Growth"
-              badgeText="Customers & Merchants"
-              metricValue="1,604 Users"
-              changeText="9.8% this month"
-              changePositive={true}
-              data={[920, 1080, 1240, 1390, 1480, 1604]}
-              labels={['W1', 'W2', 'W3', 'W4', 'W5', 'Current']}
-              strokeColor="#7C3AED"
-              fillGradientId="gradUserGrowth"
-            />
-          )}
-
-          {canChartPlatformActivity && (
-            <SimpleLineChart
-              title="Platform Activity"
-              badgeText="Daily Active Sessions"
-              metricValue="8,420 Hits"
-              changeText="22.1% engagement"
-              changePositive={true}
-              data={[5200, 5800, 6400, 6900, 7800, 8420]}
-              labels={['12AM', '4AM', '8AM', '12PM', '4PM', '8PM']}
-              strokeColor="#0D9488"
-              fillGradientId="gradPlatformActivity"
-            />
-          )}
+          ))}
         </div>
         )}
 
         {/* Real-Time Alerts Box */}
         {canRealtimeAlerts && (
-        <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-teal-950 text-white rounded-2xl p-5 border border-slate-800 shadow-md">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+        <div className="dark bg-brand text-brand-foreground rounded-2xl p-5 border border-border shadow-md">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-brand-foreground/10">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-teal-500/20 border border-teal-500/30 flex items-center justify-center text-teal-300">
-                <BellRing className="w-5 h-5 text-teal-400 animate-pulse" />
+              <div className="w-10 h-10 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center text-brand-foreground/80">
+                <BellRing className="w-5 h-5 text-brand-foreground/80 animate-pulse" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-extrabold text-white font-display">
+                  <h3 className="text-sm font-bold text-brand-foreground font-display">
                     Real-Time System Alerts
                   </h3>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-teal-500/20 text-teal-300 border border-teal-500/30">
-                    <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-ping" />
+                  <Badge variant="soft" >
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
                     Live Monitoring
-                  </span>
+                  </Badge>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+                <p className="text-2xs text-brand-foreground/65 mt-0.5">
                   Critical operational events requiring admin attention.
                 </p>
               </div>
             </div>
 
             {canSeeSidebarModule(user, 'activity-logs') && (
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   handleCardNavigate('activity-logs');
                   onShowToast('Navigating to Activity & Alert Logs');
                 }}
-                className="px-4 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0 self-start sm:self-auto"
+                className="self-start sm:self-auto"
               >
                 <span>View Log History</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+                <ArrowRight data-icon="inline-end" />
+              </Button>
             )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-4">
             <div
               onClick={() => handleCardNavigate('seller-verification')}
-              className="p-3.5 rounded-xl bg-white/5 border border-white/10 hover:border-amber-400/50 hover:bg-white/10 transition-all cursor-pointer flex items-start justify-between gap-3 group"
+              className="p-3.5 rounded-xl bg-brand-foreground/5 border border-brand-foreground/10 hover:border-brand-foreground/30 hover:bg-brand-foreground/10 transition-all cursor-pointer flex items-start justify-between gap-3 group"
             >
               <div className="flex items-start gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-8 h-8 rounded-lg bg-warning/20 border border-warning/30 text-rating flex items-center justify-center shrink-0 mt-0.5">
                   <ShieldAlert className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-slate-100 group-hover:text-amber-300 transition-colors">
-                    New seller verification request pending
+                  <h4 className="text-xs font-bold text-brand-foreground/90 group-hover:text-rating transition-colors">
+                    Seller verification
                   </h4>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    3 new merchant KYC submissions (NID & Trade Licenses) require review and approval.
+                  <p className="text-2xs text-brand-foreground/65 mt-0.5">
+                    {alerts?.pendingSellers || 0} sellers are waiting for approval.
                   </p>
                 </div>
               </div>
-              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/30 shrink-0">
-                Pending Review
-              </span>
+              {Boolean(alerts?.pendingSellers) && (
+                <Badge variant="warning" className="shrink-0">
+                  Pending Review
+                </Badge>
+              )}
             </div>
 
             <div
-              onClick={() => handleCardNavigate('manage-product')}
-              className="p-3.5 rounded-xl bg-white/5 border border-white/10 hover:border-rose-400/50 hover:bg-white/10 transition-all cursor-pointer flex items-start justify-between gap-3 group"
+              onClick={() => handleCardNavigate('low-stock-products')}
+              className="p-3.5 rounded-xl bg-brand-foreground/5 border border-brand-foreground/10 hover:border-brand-foreground/30 hover:bg-brand-foreground/10 transition-all cursor-pointer flex items-start justify-between gap-3 group"
             >
               <div className="flex items-start gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-rose-500/20 border border-rose-500/30 text-rose-400 flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-8 h-8 rounded-lg bg-destructive/20 border border-destructive/30 text-brand-foreground/80 flex items-center justify-center shrink-0 mt-0.5">
                   <AlertTriangle className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-slate-100 group-hover:text-rose-300 transition-colors">
-                    Inventory low alerts
+                  <h4 className="text-xs font-bold text-brand-foreground/90 group-hover:text-brand-foreground/80 transition-colors">
+                    Low stock
                   </h4>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    14 wholesale & retail products have dropped below safety thresholds (&lt; 5 units).
+                  <p className="text-2xs text-brand-foreground/65 mt-0.5">
+                    {alerts?.lowStockProducts || 0} products are low on stock.
                   </p>
                 </div>
               </div>
-              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-rose-400/20 text-rose-300 border border-rose-400/30 shrink-0">
-                Action Required
-              </span>
+              {Boolean(alerts?.lowStockProducts) && (
+                <Badge variant="destructive" className="shrink-0">
+                  Action Required
+                </Badge>
+              )}
             </div>
           </div>
         </div>

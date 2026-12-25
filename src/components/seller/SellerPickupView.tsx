@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { MapPin } from 'lucide-react';
 import { courierApi, PickupDetails } from '../../services/courierApi';
 import { PickupDetailsForm } from '../PickupDetailsForm';
+import { Button } from '../ui/button';
+import { Card } from '../ui/card';
 
 export const SellerPickupView: React.FC<{ onShowToast: (msg: string) => void }> = ({ onShowToast }) => {
   const [pickup, setPickup] = useState<PickupDetails | null>(null);
@@ -15,20 +17,20 @@ export const SellerPickupView: React.FC<{ onShowToast: (msg: string) => void }> 
   }, []);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5 max-w-3xl">
+    <Card className="block p-5 sm:p-6 space-y-5 max-w-3xl gap-0 overflow-visible">
       <div>
-        <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-          <MapPin className="w-5 h-5 text-[#008080]" />
+        <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+          <MapPin className="w-5 h-5 text-primary" />
           Pickup details
         </h2>
-        <p className="text-xs text-slate-500 mt-1">The courier uses this address to collect your parcels.</p>
+        <p className="text-xs text-muted-foreground mt-1">The courier uses this address to collect your parcels.</p>
       </div>
-      {error && <p className="text-xs font-semibold text-rose-700">{error}</p>}
-      {!pickup && !error && <p className="text-xs text-slate-500">Loading...</p>}
+      {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
+      {!pickup && !error && <p className="text-xs text-muted-foreground">Loading...</p>}
       {pickup && (
         <>
           {!pickup.is_complete && (
-            <p className="p-3 rounded-xl text-xs font-semibold bg-amber-50 border border-amber-200 text-amber-900">
+            <p className="p-3 rounded-xl text-xs font-semibold bg-warning/8 border border-warning/30 text-warning">
               Add your pickup details. Your orders cannot be sent with the courier until then.
             </p>
           )}
@@ -41,7 +43,7 @@ export const SellerPickupView: React.FC<{ onShowToast: (msg: string) => void }> 
           />
         </>
       )}
-    </div>
+    </Card>
   );
 };
 
@@ -56,15 +58,14 @@ export const PickupReminder: React.FC<{ onOpen: () => void }> = ({ onOpen }) => 
   }, []);
   if (!isMissing) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
+    <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-warning/8 border border-warning/30 text-warning">
       <p className="text-xs font-semibold">Add your pickup address so the courier can collect your parcels.</p>
-      <button
+      <Button
         type="button"
         onClick={onOpen}
-        className="px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold cursor-pointer"
       >
         Add pickup details
-      </button>
+      </Button>
     </div>
   );
 };

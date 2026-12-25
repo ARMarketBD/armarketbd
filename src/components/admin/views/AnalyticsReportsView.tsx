@@ -62,6 +62,7 @@ import {
   DeliveryOperationsDetailView,
   MarketingTrafficDetailView,
 } from '../analytics/views/DeliveryAndMarketingModules';
+import { Button } from '../../ui/button';
 
 interface AnalyticsReportsViewProps {
   onShowToast: (msg: string) => void;
@@ -632,8 +633,8 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({ onSh
           {/* 10 Clean Minimal Navigation Cards */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#0F172A]">Analytics &amp; Reports Modules</h2>
-              <span className="text-xs text-slate-500">Select any module to open full interactive analytics</span>
+              <h2 className="text-base font-bold text-foreground">Analytics &amp; Reports Modules</h2>
+              <span className="text-xs text-muted-foreground">Select any module to open full interactive analytics</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -641,20 +642,20 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({ onSh
                 const Icon = mod.icon;
                 const locked = Boolean(mod.requiresFinancial && !canViewFinancial);
                 return (
-                  <button
+                  <Button variant="plain" size="plain"
                     key={mod.key}
                     type="button"
                     onClick={() => selectModule(mod.key)}
-                    className="group bg-white rounded-xl border border-slate-200 hover:border-[#008080] p-5 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer"
+                    className="group bg-card rounded-xl border border-border hover:border-primary p-5 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer"
                   >
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="w-10 h-10 rounded-xl bg-[#008080]/10 text-[#008080] flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                           <Icon className="w-5 h-5" />
                         </div>
-                        <span className="text-[11px] font-bold tabular-nums text-slate-400">
+                        <span className="text-2xs font-bold tabular-nums text-muted-foreground">
                           {locked ? (
-                            <span className="inline-flex items-center gap-1 text-amber-600">
+                            <span className="inline-flex items-center gap-1 text-warning">
                               <Lock className="w-3 h-3" /> Financial
                             </span>
                           ) : (
@@ -663,20 +664,20 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({ onSh
                         </span>
                       </div>
                       <div>
-                        <h3 className="text-sm font-bold text-[#0F172A] group-hover:text-[#008080] transition-colors">
+                        <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
                           {mod.title}
                         </h3>
-                        <p className="text-xs text-[#64748B] mt-1 leading-relaxed">
+                        <p className="text-xs text-info mt-1 leading-relaxed">
                           {mod.shortDescription}
                         </p>
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-[#008080]">
+                    <div className="pt-3 border-t border-border flex items-center justify-between text-xs font-semibold text-primary">
                       <span>View Details</span>
                       <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                     </div>
-                  </button>
+                  </Button>
                 );
               })}
             </div>

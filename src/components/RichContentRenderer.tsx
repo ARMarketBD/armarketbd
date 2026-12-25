@@ -4,6 +4,7 @@ import {
   parseSanitizedHtmlToNodes,
   sanitizeSafeLinkHref,
 } from '../utils/safeRichText';
+import { Button } from './ui/button';
 
 interface RichContentRendererProps {
   html: string;
@@ -29,37 +30,37 @@ function renderNode(
       return <br key={key} />;
     case 'h1':
       return (
-        <h1 key={key} className="text-xl sm:text-2xl font-bold text-slate-900 mt-5 mb-2 font-display">
+        <h1 key={key} className="text-xl sm:text-2xl font-bold text-foreground mt-5 mb-2 font-display">
           {children}
         </h1>
       );
     case 'h2':
       return (
-        <h2 key={key} className="text-lg sm:text-xl font-bold text-slate-900 mt-5 mb-2 font-display">
+        <h2 key={key} className="text-lg sm:text-xl font-bold text-foreground mt-5 mb-2 font-display">
           {children}
         </h2>
       );
     case 'h3':
       return (
-        <h3 key={key} className="text-base font-bold text-slate-900 mt-4 mb-1.5">
+        <h3 key={key} className="text-base font-bold text-foreground mt-4 mb-1.5">
           {children}
         </h3>
       );
     case 'h4':
       return (
-        <h4 key={key} className="text-sm font-bold text-slate-900 mt-3 mb-1">
+        <h4 key={key} className="text-sm font-bold text-foreground mt-3 mb-1">
           {children}
         </h4>
       );
     case 'p':
       return (
-        <p key={key} className="text-sm text-slate-600 leading-relaxed mb-3">
+        <p key={key} className="text-sm text-muted-foreground leading-relaxed mb-3">
           {children}
         </p>
       );
     case 'div':
       return (
-        <div key={key} className="text-sm text-slate-600 leading-relaxed mb-2">
+        <div key={key} className="text-sm text-muted-foreground leading-relaxed mb-2">
           {children}
         </div>
       );
@@ -68,7 +69,7 @@ function renderNode(
     case 'strong':
     case 'b':
       return (
-        <strong key={key} className="font-semibold text-slate-900">
+        <strong key={key} className="font-semibold text-foreground">
           {children}
         </strong>
       );
@@ -87,13 +88,13 @@ function renderNode(
       );
     case 'ul':
       return (
-        <ul key={key} className="list-disc pl-5 space-y-1.5 text-sm text-slate-600 mb-3">
+        <ul key={key} className="list-disc pl-5 space-y-1.5 text-sm text-muted-foreground mb-3">
           {children}
         </ul>
       );
     case 'ol':
       return (
-        <ol key={key} className="list-decimal pl-5 space-y-1.5 text-sm text-slate-600 mb-3">
+        <ol key={key} className="list-decimal pl-5 space-y-1.5 text-sm text-muted-foreground mb-3">
           {children}
         </ol>
       );
@@ -107,7 +108,7 @@ function renderNode(
       return (
         <blockquote
           key={key}
-          className="pl-4 py-1 my-3 border-l-2 border-[#008080]/50 text-sm italic text-slate-600 bg-teal-50/40 rounded-r-lg"
+          className="pl-4 py-1 my-3 border-l-2 border-primary/50 text-sm italic text-muted-foreground bg-primary/4 rounded-r-lg"
         >
           {children}
         </blockquote>
@@ -120,14 +121,14 @@ function renderNode(
       const isExternal = /^https?:\/\//i.test(safeHref);
       if (!isExternal && safeHref.startsWith('/') && onNavigateInternal) {
         return (
-          <button
+          <Button
             key={key}
             type="button"
             onClick={() => onNavigateInternal(safeHref)}
-            className="text-[#008080] hover:underline font-medium cursor-pointer"
+            variant="link" size="sm"
           >
             {children}
-          </button>
+          </Button>
         );
       }
       return (
@@ -135,7 +136,7 @@ function renderNode(
           key={key}
           href={safeHref}
           {...(isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-          className="text-[#008080] hover:underline font-medium"
+          className="text-primary hover:underline font-medium"
         >
           {children}
         </a>
@@ -158,7 +159,7 @@ export const RichContentRenderer: React.FC<RichContentRendererProps> = ({
   }
 
   return (
-    <div className={`space-y-1 text-slate-600 ${className}`}>
+    <div className={`space-y-1 text-muted-foreground ${className}`}>
       {nodes.map((node, idx) => renderNode(node, `rich-${idx}`, onNavigateInternal))}
     </div>
   );

@@ -34,6 +34,14 @@ import {
 } from '../../../services/liveChatApi';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { Textarea } from '../../ui/textarea';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../../ui/empty';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Spinner } from '../../ui/spinner';
 
 interface LiveChatViewProps {
   onShowToast: (msg: string) => void;
@@ -483,11 +491,15 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
 
   if (listError) {
     return (
-      <div className="bg-white rounded-3xl border border-rose-200 p-10 text-center max-w-xl mx-auto shadow-xs">
-        <AlertCircle className="w-10 h-10 text-rose-500 mx-auto mb-3" />
-        <h3 className="text-base font-extrabold text-slate-900">Access Restricted</h3>
-        <p className="text-xs text-slate-600 mt-1">{listError}</p>
-      </div>
+      <Empty className="bg-card rounded-3xl border border-destructive/30">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<AlertCircle />
+</EmptyMedia>
+<EmptyTitle>Access Restricted</EmptyTitle>
+<EmptyDescription>{listError}</EmptyDescription>
+</EmptyHeader>
+</Empty>
     );
   }
 
@@ -498,78 +510,70 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Top Bar */}
-      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <Card className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 overflow-visible">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#008080]/10 text-[#008080] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
             <MessagesSquare className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-lg font-extrabold text-slate-900 tracking-tight font-display">
+            <h1 className="text-lg font-bold text-foreground tracking-tight font-display">
               Live Chat Support Console
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Reply to active customer conversations, inspect user accounts, and assign chats to team members.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
-          <button
+        <div className="flex items-center gap-2 bg-muted p-1 rounded-xl self-start sm:self-auto">
+          <Button
             type="button"
             onClick={() => {
               setStatusTab('active');
               setSelectedSessionId(null);
             }}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              statusTab === 'active'
-                ? 'bg-[#008080] text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            variant={statusTab === 'active' ? 'default' : 'ghost'} size="sm"
           >
             Active Chats ({activeCount})
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={() => {
               setStatusTab('closed');
               setSelectedSessionId(null);
             }}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              statusTab === 'closed'
-                ? 'bg-[#008080] text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            variant={statusTab === 'closed' ? 'default' : 'ghost'} size="sm"
           >
             Previous Chats ({previousCount})
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
 
       {/* Main Split Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[600px]">
         {/* Left: Conversation Queue */}
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/90 shadow-xs flex flex-col overflow-hidden h-[620px]">
-          <div className="p-3 border-b border-slate-100">
+        <Card className="lg:col-span-4 flex flex-col overflow-hidden h-[620px] gap-0 py-0">
+          <div className="p-3 border-b border-border">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-              <input
+              <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-2.5" />
+              <Input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by name, email, phone..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
+                className="pl-8"
               />
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+          <div className="flex-1 overflow-y-auto divide-y divide-border">
             {loadingList ? (
-              <div className="p-10 flex flex-col items-center justify-center gap-2 text-slate-400">
-                <Loader2 className="w-6 h-6 animate-spin text-[#008080]" />
+              <div className="p-10 flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                <Spinner className="w-6 h-6 text-primary" />
                 <span className="text-xs font-medium">Loading conversations...</span>
               </div>
             ) : sessions.length === 0 ? (
-              <div className="p-10 text-center text-xs text-slate-400">
+              <div className="p-10 text-center text-xs text-muted-foreground">
                 No {statusTab === 'active' ? 'active' : 'previous'} live chats found.
               </div>
             ) : (
@@ -578,32 +582,32 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                 const displayName = s.guest_name || s.guest_email || 'Customer';
                 const typingHere = Boolean(customerTypingBySession[s.id]);
                 return (
-                  <button
+                  <Button variant="plain" size="plain"
                     key={s.id}
                     type="button"
                     onClick={() => setSelectedSessionId(s.id)}
                     className={`w-full p-3.5 text-left transition-colors flex items-start gap-3 cursor-pointer ${
-                      isSelected ? 'bg-[#008080]/10 border-l-4 border-[#008080]' : 'hover:bg-slate-50'
+                      isSelected ? 'bg-primary/10 border-l-4 border-primary' : 'hover:bg-muted'
                     }`}
                   >
                     {s.user_avatar ? (
                       <img
                         src={s.user_avatar}
                         alt={displayName}
-                        className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                        className="w-10 h-10 rounded-full object-cover border border-border shrink-0"
                       />
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-[#008080]/15 text-[#008080] font-extrabold text-xs flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-primary/15 text-primary font-bold text-xs flex items-center justify-center shrink-0">
                         {displayName.charAt(0).toUpperCase()}
                       </div>
                     )}
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-xs font-bold text-slate-900 truncate">
+                        <span className="text-xs font-bold text-foreground truncate">
                           {displayName}
                         </span>
-                        <span className="text-[10px] text-slate-400 shrink-0">
+                        <span className="text-2xs text-muted-foreground shrink-0">
                           {s.last_message_at
                             ? new Date(s.last_message_at).toLocaleTimeString([], {
                                 hour: '2-digit',
@@ -615,10 +619,10 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
 
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <span
-                          className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase ${
+                          className={`px-1.5 py-0.2 rounded text-2xs font-bold uppercase ${
                             s.customer_type === 'registered'
-                              ? 'bg-teal-50 text-[#008080] border border-teal-200/70'
-                              : 'bg-amber-50 text-amber-700 border border-amber-200/70'
+                              ? 'bg-primary/8 text-primary border border-primary/30'
+                              : 'bg-warning/8 text-warning border border-warning/30'
                           }`}
                         >
                           {s.customer_type === 'registered'
@@ -626,51 +630,55 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                             : 'Guest'}
                         </span>
                         {s.assigned_employee_name && (
-                          <span className="text-[10px] text-slate-500 truncate">
+                          <span className="text-2xs text-muted-foreground truncate">
                             • {s.assigned_employee_name}
                           </span>
                         )}
                       </div>
 
                       <div className="flex items-center justify-between gap-2 mt-1">
-                        <p className="text-[11px] text-slate-500 truncate">
+                        <p className="text-2xs text-muted-foreground truncate">
                           {typingHere ? (
-                            <span className="text-[#008080] font-semibold">Typing...</span>
+                            <span className="text-primary font-semibold">Typing...</span>
                           ) : (
                             s.last_message_preview || s.guest_problem || 'No messages yet'
                           )}
                         </p>
                         {s.unread_staff_count > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-[#008080] text-white text-[10px] font-black shrink-0">
+                          <Badge className="shrink-0">
                             {s.unread_staff_count}
-                          </span>
+                          </Badge>
                         )}
                       </div>
                     </div>
-                  </button>
+                  </Button>
                 );
               })
             )}
           </div>
-        </div>
+        </Card>
 
         {/* Right: Active Conversation & Controls */}
-        <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/90 shadow-xs flex flex-col overflow-hidden h-[620px]">
+        <Card className="lg:col-span-8 flex flex-col overflow-hidden h-[620px] gap-0 py-0">
           {!selectedSession ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400">
-              <MessagesSquare className="w-12 h-12 text-slate-300 mb-3" />
-              <p className="text-sm font-bold text-slate-600">Select a conversation to view & reply</p>
-              <p className="text-xs text-slate-400 mt-1">
+            <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<MessagesSquare />
+</EmptyMedia>
+<EmptyTitle>Select a conversation to view & reply</EmptyTitle>
+<EmptyDescription>
                 Real-time messages, customer details, and team assignment appear here.
-              </p>
-            </div>
+              </EmptyDescription>
+</EmptyHeader>
+</Empty>
           ) : (
             <>
               {/* Conversation Header */}
-              <div className="p-4 border-b border-slate-200/80 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-4 border-b border-border bg-muted flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   {selectedSession.customer_type === 'registered' && userProfile ? (
-                    <button
+                    <Button variant="plain" size="plain"
                       type="button"
                       onClick={() => setProfileModalOpen(true)}
                       title="Click to inspect full user details"
@@ -680,43 +688,43 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                         <img
                           src={userProfile.avatar}
                           alt={userProfile.name}
-                          className="w-11 h-11 rounded-full object-cover ring-2 ring-[#008080]/30 group-hover:ring-[#008080] transition-all shrink-0"
+                          className="w-11 h-11 rounded-full object-cover ring-2 ring-ring/30 group-hover:ring-ring transition-all shrink-0"
                         />
                       ) : (
-                        <div className="w-11 h-11 rounded-full bg-[#008080] text-white font-extrabold text-sm flex items-center justify-center ring-2 ring-[#008080]/20 group-hover:ring-[#008080] shrink-0">
+                        <div className="w-11 h-11 rounded-full bg-primary text-primary-foreground font-bold text-sm flex items-center justify-center ring-2 ring-ring/20 group-hover:ring-ring shrink-0">
                           {userProfile.name.charAt(0).toUpperCase()}
                         </div>
                       )}
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-extrabold text-slate-900 group-hover:text-[#008080] underline decoration-dotted underline-offset-2 truncate">
+                          <span className="text-sm font-bold text-foreground group-hover:text-primary underline decoration-dotted underline-offset-2 truncate">
                             {userProfile.name}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-[#008080] border border-teal-200">
+                          <Badge variant="soft" >
                             View Profile
-                          </span>
+                          </Badge>
                         </div>
-                        <p className="text-[11px] text-slate-500 truncate">
+                        <p className="text-2xs text-muted-foreground truncate">
                           {userProfile.customer_id || userProfile.shop_id || userProfile.role} •{' '}
                           {userProfile.email}
                         </p>
                       </div>
-                    </button>
+                    </Button>
                   ) : (
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-11 h-11 rounded-full bg-amber-100 text-amber-800 font-extrabold text-sm flex items-center justify-center shrink-0">
+                      <div className="w-11 h-11 rounded-full bg-warning/14 text-warning font-bold text-sm flex items-center justify-center shrink-0">
                         {(selectedSession.guest_name || 'G').charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-extrabold text-slate-900 truncate">
+                          <span className="text-sm font-bold text-foreground truncate">
                             {selectedSession.guest_name || 'Guest Visitor'}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                          <Badge variant="warning" >
                             Guest Pre-Chat
-                          </span>
+                          </Badge>
                         </div>
-                        <p className="text-[11px] text-slate-500 truncate">
+                        <p className="text-2xs text-muted-foreground truncate">
                           {selectedSession.guest_phone} • {selectedSession.guest_email}
                         </p>
                       </div>
@@ -727,37 +735,37 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                 {/* Action Controls: Assign Chat & Resolve/Reopen */}
                 {canEdit && (
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setAssignModalOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-teal-50 border border-slate-200 hover:border-[#008080] text-xs font-bold text-slate-800 hover:text-[#008080] transition-colors cursor-pointer"
+                      variant="outline" size="sm"
                     >
-                      <UserCheck className="w-3.5 h-3.5 text-[#008080]" />
+                      <UserCheck data-icon="inline-start" />
                       <span>
                         {selectedSession.assigned_employee_name ? 'Reassign Chat' : 'Assign Chat'}
                       </span>
-                    </button>
+                    </Button>
 
                     {selectedSession.status === 'active' ? (
-                      <button
+                      <Button
                         type="button"
                         disabled={updatingStatus}
                         onClick={() => handleToggleStatus('closed')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-700 transition-colors cursor-pointer disabled:opacity-60"
+                        variant="outline" size="sm"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <CheckCircle2 data-icon="inline-start" />
                         <span>Resolve</span>
-                      </button>
+                      </Button>
                     ) : (
-                      <button
+                      <Button
                         type="button"
                         disabled={updatingStatus}
                         onClick={() => handleToggleStatus('active')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-xs font-bold text-[#008080] transition-colors cursor-pointer disabled:opacity-60"
+                        variant="outline" size="sm"
                       >
-                        <RotateCcw className="w-3.5 h-3.5" />
+                        <RotateCcw data-icon="inline-start" />
                         <span>Reopen</span>
-                      </button>
+                      </Button>
                     )}
                   </div>
                 )}
@@ -765,18 +773,18 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
 
               {/* Guest Pre-Chat Details Card & Assignment Banner */}
               {(selectedSession.customer_type === 'guest' || selectedSession.assigned_employee_name) && (
-                <div className="px-4 py-2.5 bg-white border-b border-slate-200/80 space-y-2 text-[11px]">
+                <div className="px-4 py-2.5 bg-card border-b border-border space-y-2 text-2xs">
                   {selectedSession.customer_type === 'guest' && (
                     <div
-                      className="rounded-xl bg-amber-50/60 border border-amber-200/80 p-3 space-y-2"
+                      className="rounded-xl bg-warning/5 border border-warning/30 p-3 space-y-2"
                       data-testid="admin-guest-prechat-card"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">
+                        <span className="text-2xs font-bold uppercase tracking-wider text-warning">
                           Guest Pre-Chat Details
                         </span>
                         {selectedSession.assigned_employee_name && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-teal-50 text-[#008080] font-bold border border-teal-200/70">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/8 text-primary font-bold border border-primary/30">
                             <UserCheck className="w-3 h-3" />
                             <span>
                               Assigned to {selectedSession.assigned_employee_name} (
@@ -786,43 +794,43 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                         )}
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <div className="flex items-start gap-1.5 text-slate-700">
-                          <UserIcon className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                        <div className="flex items-start gap-1.5 text-foreground">
+                          <UserIcon className="w-3.5 h-3.5 text-warning shrink-0 mt-0.5" />
                           <div className="min-w-0">
-                            <span className="block text-[10px] font-bold text-slate-500">Name</span>
-                            <span className="font-bold text-slate-900 break-words">
+                            <span className="block text-2xs font-bold text-muted-foreground">Name</span>
+                            <span className="font-bold text-foreground break-words">
                               {selectedSession.guest_name || 'Guest Visitor'}
                             </span>
                           </div>
                         </div>
-                        <div className="flex items-start gap-1.5 text-slate-700">
-                          <Phone className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                        <div className="flex items-start gap-1.5 text-foreground">
+                          <Phone className="w-3.5 h-3.5 text-warning shrink-0 mt-0.5" />
                           <div className="min-w-0">
-                            <span className="block text-[10px] font-bold text-slate-500">
+                            <span className="block text-2xs font-bold text-muted-foreground">
                               Phone Number
                             </span>
-                            <span className="font-bold text-slate-900 break-words">
+                            <span className="font-bold text-foreground break-words">
                               {selectedSession.guest_phone || 'Not provided'}
                             </span>
                           </div>
                         </div>
-                        <div className="flex items-start gap-1.5 text-slate-700">
-                          <Mail className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                        <div className="flex items-start gap-1.5 text-foreground">
+                          <Mail className="w-3.5 h-3.5 text-warning shrink-0 mt-0.5" />
                           <div className="min-w-0">
-                            <span className="block text-[10px] font-bold text-slate-500">Email</span>
-                            <span className="font-bold text-slate-900 break-all">
+                            <span className="block text-2xs font-bold text-muted-foreground">Email</span>
+                            <span className="font-bold text-foreground break-all">
                               {selectedSession.guest_email || 'Not provided'}
                             </span>
                           </div>
                         </div>
                       </div>
-                      <div className="pt-1.5 border-t border-amber-200/60 flex items-start gap-1.5">
-                        <FileText className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                      <div className="pt-1.5 border-t border-warning/30 flex items-start gap-1.5">
+                        <FileText className="w-3.5 h-3.5 text-warning shrink-0 mt-0.5" />
                         <div className="min-w-0">
-                          <span className="block text-[10px] font-bold text-slate-500">
+                          <span className="block text-2xs font-bold text-muted-foreground">
                             Problem / Inquiry
                           </span>
-                          <p className="text-xs font-medium text-slate-800 whitespace-pre-wrap break-words leading-relaxed">
+                          <p className="text-xs font-medium text-foreground whitespace-pre-wrap break-words leading-relaxed">
                             {selectedSession.guest_problem || 'Not provided'}
                           </p>
                         </div>
@@ -832,7 +840,7 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
 
                   {selectedSession.customer_type !== 'guest' && selectedSession.assigned_employee_name && (
                     <div className="flex justify-end">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-teal-50 text-[#008080] font-bold border border-teal-200/70">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/8 text-primary font-bold border border-primary/30">
                         <UserCheck className="w-3 h-3" />
                         <span>
                           Assigned to {selectedSession.assigned_employee_name} (
@@ -845,13 +853,13 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
               )}
 
               {/* Messages Thread */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/60">
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-muted">
                 {loadingThread ? (
                   <div className="h-full flex items-center justify-center">
-                    <Loader2 className="w-6 h-6 animate-spin text-[#008080]" />
+                    <Spinner className="w-6 h-6 text-primary" />
                   </div>
                 ) : messages.length === 0 ? (
-                  <div className="h-full flex items-center justify-center text-xs text-slate-400">
+                  <div className="h-full flex items-center justify-center text-xs text-muted-foreground">
                     No messages yet in this conversation.
                   </div>
                 ) : (
@@ -859,9 +867,9 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                     if (msg.sender_type === 'system') {
                       return (
                         <div key={msg.id} className="flex justify-center">
-                          <span className="px-3 py-1 rounded-full bg-slate-200/80 text-slate-600 text-[10px] font-semibold">
+                          <Badge variant="secondary" >
                             {msg.content}
-                          </span>
+                          </Badge>
                         </div>
                       );
                     }
@@ -879,14 +887,14 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                         key={msg.id}
                         className={`flex flex-col ${isStaff ? 'items-end' : 'items-start'}`}
                       >
-                        <span className="text-[10px] font-bold text-slate-500 mb-0.5 px-1">
+                        <span className="text-2xs font-bold text-muted-foreground mb-0.5 px-1">
                           {msg.sender_name}
                           {isStaff && msg.sender_designation ? ` (${msg.sender_designation})` : ''}
                         </span>
 
                         {isEditing ? (
-                          <div className="w-full max-w-[78%] rounded-2xl bg-white border-2 border-[#008080] p-2.5 shadow-sm space-y-2">
-                            <textarea
+                          <div className="w-full max-w-[78%] rounded-2xl bg-card border-2 border-primary p-2.5 shadow-sm space-y-2">
+                            <Textarea aria-label="Edit message"
                               rows={2}
                               value={editingText}
                               onChange={(e) => setEditingText(e.target.value)}
@@ -898,35 +906,35 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                                   cancelEditingMessage();
                                 }
                               }}
-                              className="w-full px-2.5 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] resize-none"
+                              className="resize-none"
                               autoFocus
                             />
                             <div className="flex items-center justify-end gap-1.5">
-                              <button
+                              <Button
                                 type="button"
                                 onClick={cancelEditingMessage}
                                 disabled={savingEdit}
-                                className="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                variant="outline" size="xs"
                               >
                                 Cancel
-                              </button>
-                              <button
+                              </Button>
+                              <Button
                                 type="button"
                                 onClick={() => handleSaveEditedMessage(msg.id)}
                                 disabled={savingEdit || !editingText.trim()}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#008080] hover:bg-[#006666] text-white text-[11px] font-bold cursor-pointer disabled:opacity-60"
+                                size="xs"
                               >
-                                <Check className="w-3 h-3" />
+                                <Check data-icon="inline-start" />
                                 <span>{savingEdit ? 'Saving...' : 'Save'}</span>
-                              </button>
+                              </Button>
                             </div>
                           </div>
                         ) : (
                           <div
                             className={`max-w-[78%] rounded-2xl p-3 text-xs leading-relaxed shadow-2xs whitespace-pre-wrap break-words ${
                               isStaff
-                                ? 'bg-[#008080] text-white rounded-br-xs font-medium'
-                                : 'bg-white text-slate-900 border border-slate-200 rounded-bl-xs font-medium'
+                                ? 'bg-primary text-primary-foreground rounded-br-xs font-medium'
+                                : 'bg-card text-foreground border border-border rounded-bl-xs font-medium'
                             }`}
                           >
                             {msg.content}
@@ -934,7 +942,7 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                         )}
 
                         <div className="flex items-center gap-2 mt-1 px-1">
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-2xs text-muted-foreground">
                             {new Date(msg.created_at).toLocaleString([], {
                               month: 'short',
                               day: 'numeric',
@@ -945,15 +953,15 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                           </span>
 
                           {canEdit && isOwnStaffReply && !isEditing && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => startEditingMessage(msg)}
                               title="Edit reply (available within 2 minutes)"
-                              className="inline-flex items-center gap-0.5 text-[10px] font-bold text-slate-500 hover:text-[#008080] transition-colors cursor-pointer"
+                              variant="ghost" size="sm"
                             >
-                              <Pencil className="w-2.5 h-2.5" />
+                              <Pencil data-icon="inline-start" />
                               <span>Edit</span>
-                            </button>
+                            </Button>
                           )}
                         </div>
                       </div>
@@ -963,14 +971,14 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
 
                 {activeTypingCustomer && (
                   <div className="flex flex-col items-start">
-                    <span className="text-[10px] font-semibold text-slate-500 mb-1 px-1">
+                    <span className="text-2xs font-semibold text-muted-foreground mb-1 px-1">
                       {activeTypingCustomer} is typing...
                     </span>
-                    <div className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-white rounded-2xl rounded-bl-xs border border-slate-200 shadow-2xs">
-                      <span className="w-2 h-2 rounded-full bg-[#008080] animate-bounce" />
-                      <span className="w-2 h-2 rounded-full bg-[#008080] animate-bounce [animation-delay:0.18s]" />
-                      <span className="w-2 h-2 rounded-full bg-[#008080] animate-bounce [animation-delay:0.36s]" />
-                    </div>
+                    <Card className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-bl-xs overflow-visible">
+                      <span className="w-2 h-2 rounded-full bg-primary animate-bounce" />
+                      <span className="w-2 h-2 rounded-full bg-primary animate-bounce [animation-delay:0.18s]" />
+                      <span className="w-2 h-2 rounded-full bg-primary animate-bounce [animation-delay:0.36s]" />
+                    </Card>
                   </div>
                 )}
 
@@ -978,10 +986,10 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
               </div>
 
               {/* Staff Reply Input */}
-              <div className="p-3 bg-white border-t border-slate-200">
+              <div className="p-3 bg-card border-t border-border">
                 {canReply ? (
                   <form onSubmit={handleSendReply} className="flex items-center gap-2">
-                    <input
+                    <Input
                       type="text"
                       value={replyText}
                       onChange={(e) => handleReplyChange(e.target.value)}
@@ -996,130 +1004,139 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                           ? 'Send a reply to reopen and respond...'
                           : 'Write a reply to the customer...'
                       }
-                      className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:border-[#008080]"
+                      className="flex-1"
                     />
-                    <button
+                    <Button
                       type="submit"
                       disabled={!replyText.trim() || sendingReply}
-                      className="px-4 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:bg-slate-300 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shrink-0"
+                      size="lg"
                     >
-                      <Send className="w-3.5 h-3.5" />
+                      <Send data-icon="inline-start" />
                       <span>{sendingReply ? 'Sending...' : 'Reply'}</span>
-                    </button>
+                    </Button>
                   </form>
                 ) : (
-                  <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-500 text-center">
+                  <div className="px-3.5 py-2.5 rounded-xl bg-muted border border-border text-xs font-semibold text-muted-foreground text-center">
                     View-only access: You do not have permission to send replies in Live Chat.
                   </div>
                 )}
               </div>
             </>
           )}
-        </div>
+        </Card>
       </div>
 
       {/* Assign Chat Modal */}
       {assignModalOpen && selectedSession && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <Dialog open onOpenChange={(open) => !open && setAssignModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block p-0 sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="px-5 py-4 border-b border-border flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">Assign / Transfer Chat</h3>
-                <p className="text-[11px] text-slate-500">
+                <DialogTitle className="text-sm font-bold text-foreground">Assign / Transfer Chat</DialogTitle>
+                <p className="text-2xs text-muted-foreground">
                   Select an authorized team member with Live Chat access.
                 </p>
               </div>
-              <button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setAssignModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+                variant="ghost" size="icon-sm"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <div className="p-4 max-h-80 overflow-y-auto space-y-2">
               {staffList.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-6">
+                <p className="text-xs text-muted-foreground text-center py-6">
                   No staff members with Live Chat permission found.
                 </p>
               ) : (
                 staffList.map((member) => {
                   const isChosen = selectedStaffId === member.id;
                   return (
-                    <button
+                    <Button variant="plain" size="plain"
                       key={member.id}
                       type="button"
                       onClick={() => setSelectedStaffId(member.id)}
                       className={`w-full p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
                         isChosen
-                          ? 'bg-[#008080]/10 border-[#008080]'
-                          : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                          ? 'bg-primary/10 border-primary'
+                          : 'bg-muted border-border hover:bg-muted'
                       }`}
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate">{member.name}</p>
-                        <p className="text-[11px] font-semibold text-[#008080] truncate">
+                        <p className="text-xs font-bold text-foreground truncate">{member.name}</p>
+                        <p className="text-2xs font-semibold text-primary truncate">
                           {member.designation}
                         </p>
-                        <p className="text-[10px] text-slate-500 truncate">{member.email}</p>
+                        <p className="text-2xs text-muted-foreground truncate">{member.email}</p>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        className={`px-2 py-0.5 rounded-full text-2xs font-bold shrink-0 ${
                           member.admin_type === 'employee'
-                            ? 'bg-teal-50 text-[#008080] border border-teal-200'
-                            : 'bg-slate-900 text-white'
+                            ? 'bg-primary/8 text-primary border border-primary/30'
+                            : 'bg-foreground text-background'
                         }`}
                       >
                         {member.admin_type === 'employee' ? 'Employee' : 'Super Admin'}
                       </span>
-                    </button>
+                    </Button>
                   );
                 })
               )}
             </div>
 
-            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
-              <button
+            <div className="px-5 py-3.5 bg-muted border-t border-border flex items-center justify-end gap-2">
+              <Button
                 type="button"
                 onClick={() => setAssignModalOpen(false)}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer"
+                variant="outline"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={!selectedStaffId || assigning}
                 onClick={handleAssignChat}
-                className="px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:bg-slate-300 text-white text-xs font-bold cursor-pointer"
               >
                 {assigning ? 'Assigning...' : 'Confirm Assignment'}
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Logged-in User Profile Details Modal */}
       {profileModalOpen && userProfile && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
-            <div className="p-5 bg-[#008080] text-white flex items-center justify-between">
+        <Dialog open onOpenChange={(open) => !open && setProfileModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block p-0 sm:max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="p-5 bg-brand-accent text-brand-foreground flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
                 {userProfile.avatar ? (
                   <img
                     src={userProfile.avatar}
                     alt={userProfile.name}
-                    className="w-12 h-12 rounded-full object-cover ring-2 ring-white/50 bg-white shrink-0"
+                    className="w-12 h-12 rounded-full object-cover ring-2 ring-card/50 bg-card shrink-0"
                   />
                 ) : (
-                  <div className="w-12 h-12 rounded-full bg-white text-[#008080] font-black text-base flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 rounded-full bg-card text-primary font-bold text-base flex items-center justify-center shrink-0">
                     {userProfile.name.charAt(0).toUpperCase()}
                   </div>
                 )}
                 <div className="min-w-0">
-                  <h3 className="text-base font-extrabold truncate">{userProfile.name}</h3>
-                  <p className="text-xs text-teal-100 capitalize">
+                  <DialogTitle className="text-base font-bold truncate">{userProfile.name}</DialogTitle>
+                  <p className="text-xs text-brand-foreground/90 capitalize">
                     {userProfile.role} Account{' '}
                     {userProfile.customer_id || userProfile.shop_id
                       ? `• ${userProfile.customer_id || userProfile.shop_id}`
@@ -1127,47 +1144,47 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                   </p>
                 </div>
               </div>
-              <button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setProfileModalOpen(false)}
-                className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                variant="ghost" size="icon-sm"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <div className="p-5 space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                <div className="p-3 rounded-xl bg-muted border border-border space-y-1">
+                  <span className="text-2xs font-bold uppercase text-muted-foreground flex items-center gap-1">
                     <Mail className="w-3 h-3" /> Email Address
                   </span>
-                  <p className="font-bold text-slate-900 break-all">{userProfile.email}</p>
+                  <p className="font-bold text-foreground break-all">{userProfile.email}</p>
                 </div>
 
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                <div className="p-3 rounded-xl bg-muted border border-border space-y-1">
+                  <span className="text-2xs font-bold uppercase text-muted-foreground flex items-center gap-1">
                     <Phone className="w-3 h-3" /> Phone Number
                   </span>
-                  <p className="font-bold text-slate-900">
+                  <p className="font-bold text-foreground">
                     {userProfile.phone || 'Not provided'}
                   </p>
                 </div>
 
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                <div className="p-3 rounded-xl bg-muted border border-border space-y-1">
+                  <span className="text-2xs font-bold uppercase text-muted-foreground flex items-center gap-1">
                     <ShoppingBag className="w-3 h-3" /> Orders & Spend
                   </span>
-                  <p className="font-bold text-slate-900">
+                  <p className="font-bold text-foreground">
                     {userProfile.order_count} orders • ৳{userProfile.total_spent.toLocaleString()}
                   </p>
                 </div>
 
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                <div className="p-3 rounded-xl bg-muted border border-border space-y-1">
+                  <span className="text-2xs font-bold uppercase text-muted-foreground flex items-center gap-1">
                     <Award className="w-3 h-3" /> Account Tier & Status
                   </span>
-                  <p className="font-bold text-slate-900">
+                  <p className="font-bold text-foreground">
                     {userProfile.level_label || 'Standard Member'} •{' '}
                     {userProfile.is_verified ? 'Verified' : 'Unverified'}
                   </p>
@@ -1175,14 +1192,14 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
               </div>
 
               {userProfile.role === 'seller' && (
-                <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200/70 flex items-center justify-between gap-2">
+                <div className="p-3 rounded-xl bg-primary/6 border border-primary/30 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Store className="w-4 h-4 text-[#008080]" />
+                    <Store className="w-4 h-4 text-primary" />
                     <div>
-                      <p className="font-bold text-slate-900">
+                      <p className="font-bold text-foreground">
                         {userProfile.store_name || userProfile.name}
                       </p>
-                      <p className="text-[11px] text-slate-600">
+                      <p className="text-2xs text-muted-foreground">
                         {userProfile.business_type || 'Merchant'} • KYC:{' '}
                         {userProfile.seller_status || 'pending'}
                       </p>
@@ -1192,21 +1209,21 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
               )}
 
               {userProfile.address && (
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                <div className="p-3 rounded-xl bg-muted border border-border space-y-1">
+                  <span className="text-2xs font-bold uppercase text-muted-foreground flex items-center gap-1">
                     <MapPin className="w-3 h-3" /> Saved Address
                   </span>
-                  <p className="font-medium text-slate-700">{userProfile.address}</p>
+                  <p className="font-medium text-foreground">{userProfile.address}</p>
                 </div>
               )}
 
-              <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+              <div className="flex items-center justify-between text-2xs text-muted-foreground pt-1 border-t border-border">
                 <span className="flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5" />
                   Joined {new Date(userProfile.created_at).toLocaleDateString()}
                 </span>
                 <span className="flex items-center gap-1 font-semibold">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#008080]" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-primary" />
                   {userProfile.is_banned
                     ? 'Banned'
                     : userProfile.is_suspended
@@ -1217,8 +1234,8 @@ export const LiveChatView: React.FC<LiveChatViewProps> = ({
                 </span>
               </div>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

@@ -38,6 +38,9 @@ import {
 } from '../AnalyticsShared';
 import { usePagination } from '../../../../hooks/usePagination';
 import PaginationControl from '../../../PaginationControl';
+import { Button } from '../../../ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
+import { Card } from '../../../ui/card';
 
 // ============================================================================
 // MODULE 7: PRODUCT & CATEGORY ANALYTICS
@@ -79,75 +82,75 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
 
       {/* 4 Summary Leaderboards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#008080]">Top Selling Products</h3>
-          <div className="divide-y divide-slate-100 text-xs">
+        <Card className="block p-4 space-y-2.5 gap-0 overflow-visible">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-primary">Top Selling Products</h3>
+          <div className="divide-y divide-border text-xs">
             {topSelling.slice(0, 5).map((p, idx) => (
               <div key={`top-prod-${p.productId || 'p'}-${idx}`} className="py-2 flex items-center justify-between gap-2">
-                <button
+                <Button
                   type="button"
                   onClick={() => onInspect({ type: 'product', title: p.productName, data: p })}
-                  className="font-semibold text-slate-800 hover:text-[#008080] truncate text-left cursor-pointer"
+                  variant="ghost" size="sm" className="truncate justify-start"
                 >
                   {p.productName}
-                </button>
-                <span className="font-bold tabular-nums text-slate-900 shrink-0">{formatBdt(p.totalSales)}</span>
+                </Button>
+                <span className="font-bold tabular-nums text-foreground shrink-0">{formatBdt(p.totalSales)}</span>
               </div>
             ))}
-            {topSelling.length === 0 && <p className="text-slate-400 py-3">No sales data yet.</p>}
+            {topSelling.length === 0 && <p className="text-muted-foreground py-3">No sales data yet.</p>}
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-600">Most Viewed Products</h3>
-          <div className="divide-y divide-slate-100 text-xs">
+        <Card className="block p-4 space-y-2.5 gap-0 overflow-visible">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-info">Most Viewed Products</h3>
+          <div className="divide-y divide-border text-xs">
             {mostViewed.slice(0, 5).map((p, idx) => (
               <div key={`view-prod-${p.productId || 'p'}-${idx}`} className="py-2 flex items-center justify-between gap-2">
-                <button
+                <Button
                   type="button"
                   onClick={() => onInspect({ type: 'product', title: p.productName, data: p })}
-                  className="font-semibold text-slate-800 hover:text-[#008080] truncate text-left cursor-pointer"
+                  variant="ghost" size="sm" className="truncate justify-start"
                 >
                   {p.productName}
-                </button>
-                <span className="font-bold tabular-nums text-indigo-600 shrink-0">{formatNumber(p.viewsCount)} views</span>
+                </Button>
+                <span className="font-bold tabular-nums text-info shrink-0">{formatNumber(p.viewsCount)} views</span>
               </div>
             ))}
-            {mostViewed.length === 0 && <p className="text-slate-400 py-3">No view telemetry recorded.</p>}
+            {mostViewed.length === 0 && <p className="text-muted-foreground py-3">No view telemetry recorded.</p>}
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-amber-600">Low Selling Products</h3>
-          <div className="divide-y divide-slate-100 text-xs">
+        <Card className="block p-4 space-y-2.5 gap-0 overflow-visible">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-warning">Low Selling Products</h3>
+          <div className="divide-y divide-border text-xs">
             {lowSelling.slice(0, 5).map((p, idx) => (
               <div key={`low-prod-${p.productId || 'p'}-${idx}`} className="py-2 flex items-center justify-between gap-2">
-                <button
+                <Button
                   type="button"
                   onClick={() => onInspect({ type: 'product', title: p.productName, data: p })}
-                  className="font-semibold text-slate-800 hover:text-[#008080] truncate text-left cursor-pointer"
+                  variant="ghost" size="sm" className="truncate justify-start"
                 >
                   {p.productName}
-                </button>
-                <span className="font-bold tabular-nums text-slate-600 shrink-0">{formatNumber(p.totalUnitsSold)} sold</span>
+                </Button>
+                <span className="font-bold tabular-nums text-muted-foreground shrink-0">{formatNumber(p.totalUnitsSold)} sold</span>
               </div>
             ))}
-            {lowSelling.length === 0 && <p className="text-slate-400 py-3">No products found.</p>}
+            {lowSelling.length === 0 && <p className="text-muted-foreground py-3">No products found.</p>}
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-600">Best Performing Categories</h3>
-          <div className="divide-y divide-slate-100 text-xs">
+        <Card className="block p-4 space-y-2.5 gap-0 overflow-visible">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-success">Best Performing Categories</h3>
+          <div className="divide-y divide-border text-xs">
             {bestCats.slice(0, 5).map((c, idx) => (
               <div key={`best-cat-${c.name || 'cat'}-${idx}`} className="py-2 flex items-center justify-between gap-2">
-                <span className="font-semibold text-slate-800 truncate">{c.name}</span>
-                <span className="font-bold tabular-nums text-emerald-700 shrink-0">{formatBdt(c.sales)}</span>
+                <span className="font-semibold text-foreground truncate">{c.name}</span>
+                <span className="font-bold tabular-nums text-success shrink-0">{formatBdt(c.sales)}</span>
               </div>
             ))}
-            {bestCats.length === 0 && <p className="text-slate-400 py-3">No category sales yet.</p>}
+            {bestCats.length === 0 && <p className="text-muted-foreground py-3">No category sales yet.</p>}
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* 4 Charts */}
@@ -155,9 +158,9 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
         <ChartCard title="Top Product Sales" subtitle="Revenue generated by top-selling SKUs (৳)" isEmpty={(charts.topProductSales || []).length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.topProductSales || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-              <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Bar dataKey="sales" name="Product Sales (৳)" fill={CHART_COLORS.teal} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -167,9 +170,9 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
         <ChartCard title="Category Performance" subtitle="Top 10 categories by order revenue (৳)" isEmpty={(charts.categoryPerformance || []).length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.categoryPerformance || []} layout="vertical" margin={{ left: 16 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-              <XAxis type="number" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: '#334155' }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: 'var(--foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Bar dataKey="sales" name="Category Sales (৳)" fill={CHART_COLORS.indigo} radius={[0, 4, 4, 0]} />
             </BarChart>
@@ -193,9 +196,9 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
         <ChartCard title="Monthly Product Sales" subtitle="Monthly marketplace catalog sales volume (৳)" isEmpty={(charts.monthlyProductSales || []).length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={charts.monthlyProductSales || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
               <Line type="monotone" dataKey="sales" name="Monthly Sales (৳)" stroke={CHART_COLORS.emerald} strokeWidth={2.5} />
             </LineChart>
@@ -204,73 +207,73 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
       </div>
 
       {/* Product Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <Card className="block overflow-hidden gap-0 py-0">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold text-[#0F172A]">Product & Category Performance Table</h3>
-            <p className="text-xs text-[#64748B]">Click any Product Name to inspect pricing, stock, views & conversion rate</p>
+            <h3 className="text-sm font-bold text-foreground">Product & Category Performance Table</h3>
+            <p className="text-xs text-info">Click any Product Name to inspect pricing, stock, views & conversion rate</p>
           </div>
-          <span className="text-xs font-semibold text-slate-500 tabular-nums">{rows.length} Products</span>
+          <span className="text-xs font-semibold text-muted-foreground tabular-nums">{rows.length} Products</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <th className="py-3 px-4 font-semibold">Product</th>
-                <th className="py-3 px-4 font-semibold">Category</th>
-                <th className="py-3 px-4 font-semibold">Seller</th>
-                <th className="py-3 px-4 font-semibold">Product Type</th>
-                <th className="py-3 px-4 font-semibold text-right">Views</th>
-                <th className="py-3 px-4 font-semibold text-right">Units Sold</th>
-                <th className="py-3 px-4 font-semibold text-right">Total Sales</th>
-                <th className="py-3 px-4 font-semibold">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Product</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Seller</TableHead>
+                <TableHead>Product Type</TableHead>
+                <TableHead className="text-right">Views</TableHead>
+                <TableHead className="text-right">Units Sold</TableHead>
+                <TableHead className="text-right">Total Sales</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-500">
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center text-muted-foreground whitespace-normal">
                     No products match the selected filters.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 paginatedRows.map((r, idx) => (
-                  <tr key={`prod-row-${r.productId || 'p'}-${idx}`} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4">
+                  <TableRow key={`prod-row-${r.productId || 'p'}-${idx}`}>
+                    <TableCell className="whitespace-normal">
                       <div className="flex items-center gap-2.5">
                         {r.productImage ? (
                           <img
                             src={r.productImage}
                             alt={r.productName}
-                            className="w-8 h-8 rounded-md object-cover border border-slate-200 shrink-0"
+                            className="w-8 h-8 rounded-md object-cover border border-border shrink-0"
                           />
                         ) : (
-                          <div className="w-8 h-8 rounded-md bg-slate-100 flex items-center justify-center text-slate-400 shrink-0">
+                          <div className="w-8 h-8 rounded-md bg-muted flex items-center justify-center text-muted-foreground shrink-0">
                             <Package className="w-4 h-4" />
                           </div>
                         )}
-                        <button
+                        <Button
                           type="button"
                           onClick={() => onInspect({ type: 'product', title: r.productName, data: r })}
-                          className="font-bold text-[#008080] hover:underline cursor-pointer text-left truncate max-w-[200px]"
+                          variant="link" size="sm" className="truncate max-w-[200px] justify-start"
                         >
                           {r.productName}
-                        </button>
+                        </Button>
                       </div>
-                    </td>
-                    <td className="py-3 px-4 text-slate-700">{r.category}</td>
-                    <td className="py-3 px-4 text-slate-700 truncate max-w-[140px]">{r.sellerName}</td>
-                    <td className="py-3 px-4 text-slate-700">{r.productType}</td>
-                    <td className="py-3 px-4 text-right tabular-nums text-slate-700">{formatNumber(r.viewsCount)}</td>
-                    <td className="py-3 px-4 text-right tabular-nums font-semibold text-slate-800">{formatNumber(r.totalUnitsSold)}</td>
-                    <td className="py-3 px-4 text-right tabular-nums font-bold text-slate-900">{formatBdt(r.totalSales)}</td>
-                    <td className="py-3 px-4 capitalize font-semibold text-slate-700">{r.productStatus}</td>
-                  </tr>
+                    </TableCell>
+                    <TableCell className="text-foreground whitespace-normal">{r.category}</TableCell>
+                    <TableCell className="text-foreground truncate max-w-[140px]">{r.sellerName}</TableCell>
+                    <TableCell className="text-foreground whitespace-normal">{r.productType}</TableCell>
+                    <TableCell className="text-right tabular-nums text-foreground whitespace-normal">{formatNumber(r.viewsCount)}</TableCell>
+                    <TableCell className="text-right tabular-nums font-semibold text-foreground whitespace-normal">{formatNumber(r.totalUnitsSold)}</TableCell>
+                    <TableCell className="text-right tabular-nums font-bold text-foreground whitespace-normal">{formatBdt(r.totalSales)}</TableCell>
+                    <TableCell className="capitalize font-semibold text-foreground whitespace-normal">{r.productStatus}</TableCell>
+                  </TableRow>
                 ))
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         <PaginationControl
           page={productPagination.page}
@@ -282,7 +285,7 @@ export const ProductCategoryDetailView: React.FC<ProductCategoryProps> = ({ data
           itemLabel="products"
           hideWhenEmpty
         />
-      </div>
+      </Card>
     </div>
   );
 };
@@ -342,23 +345,23 @@ export const PaymentFinancialDetailView: React.FC<PaymentFinancialProps> = ({ da
 
       {/* Payment Method Breakdown Cards + Chart */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-5 space-y-3">
-          <h3 className="text-sm font-bold text-[#0F172A]">Payment Method Breakdown</h3>
+        <Card className="block lg:col-span-5 p-5 space-y-3 gap-0 overflow-visible">
+          <h3 className="text-sm font-bold text-foreground">Payment Method Breakdown</h3>
           <div className="space-y-2.5">
             {methods.map((m, idx) => (
               <div
                 key={`pm-card-${m.method || 'method'}-${idx}`}
-                className="p-3 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between gap-2 text-xs"
+                className="p-3 rounded-lg bg-muted border border-border flex items-center justify-between gap-2 text-xs"
               >
                 <div>
-                  <p className="font-bold text-slate-800">{m.method}</p>
-                  <p className="text-[11px] text-slate-500 tabular-nums">{formatNumber(m.count)} transactions</p>
+                  <p className="font-bold text-foreground">{m.method}</p>
+                  <p className="text-2xs text-muted-foreground tabular-nums">{formatNumber(m.count)} transactions</p>
                 </div>
-                <span className="font-bold text-[#008080] tabular-nums text-sm">{formatBdt(m.amount)}</span>
+                <span className="font-bold text-primary tabular-nums text-sm">{formatBdt(m.amount)}</span>
               </div>
             ))}
           </div>
-        </div>
+        </Card>
 
         <div className="lg:col-span-7">
           <ChartCard
@@ -368,9 +371,9 @@ export const PaymentFinancialDetailView: React.FC<PaymentFinancialProps> = ({ da
           >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={methods}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="method" tick={{ fontSize: 11, fill: '#64748B' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="method" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
                 <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
                 <Bar dataKey="amount" name="Amount (৳)" fill={CHART_COLORS.teal} radius={[4, 4, 0, 0]} />
               </BarChart>
@@ -380,89 +383,85 @@ export const PaymentFinancialDetailView: React.FC<PaymentFinancialProps> = ({ da
       </div>
 
       {/* 7 Financial Report Sub-Tabs + Ledger Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex flex-wrap gap-1.5">
+      <Card className="block overflow-hidden gap-0 py-0">
+        <div className="px-4 py-3 border-b border-border bg-muted flex flex-wrap gap-1.5">
           {PAYMENT_REPORT_TABS.map((tab) => {
             const count = Array.isArray(reports[tab.key]) ? reports[tab.key].length : 0;
             const active = activeTab === tab.key;
             return (
-              <button
+              <Button
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  active
-                    ? 'bg-[#008080] text-white'
-                    : 'bg-white text-slate-700 border border-slate-200 hover:border-[#008080] hover:text-[#008080]'
-                }`}
+                variant={active ? 'default' : 'outline'} size="sm"
               >
                 {tab.label} ({count})
-              </button>
+              </Button>
             );
           })}
         </div>
 
         <div className="overflow-x-auto">
           {activeTab === 'sellerSettlements' ? (
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                  <th className="py-3 px-4 font-semibold">Request ID</th>
-                  <th className="py-3 px-4 font-semibold">Seller</th>
-                  <th className="py-3 px-4 font-semibold">Method</th>
-                  <th className="py-3 px-4 font-semibold">Account</th>
-                  <th className="py-3 px-4 font-semibold text-right">Amount</th>
-                  <th className="py-3 px-4 font-semibold">Requested Date</th>
-                  <th className="py-3 px-4 font-semibold">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Request ID</TableHead>
+                  <TableHead>Seller</TableHead>
+                  <TableHead>Method</TableHead>
+                  <TableHead>Account</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>Requested Date</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {activeRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-10 text-center text-slate-500">
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center text-muted-foreground whitespace-normal">
                       No seller withdrawal settlements in selected date window.
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   paginatedActiveRows.map((w: any, idx: number) => (
-                    <tr key={`wd-row-${w.id || 'wd'}-${idx}`} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 font-mono font-bold text-[#008080]">{w.request_code || w.id}</td>
-                      <td className="py-3 px-4 font-semibold text-slate-800">{w.seller_name}</td>
-                      <td className="py-3 px-4 text-slate-700">{w.payout_method_label || w.payout_method}</td>
-                      <td className="py-3 px-4 font-mono text-slate-600">{w.account_number}</td>
-                      <td className="py-3 px-4 text-right font-bold tabular-nums text-slate-900">{formatBdt(w.amount)}</td>
-                      <td className="py-3 px-4 tabular-nums text-slate-600">{String(w.created_at || '').slice(0, 10)}</td>
-                      <td className="py-3 px-4 capitalize font-semibold text-slate-800">{w.status}</td>
-                    </tr>
+                    <TableRow key={`wd-row-${w.id || 'wd'}-${idx}`}>
+                      <TableCell className="font-mono font-bold text-primary whitespace-normal">{w.request_code || w.id}</TableCell>
+                      <TableCell className="font-semibold text-foreground whitespace-normal">{w.seller_name}</TableCell>
+                      <TableCell className="text-foreground whitespace-normal">{w.payout_method_label || w.payout_method}</TableCell>
+                      <TableCell className="font-mono text-muted-foreground whitespace-normal">{w.account_number}</TableCell>
+                      <TableCell className="text-right font-bold tabular-nums text-foreground whitespace-normal">{formatBdt(w.amount)}</TableCell>
+                      <TableCell className="tabular-nums text-muted-foreground whitespace-normal">{String(w.created_at || '').slice(0, 10)}</TableCell>
+                      <TableCell className="capitalize font-semibold text-foreground whitespace-normal">{w.status}</TableCell>
+                    </TableRow>
                   ))
                 )}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           ) : (
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                  <th className="py-3 px-4 font-semibold">Transaction ID</th>
-                  <th className="py-3 px-4 font-semibold">Order ID</th>
-                  <th className="py-3 px-4 font-semibold">Customer</th>
-                  <th className="py-3 px-4 font-semibold">Payment Method</th>
-                  <th className="py-3 px-4 font-semibold text-right">Payment Amount</th>
-                  <th className="py-3 px-4 font-semibold">Payment Date</th>
-                  <th className="py-3 px-4 font-semibold">Payment Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Transaction ID</TableHead>
+                  <TableHead>Order ID</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Payment Method</TableHead>
+                  <TableHead className="text-right">Payment Amount</TableHead>
+                  <TableHead>Payment Date</TableHead>
+                  <TableHead>Payment Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {activeRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-10 text-center text-slate-500">
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center text-muted-foreground whitespace-normal">
                       No payment records under this report tab.
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   paginatedActiveRows.map((t, idx) => (
-                    <tr key={`tx-row-${t.orderId || 'ord'}-${t.transactionId || 'tx'}-${idx}`} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 font-mono font-bold">
-                        <button
+                    <TableRow key={`tx-row-${t.orderId || 'ord'}-${t.transactionId || 'tx'}-${idx}`}>
+                      <TableCell className="font-mono font-bold whitespace-normal">
+                        <Button
                           type="button"
                           onClick={() =>
                             onInspect({
@@ -471,22 +470,22 @@ export const PaymentFinancialDetailView: React.FC<PaymentFinancialProps> = ({ da
                               data: t,
                             })
                           }
-                          className="text-[#008080] hover:underline cursor-pointer"
+                          variant="link" size="sm"
                         >
                           {t.transactionId}
-                        </button>
-                      </td>
-                      <td className="py-3 px-4 font-mono text-slate-700">#{t.orderId}</td>
-                      <td className="py-3 px-4 text-slate-800">{t.customerName}</td>
-                      <td className="py-3 px-4 font-medium text-slate-700">{t.paymentMethod}</td>
-                      <td className="py-3 px-4 text-right font-bold tabular-nums text-slate-900">{formatBdt(t.paymentAmount)}</td>
-                      <td className="py-3 px-4 tabular-nums text-slate-600">{t.paymentDate}</td>
-                      <td className="py-3 px-4 font-semibold text-slate-700">{t.paymentStatus}</td>
-                    </tr>
+                        </Button>
+                      </TableCell>
+                      <TableCell className="font-mono text-foreground whitespace-normal">#{t.orderId}</TableCell>
+                      <TableCell className="text-foreground whitespace-normal">{t.customerName}</TableCell>
+                      <TableCell className="font-medium text-foreground whitespace-normal">{t.paymentMethod}</TableCell>
+                      <TableCell className="text-right font-bold tabular-nums text-foreground whitespace-normal">{formatBdt(t.paymentAmount)}</TableCell>
+                      <TableCell className="tabular-nums text-muted-foreground whitespace-normal">{t.paymentDate}</TableCell>
+                      <TableCell className="font-semibold text-foreground whitespace-normal">{t.paymentStatus}</TableCell>
+                    </TableRow>
                   ))
                 )}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           )}
         </div>
         <PaginationControl
@@ -499,7 +498,7 @@ export const PaymentFinancialDetailView: React.FC<PaymentFinancialProps> = ({ da
           itemLabel={activeTab === 'sellerSettlements' ? 'settlements' : 'transactions'}
           hideWhenEmpty
         />
-      </div>
+      </Card>
     </div>
   );
 };

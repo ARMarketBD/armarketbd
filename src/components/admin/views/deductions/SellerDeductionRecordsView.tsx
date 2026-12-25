@@ -22,6 +22,16 @@ import {
 import { useAuth } from '../../../../context/AuthContext';
 import { hasDeductionPermission } from '../../../../utils/rbacCatalog';
 import { DeductionInvoiceModal } from '../../../DeductionInvoiceModal';
+import { Button } from '../../../ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
+import { Textarea } from '../../../ui/textarea';
+import { Input } from '../../../ui/input';
+import { Checkbox } from '../../../ui/checkbox';
+import { cn } from '../../../../lib/utils';
+import { NativeSelect, NativeSelectOption } from '../../../ui/native-select';
+import { Dialog, DialogContent, DialogTitle } from '../../../ui/dialog';
+import { Card } from '../../../ui/card';
+import { Label } from '../../../ui/label';
 
 interface SellerDeductionRecordsViewProps {
   onShowToast: (msg: string) => void;
@@ -232,21 +242,21 @@ export const SellerDeductionRecordsView: React.FC<SellerDeductionRecordsViewProp
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <button
+            <Button aria-label="Back"
               type="button"
               onClick={() => {
                 setSelectedSellerId(null);
                 setDetails(null);
               }}
-              className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
+              variant="outline" size="icon"
             >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
+              <ArrowLeft />
+            </Button>
             <div>
-              <h2 className="text-lg font-extrabold text-slate-900">
+              <h2 className="text-lg font-bold text-foreground">
                 {details.sellerInfo.businessName}
               </h2>
-              <p className="text-xs text-slate-500 font-mono">
+              <p className="text-xs text-muted-foreground font-mono">
                 {details.sellerInfo.shopId} • Owner: {details.sellerInfo.name} • {details.sellerInfo.type}
               </p>
             </div>
@@ -254,134 +264,125 @@ export const SellerDeductionRecordsView: React.FC<SellerDeductionRecordsViewProp
 
           <div className="flex flex-wrap items-center gap-2">
             {canEditExemption && (
-              <button
+              <Button
                 type="button"
                 onClick={() => setExemptionModalOpen(true)}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer"
+                variant="outline"
               >
-                <Sliders className="w-3.5 h-3.5 text-[#008080]" />
+                <Sliders data-icon="inline-start" />
                 {details.exemption?.is_exempt || details.exemption?.is_held
                   ? 'Exemption / Hold Active'
                   : 'Exemption / Hold'}
-              </button>
+              </Button>
             )}
             {canManageOutstanding && fin.totalOutstandingDeduction > 0 && (
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   setAdjustAmount(String(fin.totalOutstandingDeduction));
                   setAdjustModalOpen(true);
                 }}
-                className="px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold cursor-pointer shadow-xs"
               >
                 Manage Outstanding Adjustment
-              </button>
+              </Button>
             )}
           </div>
         </div>
 
         {(details.exemption?.is_exempt || details.exemption?.is_held) && (
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between">
+          <div className="p-3.5 rounded-xl bg-warning/8 border border-warning/30 text-xs text-warning flex items-center justify-between">
             <div>
               <span className="font-bold">
                 {details.exemption.is_exempt ? 'Automatic Deductions Exempted' : 'Automatic Deductions Held'}
               </span>
-              {details.exemption.reason && <span className="ml-2 text-amber-700">— {details.exemption.reason}</span>}
+              {details.exemption.reason && <span className="ml-2 text-warning">— {details.exemption.reason}</span>}
             </div>
           </div>
         )}
 
         {/* 5 Seller Financial Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <span className="text-[11px] font-bold uppercase text-slate-500">Current Available Balance</span>
-            <p className="text-lg font-extrabold text-[#008080] font-mono tabular-nums mt-1">
+          <Card className="block p-4 gap-0 overflow-visible">
+            <span className="text-2xs font-bold uppercase text-muted-foreground">Current Available Balance</span>
+            <p className="text-lg font-bold text-primary font-mono tabular-nums mt-1">
               {formatBDT(fin.currentAvailableBalance)}
             </p>
-            <p className="text-[11px] text-slate-400 mt-0.5">
+            <p className="text-2xs text-muted-foreground mt-0.5">
               Escrow: <span className="font-mono">{formatBDT(fin.escrowLockedAmount)}</span>
             </p>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <span className="text-[11px] font-bold uppercase text-slate-500">Total Automatic Deductions</span>
-            <p className="text-lg font-extrabold text-slate-900 font-mono tabular-nums mt-1">
+          </Card>
+          <Card className="block p-4 gap-0 overflow-visible">
+            <span className="text-2xs font-bold uppercase text-muted-foreground">Total Automatic Deductions</span>
+            <p className="text-lg font-bold text-foreground font-mono tabular-nums mt-1">
               {formatBDT(fin.totalAutomaticDeductions)}
             </p>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <span className="text-[11px] font-bold uppercase text-slate-500">Total Manual Penalties</span>
-            <p className="text-lg font-extrabold text-slate-900 font-mono tabular-nums mt-1">
+          </Card>
+          <Card className="block p-4 gap-0 overflow-visible">
+            <span className="text-2xs font-bold uppercase text-muted-foreground">Total Manual Penalties</span>
+            <p className="text-lg font-bold text-foreground font-mono tabular-nums mt-1">
               {formatBDT(fin.totalManualPenalties)}
             </p>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <span className="text-[11px] font-bold uppercase text-slate-500">Total Outstanding Due</span>
-            <p className="text-lg font-extrabold text-amber-700 font-mono tabular-nums mt-1">
+          </Card>
+          <Card className="block p-4 gap-0 overflow-visible">
+            <span className="text-2xs font-bold uppercase text-muted-foreground">Total Outstanding Due</span>
+            <p className="text-lg font-bold text-warning font-mono tabular-nums mt-1">
               {formatBDT(fin.totalOutstandingDeduction)}
             </p>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <span className="text-[11px] font-bold uppercase text-slate-500">Total Adjusted Amount</span>
-            <p className="text-lg font-extrabold text-emerald-700 font-mono tabular-nums mt-1">
+          </Card>
+          <Card className="block p-4 gap-0 overflow-visible">
+            <span className="text-2xs font-bold uppercase text-muted-foreground">Total Adjusted Amount</span>
+            <p className="text-lg font-bold text-success font-mono tabular-nums mt-1">
               {formatBDT(fin.totalAdjustedAmount)}
             </p>
-          </div>
+          </Card>
         </div>
 
         {/* Ledger Tabs */}
-        <div className="flex items-center gap-2 border-b border-slate-200">
-          <button
+        <div className="flex items-center gap-2 border-b border-border">
+          <Button
             type="button"
             onClick={() => setDetailTab('deductions')}
-            className={`px-4 py-2.5 text-xs font-bold border-b-2 cursor-pointer ${
-              detailTab === 'deductions'
-                ? 'border-[#008080] text-[#008080]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
+            variant={detailTab === 'deductions' ? 'outline' : 'ghost'} size="lg"
           >
             Deductions Ledger ({details.deductionsList.length})
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={() => setDetailTab('adjustments')}
-            className={`px-4 py-2.5 text-xs font-bold border-b-2 cursor-pointer ${
-              detailTab === 'adjustments'
-                ? 'border-[#008080] text-[#008080]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
+            variant={detailTab === 'adjustments' ? 'outline' : 'ghost'} size="lg"
           >
             Outstanding Adjustments ({details.adjustmentsList.length})
-          </button>
+          </Button>
         </div>
 
         {detailTab === 'deductions' ? (
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+          <Card className="block overflow-hidden gap-0 py-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] tracking-wider">
-                  <tr>
-                    <th className="px-4 py-3 font-bold">Date / Txn ID</th>
-                    <th className="px-4 py-3 font-bold">Type &amp; Reason</th>
-                    <th className="px-4 py-3 font-bold text-right">Total</th>
-                    <th className="px-4 py-3 font-bold text-right">Paid / Adjusted</th>
-                    <th className="px-4 py-3 font-bold text-right">Remaining Due</th>
-                    <th className="px-4 py-3 font-bold">Status</th>
-                    <th className="px-4 py-3 font-bold text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date / Txn ID</TableHead>
+                    <TableHead>Type &amp; Reason</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="text-right">Paid / Adjusted</TableHead>
+                    <TableHead className="text-right">Remaining Due</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {loadingDetails ? (
-                    <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center text-muted-foreground whitespace-normal">
                         Loading ledger...
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : details.deductionsList.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center text-muted-foreground whitespace-normal">
                         No deduction entries recorded.
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     details.deductionsList.map((d) => {
                       const remaining =
@@ -389,215 +390,221 @@ export const SellerDeductionRecordsView: React.FC<SellerDeductionRecordsViewProp
                           ? 0
                           : Math.max(0, d.outstanding_amount_created - d.adjusted_amount_applied);
                       return (
-                        <tr key={d.id} className="hover:bg-slate-50/70">
-                          <td className="px-4 py-3">
-                            <p className="font-mono font-bold text-slate-800">{d.transaction_id}</p>
-                            <p className="text-[11px] text-slate-500">
+                        <TableRow key={d.id}>
+                          <TableCell className="whitespace-normal">
+                            <p className="font-mono font-bold text-foreground">{d.transaction_id}</p>
+                            <p className="text-2xs text-muted-foreground">
                               {new Date(d.deduction_date || d.created_at).toLocaleDateString('en-GB')}
                             </p>
-                          </td>
-                          <td className="px-4 py-3 max-w-xs">
-                            <p className="font-semibold text-slate-800 capitalize">
+                          </TableCell>
+                          <TableCell className="max-w-xs whitespace-normal">
+                            <p className="font-semibold text-foreground capitalize">
                               {d.deduction_type} • {d.setting_name || d.category}
                             </p>
-                            <p className="text-[11px] text-slate-600">{d.reason}</p>
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono font-bold">
+                            <p className="text-2xs text-muted-foreground">{d.reason}</p>
+                          </TableCell>
+                          <TableCell className="text-right font-mono font-bold whitespace-normal">
                             {formatBDT(d.total_amount)}
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono">
+                          </TableCell>
+                          <TableCell className="text-right font-mono whitespace-normal">
                             <p>Bal: {formatBDT(d.deducted_from_balance)}</p>
                             {d.adjusted_amount_applied > 0 && (
-                              <p className="text-[11px] text-emerald-700">
+                              <p className="text-2xs text-success">
                                 Adj: {formatBDT(d.adjusted_amount_applied)}
                               </p>
                             )}
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono font-bold text-amber-700">
+                          </TableCell>
+                          <TableCell className="text-right font-mono font-bold text-warning whitespace-normal">
                             {formatBDT(remaining)}
-                          </td>
-                          <td className="px-4 py-3 capitalize font-semibold text-slate-700">
+                          </TableCell>
+                          <TableCell className="capitalize font-semibold text-foreground whitespace-normal">
                             {d.status.replace('_', ' ')}
-                          </td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                          </TableCell>
+                          <TableCell className="text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1.5">
                               {canViewInvoices && (
-                                <button
+                                <Button
                                   type="button"
                                   onClick={() => handleOpenInvoice(d.invoice_number)}
-                                  className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-[#008080] hover:text-white text-[11px] font-semibold cursor-pointer"
+                                  variant="secondary" size="xs"
                                 >
-                                  <FileText className="w-3 h-3 inline mr-1" />
+                                  <FileText data-icon="inline-start" />
                                   Invoice
-                                </button>
+                                </Button>
                               )}
                               {canReverse && d.status !== 'reversed' && (
-                                <button
+                                <Button
                                   type="button"
                                   onClick={() => {
                                     setReverseTarget(d);
                                     setReverseReason('');
                                   }}
-                                  className="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold cursor-pointer"
+                                  variant="destructive" size="xs"
                                 >
-                                  <RotateCcw className="w-3 h-3 inline mr-1" />
+                                  <RotateCcw data-icon="inline-start" />
                                   Reverse
-                                </button>
+                                </Button>
                               )}
                             </div>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
-          </div>
+          </Card>
         ) : (
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+          <Card className="block overflow-hidden gap-0 py-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] tracking-wider">
-                  <tr>
-                    <th className="px-4 py-3 font-bold">Date / Code</th>
-                    <th className="px-4 py-3 font-bold">Trigger</th>
-                    <th className="px-4 py-3 font-bold">Note / Order</th>
-                    <th className="px-4 py-3 font-bold text-right">Adjusted</th>
-                    <th className="px-4 py-3 font-bold text-right">Remaining Due</th>
-                    <th className="px-4 py-3 font-bold text-right">Statement</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date / Code</TableHead>
+                    <TableHead>Trigger</TableHead>
+                    <TableHead>Note / Order</TableHead>
+                    <TableHead className="text-right">Adjusted</TableHead>
+                    <TableHead className="text-right">Remaining Due</TableHead>
+                    <TableHead className="text-right">Statement</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {details.adjustmentsList.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-muted-foreground whitespace-normal">
                         No outstanding adjustments recorded yet.
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     details.adjustmentsList.map((adj) => (
-                      <tr key={adj.id} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-3">
-                          <p className="font-mono font-bold text-slate-800">{adj.adjustment_code}</p>
-                          <p className="text-[11px] text-slate-500">
+                      <TableRow key={adj.id}>
+                        <TableCell className="whitespace-normal">
+                          <p className="font-mono font-bold text-foreground">{adj.adjustment_code}</p>
+                          <p className="text-2xs text-muted-foreground">
                             {new Date(adj.created_at).toLocaleString('en-GB')}
                           </p>
-                        </td>
-                        <td className="px-4 py-3 capitalize font-medium text-slate-700">
+                        </TableCell>
+                        <TableCell className="capitalize font-medium text-foreground whitespace-normal">
                           {adj.trigger_type.replace('_', ' ')}
-                        </td>
-                        <td className="px-4 py-3">
-                          <p className="text-slate-700">{adj.note || 'Automatic settlement'}</p>
+                        </TableCell>
+                        <TableCell className="whitespace-normal">
+                          <p className="text-foreground">{adj.note || 'Automatic settlement'}</p>
                           {adj.source_order_id && (
-                            <p className="text-[11px] font-mono text-slate-500">
+                            <p className="text-2xs font-mono text-muted-foreground">
                               Order #{adj.source_order_id}
                             </p>
                           )}
-                        </td>
-                        <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700">
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-bold text-success whitespace-normal">
                           -{formatBDT(adj.adjusted_amount)}
-                        </td>
-                        <td className="px-4 py-3 text-right font-mono font-bold text-slate-900">
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-bold text-foreground whitespace-normal">
                           {formatBDT(adj.remaining_outstanding)}
-                        </td>
-                        <td className="px-4 py-3 text-right">
+                        </TableCell>
+                        <TableCell className="text-right whitespace-normal">
                           {canViewInvoices && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleOpenInvoice(adj.statement_invoice_number)}
-                              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-[#008080] hover:text-white text-[11px] font-semibold cursor-pointer"
+                              variant="secondary" size="xs"
                             >
                               {adj.statement_invoice_number}
-                            </button>
+                            </Button>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
-          </div>
+          </Card>
         )}
 
         {/* Reversal Modal */}
         {reverseTarget && (
-          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <form
-              onSubmit={handleReverseSubmit}
-              className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-xs"
+          <Dialog open onOpenChange={(open) => !open && setReverseTarget(null)}>
+            <DialogContent
+              showCloseButton={false}
+              aria-describedby={undefined}
+              onInteractOutside={(e) => e.preventDefault()}
+              className="block sm:max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
             >
+              <form onSubmit={handleReverseSubmit} className="space-y-4 text-xs">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-rose-600">
+                <div className="flex items-center gap-2 text-destructive">
                   <RotateCcw className="w-4 h-4" />
-                  <h3 className="text-sm font-bold text-slate-900">Reverse Deduction</h3>
+                  <DialogTitle className="text-sm font-bold text-foreground">Reverse Deduction</DialogTitle>
                 </div>
-                <button
+                <Button aria-label="Close"
                   type="button"
                   onClick={() => setReverseTarget(null)}
-                  className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                  variant="ghost" size="icon"
                 >
-                  <X className="w-4 h-4" />
-                </button>
+                  <X />
+                </Button>
               </div>
-              <p className="text-slate-600">
+              <p className="text-muted-foreground">
                 Reversing <strong className="font-mono">{reverseTarget.transaction_id}</strong> ({formatBDT(reverseTarget.total_amount)}) will restore deducted and adjusted amounts back to the seller&apos;s balance and waive any remaining unpaid due, without deleting the ledger record.
               </p>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Mandatory Reversal Reason *</label>
-                <textarea
+                <label className="block font-bold text-foreground mb-1">Mandatory Reversal Reason *</label>
+                <Textarea
                   rows={2}
                   value={reverseReason}
                   onChange={(e) => setReverseReason(e.target.value)}
                   required
                   placeholder="Provide clear audit reason for reversing this deduction..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080]"
                 />
               </div>
               <div className="flex justify-end gap-2">
-                <button
+                <Button
                   type="button"
                   onClick={() => setReverseTarget(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-700 cursor-pointer"
+                  variant="outline"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
                   disabled={reversing}
-                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+                  variant="destructive"
                 >
                   {reversing ? 'Reversing...' : 'Confirm Reversal'}
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
+            </DialogContent>
+          </Dialog>
         )}
 
         {/* Manual Outstanding Adjustment Modal */}
         {adjustModalOpen && (
-          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <form
-              onSubmit={handleAdjustSubmit}
-              className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-xs"
+          <Dialog open onOpenChange={(open) => !open && setAdjustModalOpen(false)}>
+            <DialogContent
+              showCloseButton={false}
+              aria-describedby={undefined}
+              onInteractOutside={(e) => e.preventDefault()}
+              className="block sm:max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
             >
+              <form onSubmit={handleAdjustSubmit} className="space-y-4 text-xs">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900">Settle / Adjust Outstanding Balance</h3>
-                <button
+                <DialogTitle className="text-sm font-bold text-foreground">Settle / Adjust Outstanding Balance</DialogTitle>
+                <Button aria-label="Close"
                   type="button"
                   onClick={() => setAdjustModalOpen(false)}
-                  className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                  variant="ghost" size="icon"
                 >
-                  <X className="w-4 h-4" />
-                </button>
+                  <X />
+                </Button>
               </div>
-              <p className="text-slate-600">
-                Remaining Outstanding: <strong className="font-mono text-amber-700">{formatBDT(fin.totalOutstandingDeduction)}</strong>. Adjustment will be capped automatically at remaining outstanding.
+              <p className="text-muted-foreground">
+                Remaining Outstanding: <strong className="font-mono text-warning">{formatBDT(fin.totalOutstandingDeduction)}</strong>. Adjustment will be capped automatically at remaining outstanding.
               </p>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Adjustment Amount (BDT) *</label>
-                <input
+                <Label htmlFor="seller-deduction-records-adjustment-amount-bdt" className="block font-bold text-foreground mb-1">Adjustment Amount (BDT) *</Label>
+                <Input id="seller-deduction-records-adjustment-amount-bdt"
                   type="number"
                   min="1"
                   max={fin.totalOutstandingDeduction}
@@ -605,102 +612,99 @@ export const SellerDeductionRecordsView: React.FC<SellerDeductionRecordsViewProp
                   value={adjustAmount}
                   onChange={(e) => setAdjustAmount(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold focus:outline-none focus:border-[#008080]"
+                  className="font-mono"
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Settlement Note</label>
-                <input
+                <Label htmlFor="seller-deduction-records-settlement-note" className="block font-bold text-foreground mb-1">Settlement Note</Label>
+                <Input id="seller-deduction-records-settlement-note"
                   type="text"
                   value={adjustNote}
                   onChange={(e) => setAdjustNote(e.target.value)}
                   placeholder="e.g., Settled via manual bank deposit verification"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080]"
                 />
               </div>
               <div className="flex justify-end gap-2">
-                <button
+                <Button
                   type="button"
                   onClick={() => setAdjustModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-700 cursor-pointer"
+                  variant="outline"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
                   disabled={adjusting}
-                  className="px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white font-bold cursor-pointer"
                 >
                   {adjusting ? 'Settling...' : 'Apply Settlement'}
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
+            </DialogContent>
+          </Dialog>
         )}
 
         {/* Exemption / Hold Modal */}
         {exemptionModalOpen && (
-          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <form
-              onSubmit={handleExemptionSubmit}
-              className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-xs"
+          <Dialog open onOpenChange={(open) => !open && setExemptionModalOpen(false)}>
+            <DialogContent
+              showCloseButton={false}
+              aria-describedby={undefined}
+              onInteractOutside={(e) => e.preventDefault()}
+              className="block sm:max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
             >
+              <form onSubmit={handleExemptionSubmit} className="space-y-4 text-xs">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900">Seller Deduction Exemption &amp; Hold</h3>
-                <button
+                <DialogTitle className="text-sm font-bold text-foreground">Seller Deduction Exemption &amp; Hold</DialogTitle>
+                <Button aria-label="Close"
                   type="button"
                   onClick={() => setExemptionModalOpen(false)}
-                  className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                  variant="ghost" size="icon"
                 >
-                  <X className="w-4 h-4" />
-                </button>
+                  <X />
+                </Button>
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={isExempt}
-                  onChange={(e) => setIsExempt(e.target.checked)}
-                  className="rounded border-slate-300 text-[#008080]"
+                  onCheckedChange={(checked) => setIsExempt(checked === true)}
                 />
-                <span className="font-semibold text-slate-800">Exempt seller from automatic deductions</span>
+                <span className="font-semibold text-foreground">Exempt seller from automatic deductions</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={isHeld}
-                  onChange={(e) => setIsHeld(e.target.checked)}
-                  className="rounded border-slate-300 text-[#008080]"
+                  onCheckedChange={(checked) => setIsHeld(checked === true)}
                 />
-                <span className="font-semibold text-slate-800">Pause / hold pending scheduled deductions</span>
+                <span className="font-semibold text-foreground">Pause / hold pending scheduled deductions</span>
               </label>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Reason / Audit Note</label>
-                <input
+                <Label htmlFor="seller-deduction-records-reason-audit-note" className="block font-bold text-foreground mb-1">Reason / Audit Note</Label>
+                <Input id="seller-deduction-records-reason-audit-note"
                   type="text"
                   value={exemptionReason}
                   onChange={(e) => setExemptionReason(e.target.value)}
                   placeholder="Optional administrative reason"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080]"
                 />
               </div>
               <div className="flex justify-end gap-2">
-                <button
+                <Button
                   type="button"
                   onClick={() => setExemptionModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-700 cursor-pointer"
+                  variant="outline"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
                   disabled={savingExemption}
-                  className="px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white font-bold cursor-pointer"
                 >
                   {savingExemption ? 'Saving...' : 'Save Controls'}
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
+            </DialogContent>
+          </Dialog>
         )}
 
         <DeductionInvoiceModal
@@ -716,133 +720,132 @@ export const SellerDeductionRecordsView: React.FC<SellerDeductionRecordsViewProp
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
+          <h2 className="text-xl font-bold text-foreground tracking-tight">
             Seller Deduction Records
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Lists only sellers with active deductions or outstanding balances. Click View Details to inspect complete financial history.
           </p>
         </div>
 
-        <button
+        <Button
           type="button"
           onClick={loadDirectory}
           disabled={loading}
-          className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+          variant="outline" className="self-start sm:self-auto"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw data-icon="inline-start" className={cn(loading ? 'animate-spin' : '')} />
           Refresh
-        </button>
+        </Button>
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row gap-3 shadow-2xs">
+      <Card className="p-4 flex flex-col sm:flex-row gap-3 overflow-visible">
         <div className="relative flex-1">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-          <input
+          <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-2.5" />
+          <Input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by Seller Name, Store Name, Seller ID, or Phone..."
-            className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#008080]"
+            className="pl-8"
           />
         </div>
-        <select
+        <NativeSelect aria-label="All Affected Sellers"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#008080]"
         >
-          <option value="">All Affected Sellers</option>
-          <option value="outstanding_due">Has Outstanding Due</option>
-          <option value="settled">Fully Settled</option>
-        </select>
-      </div>
+          <NativeSelectOption value="">All Affected Sellers</NativeSelectOption>
+          <NativeSelectOption value="outstanding_due">Has Outstanding Due</NativeSelectOption>
+          <NativeSelectOption value="settled">Fully Settled</NativeSelectOption>
+        </NativeSelect>
+      </Card>
 
       {/* Directory Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] tracking-wider">
-              <tr>
-                <th className="px-4 py-3 font-bold">Seller Name &amp; ID</th>
-                <th className="px-4 py-3 font-bold">Business Type</th>
-                <th className="px-4 py-3 font-bold text-right">Available Balance</th>
-                <th className="px-4 py-3 font-bold text-right">Total Deducted</th>
-                <th className="px-4 py-3 font-bold text-right">Total Outstanding</th>
-                <th className="px-4 py-3 font-bold text-right">Total Adjusted</th>
-                <th className="px-4 py-3 font-bold">Status</th>
-                <th className="px-4 py-3 font-bold text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Seller Name &amp; ID</TableHead>
+                <TableHead>Business Type</TableHead>
+                <TableHead className="text-right">Available Balance</TableHead>
+                <TableHead className="text-right">Total Deducted</TableHead>
+                <TableHead className="text-right">Total Outstanding</TableHead>
+                <TableHead className="text-right">Total Adjusted</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {loading ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center text-muted-foreground whitespace-normal">
                     Loading affected sellers...
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : records.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center text-muted-foreground whitespace-normal">
                     No sellers currently have deduction records or outstanding balances.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 records.map((r) => (
-                  <tr key={r.sellerId} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <p className="font-bold text-slate-900">{r.businessName || r.sellerName}</p>
-                      <p className="text-[11px] font-mono text-slate-500">
+                  <TableRow key={r.sellerId}>
+                    <TableCell className="whitespace-normal">
+                      <p className="font-bold text-foreground">{r.businessName || r.sellerName}</p>
+                      <p className="text-2xs font-mono text-muted-foreground">
                         {r.shopId} • {r.sellerName}
                       </p>
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">{r.sellerType}</td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-[#008080]">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground whitespace-normal">{r.sellerType}</TableCell>
+                    <TableCell className="text-right font-mono font-bold text-primary whitespace-normal">
                       {formatBDT(r.currentAvailableBalance)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-slate-900">
+                    </TableCell>
+                    <TableCell className="text-right font-mono font-bold text-foreground whitespace-normal">
                       {formatBDT(r.totalDeduction)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-amber-700">
+                    </TableCell>
+                    <TableCell className="text-right font-mono font-bold text-warning whitespace-normal">
                       {formatBDT(r.totalOutstanding)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono text-emerald-700">
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-success whitespace-normal">
                       {formatBDT(r.totalAdjusted)}
-                    </td>
-                    <td className="px-4 py-3">
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
                       {r.totalOutstanding > 0 ? (
-                        <span className="inline-flex items-center gap-1 text-amber-700 font-semibold">
+                        <span className="inline-flex items-center gap-1 text-warning font-semibold">
                           <AlertTriangle className="w-3.5 h-3.5" /> Outstanding Due
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                        <span className="inline-flex items-center gap-1 text-success font-semibold">
                           <CheckCircle2 className="w-3.5 h-3.5" /> Settled
                         </span>
                       )}
-                    </td>
-                    <td className="px-4 py-3 text-right">
+                    </TableCell>
+                    <TableCell className="text-right whitespace-normal">
                       {canViewDetails ? (
-                        <button
+                        <Button
                           type="button"
                           onClick={() => loadSellerDetails(r.sellerId)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-[11px] font-bold cursor-pointer"
+                          size="sm"
                         >
-                          <Eye className="w-3.5 h-3.5" />
+                          <Eye data-icon="inline-start" />
                           View Details
-                        </button>
+                        </Button>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                        <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground">
                           <ShieldCheck className="w-3.5 h-3.5" /> Restricted
                         </span>
                       )}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
-      </div>
+      </Card>
     </div>
   );
 };

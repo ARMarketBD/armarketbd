@@ -66,6 +66,7 @@ import {
   AnalyticsModuleKey,
   getAnalyticsModuleData,
   getAnalyticsOverview,
+  getDashboardOverview,
   hasAnalyticsPermission,
   hasFinancialAnalyticsPermission,
   invalidateAnalyticsCache,
@@ -551,8 +552,9 @@ adminRouter.use(enforceGranularAdminRbac);
  * - sellerCount: total registered sellers
  * - buyerCount: total registered buyers
  * - pendingVerifications: pending seller approvals and unverified accounts
+ * - dashboard: the cards, charts and alerts this user may see (optional startDate and endDate)
  */
-adminRouter.get('/overview-stats', (_req: Request, res: Response): void => {
+adminRouter.get('/overview-stats', (req: Request, res: Response): void => {
   try {
     const stats = db.getAdminOverviewStats();
     res.json({
@@ -562,6 +564,10 @@ adminRouter.get('/overview-stats', (_req: Request, res: Response): void => {
       buyerCount: stats.buyerCount,
       pendingVerifications: stats.pendingVerifications,
       breakdown: stats.breakdown,
+      dashboard: getDashboardOverview(req.user!, {
+        startDate: req.query.startDate ? String(req.query.startDate) : undefined,
+        endDate: req.query.endDate ? String(req.query.endDate) : undefined,
+      }),
     });
   } catch (error) {
     console.error('Error fetching admin overview stats:', error);

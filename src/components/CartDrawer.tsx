@@ -16,6 +16,10 @@ import { CartItem } from '../types/marketplace';
 import { analyzeCartComposition, calculateAdvanceBreakdown } from '../services/checkoutService';
 import { OptimizedImage } from './OptimizedImage';
 import { getCartItemMatchKey } from '../utils/productAttributes';
+import { Button } from './ui/button';
+import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
+import { Badge } from './ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from './ui/empty';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -45,55 +49,53 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const financial = calculateAdvanceBreakdown(items, subtotal);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs transition-opacity"
-        onClick={onClose}
-      />
-
-      {/* Drawer */}
-      <div className="relative w-full max-w-md bg-white h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-right duration-300">
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className="p-0 data-[side=right]:sm:max-w-md gap-0 overflow-y-auto data-[side=right]:w-full"
+      >
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+        <div className="p-4 sm:p-5 border-b border-border flex items-center justify-between bg-muted/50">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#008080]/10 text-[#008080] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
               <ShoppingBag className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">Shopping Cart</h2>
-              <p className="text-xs text-slate-500">
+              <SheetTitle className="text-base font-bold text-foreground">Shopping Cart</SheetTitle>
+              <p className="text-xs text-muted-foreground">
                 {items.length} {items.length === 1 ? 'item' : 'items'}
                 {composition.isMixedCart && (
-                  <span className="ml-1.5 px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-extrabold text-[10px]">
+                  <Badge variant="warning" className="ml-1.5">
                     Mixed Cart
-                  </span>
+                  </Badge>
                 )}
               </p>
             </div>
           </div>
-          <button
+          <Button aria-label="Close"
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            variant="ghost" size="icon-sm"
           >
-            <X className="w-5 h-5" />
-          </button>
+            <X />
+          </Button>
         </div>
 
         {/* Mixed Cart Advance Warning Banner */}
         {composition.requiresAdvance && items.length > 0 && (
-          <div className="mx-4 mt-3 p-3.5 bg-amber-50/90 border border-amber-300 rounded-xl space-y-1.5 shadow-2xs">
-            <div className="flex items-center gap-1.5 font-extrabold text-amber-950 text-xs">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+          <div className="mx-4 mt-3 p-3.5 bg-warning/7 border border-warning/30 rounded-xl space-y-1.5 shadow-2xs">
+            <div className="flex items-center gap-1.5 font-bold text-warning text-xs">
+              <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
               <span>Advance Payment Required</span>
             </div>
-            <p className="text-[11px] font-bold text-amber-900 leading-snug">
+            <p className="text-2xs font-bold text-warning leading-snug">
               Your cart contains Wholesale or Import items. Please pay the required advance amount to confirm your order.
             </p>
-            <div className="pt-1.5 flex items-center justify-between text-[11px] text-amber-800 border-t border-amber-200/80">
+            <div className="pt-1.5 flex items-center justify-between text-2xs text-warning border-t border-warning/30">
               <span className="font-medium">Mandatory Escrow Deposit:</span>
-              <span className="font-extrabold text-amber-950 bg-amber-200/80 px-2 py-0.5 rounded-md">
+              <span className="font-bold text-warning bg-warning/18 px-2 py-0.5 rounded-md">
                 20% Advance (${financial.advanceAmount.toFixed(2)})
               </span>
             </div>
@@ -103,20 +105,26 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         {/* Items List */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {items.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400">
-              <ShoppingBag className="w-12 h-12 text-slate-300 mb-3 stroke-[1.5]" />
-              <h3 className="text-base font-semibold text-slate-700">Your cart is empty</h3>
-              <p className="text-xs text-slate-400 mt-1 max-w-xs">
+            <Empty className="">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<ShoppingBag />
+</EmptyMedia>
+<EmptyTitle>Your cart is empty</EmptyTitle>
+<EmptyDescription>
                 Explore our Retail, Wholesale, or Import sections and add items to your cart.
-              </p>
-              <button
+              </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
                 type="button"
                 onClick={onClose}
-                className="mt-4 px-4 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-lg transition-colors cursor-pointer"
+                className="mt-4"
               >
                 Start Shopping
-              </button>
-            </div>
+              </Button>
+</EmptyContent>
+</Empty>
           ) : (
             items.map((item) => {
               const itemKey = getCartItemMatchKey(item);
@@ -132,14 +140,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   key={itemKey}
                   className={`flex gap-3 p-3 rounded-xl border transition-all ${
                     isWholesale
-                      ? 'bg-amber-50/40 border-amber-200/80'
+                      ? 'bg-warning/4 border-warning/30'
                       : isImport
-                      ? 'bg-teal-50/40 border-teal-200/80'
-                      : 'bg-slate-50/60 border-slate-100'
+                      ? 'bg-primary/4 border-primary/30'
+                      : 'bg-muted border-border'
                   }`}
                 >
                   {/* Thumbnail */}
-                  <div className="w-16 h-16 rounded-lg bg-slate-200 overflow-hidden shrink-0 border border-slate-200">
+                  <div className="w-16 h-16 rounded-lg bg-accent overflow-hidden shrink-0 border border-border">
                     <OptimizedImage
                       src={
                         item.product.image ||
@@ -154,21 +162,21 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   {/* Details */}
                   <div className="flex-1 min-w-0 flex flex-col justify-between">
                     <div className="flex items-start justify-between gap-2">
-                      <h4 className="text-xs font-bold text-slate-900 truncate">
+                      <h4 className="text-xs font-bold text-foreground truncate">
                         {item.product.title}
                       </h4>
-                      <button
+                      <Button
                         type="button"
                         onClick={() => onRemoveItem(itemKey)}
-                        className="text-slate-400 hover:text-rose-600 transition-colors p-0.5 cursor-pointer"
+                        variant="ghost" size="icon-xs" aria-label="Remove item"
                         title="Remove item"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                        <Trash2 />
+                      </Button>
                     </div>
 
                     {(item.selectedColor || item.selectedSize) && (
-                      <p className="text-[11px] font-medium text-slate-600 truncate">
+                      <p className="text-2xs font-medium text-muted-foreground truncate">
                         {[
                           item.selectedColor ? `Color: ${item.selectedColor}` : null,
                           item.selectedSize ? `Size: ${item.selectedSize}` : null,
@@ -197,27 +205,27 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           : null;
                       return (
                         <>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-500 flex-wrap">
+                          <div className="flex items-center gap-2 text-2xs text-muted-foreground flex-wrap">
                             {isWholesale && (
-                              <span className="inline-flex items-center gap-1 font-bold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded text-[10px]">
+                              <Badge variant="warning" >
                                 <Boxes className="w-3 h-3" /> Wholesale
-                              </span>
+                              </Badge>
                             )}
                             {isImport && (
-                              <span className="inline-flex items-center gap-1 font-bold text-teal-800 bg-teal-100/90 px-1.5 py-0.5 rounded text-[10px]">
+                              <Badge variant="soft" >
                                 <Globe className="w-3 h-3" /> Import{isCarton ? ' · Carton' : ''}
-                              </span>
+                              </Badge>
                             )}
                             {shipBadge && (
-                              <span className="inline-flex items-center font-bold text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded text-[10px]">
+                              <Badge variant="info" >
                                 {shipBadge}
-                              </span>
+                              </Badge>
                             )}
                             {!isWholesale && !isImport && (
-                              <span className="capitalize text-slate-600 font-medium">Retail</span>
+                              <span className="capitalize text-muted-foreground font-medium">Retail</span>
                             )}
                             <span>·</span>
-                            <span className="text-[#008080] font-bold tabular-nums">
+                            <span className="text-primary font-bold tabular-nums">
                               ৳{item.product.price.toLocaleString()}
                               {isCarton ? '/carton' : ''}
                             </span>
@@ -225,8 +233,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                           {/* Quantity Stepper */}
                           <div className="flex items-center justify-between mt-2 pt-1">
-                            <div className="flex items-center border border-slate-200 rounded-md bg-white">
-                              <button
+                            <div className="flex items-center border border-border rounded-md bg-card">
+                              <Button aria-label="Decrease"
                                 type="button"
                                 disabled={item.quantity <= minMoq}
                                 onClick={() =>
@@ -235,26 +243,26 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                                     Math.max(minMoq, item.quantity - 1)
                                   )
                                 }
-                                className="p-1 text-slate-500 hover:bg-slate-100 rounded-l-md cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                variant="ghost" size="icon-xs"
                               >
-                                <Minus className="w-3 h-3" />
-                              </button>
-                              <span className="px-2.5 text-xs font-semibold tabular-nums text-slate-800">
+                                <Minus />
+                              </Button>
+                              <span className="px-2.5 text-xs font-semibold tabular-nums text-foreground">
                                 {item.quantity}
                               </span>
-                              <button
+                              <Button aria-label="Add"
                                 type="button"
                                 disabled={typeof item.product.stock === 'number' && item.product.stock > 0 && item.quantity >= item.product.stock}
                                 onClick={() =>
                                   onUpdateQuantity(itemKey, item.quantity + 1)
                                 }
-                                className="p-1 text-slate-500 hover:bg-slate-100 rounded-r-md cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                variant="ghost" size="icon-xs"
                               >
-                                <Plus className="w-3 h-3" />
-                              </button>
+                                <Plus />
+                              </Button>
                             </div>
 
-                            <span className="text-xs font-bold text-slate-900 tabular-nums">
+                            <span className="text-xs font-bold text-foreground tabular-nums">
                               ৳{(item.product.price * item.quantity).toLocaleString()}
                             </span>
                           </div>
@@ -270,20 +278,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
         {/* Footer with Subtotal & Checkout */}
         {items.length > 0 && (
-          <div className="p-4 sm:p-5 border-t border-slate-100 bg-white space-y-3">
+          <div className="p-4 sm:p-5 border-t border-border bg-card space-y-3">
             <div className="space-y-1.5 text-xs">
-              <div className="flex justify-between text-slate-500">
+              <div className="flex justify-between text-muted-foreground">
                 <span>Subtotal</span>
-                <span className="font-semibold text-slate-800 tabular-nums">
+                <span className="font-semibold text-foreground tabular-nums">
                   ${subtotal.toFixed(2)}
                 </span>
               </div>
 
               {composition.requiresAdvance && (
                 <>
-                  <div className="flex justify-between text-amber-800 font-semibold bg-amber-50/70 p-1.5 rounded-lg border border-amber-200/60">
+                  <div className="flex justify-between text-warning font-semibold bg-warning/6 p-1.5 rounded-lg border border-warning/30">
                     <span className="flex items-center gap-1">
-                      <Zap className="w-3.5 h-3.5 text-amber-600 fill-current" />
+                      <Zap className="w-3.5 h-3.5 text-warning fill-current" />
                       Required Advance (20%)
                     </span>
                     <span className="font-bold tabular-nums">
@@ -291,57 +299,57 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </span>
                   </div>
 
-                  <div className="flex justify-between text-slate-500">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>Due on Delivery (80%)</span>
-                    <span className="font-semibold text-slate-700 tabular-nums">
+                    <span className="font-semibold text-foreground tabular-nums">
                       ${financial.dueAmount.toFixed(2)}
                     </span>
                   </div>
                 </>
               )}
 
-              <div className="flex justify-between text-slate-500">
+              <div className="flex justify-between text-muted-foreground">
                 <span>Estimated Shipping</span>
-                <span className="text-emerald-600 font-semibold">Calculated at Step 2</span>
+                <span className="text-success font-semibold">Calculated at Step 2</span>
               </div>
 
-              <div className="flex justify-between text-sm font-bold text-slate-900 pt-2 border-t border-slate-100">
+              <div className="flex justify-between text-sm font-bold text-foreground pt-2 border-t border-border">
                 <span>Total Amount</span>
-                <span className="text-lg text-[#008080] tabular-nums">
+                <span className="text-lg text-primary tabular-nums">
                   ${subtotal.toFixed(2)}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 text-[11px] text-slate-500 bg-teal-50/60 p-2.5 rounded-lg border border-teal-100">
-              <ShieldCheck className="w-4 h-4 text-[#008080] shrink-0" />
+            <div className="flex items-center gap-2 text-2xs text-muted-foreground bg-primary/5 p-2.5 rounded-lg border border-primary/20">
+              <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
               <span>Multi-Vendor Escrow Protection Active on All Orders</span>
             </div>
 
             {/* Dynamic Checkout / Pay Advance Button */}
             {composition.requiresAdvance ? (
-              <button
+              <Button
                 type="button"
                 onClick={onCheckout}
-                className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 text-sm font-extrabold text-white bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 hover:from-amber-700 hover:to-amber-900 rounded-xl shadow-md transition-all cursor-pointer active:scale-98"
+                size="lg" className="w-full"
               >
-                <Zap className="w-4 h-4 fill-current text-amber-200" />
+                <Zap data-icon="inline-start" className="fill-current text-rating" />
                 <span>Pay Advance (${financial.advanceAmount.toFixed(2)})</span>
-                <ArrowRight className="w-4 h-4 ml-1" />
-              </button>
+                <ArrowRight data-icon="inline-end" />
+              </Button>
             ) : (
-              <button
+              <Button
                 type="button"
                 onClick={onCheckout}
-                className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 text-sm font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md transition-all cursor-pointer active:scale-98"
+                size="lg" className="w-full"
               >
                 <span>Proceed to Checkout</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+                <ArrowRight data-icon="inline-end" />
+              </Button>
             )}
           </div>
         )}
-      </div>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 };

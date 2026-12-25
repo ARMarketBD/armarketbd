@@ -6,6 +6,7 @@ import {
   getDefaultBadgeUrl,
   PublicSellerLevelInfo,
 } from '../services/levelApi';
+import { Button } from './ui/button';
 
 interface SellerLevelBadgeProps {
   sellerId?: string | null;
@@ -138,7 +139,7 @@ export const SellerLevelBadge: React.FC<SellerLevelBadgeProps> = ({
       onMouseEnter={() => setIsOpen(true)}
       onMouseLeave={() => setIsOpen(false)}
     >
-      <button
+      <Button variant="plain" size="plain"
         type="button"
         onClick={(e) => {
           e.stopPropagation();
@@ -148,7 +149,7 @@ export const SellerLevelBadge: React.FC<SellerLevelBadgeProps> = ({
         aria-label={displayLabel}
         data-testid={testId || `seller-level-badge-${sellerId || resolved.level}`}
         data-seller-level={resolved.level}
-        className="inline-flex items-center justify-center p-0 m-0 border-0 bg-transparent cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[#008080] rounded-xs"
+        className="inline-flex items-center justify-center p-0 m-0 border-0 bg-transparent cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-xs"
       >
         <img
           src={finalUrl}
@@ -156,15 +157,15 @@ export const SellerLevelBadge: React.FC<SellerLevelBadgeProps> = ({
           className={`${SIZE_CLASSES[size]} object-contain shrink-0 select-none pointer-events-none`}
           loading="lazy"
         />
-      </button>
+      </Button>
 
       {isOpen && (
         <span
           role="tooltip"
-          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-bold whitespace-nowrap shadow-lg pointer-events-none animate-in fade-in duration-100"
+          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 px-2.5 py-1 rounded-lg bg-foreground text-background text-2xs font-bold whitespace-nowrap shadow-lg pointer-events-none animate-in fade-in duration-100"
         >
           {displayLabel}
-          <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
+          <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-background/20" />
         </span>
       )}
     </span>

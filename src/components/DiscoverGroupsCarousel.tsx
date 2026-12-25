@@ -1,6 +1,9 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { Users, ChevronLeft, ChevronRight, UserPlus, Sparkles, Globe, ArrowRight } from 'lucide-react';
 import { OptimizedImage } from './OptimizedImage';
+import { Button } from './ui/button';
+import { Badge } from './ui/badge';
+import { Card } from './ui/card';
 
 export interface UnjoinedGroupItem {
   id: string;
@@ -144,7 +147,7 @@ export const DiscoverGroupsCarousel: React.FC<DiscoverGroupsCarouselProps> = ({
   return (
     <section
       aria-label="Discover Groups"
-      className="bg-gradient-to-br from-teal-50/70 via-white to-slate-50/80 rounded-2xl border border-teal-100/80 p-4 sm:p-5 shadow-xs transition-all relative overflow-hidden"
+      className="bg-gradient-to-br from-primary/6 via-card to-muted/80 rounded-2xl border border-primary/20 p-4 sm:p-5 shadow-xs transition-all relative overflow-hidden"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => {
         setIsHovered(false);
@@ -152,24 +155,24 @@ export const DiscoverGroupsCarousel: React.FC<DiscoverGroupsCarouselProps> = ({
       }}
     >
       {/* Subtle background glow */}
-      <div className="absolute top-0 right-0 w-64 h-64 bg-[#008080]/5 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+      <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
 
       {/* Header Row */}
       <div className="flex items-center justify-between gap-3 mb-3.5 relative z-10">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-teal-100/90 text-[#008080] flex items-center justify-center font-bold shadow-2xs border border-teal-200/60">
-            <Globe className="w-4 h-4 text-[#008080]" />
+          <div className="w-8 h-8 rounded-xl bg-primary/13 text-primary flex items-center justify-center font-bold shadow-2xs border border-primary/30">
+            <Globe className="w-4 h-4 text-primary" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight font-display">
+              <h3 className="text-xs sm:text-sm font-bold text-foreground tracking-tight font-display">
                 Discover Groups
               </h3>
-              <span className="text-[10px] font-bold text-[#008080] bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200/70 tabular-nums">
+              <Badge variant="soft" className="tabular-nums">
                 {groups.length} Unjoined
-              </span>
+              </Badge>
             </div>
-            <p className="text-[11px] text-slate-500 font-medium">
+            <p className="text-2xs text-muted-foreground font-medium">
               Join active supplier, importer & trade discussions
             </p>
           </div>
@@ -178,33 +181,33 @@ export const DiscoverGroupsCarousel: React.FC<DiscoverGroupsCarouselProps> = ({
         {/* Carousel Arrow Controls & See All */}
         <div className="flex items-center gap-1.5">
           {onSeeAllGroups && (
-            <button
+            <Button
               type="button"
               onClick={onSeeAllGroups}
-              className="text-[11px] font-bold text-[#008080] hover:text-[#006666] inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-teal-50/80 transition-colors cursor-pointer whitespace-nowrap"
+              variant="ghost" size="xs"
             >
               <span>See All Groups</span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
+              <ArrowRight data-icon="inline-end" />
+            </Button>
           )}
-          <button
+          <Button
             type="button"
             disabled={!canScrollLeft}
             onClick={() => handleScroll('left')}
-            className="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-[#008080] hover:border-[#008080]/40 flex items-center justify-center transition-all disabled:opacity-35 disabled:cursor-not-allowed shadow-2xs cursor-pointer"
+            variant="outline" size="icon-sm"
             aria-label="Scroll left"
           >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
+            <ChevronLeft />
+          </Button>
+          <Button
             type="button"
             disabled={!canScrollRight}
             onClick={() => handleScroll('right')}
-            className="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-[#008080] hover:border-[#008080]/40 flex items-center justify-center transition-all disabled:opacity-35 disabled:cursor-not-allowed shadow-2xs cursor-pointer"
+            variant="outline" size="icon-sm"
             aria-label="Scroll right"
           >
-            <ChevronRight className="w-4 h-4" />
-          </button>
+            <ChevronRight />
+          </Button>
         </div>
       </div>
 
@@ -223,7 +226,7 @@ export const DiscoverGroupsCarousel: React.FC<DiscoverGroupsCarouselProps> = ({
           const isJoining = loadingGroupName === group.name;
 
           return (
-            <div
+            <Card
               key={group.id || group.name}
               onClick={(e) => {
                 // Ignore click if user was dragging
@@ -231,12 +234,12 @@ export const DiscoverGroupsCarousel: React.FC<DiscoverGroupsCarouselProps> = ({
                 onViewGroup(group);
               }}
               style={{ scrollSnapAlign: 'start' }}
-              className="w-[230px] sm:w-[250px] shrink-0 bg-white rounded-2xl border border-slate-200/90 hover:border-[#008080]/60 p-3.5 shadow-2xs hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer group"
+              className="w-[230px] sm:w-[250px] shrink-0 hover:border-primary/60 p-3.5 hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer group gap-0 overflow-visible"
             >
               {/* Card Top: Avatar & Title */}
               <div>
                 <div className="flex items-start gap-3 mb-2.5">
-                  <div className="w-12 h-12 rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-sm shrink-0 overflow-hidden border border-teal-200/60 shadow-2xs group-hover:scale-105 transition-transform">
+                  <div className="w-12 h-12 rounded-xl bg-primary/14 text-primary flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden border border-primary/30 shadow-2xs group-hover:scale-105 transition-transform">
                     {group.image_url ? (
                       <OptimizedImage
                         src={group.image_url}
@@ -251,43 +254,43 @@ export const DiscoverGroupsCarousel: React.FC<DiscoverGroupsCarouselProps> = ({
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <h4 className="text-xs font-black text-slate-900 group-hover:text-[#008080] transition-colors line-clamp-1 leading-snug">
+                    <h4 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors line-clamp-1 leading-snug">
                       {group.name}
                     </h4>
-                    <p className="text-[10px] text-slate-500 font-semibold flex items-center gap-1 mt-0.5">
-                      <Users className="w-3 h-3 text-[#008080]" />
+                    <p className="text-2xs text-muted-foreground font-semibold flex items-center gap-1 mt-0.5">
+                      <Users className="w-3 h-3 text-primary" />
                       <span>{group.members || 1} Members</span>
                     </p>
                   </div>
                 </div>
 
                 {/* Description */}
-                <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed mb-3">
+                <p className="text-2xs text-muted-foreground line-clamp-2 leading-relaxed mb-3">
                   {group.description || 'Active wholesale and trading discussion group.'}
                 </p>
               </div>
 
               {/* Card Footer: Join Button & Quick View hint */}
-              <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                <span className="text-[10px] font-bold text-slate-400 group-hover:text-[#008080] transition-colors flex items-center gap-0.5">
+              <div className="pt-2.5 border-t border-border flex items-center justify-between gap-2">
+                <span className="text-2xs font-bold text-muted-foreground group-hover:text-primary transition-colors flex items-center gap-0.5">
                   <span>View Group</span>
                   <ArrowRight className="w-2.5 h-2.5" />
                 </span>
 
-                <button
+                <Button
                   type="button"
                   disabled={isJoining}
                   onClick={(e) => {
                     e.stopPropagation();
                     onJoinGroup(group.name);
                   }}
-                  className="px-3.5 py-1.5 bg-[#008080] hover:bg-[#006666] active:scale-95 text-white font-bold text-[11px] rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  size="sm"
                 >
-                  <UserPlus className="w-3 h-3" />
+                  <UserPlus data-icon="inline-start" />
                   <span>{isJoining ? 'Joining...' : '+ Join'}</span>
-                </button>
+                </Button>
               </div>
-            </div>
+            </Card>
           );
         })}
       </div>

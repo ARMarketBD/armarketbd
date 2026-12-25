@@ -30,6 +30,15 @@ import {
 } from '../../../utils/csvExport';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { cn } from '../../../lib/utils';
+import { Input } from '../../ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Textarea } from '../../ui/textarea';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Label } from '../../ui/label';
 
 interface AdvancePaymentOrdersViewProps {
   onShowToast: (msg: string) => void;
@@ -322,22 +331,22 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
   return (
     <div className="space-y-6">
       {/* 1. Header Banner */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#008080] bg-teal-50 px-2 py-0.5 rounded">
+            <Badge variant="soft" >
               Order Fulfillment & Payment Auditing
-            </span>
-            <span className="inline-flex items-center gap-1 text-[10px] uppercase font-bold tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            </Badge>
+            <Badge variant="success" >
+              <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse"></span>
               Live Verification Stream
-            </span>
+            </Badge>
           </div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-[#008080]" />
+          <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-primary" />
             Advance Payment Orders
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Review customer submitted advance deposit transactions, verify Transaction IDs (TrxID), and approve orders for warehouse processing.
           </p>
         </div>
@@ -353,78 +362,78 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
             sectionName="Advance Payment Orders"
             canExport={canExport}
           />
-          <button
+          <Button
             type="button"
             onClick={loadOrders}
-            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+            variant="secondary"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-600 ${loadingOrders ? 'animate-spin' : ''}`} />
+            <RefreshCw data-icon="inline-start" className={cn(loadingOrders ? 'animate-spin' : '')} />
             <span>Sync Live</span>
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
 
       {/* 2. Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <div className="flex items-center justify-between text-muted-foreground mb-2">
             <span className="text-xs font-bold">Total Advance Collected</span>
-            <DollarSign className="w-4 h-4 text-[#008080]" />
+            <DollarSign className="w-4 h-4 text-primary" />
           </div>
-          <div className="text-xl font-black text-slate-900 font-mono">
+          <div className="text-xl font-bold text-foreground font-mono">
             ৳{totalAdvanceCollected.toLocaleString()}
           </div>
-          <div className="text-[11px] text-emerald-600 font-medium mt-1">
+          <div className="text-2xs text-success font-medium mt-1">
             From {verifiedCount} verified orders
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <div className="flex items-center justify-between text-muted-foreground mb-2">
             <span className="text-xs font-bold">Pending Verifications</span>
-            <Clock className="w-4 h-4 text-amber-600" />
+            <Clock className="w-4 h-4 text-warning" />
           </div>
-          <div className="text-xl font-black text-amber-700 font-mono">{pendingCount} Orders</div>
-          <div className="text-[11px] text-amber-600 font-medium mt-1">
+          <div className="text-xl font-bold text-warning font-mono">{pendingCount} Orders</div>
+          <div className="text-2xs text-warning font-medium mt-1">
             Awaiting Super Admin TrxID approval
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <div className="flex items-center justify-between text-muted-foreground mb-2">
             <span className="text-xs font-bold">Verified Payments</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <CheckCircle2 className="w-4 h-4 text-success" />
           </div>
-          <div className="text-xl font-black text-emerald-700 font-mono">{verifiedCount} Orders</div>
-          <div className="text-[11px] text-slate-500 font-medium mt-1">
+          <div className="text-xl font-bold text-success font-mono">{verifiedCount} Orders</div>
+          <div className="text-2xs text-muted-foreground font-medium mt-1">
             Ready for packing & fulfillment
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
+        <Card className="block p-4 gap-0 overflow-visible">
+          <div className="flex items-center justify-between text-muted-foreground mb-2">
             <span className="text-xs font-bold">Total Due on Delivery</span>
-            <CreditCard className="w-4 h-4 text-indigo-600" />
+            <CreditCard className="w-4 h-4 text-info" />
           </div>
-          <div className="text-xl font-black text-indigo-900 font-mono">
+          <div className="text-xl font-bold text-info font-mono">
             ৳{totalDuePending.toLocaleString()}
           </div>
-          <div className="text-[11px] text-slate-500 font-medium mt-1">
+          <div className="text-2xs text-muted-foreground font-medium mt-1">
             Collect via COD courier at doorstep
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* 3. Search & Filter Bar */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+      <Card className="p-4 flex flex-col sm:flex-row items-center justify-between gap-3 overflow-visible">
         <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+          <Input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search Order ID, Name, Phone, TrxID..."
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-[#008080]"
+            className="pl-9"
           />
         </div>
 
@@ -439,45 +448,41 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
               count: advanceOrders.filter((o) => o.payment_status === 'rejected').length,
             },
           ].map((tab) => (
-            <button
+            <Button
               key={tab.id}
               type="button"
               onClick={() => setVerificationFilter(tab.id as any)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                verificationFilter === tab.id
-                  ? 'bg-[#008080] text-white shadow-2xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              variant={verificationFilter === tab.id ? 'default' : 'secondary'} size="sm"
             >
               <span>{tab.label}</span>
-              <span className="ml-1.5 text-[10px] opacity-80 font-mono">({tab.count})</span>
-            </button>
+              <span className="ml-1.5 text-2xs opacity-80 font-mono">({tab.count})</span>
+            </Button>
           ))}
         </div>
-      </div>
+      </Card>
 
       {/* 4. Transactions Data Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider">
-              <tr>
-                <th className="py-3 px-4">Order ID & Date</th>
-                <th className="py-3 px-4">Buyer Info</th>
-                <th className="py-3 px-4">Financial Breakdown</th>
-                <th className="py-3 px-4">Transaction (TrxID) & Gateway</th>
-                <th className="py-3 px-4">Payment Status</th>
-                <th className="py-3 px-4 text-right">Verification Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Order ID & Date</TableHead>
+                <TableHead>Buyer Info</TableHead>
+                <TableHead>Financial Breakdown</TableHead>
+                <TableHead>Transaction (TrxID) & Gateway</TableHead>
+                <TableHead>Payment Status</TableHead>
+                <TableHead className="text-right">Verification Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {filteredOrders.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400 font-medium">
-                    <CreditCard className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center text-muted-foreground font-medium whitespace-normal">
+                    <CreditCard className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
                     No advance payment orders found matching criteria.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 paginatedOrders.map((ord) => {
                   const isVerified =
@@ -493,10 +498,10 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                       ord.payment_status === 'pending');
 
                   return (
-                    <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-4">
-                        <span className="font-mono font-bold text-slate-900 block">{ord.id}</span>
-                        <span className="text-[10px] text-slate-400">
+                    <TableRow key={ord.id}>
+                      <TableCell className="whitespace-normal">
+                        <span className="font-mono font-bold text-foreground block">{ord.id}</span>
+                        <span className="text-2xs text-muted-foreground">
                           {new Date(ord.created_at).toLocaleDateString('en-GB', {
                             day: 'numeric',
                             month: 'short',
@@ -504,99 +509,99 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                             minute: '2-digit',
                           })}
                         </span>
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-800">{ord.buyer_name}</div>
-                        <div className="text-[10px] text-slate-500 flex items-center gap-1">
+                      <TableCell className="whitespace-normal">
+                        <div className="font-semibold text-foreground">{ord.buyer_name}</div>
+                        <div className="text-2xs text-muted-foreground flex items-center gap-1">
                           <span>{ord.buyer_phone || ord.sender_number || 'No Phone'}</span>
                           <span>•</span>
                           <span>{ord.buyer_district || 'Dhaka'}</span>
                         </div>
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3 px-4 font-mono">
-                        <div className="text-slate-900 font-bold">
+                      <TableCell className="font-mono whitespace-normal">
+                        <div className="text-foreground font-bold">
                           Grand Total: <strong>৳{ord.total_amount.toLocaleString()}</strong>
                         </div>
-                        <div className="text-[11px] text-emerald-700 font-extrabold flex items-center gap-1">
+                        <div className="text-2xs text-success font-bold flex items-center gap-1">
                           <span>Paid ({ord.payment_choice === 'full' ? '100%' : `${ord.advance_percent || 20}%`}):</span>
                           <span>৳{(ord.paid_amount || ord.advance_amount || 0).toLocaleString()}</span>
                         </div>
                         {ord.due_amount !== undefined && ord.due_amount > 0 && (
-                          <div className="text-[10px] text-slate-500">
+                          <div className="text-2xs text-muted-foreground">
                             Due on Delivery: ৳{ord.due_amount.toLocaleString()}
                           </div>
                         )}
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3 px-4">
+                      <TableCell className="whitespace-normal">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-[11px] select-all">
+                          <Badge variant="secondary" className="font-mono">
                             {getOrderTrxId(ord) || 'N/A'}
-                          </span>
+                          </Badge>
                           {getOrderTrxId(ord) && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleCopyText(getOrderTrxId(ord), `trx-${ord.id}`)}
-                              className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                              variant="ghost" size="icon" aria-label="Copy TrxID"
                               title="Copy TrxID"
                             >
                               {copiedKey === `trx-${ord.id}` ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                <Check />
                               ) : (
-                                <Copy className="w-3.5 h-3.5" />
+                                <Copy />
                               )}
-                            </button>
+                            </Button>
                           )}
                         </div>
-                        <div className="text-[10px] text-slate-500 mt-0.5">
+                        <div className="text-2xs text-muted-foreground mt-0.5">
                           Sender: <strong>{getOrderSenderPhone(ord) || 'N/A'}</strong> · {getOrderGatewayName(ord)}
                         </div>
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3 px-4">
+                      <TableCell className="whitespace-normal">
                         {isPending && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300 animate-pulse">
+                          <Badge variant="warning" >
                             <Clock className="w-3 h-3" />
                             <span>Pending for Advance</span>
-                          </span>
+                          </Badge>
                         )}
                         {isVerified && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-300">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                          <Badge variant="success" >
+                            <CheckCircle2 className="w-3 h-3 text-success" />
                             <span>Paid Advance</span>
-                          </span>
+                          </Badge>
                         )}
                         {isRejected && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-900 border border-rose-300">
-                            <XCircle className="w-3 h-3 text-rose-600" />
+                          <Badge variant="destructive" >
+                            <XCircle className="w-3 h-3 text-destructive" />
                             <span>TrxID Rejected</span>
-                          </span>
+                          </Badge>
                         )}
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3 px-4 text-right">
+                      <TableCell className="text-right whitespace-normal">
                         <div className="flex items-center justify-end gap-1.5">
                           {isPending ? (
                             <>
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => setSelectedOrderForAudit(ord)}
-                                className="px-2.5 py-1.5 bg-[#008080] hover:bg-[#006666] text-white rounded-lg text-[11px] font-bold shadow-2xs transition-colors flex items-center gap-1 cursor-pointer"
+                                size="sm"
                                 title={canEdit ? 'Inspect TrxID and Audit Order' : 'View Audit Details'}
                               >
-                                <ShieldCheck className="w-3.5 h-3.5" />
+                                <ShieldCheck data-icon="inline-start" />
                                 <span>{canEdit ? 'Audit' : 'View'}</span>
-                              </button>
+                              </Button>
 
                               {canEdit && (
                                 <>
-                                  <button
+                                  <Button
                                     type="button"
                                     onClick={() => handleVerifyOrderPayment(ord.id, 'approve')}
                                     disabled={verifyingId === ord.id}
-                                    className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-[11px] font-bold shadow-2xs transition-colors flex items-center gap-1 cursor-pointer"
+                                    size="sm"
                                     title="Confirm Verification"
                                   >
                                     {verifyingId === ord.id ? (
@@ -610,45 +615,45 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                                         <span>Confirm Verification</span>
                                       </>
                                     )}
-                                  </button>
+                                  </Button>
 
-                                  <button
+                                  <Button
                                     type="button"
                                     onClick={() => handleVerifyOrderPayment(ord.id, 'reject')}
                                     disabled={verifyingId === ord.id}
-                                    className="px-2 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-lg text-[11px] font-bold transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                    variant="destructive" size="sm"
                                   >
-                                    <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                                    <XCircle data-icon="inline-start" />
                                     <span>Reject</span>
-                                  </button>
+                                  </Button>
                                 </>
                               )}
                             </>
                           ) : (
                             <div className="flex items-center gap-1.5">
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              <Badge variant="success" >
+                                <CheckCircle2 className="w-3.5 h-3.5 text-success" />
                                 <span>Paid Advance</span>
-                              </span>
-                              <button
+                              </Badge>
+                              <Button
                                 type="button"
                                 onClick={() => setSelectedOrderForAudit(ord)}
-                                className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1 cursor-pointer"
+                                variant="secondary" size="xs"
                                 title="View Audit Details"
                               >
-                                <Eye className="w-3.5 h-3.5" />
+                                <Eye data-icon="inline-start" />
                                 <span>View</span>
-                              </button>
+                              </Button>
                             </div>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         <PaginationControl
           page={advancePagination.page}
@@ -661,73 +666,78 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
           loading={loadingOrders}
           hideWhenEmpty
         />
-      </div>
+      </Card>
 
       {/* 5. Audit Details Modal */}
       {selectedOrderForAudit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#008080]" />
+        <Dialog open onOpenChange={(open) => !open && setSelectedOrderForAudit(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-lg p-6 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-border">
+              <DialogTitle className="font-bold text-sm text-foreground flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-primary" />
                 Advance Payment Audit: #{selectedOrderForAudit.id}
-              </h3>
-              <button
+              </DialogTitle>
+              <Button
                 type="button"
                 onClick={() => setSelectedOrderForAudit(null)}
-                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                variant="ghost" size="sm"
               >
                 ✕
-              </button>
+              </Button>
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="p-3.5 bg-slate-50 rounded-xl space-y-2.5 border border-slate-200/80">
+              <div className="p-3.5 bg-muted rounded-xl space-y-2.5 border border-border">
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">Customer:</span>
-                  <strong className="text-slate-800 text-xs">{selectedOrderForAudit.buyer_name}</strong>
+                  <span className="text-muted-foreground font-medium">Customer:</span>
+                  <strong className="text-foreground text-xs">{selectedOrderForAudit.buyer_name}</strong>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">Sender Phone / Account:</span>
-                  <strong className="text-slate-800 font-mono text-xs">
+                  <span className="text-muted-foreground font-medium">Sender Phone / Account:</span>
+                  <strong className="text-foreground font-mono text-xs">
                     {getOrderSenderPhone(selectedOrderForAudit) || 'Not Provided'}
                   </strong>
                 </div>
                 <div className="flex justify-between items-center py-0.5">
-                  <span className="text-slate-500 font-medium">Transaction ID (TrxID):</span>
+                  <span className="text-muted-foreground font-medium">Transaction ID (TrxID):</span>
                   <div className="flex items-center gap-1.5">
-                    <strong className="text-[#008080] font-mono text-sm font-black bg-teal-50 px-2.5 py-0.5 rounded border border-teal-200 select-all">
+                    <strong className="text-primary font-mono text-sm font-bold bg-primary/8 px-2.5 py-0.5 rounded border border-primary/30 select-all">
                       {getOrderTrxId(selectedOrderForAudit) || 'No TrxID Provided'}
                     </strong>
                     {getOrderTrxId(selectedOrderForAudit) && (
-                      <button
+                      <Button
                         type="button"
                         onClick={() => handleCopyText(getOrderTrxId(selectedOrderForAudit), `modal-trx-${selectedOrderForAudit.id}`)}
-                        className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors cursor-pointer"
+                        variant="ghost" size="icon-xs" aria-label="Copy Transaction ID"
                         title="Copy Transaction ID"
                       >
                         {copiedKey === `modal-trx-${selectedOrderForAudit.id}` ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <Check />
                         ) : (
-                          <Copy className="w-3.5 h-3.5" />
+                          <Copy />
                         )}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">Payment Gateway:</span>
-                  <strong className="text-slate-800 text-xs font-bold">{getOrderGatewayName(selectedOrderForAudit)}</strong>
+                  <span className="text-muted-foreground font-medium">Payment Gateway:</span>
+                  <strong className="text-foreground text-xs font-bold">{getOrderGatewayName(selectedOrderForAudit)}</strong>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">Paid Amount:</span>
-                  <strong className="text-emerald-700 font-mono text-xs font-black">
+                  <span className="text-muted-foreground font-medium">Paid Amount:</span>
+                  <strong className="text-success font-mono text-xs font-bold">
                     ৳{(selectedOrderForAudit.paid_amount || selectedOrderForAudit.advance_amount || 0).toLocaleString()}
                   </strong>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">Remaining Due:</span>
-                  <strong className="text-slate-800 font-mono text-xs">
+                  <span className="text-muted-foreground font-medium">Remaining Due:</span>
+                  <strong className="text-foreground font-mono text-xs">
                     ৳{(selectedOrderForAudit.due_amount || 0).toLocaleString()}
                   </strong>
                 </div>
@@ -735,35 +745,33 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
 
               {canEdit && (
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <Label htmlFor="advance-payment-orders-add-admin-audit-verification" className="block text-2xs font-bold text-foreground mb-1">
                     Add Admin Audit / Verification Note:
-                  </label>
-                  <textarea
+                  </Label>
+                  <Textarea id="advance-payment-orders-add-admin-audit-verification"
                     rows={2}
                     value={auditNotes}
                     onChange={(e) => setAuditNotes(e.target.value)}
                     placeholder="e.g. Statement verified. TrxID matched with merchant portal records."
-                    className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:border-[#008080]"
                   />
                 </div>
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
-              <button
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+              <Button
                 type="button"
                 onClick={() => setSelectedOrderForAudit(null)}
-                className="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                variant="outline" size="sm"
               >
                 Close
-              </button>
+              </Button>
               {selectedOrderForAudit.status === 'pending_for_advance' || selectedOrderForAudit.payment_status === 'advance_pending' ? (
                 canEdit ? (
-                  <button
+                  <Button
                     type="button"
                     onClick={() => handleVerifyOrderPayment(selectedOrderForAudit.id, 'approve', auditNotes)}
                     disabled={verifyingId === selectedOrderForAudit.id}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5"
                   >
                     {verifyingId === selectedOrderForAudit.id ? (
                       <>
@@ -776,17 +784,17 @@ export const AdvancePaymentOrdersView: React.FC<AdvancePaymentOrdersViewProps> =
                         <span>Confirm Verification</span>
                       </>
                     )}
-                  </button>
+                  </Button>
                 ) : null
               ) : (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <Badge variant="success" >
+                  <CheckCircle2 className="w-4 h-4 text-success" />
                   <span>Payment Verified</span>
-                </span>
+                </Badge>
               )}
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

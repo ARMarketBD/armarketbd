@@ -33,6 +33,14 @@ import {
   AnalyticsOverviewResponse,
   DatePreset,
 } from '../../../services/analyticsApi';
+import { Button } from '../../ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../ui/dropdown-menu';
+import { Input } from '../../ui/input';
+import { cn } from '../../../lib/utils';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { Card } from '../../ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../../ui/empty';
 
 export interface AnalyticsModuleMeta {
   key: AnalyticsModuleKey;
@@ -130,16 +138,16 @@ export const DATE_PRESET_OPTIONS: Array<{ value: DatePreset; label: string }> = 
 ];
 
 export const CHART_COLORS = {
-  teal: '#008080',
-  tealLight: '#14B8A6',
-  emerald: '#16A34A',
-  indigo: '#4F46E5',
-  amber: '#D97706',
-  crimson: '#DC2626',
-  slate: '#64748B',
+  teal: 'var(--chart-1)',
+  tealLight: 'var(--chart-6)',
+  emerald: 'var(--chart-4)',
+  indigo: 'var(--chart-2)',
+  amber: 'var(--chart-3)',
+  crimson: 'var(--chart-5)',
+  slate: 'var(--muted-foreground)',
 };
 
-export const PIE_PALETTE = ['#008080', '#4F46E5', '#D97706', '#16A34A', '#DC2626', '#0EA5E9'];
+export const PIE_PALETTE = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)'];
 
 export function formatBdt(amount: number | null | undefined): string {
   const num = Number(amount || 0);
@@ -192,155 +200,139 @@ export const AnalyticsHeaderBar: React.FC<AnalyticsHeaderBarProps> = ({
   onBackToMain,
 }) => {
   const [exportOpen, setExportOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const onDocClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setExportOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, []);
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4">
+    <Card className="block p-4 sm:p-5 space-y-4 gap-0 overflow-visible">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="min-w-0">
           {onBackToMain && (
-            <button
+            <Button
               type="button"
               onClick={onBackToMain}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008080] hover:text-[#006666] mb-2 cursor-pointer transition-colors"
+              variant="ghost" size="sm" className="mb-2"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft data-icon="inline-start" />
               <span>Analytics &amp; Reports</span>
-              <ChevronRight className="w-3 h-3 text-slate-400" />
-              <span className="text-slate-600">{title}</span>
-            </button>
+              <ChevronRight />
+              <span className="text-muted-foreground">{title}</span>
+            </Button>
           )}
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#008080]/10 text-[#008080] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
               <BarChart3 className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight truncate">
+              <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight truncate">
                 {title}
               </h1>
-              <p className="text-xs sm:text-sm text-[#64748B] truncate">{subtitle}</p>
+              <p className="text-xs sm:text-sm text-info truncate">{subtitle}</p>
             </div>
           </div>
         </div>
 
         {/* Right Controls: Date Filter, Refresh, Export */}
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-700">
-            <Calendar className="w-3.5 h-3.5 text-[#008080] shrink-0" />
-            <select
+          <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-muted text-xs text-foreground">
+            <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
+            <NativeSelect
               aria-label="Global date filter"
               value={filters.preset}
               onChange={(e) => onFiltersChange({ preset: e.target.value as DatePreset })}
-              className="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer pr-1"
+              size="sm"
             >
               {DATE_PRESET_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
+                <NativeSelectOption key={opt.value} value={opt.value}>
                   {opt.label}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </div>
 
           {filters.preset === 'custom' && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <input
+              <Input
                 type="date"
                 aria-label="Custom start date"
                 value={filters.startDate}
                 onChange={(e) => onFiltersChange({ startDate: e.target.value })}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
               />
-              <span className="text-xs text-slate-400">to</span>
-              <input
+              <span className="text-xs text-muted-foreground">to</span>
+              <Input
                 type="date"
                 aria-label="Custom end date"
                 value={filters.endDate}
                 onChange={(e) => onFiltersChange({ endDate: e.target.value })}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
               />
             </div>
           )}
 
-          <button
+          <Button
             type="button"
             onClick={onRefresh}
             disabled={isRefreshing}
             title="Refresh live analytics"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            variant="outline"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#008080]' : ''}`} />
+            <RefreshCw data-icon="inline-start" className={cn(isRefreshing ? 'animate-spin' : '')} />
             <span className="hidden sm:inline">Refresh</span>
-          </button>
+          </Button>
 
           {canExport && (
-            <div className="relative" ref={menuRef}>
-              <button
+            <div className="relative" >
+              <DropdownMenu modal={false} open={exportOpen} onOpenChange={setExportOpen}>
+<DropdownMenuTrigger asChild>
+<Button
                 type="button"
-                onClick={() => setExportOpen((p) => !p)}
                 disabled={isExportingPdf}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
               >
-                <Download className="w-3.5 h-3.5" />
+                <Download data-icon="inline-start" />
                 <span>{isExportingPdf ? 'Exporting PDF...' : 'Export Reports'}</span>
-              </button>
+              </Button>
+</DropdownMenuTrigger>
 
-              {exportOpen && (
-                <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-white border border-slate-200 shadow-lg py-1 z-30">
-                  <button
-                    type="button"
-                    onClick={() => {
+              <DropdownMenuContent align="end" className="w-44 py-1">
+                  <DropdownMenuItem
+                    onSelect={() => {
                       setExportOpen(false);
                       onExportPdf();
                     }}
-                    className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#008080] flex items-center gap-2 cursor-pointer"
                   >
-                    <FileText className="w-3.5 h-3.5 text-rose-600" />
+                    <FileText data-icon="inline-start" />
                     <span>Export PDF Report</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
                       setExportOpen(false);
                       onExportCsv();
                     }}
-                    className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#008080] flex items-center gap-2 cursor-pointer"
                   >
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                    <FileSpreadsheet data-icon="inline-start" />
                     <span>Export CSV Data</span>
-                  </button>
-                </div>
-              )}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+</DropdownMenu>
             </div>
           )}
         </div>
       </div>
 
       {/* Metadata Strip (Zero-pill clean unboxed typography) */}
-      <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <div className="flex flex-wrap items-center gap-2 tabular-nums">
           <span>Active Range:</span>
-          <span className="font-semibold text-slate-800">{dateWindowLabel || 'Last 30 Days'}</span>
+          <span className="font-semibold text-foreground">{dateWindowLabel || 'Last 30 Days'}</span>
           <span aria-hidden="true">·</span>
           <span>Timezone: Asia/Dhaka (UTC+6)</span>
         </div>
         {lastUpdated && (
-          <div className="inline-flex items-center gap-1.5 tabular-nums text-slate-500">
-            <Clock className="w-3.5 h-3.5 text-slate-400" />
+          <div className="inline-flex items-center gap-1.5 tabular-nums text-muted-foreground">
+            <Clock className="w-3.5 h-3.5 text-muted-foreground" />
             <span>Last Updated: {lastUpdated}</span>
           </div>
         )}
       </div>
-    </div>
+    </Card>
   );
 };
 
@@ -374,135 +366,129 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
   const hasActiveFilter = allowedFilters.some((k) => filters[k] && filters[k] !== 'all');
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex flex-wrap items-center gap-2.5">
-      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 mr-1">
-        <Filter className="w-3.5 h-3.5 text-[#008080]" />
+    <Card className="px-4 py-3 flex flex-wrap items-center gap-2.5 flex-row overflow-visible">
+      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground mr-1">
+        <Filter className="w-3.5 h-3.5 text-primary" />
         <span>Filters</span>
       </div>
 
       {allowedFilters.includes('orderType') && (
-        <select
+        <NativeSelect
           aria-label="Order Type filter"
           value={filters.orderType}
           onChange={(e) => onFiltersChange({ orderType: e.target.value })}
-          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#008080]"
         >
-          <option value="all">All Order Types</option>
-          <option value="retail">Retail</option>
-          <option value="wholesale">Wholesale</option>
-          <option value="import">Import</option>
-        </select>
+          <NativeSelectOption value="all">All Order Types</NativeSelectOption>
+          <NativeSelectOption value="retail">Retail</NativeSelectOption>
+          <NativeSelectOption value="wholesale">Wholesale</NativeSelectOption>
+          <NativeSelectOption value="import">Import</NativeSelectOption>
+        </NativeSelect>
       )}
 
       {allowedFilters.includes('sellerType') && (
-        <select
+        <NativeSelect
           aria-label="Seller Type filter"
           value={filters.sellerType}
           onChange={(e) => onFiltersChange({ sellerType: e.target.value })}
-          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#008080]"
         >
-          <option value="all">All Seller Types</option>
-          <option value="Retailer">Retailer</option>
-          <option value="Wholesaler">Wholesaler</option>
-          <option value="Importer">Importer</option>
-        </select>
+          <NativeSelectOption value="all">All Seller Types</NativeSelectOption>
+          <NativeSelectOption value="Retailer">Retailer</NativeSelectOption>
+          <NativeSelectOption value="Wholesaler">Wholesaler</NativeSelectOption>
+          <NativeSelectOption value="Importer">Importer</NativeSelectOption>
+        </NativeSelect>
       )}
 
       {allowedFilters.includes('sellerId') && (
-        <select
+        <NativeSelect
           aria-label="Seller filter"
           value={filters.sellerId}
           onChange={(e) => onFiltersChange({ sellerId: e.target.value })}
-          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#008080] max-w-[180px]"
+          className="max-w-[180px]"
         >
-          <option value="all">All Sellers</option>
+          <NativeSelectOption value="all">All Sellers</NativeSelectOption>
           {(filterOptions?.sellers || []).map((s, idx) => (
-            <option key={`filter-seller-${s.id || 'unknown'}-${idx}`} value={s.id}>
+            <NativeSelectOption key={`filter-seller-${s.id || 'unknown'}-${idx}`} value={s.id}>
               {s.name} ({s.type})
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       )}
 
       {allowedFilters.includes('category') && (
-        <select
+        <NativeSelect
           aria-label="Product Category filter"
           value={filters.category}
           onChange={(e) => onFiltersChange({ category: e.target.value })}
-          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#008080]"
         >
-          <option value="all">All Categories</option>
+          <NativeSelectOption value="all">All Categories</NativeSelectOption>
           {(filterOptions?.categories || []).map((c, idx) => (
-            <option key={`filter-cat-${c}-${idx}`} value={c}>
+            <NativeSelectOption key={`filter-cat-${c}-${idx}`} value={c}>
               {c}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       )}
 
       {allowedFilters.includes('paymentMethod') && (
-        <select
+        <NativeSelect
           aria-label="Payment Method filter"
           value={filters.paymentMethod}
           onChange={(e) => onFiltersChange({ paymentMethod: e.target.value })}
-          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#008080]"
         >
-          <option value="all">All Payment Methods</option>
+          <NativeSelectOption value="all">All Payment Methods</NativeSelectOption>
           {(filterOptions?.paymentMethods || ['bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Cash on Delivery']).map(
             (pm, idx) => (
-              <option key={`filter-pm-${pm}-${idx}`} value={pm}>
+              <NativeSelectOption key={`filter-pm-${pm}-${idx}`} value={pm}>
                 {pm}
-              </option>
+              </NativeSelectOption>
             )
           )}
-        </select>
+        </NativeSelect>
       )}
 
       {allowedFilters.includes('orderStatus') && (
-        <select
+        <NativeSelect
           aria-label="Order Status filter"
           value={filters.orderStatus}
           onChange={(e) => onFiltersChange({ orderStatus: e.target.value })}
-          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#008080]"
         >
-          <option value="all">All Order Statuses</option>
-          <option value="pending">Pending</option>
-          <option value="confirmed">Confirmed</option>
-          <option value="processing">Processing</option>
-          <option value="shipped">Shipped</option>
-          <option value="delivered">Delivered</option>
-          <option value="completed">Completed</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
+          <NativeSelectOption value="all">All Order Statuses</NativeSelectOption>
+          <NativeSelectOption value="pending">Pending</NativeSelectOption>
+          <NativeSelectOption value="confirmed">Confirmed</NativeSelectOption>
+          <NativeSelectOption value="processing">Processing</NativeSelectOption>
+          <NativeSelectOption value="shipped">Shipped</NativeSelectOption>
+          <NativeSelectOption value="delivered">Delivered</NativeSelectOption>
+          <NativeSelectOption value="completed">Completed</NativeSelectOption>
+          <NativeSelectOption value="cancelled">Cancelled</NativeSelectOption>
+        </NativeSelect>
       )}
 
       {allowedFilters.includes('district') && (
-        <select
+        <NativeSelect
           aria-label="District filter"
           value={filters.district}
           onChange={(e) => onFiltersChange({ district: e.target.value })}
-          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#008080]"
         >
-          <option value="all">All Districts</option>
+          <NativeSelectOption value="all">All Districts</NativeSelectOption>
           {(filterOptions?.districts || ['Dhaka']).map((d, idx) => (
-            <option key={`filter-dist-${d}-${idx}`} value={d}>
+            <NativeSelectOption key={`filter-dist-${d}-${idx}`} value={d}>
               {d}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       )}
 
       {hasActiveFilter && (
-        <button
+        <Button
           type="button"
           onClick={onReset}
-          className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#008080] hover:bg-[#008080]/5 cursor-pointer transition-colors"
+          variant="ghost" size="sm" className="ml-auto"
         >
-          <RotateCcw className="w-3 h-3" />
+          <RotateCcw data-icon="inline-start" />
           <span>Reset</span>
-        </button>
+        </Button>
       )}
-    </div>
+    </Card>
   );
 };
 
@@ -535,37 +521,37 @@ export const KpiMetricCard: React.FC<KpiMetricCardProps> = ({
 
   const trendColor =
     direction === 'flat' || growthPercent === 0
-      ? 'text-slate-500'
+      ? 'text-muted-foreground'
       : isPositiveOutcome
-      ? 'text-[#16A34A]'
+      ? 'text-primary'
       : isNegativeOutcome
-      ? 'text-[#DC2626]'
-      : 'text-slate-500';
+      ? 'text-destructive'
+      : 'text-muted-foreground';
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between gap-3">
+    <Card className="p-4 flex flex-col justify-between gap-3 overflow-visible">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-xs font-semibold text-slate-500 leading-snug">{label}</span>
-        <div className="w-8 h-8 rounded-lg bg-[#008080]/8 text-[#008080] flex items-center justify-center shrink-0">
+        <span className="text-xs font-semibold text-muted-foreground leading-snug">{label}</span>
+        <div className="w-8 h-8 rounded-lg bg-primary/8 text-primary flex items-center justify-center shrink-0">
           <Icon className="w-4 h-4" />
         </div>
       </div>
 
       {restricted ? (
         <div className="py-1 space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500">
-            <Lock className="w-3.5 h-3.5 text-amber-600" />
+          <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+            <Lock className="w-3.5 h-3.5 text-warning" />
             <span>Financial Restricted</span>
           </div>
-          <p className="text-[11px] text-slate-400">Requires Financial Analytics access</p>
+          <p className="text-2xs text-muted-foreground">Requires Financial Analytics access</p>
         </div>
       ) : (
         <div>
-          <div className="text-xl sm:text-2xl font-bold text-[#0F172A] tabular-nums tracking-tight">
+          <div className="text-xl sm:text-2xl font-bold text-foreground tabular-nums tracking-tight">
             {value}
           </div>
-          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-            <span className="text-slate-500 tabular-nums truncate">
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-2xs">
+            <span className="text-muted-foreground tabular-nums truncate">
               {footnote || previousLabel || 'Current period'}
             </span>
             {growthPercent !== undefined && growthPercent !== null && (
@@ -583,7 +569,7 @@ export const KpiMetricCard: React.FC<KpiMetricCardProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </Card>
   );
 };
 
@@ -605,37 +591,37 @@ export const ChartCard: React.FC<ChartCardProps> = ({
   children,
   rightSlot,
 }) => (
-  <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 flex flex-col">
+  <Card className="p-4 sm:p-5 flex flex-col gap-0 overflow-visible">
     <div className="flex items-start justify-between gap-2 mb-4">
       <div className="min-w-0">
-        <h3 className="text-sm font-bold text-[#0F172A] truncate">{title}</h3>
-        {subtitle && <p className="text-xs text-[#64748B] mt-0.5 truncate">{subtitle}</p>}
+        <h3 className="text-sm font-bold text-foreground truncate">{title}</h3>
+        {subtitle && <p className="text-xs text-info mt-0.5 truncate">{subtitle}</p>}
       </div>
       {rightSlot}
     </div>
     {isEmpty ? (
-      <div className="h-[240px] flex flex-col items-center justify-center text-center border border-dashed border-slate-200 rounded-lg bg-slate-50/50 px-4">
-        <BarChart3 className="w-7 h-7 text-slate-300 mb-2" />
-        <p className="text-xs font-medium text-slate-500">{emptyMessage}</p>
+      <div className="h-[240px] flex flex-col items-center justify-center text-center border border-dashed border-border rounded-lg bg-muted/50 px-4">
+        <BarChart3 className="w-7 h-7 text-muted-foreground mb-2" />
+        <p className="text-xs font-medium text-muted-foreground">{emptyMessage}</p>
       </div>
     ) : (
       <div className="w-full h-[250px] min-w-0">{children}</div>
     )}
-  </div>
+  </Card>
 );
 
 // --- Loading Skeleton / Error / Financial Restricted ---
 export const AnalyticsSkeleton: React.FC = () => (
   <div className="space-y-5 animate-pulse" aria-label="Loading analytics">
-    <div className="h-24 bg-white rounded-xl border border-slate-200" />
+    <Card className="block h-24 gap-0 py-0 overflow-visible" />
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="h-28 bg-white rounded-xl border border-slate-200" />
+        <Card key={i} className="block h-28 gap-0 py-0 overflow-visible" />
       ))}
     </div>
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div className="h-72 bg-white rounded-xl border border-slate-200" />
-      <div className="h-72 bg-white rounded-xl border border-slate-200" />
+      <Card className="block h-72 gap-0 py-0 overflow-visible" />
+      <Card className="block h-72 gap-0 py-0 overflow-visible" />
     </div>
   </div>
 );
@@ -644,41 +630,47 @@ export const AnalyticsErrorState: React.FC<{
   message: string;
   onRetry: () => void;
 }> = ({ message, onRetry }) => (
-  <div className="bg-white rounded-xl border border-rose-200 p-8 text-center space-y-3">
-    <div className="w-11 h-11 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
-      <AlertCircle className="w-6 h-6" />
-    </div>
-    <h3 className="text-base font-bold text-slate-900">Unable to load analytics report</h3>
-    <p className="text-xs text-slate-600 max-w-md mx-auto">{message}</p>
-    <button
+  <Empty className="bg-card rounded-xl border border-destructive/30">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<AlertCircle />
+</EmptyMedia>
+<EmptyTitle>Unable to load analytics report</EmptyTitle>
+<EmptyDescription>{message}</EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
       type="button"
       onClick={onRetry}
-      className="px-4 py-2 rounded-lg bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold cursor-pointer transition-colors"
     >
       Retry Loading
-    </button>
-  </div>
+    </Button>
+</EmptyContent>
+</Empty>
 );
 
 export const FinancialRestrictedNotice: React.FC<{
   onBack: () => void;
 }> = ({ onBack }) => (
-  <div className="bg-white rounded-xl border border-amber-200 p-8 text-center space-y-3">
-    <div className="w-11 h-11 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
-      <Lock className="w-6 h-6" />
-    </div>
-    <h3 className="text-base font-bold text-slate-900">Sensitive Financial Access Required</h3>
-    <p className="text-xs text-slate-600 max-w-md mx-auto">
+  <Empty className="bg-card rounded-xl border border-warning/30">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Lock />
+</EmptyMedia>
+<EmptyTitle>Sensitive Financial Access Required</EmptyTitle>
+<EmptyDescription>
       Your employee account does not have the Financial Analytics permission required to view Net Profit, Platform Commission, or Payment Ledger details. Contact a Super Admin to grant access.
-    </p>
-    <button
+    </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
       type="button"
       onClick={onBack}
-      className="px-4 py-2 rounded-lg bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold cursor-pointer transition-colors"
     >
       Return to Analytics Hub
-    </button>
-  </div>
+    </Button>
+</EmptyContent>
+</Empty>
 );
 
 // --- Entity Detail Inspector Modal (Order / Seller / Customer / Product / Transaction) ---
@@ -696,81 +688,76 @@ export const EntityInspectorModal: React.FC<{
   const d = entity.data || {};
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={entity.title}
-        className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full max-h-[85vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className="block sm:max-w-lg max-h-[85vh] overflow-y-auto p-5 sm:p-6 space-y-4"
       >
-        <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+        <div className="flex items-start justify-between gap-3 pb-3 border-b border-border">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#008080]">
+            <span className="text-2xs font-semibold uppercase tracking-wider text-primary">
               {entity.type} Details
             </span>
-            <h3 className="text-lg font-bold text-slate-900 mt-0.5">{entity.title}</h3>
+            <DialogTitle className="text-lg font-bold text-foreground mt-0.5">{entity.title}</DialogTitle>
           </div>
-          <button
+          <Button
             type="button"
             onClick={onClose}
             aria-label="Close detail modal"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            variant="ghost" size="icon-sm"
           >
-            <X className="w-4 h-4" />
-          </button>
+            <X />
+          </Button>
         </div>
 
         {entity.type === 'order' && (
           <div className="space-y-3 text-xs">
-            <div className="grid grid-cols-2 gap-3 bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+            <div className="grid grid-cols-2 gap-3 bg-muted rounded-xl p-3 border border-border">
               <div>
-                <span className="text-slate-500 block">Order ID</span>
-                <span className="font-mono font-bold text-slate-900">{d.id || d.orderId}</span>
+                <span className="text-muted-foreground block">Order ID</span>
+                <span className="font-mono font-bold text-foreground">{d.id || d.orderId}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">Order Segment</span>
-                <span className="font-semibold text-slate-900 capitalize">{d.order_segment || d.orderType || 'retail'}</span>
+                <span className="text-muted-foreground block">Order Segment</span>
+                <span className="font-semibold text-foreground capitalize">{d.order_segment || d.orderType || 'retail'}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">Customer</span>
-                <span className="font-semibold text-slate-900">{d.buyer_name || d.customerName}</span>
+                <span className="text-muted-foreground block">Customer</span>
+                <span className="font-semibold text-foreground">{d.buyer_name || d.customerName}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">Total Amount</span>
-                <span className="font-bold text-[#008080] tabular-nums">{formatBdt(d.total_amount ?? d.orderAmount)}</span>
+                <span className="text-muted-foreground block">Total Amount</span>
+                <span className="font-bold text-primary tabular-nums">{formatBdt(d.total_amount ?? d.orderAmount)}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">Payment Status</span>
-                <span className="font-semibold text-slate-800">{d.payment_status || d.paymentStatus || '—'}</span>
+                <span className="text-muted-foreground block">Payment Status</span>
+                <span className="font-semibold text-foreground">{d.payment_status || d.paymentStatus || '—'}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">Order Status</span>
-                <span className="font-semibold text-slate-800 capitalize">{d.status || d.orderStatus || '—'}</span>
+                <span className="text-muted-foreground block">Order Status</span>
+                <span className="font-semibold text-foreground capitalize">{d.status || d.orderStatus || '—'}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">District</span>
-                <span className="font-semibold text-slate-800">{d.buyer_district || 'Dhaka'}</span>
+                <span className="text-muted-foreground block">District</span>
+                <span className="font-semibold text-foreground">{d.buyer_district || 'Dhaka'}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">Courier</span>
-                <span className="font-semibold text-slate-800">{d.courier_dispatch?.provider || d.delivery_partner || 'Unassigned'}</span>
+                <span className="text-muted-foreground block">Courier</span>
+                <span className="font-semibold text-foreground">{d.courier_dispatch?.provider || d.delivery_partner || 'Unassigned'}</span>
               </div>
             </div>
             {Array.isArray(d.items) && d.items.length > 0 && (
               <div>
-                <h4 className="font-bold text-slate-800 mb-2">Line Items</h4>
-                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                <h4 className="font-bold text-foreground mb-2">Line Items</h4>
+                <div className="divide-y divide-border border border-border rounded-xl overflow-hidden">
                   {d.items.map((it: any, idx: number) => (
-                    <div key={`inspector-item-${it.product_id || 'item'}-${idx}`} className="px-3 py-2 flex items-center justify-between gap-2 bg-white">
+                    <div key={`inspector-item-${it.product_id || 'item'}-${idx}`} className="px-3 py-2 flex items-center justify-between gap-2 bg-card">
                       <div className="min-w-0">
-                        <p className="font-semibold text-slate-800 truncate">{it.title}</p>
-                        <p className="text-[11px] text-slate-500">Qty: {it.quantity}</p>
+                        <p className="font-semibold text-foreground truncate">{it.title}</p>
+                        <p className="text-2xs text-muted-foreground">Qty: {it.quantity}</p>
                       </div>
-                      <span className="font-semibold text-slate-900 tabular-nums">
+                      <span className="font-semibold text-foreground tabular-nums">
                         {formatBdt(Number(it.price || 0) * Number(it.quantity || 0))}
                       </span>
                     </div>
@@ -782,186 +769,186 @@ export const EntityInspectorModal: React.FC<{
         )}
 
         {entity.type === 'seller' && (
-          <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 rounded-xl p-4 border border-slate-200/70">
+          <div className="grid grid-cols-2 gap-3 text-xs bg-muted rounded-xl p-4 border border-border">
             <div>
-              <span className="text-slate-500 block">Shop / Business Name</span>
-              <span className="font-bold text-slate-900">{d.sellerName}</span>
+              <span className="text-muted-foreground block">Shop / Business Name</span>
+              <span className="font-bold text-foreground">{d.sellerName}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Seller Type</span>
-              <span className="font-semibold text-slate-900">{d.sellerType}</span>
+              <span className="text-muted-foreground block">Seller Type</span>
+              <span className="font-semibold text-foreground">{d.sellerType}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Shop ID</span>
-              <span className="font-mono text-slate-800">{d.shopId || d.sellerId}</span>
+              <span className="text-muted-foreground block">Shop ID</span>
+              <span className="font-mono text-foreground">{d.shopId || d.sellerId}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Verification Status</span>
-              <span className="font-semibold capitalize text-slate-900">{d.verificationStatus}</span>
+              <span className="text-muted-foreground block">Verification Status</span>
+              <span className="font-semibold capitalize text-foreground">{d.verificationStatus}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Owner / Contact</span>
-              <span className="font-semibold text-slate-800">{d.ownerName || '—'}</span>
+              <span className="text-muted-foreground block">Owner / Contact</span>
+              <span className="font-semibold text-foreground">{d.ownerName || '—'}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Email</span>
-              <span className="text-slate-800 break-all">{d.email || '—'}</span>
+              <span className="text-muted-foreground block">Email</span>
+              <span className="text-foreground break-all">{d.email || '—'}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Orders (Period)</span>
-              <span className="font-bold text-slate-900 tabular-nums">{formatNumber(d.totalOrders)}</span>
+              <span className="text-muted-foreground block">Orders (Period)</span>
+              <span className="font-bold text-foreground tabular-nums">{formatNumber(d.totalOrders)}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Sales (Period)</span>
-              <span className="font-bold text-[#008080] tabular-nums">{formatBdt(d.totalSales)}</span>
+              <span className="text-muted-foreground block">Sales (Period)</span>
+              <span className="font-bold text-primary tabular-nums">{formatBdt(d.totalSales)}</span>
             </div>
             {d.platformCommission !== null && d.platformCommission !== undefined && (
               <div>
-                <span className="text-slate-500 block">Platform Commission</span>
-                <span className="font-bold text-slate-900 tabular-nums">{formatBdt(d.platformCommission)}</span>
+                <span className="text-muted-foreground block">Platform Commission</span>
+                <span className="font-bold text-foreground tabular-nums">{formatBdt(d.platformCommission)}</span>
               </div>
             )}
             <div>
-              <span className="text-slate-500 block">Account Status</span>
-              <span className="font-semibold capitalize text-slate-900">{d.sellerStatus}</span>
+              <span className="text-muted-foreground block">Account Status</span>
+              <span className="font-semibold capitalize text-foreground">{d.sellerStatus}</span>
             </div>
           </div>
         )}
 
         {entity.type === 'customer' && (
-          <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 rounded-xl p-4 border border-slate-200/70">
+          <div className="grid grid-cols-2 gap-3 text-xs bg-muted rounded-xl p-4 border border-border">
             <div>
-              <span className="text-slate-500 block">Customer Name</span>
-              <span className="font-bold text-slate-900">{d.customerName}</span>
+              <span className="text-muted-foreground block">Customer Name</span>
+              <span className="font-bold text-foreground">{d.customerName}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Customer ID</span>
-              <span className="font-mono text-slate-800">{d.customerCode || d.customerId}</span>
+              <span className="text-muted-foreground block">Customer ID</span>
+              <span className="font-mono text-foreground">{d.customerCode || d.customerId}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Email</span>
-              <span className="text-slate-800 break-all">{d.email || '—'}</span>
+              <span className="text-muted-foreground block">Email</span>
+              <span className="text-foreground break-all">{d.email || '—'}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Phone</span>
-              <span className="font-mono text-slate-800">{d.phone || '—'}</span>
+              <span className="text-muted-foreground block">Phone</span>
+              <span className="font-mono text-foreground">{d.phone || '—'}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Registered Date</span>
-              <span className="tabular-nums text-slate-800">{d.registrationDate || '—'}</span>
+              <span className="text-muted-foreground block">Registered Date</span>
+              <span className="tabular-nums text-foreground">{d.registrationDate || '—'}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Last Order Date</span>
-              <span className="tabular-nums text-slate-800">{d.lastOrderDate || '—'}</span>
+              <span className="text-muted-foreground block">Last Order Date</span>
+              <span className="tabular-nums text-foreground">{d.lastOrderDate || '—'}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Orders (Period / Lifetime)</span>
-              <span className="font-bold tabular-nums text-slate-900">
+              <span className="text-muted-foreground block">Orders (Period / Lifetime)</span>
+              <span className="font-bold tabular-nums text-foreground">
                 {formatNumber(d.totalOrders)} / {formatNumber(d.lifetimeOrders)}
               </span>
             </div>
             <div>
-              <span className="text-slate-500 block">Total Purchase</span>
-              <span className="font-bold text-[#008080] tabular-nums">{formatBdt(d.totalPurchase)}</span>
+              <span className="text-muted-foreground block">Total Purchase</span>
+              <span className="font-bold text-primary tabular-nums">{formatBdt(d.totalPurchase)}</span>
             </div>
           </div>
         )}
 
         {entity.type === 'product' && (
           <div className="space-y-3 text-xs">
-            <div className="flex items-center gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200/70">
+            <div className="flex items-center gap-3 bg-muted p-3 rounded-xl border border-border">
               {d.productImage ? (
                 <img
                   src={d.productImage}
                   alt={d.productName}
-                  className="w-14 h-14 rounded-lg object-cover border border-slate-200 shrink-0"
+                  className="w-14 h-14 rounded-lg object-cover border border-border shrink-0"
                 />
               ) : (
-                <div className="w-14 h-14 rounded-lg bg-slate-200 flex items-center justify-center text-slate-500 shrink-0">
+                <div className="w-14 h-14 rounded-lg bg-accent flex items-center justify-center text-muted-foreground shrink-0">
                   <Package className="w-6 h-6" />
                 </div>
               )}
               <div className="min-w-0">
-                <p className="font-bold text-slate-900 text-sm">{d.productName}</p>
-                <p className="text-slate-500 mt-0.5">
+                <p className="font-bold text-foreground text-sm">{d.productName}</p>
+                <p className="text-muted-foreground mt-0.5">
                   {d.category} · {d.productType} · {d.sellerName}
                 </p>
               </div>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-muted rounded-xl p-3 border border-border">
               <div>
-                <span className="text-slate-500 block">Unit Price</span>
-                <span className="font-bold tabular-nums text-slate-900">{formatBdt(d.price)}</span>
+                <span className="text-muted-foreground block">Unit Price</span>
+                <span className="font-bold tabular-nums text-foreground">{formatBdt(d.price)}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">Stock</span>
-                <span className="font-bold tabular-nums text-slate-900">{formatNumber(d.stock)}</span>
+                <span className="text-muted-foreground block">Stock</span>
+                <span className="font-bold tabular-nums text-foreground">{formatNumber(d.stock)}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">Product Views</span>
-                <span className="font-bold tabular-nums text-slate-900">{formatNumber(d.viewsCount)}</span>
+                <span className="text-muted-foreground block">Product Views</span>
+                <span className="font-bold tabular-nums text-foreground">{formatNumber(d.viewsCount)}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">Units Sold</span>
-                <span className="font-bold tabular-nums text-slate-900">{formatNumber(d.totalUnitsSold)}</span>
+                <span className="text-muted-foreground block">Units Sold</span>
+                <span className="font-bold tabular-nums text-foreground">{formatNumber(d.totalUnitsSold)}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">Total Sales</span>
-                <span className="font-bold tabular-nums text-[#008080]">{formatBdt(d.totalSales)}</span>
+                <span className="text-muted-foreground block">Total Sales</span>
+                <span className="font-bold tabular-nums text-primary">{formatBdt(d.totalSales)}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">Conversion Rate</span>
-                <span className="font-bold tabular-nums text-slate-900">{Number(d.conversionRate || 0).toFixed(1)}%</span>
+                <span className="text-muted-foreground block">Conversion Rate</span>
+                <span className="font-bold tabular-nums text-foreground">{Number(d.conversionRate || 0).toFixed(1)}%</span>
               </div>
             </div>
           </div>
         )}
 
         {entity.type === 'transaction' && (
-          <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 rounded-xl p-4 border border-slate-200/70">
+          <div className="grid grid-cols-2 gap-3 text-xs bg-muted rounded-xl p-4 border border-border">
             <div>
-              <span className="text-slate-500 block">Transaction ID</span>
-              <span className="font-mono font-bold text-slate-900">{d.transactionId}</span>
+              <span className="text-muted-foreground block">Transaction ID</span>
+              <span className="font-mono font-bold text-foreground">{d.transactionId}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Order ID</span>
-              <span className="font-mono font-semibold text-[#008080]">{d.orderId}</span>
+              <span className="text-muted-foreground block">Order ID</span>
+              <span className="font-mono font-semibold text-primary">{d.orderId}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Customer</span>
-              <span className="font-semibold text-slate-900">{d.customerName}</span>
+              <span className="text-muted-foreground block">Customer</span>
+              <span className="font-semibold text-foreground">{d.customerName}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Payment Method</span>
-              <span className="font-semibold text-slate-900">{d.paymentMethod}</span>
+              <span className="text-muted-foreground block">Payment Method</span>
+              <span className="font-semibold text-foreground">{d.paymentMethod}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Payment Amount</span>
-              <span className="font-bold text-[#008080] tabular-nums">{formatBdt(d.paymentAmount)}</span>
+              <span className="text-muted-foreground block">Payment Amount</span>
+              <span className="font-bold text-primary tabular-nums">{formatBdt(d.paymentAmount)}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Due Amount</span>
-              <span className="font-semibold tabular-nums text-slate-900">{formatBdt(d.dueAmount)}</span>
+              <span className="text-muted-foreground block">Due Amount</span>
+              <span className="font-semibold tabular-nums text-foreground">{formatBdt(d.dueAmount)}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Sender Number</span>
-              <span className="font-mono text-slate-800">{d.senderNumber || '—'}</span>
+              <span className="text-muted-foreground block">Sender Number</span>
+              <span className="font-mono text-foreground">{d.senderNumber || '—'}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Payment Status</span>
-              <span className="font-semibold capitalize text-slate-900">{d.paymentStatus}</span>
+              <span className="text-muted-foreground block">Payment Status</span>
+              <span className="font-semibold capitalize text-foreground">{d.paymentStatus}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Payment Date</span>
-              <span className="tabular-nums text-slate-800">{d.paymentDate || '—'}</span>
+              <span className="text-muted-foreground block">Payment Date</span>
+              <span className="tabular-nums text-foreground">{d.paymentDate || '—'}</span>
             </div>
             <div>
-              <span className="text-slate-500 block">Verified By</span>
-              <span className="text-slate-800">{d.verifiedBy || '—'}</span>
+              <span className="text-muted-foreground block">Verified By</span>
+              <span className="text-foreground">{d.verifiedBy || '—'}</span>
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

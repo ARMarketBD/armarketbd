@@ -26,6 +26,11 @@ import {
   makeModulePermKey,
   RbacCategoryKey,
 } from '../../../utils/rbacCatalog';
+import { Input } from '../../ui/input';
+import { Button } from '../../ui/button';
+import { Checkbox } from '../../ui/checkbox';
+import { Badge } from '../../ui/badge';
+import { Card } from '../../ui/card';
 
 interface PermissionMatrixBaseProps {
   readOnly?: boolean;
@@ -221,83 +226,83 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
     if (!tag) return null;
     if (tag === 'from-role') {
       return (
-        <span className="ml-1 px-1 py-0.2 rounded text-[9px] font-bold bg-teal-50 text-[#008080] border border-[#008080]/20">
+        <Badge variant="soft" className="ml-1">
           Role
-        </span>
+        </Badge>
       );
     }
     if (tag === 'extra-grant') {
       return (
-        <span className="ml-1 px-1 py-0.2 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+        <Badge variant="success" className="ml-1">
           +Extra
-        </span>
+        </Badge>
       );
     }
     return (
-      <span className="ml-1 px-1 py-0.2 rounded text-[9px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+      <Badge variant="destructive" className="ml-1">
         Revoked
-      </span>
+      </Badge>
     );
   };
 
   return (
     <div className="space-y-3">
       {/* Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-muted p-3 rounded-xl border border-border">
         <div className="relative flex-1">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-          <input
+          <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-2.5" />
+          <Input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search any of 35 modules, 31 Overview cards, or 10 Analytics modules..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/20"
+            className="pl-8"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          <button
+          <Button
             type="button"
             onClick={() => toggleAllCategories(true)}
-            className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 cursor-pointer"
+            variant="outline" size="sm"
           >
             Expand All
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={() => toggleAllCategories(false)}
-            className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 cursor-pointer"
+            variant="outline" size="sm"
           >
             Collapse All
-          </button>
+          </Button>
           {!readOnly && (
             <>
-              <button
+              <Button
                 type="button"
                 onClick={() => applyBatchKeys(ALL_GRANULAR_PERMISSION_KEYS, true)}
-                className="px-2.5 py-1.5 text-[11px] font-bold text-[#008080] bg-teal-50 border border-[#008080]/30 rounded-lg hover:bg-teal-100 cursor-pointer flex items-center gap-1"
+                variant="outline" size="sm"
               >
-                <CheckSquare className="w-3.5 h-3.5" />
+                <CheckSquare data-icon="inline-start" />
                 Select All
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={() => applyBatchKeys(ALL_GRANULAR_PERMISSION_KEYS, false)}
-                className="px-2.5 py-1.5 text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 cursor-pointer flex items-center gap-1"
+                variant="destructive" size="sm"
               >
-                <Square className="w-3.5 h-3.5" />
+                <Square data-icon="inline-start" />
                 Clear All
-              </button>
+              </Button>
               {props.mode === 'employee' && (
-                <button
+                <Button
                   type="button"
                   onClick={() => props.onChangeOverrides([], [])}
-                  className="px-2.5 py-1.5 text-[11px] font-bold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 cursor-pointer flex items-center gap-1"
+                  variant="outline" size="sm"
                   title="Reset individual overrides back to assigned role defaults"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw data-icon="inline-start" />
                   Reset Overrides
-                </button>
+                </Button>
               )}
             </>
           )}
@@ -305,21 +310,21 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
       </div>
 
       {/* Permission Count Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-2xs text-muted-foreground">
         <span className="font-semibold">
           Active Granular Permissions:{' '}
-          <span className="text-[#008080] font-black">{effectiveSelectedSet.size}</span> /{' '}
+          <span className="text-primary font-bold">{effectiveSelectedSet.size}</span> /{' '}
           {ALL_GRANULAR_PERMISSION_KEYS.length}
         </span>
         {props.mode === 'employee' && (
-          <div className="flex items-center gap-2 text-[10px]">
-            <span className="px-1.5 py-0.5 rounded bg-teal-50 text-[#008080] border border-[#008080]/20 font-bold">
+          <div className="flex items-center gap-2 text-2xs">
+            <span className="px-1.5 py-0.5 rounded bg-primary/8 text-primary border border-primary/20 font-bold">
               Role Default
             </span>
-            <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+            <span className="px-1.5 py-0.5 rounded bg-success/8 text-success border border-success/30 font-bold">
               +Extra Grant ({normalizedAddSet.size})
             </span>
-            <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">
+            <span className="px-1.5 py-0.5 rounded bg-destructive/8 text-destructive border border-destructive/30 font-bold">
               Revoked ({normalizedRevokeSet.size})
             </span>
           </div>
@@ -331,43 +336,43 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
         {filteredCategories.map((cat) => {
           const isCatExpanded = expandedCategories[cat.key];
           return (
-            <div key={cat.key} className="border border-slate-200 rounded-xl bg-white overflow-hidden shadow-2xs">
-              <button
+            <Card key={cat.key} className="block overflow-hidden gap-0 py-0">
+              <Button variant="plain" size="plain"
                 type="button"
                 onClick={() =>
                   setExpandedCategories((prev) => ({ ...prev, [cat.key]: !prev[cat.key] }))
                 }
-                className="w-full px-4 py-2.5 bg-slate-50/90 border-b border-slate-200 flex items-center justify-between text-left hover:bg-slate-100/70 transition-colors cursor-pointer"
+                className="w-full px-4 py-2.5 bg-muted border-b border-border flex items-center justify-between text-left hover:bg-muted transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-2">
                   {isCatExpanded ? (
-                    <ChevronDown className="w-4 h-4 text-[#008080]" />
+                    <ChevronDown className="w-4 h-4 text-primary" />
                   ) : (
-                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                    <ChevronRight className="w-4 h-4 text-muted-foreground" />
                   )}
-                  <Shield className="w-3.5 h-3.5 text-[#008080]" />
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-800">
+                  <Shield className="w-3.5 h-3.5 text-primary" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-foreground">
                     {cat.label}
                   </span>
-                  <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-white text-slate-600 border border-slate-200">
+                  <Badge variant="outline" >
                     {cat.modules.length} modules
-                  </span>
+                  </Badge>
                 </div>
-              </button>
+              </Button>
 
               {isCatExpanded && (
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-border">
                   {cat.modules.map((mod) => {
                     // Special Granular Module 1: Dashboard Overview (31 Cards + separate Export CSV)
                     if (mod.key === 'overview') {
                       return (
-                        <div key={mod.key} className="p-4 bg-teal-50/20 space-y-3">
+                        <div key={mod.key} className="p-4 bg-primary/4 space-y-3">
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <LayoutDashboard className="w-4 h-4 text-[#008080]" />
+                              <LayoutDashboard className="w-4 h-4 text-primary" />
                               <div>
-                                <h4 className="text-xs font-bold text-slate-900">{mod.label}</h4>
-                                <p className="text-[11px] text-slate-500">
+                                <h4 className="text-xs font-bold text-foreground">{mod.label}</h4>
+                                <p className="text-2xs text-muted-foreground">
                                   Control each of the 31 overview cards independently ({overviewSelectedCount}/31 selected)
                                 </p>
                               </div>
@@ -375,40 +380,33 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
 
                             <div className="flex flex-wrap items-center gap-3">
                               {/* Master Checkbox: Full Dashboard Overview Access (Cards Only) */}
-                              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-[#008080]/30 text-xs font-bold text-[#008080] cursor-pointer shadow-2xs">
-                                <input
-                                  type="checkbox"
+                              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-card border border-primary/30 text-xs font-bold text-primary cursor-pointer shadow-2xs">
+                                <Checkbox
                                   disabled={readOnly}
-                                  checked={allOverviewCardsChecked}
-                                  ref={(el) => {
-                                    if (el) el.indeterminate = someOverviewCardsChecked;
-                                  }}
-                                  onChange={() => applyBatchKeys(OVERVIEW_VIEW_KEYS, !allOverviewCardsChecked)}
-                                  className="w-3.5 h-3.5 accent-[#008080] rounded cursor-pointer"
+                                  checked={someOverviewCardsChecked ? 'indeterminate' : allOverviewCardsChecked}
+                                  onCheckedChange={() => applyBatchKeys(OVERVIEW_VIEW_KEYS, !allOverviewCardsChecked)}
                                 />
                                 <span>Full Dashboard Overview Access</span>
                               </label>
 
                               {/* Separate standalone Export CSV Checkbox */}
-                              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">
-                                <input
-                                  type="checkbox"
+                              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-card border border-border text-xs font-semibold text-foreground cursor-pointer">
+                                <Checkbox
                                   disabled={readOnly}
                                   checked={isKeyChecked(OVERVIEW_EXPORT_CSV_KEY)}
-                                  onChange={() => toggleSingleKey(OVERVIEW_EXPORT_CSV_KEY)}
-                                  className="w-3.5 h-3.5 accent-[#008080] rounded cursor-pointer"
+                                  onCheckedChange={() => toggleSingleKey(OVERVIEW_EXPORT_CSV_KEY)}
                                 />
                                 <span>Export CSV</span>
                                 {renderBadge(OVERVIEW_EXPORT_CSV_KEY)}
                               </label>
 
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => setOverviewCardsExpanded((p) => !p)}
-                                className="text-[11px] font-bold text-[#008080] hover:underline cursor-pointer"
+                                variant="link" size="sm"
                               >
                                 {overviewCardsExpanded ? 'Hide 31 Cards' : 'Show 31 Cards'}
-                              </button>
+                              </Button>
                             </div>
                           </div>
 
@@ -424,32 +422,30 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                                 );
                                 if (items.length === 0) return null;
                                 return (
-                                  <div
+                                  <Card
                                     key={grp.group}
-                                    className="bg-white rounded-xl border border-slate-200 p-3 space-y-2"
+                                    className="block p-3 space-y-2 gap-0 overflow-visible"
                                   >
-                                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                                    <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                                       {grp.title}
                                     </p>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                       {items.map((card) => (
                                         <label
                                           key={card.key}
-                                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-100 hover:border-[#008080]/40 hover:bg-teal-50/30 text-xs text-slate-700 cursor-pointer transition-colors"
+                                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-border hover:border-primary/40 hover:bg-primary/4 text-xs text-foreground cursor-pointer transition-colors"
                                         >
-                                          <input
-                                            type="checkbox"
+                                          <Checkbox
                                             disabled={readOnly}
                                             checked={isKeyChecked(card.key)}
-                                            onChange={() => toggleSingleKey(card.key)}
-                                            className="w-3.5 h-3.5 accent-[#008080] rounded cursor-pointer shrink-0"
+                                            onCheckedChange={() => toggleSingleKey(card.key)}
                                           />
                                           <span className="truncate font-medium">{card.label}</span>
                                           {renderBadge(card.key)}
                                         </label>
                                       ))}
                                     </div>
-                                  </div>
+                                  </Card>
                                 );
                               })}
                             </div>
@@ -467,13 +463,13 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                           mod.label.toLowerCase().includes(normalizedQuery)
                       );
                       return (
-                        <div key={mod.key} className="p-4 bg-slate-50/40 space-y-3">
+                        <div key={mod.key} className="p-4 bg-muted/50 space-y-3">
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <BarChart3 className="w-4 h-4 text-[#008080]" />
+                              <BarChart3 className="w-4 h-4 text-primary" />
                               <div>
-                                <h4 className="text-xs font-bold text-slate-900">{mod.label}</h4>
-                                <p className="text-[11px] text-slate-500">
+                                <h4 className="text-xs font-bold text-foreground">{mod.label}</h4>
+                                <p className="text-2xs text-muted-foreground">
                                   Control each of the 10 analytics modules independently ({analyticsSelectedCount}/10 selected)
                                 </p>
                               </div>
@@ -481,71 +477,62 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
 
                             <div className="flex flex-wrap items-center gap-3">
                               {/* Master Checkbox: Full Analytics & Reports Access (Modules Only) */}
-                              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-[#008080]/30 text-xs font-bold text-[#008080] cursor-pointer shadow-2xs">
-                                <input
-                                  type="checkbox"
+                              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-card border border-primary/30 text-xs font-bold text-primary cursor-pointer shadow-2xs">
+                                <Checkbox
                                   disabled={readOnly}
-                                  checked={allAnalyticsModulesChecked}
-                                  ref={(el) => {
-                                    if (el) el.indeterminate = someAnalyticsModulesChecked;
-                                  }}
-                                  onChange={() =>
+                                  checked={someAnalyticsModulesChecked ? 'indeterminate' : allAnalyticsModulesChecked}
+                                  onCheckedChange={() =>
                                     applyBatchKeys(ANALYTICS_VIEW_KEYS, !allAnalyticsModulesChecked)
                                   }
-                                  className="w-3.5 h-3.5 accent-[#008080] rounded cursor-pointer"
                                 />
                                 <span>Full Analytics & Reports Access</span>
                               </label>
 
                               {/* Separate standalone Export CSV Checkbox */}
-                              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">
-                                <input
-                                  type="checkbox"
+                              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-card border border-border text-xs font-semibold text-foreground cursor-pointer">
+                                <Checkbox
                                   disabled={readOnly}
                                   checked={isKeyChecked(ANALYTICS_EXPORT_CSV_KEY)}
-                                  onChange={() => toggleSingleKey(ANALYTICS_EXPORT_CSV_KEY)}
-                                  className="w-3.5 h-3.5 accent-[#008080] rounded cursor-pointer"
+                                  onCheckedChange={() => toggleSingleKey(ANALYTICS_EXPORT_CSV_KEY)}
                                 />
                                 <span>Export CSV</span>
                                 {renderBadge(ANALYTICS_EXPORT_CSV_KEY)}
                               </label>
 
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => setAnalyticsModulesExpanded((p) => !p)}
-                                className="text-[11px] font-bold text-[#008080] hover:underline cursor-pointer"
+                                variant="link" size="sm"
                               >
                                 {analyticsModulesExpanded ? 'Hide 10 Modules' : 'Show 10 Modules'}
-                              </button>
+                              </Button>
                             </div>
                           </div>
 
                           {analyticsModulesExpanded && (
-                            <div className="bg-white rounded-xl border border-slate-200 p-3">
+                            <Card className="block p-3 gap-0 overflow-visible">
                               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                 {items.map((aMod) => (
                                   <label
                                     key={aMod.key}
-                                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-100 hover:border-[#008080]/40 hover:bg-teal-50/30 text-xs text-slate-700 cursor-pointer transition-colors"
+                                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-border hover:border-primary/40 hover:bg-primary/4 text-xs text-foreground cursor-pointer transition-colors"
                                   >
-                                    <input
-                                      type="checkbox"
+                                    <Checkbox
                                       disabled={readOnly}
                                       checked={isKeyChecked(aMod.key)}
-                                      onChange={() => toggleSingleKey(aMod.key)}
-                                      className="w-3.5 h-3.5 accent-[#008080] rounded cursor-pointer shrink-0"
+                                      onCheckedChange={() => toggleSingleKey(aMod.key)}
                                     />
                                     <span className="truncate font-medium">{aMod.label}</span>
                                     {aMod.isFinancial && (
-                                      <span className="px-1 py-0.2 rounded text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                                      <Badge variant="warning" className="shrink-0">
                                         Financial
-                                      </span>
+                                      </Badge>
                                     )}
                                     {renderBadge(aMod.key)}
                                   </label>
                                 ))}
                               </div>
-                            </div>
+                            </Card>
                           )}
                         </div>
                       );
@@ -560,66 +547,59 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                           mod.label.toLowerCase().includes(normalizedQuery)
                       );
                       return (
-                        <div key={mod.key} className="p-4 bg-teal-50/15 space-y-3">
+                        <div key={mod.key} className="p-4 bg-primary/4 space-y-3">
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <Shield className="w-4 h-4 text-[#008080]" />
+                              <Shield className="w-4 h-4 text-primary" />
                               <div>
-                                <h4 className="text-xs font-bold text-slate-900">{mod.label}</h4>
-                                <p className="text-[11px] text-slate-500">
+                                <h4 className="text-xs font-bold text-foreground">{mod.label}</h4>
+                                <p className="text-2xs text-muted-foreground">
                                   Control all 15 deduction, penalty, invoice, and reversal permissions independently ({deductionSelectedCount}/15 selected)
                                 </p>
                               </div>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-3">
-                              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-[#008080]/30 text-xs font-bold text-[#008080] cursor-pointer shadow-2xs">
-                                <input
-                                  type="checkbox"
+                              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-card border border-primary/30 text-xs font-bold text-primary cursor-pointer shadow-2xs">
+                                <Checkbox
                                   disabled={readOnly}
-                                  checked={allDeductionPermsChecked}
-                                  ref={(el) => {
-                                    if (el) el.indeterminate = someDeductionPermsChecked;
-                                  }}
-                                  onChange={() =>
+                                  checked={someDeductionPermsChecked ? 'indeterminate' : allDeductionPermsChecked}
+                                  onCheckedChange={() =>
                                     applyBatchKeys(DEDUCTION_PERMISSION_KEYS, !allDeductionPermsChecked)
                                   }
-                                  className="w-3.5 h-3.5 accent-[#008080] rounded cursor-pointer"
                                 />
                                 <span>Full Deduction Management Access</span>
                               </label>
 
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => setDeductionPermsExpanded((p) => !p)}
-                                className="text-[11px] font-bold text-[#008080] hover:underline cursor-pointer"
+                                variant="link" size="sm"
                               >
                                 {deductionPermsExpanded ? 'Hide 15 Permissions' : 'Show 15 Permissions'}
-                              </button>
+                              </Button>
                             </div>
                           </div>
 
                           {deductionPermsExpanded && (
-                            <div className="bg-white rounded-xl border border-slate-200 p-3">
+                            <Card className="block p-3 gap-0 overflow-visible">
                               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                 {items.map((perm) => (
                                   <label
                                     key={perm.key}
-                                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-100 hover:border-[#008080]/40 hover:bg-teal-50/30 text-xs text-slate-700 cursor-pointer transition-colors"
+                                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-border hover:border-primary/40 hover:bg-primary/4 text-xs text-foreground cursor-pointer transition-colors"
                                   >
-                                    <input
-                                      type="checkbox"
+                                    <Checkbox
                                       disabled={readOnly}
                                       checked={isKeyChecked(perm.key)}
-                                      onChange={() => toggleSingleKey(perm.key)}
-                                      className="w-3.5 h-3.5 accent-[#008080] rounded cursor-pointer shrink-0"
+                                      onCheckedChange={() => toggleSingleKey(perm.key)}
                                     />
                                     <span className="truncate font-medium">{perm.label}</span>
                                     {renderBadge(perm.key)}
                                   </label>
                                 ))}
                               </div>
-                            </div>
+                            </Card>
                           )}
                         </div>
                       );
@@ -629,10 +609,10 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                     return (
                       <div
                         key={mod.key}
-                        className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/70 transition-colors"
+                        className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-muted transition-colors"
                       >
                         <div className="min-w-[200px]">
-                          <span className="text-xs font-bold text-slate-800">{mod.label}</span>
+                          <span className="text-xs font-bold text-foreground">{mod.label}</span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                           {mod.actions.map((act) => {
@@ -640,14 +620,12 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                             return (
                               <label
                                 key={permKey}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-[#008080]/40 text-xs font-medium text-slate-700 cursor-pointer select-none"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-card border border-border hover:border-primary/40 text-xs font-medium text-foreground cursor-pointer select-none"
                               >
-                                <input
-                                  type="checkbox"
+                                <Checkbox
                                   disabled={readOnly}
                                   checked={isKeyChecked(permKey)}
-                                  onChange={() => toggleSingleKey(permKey)}
-                                  className="w-3.5 h-3.5 accent-[#008080] rounded cursor-pointer"
+                                  onCheckedChange={() => toggleSingleKey(permKey)}
                                 />
                                 <span>{RBAC_ACTION_LABELS[act]}</span>
                                 {renderBadge(permKey)}
@@ -660,7 +638,7 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = (props) => {
                   })}
                 </div>
               )}
-            </div>
+            </Card>
           );
         })}
       </div>

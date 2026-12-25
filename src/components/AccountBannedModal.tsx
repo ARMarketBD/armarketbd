@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Ban, CalendarClock, Clock, Lock, LogOut, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { isProtectedSuperAdminSubject } from '../utils/rbacCatalog';
+import { Button } from './ui/button';
+import { AlertDialog, AlertDialogContent, AlertDialogTitle } from './ui/alert-dialog';
+import { cn } from '../lib/utils';
 
 function formatCountdown(targetIso: string | null | undefined, nowMs: number): {
   expired: boolean;
@@ -87,24 +90,18 @@ export const AccountBannedModal: React.FC = () => {
   const isBan = isBannedBlocked;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="account-banned-title"
-      data-testid={isBan ? 'account-banned-modal' : 'employee-suspended-modal'}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm"
-    >
-      <div
-        className={`relative w-full max-w-md bg-white rounded-2xl border shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 ${
-          isBan ? 'border-rose-200' : 'border-amber-200'
-        }`}
+    <AlertDialog open>
+      <AlertDialogContent
+        data-testid={isBan ? 'account-banned-modal' : 'employee-suspended-modal'}
+        aria-describedby={undefined}
+        className={cn('block max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto border p-0 sm:max-w-md', isBan ? 'border-destructive/30' : 'border-warning/30')}
       >
         {/* Top Accent Banner */}
         <div
           className={`px-6 py-5 text-white ${
             isBan
-              ? 'bg-gradient-to-r from-rose-700 via-rose-600 to-slate-900'
-              : 'bg-gradient-to-r from-amber-600 via-amber-500 to-slate-900'
+              ? 'bg-gradient-to-r from-destructive via-destructive to-brand'
+              : 'bg-gradient-to-r from-warning via-warning to-brand'
           }`}
         >
           <div className="flex items-center gap-3">
@@ -112,17 +109,17 @@ export const AccountBannedModal: React.FC = () => {
               {isBan ? <Ban className="w-6 h-6 text-white" /> : <Clock className="w-6 h-6 text-white" />}
             </div>
             <div>
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/15 text-[10px] font-bold uppercase tracking-wider">
+              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/15 text-2xs font-bold uppercase tracking-wider">
                 <Lock className="w-3 h-3" />
                 {isBan ? 'Dashboard & Account Locked' : 'Temporary Suspension Active'}
               </div>
-              <h2 id="account-banned-title" className="text-lg font-extrabold tracking-tight mt-1">
+              <AlertDialogTitle className="text-lg font-bold tracking-tight mt-1">
                 {isBan
                   ? isEmployee
                     ? 'Account Banned'
                     : 'Your Account Has Been Banned'
                   : 'Account Suspended'}
-              </h2>
+              </AlertDialogTitle>
             </div>
           </div>
         </div>
@@ -130,13 +127,13 @@ export const AccountBannedModal: React.FC = () => {
         {/* Body */}
         <div className="p-6 space-y-4">
           {!isBan && (
-            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-center">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+            <div className="p-3.5 rounded-xl bg-warning/8 border border-warning/30 text-center">
+              <p className="text-2xs font-bold uppercase tracking-wider text-warning">
                 Remaining Suspension Time
               </p>
               <p
                 data-testid="suspension-countdown-timer"
-                className="text-2xl font-black font-mono text-amber-950 mt-1"
+                className="text-2xl font-bold font-mono text-warning mt-1"
               >
                 {countdown.expired ? 'Verifying automatic restoration...' : countdown.label}
               </p>
@@ -145,17 +142,17 @@ export const AccountBannedModal: React.FC = () => {
 
           <div
             className={`p-3.5 rounded-xl border flex items-start gap-3 ${
-              isBan ? 'bg-rose-50 border-rose-200' : 'bg-amber-50/70 border-amber-200'
+              isBan ? 'bg-destructive/8 border-destructive/30' : 'bg-warning/6 border-warning/30'
             }`}
           >
             <ShieldAlert
-              className={`w-5 h-5 shrink-0 mt-0.5 ${isBan ? 'text-rose-600' : 'text-amber-600'}`}
+              className={`w-5 h-5 shrink-0 mt-0.5 ${isBan ? 'text-destructive' : 'text-warning'}`}
             />
             <div className="space-y-1 text-xs">
-              <p className={`font-bold ${isBan ? 'text-rose-950' : 'text-amber-950'}`}>
+              <p className={`font-bold ${isBan ? 'text-destructive' : 'text-warning'}`}>
                 {isBan ? 'Ban Reason' : 'Suspension Reason'}
               </p>
-              <p className={`leading-relaxed ${isBan ? 'text-rose-800' : 'text-amber-900'}`}>
+              <p className={`leading-relaxed ${isBan ? 'text-destructive' : 'text-warning'}`}>
                 {isBan
                   ? user.ban_reason ||
                     'Your account has been banned for violating AR Market BD policies.'
@@ -165,43 +162,43 @@ export const AccountBannedModal: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-2">
+          <div className="rounded-xl bg-muted border border-border p-3.5 text-xs space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500 font-medium">Account Holder</span>
-              <span className="font-bold text-slate-900 truncate">{user.name}</span>
+              <span className="text-muted-foreground font-medium">Account Holder</span>
+              <span className="font-bold text-foreground truncate">{user.name}</span>
             </div>
             {user.employee_id && (
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 font-medium">Employee ID</span>
-                <span className="font-mono font-bold text-[#008080]">{user.employee_id}</span>
+                <span className="text-muted-foreground font-medium">Employee ID</span>
+                <span className="font-mono font-bold text-primary">{user.employee_id}</span>
               </div>
             )}
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500 font-medium">Email</span>
-              <span className="font-semibold text-slate-700 truncate">{user.email}</span>
+              <span className="text-muted-foreground font-medium">Email</span>
+              <span className="font-semibold text-foreground truncate">{user.email}</span>
             </div>
 
             {isBan ? (
-              <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/80">
-                <span className="text-slate-500 font-medium inline-flex items-center gap-1">
-                  <CalendarClock className="w-3.5 h-3.5 text-rose-500" />
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-border">
+                <span className="text-muted-foreground font-medium inline-flex items-center gap-1">
+                  <CalendarClock className="w-3.5 h-3.5 text-destructive" />
                   Ban Date
                 </span>
-                <span data-testid="ban-date-value" className="font-semibold text-slate-800 text-right">
+                <span data-testid="ban-date-value" className="font-semibold text-foreground text-right">
                   {formatDateTime(user.banned_at, 'Recorded by Administration')}
                 </span>
               </div>
             ) : (
               <>
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/80">
-                  <span className="text-slate-500 font-medium">Suspension Start Date</span>
-                  <span data-testid="suspension-start-date" className="font-semibold text-slate-800 text-right">
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-border">
+                  <span className="text-muted-foreground font-medium">Suspension Start Date</span>
+                  <span data-testid="suspension-start-date" className="font-semibold text-foreground text-right">
                     {formatDateTime(user.suspended_at, 'Recorded by Administration')}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500 font-medium">Suspension Expiry Date</span>
-                  <span data-testid="suspension-expiry-date" className="font-semibold text-slate-800 text-right">
+                  <span className="text-muted-foreground font-medium">Suspension Expiry Date</span>
+                  <span data-testid="suspension-expiry-date" className="font-semibold text-foreground text-right">
                     {formatDateTime(user.suspended_until, 'Until lifted by Super Admin')}
                   </span>
                 </div>
@@ -211,9 +208,9 @@ export const AccountBannedModal: React.FC = () => {
 
           <div
             data-testid="contact-admin-message"
-            className="rounded-xl bg-[#008080]/5 border border-[#008080]/20 px-3.5 py-2.5 text-xs text-slate-700 leading-relaxed"
+            className="rounded-xl bg-primary/5 border border-primary/20 px-3.5 py-2.5 text-xs text-foreground leading-relaxed"
           >
-            <p className="font-bold text-[#008080] mb-0.5">Contact Administrator</p>
+            <p className="font-bold text-primary mb-0.5">Contact Administrator</p>
             <p>
               {isBan
                 ? 'All dashboard menus, APIs, and account actions are locked. Please contact your Super Administrator to review this ban or request assistance.'
@@ -222,19 +219,19 @@ export const AccountBannedModal: React.FC = () => {
           </div>
 
           <div className="pt-1">
-            <button
+            <Button
               type="button"
               data-testid="locked-logout-button"
               disabled={isSigningOut}
               onClick={handleLogout}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+              size="lg" className="w-full"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut data-icon="inline-start" />
               <span>{isEmployee ? 'Logout' : 'Sign Out'}</span>
-            </button>
+            </Button>
           </div>
         </div>
-      </div>
-    </div>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 };

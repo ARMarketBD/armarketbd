@@ -21,6 +21,8 @@ import {
   CategoryBannerItem,
 } from '../services/sliderService';
 import { OptimizedImage } from './OptimizedImage';
+import { Button } from './ui/button';
+import { Badge } from './ui/badge';
 
 interface PopularCategoriesProps {
   onSelectCategory: (categoryName: string) => void;
@@ -233,7 +235,7 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
   ];
 
   return (
-    <section id="categories" className="py-4 sm:py-5 bg-white border-b border-slate-100">
+    <section id="categories" className="py-4 sm:py-5 bg-card border-b border-border">
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* ========================================================================= */}
         {/* MOBILE VIEW: 4-Column Circular Category Badges Grid                       */}
@@ -242,7 +244,7 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
           {/* Shop by Category Banner matching reference image */}
           <div
             onClick={onBrowseAllCategories}
-            className="w-full bg-gradient-to-r from-[#004d4d] via-[#006666] to-[#008080] text-white p-4 rounded-2xl relative overflow-hidden shadow-xs border border-teal-700/40 cursor-pointer flex items-center justify-between min-h-[110px]"
+            className="w-full bg-gradient-to-r from-brand via-brand to-brand-accent text-brand-foreground p-4 rounded-2xl relative overflow-hidden shadow-xs border border-primary/40 cursor-pointer flex items-center justify-between min-h-[110px]"
           >
             {/* Background Image / Product Accents */}
             <OptimizedImage
@@ -252,17 +254,17 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
               className="absolute inset-0 w-full h-full object-cover object-right opacity-35 z-0"
             />
             <div className="relative z-10 max-w-[65%] space-y-1">
-              <h2 className="text-base font-black text-white tracking-tight font-display leading-tight">
+              <h2 className="text-base font-bold text-brand-foreground tracking-tight font-display leading-tight">
                 Shop by Category
               </h2>
-              <p className="text-[11px] text-teal-100 font-medium leading-tight">
+              <p className="text-2xs text-brand-foreground/90 font-medium leading-tight">
                 Find what you need, all in one place.
               </p>
               <div className="pt-1">
-                <span className="inline-flex items-center gap-1 px-3 py-1 bg-white hover:bg-slate-50 text-[#008080] text-[11px] font-extrabold rounded-full shadow-xs">
+                <Badge variant="outline" >
                   <span>Browse All</span>
-                  <ArrowRight className="w-3 h-3 text-[#008080]" />
-                </span>
+                  <ArrowRight className="w-3 h-3 text-primary" />
+                </Badge>
               </div>
             </div>
           </div>
@@ -283,7 +285,7 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
               const isSelected = activeCategory === cat.name || activeCategory === cat.fullName;
               const cleanCount = cat.count.replace(/^\(|\)$/g, '');
               return (
-                <button
+                <Button variant="plain" size="plain"
                   key={cat.id}
                   type="button"
                   onClick={() => {
@@ -295,8 +297,8 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
                   }}
                   className={`relative overflow-hidden shrink-0 w-[112px] rounded-2xl border p-2.5 flex flex-col items-center justify-between text-center group cursor-pointer transition-all duration-200 active:scale-95 ${
                     isSelected
-                      ? 'bg-[#F1FBF9] border-[#008080] ring-1 ring-[#008080]/30 shadow-[0_6px_16px_rgba(0,128,128,0.12)]'
-                      : 'bg-white border-[#D6EFECE6] hover:border-[#008080]/50 shadow-[0_3px_12px_rgba(0,128,128,0.06)] hover:shadow-[0_6px_16px_rgba(0,128,128,0.12)]'
+                      ? 'bg-muted border-primary ring-1 ring-ring/30 shadow-[0_6px_16px_rgba(0,128,128,0.12)]'
+                      : 'bg-card border-primary/30 hover:border-primary/50 shadow-[0_3px_12px_rgba(0,128,128,0.06)] hover:shadow-[0_6px_16px_rgba(0,128,128,0.12)]'
                   }`}
                 >
                   {/* Subtle Light Teal/Mint Flowing Wave Accents */}
@@ -308,47 +310,47 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
                   >
                     <path
                       d="M95,-10 C125,8 148,26 168,60 L168,-10 Z"
-                      fill="#D8F6F3"
-                      fillOpacity="0.6"
+                      fill="var(--primary)"
+                      fillOpacity="0.12"
                     />
                     <path
                       d="M-8,84 C36,108 98,64 168,94 L168,128 L-8,128 Z"
-                      fill="#E8FBF9"
-                      fillOpacity="0.85"
+                      fill="var(--primary)"
+                      fillOpacity="0.12"
                     />
                     <path
                       d="M66,128 C98,96 130,90 168,100 L168,128 Z"
-                      fill="#CCF2EE"
-                      fillOpacity="0.45"
+                      fill="var(--primary)"
+                      fillOpacity="0.12"
                     />
                   </svg>
 
                   {/* Unchanged Small Outline Category Icon */}
-                  <div className="relative z-10 w-8 h-8 rounded-lg flex items-center justify-center text-[#008080] group-hover:scale-110 transition-transform">
+                  <div className="relative z-10 w-8 h-8 rounded-lg flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
                     {cat.isMore ? (
-                      <div className="w-6 h-6 rounded-full bg-[#008080] text-white flex items-center justify-center font-bold">
-                        <Plus className="w-3.5 h-3.5 text-white" />
+                      <div className="w-6 h-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold">
+                        <Plus className="w-3.5 h-3.5 text-primary-foreground" />
                       </div>
                     ) : (
-                      <IconComponent className="w-5 h-5 text-[#008080]" />
+                      <IconComponent className="w-5 h-5 text-primary" />
                     )}
                   </div>
 
                   {/* Category Name */}
-                  <span className="relative z-10 text-[11px] font-bold text-slate-900 line-clamp-1 mt-1 leading-tight group-hover:text-[#008080] transition-colors">
+                  <span className="relative z-10 text-2xs font-bold text-foreground line-clamp-1 mt-1 leading-tight group-hover:text-primary transition-colors">
                     {cat.name}
                   </span>
 
                   {/* Bottom Pill Badge + Teal Circular Arrow */}
                   <div className="relative z-10 w-full flex items-center justify-between gap-1 mt-1.5">
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#E1F7F5] text-[#0E5E5E] text-[8.5px] font-semibold leading-none truncate">
+                    <Badge variant="secondary" className="min-w-0 shrink px-1.5 text-2xs">
                       {cleanCount}
-                    </span>
-                    <span className="shrink-0 w-4 h-4 rounded-full bg-[#008080] group-hover:bg-[#006666] text-white flex items-center justify-center shadow-2xs transition-colors">
-                      <ArrowRight className="w-2.5 h-2.5 text-white" strokeWidth={2.5} aria-hidden="true" />
+                    </Badge>
+                    <span className="shrink-0 w-4 h-4 rounded-full bg-primary group-hover:bg-primary/90 text-primary-foreground flex items-center justify-center shadow-2xs transition-colors">
+                      <ArrowRight className="w-2.5 h-2.5 text-primary-foreground" strokeWidth={2.5} aria-hidden="true" />
                     </span>
                   </div>
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -361,7 +363,7 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
           {/* LEFT: Featured Category Banner with Full Background Image & Fixed Button */}
           <div
             onClick={onBrowseAllCategories}
-            className="md:col-span-4 bg-slate-900 text-white p-4 sm:p-5 relative overflow-hidden shadow-md flex flex-col justify-between min-h-[170px] sm:min-h-[185px] lg:min-h-[190px] rounded-2xl border border-teal-600/30 cursor-pointer group"
+            className="md:col-span-4 bg-black text-white p-4 sm:p-5 relative overflow-hidden shadow-md flex flex-col justify-between min-h-[170px] sm:min-h-[185px] lg:min-h-[190px] rounded-2xl border border-primary/30 cursor-pointer group"
           >
             {/* Full Card Area Background Picture (Full Image Display - No Filters) */}
             {categoryBanners.some((b) => b.imageUrl && b.imageUrl.trim()) ? (
@@ -388,41 +390,41 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
             )}
 
             {/* Subtle Left Text Scrim Gradient to ensure title legibility over any picture */}
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/30 to-transparent pointer-events-none rounded-2xl z-5" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/30 to-transparent pointer-events-none rounded-2xl z-5" />
 
             {/* Top Text Content (Fixed Position) */}
             <div className="space-y-1 relative z-10 max-w-[60%]">
-              <h2 className="text-lg sm:text-xl font-black text-white tracking-tight font-display leading-tight drop-shadow-sm">
+              <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight font-display leading-tight drop-shadow-sm">
                 Shop by<br />Category
               </h2>
 
-              <p className="text-[10px] sm:text-[11px] font-medium text-emerald-100 leading-snug drop-shadow-xs">
+              <p className="text-2xs font-medium text-white/85 leading-snug drop-shadow-xs">
                 Find what you need, all in one place.
               </p>
             </div>
 
             {/* White Pill Button 'Browse All →' (Fixed Position - Direct Redirection to All Categories) */}
             <div className="pt-2 relative z-10 flex items-center justify-between">
-              <button
+              <Button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   onBrowseAllCategories();
                 }}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-[11px] font-bold text-slate-900 bg-white hover:bg-emerald-50 active:scale-95 rounded-full shadow-md transition-all cursor-pointer group/btn"
+                variant="outline" size="sm"
               >
                 <span>Browse All</span>
-                <ArrowRight className="w-3 h-3 text-[#0f766e] group-hover/btn:translate-x-0.5 transition-transform" />
-              </button>
+                <ArrowRight data-icon="inline-end" className="group-hover/btn:translate-x-0.5 transition-transform" />
+              </Button>
 
               {/* Slide Indicator Dots if multiple category banners */}
               {categoryBanners.length > 1 && (
-                <div className="flex items-center gap-1 bg-slate-900/60 backdrop-blur-xs px-2 py-0.5 rounded-full border border-white/20">
+                <div className="flex items-center gap-1 bg-black/60 backdrop-blur-xs px-2 py-0.5 rounded-full border border-white/20">
                   {categoryBanners.map((_, idx) => (
                     <span
                       key={idx}
                       className={`h-1.5 rounded-full transition-all ${
-                        idx === currentCatIndex ? 'w-3.5 bg-emerald-400' : 'w-1.5 bg-white/60'
+                        idx === currentCatIndex ? 'w-3.5 bg-success' : 'w-1.5 bg-card/60'
                       }`}
                     />
                   ))}
@@ -442,7 +444,7 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
               const cleanItemCount = cat.itemCount.replace(/^\(|\)$/g, '');
 
               return (
-                <button
+                <Button variant="plain" size="plain"
                   key={cat.id}
                   type="button"
                   onClick={() => {
@@ -454,8 +456,8 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
                   }}
                   className={`relative overflow-hidden flex flex-col items-center justify-between p-2.5 sm:px-3 sm:py-2.5 rounded-xl sm:rounded-2xl border transition-all duration-200 cursor-pointer text-center group ${
                     isSelected
-                      ? 'bg-[#F1FBF9] border-[#008080] ring-1 ring-[#008080]/30 shadow-[0_6px_18px_rgba(0,128,128,0.14)]'
-                      : 'bg-white border-[#D6EFECE6] hover:border-[#008080]/55 shadow-[0_3px_14px_rgba(0,128,128,0.06)] hover:shadow-[0_10px_24px_rgba(0,128,128,0.14)] hover:-translate-y-0.5'
+                      ? 'bg-muted border-primary ring-1 ring-ring/30 shadow-[0_6px_18px_rgba(0,128,128,0.14)]'
+                      : 'bg-card border-primary/30 hover:border-primary/55 shadow-[0_3px_14px_rgba(0,128,128,0.06)] hover:shadow-[0_10px_24px_rgba(0,128,128,0.14)] hover:-translate-y-0.5'
                   }`}
                 >
                   {/* Subtle Light Teal/Mint Flowing Gradient Waves */}
@@ -467,18 +469,18 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
                   >
                     <path
                       d="M118,-12 C152,10 180,32 210,72 L210,-12 Z"
-                      fill="#D8F6F3"
-                      fillOpacity="0.6"
+                      fill="var(--primary)"
+                      fillOpacity="0.12"
                     />
                     <path
                       d="M-10,96 C44,124 122,74 210,110 L210,150 L-10,150 Z"
-                      fill="#E8FBF9"
-                      fillOpacity="0.85"
+                      fill="var(--primary)"
+                      fillOpacity="0.12"
                     />
                     <path
                       d="M84,150 C122,110 164,102 210,116 L210,150 Z"
-                      fill="#CCF2EE"
-                      fillOpacity="0.45"
+                      fill="var(--primary)"
+                      fillOpacity="0.12"
                     />
                   </svg>
 
@@ -486,34 +488,34 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
                   <div
                     className={`relative z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition-all duration-200 mb-1.5 ${
                       cat.isMore
-                        ? 'bg-[#0f766e] text-white shadow-2xs'
+                        ? 'bg-primary text-primary-foreground shadow-2xs'
                         : isSelected
-                        ? 'bg-[#0f766e] text-white'
-                        : 'bg-teal-50 text-[#0f766e] group-hover:bg-[#0f766e] group-hover:text-white group-hover:scale-105'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-primary/8 text-primary group-hover:bg-primary group-hover:text-primary-foreground group-hover:scale-105'
                     }`}
                   >
                     <IconComponent className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
                   </div>
 
                   {/* Category Title */}
-                  <h3 className="relative z-10 font-bold text-[11px] sm:text-xs text-slate-900 group-hover:text-[#008080] transition-colors leading-tight line-clamp-1">
+                  <h3 className="relative z-10 font-bold text-2xs sm:text-xs text-foreground group-hover:text-primary transition-colors leading-tight line-clamp-1">
                     {cat.name}
                   </h3>
 
                   {/* Bottom Row: Light Teal Pill Product Count Badge + Teal Circular Arrow Button */}
                   <div className="relative z-10 w-full flex items-center justify-between gap-1 mt-1.5">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#E1F7F5] text-[#0E5E5E] group-hover:bg-[#CCF1EE] group-hover:text-[#006666] text-[9px] sm:text-[10px] font-semibold leading-tight truncate transition-colors">
+                    <Badge variant="secondary" className="min-w-0 shrink px-1.5 text-2xs">
                       {cleanItemCount}
-                    </span>
-                    <span className="shrink-0 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#008080] group-hover:bg-[#006666] text-white flex items-center justify-center shadow-xs transition-all duration-200 group-hover:scale-105">
+                    </Badge>
+                    <span className="shrink-0 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-primary group-hover:bg-primary/90 text-primary-foreground flex items-center justify-center shadow-xs transition-all duration-200 group-hover:scale-105">
                       <ArrowRight
-                        className="w-3 h-3 text-white transition-transform duration-200 group-hover:translate-x-0.5"
+                        className="w-3 h-3 text-primary-foreground transition-transform duration-200 group-hover:translate-x-0.5"
                         strokeWidth={2.5}
                         aria-hidden="true"
                       />
                     </span>
                   </div>
-                </button>
+                </Button>
               );
             })}
           </div>

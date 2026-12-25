@@ -1,6 +1,8 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PAGE_SIZE_OPTIONS } from '../types/pagination';
+import { NativeSelect, NativeSelectOption } from './ui/native-select';
+import { Button } from './ui/button';
 
 export interface PaginationControlProps {
   page: number;
@@ -74,51 +76,50 @@ export const PaginationControl: React.FC<PaginationControlProps> = ({
 
   return (
     <div
-      className={`px-4 py-3 border-t border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs ${className}`}
+      className={`px-4 py-3 border-t border-border bg-muted flex flex-col sm:flex-row items-center justify-between gap-3 text-xs ${className}`}
       data-testid="pagination-control"
     >
       {/* Left: Page Size Dropdown + Range Summary */}
-      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-slate-600">
-        <label className="inline-flex items-center gap-2 font-semibold text-slate-600">
+      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-muted-foreground">
+        <label className="inline-flex items-center gap-2 font-semibold text-muted-foreground">
           <span>Show</span>
-          <select
+          <NativeSelect
             aria-label="Rows per page"
             data-testid="pagination-page-size"
             value={safePageSize}
             disabled={loading}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 font-bold text-xs shadow-2xs focus:outline-none focus:ring-2 focus:ring-[#008080]/30 focus:border-[#008080] transition-colors cursor-pointer disabled:opacity-60"
           >
             {PAGE_SIZE_OPTIONS.map((opt) => (
-              <option key={opt} value={opt}>
+              <NativeSelectOption key={opt} value={opt}>
                 {opt}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
           <span>per page</span>
         </label>
 
-        <span className="hidden sm:inline text-slate-300">|</span>
+        <span className="hidden sm:inline text-muted-foreground">|</span>
 
-        <span className="text-slate-500 font-medium tabular-nums" data-testid="pagination-summary">
-          Showing <strong className="text-slate-800 font-bold">{rangeStart}</strong>–
-          <strong className="text-slate-800 font-bold">{rangeEnd}</strong> of{' '}
-          <strong className="text-slate-800 font-bold">{safeTotal.toLocaleString()}</strong> {itemLabel}
+        <span className="text-muted-foreground font-medium tabular-nums" data-testid="pagination-summary">
+          Showing <strong className="text-foreground font-bold">{rangeStart}</strong>–
+          <strong className="text-foreground font-bold">{rangeEnd}</strong> of{' '}
+          <strong className="text-foreground font-bold">{safeTotal.toLocaleString()}</strong> {itemLabel}
         </span>
       </div>
 
       {/* Right: Previous / Page Numbers / Next */}
       <nav aria-label="Pagination Navigation" className="flex flex-wrap items-center justify-center gap-1.5">
-        <button
+        <Button
           type="button"
           onClick={() => onPageChange(safePage - 1)}
           disabled={!canGoPrev}
           data-testid="pagination-prev"
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-bold text-xs hover:border-[#008080] hover:text-[#008080] hover:bg-teal-50/50 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:border-slate-200 disabled:hover:text-slate-700 disabled:hover:bg-white"
+          variant="outline" size="sm"
         >
-          <ChevronLeft className="w-3.5 h-3.5" />
+          <ChevronLeft data-icon="inline-start" />
           <span>Previous</span>
-        </button>
+        </Button>
 
         <div className="flex items-center gap-1">
           {tokens.map((token) => {
@@ -126,7 +127,7 @@ export const PaginationControl: React.FC<PaginationControlProps> = ({
               return (
                 <span
                   key={token}
-                  className="px-1.5 py-1 text-slate-400 font-bold select-none"
+                  className="px-1.5 py-1 text-muted-foreground font-bold select-none"
                   aria-hidden="true"
                 >
                   …
@@ -135,35 +136,31 @@ export const PaginationControl: React.FC<PaginationControlProps> = ({
             }
             const isActive = token === safePage;
             return (
-              <button
+              <Button
                 key={token}
                 type="button"
                 onClick={() => onPageChange(token)}
                 disabled={loading}
                 aria-current={isActive ? 'page' : undefined}
                 data-testid={`pagination-page-${token}`}
-                className={`min-w-[30px] h-[30px] px-2 rounded-lg border text-xs font-bold tabular-nums transition-colors cursor-pointer disabled:opacity-60 ${
-                  isActive
-                    ? 'bg-[#008080] border-[#008080] text-white shadow-xs'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-[#008080] hover:text-[#008080] hover:bg-teal-50/50'
-                }`}
+                variant={isActive ? 'default' : 'outline'} size="sm" className="min-w-[30px]"
               >
                 {token}
-              </button>
+              </Button>
             );
           })}
         </div>
 
-        <button
+        <Button
           type="button"
           onClick={() => onPageChange(safePage + 1)}
           disabled={!canGoNext}
           data-testid="pagination-next"
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-bold text-xs hover:border-[#008080] hover:text-[#008080] hover:bg-teal-50/50 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:border-slate-200 disabled:hover:text-slate-700 disabled:hover:bg-white"
+          variant="outline" size="sm"
         >
           <span>Next</span>
-          <ChevronRight className="w-3.5 h-3.5" />
-        </button>
+          <ChevronRight data-icon="inline-end" />
+        </Button>
       </nav>
     </div>
   );

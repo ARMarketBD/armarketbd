@@ -25,7 +25,6 @@ import {
   Globe,
   MessagesSquare,
   AlertTriangle,
-  Share2,
   Star,
   LogOut,
   ChevronDown,
@@ -59,6 +58,8 @@ import {
   resolveEffectivePermissions,
   SidebarModuleKey,
 } from '../../utils/rbacCatalog';
+import { Input } from '../ui/input';
+import { Button } from '../ui/button';
 
 export type AdminViewKey =
   // Core Analytics
@@ -116,9 +117,7 @@ export type AdminViewKey =
   | 'ip-number-api'
   | 'live-chat'
   | 'chat-settings'
-  | 'social-footer'
   | 'slider-settings'
-  | 'social-footer-links'
   | 'review-rating'
   | 'support-tickets'
   | 'communication-settings'
@@ -180,11 +179,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [seoExpanded, setSeoExpanded] = useState(
     activeView.startsWith('seo-') || activeView === 'website-seo'
-  );
-  const [socialFooterExpanded, setSocialFooterExpanded] = useState(
-    activeView === 'social-footer' ||
-      activeView === 'slider-settings' ||
-      activeView === 'social-footer-links'
   );
   const [levelExpanded, setLevelExpanded] = useState(
     activeView.startsWith('level-management')
@@ -400,7 +394,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   label: 'Advance Payment Orders',
                   icon: ShieldCheck,
                   badge: pendingAdvanceCount > 0 ? pendingAdvanceCount : undefined,
-                  badgeColor: 'bg-amber-400 text-slate-900 font-bold',
+                  badgeColor: 'bg-warning text-foreground font-bold',
                 },
               ]
             : []),
@@ -417,7 +411,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   label: 'Manage Market Feed',
                   icon: Rss,
                   badge: pendingFeedReportsCount > 0 ? pendingFeedReportsCount : undefined,
-                  badgeColor: 'bg-rose-500 text-white font-bold',
+                  badgeColor: 'bg-destructive text-destructive-foreground font-bold',
                 },
               ]
             : []),
@@ -431,7 +425,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   label: 'Seller Verification',
                   icon: BadgeCheck,
                   badge: pendingVerificationsCount > 0 ? pendingVerificationsCount : undefined,
-                  badgeColor: 'bg-amber-400 text-slate-900 font-bold',
+                  badgeColor: 'bg-warning text-foreground font-bold',
                 },
               ]
             : []),
@@ -474,7 +468,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   label: 'Confirmation Calls',
                   icon: PhoneCall,
                   badge: liveCallsCount > 0 ? liveCallsCount : undefined,
-                  badgeColor: 'bg-blue-600 text-white font-black animate-pulse shadow-xs',
+                  badgeColor: 'bg-info text-info-foreground font-bold animate-pulse shadow-xs',
                 },
               ]
             : []),
@@ -497,7 +491,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   label: 'Low Stock Products',
                   icon: AlertTriangle,
                   badge: lowStockProductsCount > 0 ? lowStockProductsCount : undefined,
-                  badgeColor: 'bg-amber-400 text-slate-900 font-bold',
+                  badgeColor: 'bg-warning text-foreground font-bold',
                 },
               ]
             : []),
@@ -571,7 +565,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   label: 'Manage Sellers',
                   icon: Users,
                   badge: newSellersCount > 0 ? newSellersCount : undefined,
-                  badgeColor: 'bg-rose-500 text-white font-black animate-pulse shadow-xs',
+                  badgeColor: 'bg-destructive text-destructive-foreground font-bold animate-pulse shadow-xs',
                 },
               ]
             : []),
@@ -582,7 +576,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   label: 'Manage Customers',
                   icon: UserCheck,
                   badge: newCustomersCount > 0 ? newCustomersCount : undefined,
-                  badgeColor: 'bg-rose-500 text-white font-black animate-pulse shadow-xs',
+                  badgeColor: 'bg-destructive text-destructive-foreground font-bold animate-pulse shadow-xs',
                 },
               ]
             : []),
@@ -618,7 +612,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   label: 'Payment Requests',
                   icon: Wallet,
                   badge: pendingWithdrawalsCount > 0 ? pendingWithdrawalsCount : undefined,
-                  badgeColor: 'bg-amber-400 text-slate-900 font-bold',
+                  badgeColor: 'bg-warning text-foreground font-bold',
                 },
               ]
             : []),
@@ -632,7 +626,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   label: 'Live Chat',
                   icon: MessagesSquare,
                   badge: liveChatUnreadCount > 0 ? liveChatUnreadCount : undefined,
-                  badgeColor: 'bg-[#008080] text-white font-bold',
+                  badgeColor: 'bg-primary text-primary-foreground font-bold',
                 },
               ]
             : []),
@@ -640,17 +634,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             ? [{ key: 'chat-settings' as AdminViewKey, label: 'Chat Settings', icon: Sliders }]
             : []),
           ...(canShow('social-footer')
-            ? [
-                {
-                  key: 'social-footer' as AdminViewKey,
-                  label: 'Social & Footer',
-                  icon: Share2,
-                  subItems: [
-                    { key: 'slider-settings' as AdminViewKey, label: 'Slider Settings', icon: Sliders },
-                    { key: 'social-footer-links' as AdminViewKey, label: 'Social & Footer Links', icon: Share2 },
-                  ],
-                },
-              ]
+            ? [{ key: 'slider-settings' as AdminViewKey, label: 'Slider Settings', icon: Sliders }]
             : []),
           ...(canShow('review-rating')
             ? [{ key: 'review-rating' as AdminViewKey, label: 'Review & Rating Settings', icon: Star }]
@@ -740,12 +724,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         if (next && !activeView.startsWith('seo-')) {
           onSelectView('seo-general-identity');
         }
-      } else if (item.key === 'social-footer') {
-        const next = !socialFooterExpanded;
-        setSocialFooterExpanded(next);
-        if (next && activeView !== 'slider-settings' && activeView !== 'social-footer-links') {
-          onSelectView('slider-settings');
-        }
       } else if (item.key === 'communication-settings') {
         const next = !communicationExpanded;
         setCommunicationExpanded(next);
@@ -785,13 +763,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       {isOpenMobile && (
         <div
           onClick={onCloseMobile}
-          className="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs lg:hidden transition-opacity"
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden transition-opacity"
         />
       )}
 
       {/* Main Sidebar Drawer */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-72 bg-white text-slate-800 flex flex-col border-r border-slate-200 shadow-2xl transition-transform duration-200 lg:static lg:translate-x-0 h-screen shrink-0 overflow-hidden ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-72 bg-card text-foreground flex flex-col border-r border-border shadow-2xl transition-transform duration-200 lg:static lg:translate-x-0 h-screen shrink-0 overflow-hidden ${
           isOpenMobile ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -799,34 +777,34 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         <AdminSidebarBrandHeader onCloseMobile={onCloseMobile} />
 
         {/* Quick Menu Search */}
-        <div className="px-3 pt-3 pb-2 bg-white border-b border-slate-100">
+        <div className="px-3 pt-3 pb-2 bg-card border-b border-border">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-            <input
+            <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-2.5" />
+            <Input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search settings..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 text-slate-800 placeholder-slate-400 rounded-lg border border-slate-200 focus:outline-none focus:border-[#008080] focus:bg-white focus:ring-1 focus:ring-[#008080]/20"
+              className="pl-8"
             />
             {searchQuery && (
-              <button
+              <Button aria-label="Clear"
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-700"
+                variant="ghost" size="icon" className="absolute right-2.5 top-2"
               >
-                <X className="w-3 h-3" />
-              </button>
+                <X />
+              </Button>
             )}
           </div>
         </div>
 
         {/* Scrollable Navigation List: 2. Light Sidebar Background */}
-        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-5 bg-white scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-5 bg-card scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
           {filteredCategories.map((category) => (
             <div key={category.title}>
               {/* Category Heading in Light Cyan / Bluish Teal uppercase */}
-              <h3 className="px-2.5 text-[10px] font-black uppercase tracking-wider text-[#008080] mb-1.5">
+              <h3 className="px-2.5 text-2xs font-bold uppercase tracking-wider text-primary mb-1.5">
                 {category.title}
               </h3>
               <div className="space-y-0.5">
@@ -839,8 +817,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                       ? levelExpanded || activeView.startsWith('level-management')
                       : item.key === 'website-seo'
                       ? seoExpanded
-                      : item.key === 'social-footer'
-                      ? socialFooterExpanded
                       : item.key === 'communication-settings'
                       ? communicationExpanded || activeView.startsWith('communication-')
                       : item.key === 'seller-deduction-management'
@@ -854,21 +830,21 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
                   return (
                     <div key={item.key}>
-                      <button
+                      <Button variant="plain" size="plain"
                         type="button"
                         onClick={() => handleItemClick(item)}
                         className={`w-full flex items-center justify-between px-2.5 py-2 text-xs font-medium transition-all group cursor-pointer ${
                           isItemActive
-                            ? 'border-l-4 border-[#008080] bg-[#008080]/10 text-[#008080] font-bold shadow-2xs rounded-r-lg'
-                            : 'border-l-4 border-transparent text-slate-700 hover:bg-slate-50 hover:text-[#008080] rounded-r-lg'
+                            ? 'border-l-4 border-primary bg-primary/10 text-primary font-bold shadow-2xs rounded-r-lg'
+                            : 'border-l-4 border-transparent text-foreground hover:bg-muted hover:text-primary rounded-r-lg'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 truncate">
                           <Icon
                             className={`w-4 h-4 shrink-0 transition-colors ${
                               isItemActive
-                                ? 'text-[#008080]'
-                                : 'text-slate-400 group-hover:text-[#008080]'
+                                ? 'text-primary'
+                                : 'text-muted-foreground group-hover:text-primary'
                             }`}
                           />
                           <span className="truncate">{item.label}</span>
@@ -877,8 +853,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                         <div className="flex items-center gap-1.5 shrink-0">
                           {item.badge !== undefined && Number(item.badge) > 0 && (
                             <span
-                              className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${
-                                item.badgeColor || 'bg-amber-400 text-slate-900'
+                              className={`px-1.5 py-0.5 text-2xs font-bold rounded-full ${
+                                item.badgeColor || 'bg-warning text-foreground'
                               }`}
                             >
                               {item.badge}
@@ -886,7 +862,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                           )}
 
                           {item.subItems && (
-                            <span className={isItemActive ? 'text-[#008080]' : 'text-slate-400 group-hover:text-[#008080]'}>
+                            <span className={isItemActive ? 'text-primary' : 'text-muted-foreground group-hover:text-primary'}>
                               {isExpanded ? (
                                 <ChevronDown className="w-3.5 h-3.5" />
                               ) : (
@@ -895,33 +871,27 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                             </span>
                           )}
                         </div>
-                      </button>
+                      </Button>
 
                       {/* Expandable Sub-items (Website & SEO, Social & Footer) */}
                       {item.subItems && isExpanded && (
-                        <div className="mt-1 ml-4 pl-2 border-l border-slate-200 space-y-0.5 animate-in slide-in-from-top-1 duration-150">
+                        <div className="mt-1 ml-4 pl-2 border-l border-border space-y-0.5 animate-in slide-in-from-top-1 duration-150">
                           {item.subItems.map((sub) => {
                             const SubIcon = sub.icon;
                             const isSubActive = activeView === sub.key;
 
                             return (
-                              <button
+                              <Button
                                 key={sub.key}
                                 type="button"
                                 onClick={() => handleSubItemClick(sub.key)}
-                                className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
-                                  isSubActive
-                                    ? 'border-l-2 border-[#008080] bg-[#008080]/10 text-[#008080] font-bold shadow-2xs'
-                                    : 'text-slate-600 hover:bg-slate-50 hover:text-[#008080]'
-                                }`}
+                                variant={isSubActive ? 'outline' : 'ghost'} size="sm" className="w-full"
                               >
                                 <SubIcon
-                                  className={`w-3.5 h-3.5 shrink-0 ${
-                                    isSubActive ? 'text-[#008080]' : 'text-slate-400'
-                                  }`}
+                                  data-icon="inline-start"
                                 />
                                 <span className="truncate">{sub.label}</span>
-                              </button>
+                              </Button>
                             );
                           })}
                         </div>
@@ -935,16 +905,16 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         </div>
 
         {/* Footer Action: Exit Dashboard / Logout */}
-        <div className="p-3 bg-slate-50 border-t border-slate-200 shrink-0">
-          <button
+        <div className="p-3 bg-muted border-t border-border shrink-0">
+          <Button
             type="button"
             onClick={onExitDashboard}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-800 text-xs font-bold border border-rose-200 transition-all cursor-pointer shadow-2xs"
+            variant="destructive" size="lg" className="w-full"
             title="Clear secure session and return to store home"
           >
-            <LogOut className="w-4 h-4 text-rose-600" />
+            <LogOut data-icon="inline-start" />
             <span>Exit Dashboard (Logout)</span>
-          </button>
+          </Button>
         </div>
       </aside>
     </>
@@ -967,12 +937,12 @@ const AdminSidebarBrandHeader: React.FC<{ onCloseMobile: () => void }> = ({ onCl
     : user?.role_name || user?.designation || 'Staff Workspace';
 
   return (
-    <div className="p-4 bg-[#008080] text-white flex items-center justify-between gap-2 shadow-xs">
+    <div className="p-4 bg-brand-accent text-brand-foreground flex items-center justify-between gap-2 shadow-xs">
       <div className="flex-1 min-w-0">
         {dashboardLogoUrl && !logoError ? (
           <div className="flex flex-col gap-1.5 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              <div className="bg-white/95 rounded-xl px-2.5 py-1 shadow-sm max-w-[162px] lg:max-w-[185px] min-w-0 flex items-center overflow-hidden">
+              <div className="bg-card/95 rounded-xl px-2.5 py-1 shadow-sm max-w-[162px] lg:max-w-[185px] min-w-0 flex items-center overflow-hidden">
                 <img
                   src={dashboardLogoUrl}
                   alt="Admin Dashboard Logo"
@@ -981,42 +951,42 @@ const AdminSidebarBrandHeader: React.FC<{ onCloseMobile: () => void }> = ({ onCl
                   className="max-h-7 w-auto max-w-full object-contain"
                 />
               </div>
-              <span className="text-[10px] px-1.5 py-0.5 font-bold bg-white/20 text-white rounded shrink-0 whitespace-nowrap">
+              <span className="text-2xs px-1.5 py-0.5 font-bold bg-brand-foreground/20 text-brand-foreground rounded shrink-0 whitespace-nowrap">
                 {badgeText}
               </span>
             </div>
-            <p className="text-[11px] text-teal-100 font-medium truncate">
+            <p className="text-2xs text-brand-foreground/90 font-medium truncate">
               {hubSubtitle}
             </p>
           </div>
         ) : (
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-white text-[#008080] flex items-center justify-center font-black text-sm shadow-md shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-card text-primary flex items-center justify-center font-bold text-sm shadow-md shrink-0">
               AR
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-white text-sm tracking-tight font-display truncate">
+                <span className="font-bold text-brand-foreground text-sm tracking-tight font-display truncate">
                   AR Market BD
                 </span>
-                <span className="text-[10px] px-1.5 py-0.5 font-bold bg-white/20 text-white rounded shrink-0 whitespace-nowrap">
+                <span className="text-2xs px-1.5 py-0.5 font-bold bg-brand-foreground/20 text-brand-foreground rounded shrink-0 whitespace-nowrap">
                   {badgeText}
                 </span>
               </div>
-              <p className="text-[11px] text-teal-100 font-medium truncate">
+              <p className="text-2xs text-brand-foreground/90 font-medium truncate">
                 {hubSubtitle}
               </p>
             </div>
           </div>
         )}
       </div>
-      <button
+      <Button aria-label="Close"
         type="button"
         onClick={onCloseMobile}
-        className="p-1 rounded-lg text-teal-100 hover:text-white hover:bg-white/10 lg:hidden cursor-pointer shrink-0"
+        variant="ghost" size="icon-xs" className="lg:hidden"
       >
-        <X className="w-5 h-5" />
-      </button>
+        <X />
+      </Button>
     </div>
   );
 };

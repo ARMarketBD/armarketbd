@@ -3,6 +3,11 @@ import { ScrollText, RefreshCw, Search, ShieldCheck, CheckCircle2, Clock, AlertT
 import { adminApi, ActivityLog } from '../../../services/adminApi';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
 
 interface ActivityLogsViewProps {
   onShowToast: (msg: string) => void;
@@ -46,86 +51,86 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onShowToast 
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-visible">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#008080] bg-teal-50 px-2 py-0.5 rounded">
+            <Badge variant="soft" >
               Core Analytics & Security
-            </span>
+            </Badge>
           </div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <ScrollText className="w-5 h-5 text-[#008080]" />
+          <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
+            <ScrollText className="w-5 h-5 text-primary" />
             Security & System Activity Logs
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Real-time audit log of administrative actions, merchant verifications, authentication attempts, and crawler protocol queries.
           </p>
         </div>
 
-        <button
+        <Button
           type="button"
           onClick={loadLogs}
-          className="px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+          variant="secondary" className="self-start sm:self-auto"
         >
-          <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+          <RefreshCw data-icon="inline-start" />
           <span>Refresh Logs</span>
-        </button>
-      </div>
+        </Button>
+      </Card>
 
-      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between">
+      <Card className="p-4 flex items-center justify-between flex-row gap-0 overflow-visible">
         <div className="relative w-full max-w-sm">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5" />
+          <Input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search action, email, or IP..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080]"
+            className="pl-9"
           />
         </div>
-      </div>
+      </Card>
 
       {/* Logs Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-              <tr>
-                <th className="py-3 px-4 font-semibold">Timestamp</th>
-                <th className="py-3 px-4 font-semibold">Action / Event</th>
-                <th className="py-3 px-4 font-semibold">User</th>
-                <th className="py-3 px-4 font-semibold">IP Address</th>
-                <th className="py-3 px-4 font-semibold">Event Details</th>
-                <th className="py-3 px-4 font-semibold text-right">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Timestamp</TableHead>
+                <TableHead>Action / Event</TableHead>
+                <TableHead>User</TableHead>
+                <TableHead>IP Address</TableHead>
+                <TableHead>Event Details</TableHead>
+                <TableHead className="text-right">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {paginatedLogs.map((log) => (
-                <tr key={log.id} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="py-3 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                <TableRow key={log.id}>
+                  <TableCell className="font-mono text-muted-foreground whitespace-nowrap">
                     {new Date(log.timestamp).toLocaleTimeString()} · {new Date(log.timestamp).toLocaleDateString()}
-                  </td>
-                  <td className="py-3 px-4 font-bold text-slate-900">{log.action}</td>
-                  <td className="py-3 px-4 font-mono text-slate-600">{log.user}</td>
-                  <td className="py-3 px-4 font-mono text-slate-500">{log.ip}</td>
-                  <td className="py-3 px-4 text-slate-600 max-w-sm truncate">{log.details}</td>
-                  <td className="py-3 px-4 text-right">
+                  </TableCell>
+                  <TableCell className="font-bold text-foreground whitespace-normal">{log.action}</TableCell>
+                  <TableCell className="font-mono text-muted-foreground whitespace-normal">{log.user}</TableCell>
+                  <TableCell className="font-mono text-muted-foreground whitespace-normal">{log.ip}</TableCell>
+                  <TableCell className="text-muted-foreground max-w-sm truncate">{log.details}</TableCell>
+                  <TableCell className="text-right whitespace-normal">
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      className={`text-2xs font-bold px-2 py-0.5 rounded-full ${
                         log.status === 'success'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          ? 'bg-success/8 text-success border border-success/30'
                           : log.status === 'pending'
-                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                          : 'bg-rose-50 text-rose-700 border border-rose-200'
+                          ? 'bg-warning/8 text-warning border border-warning/30'
+                          : 'bg-destructive/8 text-destructive border border-destructive/30'
                       }`}
                     >
                       {log.status.toUpperCase()}
                     </span>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         <PaginationControl
           page={logPagination.page}
@@ -138,7 +143,7 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onShowToast 
           loading={loading}
           hideWhenEmpty
         />
-      </div>
+      </Card>
     </div>
   );
 };

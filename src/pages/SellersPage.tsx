@@ -3,7 +3,6 @@ import {
   Store,
   Star,
   X,
-  ChevronDown,
   Filter,
   RotateCcw,
   Search,
@@ -27,6 +26,13 @@ import {
   doesSellerMatchLocationFilter,
   PublicLocationsPayload,
 } from '../services/locationService';
+import { Button } from '../components/ui/button';
+import { NativeSelect, NativeSelectOption } from '../components/ui/native-select';
+import { Input } from '../components/ui/input';
+import { Sheet, SheetContent, SheetTitle } from '../components/ui/sheet';
+import { Card } from '../components/ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../components/ui/empty';
+import { Badge } from '../components/ui/badge';
 
 interface SellersPageProps {
   onVisitSeller?: (seller: Seller) => void;
@@ -103,74 +109,73 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
     return resolveActiveThanasForDistrict(centralLocations, selectedDistrict);
   }, [centralLocations, showThana, selectedDistrict]);
   return (
-    <div className="w-full space-y-3.5 select-none text-slate-800">
+    <div className="w-full space-y-3.5 select-none text-foreground">
       {/* 1. Categories Filter Block */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5">
-        <div className="border-b border-teal-50/80 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display">
+      <Card className="block p-4 sm:p-4.5 gap-0 overflow-visible">
+        <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
+          <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
             Categories
           </h3>
           {selectedCategory && (
-            <button
+            <Button
               type="button"
               onClick={() => onSelectCategory('')}
-              className="text-[10px] text-[#008080] font-bold hover:underline cursor-pointer"
+              variant="link" size="sm"
             >
               Clear
-            </button>
+            </Button>
           )}
         </div>
 
         <div className="relative">
-          <select
+          <NativeSelect
             aria-label="Filter sellers by category"
             value={selectedCategory}
             onChange={(e) => onSelectCategory(e.target.value)}
-            className="w-full appearance-none px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 cursor-pointer pr-9 transition-colors"
+            className="w-full"
           >
-            <option value="">All Categories ({totalSellersCount})</option>
+            <NativeSelectOption value="">All Categories ({totalSellersCount})</NativeSelectOption>
             {categories.map((cat) => (
-              <option key={cat.name} value={cat.name}>
+              <NativeSelectOption key={cat.name} value={cat.name}>
                 {cat.name} ({cat.count})
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </NativeSelect>
         </div>
-      </div>
+      </Card>
 
       {/* 2. Supplier Location Filter Block (Central Location DB) */}
       {(showCountry || showDistrict || showThana) && (
-        <div
+        <Card
           data-testid="sellers-location-filter"
-          className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5"
+          className="block p-4 sm:p-4.5 gap-0 overflow-visible"
         >
-          <div className="border-b border-teal-50/80 pb-2.5 mb-3 flex items-center justify-between">
-            <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display">
+          <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
+            <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
               Supplier Location
             </h3>
             {(selectedCountry || selectedDistrict || selectedThana) && (
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   onSelectCountry('');
                   onSelectDistrict('');
                   onSelectThana('');
                 }}
-                className="text-[10px] text-[#008080] font-bold hover:underline cursor-pointer"
+                variant="link" size="sm"
               >
                 Clear
-              </button>
+              </Button>
             )}
           </div>
 
           {showCountry && (
             <div className="mb-3">
-              <label className="block text-[11px] font-bold text-slate-500 mb-1.5">
+              <label className="block text-2xs font-bold text-muted-foreground mb-1.5">
                 Select Country
               </label>
               <div className="relative">
-                <select
+                <NativeSelect
                   aria-label="Filter sellers by country"
                   value={selectedCountry}
                   onChange={(e) => {
@@ -178,94 +183,91 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
                     onSelectDistrict('');
                     onSelectThana('');
                   }}
-                  className="w-full appearance-none px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 cursor-pointer pr-9 transition-colors"
+                  className="w-full"
                 >
-                  <option value="">All Countries</option>
+                  <NativeSelectOption value="">All Countries</NativeSelectOption>
                   {availableCountries.map((loc) => (
-                    <option key={loc.id} value={loc.name}>
+                    <NativeSelectOption key={loc.id} value={loc.name}>
                       {loc.name}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </NativeSelect>
               </div>
             </div>
           )}
 
           {showDistrict && (!showCountry || (selectedCountry && availableDistricts.length > 0)) && (
-            <div className={showCountry ? 'pt-2 border-t border-slate-100' : ''}>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1.5 flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-[#008080]" />
+            <div className={showCountry ? 'pt-2 border-t border-border' : ''}>
+              <label className="block text-2xs font-bold text-muted-foreground mb-1.5 flex items-center gap-1">
+                <MapPin className="w-3 h-3 text-primary" />
                 <span>
                   {selectedCountry ? `Select District (${selectedCountry})` : 'Select District'}
                 </span>
               </label>
               <div className="relative">
-                <select
+                <NativeSelect
                   aria-label="Filter sellers by district"
                   value={selectedDistrict}
                   onChange={(e) => {
                     onSelectDistrict(e.target.value);
                     onSelectThana('');
                   }}
-                  className="w-full appearance-none px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 cursor-pointer pr-9 transition-colors"
+                  className="w-full"
                 >
-                  <option value="">
+                  <NativeSelectOption value="">
                     {selectedCountry ? `All Districts in ${selectedCountry}` : 'All Districts'}
-                  </option>
+                  </NativeSelectOption>
                   {availableDistricts.map((dist) => (
-                    <option key={dist.id} value={dist.name}>
+                    <NativeSelectOption key={dist.id} value={dist.name}>
                       {showCountry || !dist.country_name
                         ? dist.name
                         : `${dist.name} (${dist.country_name})`}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </NativeSelect>
               </div>
             </div>
           )}
 
           {showThana && selectedDistrict && availableThanas.length > 0 && (
-            <div className="pt-2.5 mt-2.5 border-t border-slate-100">
-              <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
+            <div className="pt-2.5 mt-2.5 border-t border-border">
+              <label className="block text-2xs font-bold text-muted-foreground mb-1.5">
                 Select Thana ({selectedDistrict})
               </label>
               <div className="relative">
-                <select
+                <NativeSelect
                   aria-label="Filter sellers by thana"
                   value={selectedThana}
                   onChange={(e) => onSelectThana(e.target.value)}
-                  className="w-full appearance-none px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-[#008080] cursor-pointer pr-9"
+                  className="w-full"
                 >
-                  <option value="">All Thanas in {selectedDistrict}</option>
+                  <NativeSelectOption value="">All Thanas in {selectedDistrict}</NativeSelectOption>
                   {availableThanas.map((thana) => (
-                    <option key={thana} value={thana}>
+                    <NativeSelectOption key={thana} value={thana}>
                       {thana}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </NativeSelect>
               </div>
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {/* 3. Rating Filter Block */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5">
-        <div className="border-b border-teal-50/80 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display">
+      <Card className="block p-4 sm:p-4.5 gap-0 overflow-visible">
+        <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
+          <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
             Rating
           </h3>
           {minRating !== null && (
-            <button
+            <Button
               type="button"
               onClick={() => onSelectRating(null)}
-              className="text-[10px] text-[#008080] font-bold hover:underline cursor-pointer"
+              variant="link" size="sm"
             >
               Clear
-            </button>
+            </Button>
           )}
         </div>
 
@@ -273,7 +275,7 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
           {[5, 4, 3].map((stars) => {
             const isSelected = minRating === stars;
             return (
-              <button
+              <Button variant="plain" size="plain"
                 key={stars}
                 type="button"
                 onClick={() => onSelectRating(isSelected ? null : stars)}
@@ -282,56 +284,56 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
                 <div
                   className={`w-4 h-4 rounded-full border-2 transition-all flex items-center justify-center shrink-0 ${
                     isSelected
-                      ? 'border-[#008080] bg-white ring-2 ring-[#008080]/20'
-                      : 'border-teal-700/60 group-hover:border-[#008080]'
+                      ? 'border-primary bg-card ring-2 ring-ring/20'
+                      : 'border-primary/60 group-hover:border-primary'
                   }`}
                 >
                   {isSelected && (
-                    <div className="w-2 h-2 rounded-full bg-[#008080]" />
+                    <div className="w-2 h-2 rounded-full bg-primary" />
                   )}
                 </div>
                 <div className="flex items-center gap-1">
-                  <div className="flex items-center gap-0.5 text-amber-400">
+                  <div className="flex items-center gap-0.5 text-rating">
                     {[1, 2, 3, 4, 5].map((idx) => (
                       <Star
                         key={idx}
                         className={`w-3.5 h-3.5 ${
                           idx <= stars
-                            ? 'fill-amber-400 text-amber-400'
-                            : 'fill-slate-200 text-slate-200'
+                            ? 'fill-rating text-rating'
+                            : 'fill-muted-foreground text-muted-foreground'
                         }`}
                       />
                     ))}
                   </div>
                   {stars < 5 && (
-                    <span className="text-[11px] font-semibold text-slate-500">
+                    <span className="text-2xs font-semibold text-muted-foreground">
                       & Up
                     </span>
                   )}
                 </div>
-              </button>
+              </Button>
             );
           })}
         </div>
-      </div>
+      </Card>
 
       {/* 4. Seller Level Filter Block (Bronze, Silver, Gold) */}
-      <div
+      <Card
         data-testid="sidebar-seller-level-filter"
-        className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5"
+        className="block p-4 sm:p-4.5 gap-0 overflow-visible"
       >
-        <div className="border-b border-teal-50/80 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display">
+        <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
+          <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
             Seller Level
           </h3>
           {selectedSellerLevel !== 'all' && (
-            <button
+            <Button
               type="button"
               onClick={() => onSelectSellerLevel('all')}
-              className="text-[10px] text-[#008080] font-bold hover:underline cursor-pointer"
+              variant="link" size="sm"
             >
               All
-            </button>
+            </Button>
           )}
         </div>
 
@@ -339,7 +341,7 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
           {SELLER_LEVEL_OPTIONS.map((option) => {
             const isSelected = selectedSellerLevel === option.value;
             return (
-              <button
+              <Button variant="plain" size="plain"
                 key={option.value}
                 type="button"
                 role="radio"
@@ -348,51 +350,51 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
                 onClick={() =>
                   onSelectSellerLevel(isSelected ? 'all' : option.value)
                 }
-                className="w-full flex items-center gap-2.5 group cursor-pointer py-0.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#008080]/40 rounded-md"
+                className="w-full flex items-center gap-2.5 group cursor-pointer py-0.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-md"
               >
                 <div
                   className={`w-4 h-4 rounded-full border-2 transition-all flex items-center justify-center shrink-0 ${
                     isSelected
-                      ? 'border-[#008080] bg-white ring-2 ring-[#008080]/20'
-                      : 'border-teal-700/60 group-hover:border-[#008080]'
+                      ? 'border-primary bg-card ring-2 ring-ring/20'
+                      : 'border-primary/60 group-hover:border-primary'
                   }`}
                 >
                   {isSelected && (
-                    <div className="w-2 h-2 rounded-full bg-[#008080]" />
+                    <div className="w-2 h-2 rounded-full bg-primary" />
                   )}
                 </div>
                 <span
                   className={`text-xs ${
                     isSelected
-                      ? 'font-extrabold text-[#008080]'
-                      : 'font-semibold text-slate-700 group-hover:text-slate-900'
+                      ? 'font-bold text-primary'
+                      : 'font-semibold text-foreground group-hover:text-foreground'
                   }`}
                 >
                   {option.label}
                 </span>
-                <span className="ml-auto text-[11px] font-semibold text-slate-400 tabular-nums">
+                <span className="ml-auto text-2xs font-semibold text-muted-foreground tabular-nums">
                   {sellerLevelCounts[option.value]}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
-      </div>
+      </Card>
 
       {/* 5. Vendor Type Filter Block */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5">
-        <div className="border-b border-teal-50/80 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display">
+      <Card className="block p-4 sm:p-4.5 gap-0 overflow-visible">
+        <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
+          <h3 className="font-bold text-sm sm:text-base text-foreground font-display">
             Vendor Type
           </h3>
           {selectedVendorType !== 'all' && (
-            <button
+            <Button
               type="button"
               onClick={() => onSelectVendorType('all')}
-              className="text-[10px] text-[#008080] font-bold hover:underline cursor-pointer"
+              variant="link" size="sm"
             >
               All
-            </button>
+            </Button>
           )}
         </div>
 
@@ -400,7 +402,7 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
           {(['Retailer', 'Wholesaler', 'Importer'] as const).map((type) => {
             const isSelected = selectedVendorType === type;
             return (
-              <button
+              <Button variant="plain" size="plain"
                 key={type}
                 type="button"
                 onClick={() => onSelectVendorType(isSelected ? 'all' : type)}
@@ -409,38 +411,38 @@ const SellerDirectoryFilterPanel: React.FC<SellerDirectoryFilterPanelProps> = ({
                 <div
                   className={`w-4 h-4 rounded-full border-2 transition-all flex items-center justify-center shrink-0 ${
                     isSelected
-                      ? 'border-[#008080] bg-white ring-2 ring-[#008080]/20'
-                      : 'border-teal-700/60 group-hover:border-[#008080]'
+                      ? 'border-primary bg-card ring-2 ring-ring/20'
+                      : 'border-primary/60 group-hover:border-primary'
                   }`}
                 >
                   {isSelected && (
-                    <div className="w-2 h-2 rounded-full bg-[#008080]" />
+                    <div className="w-2 h-2 rounded-full bg-primary" />
                   )}
                 </div>
                 <span
                   className={`text-xs ${
                     isSelected
-                      ? 'font-extrabold text-[#008080]'
-                      : 'font-semibold text-slate-700 group-hover:text-slate-900'
+                      ? 'font-bold text-primary'
+                      : 'font-semibold text-foreground group-hover:text-foreground'
                   }`}
                 >
                   {type}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
-      </div>
+      </Card>
 
       {/* 6. Red "Clear All Filters" Reset Button */}
-      <button
+      <Button
         type="button"
         onClick={onClearAllFilters}
-        className="w-full py-3 px-4 rounded-xl bg-[#ef4444] hover:bg-[#dc2626] active:scale-[0.98] text-white text-xs font-black shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2"
+        variant="destructive" size="lg" className="w-full"
       >
-        <X className="w-4 h-4" />
+        <X data-icon="inline-start" />
         <span>Clear All Filters</span>
-      </button>
+      </Button>
     </div>
   );
 };
@@ -675,32 +677,36 @@ export const SellersPage: React.FC<SellersPageProps> = ({
   };
 
   return (
-    <div className="py-6 sm:py-8 bg-[#f5f9f9] min-h-[calc(100vh-200px)]">
+    <div className="py-6 sm:py-8 bg-muted/40 min-h-[calc(100vh-200px)]">
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs text-slate-400 mb-5">
-          <button
+        <div className="flex items-center gap-2 text-xs text-muted-foreground mb-5">
+          <Button
             type="button"
             onClick={() => onNavigatePage('home', '/')}
-            className="hover:text-[#008080] transition-colors cursor-pointer"
+            variant="ghost" size="sm"
           >
             Home
-          </button>
+          </Button>
           <span>/</span>
-          <span className="text-[#008080] font-semibold">Verified Sellers Directory</span>
+          <span className="text-primary font-semibold">Verified Sellers Directory</span>
         </div>
 
         {/* Grid of Sellers or Empty State */}
         {loading ? (
-          <div className="py-20 text-center text-xs text-slate-400">Loading directory...</div>
+          <div className="py-20 text-center text-xs text-muted-foreground">Loading directory...</div>
         ) : sellersList.length === 0 ? (
-          <div className="py-24 text-center bg-white rounded-3xl border border-slate-200/80 shadow-xs">
-            <Store className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-base font-bold text-slate-800">No Approved Sellers Found</h3>
-            <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+          <Empty className="bg-card rounded-3xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Store />
+</EmptyMedia>
+<EmptyTitle>No Approved Sellers Found</EmptyTitle>
+<EmptyDescription>
               There are currently no active approved merchants in the directory.
-            </p>
-          </div>
+            </EmptyDescription>
+</EmptyHeader>
+</Empty>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Desktop Left Filter Sidebar */}
@@ -738,199 +744,203 @@ export const SellersPage: React.FC<SellersPageProps> = ({
             {/* Main Seller Directory Content */}
             <div className="lg:col-span-9 space-y-5">
               {/* Top Toolbar */}
-              <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
+              <Card className="p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs flex-row overflow-visible">
                 <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setIsMobileDrawerOpen(true)}
-                    className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 text-[#008080] font-bold cursor-pointer hover:bg-teal-100 transition-colors"
+                    variant="outline" className="lg:hidden"
                   >
-                    <Filter className="w-3.5 h-3.5" />
+                    <Filter data-icon="inline-start" />
                     <span>Filters</span>
                     {activeFiltersCount > 0 && (
-                      <span className="w-4.5 h-4.5 rounded-full bg-[#008080] text-white text-[10px] flex items-center justify-center font-bold">
+                      <span className="w-4.5 h-4.5 rounded-full bg-primary text-primary-foreground text-2xs flex items-center justify-center font-bold">
                         {activeFiltersCount}
                       </span>
                     )}
-                  </button>
+                  </Button>
 
                   <div className="relative flex-1 max-w-xs">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
+                    <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Input
                       type="text"
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                       placeholder="Search seller store or category..."
                       aria-label="Search sellers"
-                      className="w-full pl-8 pr-7 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-[#008080]"
+                      className="pl-8 pr-7"
                     />
                     {searchTerm && (
-                      <button
+                      <Button
                         type="button"
                         onClick={() => setSearchTerm('')}
                         aria-label="Clear search"
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        variant="ghost" size="icon" className="absolute right-2.5 top-1/2 -translate-y-1/2"
                       >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                        <X />
+                      </Button>
                     )}
                   </div>
 
                   {activeFiltersCount > 0 && (
-                    <button
+                    <Button
                       type="button"
                       onClick={handleClearAllFilters}
-                      className="flex items-center gap-1 px-3 py-2 text-[#008080] hover:text-[#006666] font-semibold hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
+                      variant="ghost"
                     >
-                      <RotateCcw className="w-3.5 h-3.5" />
+                      <RotateCcw data-icon="inline-start" />
                       <span>Reset All ({activeFiltersCount})</span>
-                    </button>
+                    </Button>
                   )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 ml-auto">
-                  <span className="text-slate-500 font-medium tabular-nums">
-                    <strong className="text-slate-900">{filteredSellers.length}</strong> sellers found
+                  <span className="text-muted-foreground font-medium tabular-nums">
+                    <strong className="text-foreground">{filteredSellers.length}</strong> sellers found
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-slate-400 font-medium hidden sm:inline">Sort by:</span>
+                    <span className="text-muted-foreground font-medium hidden sm:inline">Sort by:</span>
                     <div className="relative">
-                      <select
+                      <NativeSelect
                         aria-label="Sort sellers"
                         value={sortBy}
                         onChange={(e) => setSortBy(e.target.value as SellerSortBy)}
-                        className="appearance-none pl-3 pr-8 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-none focus:border-[#008080] cursor-pointer text-xs"
                       >
-                        <option value="featured">Featured Merchants</option>
-                        <option value="rating">Highest Rated</option>
-                        <option value="reviews">Most Reviews</option>
-                        <option value="products">Most Products</option>
-                        <option value="sales">Most Sales</option>
-                      </select>
-                      <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <NativeSelectOption value="featured">Featured Merchants</NativeSelectOption>
+                        <NativeSelectOption value="rating">Highest Rated</NativeSelectOption>
+                        <NativeSelectOption value="reviews">Most Reviews</NativeSelectOption>
+                        <NativeSelectOption value="products">Most Products</NativeSelectOption>
+                        <NativeSelectOption value="sales">Most Sales</NativeSelectOption>
+                      </NativeSelect>
                     </div>
                   </div>
                 </div>
-              </div>
+              </Card>
 
               {/* Active Filter Chips */}
               {activeFiltersCount > 0 && (
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                  <span className="text-2xs font-bold text-muted-foreground uppercase tracking-wider">
                     Active Filters:
                   </span>
                   {selectedCategory && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <Badge variant="soft" >
                       <span>Category: {selectedCategory}</span>
-                      <button
+                      <Button aria-label="Clear"
                         type="button"
                         onClick={() => setSelectedCategory('')}
-                        className="hover:text-rose-600 cursor-pointer"
+                        variant="ghost" size="icon"
                       >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
+                        <X />
+                      </Button>
+                    </Badge>
                   )}
                   {selectedCountry && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <Badge variant="soft" >
                       <span>Country: {selectedCountry}</span>
-                      <button
+                      <Button aria-label="Clear"
                         type="button"
                         onClick={() => {
                           setSelectedCountry('');
                           setSelectedDistrict('');
                           setSelectedThana('');
                         }}
-                        className="hover:text-rose-600 cursor-pointer"
+                        variant="ghost" size="icon"
                       >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
+                        <X />
+                      </Button>
+                    </Badge>
                   )}
                   {selectedDistrict && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <Badge variant="soft" >
                       <span>District: {selectedDistrict}</span>
-                      <button
+                      <Button aria-label="Clear"
                         type="button"
                         onClick={() => {
                           setSelectedDistrict('');
                           setSelectedThana('');
                         }}
-                        className="hover:text-rose-600 cursor-pointer"
+                        variant="ghost" size="icon"
                       >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
+                        <X />
+                      </Button>
+                    </Badge>
                   )}
                   {selectedThana && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <Badge variant="soft" >
                       <span>Thana: {selectedThana}</span>
-                      <button
+                      <Button aria-label="Clear"
                         type="button"
                         onClick={() => setSelectedThana('')}
-                        className="hover:text-rose-600 cursor-pointer"
+                        variant="ghost" size="icon"
                       >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
+                        <X />
+                      </Button>
+                    </Badge>
                   )}
                   {minRating !== null && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <Badge variant="soft" >
                       <span>Rating: {minRating}★ & Up</span>
-                      <button
+                      <Button aria-label="Close"
                         type="button"
                         onClick={() => setMinRating(null)}
-                        className="hover:text-rose-600 cursor-pointer"
+                        variant="ghost" size="icon"
                       >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
+                        <X />
+                      </Button>
+                    </Badge>
                   )}
                   {selectedSellerLevel !== 'all' && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <Badge variant="soft" >
                       <span>Seller Level: {formatSellerLevelDisplayName(selectedSellerLevel)}</span>
-                      <button
+                      <Button aria-label="Close"
                         type="button"
                         onClick={() => setSelectedSellerLevel('all')}
-                        className="hover:text-rose-600 cursor-pointer"
+                        variant="ghost" size="icon"
                       >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
+                        <X />
+                      </Button>
+                    </Badge>
                   )}
                   {selectedVendorType !== 'all' && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                    <Badge variant="soft" >
                       <span>Vendor Type: {selectedVendorType}</span>
-                      <button
+                      <Button aria-label="Close"
                         type="button"
                         onClick={() => setSelectedVendorType('all')}
-                        className="hover:text-rose-600 cursor-pointer"
+                        variant="ghost" size="icon"
                       >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
+                        <X />
+                      </Button>
+                    </Badge>
                   )}
                 </div>
               )}
 
               {/* Filtered Grid or Filtered Empty State */}
               {filteredSellers.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center">
-                  <Store className="w-12 h-12 text-slate-300 mb-3" />
-                  <h3 className="text-base font-bold text-slate-800">
+                <Empty className="bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Store />
+</EmptyMedia>
+<EmptyTitle>
                     No sellers match your filters
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-1 max-w-sm">
+                  </EmptyTitle>
+<EmptyDescription>
                     Try clearing some filter criteria or selecting a different seller level to view matching merchants.
-                  </p>
-                  <button
+                  </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
                     type="button"
                     onClick={handleClearAllFilters}
-                    className="mt-4 px-5 py-2.5 text-xs font-extrabold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-colors cursor-pointer"
+                    size="lg" className="mt-4"
                   >
                     Clear All Filters
-                  </button>
-                </div>
+                  </Button>
+</EmptyContent>
+</Empty>
               ) : (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-5">
@@ -943,7 +953,7 @@ export const SellersPage: React.FC<SellersPageProps> = ({
                       />
                     ))}
                   </div>
-                  <div className="mt-8 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                  <Card className="block mt-8 overflow-hidden gap-0 py-0">
                     <PaginationControl
                       page={sellersPagination.page}
                       totalPages={sellersPagination.totalPages}
@@ -955,7 +965,7 @@ export const SellersPage: React.FC<SellersPageProps> = ({
                       hideWhenEmpty
                       className="border-t-0"
                     />
-                  </div>
+                  </Card>
                 </>
               )}
             </div>
@@ -965,26 +975,27 @@ export const SellersPage: React.FC<SellersPageProps> = ({
 
       {/* Mobile Filter Drawer */}
       {isMobileDrawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div
-            onClick={() => setIsMobileDrawerOpen(false)}
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
-          />
-          <div className="relative w-[85vw] max-w-xs h-full bg-[#f5f9f9] shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200">
-            <div className="p-4 bg-white border-b border-slate-200/90 flex items-center justify-between">
+        <Sheet open onOpenChange={(open) => !open && setIsMobileDrawerOpen(false)}>
+          <SheetContent
+            side="left"
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="p-0 data-[side=left]:w-[85vw] data-[side=left]:sm:max-w-xs bg-muted gap-0 overflow-y-auto lg:hidden"
+          >
+            <div className="p-4 bg-card border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Filter className="w-4 h-4 text-[#008080]" />
-                <h2 className="font-extrabold text-sm text-slate-900 font-display">
+                <Filter className="w-4 h-4 text-primary" />
+                <SheetTitle className="font-bold text-sm text-foreground font-display">
                   Filter Sellers
-                </h2>
+                </SheetTitle>
               </div>
-              <button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
+                variant="secondary" size="icon"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3.5 custom-scrollbar">
@@ -1011,17 +1022,17 @@ export const SellersPage: React.FC<SellersPageProps> = ({
               />
             </div>
 
-            <div className="p-3.5 bg-white border-t border-slate-200">
-              <button
+            <div className="p-3.5 bg-card border-t border-border">
+              <Button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                className="w-full py-2.5 px-4 bg-[#008080] hover:bg-[#006666] text-white text-xs font-extrabold rounded-xl shadow-sm text-center cursor-pointer"
+                size="lg" className="w-full"
               >
                 Show {filteredSellers.length} Results
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </SheetContent>
+        </Sheet>
       )}
     </div>
   );

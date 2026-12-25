@@ -6,6 +6,7 @@ import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/re
 import { SellerDashboardPage } from '../../src/pages/SellerDashboardPage';
 import { CustomerDashboardPage } from '../../src/pages/CustomerDashboardPage';
 import { UserProfilePage } from '../../src/pages/UserProfilePage';
+import { openMenu } from './openMenu';
 
 const mockAuth = vi.hoisted(() => ({
   user: {
@@ -72,12 +73,12 @@ describe('View Profile Dropdown & Facebook-Style Profile Page', () => {
     );
 
     const profileTrigger = await screen.findByLabelText('Open profile menu');
-    fireEvent.click(profileTrigger);
+    openMenu(profileTrigger);
 
-    const viewProfileBtn = (await screen.findByText('View Profile')).closest('button');
+    const viewProfileBtn = (await screen.findByText('View Profile')).closest('[role="menuitem"]');
     const shopSettingsBtns = screen.getAllByText('Shop Profile Settings');
     const visitStoreBtn = screen.getByText('Visit Marketplace Store');
-    const logoutBtn = screen.getAllByText('Logout').find((el) => el.closest('button'));
+    const logoutBtn = screen.getAllByText('Logout').find((el) => el.closest('[role="menuitem"]'));
 
     expect(viewProfileBtn).toBeTruthy();
     expect(shopSettingsBtns.length).toBeGreaterThanOrEqual(1);
@@ -124,7 +125,7 @@ describe('View Profile Dropdown & Facebook-Style Profile Page', () => {
     );
 
     const trigger = await screen.findByLabelText('Open profile menu');
-    fireEvent.click(trigger);
+    openMenu(trigger);
 
     const viewProfileBtn = await screen.findByText('View Profile');
     expect(screen.getAllByText('My Social Profile').length).toBeGreaterThanOrEqual(1);
@@ -599,7 +600,7 @@ describe('View Profile Dropdown & Facebook-Style Profile Page', () => {
 
     // Open 3-dot menu and click Edit Post
     const trigger = screen.getByTestId('post-actions-trigger-post_101');
-    fireEvent.click(trigger);
+    openMenu(trigger);
 
     const editMenuItem = await screen.findByRole('menuitem', { name: 'Edit Post' });
     expect(screen.getByRole('menuitem', { name: 'Delete Post' })).toBeTruthy();
@@ -623,10 +624,10 @@ describe('View Profile Dropdown & Facebook-Style Profile Page', () => {
     expect(onShowToast).toHaveBeenCalledWith('Post updated successfully!');
 
     // Open 3-dot menu and click Delete Post -> confirm deletion
-    fireEvent.click(screen.getByTestId('post-actions-trigger-post_101'));
+    openMenu(screen.getByTestId('post-actions-trigger-post_101'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete Post' }));
 
-    expect(await screen.findByRole('dialog', { name: 'Delete post confirmation' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Delete Post?' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm Delete' }));
 
     await waitFor(() => {
@@ -694,7 +695,7 @@ describe('View Profile Dropdown & Facebook-Style Profile Page', () => {
     );
 
     expect(await screen.findByText('Jamdani wholesale lots now shipping.')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('post-actions-trigger-post_other_901'));
+    openMenu(screen.getByTestId('post-actions-trigger-post_other_901'));
 
     expect(await screen.findByRole('menuitem', { name: 'Report Post' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Edit Post' })).toBeNull();

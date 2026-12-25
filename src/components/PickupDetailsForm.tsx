@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { PickupDetails } from '../services/courierApi';
 import { resolveActiveThanasForDistrict, usePublicLocations } from '../services/locationService';
-
-const inputClass =
-  'w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#008080] disabled:opacity-60';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { NativeSelect, NativeSelectOption } from './ui/native-select';
 
 export const EMPTY_PICKUP: PickupDetails = {
   contact_name: '',
@@ -42,15 +42,15 @@ export const PickupDetailsForm: React.FC<PickupDetailsFormProps> = ({ initial, o
   };
 
   const text = (field: keyof PickupDetails, label: string, placeholder: string, type = 'text') => (
-    <label className="block text-xs font-bold text-slate-700 space-y-1.5">
+    <label className="block text-xs font-bold text-foreground space-y-1.5">
       <span>{label}</span>
-      <input
+      <Input
         type={type}
         required
         value={String(details[field] || '')}
         onChange={(e) => set(field, e.target.value)}
         placeholder={placeholder}
-        className={inputClass}
+        
       />
     </label>
   );
@@ -60,54 +60,54 @@ export const PickupDetailsForm: React.FC<PickupDetailsFormProps> = ({ initial, o
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {text('contact_name', 'Contact name', 'Who hands over the parcels')}
         {text('contact_phone', 'Phone number', '01712345678', 'tel')}
-        <label className="block text-xs font-bold text-slate-700 space-y-1.5">
+        <label className="block text-xs font-bold text-foreground space-y-1.5">
           <span>District</span>
-          <select
+          <NativeSelect
             required
             value={details.pickup_district}
             onChange={(e) => setDetails((prev) => ({ ...prev, pickup_district: e.target.value, pickup_thana: '' }))}
-            className={inputClass}
+            className="w-full"
           >
-            <option value="">Choose a district</option>
+            <NativeSelectOption value="">Choose a district</NativeSelectOption>
             {locations.bdDistricts.map((district) => (
-              <option key={district.id} value={district.name}>
+              <NativeSelectOption key={district.id} value={district.name}>
                 {district.name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </label>
-        <label className="block text-xs font-bold text-slate-700 space-y-1.5">
+        <label className="block text-xs font-bold text-foreground space-y-1.5">
           <span>Thana</span>
-          <select
+          <NativeSelect
             required
             value={details.pickup_thana}
             disabled={!details.pickup_district}
             onChange={(e) => set('pickup_thana', e.target.value)}
-            className={inputClass}
+            className="w-full"
           >
-            <option value="">{details.pickup_district ? 'Choose a thana' : 'Choose a district first'}</option>
+            <NativeSelectOption value="">{details.pickup_district ? 'Choose a thana' : 'Choose a district first'}</NativeSelectOption>
             {thanas.map((thana) => (
-              <option key={thana} value={thana}>
+              <NativeSelectOption key={thana} value={thana}>
                 {thana}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </label>
       </div>
       {text('pickup_address', 'Pickup address', 'House, road and area')}
       {text('product_nature', 'Product type', 'For example clothes or electronics')}
       {error && (
-        <p role="alert" className="p-3 rounded-xl text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800">
+        <p role="alert" className="p-3 rounded-xl text-xs font-semibold bg-destructive/8 border border-destructive/30 text-destructive">
           {error}
         </p>
       )}
-      <button
+      <Button
         type="submit"
         disabled={saving}
-        className="px-5 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
+        size="lg"
       >
         {saving ? 'Saving...' : 'Save pickup details'}
-      </button>
+      </Button>
     </form>
   );
 };

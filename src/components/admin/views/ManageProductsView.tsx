@@ -52,6 +52,19 @@ import {
 import { validateImporterProductConfig, PackagingType, CalculationMethod, CbmInputMode } from '../../../utils/importShipping';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { cn } from '../../../lib/utils';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { Checkbox } from '../../ui/checkbox';
+import { Textarea } from '../../ui/textarea';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
+import { confirmAction } from '../../ConfirmDialog';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { readableTextOn } from '../../../utils/readableText';
+import { Label } from '../../ui/label';
 
 interface ManageProductsViewProps {
   onShowToast: (msg: string) => void;
@@ -584,7 +597,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
   // Delete Product Handler
   const handleDeleteProduct = async (id: string, title: string) => {
-    if (!window.confirm(`Are you sure you want to delete "${title}"?`)) return;
+    if (!(await confirmAction({ title: `Delete "${title}"?`, action: 'Delete', destructive: true }))) return;
     try {
       const res = await adminApi.deleteProduct(id);
       if (res.success) {
@@ -629,125 +642,125 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
   return (
     <div className="space-y-6">
       {/* Top Title & Header Actions Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
         <div>
-          <h2 className="text-xl font-black text-slate-900 font-display flex items-center gap-2">
-            <Package className="w-6 h-6 text-[#008080]" />
+          <h2 className="text-xl font-bold text-foreground font-display flex items-center gap-2">
+            <Package className="w-6 h-6 text-primary" />
             <span>Manage Products</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Create, edit, and configure vendor-based cascading products with Native AI SEO Generator & Courier API tracking.
           </p>
         </div>
 
         {/* Primary Action Button */}
         {canCreate && (
-          <button
+          <Button
             type="button"
             onClick={handleOpenAddModal}
-            className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-extrabold rounded-xl shadow-md shadow-[#008080]/20 transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
+            size="lg"
           >
-            <Plus className="w-4 h-4" />
+            <Plus data-icon="inline-start" />
             <span>Add New Product</span>
-          </button>
+          </Button>
         )}
       </div>
 
       {/* Search & Category / Vendor Filters Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <Card className="p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 overflow-visible">
         {/* Search Bar */}
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by Product Name, SKU, or Brand..."
-            className="w-full pl-10 pr-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] bg-slate-50 text-slate-800"
+            className="pl-10"
           />
         </div>
 
         {/* Filters */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium shrink-0">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
-            <span className="text-slate-500">Vendor:</span>
-            <select
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-muted text-xs font-medium shrink-0">
+            <Filter className="w-3.5 h-3.5 text-muted-foreground" />
+            <span className="text-muted-foreground">Vendor:</span>
+            <NativeSelect aria-label="All Vendors"
               value={vendorFilter}
               onChange={(e) => setVendorFilter(e.target.value)}
-              className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
+              size="sm"
             >
-              <option value="all">All Vendors</option>
-              <option value="retailer">Retailer</option>
-              <option value="wholesaler">Wholesaler</option>
-              <option value="importer">Importer</option>
-            </select>
+              <NativeSelectOption value="all">All Vendors</NativeSelectOption>
+              <NativeSelectOption value="retailer">Retailer</NativeSelectOption>
+              <NativeSelectOption value="wholesaler">Wholesaler</NativeSelectOption>
+              <NativeSelectOption value="importer">Importer</NativeSelectOption>
+            </NativeSelect>
           </div>
 
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium shrink-0">
-            <span className="text-slate-500">Category:</span>
-            <select
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-muted text-xs font-medium shrink-0">
+            <span className="text-muted-foreground">Category:</span>
+            <NativeSelect aria-label="All Categories"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
+              size="sm"
             >
-              <option value="all">All Categories</option>
+              <NativeSelectOption value="all">All Categories</NativeSelectOption>
               {availableCategories.map((cName) => (
-                <option key={cName} value={cName.toLowerCase()}>
+                <NativeSelectOption key={cName} value={cName.toLowerCase()}>
                   {cName}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Products Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[850px]">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
-                <th className="py-3 px-4">Product Details</th>
-                <th className="py-3 px-4">Vendor Type</th>
-                <th className="py-3 px-4">Price & Old Price</th>
-                <th className="py-3 px-4">Stock / MOQ</th>
-                <th className="py-3 px-4">Marketing</th>
-                <th className="py-3 px-4">Courier API</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-xs text-slate-700 font-medium">
+          <Table className="min-w-[850px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Product Details</TableHead>
+                <TableHead>Vendor Type</TableHead>
+                <TableHead>Price & Old Price</TableHead>
+                <TableHead>Stock / MOQ</TableHead>
+                <TableHead>Marketing</TableHead>
+                <TableHead>Courier API</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {isLoading ? (
-                <tr>
-                  <td colSpan={7} className="text-center py-8 text-slate-400">
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center text-muted-foreground whitespace-normal">
                     Loading products...
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : filteredProducts.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="text-center py-8 text-slate-400">
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center text-muted-foreground whitespace-normal">
                     No products found matching your filter criteria.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 paginatedProducts.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-4">
+                  <TableRow key={p.id}>
+                    <TableCell className="whitespace-normal">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-xl border border-slate-200 bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                        <div className="w-12 h-12 rounded-xl border border-border bg-muted overflow-hidden shrink-0 flex items-center justify-center">
                           {(p.image_url?.trim() || p.image_urls?.[0]?.trim()) ? (
                             <img src={(p.image_url || p.image_urls?.[0] || '').trim()} alt={p.title} className="w-full h-full object-cover" />
                           ) : (
-                            <Package className="w-6 h-6 text-slate-400" />
+                            <Package className="w-6 h-6 text-muted-foreground" />
                           )}
                         </div>
                         <div>
-                          <p className="font-bold text-slate-900 leading-snug line-clamp-1">{p.title}</p>
-                          <div className="flex items-center gap-2 mt-0.5 text-[10px] text-slate-400 font-mono">
+                          <p className="font-bold text-foreground leading-snug line-clamp-1">{p.title}</p>
+                          <div className="flex items-center gap-2 mt-0.5 text-2xs text-muted-foreground font-mono">
                             <span>SKU: {p.sku || 'N/A'}</span>
                             <span>•</span>
-                            <span className="text-[#008080] font-semibold">{p.category}</span>
+                            <span className="text-primary font-semibold">{p.category}</span>
                             {p.brand && (
                               <>
                                 <span>•</span>
@@ -757,46 +770,46 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                             {(p.image_urls?.length || 0) > 1 && (
                               <>
                                 <span>•</span>
-                                <span className="text-slate-600 font-bold">{p.image_urls!.length} photos</span>
+                                <span className="text-muted-foreground font-bold">{p.image_urls!.length} photos</span>
                               </>
                             )}
                           </div>
                         </div>
                       </div>
-                    </td>
+                    </TableCell>
 
-                    <td className="py-3 px-4">
+                    <TableCell className="whitespace-normal">
                       <span
-                        className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
+                        className={`inline-block px-2.5 py-1 rounded-full text-2xs font-bold uppercase tracking-wider ${
                           p.vendor_type === 'Wholesaler'
-                            ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                            ? 'bg-warning/14 text-warning border border-warning/30'
                             : p.vendor_type === 'Importer'
-                            ? 'bg-indigo-100 text-indigo-800 border border-indigo-200'
-                            : 'bg-teal-100 text-teal-800 border border-teal-200'
+                            ? 'bg-info/14 text-info border border-info/30'
+                            : 'bg-primary/14 text-primary border border-primary/30'
                         }`}
                       >
                         {p.vendor_type || 'Retailer'}
                       </span>
-                    </td>
+                    </TableCell>
 
-                    <td className="py-3 px-4">
-                      <div className="font-bold text-slate-900">৳{p.price.toLocaleString()}</div>
+                    <TableCell className="whitespace-normal">
+                      <div className="font-bold text-foreground">৳{p.price.toLocaleString()}</div>
                       {p.old_price && (
-                        <div className="text-[10px] text-slate-400 line-through">
+                        <div className="text-2xs text-muted-foreground line-through">
                           ৳{p.old_price.toLocaleString()}
                         </div>
                       )}
-                    </td>
+                    </TableCell>
 
-                    <td className="py-3 px-4">
+                    <TableCell className="whitespace-normal">
                       <div>
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold tabular-nums border ${
+                          className={`inline-flex items-center px-2 py-0.5 rounded-lg text-2xs font-bold tabular-nums border ${
                             Number(p.stock || 0) <= 0 || p.status === 'out_of_stock'
-                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              ? 'bg-destructive/8 text-destructive border-destructive/30'
                               : Number(p.stock || 0) <= 10
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              ? 'bg-warning/8 text-warning border-warning/30'
+                              : 'bg-success/8 text-success border-success/30'
                           }`}
                         >
                           {Number(p.stock || 0) <= 0 || p.status === 'out_of_stock'
@@ -806,114 +819,110 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                             : `${p.stock} units`}
                         </span>
                         {p.moq && p.moq > 1 && (
-                          <span className="block text-[10px] text-amber-700 font-bold mt-0.5">
+                          <span className="block text-2xs text-warning font-bold mt-0.5">
                             MOQ: {p.moq} pcs
                           </span>
                         )}
                       </div>
-                    </td>
+                    </TableCell>
 
-                    <td className="py-3 px-4">
+                    <TableCell className="whitespace-normal">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         {canEdit ? (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => handleToggleFeaturedProduct(p)}
                             disabled={togglingFeaturedId === p.id}
                             aria-pressed={Boolean(p.is_featured)}
                             aria-label={`Toggle Featured Product Listing for ${p.title}`}
                             title="Toggle Featured Product Listing (Homepage Featured Products)"
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition-all cursor-pointer disabled:opacity-50 ${
-                              p.is_featured
-                                ? 'bg-amber-500 text-white border-amber-600 shadow-2xs hover:bg-amber-600'
-                                : 'bg-slate-100 text-slate-600 border-slate-200 hover:border-[#008080] hover:text-[#008080] hover:bg-teal-50/70'
-                            }`}
+                            variant={p.is_featured ? 'default' : 'outline'} size="xs"
                           >
-                            <Star className={`w-3 h-3 ${p.is_featured ? 'fill-white text-white' : ''}`} />
+                            <Star data-icon="inline-start" className={cn(p.is_featured ? 'fill-white' : '')} />
                             <span>{p.is_featured ? 'Featured ON' : 'Set Featured'}</span>
-                          </button>
+                          </Button>
                         ) : p.is_featured ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-extrabold bg-amber-500 text-white shadow-2xs">
-                            <Star className="w-2.5 h-2.5 fill-white" />
+                          <Badge variant="warning" >
+                            <Star className="w-2.5 h-2.5 fill-warning-foreground" />
                             <span>Featured</span>
-                          </span>
+                          </Badge>
                         ) : (
-                          <span className="text-[10px] text-slate-400">Standard</span>
+                          <span className="text-2xs text-muted-foreground">Standard</span>
                         )}
                         {p.badge && (
-                          <span className="px-2 py-0.5 rounded-md text-[9px] font-extrabold bg-rose-500 text-white">
+                          <Badge variant="destructive" >
                             {p.badge}
-                          </span>
+                          </Badge>
                         )}
                       </div>
-                    </td>
+                    </TableCell>
 
-                    <td className="py-3 px-4">
+                    <TableCell className="whitespace-normal">
                       {p.vendor_type === 'Importer' ? (
-                        <button
+                        <Button variant="plain" size="plain"
                           type="button"
                           onClick={() => canEdit && handleToggleCourierStatus(p)}
                           disabled={!canEdit}
-                          className={`px-2.5 py-1 rounded-xl text-[10px] font-bold border transition-colors flex items-center gap-1 ${
+                          className={`px-2.5 py-1 rounded-xl text-2xs font-bold border transition-colors flex items-center gap-1 ${
                             canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
                           } ${
                             p.courier_status === 'locked'
-                              ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
-                              : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                              ? 'bg-destructive/8 text-destructive border-destructive/30 hover:bg-destructive/14'
+                              : 'bg-success/8 text-success border-success/30 hover:bg-success/14'
                           }`}
                           title={canEdit ? 'Click to toggle courier tracking lock' : 'Courier tracking status'}
                         >
                           {p.courier_status === 'locked' ? (
                             <>
-                              <Lock className="w-3 h-3 text-rose-600" />
+                              <Lock className="w-3 h-3 text-destructive" />
                               <span>API Locked</span>
                             </>
                           ) : (
                             <>
-                              <LockOpen className="w-3 h-3 text-emerald-600" />
+                              <LockOpen className="w-3 h-3 text-success" />
                               <span>Ready for BD</span>
                             </>
                           )}
-                        </button>
+                        </Button>
                       ) : (
-                        <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+                        <Badge variant="secondary" >
                           Local Courier
-                        </span>
+                        </Badge>
                       )}
-                    </td>
+                    </TableCell>
 
-                    <td className="py-3 px-4 text-right">
+                    <TableCell className="text-right whitespace-normal">
                       <div className="flex items-center justify-end gap-1.5">
                         {canEdit && (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => handleOpenEditModal(p)}
-                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
+                            variant="secondary" size="icon-sm" aria-label="Edit Product"
                             title="Edit Product"
                           >
-                            <Edit className="w-3.5 h-3.5 text-[#008080]" />
-                          </button>
+                            <Edit />
+                          </Button>
                         )}
                         {canDelete && (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => handleDeleteProduct(p.id, p.title)}
-                            className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors cursor-pointer"
+                            variant="destructive" size="icon-sm" aria-label="Delete Product"
                             title="Delete Product"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                            <Trash2 />
+                          </Button>
                         )}
                         {!canEdit && !canDelete && (
-                          <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                          <span className="text-2xs text-muted-foreground font-medium">View Only</span>
                         )}
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         <PaginationControl
           page={productsPagination.page}
@@ -924,34 +933,39 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
           onPageChange={productsPagination.setPage}
           onPageSizeChange={productsPagination.setPageSize}
         />
-      </div>
+      </Card>
 
       {/* ================= ADD / EDIT PRODUCT MODAL ================= */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
+        <Dialog open onOpenChange={(open) => !open && setIsModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="p-0 sm:max-w-4xl max-h-[90vh] flex flex-col overflow-hidden gap-0"
+          >
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
+            <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-muted shrink-0">
               <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-[#008080]/10 text-[#008080]">
+                <div className="p-2 rounded-xl bg-primary/10 text-primary">
                   <Package className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900 font-display">
+                  <DialogTitle className="text-base font-bold text-foreground font-display">
                     {editingProductId ? 'Edit Product' : 'Add New Product'}
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
+                  </DialogTitle>
+                  <p className="text-2xs text-muted-foreground">
                     Cascading vendor logic, AI SEO generator & logistics parameters
                   </p>
                 </div>
               </div>
-              <button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                variant="ghost" size="icon"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             {/* Modal Body Scrollable */}
@@ -959,106 +973,93 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
               <form id="productForm" onSubmit={handleSubmitProduct} className="space-y-6">
                 {/* 1. Vendor Type Segment Selector */}
                 <div>
-                  <label className="block font-extrabold text-slate-800 mb-2">
-                    Vendor Type (Selects Cascading Product Logic) <span className="text-rose-500">*</span>
+                  <label className="block font-bold text-foreground mb-2">
+                    Vendor Type (Selects Cascading Product Logic) <span className="text-destructive">*</span>
                   </label>
-                  <div className="grid grid-cols-3 gap-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
-                    <button
+                  <div className="grid grid-cols-3 gap-2 p-1.5 bg-muted rounded-2xl border border-border">
+                    <Button
                       type="button"
                       onClick={() => handleVendorTypeChange('Retailer')}
-                      className={`py-2.5 px-3 rounded-xl font-black transition-all text-xs flex items-center justify-center gap-2 cursor-pointer ${
-                        vendorType === 'Retailer'
-                          ? 'bg-white text-[#008080] shadow-xs border border-teal-200'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
+                      variant={vendorType === 'Retailer' ? 'outline' : 'ghost'} size="lg"
                     >
-                      <Store className="w-4 h-4" />
+                      <Store data-icon="inline-start" />
                       <span>Retailer</span>
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                       type="button"
                       onClick={() => handleVendorTypeChange('Wholesaler')}
-                      className={`py-2.5 px-3 rounded-xl font-black transition-all text-xs flex items-center justify-center gap-2 cursor-pointer ${
-                        vendorType === 'Wholesaler'
-                          ? 'bg-white text-amber-700 shadow-xs border border-amber-200'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
+                      variant={vendorType === 'Wholesaler' ? 'outline' : 'ghost'} size="lg"
                     >
-                      <BarChart2 className="w-4 h-4" />
+                      <BarChart2 data-icon="inline-start" />
                       <span>Wholesaler</span>
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                       type="button"
                       onClick={() => handleVendorTypeChange('Importer')}
-                      className={`py-2.5 px-3 rounded-xl font-black transition-all text-xs flex items-center justify-center gap-2 cursor-pointer ${
-                        vendorType === 'Importer'
-                          ? 'bg-white text-indigo-700 shadow-xs border border-indigo-200'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
+                      variant={vendorType === 'Importer' ? 'outline' : 'ghost'} size="lg"
                     >
-                      <Globe className="w-4 h-4" />
+                      <Globe data-icon="inline-start" />
                       <span>Importer</span>
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
                 {/* 2. Cascading Seller Selection Dropdown */}
                 <div>
-                  <label className="block font-extrabold text-slate-800 mb-1.5">
-                    Select Merchant / Seller Account <span className="text-rose-500">*</span>
-                  </label>
-                  <select
+                  <Label htmlFor="manage-products-select-merchant-seller-account" className="block font-bold text-foreground mb-1.5">
+                    Select Merchant / Seller Account <span className="text-destructive">*</span>
+                  </Label>
+                  <NativeSelect id="manage-products-select-merchant-seller-account"
                     value={sellerId}
                     onChange={(e) => setSellerId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white font-bold text-slate-800"
+                    className="w-full"
                   >
                     {filteredSellers.length === 0 ? (
-                      <option value="">No {vendorType} merchants registered yet (Uses Admin Direct Account)</option>
+                      <NativeSelectOption value="">No {vendorType} merchants registered yet (Uses Admin Direct Account)</NativeSelectOption>
                     ) : (
                       filteredSellers.map((s) => (
-                        <option key={s.id} value={s.id}>
+                        <NativeSelectOption key={s.id} value={s.id}>
                           {s.store_name || s.name} ({s.shop_id || 'ID N/A'}) - {s.email}
-                        </option>
+                        </NativeSelectOption>
                       ))
                     )}
-                  </select>
+                  </NativeSelect>
                 </div>
 
                 {/* 3. Global Core Product Details */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Product Name */}
                   <div className="sm:col-span-2">
-                    <label className="block font-bold text-slate-800 mb-1">
-                      Product Name <span className="text-rose-500">*</span>
-                    </label>
-                    <input
+                    <Label htmlFor="manage-products-product-name" className="block font-bold text-foreground mb-1">
+                      Product Name <span className="text-destructive">*</span>
+                    </Label>
+                    <Input id="manage-products-product-name"
                       type="text"
                       required
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       placeholder="e.g. Genuine Handcrafted Leather Wallet"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900 font-bold"
                     />
                   </div>
 
                   {/* SKU */}
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Product SKU</label>
-                    <input
+                    <Label htmlFor="manage-products-product-sku" className="block font-bold text-foreground mb-1">Product SKU</Label>
+                    <Input id="manage-products-product-sku"
                       type="text"
                       value={sku}
                       onChange={(e) => setSku(e.target.value)}
                       placeholder="ARM-RTL-8821"
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-mono text-slate-800"
+                      className="font-mono"
                     />
                   </div>
 
                   {/* Category */}
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      Category <span className="text-rose-500">*</span>
+                    <label className="block font-bold text-foreground mb-1">
+                      Category <span className="text-destructive">*</span>
                     </label>
                     <CategorySelectDropdown
                       value={category}
@@ -1069,7 +1070,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
                   {/* Brand */}
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Brand Name</label>
+                    <label className="block font-bold text-foreground mb-1">Brand Name</label>
                     <BrandSelectDropdown
                       value={brand}
                       onChange={(bName) => setBrand(bName)}
@@ -1079,70 +1080,67 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
 
                   {/* Price */}
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">
+                    <Label htmlFor="manage-products-field" className="block font-bold text-foreground mb-1">
                       {vendorType === 'Importer'
                         ? importConfig.packaging_type === 'per_carton'
                           ? 'Price per Carton (৳)'
                           : 'Price per Piece (৳)'
                         : 'Selling Price (৳)'}{' '}
-                      <span className="text-rose-500">*</span>
-                    </label>
-                    <input
+                      <span className="text-destructive">*</span>
+                    </Label>
+                    <Input id="manage-products-field"
                       type="number"
                       required
                       value={price}
                       onChange={(e) => setPrice(e.target.value)}
                       placeholder="1500"
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-bold text-slate-900"
                     />
                   </div>
 
                   {/* Old Price */}
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Old Original Price (৳)</label>
-                    <input
+                    <Label htmlFor="manage-products-old-original-price" className="block font-bold text-foreground mb-1">Old Original Price (৳)</Label>
+                    <Input id="manage-products-old-original-price"
                       type="number"
                       value={oldPrice}
                       onChange={(e) => setOldPrice(e.target.value)}
                       placeholder="1800"
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-medium text-slate-700"
                     />
                   </div>
 
                   {/* Stock Quantity */}
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">
+                    <Label htmlFor="manage-products-field-2" className="block font-bold text-foreground mb-1">
                       {vendorType === 'Importer' && importConfig.packaging_type === 'per_carton'
                         ? 'Stock Quantity (Cartons)'
                         : 'Stock Quantity'}{' '}
-                      <span className="text-rose-500">*</span>
-                    </label>
-                    <input
+                      <span className="text-destructive">*</span>
+                    </Label>
+                    <Input id="manage-products-field-2"
                       type="number"
                       required
                       value={stock}
                       onChange={(e) => setStock(e.target.value)}
                       placeholder="50"
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-bold text-slate-800"
                     />
                   </div>
 
                   {/* Badge */}
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Product Badge Tag</label>
-                    <select
+                    <Label htmlFor="manage-products-product-badge-tag" className="block font-bold text-foreground mb-1">Product Badge Tag</Label>
+                    <NativeSelect id="manage-products-product-badge-tag"
                       value={badge}
                       onChange={(e) => setBadge(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800"
+                      className="w-full"
                     >
-                      <option value="">No Badge</option>
-                      <option value="10% OFF">10% OFF</option>
-                      <option value="20% OFF">20% OFF</option>
-                      <option value="50% OFF">50% OFF</option>
-                      <option value="NEW">NEW</option>
-                      <option value="HOT">HOT</option>
-                      <option value="BESTSELLER">BESTSELLER</option>
-                    </select>
+                      <NativeSelectOption value="">No Badge</NativeSelectOption>
+                      <NativeSelectOption value="10% OFF">10% OFF</NativeSelectOption>
+                      <NativeSelectOption value="20% OFF">20% OFF</NativeSelectOption>
+                      <NativeSelectOption value="50% OFF">50% OFF</NativeSelectOption>
+                      <NativeSelectOption value="NEW">NEW</NativeSelectOption>
+                      <NativeSelectOption value="HOT">HOT</NativeSelectOption>
+                      <NativeSelectOption value="BESTSELLER">BESTSELLER</NativeSelectOption>
+                    </NativeSelect>
                   </div>
                 </div>
 
@@ -1155,79 +1153,75 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                       legacyImportCost={Number(importCostBdt || 0)}
                       isEditMode={Boolean(editingProductId)}
                     />
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                      <label className="block font-bold text-slate-800 mb-1">Supplier Warehouse / District</label>
-                      <input
+                    <div className="p-4 rounded-2xl bg-muted border border-border">
+                      <Label htmlFor="manage-products-supplier-warehouse-district" className="block font-bold text-foreground mb-1">Supplier Warehouse / District</Label>
+                      <Input id="manage-products-supplier-warehouse-district"
                         type="text"
                         value={supplierLocation}
                         onChange={(e) => setSupplierLocation(e.target.value)}
                         placeholder="e.g. Dhaka Metro / Chittagong / Guangzhou"
-                        className="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-medium text-slate-800 bg-white"
                       />
                     </div>
                   </div>
                 ) : (
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
-                    <h4 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2">
-                      <Scale className="w-4 h-4 text-[#008080]" />
+                  <div className="p-4 rounded-2xl bg-muted border border-border space-y-4">
+                    <h4 className="font-bold text-foreground text-xs uppercase tracking-wider flex items-center gap-2">
+                      <Scale className="w-4 h-4 text-primary" />
                       <span>{vendorType} Mandatory Fields & Logistics Parameters</span>
                     </h4>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {/* Weight (Mandatory for all) */}
                       <div>
-                        <label className="block font-bold text-slate-800 mb-1">
-                          Product Weight (kg) <span className="text-rose-500">*</span>
-                        </label>
-                        <input
+                        <Label htmlFor="manage-products-product-weight-kg" className="block font-bold text-foreground mb-1">
+                          Product Weight (kg) <span className="text-destructive">*</span>
+                        </Label>
+                        <Input id="manage-products-product-weight-kg"
                           type="number"
                           step="0.1"
                           required
                           value={weightKg}
                           onChange={(e) => setWeightKg(e.target.value)}
                           placeholder="0.5"
-                          className="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-bold text-slate-800 bg-white"
                         />
                       </div>
 
                       {/* Minimum Order Quantity (MOQ) - Mandatory for Wholesalers */}
                       {vendorType === 'Wholesaler' && (
                         <div>
-                          <label className="block font-bold text-slate-800 mb-1">
-                            Minimum Order Quantity (MOQ) <span className="text-rose-500">*</span>
-                          </label>
-                          <input
+                          <Label htmlFor="manage-products-minimum-order-quantity-moq" className="block font-bold text-foreground mb-1">
+                            Minimum Order Quantity (MOQ) <span className="text-destructive">*</span>
+                          </Label>
+                          <Input id="manage-products-minimum-order-quantity-moq"
                             type="number"
                             required
                             value={moq}
                             onChange={(e) => setMoq(e.target.value)}
                             placeholder="10"
-                            className="w-full px-3.5 py-2 rounded-xl border border-amber-300 font-bold text-amber-900 bg-amber-50"
                           />
                         </div>
                       )}
 
                       {/* Supplier Location */}
                       <div>
-                        <label className="block font-bold text-slate-800 mb-1">Supplier Warehouse / District</label>
-                        <input
+                        <Label htmlFor="manage-products-supplier-warehouse-district-2" className="block font-bold text-foreground mb-1">Supplier Warehouse / District</Label>
+                        <Input id="manage-products-supplier-warehouse-district-2"
                           type="text"
                           value={supplierLocation}
                           onChange={(e) => setSupplierLocation(e.target.value)}
                           placeholder="e.g. Dhaka Metro / Chittagong / Guangzhou"
-                          className="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-medium text-slate-800 bg-white"
                         />
                       </div>
                     </div>
 
                     {/* Dynamic Shipping Charge Formula Preview */}
-                    <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-slate-800 text-[11px] leading-relaxed flex items-center gap-2">
-                      <Truck className="w-4 h-4 text-[#008080] shrink-0" />
+                    <div className="p-3 rounded-xl bg-primary/8 border border-primary/30 text-foreground text-2xs leading-relaxed flex items-center gap-2">
+                      <Truck className="w-4 h-4 text-primary shrink-0" />
                       <div>
-                        <span className="font-extrabold text-[#008080]">Dynamic Logistics Charge Formula:</span>
-                        <span className="block text-slate-700">
+                        <span className="font-bold text-primary">Dynamic Logistics Charge Formula:</span>
+                        <span className="block text-foreground">
                           Base Shipping (৳60) + ({weightKg}kg Weight × ৳20/kg) ={' '}
-                          <strong className="text-slate-900 font-mono font-bold">Estimated Delivery Charge ৳{estimatedShippingFee}</strong>
+                          <strong className="text-foreground font-mono font-bold">Estimated Delivery Charge ৳{estimatedShippingFee}</strong>
                         </span>
                       </div>
                     </div>
@@ -1235,35 +1229,33 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                 )}
 
                 {/* 5. Marketing Triggers */}
-                <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/80 space-y-3">
-                  <h4 className="font-extrabold text-amber-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
-                    <Flame className="w-4 h-4 text-amber-600" />
+                <div className="p-4 rounded-2xl bg-warning/6 border border-warning/30 space-y-3">
+                  <h4 className="font-bold text-warning text-xs uppercase tracking-wider flex items-center gap-1.5">
+                    <Flame className="w-4 h-4 text-warning" />
                     <span>Marketing Triggers & Special Offer Linking</span>
                   </h4>
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     {/* Featured Product Checkbox */}
                     <label className="flex items-center gap-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={isFeatured}
-                        onChange={(e) => setIsFeatured(e.target.checked)}
-                        className="w-4 h-4 rounded text-[#008080] focus:ring-[#008080]"
+                        onCheckedChange={(checked) => setIsFeatured(checked === true)}
                       />
-                      <span className="font-bold text-slate-900 text-xs">
+                      <span className="font-bold text-foreground text-xs">
                         Featured Product Listing (Display in Homepage Featured Products section)
                       </span>
                     </label>
 
                     {/* Special Offer Select with Thumbnail & Name */}
                     <div className="relative w-full sm:w-80">
-                      <span className="font-bold text-slate-700 text-xs block mb-1">Special Offer Campaign:</span>
+                      <span className="font-bold text-foreground text-xs block mb-1">Special Offer Campaign:</span>
                       
                       {/* Dropdown Trigger Box */}
-                      <button
+                      <Button variant="plain" size="plain"
                         type="button"
                         onClick={() => setIsOfferDropdownOpen(!isOfferDropdownOpen)}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-bold text-slate-800 hover:border-amber-400 transition-all cursor-pointer shadow-2xs"
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-warning/30 bg-card text-xs font-bold text-foreground hover:border-warning/30 transition-all cursor-pointer shadow-2xs"
                       >
                         {specialOfferId ? (() => {
                           const matched = availableOffers.find((o) => o.id === specialOfferId);
@@ -1272,43 +1264,43 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                               {matched.bannerImage?.trim() && (
                                 <img src={matched.bannerImage.trim()} alt={matched.campaignName} className="w-8 h-5 object-cover rounded shadow-2xs shrink-0" />
                               )}
-                              <span className="truncate text-slate-900 font-extrabold">{matched.campaignName}</span>
-                              <span className="text-[9px] px-1.5 py-0.2 rounded-full text-white shrink-0" style={{ backgroundColor: matched.badgeColor || '#0f766e' }}>{matched.badgeText}</span>
+                              <span className="truncate text-foreground font-bold">{matched.campaignName}</span>
+                              <span className="text-2xs px-1.5 py-0.2 rounded-full text-white shrink-0" style={{ backgroundColor: matched.badgeColor || '#0f766e', color: readableTextOn(matched.badgeColor || '#0f766e') }}>{matched.badgeText}</span>
                             </div>
                           ) : (
-                            <span className="text-slate-500">Selected Offer (ID: {specialOfferId})</span>
+                            <span className="text-muted-foreground">Selected Offer (ID: {specialOfferId})</span>
                           );
                         })() : (
-                          <span className="text-slate-500 font-medium">-- No Special Offer (Standard) --</span>
+                          <span className="text-muted-foreground font-medium">-- No Special Offer (Standard) --</span>
                         )}
-                        <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-2" />
-                      </button>
+                        <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0 ml-2" />
+                      </Button>
 
                       {/* Dropdown Options List */}
                       {isOfferDropdownOpen && (
-                        <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-slate-100 animate-in fade-in duration-150">
-                          <button
+                        <div className="absolute left-0 right-0 top-full mt-1 bg-card border border-border rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-border animate-in fade-in duration-150">
+                          <Button
                             type="button"
                             onClick={() => {
                               setSpecialOfferId('');
                               setIsOfferDropdownOpen(false);
                             }}
-                            className="w-full text-left px-3 py-2.5 hover:bg-slate-50 flex items-center gap-2 text-xs font-medium text-slate-600 transition-colors cursor-pointer"
+                            variant="ghost" size="lg" className="w-full justify-start"
                           >
-                            <span className="w-8 h-5 rounded bg-slate-100 flex items-center justify-center text-[10px] text-slate-400 font-bold shrink-0">None</span>
+                            <span className="w-8 h-5 rounded bg-muted flex items-center justify-center text-2xs text-muted-foreground font-bold shrink-0">None</span>
                             <span>-- No Special Offer (Standard Product) --</span>
-                          </button>
+                          </Button>
 
                           {availableOffers.map((offer) => (
-                            <button
+                            <Button variant="plain" size="plain"
                               key={offer.id}
                               type="button"
                               onClick={() => {
                                 setSpecialOfferId(offer.id);
                                 setIsOfferDropdownOpen(false);
                               }}
-                              className={`w-full text-left px-3 py-2 hover:bg-amber-50/70 flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer ${
-                                specialOfferId === offer.id ? 'bg-amber-50 font-bold text-amber-900' : 'text-slate-800'
+                              className={`w-full text-left px-3 py-2 hover:bg-warning/6 flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer ${
+                                specialOfferId === offer.id ? 'bg-warning/8 font-bold text-warning' : 'text-foreground'
                               }`}
                             >
                               <div className="flex items-center gap-2.5 truncate">
@@ -1316,21 +1308,21 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                                   <img
                                     src={offer.bannerImage.trim()}
                                     alt={offer.campaignName}
-                                    className="w-9 h-6 object-cover rounded shadow-2xs border border-slate-200 shrink-0"
+                                    className="w-9 h-6 object-cover rounded shadow-2xs border border-border shrink-0"
                                   />
                                 )}
                                 <div className="truncate">
-                                  <div className="font-extrabold text-slate-900 truncate">{offer.campaignName}</div>
-                                  <div className="text-[10px] text-slate-500 truncate">{offer.description}</div>
+                                  <div className="font-bold text-foreground truncate">{offer.campaignName}</div>
+                                  <div className="text-2xs text-muted-foreground truncate">{offer.description}</div>
                                 </div>
                               </div>
                               <span
-                                className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider text-white shadow-2xs shrink-0"
-                                style={{ backgroundColor: offer.badgeColor || '#0f766e' }}
+                                className="px-2 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider text-white shadow-2xs shrink-0"
+                                style={{ backgroundColor: offer.badgeColor || '#0f766e', color: readableTextOn(offer.badgeColor || '#0f766e') }}
                               >
                                 {offer.badgeText}
                               </span>
-                            </button>
+                            </Button>
                           ))}
                         </div>
                       )}
@@ -1342,10 +1334,10 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block font-bold text-slate-800">
+                      <label className="block font-bold text-foreground">
                         Product Images (Up to {MAX_PRODUCT_IMAGES})
                       </label>
-                      <span className="text-[10px] font-extrabold text-[#008080]">
+                      <span className="text-2xs font-bold text-primary">
                         {imageUrls.length} / {MAX_PRODUCT_IMAGES}
                       </span>
                     </div>
@@ -1354,13 +1346,13 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                         <label
                           className={`px-3.5 py-2 rounded-xl font-bold transition-colors inline-flex items-center gap-1.5 shrink-0 ${
                             imageUrls.length >= MAX_PRODUCT_IMAGES
-                              ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-                              : 'bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] border border-[#008080]/30 cursor-pointer'
+                              ? 'bg-muted text-muted-foreground border border-border cursor-not-allowed'
+                              : 'bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 cursor-pointer'
                           }`}
                         >
                           <Upload className="w-3.5 h-3.5" />
                           <span>Browse Images</span>
-                          <input
+                          <Input
                             type="file"
                             accept="image/*"
                             multiple
@@ -1369,7 +1361,7 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                             className="hidden"
                           />
                         </label>
-                        <input
+                        <Input
                           type="text"
                           value={imageUrlInput}
                           disabled={imageUrls.length >= MAX_PRODUCT_IMAGES}
@@ -1381,48 +1373,46 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                             }
                           }}
                           placeholder="or paste Image URL..."
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-slate-800 disabled:bg-slate-100"
                         />
-                        <button
+                        <Button
                           type="button"
                           onClick={handleAddAdminImageUrl}
                           disabled={imageUrls.length >= MAX_PRODUCT_IMAGES}
-                          className="px-3 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:bg-slate-300 text-white font-bold shrink-0 cursor-pointer"
                         >
                           Add
-                        </button>
+                        </Button>
                       </div>
                       {imageUrls.length > 0 && (
                         <div className="flex flex-wrap gap-2">
                           {imageUrls.map((url, idx) => (
                             <div
                               key={`${url}-${idx}`}
-                              className={`relative group w-16 h-16 rounded-xl border overflow-hidden bg-slate-50 ${
-                                idx === 0 ? 'border-[#008080] ring-2 ring-[#008080]/20' : 'border-slate-200'
+                              className={`relative group w-16 h-16 rounded-xl border overflow-hidden bg-muted ${
+                                idx === 0 ? 'border-primary ring-2 ring-ring/20' : 'border-border'
                               }`}
                             >
                               <img src={url} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
                               {idx === 0 ? (
-                                <span className="absolute bottom-0.5 left-0.5 px-1 rounded bg-[#008080] text-white text-[8px] font-black uppercase">
+                                <span className="absolute bottom-0.5 left-0.5 px-1 rounded bg-primary text-primary-foreground text-2xs font-bold uppercase">
                                   Cover
                                 </span>
                               ) : (
-                                <button
+                                <Button
                                   type="button"
                                   onClick={() => handleSetAdminPrimaryImage(idx)}
-                                  className="absolute bottom-0.5 left-0.5 px-1 rounded bg-slate-900/75 text-white text-[8px] font-bold opacity-0 group-hover:opacity-100 cursor-pointer"
+                                  variant="ghost" size="sm" className="absolute bottom-0.5 left-0.5 opacity-0 group-hover:opacity-100"
                                 >
                                   Cover
-                                </button>
+                                </Button>
                               )}
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => handleRemoveAdminImage(idx)}
-                                className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 hover:bg-rose-600 text-white flex items-center justify-center text-[10px] cursor-pointer"
+                                variant="ghost" size="xs" className="absolute top-0.5 right-0.5 w-4"
                                 title="Remove image"
                               >
                                 &times;
-                              </button>
+                              </Button>
                             </div>
                           ))}
                         </div>
@@ -1431,105 +1421,101 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
                   </div>
 
                   <div>
-                    <label className="block font-bold text-slate-800 mb-1">Product Video URL (Optional)</label>
+                    <label className="block font-bold text-foreground mb-1">Product Video URL (Optional)</label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted-foreground">
                         <Video className="w-4 h-4" />
                       </div>
-                      <input
+                      <Input
                         type="text"
                         value={videoUrl}
                         onChange={(e) => setVideoUrl(e.target.value)}
                         placeholder="https://youtube.com/watch?v=..."
-                        className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-300 text-slate-800"
+                        className="pl-9"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* 7. NATIVE AI META GENERATOR ENGINE (SEO & Content) */}
-                <div className="p-5 rounded-2xl bg-teal-50/80 border-2 border-teal-200 space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-teal-200 pb-3">
+                <div className="p-5 rounded-2xl bg-primary/6 border-2 border-primary/30 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-primary/30 pb-3">
                     <div className="flex items-center gap-2">
-                      <div className="p-2 rounded-xl bg-[#008080] text-white">
+                      <div className="p-2 rounded-xl bg-primary text-primary-foreground">
                         <Sparkles className="w-5 h-5" />
                       </div>
                       <div>
-                        <h4 className="font-black text-slate-900 text-sm font-display">
+                        <h4 className="font-bold text-foreground text-sm font-display">
                           Native AI Meta & 4-Step Description Generator
                         </h4>
-                        <p className="text-[10px] text-slate-500">
+                        <p className="text-2xs text-muted-foreground">
                           Auto-generates structured 4-step English product description & 10+ SEO Meta keywords
                         </p>
                       </div>
                     </div>
 
-                    <button
+                    <Button
                       type="button"
                       disabled={isGeneratingAi}
                       onClick={handleGenerateAiMeta}
-                      className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white font-extrabold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
-                      <Sparkles className={`w-4 h-4 ${isGeneratingAi ? 'animate-spin' : ''}`} />
+                      <Sparkles data-icon="inline-start" className={cn(isGeneratingAi ? 'animate-spin' : '')} />
                       <span>{isGeneratingAi ? 'Generating Meta...' : 'Generate Meta with AI'}</span>
-                    </button>
+                    </Button>
                   </div>
 
                   {aiMemoryToken && (
-                    <div className="text-[10px] font-mono text-teal-800 bg-teal-100/80 px-2.5 py-1 rounded-md inline-block">
+                    <div className="text-2xs font-mono text-primary bg-primary/11 px-2.5 py-1 rounded-md inline-block">
                       Memory Seed Token: {aiMemoryToken}
                     </div>
                   )}
 
                   {/* Structured Description (4 Steps) */}
                   <div>
-                    <label className="block font-bold text-slate-800 mb-1">
+                    <Label htmlFor="manage-products-4-step-structured-product" className="block font-bold text-foreground mb-1">
                       4-Step Structured Product Description
-                    </label>
-                    <textarea
+                    </Label>
+                    <Textarea id="manage-products-4-step-structured-product"
                       rows={6}
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="1. Introduction & Product Overview&#10;2. Key Features & Specifications&#10;3. Why Choose This Product&#10;4. Why Buy From AR Market BD"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-teal-300 focus:outline-none focus:border-[#008080] bg-white font-medium text-slate-800 leading-relaxed resize-y"
                     />
                   </div>
 
                   {/* Meta Title */}
                   <div>
-                    <label className="block font-bold text-slate-800 mb-1">SEO Meta Title</label>
-                    <input
+                    <label className="block font-bold text-foreground mb-1">SEO Meta Title</label>
+                    <Input
                       type="text"
                       value={metaTitle}
                       onChange={(e) => setMetaTitle(e.target.value)}
                       placeholder="Catchy SEO title under 60 characters..."
-                      className="w-full px-3.5 py-2 rounded-xl border border-teal-300 bg-white font-semibold text-slate-900"
                     />
                   </div>
 
                   {/* Meta Keywords */}
                   <div>
-                    <label className="block font-bold text-slate-800 mb-1">
+                    <label className="block font-bold text-foreground mb-1">
                       SEO Meta Keywords (At least 10 comma-separated tags)
                     </label>
-                    <input
+                    <Input
                       type="text"
                       value={metaKeywords}
                       onChange={(e) => setMetaKeywords(e.target.value)}
                       placeholder="leather wallet, mens wallet, BD price, AR Market, wholesale wallet..."
-                      className="w-full px-3.5 py-2 rounded-xl border border-teal-300 bg-white font-mono text-slate-800"
+                      className="font-mono"
                     />
                   </div>
 
                   {/* Meta Description */}
                   <div>
-                    <label className="block font-bold text-slate-800 mb-1">SEO Meta Description</label>
-                    <textarea
+                    <label className="block font-bold text-foreground mb-1">SEO Meta Description</label>
+                    <Textarea
                       rows={2}
                       value={metaDescription}
                       onChange={(e) => setMetaDescription(e.target.value)}
                       placeholder="Engaging meta description snippet for Google Search..."
-                      className="w-full px-3.5 py-2 rounded-xl border border-teal-300 bg-white font-medium text-slate-800"
                     />
                   </div>
                 </div>
@@ -1537,25 +1523,25 @@ export const ManageProductsView: React.FC<ManageProductsViewProps> = ({ onShowTo
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-3 shrink-0">
-              <button
+            <div className="px-6 py-4 border-t border-border bg-muted flex items-center justify-end gap-3 shrink-0">
+              <Button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="px-5 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl transition-colors cursor-pointer"
+                variant="secondary" size="lg"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 form="productForm"
                 disabled={isSaving}
-                className="px-6 py-2.5 bg-[#008080] hover:bg-[#006666] text-white font-extrabold rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                size="lg"
               >
                 {isSaving ? 'Saving Product...' : editingProductId ? 'Update Product' : 'Publish Product'}
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

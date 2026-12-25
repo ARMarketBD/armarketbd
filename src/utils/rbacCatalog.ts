@@ -423,7 +423,7 @@ export const RBAC_MODULES: RbacModuleDefinition[] = [
   },
   {
     key: 'social-footer',
-    label: 'Social & Footer',
+    label: 'Slider Settings',
     category: 'platform-system-settings',
     categoryLabel: 'Platform & System Settings',
     actions: ['view', 'edit'],
@@ -610,9 +610,7 @@ const SIDEBAR_VIEW_TO_MODULE_MAP: Record<string, SidebarModuleKey> = {
   'ip-number-api': 'ip-number-api',
   'live-chat': 'live-chat',
   'chat-settings': 'chat-settings',
-  'social-footer': 'social-footer',
   'slider-settings': 'social-footer',
-  'social-footer-links': 'social-footer',
   'review-rating': 'review-rating',
   'support-tickets': 'support-tickets',
   'communication-settings': 'communication-settings',

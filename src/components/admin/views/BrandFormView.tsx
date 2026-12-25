@@ -24,6 +24,15 @@ import {
   FileCheck2,
 } from 'lucide-react';
 import { BrandItem, brandService } from '../../../services/brandService';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { cn } from '../../../lib/utils';
+import { Textarea } from '../../ui/textarea';
+import { Switch } from '../../ui/switch';
+import { Card } from '../../ui/card';
+import { Badge } from '../../ui/badge';
+import { Spinner } from '../../ui/spinner';
+import { Label } from '../../ui/label';
 
 interface BrandFormViewProps {
   initialBrandId?: string | null;
@@ -334,14 +343,14 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in duration-200 pb-20">
       {/* Hidden Native File Inputs */}
-      <input
+      <Input
         ref={logoFileInputRef}
         type="file"
         accept="image/png,image/jpeg,image/jpg,image/webp,image/avif,image/gif,image/svg+xml"
         onChange={handleLogoFileChange}
         className="hidden"
       />
-      <input
+      <Input
         ref={bannerFileInputRef}
         type="file"
         accept="image/png,image/jpeg,image/jpg,image/webp,image/avif,image/gif,image/svg+xml"
@@ -350,21 +359,21 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
       />
 
       {/* 1. Top Navigation Bar */}
-      <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+      <div className="flex items-center justify-between pb-4 border-b border-border">
         <div className="flex items-center gap-3">
-          <button
+          <Button
             onClick={onBack}
-            className="p-2 text-slate-500 hover:text-slate-900 bg-white hover:bg-slate-100 rounded-xl border border-slate-200/80 transition-all cursor-pointer shadow-2xs"
+            variant="outline" size="icon" aria-label="Back to Brands List"
             title="Back to Brands List"
           >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
+            <ArrowLeft />
+          </Button>
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#008080]/10 text-[#008080] border border-[#008080]/20 mb-1">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1">
               <Tag className="w-3 h-3" />
               <span>/admin/brands/{isEditing ? 'edit' : 'create'}</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight font-display">
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight font-display">
               {isEditing ? `Edit Brand: ${name || 'Global Brand'}` : 'Register Global Brand'}
             </h1>
           </div>
@@ -373,14 +382,14 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* 2. SECTION 1: Brand Identity & Basic Information */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-5">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-            <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center font-bold">
+        <Card className="block p-5 sm:p-6 space-y-5 gap-0 overflow-visible">
+          <div className="flex items-center gap-2.5 pb-3 border-b border-border">
+            <div className="w-8 h-8 rounded-lg bg-primary/8 text-primary flex items-center justify-center font-bold">
               <Tag className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Brand Identity & Master Taxonomy</h2>
-              <p className="text-[11px] text-slate-400">
+              <h2 className="text-sm font-bold text-foreground">Brand Identity & Master Taxonomy</h2>
+              <p className="text-2xs text-muted-foreground">
                 Define unique brand identity name and storefront URL slug.
               </p>
             </div>
@@ -389,41 +398,40 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {/* Brand Identity Name */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Brand Identity Name <span className="text-rose-500">*</span>
+              <label className="block text-xs font-bold text-foreground mb-1.5">
+                Brand Identity Name <span className="text-destructive">*</span>
               </label>
               <div className="relative">
-                <input
+                <Input
                   type="text"
                   placeholder="e.g. Samsung, Apple, Walton, Apex, Aarong..."
                   value={name}
                   onChange={(e) => handleNameChange(e.target.value)}
                   required
                   autoFocus={!isEditing}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white text-xs font-bold text-slate-900 placeholder-slate-400 rounded-xl border border-slate-200 focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 transition-all outline-hidden"
                 />
                 <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-[#008080] border border-teal-200">
+                  <Badge variant="soft" >
                     <Sparkles className="w-2.5 h-2.5" />
                     <span>Real-time AI Auto-Fill</span>
-                  </span>
+                  </Badge>
                 </div>
               </div>
-              <p className="text-[11px] text-slate-400 mt-1">
+              <p className="text-2xs text-muted-foreground mt-1">
                 Typing here instantly generates SEO Meta Title, Meta Description, Keywords, and Storefront Slug in real-time.
               </p>
             </div>
 
             {/* Brand Slug */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Brand Slug <span className="text-rose-500">*</span>
-              </label>
+              <Label htmlFor="brand-form-brand-slug" className="block text-xs font-bold text-foreground mb-1.5">
+                Brand Slug <span className="text-destructive">*</span>
+              </Label>
               <div className="flex items-center">
-                <span className="px-3 py-2.5 bg-slate-100 border border-r-0 border-slate-200 rounded-l-xl text-[11px] font-mono text-slate-500 select-none">
+                <span className="px-3 py-2.5 bg-muted border border-r-0 border-border rounded-l-xl text-2xs font-mono text-muted-foreground select-none">
                   armarketbd.com/brand/
                 </span>
-                <input
+                <Input id="brand-form-brand-slug"
                   type="text"
                   placeholder="samsung-global"
                   value={slug}
@@ -432,33 +440,33 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                     setIsSeoDirty(true);
                   }}
                   required
-                  className="flex-1 px-3 py-2.5 bg-slate-50 focus:bg-white text-xs font-mono font-bold text-slate-900 placeholder-slate-400 rounded-r-xl border border-slate-200 focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 transition-all outline-hidden"
+                  className="flex-1 font-mono"
                 />
               </div>
-              <p className="text-[11px] text-slate-400 mt-1">
+              <p className="text-2xs text-muted-foreground mt-1">
                 Official canonical URL path for customer store navigation.
               </p>
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* 3. SECTION 2: Visual Brand Assets (Direct Native File Upload & Zero LocalStorage) */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-5">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <Card className="block p-5 sm:p-6 space-y-5 gap-0 overflow-visible">
+          <div className="flex items-center justify-between pb-3 border-b border-border">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center font-bold">
+              <div className="w-8 h-8 rounded-lg bg-primary/8 text-primary flex items-center justify-center font-bold">
                 <ImageIcon className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-sm font-bold text-slate-900">Brand Visual Assets (Secure Server Storage)</h2>
-                <p className="text-[11px] text-slate-400">
+                <h2 className="text-sm font-bold text-foreground">Brand Visual Assets (Secure Server Storage)</h2>
+                <p className="text-2xs text-muted-foreground">
                   Direct native file upload with strict MIME and cryptographic server validation. Zero LocalStorage blobs.
                 </p>
               </div>
             </div>
 
-            <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-2xs font-bold bg-success/8 text-success border border-success/30">
+              <ShieldCheck className="w-3.5 h-3.5 text-success" />
               <span>Zero LocalStorage Vulnerabilities</span>
             </div>
           </div>
@@ -467,20 +475,20 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
             {/* Logo Upload Box */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-slate-700">
-                  Brand Logo <span className="text-slate-400 font-normal">(PNG, JPG, SVG - Max 2MB)</span>
+                <label className="text-xs font-bold text-foreground">
+                  Brand Logo <span className="text-muted-foreground font-normal">(PNG, JPG, SVG - Max 2MB)</span>
                 </label>
                 {logoUrl && (
-                  <button
+                  <Button
                     type="button"
                     onClick={() => {
                       setLogoUrl('');
                       setLogoMeta(null);
                     }}
-                    className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                    variant="destructive" size="sm"
                   >
                     Remove Logo
-                  </button>
+                  </Button>
                 )}
               </div>
 
@@ -494,13 +502,13 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                 onDrop={handleLogoDrop}
                 className={`relative border-2 border-dashed rounded-2xl p-4 transition-all ${
                   isDraggingLogo
-                    ? 'border-[#008080] bg-teal-50/50'
-                    : 'border-slate-200 hover:border-[#008080]/50 bg-slate-50/50'
+                    ? 'border-primary bg-primary/4'
+                    : 'border-border hover:border-primary/50 bg-muted/50'
                 }`}
               >
                 {logoUrl?.trim() ? (
                   <div className="flex items-center gap-4">
-                    <div className="w-20 h-20 rounded-xl bg-white border border-slate-200 p-1 flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
+                    <Card className="w-20 h-20 p-1 flex items-center justify-center overflow-hidden shrink-0 flex-row gap-0">
                       <img
                         src={logoUrl.trim()}
                         alt="Logo Preview"
@@ -509,61 +517,61 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                           (e.currentTarget as HTMLElement).style.display = 'none';
                         }}
                       />
-                    </div>
+                    </Card>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 mb-1">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <HardDrive className="w-3 h-3 text-emerald-600" />
+                        <Badge variant="success" >
+                          <HardDrive className="w-3 h-3 text-success" />
                           <span>Server Hosted Asset</span>
-                        </span>
+                        </Badge>
                       </div>
-                      <p className="text-xs font-mono font-bold text-slate-800 truncate">
+                      <p className="text-xs font-mono font-bold text-foreground truncate">
                         {logoMeta?.name || logoUrl.split('/').pop()}
                       </p>
                       {logoMeta?.size && (
-                        <p className="text-[10px] text-slate-400 mt-0.5">Size: {logoMeta.size}</p>
+                        <p className="text-2xs text-muted-foreground mt-0.5">Size: {logoMeta.size}</p>
                       )}
                       <div className="flex items-center gap-2 mt-2">
-                        <button
+                        <Button
                           type="button"
                           onClick={handleLogoUploadClick}
                           disabled={isUploadingLogo}
-                          className="px-3 py-1 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-bold rounded-lg border border-slate-200 transition-all cursor-pointer shadow-2xs"
+                          variant="outline" size="xs"
                         >
                           Replace Logo
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   </div>
                 ) : (
                   <div className="text-center py-4">
-                    <div className="w-12 h-12 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto mb-2 border border-teal-100">
+                    <div className="w-12 h-12 rounded-xl bg-primary/8 text-primary flex items-center justify-center mx-auto mb-2 border border-primary/20">
                       {isUploadingLogo ? (
-                        <Loader2 className="w-6 h-6 animate-spin text-[#008080]" />
+                        <Spinner className="w-6 h-6 text-primary" />
                       ) : (
                         <Upload className="w-6 h-6" />
                       )}
                     </div>
-                    <p className="text-xs font-bold text-slate-700">
+                    <p className="text-xs font-bold text-foreground">
                       {isUploadingLogo ? 'Uploading securely to server...' : 'Drag & drop Brand Logo here'}
                     </p>
-                    <p className="text-[10px] text-slate-400 mt-0.5 mb-3">
+                    <p className="text-2xs text-muted-foreground mt-0.5 mb-3">
                       PNG, JPG, JPEG, WEBP or SVG (Max 2MB)
                     </p>
-                    <button
+                    <Button
                       type="button"
                       onClick={handleLogoUploadClick}
                       disabled={isUploadingLogo}
-                      className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer"
+                      size="sm"
                     >
-                      <Upload className="w-3.5 h-3.5" />
+                      <Upload data-icon="inline-start" />
                       <span>Upload Logo</span>
-                    </button>
+                    </Button>
                   </div>
                 )}
 
                 {logoError && (
-                  <div className="mt-2.5 p-2 bg-rose-50 border border-rose-200 rounded-lg flex items-center gap-2 text-rose-700 text-xs">
+                  <div className="mt-2.5 p-2 bg-destructive/8 border border-destructive/30 rounded-lg flex items-center gap-2 text-destructive text-xs">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span className="font-semibold">{logoError}</span>
                   </div>
@@ -574,21 +582,21 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
             {/* Banner Upload Box */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-slate-700">
+                <label className="text-xs font-bold text-foreground">
                   Promotional Banner{' '}
-                  <span className="text-slate-400 font-normal">(1200x400 - Max 5MB)</span>
+                  <span className="text-muted-foreground font-normal">(1200x400 - Max 5MB)</span>
                 </label>
                 {bannerUrl && (
-                  <button
+                  <Button
                     type="button"
                     onClick={() => {
                       setBannerUrl('');
                       setBannerMeta(null);
                     }}
-                    className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                    variant="destructive" size="sm"
                   >
                     Remove Banner
-                  </button>
+                  </Button>
                 )}
               </div>
 
@@ -602,13 +610,13 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                 onDrop={handleBannerDrop}
                 className={`relative border-2 border-dashed rounded-2xl p-4 transition-all ${
                   isDraggingBanner
-                    ? 'border-[#008080] bg-teal-50/50'
-                    : 'border-slate-200 hover:border-[#008080]/50 bg-slate-50/50'
+                    ? 'border-primary bg-primary/4'
+                    : 'border-border hover:border-primary/50 bg-muted/50'
                 }`}
               >
                 {bannerUrl?.trim() ? (
                   <div className="space-y-2">
-                    <div className="w-full h-24 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden relative shadow-2xs">
+                    <div className="w-full h-24 rounded-xl bg-muted border border-border overflow-hidden relative shadow-2xs">
                       <img
                         src={bannerUrl.trim()}
                         alt="Banner Preview"
@@ -618,55 +626,55 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                         }}
                       />
                       <div className="absolute bottom-2 left-2">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900/80 text-white backdrop-blur-xs">
-                          <HardDrive className="w-2.5 h-2.5 text-emerald-400" />
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs font-bold bg-black/80 text-white backdrop-blur-xs">
+                          <HardDrive className="w-2.5 h-2.5 text-white/80" />
                           <span>1200x400 Verified</span>
                         </span>
                       </div>
                     </div>
                     <div className="flex items-center justify-between">
-                      <p className="text-xs font-mono font-bold text-slate-800 truncate max-w-xs">
+                      <p className="text-xs font-mono font-bold text-foreground truncate max-w-xs">
                         {bannerMeta?.name || bannerUrl.split('/').pop()}
                       </p>
-                      <button
+                      <Button
                         type="button"
                         onClick={handleBannerUploadClick}
                         disabled={isUploadingBanner}
-                        className="px-3 py-1 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-bold rounded-lg border border-slate-200 transition-all cursor-pointer shadow-2xs"
+                        variant="outline" size="xs"
                       >
                         Replace Banner
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ) : (
                   <div className="text-center py-4">
-                    <div className="w-12 h-12 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto mb-2 border border-teal-100">
+                    <div className="w-12 h-12 rounded-xl bg-primary/8 text-primary flex items-center justify-center mx-auto mb-2 border border-primary/20">
                       {isUploadingBanner ? (
-                        <Loader2 className="w-6 h-6 animate-spin text-[#008080]" />
+                        <Spinner className="w-6 h-6 text-primary" />
                       ) : (
                         <Upload className="w-6 h-6" />
                       )}
                     </div>
-                    <p className="text-xs font-bold text-slate-700">
+                    <p className="text-xs font-bold text-foreground">
                       {isUploadingBanner ? 'Uploading securely to server...' : 'Drag & drop Brand Banner here'}
                     </p>
-                    <p className="text-[10px] text-slate-400 mt-0.5 mb-3">
+                    <p className="text-2xs text-muted-foreground mt-0.5 mb-3">
                       Recommended 1200x400 Banner (Max 5MB)
                     </p>
-                    <button
+                    <Button
                       type="button"
                       onClick={handleBannerUploadClick}
                       disabled={isUploadingBanner}
-                      className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer"
+                      size="sm"
                     >
-                      <Upload className="w-3.5 h-3.5" />
+                      <Upload data-icon="inline-start" />
                       <span>Upload Banner</span>
-                    </button>
+                    </Button>
                   </div>
                 )}
 
                 {bannerError && (
-                  <div className="mt-2.5 p-2 bg-rose-50 border border-rose-200 rounded-lg flex items-center gap-2 text-rose-700 text-xs">
+                  <div className="mt-2.5 p-2 bg-destructive/8 border border-destructive/30 rounded-lg flex items-center gap-2 text-destructive text-xs">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span className="font-semibold">{bannerError}</span>
                   </div>
@@ -674,62 +682,62 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
               </div>
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* 4. SECTION 3: Native Brand SEO AI Engine (Rotational Market-Researched Content) */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+        <Card className="block p-5 sm:p-6 space-y-5 gap-0 overflow-visible">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center font-bold">
+              <div className="w-8 h-8 rounded-lg bg-primary/8 text-primary flex items-center justify-center font-bold">
                 <Sparkles className="w-4 h-4" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-bold text-slate-900">Native Brand SEO AI Engine</h2>
+                  <h2 className="text-sm font-bold text-foreground">Native Brand SEO AI Engine</h2>
                   {activeStrategyLabel && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#008080]/10 text-[#008080] border border-[#008080]/20">
+                    <Badge variant="soft" >
                       <Zap className="w-2.5 h-2.5" />
                       <span>{activeStrategyLabel}</span>
-                    </span>
+                    </Badge>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-2xs text-muted-foreground">
                   Generates unique, non-duplicate commercial search metadata calibrated to strict Google SERP standards.
                 </p>
               </div>
             </div>
 
-            <button
+            <Button
               type="button"
               onClick={handleForceRegenerateAi}
               disabled={isAiGenerating || !name.trim()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer self-start sm:self-auto"
+              size="sm" className="self-start sm:self-auto"
             >
-              <RotateCcw className={`w-3.5 h-3.5 ${isAiGenerating ? 'animate-spin' : ''}`} />
+              <RotateCcw data-icon="inline-start" className={cn(isAiGenerating ? 'animate-spin' : '')} />
               <span>Regenerate SEO</span>
-            </button>
+            </Button>
           </div>
 
           <div className="space-y-4">
             {/* SEO Meta Title */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-slate-700">
-                  SEO Meta Title <span className="text-rose-500">*</span>
-                </label>
+                <Label htmlFor="brand-form-seo-meta-title" className="text-xs font-bold text-foreground">
+                  SEO Meta Title <span className="text-destructive">*</span>
+                </Label>
                 <span
-                  className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-md ${
+                  className={`text-2xs font-mono font-bold px-2 py-0.5 rounded-md ${
                     seoTitle.length >= 50 && seoTitle.length <= 60
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      ? 'bg-success/8 text-success border border-success/30'
                       : seoTitle.length > 60
-                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                      ? 'bg-destructive/8 text-destructive border border-destructive/30'
+                      : 'bg-warning/8 text-warning border border-warning/30'
                   }`}
                 >
                   {seoTitle.length} / 60 Chars (50-60 Recommended)
                 </span>
               </div>
-              <input
+              <Input id="brand-form-seo-meta-title"
                 type="text"
                 value={seoTitle}
                 onChange={(e) => {
@@ -737,9 +745,8 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                   setIsSeoDirty(true);
                 }}
                 required
-                className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white text-xs font-bold text-slate-900 placeholder-slate-400 rounded-xl border border-slate-200 focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 transition-all outline-hidden"
               />
-              <p className="text-[11px] text-slate-400 mt-1">
+              <p className="text-2xs text-muted-foreground mt-1">
                 Google SERP Title: 50-60 characters strictly to avoid snippet truncation on search engine result pages.
               </p>
             </div>
@@ -747,22 +754,22 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
             {/* SEO Meta Description */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-slate-700">
-                  SEO Meta Description <span className="text-rose-500">*</span>
-                </label>
+                <Label htmlFor="brand-form-seo-meta-description" className="text-xs font-bold text-foreground">
+                  SEO Meta Description <span className="text-destructive">*</span>
+                </Label>
                 <span
-                  className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-md ${
+                  className={`text-2xs font-mono font-bold px-2 py-0.5 rounded-md ${
                     seoDescription.length >= 140 && seoDescription.length <= 160
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      ? 'bg-success/8 text-success border border-success/30'
                       : seoDescription.length > 160
-                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                      ? 'bg-destructive/8 text-destructive border border-destructive/30'
+                      : 'bg-warning/8 text-warning border border-warning/30'
                   }`}
                 >
                   {seoDescription.length} / 160 Chars (140-160 Recommended)
                 </span>
               </div>
-              <textarea
+              <Textarea id="brand-form-seo-meta-description"
                 rows={3}
                 value={seoDescription}
                 onChange={(e) => {
@@ -770,9 +777,8 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                   setIsSeoDirty(true);
                 }}
                 required
-                className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white text-xs font-medium text-slate-900 placeholder-slate-400 rounded-xl border border-slate-200 focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 transition-all outline-hidden leading-relaxed"
               />
-              <p className="text-[11px] text-slate-400 mt-1">
+              <p className="text-2xs text-muted-foreground mt-1">
                 Google SERP Snippet: 140-160 characters recommended with commercial intent and Bangladesh e-commerce keywords.
               </p>
             </div>
@@ -780,14 +786,14 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
             {/* SEO Keywords */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-slate-700">
-                  SEO Keywords (Comma-Separated) <span className="text-rose-500">*</span>
-                </label>
-                <span className="text-[11px] font-mono font-semibold text-slate-500">
+                <Label htmlFor="brand-form-seo-keywords-comma-separated" className="text-xs font-bold text-foreground">
+                  SEO Keywords (Comma-Separated) <span className="text-destructive">*</span>
+                </Label>
+                <span className="text-2xs font-mono font-semibold text-muted-foreground">
                   {keywordsList.length} Keywords (6-8 Generated)
                 </span>
               </div>
-              <input
+              <Input id="brand-form-seo-keywords-comma-separated"
                 type="text"
                 value={seoKeywords}
                 onChange={(e) => {
@@ -795,57 +801,57 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
                   setIsSeoDirty(true);
                 }}
                 required
-                className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white text-xs font-medium text-slate-900 placeholder-slate-400 rounded-xl border border-slate-200 focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 transition-all outline-hidden font-mono"
+                className="font-mono"
               />
               {/* Visual Keyword Badges */}
               {keywordsList.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {keywordsList.map((kw, i) => (
-                    <span
+                    <Badge variant="soft"
                       key={i}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200/60"
+                      
                     >
                       <span>#{kw}</span>
-                    </span>
+                    </Badge>
                   ))}
                 </div>
               )}
             </div>
 
             {/* Google SERP Live Snippet Card */}
-            <div className="mt-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 mb-2">
-                <Eye className="w-3.5 h-3.5 text-[#008080]" />
+            <div className="mt-4 p-4 bg-muted rounded-xl border border-border">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground mb-2">
+                <Eye className="w-3.5 h-3.5 text-primary" />
                 <span>Google SERP Live Snippet Card</span>
               </div>
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-sans">
-                  <div className="w-4 h-4 rounded-full bg-teal-700 text-white flex items-center justify-center text-[9px] font-bold">
+              <Card className="block p-4 space-y-1 gap-0 overflow-visible">
+                <div className="flex items-center gap-1.5 text-2xs text-muted-foreground font-sans">
+                  <div className="w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xs font-bold">
                     AR
                   </div>
                   <span className="truncate">armarketbd.com › brand › {slug || 'samsung-global'}</span>
                 </div>
-                <h4 className="text-sm font-semibold text-[#1a0dab] hover:underline cursor-pointer line-clamp-1">
+                <h4 className="text-sm font-semibold text-info hover:underline cursor-pointer line-clamp-1">
                   {seoTitle || `Official ${name || 'Brand'} Store BD | 100% Genuine Authentic Products`}
                 </h4>
-                <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
                   {seoDescription ||
                     `Buy 100% genuine ${name || 'Brand'} products in Bangladesh with authorized warranty. Shop original items at official rates with fast nationwide cash on delivery.`}
                 </p>
-              </div>
+              </Card>
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* 5. SECTION 4: Storefront Visibility & Controls */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 mb-4">
-            <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center font-bold">
+        <Card className="block p-5 sm:p-6 gap-0 overflow-visible">
+          <div className="flex items-center gap-2.5 pb-3 border-b border-border mb-4">
+            <div className="w-8 h-8 rounded-lg bg-primary/8 text-primary flex items-center justify-center font-bold">
               <Star className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Brand Visibility & Storefront Controls</h2>
-              <p className="text-[11px] text-slate-400">
+              <h2 className="text-sm font-bold text-foreground">Brand Visibility & Storefront Controls</h2>
+              <p className="text-2xs text-muted-foreground">
                 Configure brand activation and storefront featured status.
               </p>
             </div>
@@ -853,75 +859,51 @@ export const BrandFormView: React.FC<BrandFormViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Active Toggle */}
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
+            <div className="p-3.5 bg-muted rounded-xl border border-border flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-slate-800">Active Status</p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs font-bold text-foreground">Active Status</p>
+                <p className="text-2xs text-muted-foreground">
                   Allow sellers and admins to tag products under this brand.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsActive(!isActive)}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                  isActive ? 'bg-[#008080]' : 'bg-slate-300'
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                    isActive ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </button>
+              <Switch checked={isActive} onCheckedChange={() => setIsActive(!isActive)} aria-label="Active status" />
             </div>
 
             {/* Featured Toggle */}
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
+            <div className="p-3.5 bg-muted rounded-xl border border-border flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-slate-800">Featured on Home</p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs font-bold text-foreground">Featured on Home</p>
+                <p className="text-2xs text-muted-foreground">
                   Showcase brand in Homepage official brand strip and shop filters.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsFeatured(!isFeatured)}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                  isFeatured ? 'bg-amber-500' : 'bg-slate-300'
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                    isFeatured ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </button>
+              <Switch checked={isFeatured} onCheckedChange={() => setIsFeatured(!isFeatured)} aria-label="Featured on home" />
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* 6. Bottom Sticky Actions */}
         <div className="flex items-center justify-end gap-3 pt-3">
-          <button
+          <Button
             type="button"
             onClick={onBack}
-            className="px-5 py-2.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 rounded-xl border border-slate-200 transition-all cursor-pointer"
+            variant="outline" size="lg"
           >
             Cancel
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="submit"
             disabled={isSubmitting || !name.trim()}
-            className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#008080] hover:bg-[#006666] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl shadow-lg shadow-teal-900/10 active:scale-[0.98] transition-all cursor-pointer"
+            size="lg"
           >
             {isSubmitting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Spinner data-icon="inline-start"  />
             ) : (
-              <Save className="w-4 h-4" />
+              <Save data-icon="inline-start" />
             )}
             <span>{isEditing ? 'Save Changes' : 'Register Global Brand'}</span>
-          </button>
+          </Button>
         </div>
       </form>
     </div>

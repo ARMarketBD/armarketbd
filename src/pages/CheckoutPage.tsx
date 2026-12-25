@@ -56,6 +56,12 @@ import { useAuth } from '../context/AuthContext';
 import { InvoiceView } from '../components/InvoiceView';
 import { CouponItem, couponService, COUPONS_UPDATED_EVENT } from '../services/couponService';
 import { secureFetch } from '../services/authApi';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { NativeSelect, NativeSelectOption } from '../components/ui/native-select';
+import { Card } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { Label } from '../components/ui/label';
 
 interface CheckoutPageProps {
   cart: CartItem[];
@@ -875,50 +881,50 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   // Empty Cart Screen
   if (cart.length === 0) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center py-16 px-4 bg-[#F8FAFA]">
-        <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 p-8 sm:p-10 text-center shadow-xl space-y-6">
-          <div className="w-20 h-20 rounded-full bg-teal-50 text-[#008080] flex items-center justify-center mx-auto border border-teal-100">
+      <div className="min-h-[70vh] flex items-center justify-center py-16 px-4 bg-muted/40">
+        <Card className="block max-w-md w-full p-8 sm:p-10 text-center shadow-xl space-y-6 gap-0 overflow-visible">
+          <div className="w-20 h-20 rounded-full bg-primary/8 text-primary flex items-center justify-center mx-auto border border-primary/20">
             <ShoppingBag className="w-10 h-10" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-2xl font-black text-slate-900 font-display">Your Cart is Empty</h2>
-            <p className="text-xs text-slate-500 max-w-xs mx-auto">
+            <h2 className="text-2xl font-bold text-foreground font-display">Your Cart is Empty</h2>
+            <p className="text-xs text-muted-foreground max-w-xs mx-auto">
               Looks like you haven't added any products to your cart yet. Explore our verified marketplace for retail, wholesale, and direct imports.
             </p>
           </div>
-          <button
+          <Button
             type="button"
             onClick={() => onNavigatePage('shop', '/shop')}
-            className="w-full py-3.5 px-6 rounded-2xl bg-[#008080] hover:bg-[#006666] text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+            size="lg" className="w-full"
           >
             <span>Explore Marketplace</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
+            <ArrowRight data-icon="inline-end" />
+          </Button>
+        </Card>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFA] text-slate-800 pb-24">
+    <div className="min-h-screen bg-muted/40 text-foreground pb-24">
       {/* Top Banner & Breadcrumb Header */}
-      <div className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-2xs">
+      <div className="bg-card border-b border-border sticky top-0 z-30 shadow-2xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <button
+            <Button
               type="button"
               onClick={() => onNavigatePage('shop', '/shop')}
-              className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors flex items-center gap-1.5 text-xs font-bold cursor-pointer"
+              variant="ghost"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft data-icon="inline-start" />
               <span className="hidden sm:inline">Back to Shopping</span>
-            </button>
-            <div className="h-4 w-px bg-slate-200" />
+            </Button>
+            <div className="h-4 w-px bg-accent" />
             <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-[#008080]/10 text-[#008080]">
+              <div className="p-1.5 rounded-lg bg-primary/10 text-primary">
                 <Truck className="w-4 h-4" />
               </div>
-              <h1 className="text-base sm:text-lg font-black text-slate-900 font-display">
+              <h1 className="text-base sm:text-lg font-bold text-foreground font-display">
                 Multi-Vendor Escrow Checkout
               </h1>
             </div>
@@ -927,13 +933,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           {requiresAdvance && (
             <div className="flex items-center gap-2 text-xs">
               {composition.isMixedCart ? (
-                <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                <Badge variant="warning" >
                   Mixed Cart Order ({activeAdvancePercent}% Advance)
-                </span>
+                </Badge>
               ) : (
-                <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-teal-100 text-teal-900 border border-teal-300">
+                <Badge variant="soft" >
                   {activeAdvancePercent}% Advance Escrow
-                </span>
+                </Badge>
               )}
             </div>
           )}
@@ -949,26 +955,26 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           <div className="lg:col-span-7 xl:col-span-8 space-y-6 text-xs">
             {/* 1. Policy Banner: Wholesale/Import Mandatory Advance */}
             {requiresAdvance && (
-              <div className="p-5 bg-gradient-to-r from-teal-50 via-teal-50/90 to-emerald-50/80 border-2 border-teal-300 rounded-3xl space-y-2 shadow-2xs">
+              <div className="p-5 bg-gradient-to-r from-primary/8 via-primary/7 to-success/6 border-2 border-primary/30 rounded-3xl space-y-2 shadow-2xs">
                 <div className="flex items-start gap-3.5">
-                  <div className="p-2.5 bg-[#008080] text-white rounded-2xl shrink-0 mt-0.5 shadow-xs">
+                  <div className="p-2.5 bg-primary text-primary-foreground rounded-2xl shrink-0 mt-0.5 shadow-xs">
                     <ShieldCheck className="w-6 h-6" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-xs font-black text-teal-950 uppercase tracking-wider">
+                      <h2 className="text-xs font-bold text-primary uppercase tracking-wider">
                         Wholesale & Import Advance Escrow Policy (Mandatory)
                       </h2>
-                      <span className="px-2 py-0.5 text-[10px] font-extrabold bg-teal-200 text-teal-900 rounded-md">
+                      <Badge variant="soft" >
                         {activeAdvancePercent}% Minimum Escrow Required
-                      </span>
+                      </Badge>
                     </div>
 
-                    <p className="text-xs font-black text-teal-900 mt-2 leading-relaxed">
+                    <p className="text-xs font-bold text-primary mt-2 leading-relaxed">
                       ⚠️ For Wholesale/Import products, a minimum <strong>{activeAdvancePercent}% (৳{calculatedAdvanceAmount.toLocaleString()})</strong> advance escrow deposit is required along with your Transaction ID (TrxID).
                     </p>
 
-                    <p className="text-[11px] text-teal-800/95 mt-1 leading-snug">
+                    <p className="text-2xs text-primary/95 mt-1 leading-snug">
                       Your order will be registered in Super Admin's <strong>"Advance Payment Orders"</strong>. Upon admin transaction verification, it will automatically transfer to <strong>"Confirmation Calls"</strong> for automated IVR dialing.
                     </p>
                   </div>
@@ -977,62 +983,62 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             )}
 
             {/* 2. Customer Contact & Delivery Destination */}
-            <div className="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm space-y-4">
-              <div className="flex items-center justify-between gap-2 text-xs font-black text-[#008080] uppercase tracking-wider pb-2 border-b border-slate-100">
+            <Card className="block p-6 space-y-4 gap-0 overflow-visible">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold text-primary uppercase tracking-wider pb-2 border-b border-border">
                 <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-[#008080]" />
+                  <MapPin className="w-4 h-4 text-primary" />
                   <span>1. Contact & Destination District</span>
                 </div>
-                <span className="text-[10px] font-bold text-slate-500 normal-case">
+                <span className="text-2xs font-bold text-muted-foreground normal-case">
                   Bangladesh Nationwide Delivery
                 </span>
               </div>
 
               {/* 1-Click Saved Address Selector */}
               {savedAddresses.length > 0 && (
-                <div className="p-4 bg-teal-50/40 border border-teal-200/80 rounded-2xl space-y-3">
+                <div className="p-4 bg-primary/4 border border-primary/30 rounded-2xl space-y-3">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-black text-[#008080] uppercase tracking-wider flex items-center gap-1.5">
+                    <label className="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
                       <MapPin className="w-3.5 h-3.5" />
                       <span>Select Saved Delivery Address (1-Click Selection)</span>
                     </label>
-                    <span className="text-[10px] font-bold text-teal-800 bg-teal-100/90 px-2 py-0.5 rounded-full border border-teal-200">
+                    <Badge variant="soft" >
                       {savedAddresses.length} Address{savedAddresses.length === 1 ? '' : 'es'} Saved
-                    </span>
+                    </Badge>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {savedAddresses.map((addr) => {
                       const isSelected = selectedAddressId === addr.id;
                       return (
-                        <button
+                        <Button variant="plain" size="plain"
                           key={addr.id}
                           type="button"
                           onClick={() => handleSelectSavedAddress(addr)}
                           className={`p-3 rounded-xl border text-left transition-all cursor-pointer relative ${
                             isSelected
-                              ? 'border-[#008080] bg-white ring-2 ring-[#008080]/30 shadow-2xs'
-                              : 'bg-white/80 border-slate-200 hover:border-teal-300'
+                              ? 'border-primary bg-card ring-2 ring-ring/30 shadow-2xs'
+                              : 'bg-card/80 border-border hover:border-primary/30'
                           }`}
                         >
                           <div className="flex items-center justify-between mb-1">
-                            <span className="font-black text-xs text-slate-900">{addr.label || 'Saved Address'}</span>
+                            <span className="font-bold text-xs text-foreground">{addr.label || 'Saved Address'}</span>
                             {isSelected && (
-                              <span className="text-[10px] font-black px-1.5 py-0.2 rounded bg-teal-100 text-[#008080]">
+                              <Badge variant="soft" >
                                 ✓ Selected
-                              </span>
+                              </Badge>
                             )}
                           </div>
-                          <p className="text-[11px] font-extrabold text-slate-800 truncate">{addr.name}</p>
-                          <p className="text-[10px] text-slate-500 font-mono">{addr.phone}</p>
-                          <p className="text-[10px] text-slate-600 line-clamp-1 mt-1 font-medium">
+                          <p className="text-2xs font-bold text-foreground truncate">{addr.name}</p>
+                          <p className="text-2xs text-muted-foreground font-mono">{addr.phone}</p>
+                          <p className="text-2xs text-muted-foreground line-clamp-1 mt-1 font-medium">
                             {addr.district && `${addr.district}, `}{addr.thana && `${addr.thana}, `}{addr.text || addr.street_address}
                           </p>
-                        </button>
+                        </Button>
                       );
                     })}
 
-                    <button
+                    <Button variant="plain" size="plain"
                       type="button"
                       onClick={() => {
                         setSelectedAddressId('manual');
@@ -1040,138 +1046,134 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       }}
                       className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-center ${
                         selectedAddressId === 'manual'
-                          ? 'border-[#008080] bg-white ring-2 ring-[#008080]/30 shadow-2xs'
-                          : 'bg-white/80 border-dashed border-slate-300 hover:border-teal-300'
+                          ? 'border-primary bg-card ring-2 ring-ring/30 shadow-2xs'
+                          : 'bg-card/80 border-dashed border-border hover:border-primary/30'
                       }`}
                     >
-                      <span className="font-black text-xs text-[#008080] flex items-center gap-1">
+                      <span className="font-bold text-xs text-primary flex items-center gap-1">
                         + Enter Custom / New Address
                       </span>
-                      <span className="text-[10px] text-slate-500 font-medium mt-0.5">
+                      <span className="text-2xs text-muted-foreground font-medium mt-0.5">
                         Type a custom recipient or new address below
                       </span>
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Your Full Name <span className="text-rose-500">*</span>
-                  </label>
-                  <input
+                  <Label htmlFor="checkout-your-full-name" className="block text-2xs font-bold text-foreground mb-1">
+                    Your Full Name <span className="text-destructive">*</span>
+                  </Label>
+                  <Input id="checkout-your-full-name"
                     type="text"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="e.g. Mohammad Rahman"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Contact Phone Number <span className="text-rose-500">*</span>
-                  </label>
-                  <input
+                  <Label htmlFor="checkout-contact-phone-number" className="block text-2xs font-bold text-foreground mb-1">
+                    Contact Phone Number <span className="text-destructive">*</span>
+                  </Label>
+                  <Input id="checkout-contact-phone-number"
                     type="text"
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder="e.g. 01712345678"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
                   />
                 </div>
 
                 {checkoutDisplay.show_district !== false && (
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Delivery District / Zila <span className="text-rose-500">*</span>
+                    <label className="block text-2xs font-bold text-foreground mb-1">
+                      Delivery District / Zila <span className="text-destructive">*</span>
                     </label>
-                    <select
+                    <NativeSelect
                       aria-label="Delivery District"
                       value={selectedDistrict}
                       onChange={(e) => setSelectedDistrict(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-teal-300 font-extrabold text-slate-900 bg-teal-50/30 focus:outline-none focus:ring-2 focus:ring-[#008080]/20 text-xs cursor-pointer"
+                      className="w-full"
                     >
                       {configuredDistricts.length === 0 ? (
-                        <option value="">No configured Bangladesh districts available</option>
+                        <NativeSelectOption value="">No configured Bangladesh districts available</NativeSelectOption>
                       ) : (
                         configuredDistricts.map((d) => (
-                          <option key={d.id} value={d.name}>
+                          <NativeSelectOption key={d.id} value={d.name}>
                             {d.name}
-                          </option>
+                          </NativeSelectOption>
                         ))
                       )}
-                    </select>
+                    </NativeSelect>
                   </div>
                 )}
 
                 {checkoutDisplay.show_thana !== false && (
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    <label className="block text-2xs font-bold text-foreground mb-1">
                       Thana / Upazila{' '}
                       {availableThanas.length > 0 ? (
-                        <span className="text-rose-500">*</span>
+                        <span className="text-destructive">*</span>
                       ) : (
-                        <span className="text-slate-400 font-normal">(Optional)</span>
+                        <span className="text-muted-foreground font-normal">(Optional)</span>
                       )}
                     </label>
                     {availableThanas.length > 0 ? (
-                      <select
+                      <NativeSelect
                         aria-label="Delivery Thana"
                         value={selectedThana}
                         onChange={(e) => setSelectedThana(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-teal-300 font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#008080]/20 text-xs cursor-pointer"
+                        className="w-full"
                       >
                         {availableThanas.map((thanaName) => (
-                          <option key={thanaName} value={thanaName}>
+                          <NativeSelectOption key={thanaName} value={thanaName}>
                             {thanaName}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
+                      </NativeSelect>
                     ) : (
-                      <input
+                      <Input
                         aria-label="Delivery Thana"
                         type="text"
                         value={selectedThana}
                         onChange={(e) => setSelectedThana(e.target.value)}
                         placeholder="Enter Thana / Area (Optional)"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
                       />
                     )}
                   </div>
                 )}
 
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Street / House / Area Address Detail <span className="text-rose-500">*</span>
-                  </label>
-                  <input
+                  <Label htmlFor="checkout-street-house-area-address" className="block text-2xs font-bold text-foreground mb-1">
+                    Street / House / Area Address Detail <span className="text-destructive">*</span>
+                  </Label>
+                  <Input id="checkout-street-house-area-address"
                     type="text"
                     value={deliveryAddress}
                     onChange={(e) => setDeliveryAddress(e.target.value)}
                     placeholder="e.g. House 12, Road 4, Sector 7, Area / Street Details"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
                   />
                 </div>
               </div>
-            </div>
+            </Card>
 
             {/* 3. Smart Order Grouping - Per Seller Shipment Breakdown */}
-            <div className="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                <h3 className="font-black text-xs text-[#008080] uppercase tracking-wider flex items-center gap-2">
-                  <Boxes className="w-4 h-4 text-[#008080]" />
+            <Card className="block p-6 space-y-4 gap-0 overflow-visible">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border">
+                <h3 className="font-bold text-xs text-primary uppercase tracking-wider flex items-center gap-2">
+                  <Boxes className="w-4 h-4 text-primary" />
                   <span>2. Smart Order Grouping & Shipments ({calcResult.shipmentGroups.length} Separate Shipments)</span>
                 </h3>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
+                  <Badge variant="secondary" >
                     Total Weight: {calcResult.totalWeightKg} KG
-                  </span>
+                  </Badge>
                   {calcResult.totalCbm > 0 && (
-                    <span className="text-[11px] font-bold text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-lg">
+                    <Badge variant="soft" >
                       Total CBM: {calcResult.totalCbm} m³
-                    </span>
+                    </Badge>
                   )}
                 </div>
               </div>
@@ -1180,19 +1182,19 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 {calcResult.shipmentGroups.map((group, groupIdx) => (
                   <div
                     key={group.sellerId + groupIdx}
-                    className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3"
+                    className="p-4 rounded-2xl border border-border bg-muted/50 space-y-3"
                   >
                     {/* Seller Header */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border">
                       <div className="flex items-center gap-2">
-                        <Building2 className="w-4 h-4 text-[#008080]" />
-                        <span className="font-extrabold text-xs text-slate-900">{group.sellerName}</span>
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-teal-50 text-[#008080] border border-teal-200">
+                        <Building2 className="w-4 h-4 text-primary" />
+                        <span className="font-bold text-xs text-foreground">{group.sellerName}</span>
+                        <Badge variant="soft" >
                           Shipment #{groupIdx + 1}
-                        </span>
+                        </Badge>
                       </div>
 
-                      <div className="flex items-center gap-3 text-[11px] font-bold text-slate-600">
+                      <div className="flex items-center gap-3 text-2xs font-bold text-muted-foreground">
                         <span>Combined Weight: <strong>{group.combinedWeightKg} KG</strong></span>
                         {group.totalCbm > 0 && (
                           <span>Volume: <strong>{group.totalCbm} CBM</strong></span>
@@ -1201,24 +1203,24 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     </div>
 
                     {/* Items List in this Shipment */}
-                    <div className="space-y-3 divide-y divide-slate-200/60">
+                    <div className="space-y-3 divide-y divide-border">
                       {group.items.map((item, idx) => (
                         <div key={item.cartItemKey || idx} className="pt-3 first:pt-0 space-y-2.5 text-xs">
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-start gap-2.5 flex-1 min-w-0">
-                              <PackageCheck className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                              <PackageCheck className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
                               <div className="min-w-0 space-y-1">
-                                <p className="font-bold text-slate-900 truncate">{item.productTitle}</p>
-                                <div className="text-[10px] text-slate-500 flex items-center gap-2 flex-wrap">
+                                <p className="font-bold text-foreground truncate">{item.productTitle}</p>
+                                <div className="text-2xs text-muted-foreground flex items-center gap-2 flex-wrap">
                                   <span className="flex items-center gap-1">
                                     Segment:
                                     <strong
-                                      className={`capitalize px-1.5 py-0.5 rounded text-[10px] ${
+                                      className={`capitalize px-1.5 py-0.5 rounded text-2xs ${
                                         item.segment === 'wholesale'
-                                          ? 'bg-amber-100 text-amber-900 font-bold'
+                                          ? 'bg-warning/14 text-warning font-bold'
                                           : item.segment === 'import'
-                                          ? 'bg-teal-100 text-teal-900 font-bold'
-                                          : 'bg-slate-100 text-slate-700'
+                                          ? 'bg-primary/14 text-primary font-bold'
+                                          : 'bg-muted text-foreground'
                                       }`}
                                     >
                                       {item.segment}
@@ -1227,11 +1229,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                   <span>•</span>
                                   {item.isImporter ? (
                                     <>
-                                      <span className="text-[#008080] font-bold inline-flex items-center gap-1">
+                                      <span className="text-primary font-bold inline-flex items-center gap-1">
                                         <Globe className="w-3 h-3" /> {item.originCountry}
                                       </span>
                                       <span>•</span>
-                                      <span className="font-semibold text-slate-700">
+                                      <span className="font-semibold text-foreground">
                                         {item.packagingType === 'per_carton'
                                           ? `Per Carton (${item.piecesPerCarton} pcs/carton)`
                                           : 'Per Piece'}
@@ -1257,7 +1259,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             </div>
 
                             <div className="text-right shrink-0">
-                              <p className="font-bold text-slate-900">
+                              <p className="font-bold text-foreground">
                                 {item.quantity}{' '}
                                 {item.isImporter && item.packagingType === 'per_carton'
                                   ? item.quantity === 1
@@ -1271,11 +1273,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                 {item.isImporter ? `× ৳${item.price.toLocaleString()}` : `৳${item.price.toLocaleString()}`}
                               </p>
                               {item.isImporter && item.packagingType === 'per_carton' && (
-                                <p className="text-[10px] font-semibold text-[#008080]">
+                                <p className="text-2xs font-semibold text-primary">
                                   Total Pieces: {item.totalPieces.toLocaleString()} pcs
                                 </p>
                               )}
-                              <p className="text-[10px] text-slate-500 font-mono">
+                              <p className="text-2xs text-muted-foreground font-mono">
                                 Product: ৳{(item.quantity * item.price).toLocaleString()}
                               </p>
                             </div>
@@ -1283,12 +1285,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
                           {/* Importer Shipping Method Switcher & Calculation Breakdown */}
                           {item.isImporter && item.isSmartImport && item.availableQuotes.length > 0 && (
-                            <div className="ml-6 p-3 rounded-xl bg-white border border-teal-200/80 space-y-2">
+                            <div className="ml-6 p-3 rounded-xl bg-card border border-primary/30 space-y-2">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                                <span className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                                   Import Freight Method ({item.originCountry} → BD)
                                 </span>
-                                <span className="text-[11px] font-mono font-black text-[#008080]">
+                                <span className="text-2xs font-mono font-bold text-primary">
                                   Import Shipping: ৳{item.importShippingCost.toLocaleString()}
                                 </span>
                               </div>
@@ -1301,7 +1303,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                 {item.availableQuotes.map((quote) => {
                                   const isSelected = item.selectedShippingMethod === quote.method;
                                   return (
-                                    <button
+                                    <Button variant="plain" size="plain"
                                       key={quote.method}
                                       type="button"
                                       data-testid={`checkout-shipping-toggle-${item.productId}-${quote.method}`}
@@ -1311,23 +1313,23 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                       disabled={item.availableQuotes.length === 1}
                                       className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${
                                         isSelected
-                                          ? 'border-[#008080] bg-teal-50/70 ring-1 ring-[#008080]/30'
-                                          : 'border-slate-200 bg-slate-50 hover:border-teal-300 cursor-pointer'
+                                          ? 'border-primary bg-primary/6 ring-1 ring-ring/30'
+                                          : 'border-border bg-muted hover:border-primary/30 cursor-pointer'
                                       } ${item.availableQuotes.length === 1 ? 'cursor-default' : 'cursor-pointer'}`}
                                     >
                                       <div className="flex items-center gap-2 min-w-0">
                                         {quote.method === 'air' ? (
-                                          <Plane className="w-3.5 h-3.5 text-[#008080] shrink-0" />
+                                          <Plane className="w-3.5 h-3.5 text-primary shrink-0" />
                                         ) : (
-                                          <Ship className="w-3.5 h-3.5 text-[#008080] shrink-0" />
+                                          <Ship className="w-3.5 h-3.5 text-primary shrink-0" />
                                         )}
                                         <div className="min-w-0">
-                                          <div className="font-black text-[11px] text-slate-900">
+                                          <div className="font-bold text-2xs text-foreground">
                                             {quote.label}
                                           </div>
-                                          <div className="text-[10px] text-slate-500">
+                                          <div className="text-2xs text-muted-foreground">
                                             {quote.calculationLabel}:{' '}
-                                            <span className="font-mono font-bold text-slate-700">
+                                            <span className="font-mono font-bold text-foreground">
                                               ৳{quote.rate.toLocaleString()}
                                               {quote.isFixed ? ' Fixed' : quote.unitLabel}
                                             </span>
@@ -1335,11 +1337,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                         </div>
                                       </div>
                                       <div className="text-right shrink-0">
-                                        <span className="font-mono font-black text-xs text-[#008080]">
+                                        <span className="font-mono font-bold text-xs text-primary">
                                           ৳{quote.cost.toLocaleString()}
                                         </span>
                                       </div>
-                                    </button>
+                                    </Button>
                                   );
                                 })}
                               </div>
@@ -1347,11 +1349,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           )}
 
                           {item.isImporter && !item.isSmartImport && item.importCostTotal > 0 && (
-                            <div className="ml-6 px-3 py-1.5 rounded-lg bg-indigo-50/60 border border-indigo-200 text-[10px] text-indigo-800 flex items-center justify-between">
+                            <div className="ml-6 px-3 py-1.5 rounded-lg bg-info/5 border border-info/30 text-2xs text-info flex items-center justify-between">
                               <span className="font-semibold">
                                 Legacy Import Handling ({item.quantity} × ৳{item.importCostUnit.toLocaleString()})
                               </span>
-                              <span className="font-mono font-black">৳{item.importCostTotal.toLocaleString()}</span>
+                              <span className="font-mono font-bold">৳{item.importCostTotal.toLocaleString()}</span>
                             </div>
                           )}
                         </div>
@@ -1359,196 +1361,196 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     </div>
 
                     {/* Shipment Group Cost Breakdown Box */}
-                    <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-1.5 text-[11px]">
-                      <div className="flex justify-between text-slate-600">
+                    <Card className="block p-3 space-y-1.5 text-2xs gap-0 overflow-visible">
+                      <div className="flex justify-between text-muted-foreground">
                         <span>District Base Delivery Charge ({selectedDistrict})</span>
-                        <span className="font-bold text-slate-900">৳{group.baseCharge}</span>
+                        <span className="font-bold text-foreground">৳{group.baseCharge}</span>
                       </div>
 
-                      <div className="flex justify-between text-slate-600">
+                      <div className="flex justify-between text-muted-foreground">
                         <span>
                           Extra Weight Charge ({group.extraWeightKg > 0 ? `${group.extraWeightKg} KG extra × ৳${calcResult.extraPerKgRate}` : 'First 1.0 KG Included'})
                         </span>
-                        <span className="font-bold text-slate-900">৳{group.weightCharge}</span>
+                        <span className="font-bold text-foreground">৳{group.weightCharge}</span>
                       </div>
 
                       {group.importCost > 0 && (
-                        <div className="flex justify-between text-[#008080] font-semibold">
+                        <div className="flex justify-between text-primary font-semibold">
                           <span className="flex items-center gap-1">
                             <Globe className="w-3.5 h-3.5" /> Import Shipping Cost (International Air / Sea Freight)
                           </span>
-                          <span className="font-black text-[#008080]">৳{group.importCost.toLocaleString()}</span>
+                          <span className="font-bold text-primary">৳{group.importCost.toLocaleString()}</span>
                         </div>
                       )}
 
-                      <div className="flex justify-between font-extrabold text-slate-900 pt-1.5 border-t border-slate-100 text-xs">
+                      <div className="flex justify-between font-bold text-foreground pt-1.5 border-t border-border text-xs">
                         <span>Shipment Total (BD Delivery{group.importCost > 0 ? ' + Import Freight' : ''})</span>
-                        <span className="text-[#008080]">৳{group.totalDeliveryCharge.toLocaleString()}</span>
+                        <span className="text-primary">৳{group.totalDeliveryCharge.toLocaleString()}</span>
                       </div>
-                    </div>
+                    </Card>
                   </div>
                 ))}
               </div>
-            </div>
+            </Card>
 
             {/* 4. Payment Selection Step: Retail COD vs Wholesale/Import Advance */}
             {!requiresAdvance ? (
-              <div className="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                  <label className="block text-xs font-black text-emerald-800 uppercase tracking-wider flex items-center gap-2">
-                    <Truck className="w-4 h-4 text-emerald-600" />
+              <Card className="block p-6 space-y-4 gap-0 overflow-visible">
+                <div className="flex items-center justify-between pb-2 border-b border-border">
+                  <label className="block text-xs font-bold text-success uppercase tracking-wider flex items-center gap-2">
+                    <Truck className="w-4 h-4 text-success" />
                     <span>3. Payment Method: 100% Cash on Delivery</span>
                   </label>
-                  <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200">
+                  <Badge variant="success" >
                     No Advance Required
-                  </span>
+                  </Badge>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-3">
+                <div className="p-5 rounded-2xl bg-success/4 border border-success/30 space-y-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold">
+                    <div className="w-10 h-10 rounded-xl bg-success text-success-foreground flex items-center justify-center font-bold">
                       <Truck className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="text-sm font-black text-slate-900">Cash on Delivery (COD)</h4>
-                      <p className="text-[11px] text-slate-500">Pay ৳{grandTotal.toLocaleString()} in cash to the delivery agent upon product inspection at your doorstep.</p>
+                      <h4 className="text-sm font-bold text-foreground">Cash on Delivery (COD)</h4>
+                      <p className="text-2xs text-muted-foreground">Pay ৳{grandTotal.toLocaleString()} in cash to the delivery agent upon product inspection at your doorstep.</p>
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-emerald-200/60 flex items-center justify-between text-xs font-bold text-emerald-900">
+                  <div className="pt-2 border-t border-success/30 flex items-center justify-between text-xs font-bold text-success">
                     <span>Payable Now: ৳0</span>
-                    <span className="font-mono text-base text-slate-900">Due at Doorstep: ৳{grandTotal.toLocaleString()}</span>
+                    <span className="font-mono text-base text-foreground">Due at Doorstep: ৳{grandTotal.toLocaleString()}</span>
                   </div>
                 </div>
-              </div>
+              </Card>
             ) : (
-              <div className="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                  <label className="block text-xs font-black text-[#008080] uppercase tracking-wider flex items-center gap-2">
-                    <CreditCard className="w-4 h-4 text-[#008080]" />
+              <Card className="block p-6 space-y-4 gap-0 overflow-visible">
+                <div className="flex items-center justify-between pb-2 border-b border-border">
+                  <label className="block text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-primary" />
                     <span>3. Choose Advance Deposit vs Full Payment</span>
                   </label>
-                  <span className="text-[11px] font-bold text-[#008080] bg-teal-50 px-2.5 py-0.5 rounded-lg border border-teal-200">
+                  <Badge variant="soft" >
                     Payable Now: ৳{payableNow.toLocaleString()}
-                  </span>
+                  </Badge>
                 </div>
 
                 {/* Option Buttons */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Option 1: Pay Advance % */}
-                  <button
+                  <Button variant="plain" size="plain"
                     type="button"
                     onClick={() => setPaymentChoice('advance')}
                     className={`p-5 rounded-2xl border text-left transition-all cursor-pointer relative ${
                       paymentChoice === 'advance'
-                        ? 'border-[#008080] bg-teal-50/60 ring-2 ring-[#008080]/20 shadow-sm'
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        ? 'border-primary bg-primary/5 ring-2 ring-ring/20 shadow-sm'
+                        : 'bg-card border-border text-foreground hover:bg-muted'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-2">
-                      <span className="font-black text-xs text-slate-900 flex items-center gap-1.5">
-                        <Zap className="w-4 h-4 text-amber-600 fill-current" />
+                      <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
+                        <Zap className="w-4 h-4 text-warning fill-current" />
                         <span>Pay {activeAdvancePercent}% Advance Deposit</span>
                       </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900">
+                      <Badge variant="warning" >
                         Recommended
-                      </span>
+                      </Badge>
                     </div>
-                    <div className="text-xl font-black text-[#008080] font-mono">
+                    <div className="text-xl font-bold text-primary font-mono">
                       ৳{calculatedAdvanceAmount.toLocaleString()}
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-1.5 font-medium">
+                    <p className="text-2xs text-muted-foreground mt-1.5 font-medium">
                       Remaining balance of <strong>৳{Math.max(0, grandTotal - calculatedAdvanceAmount).toLocaleString()}</strong> is payable on delivery via Cash on Delivery.
                     </p>
-                  </button>
+                  </Button>
 
                   {/* Option 2: 100% Full Payment (if enabled by admin) */}
                   {advanceSettings.allowFullPayment ? (
-                    <button
+                    <Button variant="plain" size="plain"
                       type="button"
                       onClick={() => setPaymentChoice('full')}
                       className={`p-5 rounded-2xl border text-left transition-all cursor-pointer relative ${
                         paymentChoice === 'full'
-                          ? 'border-[#008080] bg-teal-50/60 ring-2 ring-[#008080]/20 shadow-sm'
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                          ? 'border-primary bg-primary/5 ring-2 ring-ring/20 shadow-sm'
+                          : 'bg-card border-border text-foreground hover:bg-muted'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-2">
-                        <span className="font-black text-xs text-slate-900 flex items-center gap-1.5">
-                          <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                        <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
+                          <ShieldCheck className="w-4 h-4 text-success" />
                           <span>100% Full Payment</span>
                         </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">
+                        <Badge variant="success" >
                           Zero Due on Delivery
-                        </span>
+                        </Badge>
                       </div>
-                      <div className="text-xl font-black text-emerald-700 font-mono">
+                      <div className="text-xl font-bold text-success font-mono">
                         ৳{grandTotal.toLocaleString()}
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-1.5 font-medium">
+                      <p className="text-2xs text-muted-foreground mt-1.5 font-medium">
                         Pay the entire Grand Total upfront. Zero due on delivery.
                       </p>
-                    </button>
+                    </Button>
                   ) : (
-                    <div className="p-5 rounded-2xl border border-dashed border-slate-200 bg-slate-100/50 flex flex-col justify-center text-slate-400 text-xs">
+                    <div className="p-5 rounded-2xl border border-dashed border-border bg-muted/50 flex flex-col justify-center text-muted-foreground text-xs">
                       <span className="font-bold">100% Full Payment Unavailable</span>
-                      <span className="text-[11px]">Admin has configured mandatory {activeAdvancePercent}% advance deposit only.</span>
+                      <span className="text-2xs">Admin has configured mandatory {activeAdvancePercent}% advance deposit only.</span>
                     </div>
                   )}
                 </div>
 
                 {/* Step 4: Select Gateway & Display Account Details */}
                 <div className="space-y-4 pt-2">
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                  <label className="block text-2xs font-bold text-foreground uppercase tracking-wider">
                     Select Payment Account / Gateway
                   </label>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {[
-                      { id: 'bkash', label: 'bKash Direct', color: 'border-pink-300 bg-pink-50 text-pink-700' },
-                      { id: 'nagad', label: 'Nagad Gateway', color: 'border-orange-300 bg-orange-50 text-orange-700' },
-                      { id: 'rocket', label: 'DBBL Rocket', color: 'border-purple-300 bg-purple-50 text-purple-700' },
-                      { id: 'bank', label: 'Bank Transfer', color: 'border-teal-300 bg-teal-50 text-teal-700' },
+                      { id: 'bkash', label: 'bKash Direct', color: 'border-destructive/30 bg-destructive/8 text-destructive' },
+                      { id: 'nagad', label: 'Nagad Gateway', color: 'border-warning/30 bg-warning/8 text-warning' },
+                      { id: 'rocket', label: 'DBBL Rocket', color: 'border-info/30 bg-info/8 text-info' },
+                      { id: 'bank', label: 'Bank Transfer', color: 'border-primary/30 bg-primary/8 text-primary' },
                     ].map((gw) => (
-                      <button
+                      <Button variant="plain" size="plain"
                         key={gw.id}
                         type="button"
                         onClick={() => setSelectedGateway(gw.id as any)}
                         className={`p-3 rounded-2xl border text-xs font-bold transition-all text-center cursor-pointer ${
                           selectedGateway === gw.id
-                            ? `${gw.color} ring-2 ring-[#008080]/30 font-black shadow-xs`
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                            ? `${gw.color} ring-2 ring-ring/30 font-bold shadow-xs`
+                            : 'bg-card text-foreground border-border hover:bg-muted'
                         }`}
                       >
                         {gw.label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
 
                   {/* Account Display Box */}
-                  <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-4 shadow-2xs">
+                  <div className="p-5 rounded-2xl border border-border bg-muted space-y-4 shadow-2xs">
                     {selectedGateway === 'bkash' && (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between flex-wrap gap-2">
-                          <span className="text-xs font-black text-pink-700">bKash Account Number ({accounts.bkashAccountType || 'Merchant'})</span>
-                          <button
+                          <span className="text-xs font-bold text-destructive">bKash Account Number ({accounts.bkashAccountType || 'Merchant'})</span>
+                          <Button
                             type="button"
                             onClick={() => handleCopy(accounts.bkashNumber || '01711-234567', 'bKash Number')}
-                            className="flex items-center gap-1 text-[11px] font-bold text-pink-700 hover:underline cursor-pointer"
+                            variant="destructive" size="sm"
                           >
                             {copiedAccount === 'bKash Number' ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              <Check data-icon="inline-start" />
                             ) : (
-                              <Copy className="w-3.5 h-3.5" />
+                              <Copy data-icon="inline-start" />
                             )}
                             <span>{copiedAccount === 'bKash Number' ? 'Copied!' : 'Copy Number'}</span>
-                          </button>
+                          </Button>
                         </div>
-                        <div className="text-base font-mono font-black text-slate-900 p-3 rounded-xl bg-pink-50/80 border border-pink-200 flex items-center justify-between">
+                        <div className="text-base font-mono font-bold text-foreground p-3 rounded-xl bg-destructive/6 border border-destructive/30 flex items-center justify-between">
                           <span>{accounts.bkashNumber || '01711-234567'}</span>
-                          <span className="text-[10px] font-sans font-extrabold uppercase px-2 py-0.5 rounded bg-pink-200 text-pink-900">
+                          <Badge variant="destructive" >
                             {accounts.bkashAccountType || 'Merchant'}
-                          </span>
+                          </Badge>
                         </div>
                       </div>
                     )}
@@ -1556,25 +1558,25 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     {selectedGateway === 'nagad' && (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between flex-wrap gap-2">
-                          <span className="text-xs font-black text-orange-700">Nagad Account Number ({accounts.nagadAccountType || 'Personal'})</span>
-                          <button
+                          <span className="text-xs font-bold text-warning">Nagad Account Number ({accounts.nagadAccountType || 'Personal'})</span>
+                          <Button
                             type="button"
                             onClick={() => handleCopy(accounts.nagadNumber || '01811-987654', 'Nagad Number')}
-                            className="flex items-center gap-1 text-[11px] font-bold text-orange-700 hover:underline cursor-pointer"
+                            variant="link" size="sm"
                           >
                             {copiedAccount === 'Nagad Number' ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              <Check data-icon="inline-start" />
                             ) : (
-                              <Copy className="w-3.5 h-3.5" />
+                              <Copy data-icon="inline-start" />
                             )}
                             <span>{copiedAccount === 'Nagad Number' ? 'Copied!' : 'Copy Number'}</span>
-                          </button>
+                          </Button>
                         </div>
-                        <div className="text-base font-mono font-black text-slate-900 p-3 rounded-xl bg-orange-50/80 border border-orange-200 flex items-center justify-between">
+                        <div className="text-base font-mono font-bold text-foreground p-3 rounded-xl bg-warning/6 border border-warning/30 flex items-center justify-between">
                           <span>{accounts.nagadNumber || '01811-987654'}</span>
-                          <span className="text-[10px] font-sans font-extrabold uppercase px-2 py-0.5 rounded bg-orange-200 text-orange-900">
+                          <Badge variant="warning" >
                             {accounts.nagadAccountType || 'Personal'}
-                          </span>
+                          </Badge>
                         </div>
                       </div>
                     )}
@@ -1582,25 +1584,25 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     {selectedGateway === 'rocket' && (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between flex-wrap gap-2">
-                          <span className="text-xs font-black text-purple-700">Rocket Account Number ({accounts.rocketAccountType || 'Personal'})</span>
-                          <button
+                          <span className="text-xs font-bold text-info">Rocket Account Number ({accounts.rocketAccountType || 'Personal'})</span>
+                          <Button
                             type="button"
                             onClick={() => handleCopy(accounts.rocketNumber || '01911-554433-8', 'Rocket Number')}
-                            className="flex items-center gap-1 text-[11px] font-bold text-purple-700 hover:underline cursor-pointer"
+                            variant="link" size="sm"
                           >
                             {copiedAccount === 'Rocket Number' ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              <Check data-icon="inline-start" />
                             ) : (
-                              <Copy className="w-3.5 h-3.5" />
+                              <Copy data-icon="inline-start" />
                             )}
                             <span>{copiedAccount === 'Rocket Number' ? 'Copied!' : 'Copy Number'}</span>
-                          </button>
+                          </Button>
                         </div>
-                        <div className="text-base font-mono font-black text-slate-900 p-3 rounded-xl bg-purple-50/80 border border-purple-200 flex items-center justify-between">
+                        <div className="text-base font-mono font-bold text-foreground p-3 rounded-xl bg-info/6 border border-info/30 flex items-center justify-between">
                           <span>{accounts.rocketNumber || '01911-554433-8'}</span>
-                          <span className="text-[10px] font-sans font-extrabold uppercase px-2 py-0.5 rounded bg-purple-200 text-purple-900">
+                          <Badge variant="info" >
                             {accounts.rocketAccountType || 'Personal'}
-                          </span>
+                          </Badge>
                         </div>
                       </div>
                     )}
@@ -1608,21 +1610,21 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     {selectedGateway === 'bank' && (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-black text-[#008080]">{accounts.bankName || 'City Bank PLC'}</span>
-                          <button
+                          <span className="text-xs font-bold text-primary">{accounts.bankName || 'City Bank PLC'}</span>
+                          <Button
                             type="button"
                             onClick={() => handleCopy(accounts.bankAccountNumber || '1102983746001', 'Bank Account')}
-                            className="flex items-center gap-1 text-[11px] font-bold text-[#008080] hover:underline cursor-pointer"
+                            variant="link" size="sm"
                           >
                             {copiedAccount === 'Bank Account' ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              <Check data-icon="inline-start" />
                             ) : (
-                              <Copy className="w-3.5 h-3.5" />
+                              <Copy data-icon="inline-start" />
                             )}
                             <span>{copiedAccount === 'Bank Account' ? 'Copied!' : 'Copy Acc No'}</span>
-                          </button>
+                          </Button>
                         </div>
-                        <div className="p-3.5 rounded-xl bg-teal-50/80 border border-teal-200 text-[11px] space-y-1 text-slate-800">
+                        <div className="p-3.5 rounded-xl bg-primary/6 border border-primary/30 text-2xs space-y-1 text-foreground">
                           <div>Account Holder: <strong>{accounts.bankAccountName || 'AR MARKET BD LTD'}</strong></div>
                           <div>Account No: <strong className="font-mono">{accounts.bankAccountNumber || '1102983746001'}</strong></div>
                           <div>Branch & Routing: <strong>{accounts.bankBranch || 'Gulshan, Dhaka'}</strong> (Routing: {accounts.bankRoutingNumber || '225271890'})</div>
@@ -1630,42 +1632,42 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       </div>
                     )}
 
-                    <p className="text-[11px] text-slate-600 leading-relaxed bg-white p-3 rounded-xl border border-slate-200">
+                    <p className="text-2xs text-muted-foreground leading-relaxed bg-card p-3 rounded-xl border border-border">
                       {accounts.instructionsEn ||
                         'Complete payment to the designated account number above and provide your sender phone number and TrxID below to confirm your order.'}
                     </p>
 
                     {/* Mandatory Sender Phone Number and Transaction ID Inputs */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-800 mb-1">
-                          Payment Sender Phone / Account No <span className="text-rose-500">*</span>
-                        </label>
-                        <input
+                        <Label htmlFor="checkout-payment-sender-phone-account" className="block text-2xs font-bold text-foreground mb-1">
+                          Payment Sender Phone / Account No <span className="text-destructive">*</span>
+                        </Label>
+                        <Input id="checkout-payment-sender-phone-account"
                           type="text"
                           value={senderNumber}
                           onChange={(e) => setSenderNumber(e.target.value)}
                           placeholder="e.g. 01711234567"
-                          className="w-full px-3.5 py-2.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:border-[#008080]"
+                          className="font-mono"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-800 mb-1">
-                          Transaction ID (TrxID) <span className="text-rose-500">*</span>
-                        </label>
-                        <input
+                        <Label htmlFor="checkout-transaction-id-trxid" className="block text-2xs font-bold text-foreground mb-1">
+                          Transaction ID (TrxID) <span className="text-destructive">*</span>
+                        </Label>
+                        <Input id="checkout-transaction-id-trxid"
                           type="text"
                           value={transactionId}
                           onChange={(e) => setTransactionId(e.target.value)}
                           placeholder="e.g. 9K8F7D2E"
-                          className="w-full px-3.5 py-2.5 text-xs font-mono font-bold uppercase bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:border-[#008080]"
+                          className="font-mono uppercase"
                         />
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </Card>
             )}
           </div>
 
@@ -1673,19 +1675,19 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           {/* RIGHT COLUMN: Sticky Order Summary & Submit Action (4 cols)               */}
           {/* ========================================================================= */}
           <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-20 space-y-6">
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-md p-6 space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <h3 className="font-black text-sm text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                  <ShoppingBag className="w-4 h-4 text-[#008080]" />
+            <Card className="block p-6 space-y-5 gap-0 overflow-visible">
+              <div className="flex items-center justify-between pb-3 border-b border-border">
+                <h3 className="font-bold text-sm text-foreground uppercase tracking-wider flex items-center gap-2">
+                  <ShoppingBag className="w-4 h-4 text-primary" />
                   <span>Order Summary ({effectiveCart.reduce((sum, i) => sum + i.quantity, 0)} Items)</span>
                 </h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#008080] border border-teal-200">
+                <Badge variant="soft" >
                   {calcResult.shipmentGroups.length} Shipments
-                </span>
+                </Badge>
               </div>
 
               {/* Items List */}
-              <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 space-y-2 pr-1">
+              <div className="max-h-56 overflow-y-auto divide-y divide-border space-y-2 pr-1">
                 {effectiveCart.map((item) => {
                   const isImp = isImporterProductRecord(item.product) || item.product.segment === 'import';
                   const metrics = isImp
@@ -1700,12 +1702,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         }
                         alt={item.product.title}
                         sizes="48px"
-                        className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
+                        className="w-12 h-12 rounded-xl object-cover border border-border shrink-0"
                       />
                       <div className="flex-1 min-w-0 text-xs">
-                        <p className="font-bold text-slate-800 truncate">{item.product.title}</p>
+                        <p className="font-bold text-foreground truncate">{item.product.title}</p>
                         {(item.selectedColor || item.selectedSize) && (
-                          <p className="text-[11px] text-slate-500 truncate">
+                          <p className="text-2xs text-muted-foreground truncate">
                             {[
                               item.selectedColor ? `Color: ${item.selectedColor}` : null,
                               item.selectedSize ? `Size: ${item.selectedSize}` : null,
@@ -1714,19 +1716,19 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                               .join(' · ')}
                           </p>
                         )}
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-2xs text-muted-foreground">
                           {item.quantity}
                           {metrics?.packagingType === 'per_carton' ? ' cartons' : ''} × ৳{item.product.price.toLocaleString()}
                           {metrics?.packagingType === 'per_carton' ? ` (${metrics.totalPieces} pcs)` : ''}
                         </p>
                         {metrics && metrics.isSmartConfigured && metrics.selectedQuote && (
-                          <p className="text-[10px] font-bold text-[#008080]">
+                          <p className="text-2xs font-bold text-primary">
                             {metrics.selectedQuote.label} ({metrics.selectedQuote.calculationLabel}): ৳
                             {metrics.importShippingCost.toLocaleString()}
                           </p>
                         )}
                       </div>
-                      <div className="text-right font-bold text-xs text-slate-900">
+                      <div className="text-right font-bold text-xs text-foreground">
                         ৳{(item.quantity * item.product.price).toLocaleString()}
                       </div>
                     </div>
@@ -1735,16 +1737,16 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               </div>
 
               {/* Coupon Code Section */}
-              <div className="pt-3 pb-3 border-t border-slate-100 space-y-2.5">
+              <div className="pt-3 pb-3 border-t border-border space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                    <Tag className="w-3.5 h-3.5 text-[#008080]" />
+                  <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5 text-primary" />
                     <span>Enter Coupon Code</span>
                   </label>
                   {appliedCoupon && (
-                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    <Badge variant="success" >
                       Applied
-                    </span>
+                    </Badge>
                   )}
                 </div>
 
@@ -1752,7 +1754,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   <div className="space-y-2">
                     <div className="flex items-stretch gap-2">
                       <div className="relative flex-1">
-                        <input
+                        <Input aria-label="Enter Coupon Code"
                           type="text"
                           value={couponCodeInput}
                           onChange={(e) => {
@@ -1766,68 +1768,68 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             }
                           }}
                           placeholder="Enter Coupon Code"
-                          className="w-full px-3.5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-slate-50 border border-slate-300 rounded-xl text-slate-900 placeholder:normal-case placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] transition-all"
+                          className="font-mono uppercase tracking-wider"
                         />
                       </div>
-                      <button
+                      <Button
                         type="button"
                         onClick={() => handleApplyCoupon()}
                         disabled={isValidatingCoupon || !couponCodeInput.trim()}
-                        className="px-4 py-2.5 bg-[#008080] hover:bg-[#006666] active:bg-[#005555] text-white text-xs font-black rounded-xl shadow-xs hover:shadow transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5 shrink-0"
+                        size="lg"
                       >
                         {isValidatingCoupon ? (
                           <span className="animate-spin text-sm">⏳</span>
                         ) : (
                           <span>Apply</span>
                         )}
-                      </button>
+                      </Button>
                     </div>
 
                     {/* Instant Error Banner if rule violated or expired */}
                     {couponError && (
-                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-bold flex items-start gap-1.5 animate-in fade-in duration-200">
-                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <div className="p-2.5 rounded-xl bg-destructive/8 border border-destructive/30 text-destructive text-2xs font-bold flex items-start gap-1.5 animate-in fade-in duration-200">
+                        <AlertTriangle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
                         <span className="flex-1">{couponError}</span>
                       </div>
                     )}
                   </div>
                 ) : (
                   /* Applied Coupon Card */
-                  <div className="p-3 bg-gradient-to-r from-teal-50 via-emerald-50 to-teal-50 border-2 border-[#008080]/30 rounded-2xl space-y-2 animate-in fade-in duration-200">
+                  <div className="p-3 bg-gradient-to-r from-primary/8 via-success/8 to-primary/8 border-2 border-primary/30 rounded-2xl space-y-2 animate-in fade-in duration-200">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <div className="p-1.5 bg-[#008080] text-white rounded-lg">
+                        <div className="p-1.5 bg-primary text-primary-foreground rounded-lg">
                           <Tag className="w-3.5 h-3.5" />
                         </div>
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-mono font-black text-slate-900 tracking-wider">
+                            <span className="text-xs font-mono font-bold text-foreground tracking-wider">
                               {appliedCoupon.code}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-emerald-200 text-emerald-900">
+                            <Badge variant="success" >
                               {isFreeShipping ? 'FREE SHIPPING (0 ৳)' : appliedCoupon.discountType === 'percentage' ? `${appliedCoupon.value}% OFF` : `৳${appliedCoupon.value} OFF`}
-                            </span>
+                            </Badge>
                           </div>
-                          <p className="text-[10px] text-slate-500 font-medium">
+                          <p className="text-2xs text-muted-foreground font-medium">
                             {appliedCoupon.categoryRestriction !== 'All Categories'
                               ? `Category: ${appliedCoupon.categoryRestriction}`
                               : 'Valid across all categories'}
                           </p>
                         </div>
                       </div>
-                      <button
+                      <Button
                         type="button"
                         onClick={handleRemoveCoupon}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                        variant="ghost" size="icon-sm" aria-label="Remove coupon"
                         title="Remove coupon"
                       >
-                        <X className="w-4 h-4" />
-                      </button>
+                        <X />
+                      </Button>
                     </div>
 
-                    <div className="flex items-center justify-between pt-1 border-t border-teal-200/60 text-xs">
-                      <span className="text-slate-600 font-bold">Coupon Benefit:</span>
-                      <span className="font-mono font-black text-emerald-700">
+                    <div className="flex items-center justify-between pt-1 border-t border-primary/30 text-xs">
+                      <span className="text-muted-foreground font-bold">Coupon Benefit:</span>
+                      <span className="font-mono font-bold text-success">
                         {isFreeShipping
                           ? 'Free Shipping (0 ৳)'
                           : `-৳${discountAmount.toLocaleString()}`}
@@ -1838,68 +1840,68 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               </div>
 
               {/* Cost Calculations */}
-              <div className="space-y-2 text-xs pt-1 border-t border-slate-100">
-                <div className="flex justify-between text-slate-600">
+              <div className="space-y-2 text-xs pt-1 border-t border-border">
+                <div className="flex justify-between text-muted-foreground">
                   <span>Products Subtotal</span>
-                  <span className="font-bold text-slate-900" data-testid="checkout-products-subtotal">
+                  <span className="font-bold text-foreground" data-testid="checkout-products-subtotal">
                     ৳{itemsSubtotal.toLocaleString()}
                   </span>
                 </div>
 
                 {discountAmount > 0 && (
-                  <div className="flex justify-between text-emerald-700 bg-emerald-50/70 px-2 py-1.5 rounded-xl border border-emerald-200">
+                  <div className="flex justify-between text-success bg-success/6 px-2 py-1.5 rounded-xl border border-success/30">
                     <span className="font-bold flex items-center gap-1.5">
-                      <Tag className="w-3.5 h-3.5 text-emerald-600" />
+                      <Tag className="w-3.5 h-3.5 text-success" />
                       <span>Coupon Discount ({appliedCoupon?.code})</span>
                     </span>
-                    <span className="font-mono font-black text-emerald-700">-৳{discountAmount.toLocaleString()}</span>
+                    <span className="font-mono font-bold text-success">-৳{discountAmount.toLocaleString()}</span>
                   </div>
                 )}
 
                 {calcResult.totalImportCost > 0 && (
-                  <div className="flex justify-between text-[#008080]">
+                  <div className="flex justify-between text-primary">
                     <span className="font-semibold">Import Shipping Cost</span>
-                    <span className="font-bold font-mono text-[#008080]" data-testid="checkout-import-shipping-cost">
+                    <span className="font-bold font-mono text-primary" data-testid="checkout-import-shipping-cost">
                       ৳{calcResult.totalImportCost.toLocaleString()}
                     </span>
                   </div>
                 )}
 
-                <div className="flex justify-between text-slate-600">
+                <div className="flex justify-between text-muted-foreground">
                   <span>District Base Shipping ({selectedDistrict})</span>
                   {isFreeShipping ? (
                     <div className="flex items-center gap-1.5">
-                      <span className="line-through text-slate-400 font-mono">৳{calcResult.totalBaseCharge.toLocaleString()}</span>
-                      <span className="font-mono font-black text-emerald-700">0 ৳ (Free Shipping)</span>
+                      <span className="line-through text-muted-foreground font-mono">৳{calcResult.totalBaseCharge.toLocaleString()}</span>
+                      <span className="font-mono font-bold text-success">0 ৳ (Free Shipping)</span>
                     </div>
                   ) : (
-                    <span className="font-bold text-slate-900">৳{calcResult.totalBaseCharge.toLocaleString()}</span>
+                    <span className="font-bold text-foreground">৳{calcResult.totalBaseCharge.toLocaleString()}</span>
                   )}
                 </div>
 
                 {calcResult.totalWeightCharge > 0 && (
-                  <div className="flex justify-between text-slate-600">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>Cumulative Extra Weight Charge</span>
                     {isFreeShipping ? (
                       <div className="flex items-center gap-1.5">
-                        <span className="line-through text-slate-400 font-mono">৳{calcResult.totalWeightCharge.toLocaleString()}</span>
-                        <span className="font-mono font-black text-emerald-700">0 ৳ (Free)</span>
+                        <span className="line-through text-muted-foreground font-mono">৳{calcResult.totalWeightCharge.toLocaleString()}</span>
+                        <span className="font-mono font-bold text-success">0 ৳ (Free)</span>
                       </div>
                     ) : (
-                      <span className="font-bold text-slate-900">৳{calcResult.totalWeightCharge.toLocaleString()}</span>
+                      <span className="font-bold text-foreground">৳{calcResult.totalWeightCharge.toLocaleString()}</span>
                     )}
                   </div>
                 )}
 
                 {/* Grand Total */}
-                <div className="flex justify-between text-base font-black text-slate-900 pt-3 border-t border-slate-200">
+                <div className="flex justify-between text-base font-bold text-foreground pt-3 border-t border-border">
                   <span>Grand Total</span>
                   <div className="text-right">
-                    <span className="text-xl text-[#008080] font-mono" data-testid="checkout-grand-total">
+                    <span className="text-xl text-primary font-mono" data-testid="checkout-grand-total">
                       ৳{grandTotal.toLocaleString()}
                     </span>
                     {(discountAmount > 0 || isFreeShipping) && (
-                      <p className="text-[10px] text-emerald-700 font-black">
+                      <p className="text-2xs text-success font-bold">
                         Saved ৳{(discountAmount + (isFreeShipping ? (calcResult.totalBaseCharge + calcResult.totalWeightCharge) : 0)).toLocaleString()} with coupon
                       </p>
                     )}
@@ -1908,64 +1910,60 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
                 {/* Advance Deposit & Due Breakdown Box */}
                 {!requiresAdvance ? (
-                  <div className="mt-3 pt-3 border-t border-emerald-200 bg-emerald-50/80 p-3.5 rounded-2xl space-y-2">
-                    <div className="flex justify-between text-xs font-black text-emerald-950">
+                  <div className="mt-3 pt-3 border-t border-success/30 bg-success/6 p-3.5 rounded-2xl space-y-2">
+                    <div className="flex justify-between text-xs font-bold text-success">
                       <span className="flex items-center gap-1.5">
-                        <Truck className="w-4 h-4 text-emerald-600" />
+                        <Truck className="w-4 h-4 text-success" />
                         <span>Payable Now (Retail COD):</span>
                       </span>
-                      <span className="text-base text-emerald-700 font-mono">
+                      <span className="text-base text-success font-mono">
                         ৳0 (Zero Advance)
                       </span>
                     </div>
-                    <div className="flex justify-between text-[11px] font-bold text-slate-600">
+                    <div className="flex justify-between text-2xs font-bold text-muted-foreground">
                       <span>Total Payable on Delivery (Doorstep):</span>
-                      <span className="text-slate-900 font-mono font-bold">৳{grandTotal.toLocaleString()}</span>
+                      <span className="text-foreground font-mono font-bold">৳{grandTotal.toLocaleString()}</span>
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-3 pt-3 border-t border-teal-200 bg-teal-50/80 p-3.5 rounded-2xl space-y-2">
-                    <div className="flex justify-between text-xs font-black text-teal-950">
+                  <div className="mt-3 pt-3 border-t border-primary/30 bg-primary/6 p-3.5 rounded-2xl space-y-2">
+                    <div className="flex justify-between text-xs font-bold text-primary">
                       <span className="flex items-center gap-1.5">
-                        <Zap className="w-4 h-4 text-[#008080] fill-current" />
+                        <Zap className="w-4 h-4 text-primary fill-current" />
                         <span>
                           Payable Now ({paymentChoice === 'full' ? '100% Full' : `${activeAdvancePercent}% Advance`}):
                         </span>
                       </span>
-                      <span className="text-base text-[#008080] font-mono">
+                      <span className="text-base text-primary font-mono">
                         ৳{payableNow.toLocaleString()}
                       </span>
                     </div>
-                    <div className="flex justify-between text-[11px] font-bold text-slate-600">
+                    <div className="flex justify-between text-2xs font-bold text-muted-foreground">
                       <span>Remaining Due at Doorstep:</span>
-                      <span className="text-slate-900 font-mono">৳{remainingDue.toLocaleString()}</span>
+                      <span className="text-foreground font-mono">৳{remainingDue.toLocaleString()}</span>
                     </div>
                   </div>
                 )}
               </div>
 
               {/* Submit / Pay Button */}
-              <button
+              <Button
                 type="button"
                 onClick={handlePlaceOrder}
                 disabled={isSubmitting || cart.length === 0}
-                className={`w-full py-4 px-6 text-white font-black text-sm rounded-2xl shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98 ${
-                  !requiresAdvance
-                    ? 'bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800'
-                    : 'bg-gradient-to-r from-[#008080] to-[#006666] hover:from-[#006666] hover:to-[#004d4d]'
-                }`}
+                size="lg" className="w-full"
               >
                 {isSubmitting ? (
                   <span>Submitting & Verifying...</span>
                 ) : !requiresAdvance ? (
                   <>
-                    <Truck className="w-4 h-4 text-emerald-200" />
+                    <Truck className="w-4 h-4 text-success" />
                     <span>Confirm Retail Order (COD · ৳{grandTotal.toLocaleString()})</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 ) : (
                   <>
-                    <Zap className="w-4 h-4 fill-current text-teal-200" />
+                    <Zap className="w-4 h-4 fill-current text-primary" />
                     <span>
                       {paymentChoice === 'full'
                         ? `Submit Full Payment ৳${grandTotal.toLocaleString()}`
@@ -1974,15 +1972,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
-              </button>
+              </Button>
 
               {requiresAdvance && (
-                <div className="flex items-center justify-center gap-2 text-[11px] text-slate-500 pt-1">
-                  <ShieldCheck className="w-4 h-4 text-[#008080]" />
+                <div className="flex items-center justify-center gap-2 text-2xs text-muted-foreground pt-1">
+                  <ShieldCheck className="w-4 h-4 text-primary" />
                   <span>Multi-Vendor Escrow & Advance Verification</span>
                 </div>
               )}
-            </div>
+            </Card>
           </div>
         </div>
       </div>

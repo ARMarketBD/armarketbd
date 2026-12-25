@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
 import { OptimizedImage } from './OptimizedImage';
+import { Button } from './ui/button';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 
 export interface PostImageLightboxProps {
   images: string[];
@@ -30,11 +32,6 @@ export const PostImageLightbox: React.FC<PostImageLightboxProps> = ({
     if (safeImages.length === 0) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-        return;
-      }
       if (safeImages.length > 1 && e.key === 'ArrowLeft') {
         e.preventDefault();
         setIsZoomed(false);
@@ -48,40 +45,35 @@ export const PostImageLightbox: React.FC<PostImageLightboxProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, safeImages.length]);
+  }, [safeImages.length]);
 
   if (safeImages.length === 0) return null;
 
   const activeSrc = safeImages[currentIndex] || safeImages[0];
 
   return (
-    <div
-      data-testid="post-image-lightbox"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Full image view"
-      className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-6 bg-slate-950/90 backdrop-blur-sm animate-in fade-in duration-150"
-      onClick={onClose}
-    >
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent data-testid="post-image-lightbox" showCloseButton={false} aria-describedby={undefined} onClick={onClose} className="flex items-center justify-center top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 rounded-none bg-transparent p-4 ring-0 sm:max-w-none">
+        <DialogTitle className="sr-only">Full image view</DialogTitle>
       {/* Top Toolbar */}
       <div
         className="fixed top-3 sm:top-5 left-4 right-4 z-[125] flex items-center justify-between gap-3 pointer-events-none"
       >
         <div className="flex items-center gap-2 pointer-events-auto">
           {safeImages.length > 1 && (
-            <span className="px-3 py-1.5 rounded-full bg-slate-900/80 border border-white/15 text-white text-xs font-bold tabular-nums shadow-lg">
+            <span className="px-3 py-1.5 rounded-full bg-black/80 border border-white/15 text-white text-xs font-bold tabular-nums shadow-lg">
               {currentIndex + 1} / {safeImages.length}
             </span>
           )}
           {caption && (
-            <span className="hidden sm:inline-block max-w-md truncate px-3.5 py-1.5 rounded-full bg-slate-900/80 border border-white/15 text-slate-100 text-xs font-medium shadow-lg">
+            <span className="hidden sm:inline-block max-w-md truncate px-3.5 py-1.5 rounded-full bg-black/80 border border-white/15 text-white/90 text-xs font-medium shadow-lg">
               {caption}
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-2 pointer-events-auto">
-          <button
+          <Button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
@@ -89,12 +81,12 @@ export const PostImageLightbox: React.FC<PostImageLightboxProps> = ({
             }}
             aria-label={isZoomed ? 'Zoom out' : 'Zoom in'}
             title={isZoomed ? 'Reset zoom' : 'Zoom in'}
-            className="w-10 h-10 rounded-full bg-slate-900/85 hover:bg-[#008080] text-white border border-white/20 flex items-center justify-center shadow-lg transition-colors cursor-pointer"
+            variant="outline" size="icon-lg" className="rounded-full"
           >
-            {isZoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
-          </button>
+            {isZoomed ? <ZoomOut /> : <ZoomIn />}
+          </Button>
 
-          <button
+          <Button
             type="button"
             data-testid="lightbox-close-btn"
             onClick={(e) => {
@@ -103,16 +95,16 @@ export const PostImageLightbox: React.FC<PostImageLightboxProps> = ({
             }}
             aria-label="Close full image view"
             title="Close (Esc)"
-            className="w-10 h-10 rounded-full bg-slate-900/85 hover:bg-rose-600 text-white border border-white/20 flex items-center justify-center shadow-lg transition-colors cursor-pointer"
+            variant="outline" size="icon-lg" className="rounded-full"
           >
-            <X className="w-5 h-5" />
-          </button>
+            <X />
+          </Button>
         </div>
       </div>
 
       {/* Previous Button (Multi-photo posts) */}
       {safeImages.length > 1 && (
-        <button
+        <Button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
@@ -120,10 +112,10 @@ export const PostImageLightbox: React.FC<PostImageLightboxProps> = ({
             setCurrentIndex((prev) => (prev - 1 + safeImages.length) % safeImages.length);
           }}
           aria-label="Previous image"
-          className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-[125] w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-slate-900/80 hover:bg-[#008080] text-white border border-white/20 flex items-center justify-center shadow-xl transition-colors cursor-pointer"
+          variant="outline" size="icon-lg" className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-[125] sm:w-11 rounded-full"
         >
-          <ChevronLeft className="w-5 h-5" />
-        </button>
+          <ChevronLeft />
+        </Button>
       )}
 
       {/* Main Uncropped Full Image */}
@@ -148,7 +140,7 @@ export const PostImageLightbox: React.FC<PostImageLightboxProps> = ({
 
       {/* Next Button (Multi-photo posts) */}
       {safeImages.length > 1 && (
-        <button
+        <Button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
@@ -156,11 +148,12 @@ export const PostImageLightbox: React.FC<PostImageLightboxProps> = ({
             setCurrentIndex((prev) => (prev + 1) % safeImages.length);
           }}
           aria-label="Next image"
-          className="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-[125] w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-slate-900/80 hover:bg-[#008080] text-white border border-white/20 flex items-center justify-center shadow-xl transition-colors cursor-pointer"
+          variant="outline" size="icon-lg" className="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-[125] sm:w-11 rounded-full"
         >
-          <ChevronRight className="w-5 h-5" />
-        </button>
+          <ChevronRight />
+        </Button>
       )}
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

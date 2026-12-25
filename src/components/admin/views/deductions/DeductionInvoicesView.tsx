@@ -8,6 +8,12 @@ import {
 import { useAuth } from '../../../../context/AuthContext';
 import { hasDeductionPermission } from '../../../../utils/rbacCatalog';
 import { DeductionInvoiceModal } from '../../../DeductionInvoiceModal';
+import { Button } from '../../../ui/button';
+import { cn } from '../../../../lib/utils';
+import { Input } from '../../../ui/input';
+import { NativeSelect, NativeSelectOption } from '../../../ui/native-select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
+import { Card } from '../../../ui/card';
 
 interface DeductionInvoicesViewProps {
   onShowToast: (msg: string) => void;
@@ -62,127 +68,125 @@ export const DeductionInvoicesView: React.FC<DeductionInvoicesViewProps> = ({ on
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
+          <h2 className="text-xl font-bold text-foreground tracking-tight">
             Deduction Invoices &amp; Statements
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             View, verify, print, and download official Deduction Invoices, Adjustment Statements, and Reversal Credit Notes.
           </p>
         </div>
 
-        <button
+        <Button
           type="button"
           onClick={loadInvoices}
           disabled={loading}
-          className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+          variant="outline" className="self-start sm:self-auto"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw data-icon="inline-start" className={cn(loading ? 'animate-spin' : '')} />
           Refresh
-        </button>
+        </Button>
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 shadow-2xs">
+      <Card className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 overflow-visible">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-          <input
+          <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-2.5" />
+          <Input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search invoice #, seller name..."
-            className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#008080]"
+            className="pl-8"
           />
         </div>
-        <select
+        <NativeSelect aria-label="All Document Types"
           value={type}
           onChange={(e) => setType(e.target.value)}
-          className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#008080]"
         >
-          <option value="">All Document Types</option>
-          <option value="deduction">Deduction Invoice (INV-DED)</option>
-          <option value="adjustment_statement">Adjustment Statement (STMT-ADJ)</option>
-          <option value="reversal">Reversal Credit Note (REV-DED)</option>
-        </select>
-        <select
+          <NativeSelectOption value="">All Document Types</NativeSelectOption>
+          <NativeSelectOption value="deduction">Deduction Invoice (INV-DED)</NativeSelectOption>
+          <NativeSelectOption value="adjustment_statement">Adjustment Statement (STMT-ADJ)</NativeSelectOption>
+          <NativeSelectOption value="reversal">Reversal Credit Note (REV-DED)</NativeSelectOption>
+        </NativeSelect>
+        <NativeSelect aria-label="All Sellers"
           value={sellerId}
           onChange={(e) => setSellerId(e.target.value)}
-          className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#008080]"
         >
-          <option value="">All Sellers</option>
+          <NativeSelectOption value="">All Sellers</NativeSelectOption>
           {sellers.map((s) => (
-            <option key={s.id} value={s.id}>
+            <NativeSelectOption key={s.id} value={s.id}>
               {s.storeName} ({s.shopId})
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-      </div>
+        </NativeSelect>
+      </Card>
 
       {/* Invoices Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+      <Card className="block overflow-hidden gap-0 py-0">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] tracking-wider">
-              <tr>
-                <th className="px-4 py-3 font-bold">Invoice Number</th>
-                <th className="px-4 py-3 font-bold">Issued Date</th>
-                <th className="px-4 py-3 font-bold">Seller</th>
-                <th className="px-4 py-3 font-bold">Document Type</th>
-                <th className="px-4 py-3 font-bold text-right">Amount (BDT)</th>
-                <th className="px-4 py-3 font-bold text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Invoice Number</TableHead>
+                <TableHead>Issued Date</TableHead>
+                <TableHead>Seller</TableHead>
+                <TableHead>Document Type</TableHead>
+                <TableHead className="text-right">Amount (BDT)</TableHead>
+                <TableHead className="text-right">Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {loading ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center text-muted-foreground whitespace-normal">
                     Loading invoices...
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : invoices.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center text-muted-foreground whitespace-normal">
                     No deduction invoices match the current criteria.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 invoices.map((inv) => (
-                  <tr key={inv.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3 font-mono font-bold text-slate-900">
-                      <FileText className="w-3.5 h-3.5 inline mr-1.5 text-[#008080]" />
+                  <TableRow key={inv.id}>
+                    <TableCell className="font-mono font-bold text-foreground whitespace-normal">
+                      <FileText className="w-3.5 h-3.5 inline mr-1.5 text-primary" />
                       {inv.invoiceNumber}
-                    </td>
-                    <td className="px-4 py-3 text-slate-500">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground whitespace-normal">
                       {new Date(inv.createdAt).toLocaleString('en-GB')}
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-bold text-slate-900">{inv.sellerName}</p>
-                      <p className="text-[11px] font-mono text-slate-500">
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
+                      <p className="font-bold text-foreground">{inv.sellerName}</p>
+                      <p className="text-2xs font-mono text-muted-foreground">
                         {inv.sellerShopId || inv.sellerId}
                       </p>
-                    </td>
-                    <td className="px-4 py-3 capitalize font-medium text-slate-700">
+                    </TableCell>
+                    <TableCell className="capitalize font-medium text-foreground whitespace-normal">
                       {inv.invoiceType.replace('_', ' ')}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-slate-900">
+                    </TableCell>
+                    <TableCell className="text-right font-mono font-bold text-foreground whitespace-normal">
                       {formatBDT(inv.amount)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
+                    </TableCell>
+                    <TableCell className="text-right whitespace-normal">
+                      <Button
                         type="button"
                         onClick={() => setActiveInvoice(inv)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-[11px] font-bold cursor-pointer"
+                        size="sm"
                       >
-                        <Eye className="w-3.5 h-3.5" />
+                        <Eye data-icon="inline-start" />
                         View {canDownload ? '/ Download' : ''}
-                      </button>
-                    </td>
-                  </tr>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
                 ))
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
-      </div>
+      </Card>
 
       <DeductionInvoiceModal
         invoice={activeInvoice}

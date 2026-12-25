@@ -7,8 +7,6 @@ import {
   Share2,
   Bookmark,
   Users,
-  Calendar,
-  Newspaper,
   TrendingUp,
   MapPin,
   ShieldCheck,
@@ -52,6 +50,7 @@ import {
   MoreVertical,
   Loader2,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { secureFetch } from '../services/authApi';
 import { SellerLevelBadge } from '../components/SellerLevelBadge';
@@ -65,7 +64,6 @@ import {
   FeedCarouselConfig,
   FeedNotificationItem,
 } from '../types/marketplace';
-import { MARKET_FEED_POSTS } from '../data/mockData';
 import { DiscoverGroupsCarousel, UnjoinedGroupItem } from '../components/DiscoverGroupsCarousel';
 import { HorizontalProductDiscovery } from '../components/HorizontalProductDiscovery';
 import { MarketFeedNotificationBell } from '../components/MarketFeedNotificationBell';
@@ -90,6 +88,19 @@ import {
 import { marketFeedApi } from '../services/marketFeedApi';
 import { renderTextWithMentions, MentionInput } from '../utils/mentions';
 import { PostImageLightbox } from '../components/PostImageLightbox';
+import { Button } from '../components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
+import { Input } from '../components/ui/input';
+import { cn } from '../lib/utils';
+import { Textarea } from '../components/ui/textarea';
+import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog';
+import { confirmAction } from '../components/ConfirmDialog';
+import { reportGroup } from '../services/groupReportService';
+import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
+import { Card } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from '../components/ui/empty';
+import { Spinner } from '../components/ui/spinner';
 
 interface MarketFeedPageProps {
   products?: Product[];
@@ -280,8 +291,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     postRestrictionMessage = 'Your account must be Approved by Super Admin to create posts.';
   }
 
-  // Smart Feed State (Initialized with MARKET_FEED_POSTS baseline, updated dynamically by server algorithm)
-  const [posts, setPosts] = useState<MarketFeedPost[]>(MARKET_FEED_POSTS);
+  const [posts, setPosts] = useState<MarketFeedPost[]>([]);
   const [isLoadingFeed, setIsLoadingFeed] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -327,7 +337,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
 
   // Expanded Comments per post
-  const [openComments, setOpenComments] = useState<Record<string, boolean>>({ 'post-own-1': true });
+  const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
   const [commentValidationErrors, setCommentValidationErrors] = useState<Record<string, string>>({});
   const [isSubmittingCommentPostId, setIsSubmittingCommentPostId] = useState<string | null>(null);
@@ -369,6 +379,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   // Group Report Modal State
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [reportingGroupName, setReportingGroupName] = useState<string | null>(null);
+  const [isReportingGroup, setIsReportingGroup] = useState(false);
   const [reportReason, setReportReason] = useState('Spam or Scam Content');
 
   // Post & Comment Report Modal State
@@ -872,14 +883,13 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   // Analytics Modal
   const [isAnalyticsModalOpen, setIsAnalyticsModalOpen] = useState(false);
 
-  // Toast Notification
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 3500);
+    toast(
+      msg,
+      !user && onOpenAuth
+        ? { action: { label: 'Login', onClick: () => { setIsGuestLoginPromptOpen(false); onOpenAuth(); } } }
+        : undefined
+    );
   };
 
   const doesPostMatchSelectedTag = useCallback((post: MarketFeedPost, activeTag: string | null) => {
@@ -1408,7 +1418,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
   const handleDeletePost = async (postId: string) => {
     setActionMenuPostId(null);
-    if (!window.confirm('Are you sure you want to delete this post?')) return;
+    if (!(await confirmAction({ title: 'Delete this post?', action: 'Delete', destructive: true }))) return;
 
     // Instant optimistic UI purge
     setPosts((prev) => prev.filter((p) => p.id !== postId));
@@ -1807,7 +1817,6 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
       showToast('Please sign in to join groups.');
       return;
     }
-    
     setActionLoadingGroup(groupName);
     const currentlyJoined = user.joined_groups?.some(g => g.name.toLowerCase() === groupName.toLowerCase());
 
@@ -1905,10 +1914,19 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
     }
   };
 
-  const handleSubmitReport = () => {
-    showToast(`⚠️ Report submitted for "${reportingGroupName}". Ticket #${Date.now().toString().slice(-6)} created for Admin review.`);
-    setIsReportModalOpen(false);
-    setReportingGroupName(null);
+  const handleSubmitReport = async () => {
+    if (!reportingGroupName || isReportingGroup) return;
+    setIsReportingGroup(true);
+    try {
+      await reportGroup({ name: reportingGroupName, reason: reportReason });
+      showToast(`Report sent for "${reportingGroupName}". You can follow it in your support tickets.`);
+      setIsReportModalOpen(false);
+      setReportingGroupName(null);
+    } catch (err: any) {
+      showToast(err?.message || 'The report could not be sent. Please try again.');
+    } finally {
+      setIsReportingGroup(false);
+    }
   };
 
   const handleInGroupPostSubmit = async (e: React.FormEvent) => {
@@ -1999,44 +2017,17 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   };
 
   return (
-    <div className="bg-[#F3F5F7] text-slate-800 lg:h-[calc(100vh-80px)] lg:overflow-hidden flex flex-col py-3 sm:py-4">
-      {/* Toast Banner */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-[60] flex items-center gap-2.5 rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-xl animate-in slide-in-from-bottom duration-200">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{toastMessage}</span>
-          {!user && onOpenAuth && (
-            <button
-              type="button"
-              onClick={() => {
-                setToastMessage(null);
-                setIsGuestLoginPromptOpen(false);
-                onOpenAuth();
-              }}
-              className="ml-1 px-2.5 py-1 rounded-lg bg-[#008080] hover:bg-[#006666] text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              Login
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            className="ml-1 text-slate-400 hover:text-white cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+    <div className="bg-muted/40 text-foreground lg:h-[calc(100vh-80px)] lg:overflow-hidden flex flex-col py-3 sm:py-4">
 
       {/* Top Header / Breadcrumb & Search Bar */}
       <div className="max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-8 mb-3 shrink-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>Home</span>
             <span>/</span>
-            <span className="text-[#008080] font-bold">Market Feed</span>
+            <span className="text-primary font-bold">Market Feed</span>
             <span>/</span>
-            <span className="text-slate-400">Social Hub</span>
+            <span className="text-muted-foreground">Social Hub</span>
           </div>
 
           {/* Quick Search in Feed + Isolated Market Feed Notification Bell */}
@@ -2055,8 +2046,8 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               }}
               className="relative flex-1 sm:w-72"
             >
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
+              <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Input
                 type="text"
                 value={searchFilter}
                 onChange={(e) => setSearchFilter(e.target.value)}
@@ -2074,24 +2065,24 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   }
                 }}
                 placeholder="Search posts, topics, vendors..."
-                className="w-full pl-8 pr-16 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 shadow-2xs"
+                className="pl-8 pr-16"
               />
               <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
                 {searchFilter && (
-                  <button
+                  <Button aria-label="Clear"
                     type="button"
                     onClick={() => setSearchFilter('')}
-                    className="text-slate-400 hover:text-slate-600 cursor-pointer p-0.5"
+                    variant="ghost" size="icon-xs"
                   >
-                    <X className="w-3 h-3" />
-                  </button>
+                    <X />
+                  </Button>
                 )}
-                <button
+                <Button
                   type="submit"
-                  className="text-[10px] font-bold text-white bg-[#008080] hover:bg-[#006666] px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
+                  size="xs"
                 >
                   Go
-                </button>
+                </Button>
               </div>
             </form>
 
@@ -2145,9 +2136,9 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
              ========================================================================= */}
           <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 lg:h-full lg:overflow-y-auto custom-scrollbar space-y-4 lg:pr-1.5 pb-6">
             {/* 1. Main Profile Card */}
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+            <Card className="block overflow-hidden gap-0 py-0">
               {/* Cover Banner */}
-              <div className="h-20 sm:h-22 w-full relative bg-gradient-to-r from-[#008080] to-[#005a5a] overflow-hidden">
+              <div className="h-20 sm:h-22 w-full relative bg-gradient-to-r from-brand-accent to-brand overflow-hidden">
                 <OptimizedImage
                   src={profileCover}
                   alt="Cover Banner"
@@ -2166,7 +2157,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   }}
                   className="relative -mt-10 mb-2 inline-block cursor-pointer hover:opacity-95"
                 >
-                  <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full border-3 border-white bg-white shadow-md overflow-hidden mx-auto">
+                  <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full border-3 border-card bg-card shadow-md overflow-hidden mx-auto">
                     <OptimizedImage
                       src={profileAvatar}
                       alt={profileName}
@@ -2175,8 +2166,8 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     />
                   </div>
                   <div
-                    className={`absolute bottom-1 right-1 w-4 h-4 rounded-full border-2 border-white shadow-xs ${
-                      isSellerRestricted ? 'bg-amber-500' : 'bg-emerald-500'
+                    className={`absolute bottom-1 right-1 w-4 h-4 rounded-full border-2 border-card shadow-xs ${
+                      isSellerRestricted ? 'bg-warning' : 'bg-success'
                     }`}
                     title={isSellerRestricted ? 'Posting Restricted' : 'Verified Online'}
                   />
@@ -2188,7 +2179,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     onClick={() => {
                       if (user?.id) handleSelectProfile(user.id);
                     }}
-                    className="text-base font-bold text-slate-900 leading-tight hover:text-[#008080] transition-colors cursor-pointer"
+                    className="text-base font-bold text-foreground leading-tight hover:text-primary transition-colors cursor-pointer"
                   >
                     {profileName}
                   </h2>
@@ -2197,121 +2188,121 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   )}
                 </div>
 
-                <p className="text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed font-medium">
+                <p className="text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed font-medium">
                   {profileTitle}
                 </p>
 
-                <div className="flex items-center justify-center gap-1 text-[11px] text-slate-400 mt-1.5">
-                  <MapPin className="w-3 h-3 text-[#008080]" />
+                <div className="flex items-center justify-center gap-1 text-2xs text-muted-foreground mt-1.5">
+                  <MapPin className="w-3 h-3 text-primary" />
                   <span>{profileLocation}</span>
                 </div>
 
                 {/* Seller Account Status Badge in Profile Widget */}
                 {isSeller && (
-                  <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-center">
+                  <div className="mt-3 pt-2 border-t border-border flex items-center justify-center">
                     {isSellerApproved && !isSellerLocked ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      <Badge variant="success" >
                         <Check className="w-3 h-3" />
                         <span>Merchant Approved</span>
-                      </span>
+                      </Badge>
                     ) : isSellerLocked ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
+                      <Badge variant="destructive" >
                         <Lock className="w-3 h-3" />
                         <span>Account Locked</span>
-                      </span>
+                      </Badge>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                      <Badge variant="warning" >
                         <AlertTriangle className="w-3 h-3" />
                         <span className="uppercase">{sellerStatus}</span> · Approval Needed
-                      </span>
+                      </Badge>
                     )}
                   </div>
                 )}
               </div>
 
               {/* Divider */}
-              <div className="border-t border-slate-100" />
+              <div className="border-t border-border" />
 
               {/* Live 4-Way Follow Stats (Clickable to inspect Followers & Following lists) */}
               {user && (
                 <>
-                  <div className="grid grid-cols-2 divide-x divide-slate-100 py-2.5 text-center">
-                    <button
+                  <div className="grid grid-cols-2 divide-x divide-border py-2.5 text-center">
+                    <Button
                       type="button"
                       onClick={() => setConnectionsModalTarget({ userId: user.id, tab: 'followers' })}
-                      className="px-2 py-1 hover:bg-slate-50 transition-colors cursor-pointer"
+                      variant="ghost" size="sm"
                     >
-                      <span className="block text-sm font-extrabold text-slate-900 tabular-nums">
+                      <span className="block text-sm font-bold text-foreground tabular-nums">
                         {myProfileStats.followersCount}
                       </span>
-                      <span className="text-[11px] font-medium text-slate-500">Followers</span>
-                    </button>
-                    <button
+                      <span className="text-2xs font-medium text-muted-foreground">Followers</span>
+                    </Button>
+                    <Button
                       type="button"
                       onClick={() => setConnectionsModalTarget({ userId: user.id, tab: 'following' })}
-                      className="px-2 py-1 hover:bg-slate-50 transition-colors cursor-pointer"
+                      variant="ghost" size="sm"
                     >
-                      <span className="block text-sm font-extrabold text-slate-900 tabular-nums">
+                      <span className="block text-sm font-bold text-foreground tabular-nums">
                         {myProfileStats.followingCount}
                       </span>
-                      <span className="text-[11px] font-medium text-slate-500">Following</span>
-                    </button>
+                      <span className="text-2xs font-medium text-muted-foreground">Following</span>
+                    </Button>
                   </div>
-                  <div className="border-t border-slate-100" />
+                  <div className="border-t border-border" />
                 </>
               )}
 
               {/* 2. Analytics Section */}
               <div className="px-4 py-3 text-xs space-y-2.5">
-                <button
+                <Button variant="plain" size="plain"
                   type="button"
                   onClick={() => setIsAnalyticsModalOpen(true)}
                   className="w-full flex items-center justify-between group cursor-pointer text-left"
                 >
-                  <span className="text-slate-500 group-hover:text-slate-900 transition-colors">
+                  <span className="text-muted-foreground group-hover:text-foreground transition-colors">
                     Profile viewers
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-[#008080] tabular-nums">
+                    <span className="font-bold text-primary tabular-nums">
                       {viewersCount.toLocaleString()}
                     </span>
                   </div>
-                </button>
+                </Button>
 
-                <button
+                <Button variant="plain" size="plain"
                   type="button"
                   onClick={() => setIsAnalyticsModalOpen(true)}
                   className="w-full flex items-center justify-between group cursor-pointer text-left"
                 >
-                  <span className="text-slate-500 group-hover:text-slate-900 transition-colors">
+                  <span className="text-muted-foreground group-hover:text-foreground transition-colors">
                     Post impressions
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-[#008080] tabular-nums">
+                    <span className="font-bold text-primary tabular-nums">
                       {postImpressions.toLocaleString()}
                     </span>
                   </div>
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="button"
                   onClick={() => setIsAnalyticsModalOpen(true)}
-                  className="w-full pt-1 flex items-center justify-between text-[11px] font-semibold text-slate-600 hover:text-[#008080] transition-colors border-t border-slate-50 cursor-pointer"
+                  variant="outline" size="sm" className="w-full justify-between"
                 >
                   <span className="flex items-center gap-1">
-                    <BarChart2 className="w-3 h-3 text-[#008080]" />
+                    <BarChart2 className="w-3 h-3 text-primary" />
                     <span>View Detailed Analytics</span>
                   </span>
-                  <ChevronRight className="w-3 h-3" />
-                </button>
+                  <ChevronRight data-icon="inline-end" />
+                </Button>
               </div>
 
               {/* Divider */}
-              <div className="border-t border-slate-100" />
+              <div className="border-t border-border" />
 
               {/* 3. Quick Navigation List */}
               <div className="px-2 py-2 text-xs space-y-0.5">
-                <button
+                <Button variant="plain" size="plain"
                   type="button"
                   onClick={() => {
                     setActiveFilter('saved');
@@ -2319,20 +2310,20 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   }}
                   className={`w-full flex items-center justify-between px-3 py-2 rounded-xl transition-colors cursor-pointer ${
                     activeFilter === 'saved'
-                      ? 'bg-[#008080]/10 text-[#008080] font-bold'
-                      : 'text-slate-700 hover:bg-slate-50'
+                      ? 'bg-primary/10 text-primary font-bold'
+                      : 'text-foreground hover:bg-muted'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <Bookmark className={`w-3.5 h-3.5 ${activeFilter === 'saved' ? 'text-[#008080]' : 'text-slate-400'}`} />
+                    <Bookmark className={`w-3.5 h-3.5 ${activeFilter === 'saved' ? 'text-primary' : 'text-muted-foreground'}`} />
                     <span>Saved Items</span>
                   </div>
-                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 tabular-nums">
+                  <Badge variant="secondary" className="tabular-nums">
                     {user ? realSavedItemsCount : 0}
-                  </span>
-                </button>
+                  </Badge>
+                </Button>
 
-                <button
+                <Button variant="plain" size="plain"
                   type="button"
                   onClick={() => {
                     setActiveFilter('community');
@@ -2340,75 +2331,51 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   }}
                   className={`w-full flex items-center justify-between px-3 py-2 rounded-xl transition-colors cursor-pointer ${
                     activeFilter === 'community'
-                      ? 'bg-[#008080]/10 text-[#008080] font-bold'
-                      : 'text-slate-700 hover:bg-slate-50'
+                      ? 'bg-primary/10 text-primary font-bold'
+                      : 'text-foreground hover:bg-muted'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <Users className={`w-3.5 h-3.5 ${activeFilter === 'community' ? 'text-[#008080]' : 'text-slate-400'}`} />
+                    <Users className={`w-3.5 h-3.5 ${activeFilter === 'community' ? 'text-primary' : 'text-muted-foreground'}`} />
                     <span>Joined Channels & Groups</span>
                   </div>
-                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-teal-50 text-[#008080] tabular-nums">
+                  <Badge variant="soft" className="tabular-nums">
                     {user ? realJoinedGroupsCount : 0}
-                  </span>
-                </button>
+                  </Badge>
+                </Button>
 
-                <button
-                  type="button"
-                  onClick={() => showToast('Subscribed to "Trade Pulse BD" Weekly Newsletter!')}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Newspaper className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Newsletters</span>
-                  </div>
-                  <span className="text-[10px] text-[#008080] font-medium">Trade Pulse</span>
-                </button>
 
-                <button
-                  type="button"
-                  onClick={() => showToast('Next Event: Q4 Global Importers Summit · Oct 15, Dhaka')}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Events & Expos</span>
-                  </div>
-                  <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.2 rounded">
-                    Oct 15
-                  </span>
-                </button>
               </div>
-            </div>
+            </Card>
 
             {/* 4. Trending Topics Widget (Left Card 2) */}
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4">
+            <Card className="block p-4 gap-0 overflow-visible">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5 uppercase tracking-wider">
-                  <TrendingUp className="w-3.5 h-3.5 text-[#008080]" />
+                <h3 className="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wider">
+                  <TrendingUp className="w-3.5 h-3.5 text-primary" />
                   <span>Market Trends</span>
                 </h3>
                 {selectedTag && (
-                  <button
+                  <Button
                     onClick={() => setSelectedTag(null)}
-                    className="text-[11px] text-[#008080] hover:underline cursor-pointer"
+                    variant="link" size="sm"
                   >
                     Clear
-                  </button>
+                  </Button>
                 )}
               </div>
 
               <div className="space-y-2">
                 {trendingTopics.length === 0 ? (
-                  <div className="py-2 px-1.5 text-xs text-slate-400 flex items-center justify-between">
+                  <div className="py-2 px-1.5 text-xs text-muted-foreground flex items-center justify-between">
                     <span>No trending topics yet</span>
-                    <span className="text-[10px] tabular-nums">0 posts</span>
+                    <span className="text-2xs tabular-nums">0 posts</span>
                   </div>
                 ) : (
                   trendingTopics.map((topic) => {
                     const isActive = selectedTag === topic.tag;
                     return (
-                      <button
+                      <Button variant="plain" size="plain"
                         key={topic.tag}
                         type="button"
                         onClick={() => {
@@ -2420,24 +2387,24 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                           );
                         }}
                         className={`w-full flex items-center justify-between text-left p-1.5 rounded-lg transition-colors cursor-pointer ${
-                          isActive ? 'bg-teal-50 font-bold text-[#008080]' : 'hover:bg-slate-50'
+                          isActive ? 'bg-primary/8 font-bold text-primary' : 'hover:bg-muted'
                         }`}
                       >
                         <div>
-                          <span className={`text-xs block ${isActive ? 'text-[#008080]' : 'text-slate-800'}`}>
+                          <span className={`text-xs block ${isActive ? 'text-primary' : 'text-foreground'}`}>
                             {topic.label}
                           </span>
-                          <span className="text-[10px] text-slate-400 tabular-nums">
+                          <span className="text-2xs text-muted-foreground tabular-nums">
                             {topic.postsCount.toLocaleString()} {topic.postsCount === 1 ? 'post' : 'posts'}
                           </span>
                         </div>
-                        <span className="text-[10px] font-mono text-slate-400">›</span>
-                      </button>
+                        <span className="text-2xs font-mono text-muted-foreground">›</span>
+                      </Button>
                     );
                   })
                 )}
               </div>
-            </div>
+            </Card>
           </aside>
 
           {/* =========================================================================
@@ -2446,13 +2413,13 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
           <main className="lg:col-span-8 xl:col-span-6 h-auto lg:h-full lg:overflow-y-auto custom-scrollbar space-y-4 pr-0 lg:pr-1.5 pb-8">
             {/* 1. Post Creator Box (Visible only when user is logged in) */}
             {user && (
-              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5">
+              <Card className="block p-4 sm:p-5 gap-0 overflow-visible">
                 {/* Status / Feed Restriction Warning Alert Box */}
                 {isPostingRestricted && (
-                  <div className="mb-3.5 p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-xs text-amber-900">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="mb-3.5 p-3.5 bg-warning/8 border border-warning/30 rounded-xl flex items-start gap-3 text-xs text-warning">
+                    <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
                     <div className="flex-1">
-                      <p className="font-bold text-amber-950">
+                      <p className="font-bold text-warning">
                         {user?.is_banned
                           ? 'Account Banned'
                           : user?.is_suspended
@@ -2463,12 +2430,12 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                           ? 'Seller Account Locked'
                           : 'Merchant Approval Required'}
                       </p>
-                      <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                      <p className="text-2xs text-warning mt-0.5 leading-relaxed">
                         {postRestrictionMessage}
                       </p>
                       {!user?.feed_restricted && !user?.is_suspended && !user?.is_banned && (
-                        <div className="flex items-center gap-2 mt-1.5 text-[10px] text-amber-700">
-                          <span>Status: <strong className="uppercase font-extrabold">{sellerStatus}</strong></span>
+                        <div className="flex items-center gap-2 mt-1.5 text-2xs text-warning">
+                          <span>Status: <strong className="uppercase font-bold">{sellerStatus}</strong></span>
                           <span>·</span>
                           <span>Posts &amp; media publishing will unlock once KYC is verified by Super Admin.</span>
                         </div>
@@ -2482,59 +2449,47 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     src={profileAvatar}
                     alt={profileName}
                     sizes="44px"
-                    className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover border border-slate-200 shrink-0"
+                    className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover border border-border shrink-0"
                   />
-                  <button
+                  <Button
                     type="button"
                     disabled={isPostingRestricted}
                     onClick={() => handleOpenCreateModal('text')}
-                    className={`flex-1 min-w-0 text-left px-4 py-2.5 text-xs sm:text-sm rounded-full border transition-all shadow-2xs truncate ${
-                      isPostingRestricted
-                        ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-75'
-                        : 'text-slate-400 bg-slate-50 hover:bg-slate-100/80 border-slate-200/80 cursor-pointer hover:border-[#008080]/40'
-                    }`}
+                    variant="outline" size="lg" className="flex-1 truncate justify-start"
                     title={isPostingRestricted ? postRestrictionMessage : 'Create a post'}
                   >
                     {isPostingRestricted
                       ? postRestrictionMessage || 'Post creation disabled...'
                       : 'Start a post, share bulk inquiry, or review a seller...'}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     disabled={isPostingRestricted}
                     onClick={() => handleOpenCreateModal('poll')}
-                    className={`inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-full border text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 ${
-                      isPostingRestricted
-                        ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-75'
-                        : 'bg-teal-50/70 text-[#008080] border-[#008080]/25 hover:bg-[#008080] hover:text-white hover:border-[#008080] cursor-pointer shadow-2xs'
-                    }`}
+                    variant="outline" size="lg"
                     title={isPostingRestricted ? postRestrictionMessage : 'Create a poll'}
                   >
-                    <BarChart3 className="w-4 h-4 shrink-0" />
+                    <BarChart3 data-icon="inline-start" />
                     <span>Poll</span>
-                  </button>
+                  </Button>
                 </div>
-              </div>
+              </Card>
             )}
 
             {/* 2. Mobile & Tablet Horizontal Feed Filter Bar (Moved to Right Sidebar on Desktop xl+) */}
-            <div className="xl:hidden flex items-center gap-2 border-b border-slate-200/80 pb-2 px-1 overflow-x-auto no-scrollbar">
+            <div className="xl:hidden flex items-center gap-2 border-b border-border pb-2 px-1 overflow-x-auto no-scrollbar">
               {feedFilterTabs.map((tab) => {
                 const isActive = activeFilter === tab.key;
                 return (
-                  <button
+                  <Button
                     key={tab.key}
                     type="button"
                     onClick={() => setActiveFilter(tab.key)}
-                    className={`text-xs font-semibold pb-1.5 px-1.5 transition-colors cursor-pointer border-b-2 whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
-                      isActive
-                        ? 'border-[#008080] text-[#008080]'
-                        : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
+                    variant={isActive ? 'outline' : 'ghost'} size="sm"
                   >
                     <span>{tab.label}</span>
-                    <span className="tabular-nums text-[11px] opacity-80">({tab.count})</span>
-                  </button>
+                    <span className="tabular-nums text-2xs opacity-80">({tab.count})</span>
+                  </Button>
                 );
               })}
             </div>
@@ -2543,40 +2498,43 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
             {isLoadingFeed && filteredPosts.length === 0 ? (
               <div className="space-y-4">
                 {[1, 2].map((sk) => (
-                  <div key={sk} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 animate-pulse">
+                  <Card key={sk} className="block p-5 space-y-3 animate-pulse gap-0 overflow-visible">
                     <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-full bg-slate-200" />
+                      <div className="w-11 h-11 rounded-full bg-accent" />
                       <div className="space-y-1.5 flex-1">
-                        <div className="h-3.5 w-36 bg-slate-200 rounded" />
-                        <div className="h-2.5 w-24 bg-slate-100 rounded" />
+                        <div className="h-3.5 w-36 bg-accent rounded" />
+                        <div className="h-2.5 w-24 bg-muted rounded" />
                       </div>
                     </div>
-                    <div className="h-3 w-full bg-slate-100 rounded" />
-                    <div className="h-3 w-4/5 bg-slate-100 rounded" />
-                  </div>
+                    <div className="h-3 w-full bg-muted rounded" />
+                    <div className="h-3 w-4/5 bg-muted rounded" />
+                  </Card>
                 ))}
               </div>
             ) : filteredPosts.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto">
-                  <Search className="w-6 h-6 text-[#008080]" />
-                </div>
-                <h4 className="text-sm font-bold text-slate-800">No active posts found in this stream</h4>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+              <Empty className="bg-card rounded-2xl border border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Search />
+</EmptyMedia>
+<EmptyTitle>No active posts found in this stream</EmptyTitle>
+<EmptyDescription>
                   Posts from suspended or locked sellers are automatically hidden from the marketplace. Try resetting your filters to view active community trade updates.
-                </p>
-                <button
+                </EmptyDescription>
+</EmptyHeader>
+<EmptyContent>
+<Button
                   type="button"
                   onClick={() => {
                     setActiveFilter('all');
                     setSelectedTag(null);
                     setSearchFilter('');
                   }}
-                  className="px-4 py-2 bg-[#008080] text-white text-xs font-bold rounded-xl hover:bg-[#006666] transition-colors cursor-pointer"
                 >
                   Reset All Filters
-                </button>
-              </div>
+                </Button>
+</EmptyContent>
+</Empty>
             ) : null}
 
             {/* 4. Unified Smart Personalized Feed Stream */}
@@ -2593,10 +2551,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   <React.Fragment key={post.id}>
                     <article
                       id={post.id}
-                      className={`bg-white rounded-2xl border shadow-2xs overflow-visible transition-all duration-200 ${
+                      className={`bg-card rounded-2xl border shadow-2xs overflow-visible transition-all duration-200 ${
                         isHighlighted
-                          ? 'border-[#008080] ring-2 ring-[#008080]/30'
-                          : 'border-slate-200/90 hover:border-slate-300'
+                          ? 'border-primary ring-2 ring-ring/30'
+                          : 'border-border hover:border-border'
                       }`}
                     >
                       {/* Post Header Row (Dynamic Facebook Style: Group Combo vs Clean Profile Post) */}
@@ -2626,7 +2584,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                               {groupName ? (
                                 <div
                                   onClick={openPostGroupModal}
-                                  className="w-11 h-11 rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-sm border border-teal-100 shadow-2xs overflow-hidden shrink-0 cursor-pointer hover:opacity-90"
+                                  className="w-11 h-11 rounded-xl bg-primary/14 text-primary flex items-center justify-center font-bold text-sm border border-primary/20 shadow-2xs overflow-hidden shrink-0 cursor-pointer hover:opacity-90"
                                 >
                                   {getGroupAvatar(groupName) ? (
                                     <OptimizedImage
@@ -2646,7 +2604,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                     const targetUid = post.authorId || post.author.id;
                                     if (targetUid) handleSelectProfile(targetUid);
                                   }}
-                                  className="w-11 h-11 rounded-full bg-teal-100 text-[#008080] flex items-center justify-center font-bold text-sm border border-slate-200 shadow-2xs overflow-hidden shrink-0 cursor-pointer hover:opacity-90"
+                                  className="w-11 h-11 rounded-full bg-primary/14 text-primary flex items-center justify-center font-bold text-sm border border-border shadow-2xs overflow-hidden shrink-0 cursor-pointer hover:opacity-90"
                                 >
                                   {post.author.avatar ? (
                                     <OptimizedImage
@@ -2668,34 +2626,34 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                     <div className="flex items-center gap-2">
                                       <span
                                         onClick={openPostGroupModal}
-                                        className="text-sm font-black text-slate-900 hover:text-[#008080] cursor-pointer transition-colors truncate"
+                                        className="text-sm font-bold text-foreground hover:text-primary cursor-pointer transition-colors truncate"
                                       >
                                         {groupName}
                                       </span>
 
                                       {!(user?.joined_groups?.some((g) => g.name.toLowerCase() === groupName.toLowerCase())) &&
                                         !optimisticJoinedGroupNames.has(groupName.toLowerCase()) && (
-                                          <button
+                                          <Button
                                             type="button"
                                             disabled={actionLoadingGroup === groupName}
                                             onClick={(e) => {
                                               e.stopPropagation();
                                               handleJoinFromCarousel(groupName);
                                             }}
-                                            className="text-[10px] font-bold text-[#008080] hover:text-white hover:bg-[#008080] bg-teal-50/50 border border-teal-100 px-2.5 py-0.5 rounded transition-all cursor-pointer disabled:opacity-50"
+                                            variant="outline" size="xs"
                                           >
                                             {actionLoadingGroup === groupName ? '...' : '+ Join'}
-                                          </button>
+                                          </Button>
                                         )}
                                     </div>
 
-                                    <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5 flex-wrap">
+                                    <div className="flex items-center gap-2 text-2xs text-muted-foreground mt-0.5 flex-wrap">
                                       <div
                                         onClick={() => {
                                           const targetUid = post.authorId || post.author.id;
                                           if (targetUid) handleSelectProfile(targetUid);
                                         }}
-                                        className="w-4 h-4 rounded-full overflow-hidden bg-slate-200 border border-slate-100 shrink-0 cursor-pointer hover:opacity-90"
+                                        className="w-4 h-4 rounded-full overflow-hidden bg-accent border border-border shrink-0 cursor-pointer hover:opacity-90"
                                       >
                                         {post.author.avatar ? (
                                           <OptimizedImage
@@ -2706,18 +2664,18 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                             className="w-full h-full object-cover"
                                           />
                                         ) : (
-                                          <span className="w-full h-full flex items-center justify-center text-[8px] font-bold text-slate-600">
+                                          <span className="w-full h-full flex items-center justify-center text-2xs font-bold text-muted-foreground">
                                             {post.author.name.substring(0, 2).toUpperCase()}
                                           </span>
                                         )}
                                       </div>
-                                      <button
+                                      <Button
                                         type="button"
                                         onClick={() => {
                                           const targetUid = post.authorId || post.author.id;
                                           if (targetUid) handleSelectProfile(targetUid);
                                         }}
-                                        className="font-semibold text-slate-700 hover:text-[#008080] cursor-pointer inline-flex items-center gap-1"
+                                        variant="ghost" size="sm"
                                       >
                                         <span>{post.author.name}</span>
                                         <SellerLevelBadge
@@ -2727,7 +2685,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                           badgeUrl={post.author.sellerBadgeUrl}
                                           size="xs"
                                         />
-                                      </button>
+                                      </Button>
                                       {(() => {
                                         const targetUid = post.authorId || post.author.id;
                                         const isSelf = Boolean(user?.id && targetUid === user.id);
@@ -2736,30 +2694,26 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                         );
                                         if (!targetUid || isSelf) return null;
                                         return (
-                                          <button
+                                          <Button
                                             type="button"
                                             onClick={(e) => {
                                               e.stopPropagation();
                                               handleToggleFollowAuthor(targetUid, post.author.name);
                                             }}
-                                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border transition-colors cursor-pointer ${
-                                              isFollowed
-                                                ? 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-rose-50 hover:text-rose-600'
-                                                : 'bg-teal-50 text-[#008080] border-teal-200 hover:bg-[#008080] hover:text-white'
-                                            }`}
+                                            variant="outline" size="xs"
                                           >
                                             {isFollowed ? 'Following' : '+ Follow'}
-                                          </button>
+                                          </Button>
                                         );
                                       })()}
                                       <span aria-hidden="true">·</span>
                                       <span>{post.timeAgo}</span>
                                       <span aria-hidden="true">·</span>
-                                      <Globe className="w-3 h-3 text-slate-400" aria-label="Public" />
+                                      <Globe className="w-3 h-3 text-muted-foreground" aria-label="Public" />
                                       {post.isPinned && (
                                         <>
                                           <span aria-hidden="true">·</span>
-                                          <span className="inline-flex items-center gap-1 font-bold text-[#008080]">
+                                          <span className="inline-flex items-center gap-1 font-bold text-primary">
                                             <Pin className="w-2.5 h-2.5" />
                                             Pinned
                                           </span>
@@ -2770,17 +2724,17 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                 ) : (
                                   <>
                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                      <button
+                                      <Button
                                         type="button"
                                         data-testid="post-author-name-btn"
                                         onClick={() => {
                                           const targetUid = post.authorId || post.author.id;
                                           if (targetUid) handleSelectProfile(targetUid);
                                         }}
-                                        className="text-sm font-bold text-slate-900 hover:text-[#008080] transition-colors truncate cursor-pointer text-left"
+                                        variant="ghost" size="sm" className="truncate justify-start"
                                       >
                                         {post.author.name}
-                                      </button>
+                                      </Button>
                                       <SellerLevelBadge
                                         sellerId={post.authorId || post.author.id}
                                         level={post.author.sellerLevel}
@@ -2796,32 +2750,28 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                         );
                                         if (!targetUid || isSelf) return null;
                                         return (
-                                          <button
+                                          <Button
                                             type="button"
                                             onClick={(e) => {
                                               e.stopPropagation();
                                               handleToggleFollowAuthor(targetUid, post.author.name);
                                             }}
-                                            className={`ml-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border transition-colors cursor-pointer ${
-                                              isFollowed
-                                                ? 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-rose-50 hover:text-rose-600'
-                                                : 'bg-teal-50 text-[#008080] border-teal-200 hover:bg-[#008080] hover:text-white'
-                                            }`}
+                                            variant="outline" size="xs" className="ml-1"
                                           >
                                             {isFollowed ? 'Following' : '+ Follow'}
-                                          </button>
+                                          </Button>
                                         );
                                       })()}
                                     </div>
 
-                                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5">
+                                    <div className="flex items-center gap-1.5 text-2xs text-muted-foreground mt-0.5">
                                       <span>{post.timeAgo}</span>
                                       <span aria-hidden="true">·</span>
-                                      <Globe className="w-3 h-3 text-slate-400" aria-label="Public" />
+                                      <Globe className="w-3 h-3 text-muted-foreground" aria-label="Public" />
                                       {post.isPinned && (
                                         <>
                                           <span aria-hidden="true">·</span>
-                                          <span className="inline-flex items-center gap-1 font-bold text-[#008080]">
+                                          <span className="inline-flex items-center gap-1 font-bold text-primary">
                                             <Pin className="w-2.5 h-2.5" />
                                             Pinned
                                           </span>
@@ -2835,30 +2785,26 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
                       {/* Header Actions: 3-Dot Menu */}
                       <div className="relative">
-                        <button
+                        <DropdownMenu modal={false} open={actionMenuPostId === post.id} onOpenChange={(open) => setActionMenuPostId(open ? post.id : null)}>
+<DropdownMenuTrigger asChild>
+<Button aria-label="More actions"
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActionMenuPostId(actionMenuPostId === post.id ? null : post.id);
-                          }}
-                          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                            actionMenuPostId === post.id ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-50'
-                          }`}
+                          onClick={(e) => e.stopPropagation()}
+                          variant={actionMenuPostId === post.id ? 'secondary' : 'ghost'} size="icon-sm"
                         >
-                          <MoreHorizontal className="w-5 h-5" />
-                        </button>
+                          <MoreHorizontal />
+                        </Button>
+</DropdownMenuTrigger>
 
-                        {actionMenuPostId === post.id && (
-                          <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-100 z-50 overflow-hidden animate-in fade-in zoom-in duration-100">
+                        <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()} className="w-48 overflow-hidden">
                             {post.group && user?.joined_groups?.some(g => g.name === post.group) && (
-                              <button
-                                type="button"
-                                onClick={() => handleToggleGroupJoin(post.group!)}
-                                className="w-full text-left px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-50"
+                              <DropdownMenuItem
+                                onSelect={() => handleToggleGroupJoin(post.group!)}
+                                variant="destructive"  
                               >
-                                <UserMinus className="w-4 h-4" />
+                                <UserMinus data-icon="inline-start" />
                                 <span>Leave Group</span>
-                              </button>
+                              </DropdownMenuItem>
                             )}
 
                             {(() => {
@@ -2872,70 +2818,59 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                               if (isAuthor) {
                                 return (
                                   <>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleOpenEditModal(post)}
-                                      className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-50"
+                                    <DropdownMenuItem
+                                      onSelect={() => handleOpenEditModal(post)}
                                     >
-                                      <Pencil className="w-4 h-4 text-[#008080]" />
+                                      <Pencil data-icon="inline-start" />
                                       <span>Edit Post</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeletePost(post.id)}
-                                      className="w-full text-left px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onSelect={() => handleDeletePost(post.id)}
+                                      variant="destructive"  
                                     >
-                                      <Trash2 className="w-4 h-4 text-rose-600" />
+                                      <Trash2 data-icon="inline-start" />
                                       <span>Delete Post</span>
-                                    </button>
+                                    </DropdownMenuItem>
                                   </>
                                 );
                               }
 
                               return (
                                 <>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
+                                  <DropdownMenuItem
+                                    onSelect={() => {
                                       handleToggleSave(post.id);
                                       setActionMenuPostId(null);
                                     }}
-                                    className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-50"
                                   >
-                                    <Bookmark className={`w-4 h-4 ${post.isSaved ? 'text-[#008080] fill-[#008080]' : 'text-slate-400'}`} />
+                                    <Bookmark data-icon="inline-start" className={cn(post.isSaved ? 'fill-primary' : '')} />
                                     <span>{post.isSaved ? 'Unsave Post' : 'Save Post'}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleHidePost(post.id)}
-                                    className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-50"
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onSelect={() => handleHidePost(post.id)}
                                   >
-                                    <EyeOff className="w-4 h-4 text-slate-400" />
+                                    <EyeOff data-icon="inline-start" />
                                     <span>Hide Post</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenReportPostModal(post)}
-                                    className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onSelect={() => handleOpenReportPostModal(post)}
                                   >
-                                    <Flag className="w-4 h-4 text-rose-500" />
+                                    <Flag data-icon="inline-start" />
                                     <span>Report Post</span>
-                                  </button>
+                                  </DropdownMenuItem>
                                   {post.group && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleReportGroup(post.group!)}
-                                      className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer border-t border-slate-50"
+                                    <DropdownMenuItem
+                                      onSelect={() => handleReportGroup(post.group!)}
                                     >
-                                      <Flag className="w-4 h-4 text-slate-400" />
+                                      <Flag data-icon="inline-start" />
                                       <span>Report Group</span>
-                                    </button>
+                                    </DropdownMenuItem>
                                   )}
                                 </>
                               );
                             })()}
-                          </div>
-                        )}
+                          </DropdownMenuContent>
+</DropdownMenu>
                       </div>
                           </div>
                         );
@@ -2946,20 +2881,20 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       <div className="px-4 sm:px-5 pb-3 space-y-2">
                         {/* Topic Title (only rendered when present) */}
                         {post.title && (
-                          <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
+                          <h3 className="text-sm sm:text-base font-bold text-foreground leading-snug">
                             {post.title}
                           </h3>
                         )}
 
                         {/* Text Body */}
                         {fullText && (
-                          <div className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                          <div className="text-xs sm:text-sm text-foreground leading-relaxed whitespace-pre-line">
                             {shouldTruncate && !isContentExpanded
                               ? renderTextWithMentions(`${fullText.slice(0, 240)}... `, handleSelectProfile)
                               : renderTextWithMentions(fullText, handleSelectProfile)}
 
                             {shouldTruncate && (
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() =>
                                   setExpandedContent((prev) => ({
@@ -2967,10 +2902,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                     [post.id]: !isContentExpanded,
                                   }))
                                 }
-                                className="font-bold text-[#008080] hover:underline cursor-pointer ml-1 inline-block"
+                                variant="link" size="sm" className="ml-1"
                               >
                                 {isContentExpanded ? 'show less' : '...see more'}
-                              </button>
+                              </Button>
                             )}
                           </div>
                         )}
@@ -2982,20 +2917,20 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       const pollStatus = formatPollTimeRemaining(post.poll.endsAt, post.poll.isClosed);
                       const isPollClosed = Boolean(pollStatus.closed || post.poll.isClosed);
                       return (
-                        <div className="mx-4 sm:mx-5 mb-3.5 p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 bg-slate-50/75 space-y-3">
+                        <div className="mx-4 sm:mx-5 mb-3.5 p-3.5 sm:p-4 rounded-2xl border border-border bg-muted space-y-3">
                           <div className="flex items-start justify-between gap-3">
                             <div className="space-y-1 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#008080]">
+                                <span className="inline-flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wider text-primary">
                                   <BarChart3 className="w-3.5 h-3.5 shrink-0" />
                                   <span>Community Poll</span>
                                 </span>
                                 {(post.poll.endsAt || post.poll.isClosed) && (
                                   <span
-                                    className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                    className={`inline-flex items-center gap-1 text-2xs font-bold px-2 py-0.5 rounded-full border ${
                                       isPollClosed
-                                        ? 'bg-slate-200/80 text-slate-700 border-slate-300'
-                                        : 'bg-teal-50 text-[#008080] border-teal-200'
+                                        ? 'bg-accent text-foreground border-border'
+                                        : 'bg-primary/8 text-primary border-primary/30'
                                     }`}
                                   >
                                     <Clock className="w-3 h-3" />
@@ -3003,11 +2938,11 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                   </span>
                                 )}
                               </div>
-                              <h4 className="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug">
+                              <h4 className="text-sm sm:text-base font-bold text-foreground leading-snug">
                                 {post.poll.question}
                               </h4>
                             </div>
-                            <span className="text-[11px] font-semibold text-slate-500 tabular-nums whitespace-nowrap shrink-0 mt-0.5">
+                            <span className="text-2xs font-semibold text-muted-foreground tabular-nums whitespace-nowrap shrink-0 mt-0.5">
                               {post.poll.totalVotes}{' '}
                               {post.poll.totalVotes === 1 ? 'vote' : 'votes'}
                             </span>
@@ -3018,7 +2953,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                               const isSelected = post.poll?.userSelectedOptionId === opt.id;
                               const isVoting = votingPostId === post.id;
                               return (
-                                <button
+                                <Button variant="plain" size="plain"
                                   key={opt.id}
                                   type="button"
                                   role="radio"
@@ -3029,15 +2964,15 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                     isPollClosed ? 'cursor-not-allowed' : 'cursor-pointer'
                                   } ${
                                     isSelected
-                                      ? 'border-[#008080] bg-white shadow-2xs ring-1 ring-[#008080]/20'
+                                      ? 'border-primary bg-card shadow-2xs ring-1 ring-ring/20'
                                       : isPollClosed
-                                      ? 'border-slate-200 bg-white'
-                                      : 'border-slate-200 bg-white hover:border-[#008080]/50 hover:bg-teal-50/20'
+                                      ? 'border-border bg-card'
+                                      : 'border-border bg-card hover:border-primary/50 hover:bg-primary/4'
                                   }`}
                                 >
                                   <div
                                     className={`absolute inset-y-0 left-0 transition-all duration-300 ${
-                                      isSelected ? 'bg-[#008080]/15' : 'bg-slate-200/55'
+                                      isSelected ? 'bg-primary/15' : 'bg-accent'
                                     }`}
                                     style={{ width: `${Math.max(0, Math.min(100, opt.percentage))}%` }}
                                     aria-hidden="true"
@@ -3045,44 +2980,44 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                   <div className="relative z-10 flex items-center justify-between gap-3">
                                     <div className="flex items-center gap-2.5 min-w-0">
                                       {isSelected ? (
-                                        <CheckCircle2 className="w-4 h-4 text-[#008080] shrink-0" />
+                                        <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
                                       ) : (
-                                        <span className="w-4 h-4 rounded-full border-2 border-slate-300 shrink-0" />
+                                        <span className="w-4 h-4 rounded-full border-2 border-border shrink-0" />
                                       )}
                                       <span
                                         className={`text-xs sm:text-sm truncate ${
                                           isSelected
-                                            ? 'font-bold text-slate-900'
-                                            : 'font-medium text-slate-700'
+                                            ? 'font-bold text-foreground'
+                                            : 'font-medium text-foreground'
                                         }`}
                                       >
                                         {opt.text}
                                       </span>
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                                      <span className="text-[11px] text-slate-500">
+                                      <span className="text-2xs text-muted-foreground">
                                         ({opt.votesCount})
                                       </span>
                                       <span
                                         className={`text-xs font-bold min-w-[2.5rem] text-right ${
-                                          isSelected ? 'text-[#008080]' : 'text-slate-700'
+                                          isSelected ? 'text-primary' : 'text-foreground'
                                         }`}
                                       >
                                         {opt.percentage}%
                                       </span>
                                     </div>
                                   </div>
-                                </button>
+                                </Button>
                               );
                             })}
                           </div>
 
                           {isPollClosed ? (
-                            <p className="text-[11px] text-slate-500 font-medium">
+                            <p className="text-2xs text-muted-foreground font-medium">
                               This poll has ended. Final results are locked.
                             </p>
                           ) : post.poll.userSelectedOptionId ? (
-                            <p className="text-[11px] text-slate-500">
+                            <p className="text-2xs text-muted-foreground">
                               Your vote is recorded. Click another choice anytime to change your vote.
                             </p>
                           ) : null}
@@ -3092,7 +3027,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
                     {/* Attached Media (Video or Single/Multiple Images) */}
                     {post.videoUrl ? (
-                      <div className="relative bg-slate-950 overflow-hidden max-h-[460px] border-y border-slate-100">
+                      <div className="relative bg-black overflow-hidden max-h-[460px] border-y border-border">
                         <video
                           controls
                           preload="metadata"
@@ -3102,11 +3037,11 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                         />
                       </div>
                     ) : post.mediaUrls && post.mediaUrls.length > 1 ? (
-                      <div className="grid grid-cols-2 gap-1 bg-slate-100 border-y border-slate-100">
+                      <div className="grid grid-cols-2 gap-1 bg-muted border-y border-border">
                         {post.mediaUrls.slice(0, 4).map((imgSrc, imgIdx) => {
                           const extraCount = post.mediaUrls!.length - 4;
                           return (
-                            <button
+                            <Button variant="plain" size="plain"
                               key={imgIdx}
                               type="button"
                               onClick={() =>
@@ -3117,7 +3052,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                 })
                               }
                               aria-label={`View post photo ${imgIdx + 1} in full view`}
-                              className={`relative overflow-hidden bg-slate-900 cursor-zoom-in text-left block w-full ${
+                              className={`relative overflow-hidden bg-black cursor-zoom-in text-left block w-full ${
                                 post.mediaUrls!.length === 3 && imgIdx === 0
                                   ? 'col-span-2 max-h-72'
                                   : 'h-56'
@@ -3131,17 +3066,17 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                 className="w-full h-full object-cover hover:scale-[1.01] transition-transform duration-300"
                               />
                               {imgIdx === 3 && extraCount > 0 && (
-                                <div className="absolute inset-0 bg-slate-950/60 flex items-center justify-center text-white text-lg font-extrabold tabular-nums">
+                                <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-lg font-bold tabular-nums">
                                   +{extraCount}
                                 </div>
                               )}
-                            </button>
+                            </Button>
                           );
                         })}
                       </div>
                     ) : post.mediaUrl ? (
                       post.mediaType === 'video' ? (
-                        <div className="relative bg-slate-950 overflow-hidden max-h-[460px] border-y border-slate-100">
+                        <div className="relative bg-black overflow-hidden max-h-[460px] border-y border-border">
                           <OptimizedImage
                             src={post.mediaUrl}
                             alt={post.title || 'Post photo'}
@@ -3150,13 +3085,13 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                             className="w-full h-full object-cover max-h-[460px] hover:scale-[1.01] transition-transform duration-300"
                           />
                           <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-                            <div className="w-14 h-14 rounded-full bg-white/90 text-[#008080] flex items-center justify-center shadow-lg hover:scale-110 transition-transform cursor-pointer">
+                            <div className="w-14 h-14 rounded-full bg-card/90 text-primary flex items-center justify-center shadow-lg hover:scale-110 transition-transform cursor-pointer">
                               <Play className="w-6 h-6 fill-current ml-1" />
                             </div>
                           </div>
                         </div>
                       ) : (
-                        <button
+                        <Button variant="plain" size="plain"
                           type="button"
                           onClick={() =>
                             setLightboxState({
@@ -3166,7 +3101,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                             })
                           }
                           aria-label="View post photo in full view"
-                          className="block w-full relative bg-slate-950 overflow-hidden max-h-[460px] border-y border-slate-100 cursor-zoom-in"
+                          className="block w-full relative bg-black overflow-hidden max-h-[460px] border-y border-border cursor-zoom-in"
                         >
                           <OptimizedImage
                             src={post.mediaUrl}
@@ -3175,37 +3110,37 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover max-h-[460px] hover:scale-[1.01] transition-transform duration-300"
                           />
-                        </button>
+                        </Button>
                       )
                     ) : null}
 
                     {/* Reaction Metrics Line */}
-                    <div className="px-4 sm:px-5 py-2.5 flex items-center justify-between text-xs text-slate-500 border-b border-slate-100">
+                    <div className="px-4 sm:px-5 py-2.5 flex items-center justify-between text-xs text-muted-foreground border-b border-border">
                       <div className="flex items-center gap-1.5">
                         <div className="flex -space-x-1 items-center">
-                          <span className="w-4 h-4 rounded-full bg-[#008080] text-white flex items-center justify-center text-[9px] font-bold">
+                          <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xs font-bold">
                             👍
                           </span>
-                          <span className="w-4 h-4 rounded-full bg-rose-500 text-white flex items-center justify-center text-[9px] font-bold">
+                          <span className="w-4 h-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center text-2xs font-bold">
                             ❤️
                           </span>
                         </div>
-                        <span className="tabular-nums font-medium text-slate-700">
+                        <span className="tabular-nums font-medium text-foreground">
                           {post.likesCount}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-3 text-slate-400">
-                        <button
+                      <div className="flex items-center gap-3 text-muted-foreground">
+                        <Button
                           type="button"
                           onClick={() => handleToggleComments(post.id)}
-                          className="hover:text-slate-700 hover:underline cursor-pointer"
+                          variant="link" size="sm"
                         >
-                          <span className="tabular-nums font-medium text-slate-600">
+                          <span className="tabular-nums font-medium text-muted-foreground">
                             {post.repliesCount}
                           </span>{' '}
                           comments
-                        </button>
+                        </Button>
                         <span>·</span>
                         <span className="tabular-nums">
                           {post.sharesCount ?? 0} {(post.sharesCount ?? 0) === 1 ? 'share' : 'shares'}
@@ -3215,61 +3150,53 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
                     {/* Action Buttons Row */}
                     <div className="px-2 sm:px-4 py-1 flex items-center justify-between">
-                      <button
+                      <Button
                         type="button"
                         onClick={() => handleToggleLike(post.id)}
-                        className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                          post.isLiked
-                            ? 'text-[#008080] bg-teal-50/60 font-bold'
-                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                        }`}
+                        variant={post.isLiked ? 'secondary' : 'ghost'} className="flex-1"
                       >
-                        <ThumbsUp className={`w-4 h-4 ${post.isLiked ? 'fill-current text-[#008080]' : ''}`} />
+                        <ThumbsUp data-icon="inline-start" className={cn(post.isLiked ? 'fill-current' : '')} />
                         <span>Like</span>
-                      </button>
+                      </Button>
 
-                      <button
+                      <Button
                         type="button"
                         onClick={() => handleCommentActionClick(post.id)}
-                        className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                          isCommentsOpen
-                            ? 'text-[#008080] bg-teal-50/60 font-bold'
-                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                        }`}
+                        variant={isCommentsOpen ? 'secondary' : 'ghost'} className="flex-1"
                       >
-                        <MessageSquare className="w-4 h-4" />
+                        <MessageSquare data-icon="inline-start" />
                         <span>Comment</span>
-                      </button>
+                      </Button>
 
-                      <button
+                      <Button
                         type="button"
                         onClick={() => handleSharePost(post)}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
+                        variant="ghost" className="flex-1"
                       >
-                        <Share2 className="w-4 h-4" />
+                        <Share2 data-icon="inline-start" />
                         <span>Share</span>
-                      </button>
+                      </Button>
 
-                      <button
+                      <Button
                         type="button"
                         onClick={() => {
                           showToast('Trade message opened with author');
                         }}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
+                        variant="ghost" className="flex-1"
                       >
-                        <Send className="w-4 h-4" />
+                        <Send data-icon="inline-start" />
                         <span>Send</span>
-                      </button>
+                      </Button>
                     </div>
 
                     {/* Expandable Comments Section */}
                     {isCommentsOpen && (
-                      <div className="border-t border-slate-100 bg-slate-50/70 p-4 sm:p-5 space-y-4 rounded-b-2xl animate-in fade-in duration-200">
+                      <div className="border-t border-border bg-muted p-4 sm:p-5 space-y-4 rounded-b-2xl animate-in fade-in duration-200">
                         {/* New Comment Input (Logged-in users only) */}
                         {user ? (
                           isFeedRestricted ? (
-                            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-center gap-2">
-                              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                            <div className="p-3 bg-warning/8 border border-warning/30 rounded-xl text-xs text-warning flex items-center gap-2">
+                              <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
                               <span>
                                 {postRestrictionMessage ||
                                   'Your account is restricted from creating Market Feed posts and comments.'}
@@ -3281,7 +3208,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                 src={profileAvatar}
                                 alt={profileName}
                                 sizes="32px"
-                                className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0 mt-0.5"
+                                className="w-8 h-8 rounded-full object-cover border border-border shrink-0 mt-0.5"
                               />
                               <div className="flex-1 space-y-2">
                                 <MentionInput
@@ -3308,48 +3235,48 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                     }
                                   }}
                                   placeholder="Add a comment or ask for pricing..."
-                                  className="w-full px-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 shadow-2xs"
+                                  className="w-full px-3.5 py-2 text-xs bg-card border border-border rounded-xl focus:outline-none focus:border-primary focus:ring-1 focus:ring-ring/30 shadow-2xs"
                                 />
                                 {commentValidationErrors[post.id] && (
                                   <div
                                     role="alert"
-                                    className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold flex items-start gap-2"
+                                    className="px-3 py-2 rounded-xl bg-destructive/8 border border-destructive/30 text-destructive text-2xs font-semibold flex items-start gap-2"
                                   >
-                                    <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
+                                    <AlertTriangle className="w-3.5 h-3.5 text-destructive shrink-0 mt-0.5" />
                                     <span>{commentValidationErrors[post.id]}</span>
                                   </div>
                                 )}
                                 <div className="flex justify-end">
-                                  <button
+                                  <Button
                                     type="button"
                                     onClick={() => handleAddComment(post.id)}
                                     disabled={
                                       !commentInputs[post.id]?.trim() ||
                                       isSubmittingCommentPostId === post.id
                                     }
-                                    className="px-3 py-1 bg-[#008080] hover:bg-[#006666] disabled:opacity-40 text-white font-bold text-xs rounded-lg transition-colors cursor-pointer shadow-2xs"
+                                    size="sm"
                                   >
                                     {isSubmittingCommentPostId === post.id
                                       ? 'Posting...'
                                       : 'Comment'}
-                                  </button>
+                                  </Button>
                                 </div>
                               </div>
                             </div>
                           )
                         ) : (
-                          <div className="flex items-center justify-between gap-3 p-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-600">
+                          <Card className="flex items-center justify-between gap-3 p-3 text-xs text-muted-foreground flex-row overflow-visible">
                             <span>Please login to like or comment on posts.</span>
                             {onOpenAuth && (
-                              <button
+                              <Button
                                 type="button"
                                 onClick={onOpenAuth}
-                                className="px-3 py-1.5 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                                size="sm"
                               >
                                 Login
-                              </button>
+                              </Button>
                             )}
-                          </div>
+                          </Card>
                         )}
 
                         {/* Existing Comments List */}
@@ -3381,22 +3308,22 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                         }
                                         alt={comm.author.name}
                                         sizes="28px"
-                                        className="w-7 h-7 rounded-full object-cover border border-slate-200"
+                                        className="w-7 h-7 rounded-full object-cover border border-border"
                                       />
                                     </div>
-                                    <div className="flex-1 bg-white p-3 rounded-2xl border border-slate-200/80 shadow-2xs text-xs relative">
+                                    <Card className="block flex-1 p-3 text-xs relative gap-0 overflow-visible">
                                       <div className="flex items-center justify-between mb-1 gap-2">
-                                        <strong className="text-slate-900 font-bold inline-flex items-center gap-1">
-                                          <button
+                                        <strong className="text-foreground font-bold inline-flex items-center gap-1">
+                                          <Button
                                             type="button"
                                             onClick={() => {
                                               const uid = comm.userId || comm.author?.id;
                                               if (uid) handleSelectProfile(uid);
                                             }}
-                                            className="hover:text-[#008080] transition-colors cursor-pointer text-left font-bold"
+                                            variant="ghost" size="sm" className="justify-start"
                                           >
                                             {comm.author.name}
-                                          </button>
+                                          </Button>
                                           <SellerLevelBadge
                                             sellerId={comm.userId || comm.author.id}
                                             level={comm.author.sellerLevel}
@@ -3406,10 +3333,10 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                           />
                                         </strong>
                                         <div className="flex items-center gap-1.5 shrink-0 relative">
-                                          <span className="text-[10px] text-slate-400">
+                                          <span className="text-2xs text-muted-foreground">
                                             {comm.timeAgo}
                                           </span>
-                                          <button
+                                          <Button
                                             type="button"
                                             aria-label={`Comment actions for ${comm.author.name}`}
                                             onClick={() =>
@@ -3417,46 +3344,46 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                                 isCommMenuOpen ? null : comm.id
                                               )
                                             }
-                                            className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
+                                            variant="ghost" size="icon-xs"
                                           >
-                                            <MoreVertical className="w-3.5 h-3.5" />
-                                          </button>
+                                            <MoreVertical />
+                                          </Button>
 
                                           {isCommMenuOpen && (
-                                            <div className="absolute right-0 top-6 z-30 w-40 bg-white rounded-xl border border-slate-200 shadow-lg py-1 overflow-hidden">
-                                              <button
+                                            <div className="absolute right-0 top-6 z-30 w-40 bg-card rounded-xl border border-border shadow-lg py-1 overflow-hidden">
+                                              <Button
                                                 type="button"
                                                 onClick={() =>
                                                   handleOpenReportCommentModal(post, comm)
                                                 }
-                                                className="w-full text-left px-3 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                                variant="ghost" className="w-full justify-start"
                                               >
-                                                <Flag className="w-3.5 h-3.5 text-rose-500" />
+                                                <Flag data-icon="inline-start" />
                                                 <span>Report Comment</span>
-                                              </button>
+                                              </Button>
                                               {isOwnComment && (
-                                                <button
+                                                <Button
                                                   type="button"
                                                   onClick={() =>
                                                     handleDeleteComment(post.id, comm.id)
                                                   }
-                                                  className="w-full text-left px-3 py-2 text-[11px] font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer border-t border-slate-100"
+                                                  variant="destructive" className="w-full justify-start"
                                                 >
-                                                  <Trash2 className="w-3.5 h-3.5" />
+                                                  <Trash2 data-icon="inline-start" />
                                                   <span>Delete Comment</span>
-                                                </button>
+                                                </Button>
                                               )}
                                             </div>
                                           )}
                                         </div>
                                       </div>
-                                      <p className="text-[11px] text-slate-500 mb-1">
+                                      <p className="text-2xs text-muted-foreground mb-1">
                                         {comm.author.role}
                                       </p>
-                                      <div className="text-slate-800 leading-relaxed">
+                                      <div className="text-foreground leading-relaxed">
                                         {renderTextWithMentions(comm.content, handleSelectProfile)}
                                       </div>
-                                    </div>
+                                    </Card>
                                   </div>
                                 );
                               })}
@@ -3549,21 +3476,21 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               {/* Cursor Infinite Scroll Sentinel + Load More Fallback */}
               <div ref={loadMoreSentinelRef} className="pt-2 flex flex-col items-center justify-center gap-2">
                 {hasMorePosts && (
-                  <button
+                  <Button
                     type="button"
                     disabled={isLoadingMore}
                     onClick={handleLoadMorePosts}
-                    className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#008080] text-xs font-bold text-[#008080] shadow-2xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                    variant="outline" size="lg" className="w-full sm:w-auto"
                   >
                     {isLoadingMore ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <Spinner className="w-4 h-4" />
                         <span>Loading more posts...</span>
                       </>
                     ) : (
                       <span>Load More Posts</span>
                     )}
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -3573,36 +3500,36 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               COLUMN 3 (RIGHT SIDEBAR): Vertical Feed Filter Panel (Desktop xl+)
              ========================================================================= */}
           <aside className="hidden xl:block xl:col-span-3 xl:h-full xl:overflow-y-auto custom-scrollbar space-y-4 xl:pl-1 pb-6">
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4">
-              <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+            <Card className="block p-4 gap-0 overflow-visible">
+              <div className="flex items-center justify-between pb-3 mb-3 border-b border-border">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-lg bg-primary/8 text-primary flex items-center justify-center">
                     <SlidersHorizontal className="w-3.5 h-3.5" />
                   </div>
                   <div>
-                    <h3 className="text-xs font-bold text-slate-900 tracking-tight">
+                    <h3 className="text-xs font-bold text-foreground tracking-tight">
                       Feed Filters
                     </h3>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-2xs text-muted-foreground">
                       Switch stream view
                     </p>
                   </div>
                 </div>
 
                 {(activeFilter !== 'all' || selectedTag || searchFilter.trim()) && (
-                  <button
+                  <Button
                     type="button"
                     onClick={() => {
                       setActiveFilter('all');
                       setSelectedTag(null);
                       setSearchFilter('');
                     }}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#008080] hover:text-[#006666] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    variant="ghost" size="sm"
                     title="Reset all filters"
                   >
-                    <RotateCcw className="w-3 h-3" />
+                    <RotateCcw data-icon="inline-start" />
                     <span>Reset</span>
-                  </button>
+                  </Button>
                 )}
               </div>
 
@@ -3611,71 +3538,67 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   const Icon = tab.icon;
                   const isActive = activeFilter === tab.key;
                   return (
-                    <button
+                    <Button
                       key={tab.key}
                       type="button"
                       onClick={() => setActiveFilter(tab.key)}
-                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs transition-colors cursor-pointer ${
-                        isActive
-                          ? 'bg-[#008080]/10 text-[#008080] font-bold'
-                          : 'text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-900'
-                      }`}
+                      variant={isActive ? 'secondary' : 'ghost'} size="lg" className="w-full justify-between"
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
                         <Icon
                           className={`w-4 h-4 shrink-0 ${
-                            isActive ? 'text-[#008080]' : 'text-slate-400'
+                            isActive ? 'text-primary' : 'text-muted-foreground'
                           }`}
                         />
                         <span className="truncate whitespace-nowrap">{tab.label}</span>
                       </span>
                       <span
-                        className={`tabular-nums text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                        className={`tabular-nums text-2xs font-bold px-2 py-0.5 rounded-md shrink-0 ${
                           isActive
-                            ? 'bg-[#008080] text-white'
-                            : 'bg-slate-100 text-slate-600'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-muted text-muted-foreground'
                         }`}
                       >
                         {tab.count}
                       </span>
-                    </button>
+                    </Button>
                   );
                 })}
               </nav>
 
               {(selectedTag || searchFilter.trim()) && (
-                <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-500">
+                <div className="mt-3 pt-3 border-t border-border space-y-1.5 text-2xs text-muted-foreground">
                   {selectedTag && (
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate">
-                        Topic: <strong className="text-slate-800">{selectedTag}</strong>
+                        Topic: <strong className="text-foreground">{selectedTag}</strong>
                       </span>
-                      <button
+                      <Button
                         type="button"
                         onClick={() => setSelectedTag(null)}
-                        className="text-[#008080] font-semibold hover:underline cursor-pointer shrink-0"
+                        variant="link" size="sm"
                       >
                         Clear
-                      </button>
+                      </Button>
                     </div>
                   )}
                   {searchFilter.trim() && (
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate">
-                        Search: <strong className="text-slate-800">"{searchFilter.trim()}"</strong>
+                        Search: <strong className="text-foreground">"{searchFilter.trim()}"</strong>
                       </span>
-                      <button
+                      <Button
                         type="button"
                         onClick={() => setSearchFilter('')}
-                        className="text-[#008080] font-semibold hover:underline cursor-pointer shrink-0"
+                        variant="link" size="sm"
                       >
                         Clear
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
               )}
-            </div>
+            </Card>
 
             {/* Featured Products Auto-Slider (Top slot below Feed Filters when available) */}
             <SidebarProductSlider
@@ -3704,72 +3627,63 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
           CREATE POST / POLL MODAL
          ========================================================================= */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
-            onClick={() => setIsCreateModalOpen(false)}
-          />
-
-          <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden z-10 p-6 animate-in zoom-in-95 duration-200 my-auto max-h-[90vh] overflow-y-auto">
+        <Dialog open onOpenChange={(open) => !open && setIsCreateModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="block sm:max-w-lg overflow-hidden p-6 max-h-[90vh] overflow-y-auto"
+          >
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-3">
                 <OptimizedImage
                   src={profileAvatar}
                   alt={profileName}
                   sizes="40px"
-                  className="w-10 h-10 rounded-full object-cover border border-slate-200"
+                  className="w-10 h-10 rounded-full object-cover border border-border"
                 />
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">{profileName}</h3>
-                  <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                    <Globe className="w-3 h-3 text-slate-400" />
+                  <DialogTitle className="text-sm font-bold text-foreground">{profileName}</DialogTitle>
+                  <div className="flex items-center gap-1 text-2xs text-muted-foreground">
+                    <Globe className="w-3 h-3 text-muted-foreground" />
                     <span>Post to Verified Public Traders</span>
                   </div>
                 </div>
               </div>
 
-              <button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                variant="ghost" size="icon-sm"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             {/* Post vs Poll Mode Tabs */}
             <div className="grid grid-cols-2 gap-2 pt-3">
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   setComposerMode('text');
                   setPostValidationError(null);
                 }}
-                className={`py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
-                  composerMode === 'text'
-                    ? 'bg-[#008080] text-white border-[#008080] shadow-xs'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                }`}
+                variant={composerMode === 'text' ? 'default' : 'outline'}
               >
-                <Pencil className="w-3.5 h-3.5" />
+                <Pencil data-icon="inline-start" />
                 <span>Standard Post</span>
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={() => {
                   setComposerMode('poll');
                   setPostValidationError(null);
                 }}
-                className={`py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
-                  composerMode === 'poll'
-                    ? 'bg-[#008080] text-white border-[#008080] shadow-xs'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                }`}
+                variant={composerMode === 'poll' ? 'default' : 'outline'}
               >
-                <BarChart3 className="w-3.5 h-3.5" />
+                <BarChart3 data-icon="inline-start" />
                 <span>Create Poll</span>
-              </button>
+              </Button>
             </div>
 
             {/* Form */}
@@ -3788,7 +3702,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       ? 'Add optional context about this poll...'
                       : 'What do you want to talk about? Share trade updates or sourcing requests...'
                   }
-                  className="w-full text-sm text-slate-800 placeholder-slate-400 border border-slate-200 rounded-xl p-3.5 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/15 resize-y bg-white"
+                  className="w-full text-sm text-foreground placeholder:text-muted-foreground border border-border rounded-xl p-3.5 focus:outline-none focus:border-primary focus:ring-2 focus:ring-ring/15 resize-y bg-card"
                 />
               </div>
 
@@ -3796,23 +3710,23 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               {postValidationError && (
                 <div
                   role="alert"
-                  className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-start gap-2"
+                  className="p-3 rounded-xl bg-destructive/8 border border-destructive/30 text-destructive text-xs font-semibold flex items-start gap-2"
                 >
-                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <AlertTriangle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
                   <span>{postValidationError}</span>
                 </div>
               )}
 
               {composerMode === 'poll' ? (
-                <div className="space-y-3 p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70">
+                <div className="space-y-3 p-3.5 rounded-2xl border border-border bg-muted">
                   <div className="space-y-1.5">
                     <label
                       htmlFor="market-feed-poll-question"
-                      className="block text-xs font-bold text-slate-800"
+                      className="block text-xs font-bold text-foreground"
                     >
                       Poll Question
                     </label>
-                    <input
+                    <Input
                       id="market-feed-poll-question"
                       type="text"
                       maxLength={280}
@@ -3822,78 +3736,73 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                         if (postValidationError) setPostValidationError(null);
                       }}
                       placeholder="Ask a question for the community..."
-                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/15"
                     />
                   </div>
 
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-700">
+                      <span className="text-xs font-bold text-foreground">
                         Choices ({pollOptions.length}/6)
                       </span>
-                      <span className="text-[11px] text-slate-400">Single choice vote</span>
+                      <span className="text-2xs text-muted-foreground">Single choice vote</span>
                     </div>
 
                     {pollOptions.map((optValue, idx) => (
                       <div key={idx} className="flex items-center gap-2">
-                        <input
+                        <Input
                           type="text"
                           maxLength={120}
                           value={optValue}
                           onChange={(e) => handlePollOptionChange(idx, e.target.value)}
                           placeholder={`Option ${idx + 1}`}
                           aria-label={`Poll option ${idx + 1}`}
-                          className="flex-1 px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/15"
+                          className="flex-1"
                         />
                         {pollOptions.length > 2 && (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => handleRemovePollOption(idx)}
                             aria-label={`Remove option ${idx + 1}`}
-                            className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl border border-slate-200 bg-white transition-colors cursor-pointer shrink-0"
+                            variant="outline" size="icon"
                           >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                            <Trash2 />
+                          </Button>
                         )}
                       </div>
                     ))}
 
                     {pollOptions.length < 6 && (
-                      <button
+                      <Button
                         type="button"
                         onClick={handleAddPollOption}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#008080] hover:text-[#006666] px-2.5 py-1.5 rounded-lg hover:bg-teal-50 transition-colors cursor-pointer"
+                        variant="ghost" size="sm"
                       >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus data-icon="inline-start" />
                         <span>Add Option</span>
-                      </button>
+                      </Button>
                     )}
                   </div>
 
                   {/* Poll Duration Selector (Presets + Custom End Date) */}
-                  <div className="pt-2 border-t border-slate-200/80 space-y-2">
-                    <label className="block text-xs font-bold text-slate-700">
+                  <div className="pt-2 border-t border-border space-y-2">
+                    <label className="block text-xs font-bold text-foreground">
                       Poll Duration
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                       {POLL_DURATION_PRESETS.map((preset) => {
                         const active = pollDurationPreset === preset.key;
                         return (
-                          <button
+                          <Button
                             key={preset.key}
                             type="button"
                             onClick={() => {
                               setPollDurationPreset(preset.key);
                               if (postValidationError) setPostValidationError(null);
                             }}
-                            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
-                              active
-                                ? 'bg-[#008080] text-white border-[#008080]'
-                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                            }`}
+                            variant={active ? 'default' : 'outline'} size="sm"
                           >
                             {preset.label}
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
@@ -3902,11 +3811,11 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       <div className="pt-1">
                         <label
                           htmlFor="poll-custom-end-date"
-                          className="block text-[11px] font-semibold text-slate-600 mb-1"
+                          className="block text-2xs font-semibold text-muted-foreground mb-1"
                         >
                           Custom End Date &amp; Time
                         </label>
-                        <input
+                        <Input
                           id="poll-custom-end-date"
                           type="datetime-local"
                           value={pollCustomEndDate}
@@ -3914,7 +3823,6 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                             setPollCustomEndDate(e.target.value);
                             if (postValidationError) setPostValidationError(null);
                           }}
-                          className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                         />
                       </div>
                     )}
@@ -3924,11 +3832,11 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                 /* Bottom: Multiple Images Upload (Images Only - Zero Video/Other Media) */
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                      <ImageIcon className="w-4 h-4 text-[#008080]" />
+                    <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                      <ImageIcon className="w-4 h-4 text-primary" />
                       <span>Upload Photos ({newImageUrls.length}/8)</span>
                     </span>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-2xs text-muted-foreground">
                       All image formats · Auto AVIF/WebP
                     </span>
                   </div>
@@ -3936,8 +3844,8 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   <label
                     className={`flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl border border-dashed transition-colors text-xs font-semibold ${
                       newImageUrls.length >= 8 || isUploadingFeedImages
-                        ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
-                        : 'border-teal-300 bg-teal-50/40 hover:bg-teal-50 text-[#008080] cursor-pointer'
+                        ? 'border-border bg-muted text-muted-foreground cursor-not-allowed'
+                        : 'border-primary/30 bg-primary/4 hover:bg-primary/8 text-primary cursor-pointer'
                     }`}
                   >
                     <Upload className="w-4 h-4" />
@@ -3948,7 +3856,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                         ? 'Maximum 8 images reached'
                         : 'Select Multiple Images'}
                     </span>
-                    <input
+                    <Input
                       type="file"
                       multiple
                       accept="image/*"
@@ -3963,7 +3871,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       {newImageUrls.map((url, idx) => (
                         <div
                           key={`${url}-${idx}`}
-                          className="relative group h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-100"
+                          className="relative group h-20 rounded-xl overflow-hidden border border-border bg-muted"
                         >
                           <OptimizedImage
                             src={url}
@@ -3972,14 +3880,14 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover"
                           />
-                          <button
+                          <Button
                             type="button"
                             onClick={() => handleRemoveUploadedImage(idx)}
                             aria-label={`Remove image ${idx + 1}`}
-                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/75 hover:bg-rose-600 text-white flex items-center justify-center transition-colors cursor-pointer"
+                            variant="ghost" size="icon-xs" className="absolute top-1 right-1 rounded-full"
                           >
-                            <X className="w-3 h-3" />
-                          </button>
+                            <X />
+                          </Button>
                         </div>
                       ))}
                     </div>
@@ -3988,24 +3896,23 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               )}
 
               {/* Submit Row */}
-              <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+              <div className="flex items-center justify-between pt-3 border-t border-border">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="w-2 h-2 rounded-full bg-success inline-block" />
                   <span>Verified Escrow Post</span>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setIsCreateModalOpen(false)}
-                    className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                    variant="ghost"
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
                     disabled={isSellerRestricted || isUploadingFeedImages || isSubmittingFeedPost}
-                    className="px-5 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] disabled:opacity-40 disabled:cursor-not-allowed rounded-xl shadow-md shadow-[#008080]/20 transition-all cursor-pointer"
                   >
                     {isSubmittingFeedPost
                       ? 'Posting...'
@@ -4016,80 +3923,79 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       : editingPostId
                       ? 'Update Post'
                       : 'Post to Feed'}
-                  </button>
+                  </Button>
                 </div>
               </div>
             </form>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* =========================================================================
           ANALYTICS MODAL (Profile & Post Engagement Metrics)
          ========================================================================= */}
       {isAnalyticsModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
-            onClick={() => setIsAnalyticsModalOpen(false)}
-          />
-
-          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden z-10 p-6 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <Dialog open onOpenChange={(open) => !open && setIsAnalyticsModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="block sm:max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center">
-                  <BarChart2 className="w-4 h-4 text-[#008080]" />
+                <div className="w-8 h-8 rounded-lg bg-primary/8 text-primary flex items-center justify-center">
+                  <BarChart2 className="w-4 h-4 text-primary" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Trade Analytics</h3>
-                  <p className="text-[11px] text-slate-400">Past 7 Days Performance</p>
+                  <DialogTitle className="text-sm font-bold text-foreground">Trade Analytics</DialogTitle>
+                  <p className="text-2xs text-muted-foreground">Past 7 Days Performance</p>
                 </div>
               </div>
-              <button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsAnalyticsModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
+                variant="ghost" size="icon-sm"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <div className="py-4 space-y-4">
               <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="p-3.5 bg-slate-50 border border-slate-150 rounded-xl">
-                  <span className="text-slate-500 block">Profile Viewers</span>
-                  <span className="text-xl font-black text-slate-900 block mt-1 tabular-nums">
+                <div className="p-3.5 bg-muted border border-border rounded-xl">
+                  <span className="text-muted-foreground block">Profile Viewers</span>
+                  <span className="text-xl font-bold text-foreground block mt-1 tabular-nums">
                     {viewersCount.toLocaleString()}
                   </span>
-                  <span className="text-[10px] text-slate-400 font-medium block mt-0.5">
+                  <span className="text-2xs text-muted-foreground font-medium block mt-0.5">
                     Recorded profile visits
                   </span>
                 </div>
 
-                <div className="p-3.5 bg-slate-50 border border-slate-150 rounded-xl">
-                  <span className="text-slate-500 block">Post Impressions</span>
-                  <span className="text-xl font-black text-[#008080] block mt-1 tabular-nums">
+                <div className="p-3.5 bg-muted border border-border rounded-xl">
+                  <span className="text-muted-foreground block">Post Impressions</span>
+                  <span className="text-xl font-bold text-primary block mt-1 tabular-nums">
                     {postImpressions.toLocaleString()}
                   </span>
-                  <span className="text-[10px] text-slate-400 font-medium block mt-0.5">
+                  <span className="text-2xs text-muted-foreground font-medium block mt-0.5">
                     Total views across your posts
                   </span>
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl border border-teal-100 bg-teal-50/50 text-xs text-slate-700 space-y-1.5">
-                <strong className="text-[#008080] font-bold block">Top Performing Post</strong>
+              <div className="p-3.5 rounded-xl border border-primary/20 bg-primary/4 text-xs text-foreground space-y-1.5">
+                <strong className="text-primary font-bold block">Top Performing Post</strong>
                 {topPerformingPost ? (
                   <>
-                    <p className="text-[11px] text-slate-600 line-clamp-2">
+                    <p className="text-2xs text-muted-foreground line-clamp-2">
                       {topPerformingPost.title || topPerformingPost.preview || 'Published post'}
                     </p>
-                    <span className="text-[10px] text-slate-500 font-medium block tabular-nums">
+                    <span className="text-2xs text-muted-foreground font-medium block tabular-nums">
                       {topPerformingPost.likesCount.toLocaleString()} likes · {topPerformingPost.commentsCount.toLocaleString()} comments · {topPerformingPost.sharesCount.toLocaleString()} shares
                     </span>
                   </>
                 ) : (
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-2xs text-muted-foreground">
                     No published posts yet. Create a post to see real engagement metrics.
                   </p>
                 )}
@@ -4097,34 +4003,35 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
             </div>
 
             <div className="pt-2 text-right">
-              <button
+              <Button
                 type="button"
                 onClick={() => setIsAnalyticsModalOpen(false)}
-                className="px-4 py-1.5 bg-[#008080] text-white text-xs font-bold rounded-lg hover:bg-[#006666] transition-colors"
+                size="sm"
               >
                 Close
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* =========================================================================
           GROUP DETAILS MODAL (Facebook-Style Banner, Overflow-Safe 3-Dot Menu, Posts Stream)
          ========================================================================= */}
       {selectedGroupForModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-          <div
-            className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs transition-opacity"
-            onClick={() => {
+        <Dialog open onOpenChange={(open) => {
+            if (!open) {
               setSelectedGroupForModal(null);
               setGroupBannerDropdownOpen(false);
-            }}
-          />
-
-          <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-visible z-10 animate-in zoom-in-95 duration-200 my-auto border border-slate-100 flex flex-col max-h-[90vh]">
+            }
+          }}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="p-0 sm:max-w-2xl overflow-visible flex flex-col max-h-[90vh] gap-0"
+          >
             {/* 1. Cover Photo & Banner with overflow-visible to prevent 3-dot dropdown clipping */}
-            <div className="relative h-36 sm:h-44 w-full bg-gradient-to-r from-[#008080] via-[#006666] to-slate-900 rounded-t-3xl overflow-visible shrink-0">
+            <div className="relative h-36 sm:h-44 w-full bg-gradient-to-r from-brand-accent via-brand to-brand rounded-t-3xl overflow-visible shrink-0">
               {selectedGroupForModal.image_url && (
                 <OptimizedImage
                   src={selectedGroupForModal.image_url}
@@ -4136,23 +4043,23 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-t-3xl" />
 
               {/* Top Right: Close Button */}
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   setSelectedGroupForModal(null);
                   setGroupBannerDropdownOpen(false);
                 }}
-                className="absolute top-3 right-3 p-2 rounded-full bg-black/40 text-white hover:bg-black/60 transition-colors z-20 cursor-pointer backdrop-blur-xs"
+                variant="ghost" size="icon" className="absolute top-3 right-3 z-20 rounded-full"
                 aria-label="Close"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
 
               {/* Group Header Info Overlap */}
               <div className="absolute -bottom-7 left-5 right-5 flex items-end justify-between gap-3 z-30">
                 <div className="flex items-end gap-3 min-w-0">
-                  <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-white p-1 border-2 border-white shadow-lg shrink-0 overflow-hidden">
-                    <div className="w-full h-full rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-xl overflow-hidden">
+                  <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-card p-1 border-2 border-card shadow-lg shrink-0 overflow-hidden">
+                    <div className="w-full h-full rounded-xl bg-primary/14 text-primary flex items-center justify-center font-bold text-xl overflow-hidden">
                       {selectedGroupForModal.image_url ? (
                         <OptimizedImage
                           src={selectedGroupForModal.image_url}
@@ -4166,21 +4073,21 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     </div>
                   </div>
 
-                  <div className="mb-1 text-white drop-shadow-sm min-w-0">
+                  <div className="mb-1 text-brand-foreground drop-shadow-sm min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <h2 className="text-base sm:text-lg font-black text-white truncate">
+                      <DialogTitle className="text-base sm:text-lg font-bold text-brand-foreground truncate">
                         {selectedGroupForModal.name}
-                      </h2>
-                      <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                      </DialogTitle>
+                      <ShieldCheck className="w-4 h-4 text-brand-foreground/80 shrink-0" />
                     </div>
-                    <p className="text-[11px] text-teal-100 font-medium flex items-center gap-2">
+                    <p className="text-2xs text-brand-foreground/90 font-medium flex items-center gap-2">
                       <span className="flex items-center gap-1">
-                        <Globe className="w-3 h-3 text-teal-200" />
+                        <Globe className="w-3 h-3 text-brand-foreground/80" />
                         <span>Public Group</span>
                       </span>
                       <span>·</span>
                       <span className="flex items-center gap-1">
-                        <Users className="w-3 h-3 text-teal-200" />
+                        <Users className="w-3 h-3 text-brand-foreground/80" />
                         <span>{selectedGroupForModal.members || 1} members</span>
                       </span>
                     </p>
@@ -4192,45 +4099,42 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   {/* Join / Joined State */}
                   {user?.joined_groups?.some((g) => g.name.toLowerCase() === selectedGroupForModal.name.toLowerCase()) ||
                   optimisticJoinedGroupNames.has(selectedGroupForModal.name.toLowerCase()) ? (
-                    <span className="px-3 py-1.5 bg-emerald-600/90 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 backdrop-blur-xs">
+                    <Badge variant="success" >
                       <Check className="w-3.5 h-3.5" />
                       <span>Joined</span>
-                    </span>
+                    </Badge>
                   ) : (
-                    <button
+                    <Button
                       type="button"
                       disabled={actionLoadingGroup === selectedGroupForModal.name}
                       onClick={() => handleJoinFromCarousel(selectedGroupForModal.name)}
-                      className="px-4 py-1.5 bg-[#008080] hover:bg-[#006666] active:scale-95 text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      size="sm"
                     >
-                      <UserPlus className="w-3.5 h-3.5" />
+                      <UserPlus data-icon="inline-start" />
                       <span>{actionLoadingGroup === selectedGroupForModal.name ? 'Joining...' : '+ Join Group'}</span>
-                    </button>
+                    </Button>
                   )}
 
                   {/* 3-Dot Action Menu Button */}
                   <div className="relative">
-                    <button
+                    <DropdownMenu modal={false} open={groupBannerDropdownOpen} onOpenChange={setGroupBannerDropdownOpen}>
+<DropdownMenuTrigger asChild>
+<Button
                       type="button"
-                      onClick={() => setGroupBannerDropdownOpen(!groupBannerDropdownOpen)}
-                      className="p-2 rounded-xl bg-white/95 hover:bg-white text-slate-700 shadow-md transition-colors cursor-pointer border border-slate-200"
+                      variant="outline" size="icon"
                       aria-label="Group Options"
                     >
-                      <MoreHorizontal className="w-4 h-4 text-slate-700" />
-                    </button>
+                      <MoreHorizontal />
+                    </Button>
+</DropdownMenuTrigger>
 
                     {/* Dropdown Menu: High z-index (9999), absolute positioning, never clipped */}
-                    {groupBannerDropdownOpen && (
-                      <div
-                        className="absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-2xl border border-slate-200 py-1.5 animate-in fade-in zoom-in-95 duration-100"
-                        style={{ zIndex: 9999 }}
-                      >
+                    <DropdownMenuContent align="end" className="w-48 py-1.5">
                         {/* Option 1: Leave Group - ONLY when current user is already a member */}
                         {(user?.joined_groups?.some((g) => g.name.toLowerCase() === selectedGroupForModal.name.toLowerCase()) ||
                           optimisticJoinedGroupNames.has(selectedGroupForModal.name.toLowerCase())) && (
-                          <button
-                            type="button"
-                            onClick={() => {
+                          <DropdownMenuItem
+                            onSelect={() => {
                               setGroupBannerDropdownOpen(false);
                               handleToggleGroupJoin(selectedGroupForModal.name);
                               setOptimisticJoinedGroupNames((prev) => {
@@ -4239,46 +4143,43 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                                 return next;
                               });
                             }}
-                            className="w-full text-left px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
+                            variant="destructive" 
                           >
-                            <UserMinus className="w-4 h-4 text-rose-500" />
+                            <UserMinus data-icon="inline-start" />
                             <span>Leave Group</span>
-                          </button>
+                          </DropdownMenuItem>
                         )}
 
                         {/* Option 2: Report Group - Visible for all users */}
-                        <button
-                          type="button"
-                          onClick={() => {
+                        <DropdownMenuItem
+                          onSelect={() => {
                             setGroupBannerDropdownOpen(false);
                             setReportingGroupName(selectedGroupForModal.name);
                             setIsReportModalOpen(true);
                           }}
-                          className="w-full text-left px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer"
                         >
-                          <Flag className="w-4 h-4 text-slate-400" />
+                          <Flag data-icon="inline-start" />
                           <span>Report Group</span>
-                        </button>
+                        </DropdownMenuItem>
 
                         {/* Option 3: Delete Group - Visible ONLY to Group Creator or Admin */}
                         {(user?.role === 'admin' ||
                           (user && selectedGroupForModal.created_by && String(selectedGroupForModal.created_by) === String(user.id)) ||
                           (user && user.joined_groups?.some((g: any) => g.name.toLowerCase() === selectedGroupForModal.name.toLowerCase() && (g.isCreator || g.created_by === user.id)))) && (
-                          <button
-                            type="button"
-                            onClick={() => {
+                          <DropdownMenuItem
+                            onSelect={() => {
                               setGroupBannerDropdownOpen(false);
                               setDeletingGroup(selectedGroupForModal);
                               setIsDeleteModalOpen(true);
                             }}
-                            className="w-full text-left px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer border-t border-slate-100"
+                            variant="destructive" 
                           >
-                            <Trash2 className="w-4 h-4 text-rose-500" />
+                            <Trash2 data-icon="inline-start" />
                             <span>Delete Group</span>
-                          </button>
+                          </DropdownMenuItem>
                         )}
-                      </div>
-                    )}
+                      </DropdownMenuContent>
+</DropdownMenu>
                   </div>
                 </div>
               </div>
@@ -4287,12 +4188,12 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
             {/* 2. Group Details Body (Scrollable) */}
             <div className="pt-10 px-5 sm:px-6 pb-6 overflow-y-auto space-y-4">
               {/* Description & About */}
-              <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl text-xs space-y-1">
-                <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-[#008080]" />
+              <div className="p-3.5 bg-muted border border-border rounded-2xl text-xs space-y-1">
+                <span className="font-bold text-foreground flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-primary" />
                   <span>About this Community</span>
                 </span>
-                <p className="text-slate-600 leading-relaxed">
+                <p className="text-muted-foreground leading-relaxed">
                   {selectedGroupForModal.description ||
                     'Official discussion channel for wholesale orders, factory quotes, product authentication, and trade networking.'}
                 </p>
@@ -4300,45 +4201,43 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
 
               {/* In-Group Post Composer (Logged-in users only) */}
               {user && (
-                <div className="p-4 bg-white border border-slate-200 rounded-2xl shadow-2xs space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                    <Send className="w-3.5 h-3.5 text-[#008080]" />
+                <Card className="block p-4 space-y-3 gap-0 overflow-visible">
+                  <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                    <Send className="w-3.5 h-3.5 text-primary" />
                     <span>Post in {selectedGroupForModal.name}</span>
                   </div>
 
                   <form onSubmit={handleInGroupPostSubmit} className="space-y-2.5">
-                    <input
+                    <Input aria-label="Headline / Topic (optional)"
                       type="text"
                       value={inGroupPostTitle}
                       onChange={(e) => setInGroupPostTitle(e.target.value)}
                       placeholder="Headline / Topic (optional)"
-                      className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                     />
-                    <textarea
+                    <Textarea
                       rows={2}
                       required
                       value={inGroupPostContent}
                       onChange={(e) => setInGroupPostContent(e.target.value)}
                       placeholder={`Share an update or sourcing inquiry with ${selectedGroupForModal.name}...`}
-                      className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                     />
                     <div className="flex justify-end">
-                      <button
+                      <Button
                         type="submit"
                         disabled={isSubmittingInGroupPost || !inGroupPostContent.trim()}
-                        className="px-4 py-1.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-40"
+                        size="sm"
                       >
                         {isSubmittingInGroupPost ? 'Publishing...' : 'Publish to Group'}
-                      </button>
+                      </Button>
                     </div>
                   </form>
-                </div>
+                </Card>
               )}
 
               {/* Group Posts Stream */}
               <div>
-                <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-                  <MessageSquare className="w-3.5 h-3.5 text-[#008080]" />
+                <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                  <MessageSquare className="w-3.5 h-3.5 text-primary" />
                   <span>Community Posts ({posts.filter((p) => p.group?.toLowerCase() === selectedGroupForModal.name.toLowerCase() || p.tag?.toLowerCase() === selectedGroupForModal.name.toLowerCase()).length})</span>
                 </h4>
 
@@ -4347,11 +4246,15 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     p.group?.toLowerCase() === selectedGroupForModal.name.toLowerCase() ||
                     p.tag?.toLowerCase() === selectedGroupForModal.name.toLowerCase()
                 ).length === 0 ? (
-                  <div className="p-6 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-1.5">
-                    <Users className="w-8 h-8 text-slate-300 mx-auto" />
-                    <p className="text-xs font-bold text-slate-700">No posts in this group yet</p>
-                    <p className="text-[11px] text-slate-400">Be the first to post a discussion topic or trade lead!</p>
-                  </div>
+                  <Empty className="rounded-2xl border border-dashed border-border">
+<EmptyHeader>
+<EmptyMedia variant="icon">
+<Users />
+</EmptyMedia>
+<EmptyTitle>No posts in this group yet</EmptyTitle>
+<EmptyDescription>Be the first to post a discussion topic or trade lead!</EmptyDescription>
+</EmptyHeader>
+</Empty>
                 ) : (
                   <div className="space-y-3">
                     {posts
@@ -4363,64 +4266,64 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       .map((grpPost) => (
                         <div
                           key={grpPost.id}
-                          className="p-3.5 bg-slate-50/70 border border-slate-200/90 rounded-2xl space-y-1.5 hover:border-slate-300 transition-colors"
+                          className="p-3.5 bg-muted border border-border rounded-2xl space-y-1.5 hover:border-border transition-colors"
                         >
                           <div className="flex items-center gap-2">
                             <OptimizedImage
                               src={grpPost.author.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=50&h=50&q=80'}
                               alt={grpPost.author.name}
                               sizes="24px"
-                              className="w-5 h-5 rounded-full object-cover border border-slate-200"
+                              className="w-5 h-5 rounded-full object-cover border border-border"
                             />
-                            <span className="text-xs font-bold text-slate-800">{grpPost.author.name}</span>
-                            <span className="text-[10px] text-slate-400">· {grpPost.timeAgo}</span>
+                            <span className="text-xs font-bold text-foreground">{grpPost.author.name}</span>
+                            <span className="text-2xs text-muted-foreground">· {grpPost.timeAgo}</span>
                           </div>
-                          <p className="text-xs font-semibold text-slate-900">{grpPost.title}</p>
-                          <p className="text-xs text-slate-600 leading-relaxed">{grpPost.content || grpPost.preview}</p>
+                          <p className="text-xs font-semibold text-foreground">{grpPost.title}</p>
+                          <p className="text-xs text-muted-foreground leading-relaxed">{grpPost.content || grpPost.preview}</p>
                         </div>
                       ))}
                   </div>
                 )}
               </div>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* =========================================================================
           INTERACTIVE REPORT GROUP MODAL WITH REASON CATEGORIES
          ========================================================================= */}
       {isReportModalOpen && reportingGroupName && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
-            onClick={() => setIsReportModalOpen(false)}
-          />
-          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden z-10 p-6 animate-in zoom-in-95 duration-200 border border-slate-100">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <Dialog open onOpenChange={(open) => !open && setIsReportModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="block sm:max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-destructive/8 text-destructive flex items-center justify-center">
                   <Flag className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Report Community Group</h3>
-                  <p className="text-[11px] text-slate-500 truncate max-w-xs">{reportingGroupName}</p>
+                  <DialogTitle className="text-sm font-bold text-foreground">Report Community Group</DialogTitle>
+                  <p className="text-2xs text-muted-foreground truncate max-w-xs">{reportingGroupName}</p>
                 </div>
               </div>
-              <button
+              <Button aria-label="Close"
                 type="button"
                 onClick={() => setIsReportModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
+                variant="ghost" size="icon-sm"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <div className="py-4 space-y-3">
-              <label className="block text-xs font-bold text-slate-700">
+              <label className="block text-xs font-bold text-foreground">
                 Why are you reporting this group?
               </label>
-              <div className="space-y-2">
+              <RadioGroup value={reportReason} onValueChange={setReportReason} className="block space-y-2">
                 {[
                   'Spam or Scam Content',
                   'Counterfeit or Illegal Products',
@@ -4432,129 +4335,119 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                     key={cat}
                     className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer text-xs transition-colors ${
                       reportReason === cat
-                        ? 'bg-teal-50 border-[#008080] text-teal-950 font-semibold'
-                        : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                        ? 'bg-primary/8 border-primary text-primary font-semibold'
+                        : 'border-border hover:bg-muted text-foreground'
                     }`}
                   >
-                    <input
-                      type="radio"
-                      name="reportReason"
-                      checked={reportReason === cat}
-                      onChange={() => setReportReason(cat)}
-                      className="accent-[#008080]"
-                    />
+                    <RadioGroupItem value={cat} />
                     <span>{cat}</span>
                   </label>
                 ))}
-              </div>
+              </RadioGroup>
             </div>
 
-            <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
-              <button
+            <div className="pt-3 flex items-center justify-end gap-2 border-t border-border">
+              <Button
                 type="button"
                 onClick={() => setIsReportModalOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                variant="ghost"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={handleSubmitReport}
-                className="px-5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+                disabled={isReportingGroup}
+                variant="destructive"
               >
                 Submit Report
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* =========================================================================
           INTERACTIVE REPORT POST / COMMENT MODAL (REAL-TIME DB + SSE)
          ========================================================================= */}
       {isReportPostModalOpen && reportingPost && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
-            onClick={() => {
+        <Dialog open onOpenChange={(open) => {
+            if (!open) {
               if (!isSubmittingPostReport) {
                 setIsReportPostModalOpen(false);
                 setReportingPost(null);
                 setReportingComment(null);
               }
-            }}
-          />
-          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden z-10 p-6 animate-in zoom-in-95 duration-200 border border-slate-100">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            }
+          }}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="block sm:max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-destructive/8 text-destructive flex items-center justify-center">
                   <Flag className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <DialogTitle className="text-sm font-bold text-foreground">
                     {reportingComment ? 'Report Comment' : 'Report Post'}
-                  </h3>
-                  <p className="text-[11px] text-slate-500 truncate max-w-xs">
+                  </DialogTitle>
+                  <p className="text-2xs text-muted-foreground truncate max-w-xs">
                     By {reportingComment ? reportingComment.author.name : reportingPost.author.name}
                   </p>
                 </div>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   setIsReportPostModalOpen(false);
                   setReportingPost(null);
                   setReportingComment(null);
                 }}
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
+                variant="ghost" size="icon-sm"
                 aria-label="Close report modal"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <div className="py-4 space-y-3">
-              <label className="block text-xs font-bold text-slate-700">
+              <label className="block text-xs font-bold text-foreground">
                 Why are you reporting this {reportingComment ? 'comment' : 'post'}?
               </label>
-              <div className="space-y-2">
+              <RadioGroup value={postReportReason} onValueChange={setPostReportReason} className="block space-y-2">
                 {MARKET_FEED_REPORT_REASONS.map((cat) => (
                   <label
                     key={cat}
                     className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer text-xs transition-colors ${
                       postReportReason === cat
-                        ? 'bg-teal-50 border-[#008080] text-teal-950 font-semibold'
-                        : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                        ? 'bg-primary/8 border-primary text-primary font-semibold'
+                        : 'border-border hover:bg-muted text-foreground'
                     }`}
                   >
-                    <input
-                      type="radio"
-                      name="postReportReason"
-                      checked={postReportReason === cat}
-                      onChange={() => setPostReportReason(cat)}
-                      className="accent-[#008080]"
-                    />
+                    <RadioGroupItem value={cat} />
                     <span>{cat}</span>
                   </label>
                 ))}
-              </div>
+              </RadioGroup>
 
               <div className="pt-1">
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-foreground mb-1">
                   Additional details (optional)
                 </label>
-                <textarea
+                <Textarea
                   rows={2}
                   value={postReportDetails}
                   onChange={(e) => setPostReportDetails(e.target.value)}
                   placeholder="Share context to help our moderation team review faster..."
-                  className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                 />
               </div>
             </div>
 
-            <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
-              <button
+            <div className="pt-3 flex items-center justify-end gap-2 border-t border-border">
+              <Button
                 type="button"
                 disabled={isSubmittingPostReport}
                 onClick={() => {
@@ -4562,178 +4455,178 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                   setReportingPost(null);
                   setReportingComment(null);
                 }}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                variant="ghost"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={isSubmittingPostReport}
                 onClick={handleSubmitPostReport}
-                className="px-5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 rounded-xl shadow-xs transition-colors cursor-pointer"
+                variant="destructive"
               >
                 {isSubmittingPostReport ? 'Submitting...' : 'Submit Report'}
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* =========================================================================
           EXPLICIT CONFIRMATION WARNING MODAL FOR GROUP DELETION
          ========================================================================= */}
       {isDeleteModalOpen && deletingGroup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
-            onClick={() => {
+        <Dialog open onOpenChange={(open) => {
+            if (!open) {
               setIsDeleteModalOpen(false);
               setDeletingGroup(null);
-            }}
-          />
-          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden z-10 p-6 animate-in zoom-in-95 duration-200 border border-rose-200">
+            }
+          }}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="block sm:max-w-md p-6 border-destructive/30 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
             <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
-                <AlertOctagon className="w-5 h-5 text-rose-600" />
+              <div className="w-10 h-10 rounded-2xl bg-destructive/14 text-destructive flex items-center justify-center shrink-0">
+                <AlertOctagon className="w-5 h-5 text-destructive" />
               </div>
               <div>
-                <h3 className="text-sm font-black text-slate-900">Permanently Delete Group?</h3>
-                <p className="text-[11px] text-rose-600 font-semibold">Irreversible action</p>
+                <DialogTitle className="text-sm font-bold text-foreground">Permanently Delete Group?</DialogTitle>
+                <p className="text-2xs text-destructive font-semibold">Irreversible action</p>
               </div>
             </div>
 
-            <div className="py-2 text-xs text-slate-600 space-y-2">
+            <div className="py-2 text-xs text-muted-foreground space-y-2">
               <p>
-                Are you sure you want to delete <strong className="text-slate-900">"{deletingGroup.name}"</strong>?
+                Are you sure you want to delete <strong className="text-foreground">"{deletingGroup.name}"</strong>?
               </p>
-              <p className="bg-rose-50 text-rose-900 p-3 rounded-xl border border-rose-200 leading-relaxed font-medium">
+              <p className="bg-destructive/8 text-destructive p-3 rounded-xl border border-destructive/30 leading-relaxed font-medium">
                 All group discussions, member links, and activity logs will be permanently purged from the marketplace. General members will no longer be able to access this community.
               </p>
             </div>
 
             <div className="pt-4 flex items-center justify-end gap-2.5">
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   setIsDeleteModalOpen(false);
                   setDeletingGroup(null);
                 }}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                variant="ghost"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={handleConfirmDeleteGroup}
-                className="px-5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 active:scale-95 rounded-xl shadow-md transition-all cursor-pointer flex items-center gap-1.5"
+                variant="destructive"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 data-icon="inline-start" />
                 <span>Yes, Delete Group</span>
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* =========================================================================
           GUEST LOGIN PROMPT MODAL (Shown when unauthenticated visitor likes/comments)
          ========================================================================= */}
       {isGuestLoginPromptOpen && !user && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
-            onClick={() => setIsGuestLoginPromptOpen(false)}
-          />
-          <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden z-10 p-6 animate-in zoom-in-95 duration-200 border border-slate-200">
+        <Dialog open onOpenChange={(open) => !open && setIsGuestLoginPromptOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="block sm:max-w-sm p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center shrink-0">
-                  <Lock className="w-5 h-5 text-[#008080]" />
+                <div className="w-10 h-10 rounded-xl bg-primary/8 text-primary flex items-center justify-center shrink-0">
+                  <Lock className="w-5 h-5 text-primary" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Login Required</h3>
-                  <p className="text-[11px] text-slate-500">Market Feed Interaction</p>
+                  <DialogTitle className="text-sm font-bold text-foreground">Login Required</DialogTitle>
+                  <p className="text-2xs text-muted-foreground">Market Feed Interaction</p>
                 </div>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => setIsGuestLoginPromptOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                variant="ghost" size="icon-sm"
                 aria-label="Close"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
-            <p className="mt-4 text-xs text-slate-600 leading-relaxed">
+            <p className="mt-4 text-xs text-muted-foreground leading-relaxed">
               Please login to like or comment on posts.
             </p>
 
-            <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-end gap-2">
-              <button
+            <div className="mt-5 pt-4 border-t border-border flex items-center justify-end gap-2">
+              <Button
                 type="button"
                 onClick={() => setIsGuestLoginPromptOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                variant="ghost"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={() => {
                   setIsGuestLoginPromptOpen(false);
-                  setToastMessage(null);
                   onOpenAuth?.();
                 }}
-                className="px-5 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md shadow-[#008080]/20 transition-colors cursor-pointer"
               >
                 Login
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* =========================================================================
           SEE ALL UNJOINED PUBLIC GROUPS MODAL
          ========================================================================= */}
       {isAllGroupsModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
-            onClick={() => setIsAllGroupsModalOpen(false)}
-          />
-          <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 z-10 overflow-hidden flex flex-col max-h-[82vh]">
-            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3">
+        <Dialog open onOpenChange={(open) => !open && setIsAllGroupsModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="p-0 sm:max-w-lg overflow-hidden flex flex-col max-h-[82vh] gap-0"
+          >
+            <div className="p-4 sm:p-5 border-b border-border flex items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">
+                <DialogTitle className="text-sm font-bold text-foreground">
                   Discover Unjoined Groups
-                </h3>
-                <p className="text-[11px] text-slate-500">
+                </DialogTitle>
+                <p className="text-2xs text-muted-foreground">
                   Active trade communities you haven&apos;t joined yet
                 </p>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => setIsAllGroupsModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
+                variant="ghost" size="icon-sm"
                 aria-label="Close all groups modal"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
-            <div className="flex-1 overflow-y-auto custom-scrollbar divide-y divide-slate-100 p-3 space-y-1">
+            <div className="flex-1 overflow-y-auto custom-scrollbar divide-y divide-border p-3 space-y-1">
               {unjoinedGroups.length === 0 ? (
-                <div className="py-10 text-center text-xs text-slate-500">
+                <div className="py-10 text-center text-xs text-muted-foreground">
                   You have joined all currently available groups!
                 </div>
               ) : (
                 unjoinedGroups.map((grp) => (
                   <div
                     key={grp.id || grp.name}
-                    className="flex items-center justify-between gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors"
+                    className="flex items-center justify-between gap-3 p-3 rounded-xl hover:bg-muted transition-colors"
                   >
-                    <button
+                    <Button variant="plain" size="plain"
                       type="button"
                       onClick={() => {
                         setIsAllGroupsModalOpen(false);
@@ -4742,7 +4635,7 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                       }}
                       className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
                     >
-                      <div className="w-10 h-10 rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden">
+                      <div className="w-10 h-10 rounded-xl bg-primary/14 text-primary flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden">
                         {grp.image_url ? (
                           <OptimizedImage
                             src={grp.image_url}
@@ -4755,26 +4648,26 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
                         )}
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-slate-900 truncate">{grp.name}</h4>
-                        <p className="text-[11px] text-slate-500 truncate">
+                        <h4 className="text-xs font-bold text-foreground truncate">{grp.name}</h4>
+                        <p className="text-2xs text-muted-foreground truncate">
                           {grp.members || 1} Members · {grp.description || 'Trade discussion group'}
                         </p>
                       </div>
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       disabled={actionLoadingGroup === grp.name}
                       onClick={() => handleJoinFromCarousel(grp.name)}
-                      className="px-3 py-1.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-[11px] font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                      size="sm"
                     >
                       {actionLoadingGroup === grp.name ? 'Joining...' : '+ Join'}
-                    </button>
+                    </Button>
                   </div>
                 ))
               )}
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* =========================================================================
@@ -4802,4 +4695,3 @@ export const MarketFeedPage: React.FC<MarketFeedPageProps> = ({
   );
 };
 
-export const GroupPage = MarketFeedPage;

@@ -56,8 +56,8 @@ describe('Shop by Category - Redesigned Right-Side Category Cards', () => {
       expect(btn.querySelectorAll('img')).toHaveLength(0);
       expect(btn.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
       expect(btn.className).toContain('rounded-2xl');
-      expect(btn.innerHTML).toContain('bg-[#E1F7F5]');
-      expect(btn.innerHTML).toContain('bg-[#008080]');
+      expect(btn.innerHTML).toContain('data-slot="badge"');
+      expect(btn.innerHTML).toContain('bg-primary');
     });
 
     // 4. Existing product count values preserved cleanly inside pill badges
@@ -66,7 +66,7 @@ describe('Shop by Category - Redesigned Right-Side Category Cards', () => {
     expect(within(buttons[10]).getByText('10+ categories')).toBeTruthy();
 
     // 5. Active state highlighted cleanly on Electronics & Tech
-    expect(buttons[1].className).toContain('border-[#008080]');
+    expect(buttons[1].className).toContain('border-primary');
 
     // 6. Click handlers remain intact
     fireEvent.click(buttons[0]);
@@ -90,8 +90,8 @@ describe('Shop by Category - Redesigned Right-Side Category Cards', () => {
     expect(mobileButtons).toHaveLength(8);
     mobileButtons.forEach((btn) => {
       expect(btn.querySelectorAll('img')).toHaveLength(0);
-      expect(btn.innerHTML).toContain('bg-[#E1F7F5]');
-      expect(btn.innerHTML).toContain('bg-[#008080]');
+      expect(btn.innerHTML).toContain('data-slot="badge"');
+      expect(btn.innerHTML).toContain('bg-primary');
     });
 
     fireEvent.click(mobileButtons[0]);
